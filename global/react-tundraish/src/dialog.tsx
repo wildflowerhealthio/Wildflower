@@ -19,6 +19,11 @@ type DialogWidth = 'screen' | 'column'
 type DialogProps = {
   readonly open: boolean
   readonly onClose: () => void
+  /**
+   * A dismissable dialog is asked to close: ESC, its × or a backdrop click,
+   * each a cancelable `cancel` event. `preventDefault` keeps it open, so a
+   * consumer with something to lose can ask first.
+   */
   readonly onCancel?: (event: SyntheticEvent<HTMLDialogElement>) => void
   readonly title?: ReactNode
   readonly children: ReactNode
@@ -60,6 +65,15 @@ const Dialog = ({
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const previouslyFocusedRef = useRef<HTMLElement | null>(null)
+
+  /**
+   * Close as ESC does: a cancelable `cancel` event first, which `onCancel`
+   * may refuse, then the close.
+   */
+  const requestClose = (): void => {
+    const node = ref.current
+    if (node?.dispatchEvent(new Event('cancel', { cancelable: true })) === true) node.close()
+  }
 
   useLayoutEffect(() => {
     const node = ref.current
@@ -108,11 +122,8 @@ const Dialog = ({
         onCancel?.(event)
       }}
       onClick={(event) => {
-        // Backdrop click closes only when dismissable; the × button
-        // (when shown) routes here via its own `close()` call.
-        if (dismissable && event.target === event.currentTarget) {
-          ref.current?.close()
-        }
+        // Backdrop click closes only when dismissable, as ESC does.
+        if (dismissable && event.target === event.currentTarget) requestClose()
       }}
     >
       <header className={styles['dialog__header']}>
@@ -124,7 +135,7 @@ const Dialog = ({
             type="button"
             aria-label="Close"
             className={styles['dialog__close']}
-            onClick={() => ref.current?.close()}
+            onClick={requestClose}
           >
             &#215;
           </button>

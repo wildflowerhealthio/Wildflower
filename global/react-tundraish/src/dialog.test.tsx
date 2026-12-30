@@ -185,7 +185,42 @@ describe('Dialog', () => {
     expect({
       outer: [outer.onClose.mock.calls.length, outer.onCancel.mock.calls.length],
       inner: [inner.onClose.mock.calls.length, inner.onCancel.mock.calls.length],
-    }).toEqual({ outer: [0, 0], inner: [1, 1] })
+    }).toEqual({ outer: [0, 0], inner: [1, 2] })
+  })
+
+  it('asks onCancel before its × or a backdrop click closes it, and stays open when refused', () => {
+    // Arrange
+    const onClose = vi.fn()
+    const refusals: string[] = []
+    render(
+      <Dialog
+        open={true}
+        title="Edit"
+        onClose={onClose}
+        onCancel={(event) => {
+          refusals.push(event.type)
+          event.preventDefault()
+        }}
+      >
+        Body
+      </Dialog>
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Edit' })
+
+    // Act
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    fireEvent.click(dialog, { target: dialog })
+
+    // Assert
+    expect({
+      refusals,
+      closed: onClose.mock.calls.length,
+      open: dialog.hasAttribute('open'),
+    }).toEqual({
+      refusals: ['cancel', 'cancel'],
+      closed: 0,
+      open: true,
+    })
   })
 
   it('names the × close button "Close" for assistive tech', () => {
