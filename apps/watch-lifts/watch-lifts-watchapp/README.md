@@ -247,7 +247,7 @@ shorter signal than the count. Resting is not a state: every button does what it
 does without it. The rest before a set already entered is shown only when the
 set was timed, since otherwise its start is not known.
 
-**The vibration** (`rest-vibration.c`). The watch vibrates once, two short
+**The vibration** (`rest-vibration.c`). The watch vibrates once, three long
 pulses, at the moment the lifter whose turn it is has rested enough. A turn
 that arrives with the rest already over gets none: someone has just pressed
 Select. Nothing vibrates while a set is under way or before a lifter's first
