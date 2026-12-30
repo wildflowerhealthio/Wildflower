@@ -67,3 +67,19 @@
 .time-strip__set--short:not(.time-strip__set--untimed) .time-strip__reps {
   font-weight: var(--font-weight-4);
 }
+
+/* Dotted under the figure, as in the row's reps; its block or dot keeps its own look. */
+.time-strip__not-clean-dots {
+  stroke: var(--color-foreground);
+  stroke-width: 1.75px;
+  stroke-linecap: round;
+  stroke-dasharray: 0 3;
+}
+
+.time-strip__set--untimed .time-strip__not-clean-dots {
+  stroke: var(--color-neutral-5);
+}
+
+.time-strip__set--short .time-strip__not-clean-dots {
+  stroke: var(--color-red-4);
+}

@@ -165,5 +165,6 @@ export {
   useAppReplaceMutation,
   useAppsListQuery,
   useReplaceHomeScreenMutation,
+  useRunAuthed,
 }
 export type { AppBody, AppRegistration, HomeScreenPayload }

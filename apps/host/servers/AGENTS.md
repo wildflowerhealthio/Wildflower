@@ -376,7 +376,9 @@ changing how servers run or what the host notifies about them.
   Entered again with its `EnteredClaimDetails`, an email and an optional
   tunnel name, the email is trimmed (`EmptyEmail` when blank) and the name
   parsed as a `TunnelName` before anything is asked. After the same
-  `GET /rathole` checks, it is sent to the relay's `POST /claim` with them as
+  `GET /rathole` checks, a chosen name whose server, `<name>.<domain>` for
+  the domain served, is already registered is `RegistryError::AlreadyRegistered`,
+  with the code unspent. Otherwise it is sent to the relay's `POST /claim` with them as
   the `ClaimRequest`'s `ClaimDetails` (`rathole-settings-rust`), and the
   relay creates the tunnel, under the name or one it picks, and answers with
   its `ClaimedTunnel`, held to `GET /rathole` as any claim's is. No signed

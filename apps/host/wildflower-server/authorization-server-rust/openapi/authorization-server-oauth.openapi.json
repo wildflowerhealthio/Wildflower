@@ -1829,7 +1829,7 @@
         "tags": [
           "OAuth 2.0"
         ],
-        "summary": "`POST /oauth/token` (RFC 6749 §3.2, RFC 8628 §3.4): hand the body's grant\nto the matching exchange for the authenticated client, an authorization\ncode with its PKCE verifier, a device code while the device polls, or a\nrefresh token for an access token and its successor. A `grant_type` the\nendpoint doesn't take fails to parse, so it is the extractor's\n`400 invalid_request`, \"Malformed payload\".",
+        "summary": "`POST /oauth/token` (RFC 6749 §3.2, RFC 8628 §3.4): hand the body's grant\nto the matching exchange for the authenticated client, an authorization\ncode with its PKCE verifier, a device code while the device polls, or a\nrefresh token for an access token and its successor. A `grant_type` the\nendpoint doesn't take is `400 unsupported_grant_type`, and an empty one is\n`400 invalid_request`; a body with no `grant_type`, or missing a field its\ngrant needs, fails to parse, so it is the extractor's `400 invalid_request`,\n\"Malformed payload\".",
         "description": "Either outcome is uncached (§5.1): `Ok` through [`TokenResponse`], `Err`\nthrough [`TokenError`].",
         "operationId": "handle_token_request",
         "requestBody": {

@@ -2,10 +2,10 @@
 
 The workspace installs two TypeScripts from the catalog in [pnpm-workspace.yaml](../../pnpm-workspace.yaml):
 
-| Catalog entry  | Version                           | What it is                                                                                                  |
-| -------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `typescript`   | `5.9.3`                           | The JavaScript compiler, with the JS compiler API (`import ts from 'typescript'`)                           |
-| `typescript-7` | `npm:typescript@7.1.1-rc` (alias) | The native (Go) compiler. Its npm package ships a `tsc` binary and its own API, not the 5.x JS compiler API |
+| Catalog entry  | Version                        | What it is                                                                                                  |
+| -------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `typescript`   | `5.9.3`                        | The JavaScript compiler, with the JS compiler API (`import ts from 'typescript'`)                           |
+| `typescript-7` | `npm:typescript@7.1.2` (alias) | The native (Go) compiler. Its npm package ships a `tsc` binary and its own API, not the 5.x JS compiler API |
 
 ## Which tool uses which
 
@@ -21,14 +21,14 @@ The workspace installs two TypeScripts from the catalog in [pnpm-workspace.yaml]
 ## How the two copies are laid out
 
 - `node_modules/typescript` is 5.9.3, so every `import 'typescript'` and every `typescript` peer resolves to 5.x.
-- `node_modules/typescript-7` is 7.1.1-rc. Only the dts generator loads it, from the URL `tsgoDts` gives it.
+- `node_modules/typescript-7` is 7.1.2. Only the dts generator loads it, from the URL `tsgoDts` gives it.
 - `node_modules/.bin/tsc` is TypeScript 7. Both packages are named `typescript` and ship a `tsc` bin; when two packages of the same name ship one bin, pnpm links the higher version.
-- Every package that declares `typescript-7` also declares `typescript`. pnpm can satisfy a `typescript` peer with the aliased 7.1.1-rc when it is the only `typescript` a package declares, which would put TypeScript 7 under `typescript-eslint` and split peer variants.
+- Every package that declares `typescript-7` also declares `typescript`. pnpm can satisfy a `typescript` peer with the aliased 7.1.2 when it is the only `typescript` a package declares, which would put TypeScript 7 under `typescript-eslint` and split peer variants.
 
 ## Updating
 
 - Dependabot ignores `typescript` majors ([.github/dependabot.yml](../../.github/dependabot.yml)), so bare `typescript` stays on 5.x until the JS-API tools above support something newer.
-- `typescript-7` is on the 7.1 release candidate (`7.1.1-rc`, npm's `rc` tag), because vite-plus's `.d.ts` emit needs 7.1 and 7.1 has no stable release yet. When `npm view typescript dist-tags` shows a 7.1 `latest`, move the alias to it by hand: Dependabot doesn't update `npm:` alias entries in the catalog (as with the `vite` alias in [Bumping vite-plus How-To](../Dependencies/Bumping%20vite-plus%20How-To.md)), so nothing will propose it. The bootstrap scripts install the global `typescript` at the version `pnpm-lock.yaml` resolves for it (see [Bumping vite-plus How-To](../Dependencies/Bumping%20vite-plus%20How-To.md)).
+- `typescript-7` is an exact stable version, 7.1 or newer because vite-plus's `.d.ts` emit needs 7.1. When `npm view typescript dist-tags` shows a newer `latest`, move the alias to it by hand: Dependabot doesn't update `npm:` alias entries in the catalog (as with the `vite` alias in [Bumping vite-plus How-To](../Dependencies/Bumping%20vite-plus%20How-To.md)), so nothing will propose it. The bootstrap scripts install the global `typescript` at the version `pnpm-lock.yaml` resolves for it (see [Bumping vite-plus How-To](../Dependencies/Bumping%20vite-plus%20How-To.md)).
 - After moving either entry, run `vp run pack` and compare a few packages' `dist/*.d.ts` against the previous build.
 
 ## See Also

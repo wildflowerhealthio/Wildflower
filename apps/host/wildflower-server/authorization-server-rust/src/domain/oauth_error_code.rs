@@ -39,6 +39,9 @@ pub(crate) enum OAuthErrorCode {
     /// RFC 6749 §5.2 — the requested scope is invalid, unknown, or exceeds what
     /// the client may hold.
     InvalidScope,
+    /// RFC 6749 §5.2 — the authorization server does not support this
+    /// `grant_type`.
+    UnsupportedGrantType,
     /// RFC 6749 §4.1.2.1 — the authorization server does not support obtaining an
     /// authorization code using this `response_type`. Surfaced on the
     /// authorization-endpoint redirect, never the JSON token surface.
@@ -84,6 +87,10 @@ mod tests {
         );
         assert_eq!(OAuthErrorCode::InvalidScope.as_ref(), "invalid_scope");
         assert_eq!(
+            OAuthErrorCode::UnsupportedGrantType.as_ref(),
+            "unsupported_grant_type"
+        );
+        assert_eq!(
             OAuthErrorCode::UnsupportedResponseType.as_ref(),
             "unsupported_response_type"
         );
@@ -107,6 +114,7 @@ mod tests {
             OAuthErrorCode::InvalidGrant,
             OAuthErrorCode::UnauthorizedClient,
             OAuthErrorCode::InvalidScope,
+            OAuthErrorCode::UnsupportedGrantType,
             OAuthErrorCode::UnsupportedResponseType,
             OAuthErrorCode::ServerError,
             OAuthErrorCode::AccessDenied,

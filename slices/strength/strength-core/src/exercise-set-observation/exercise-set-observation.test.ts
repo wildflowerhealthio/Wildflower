@@ -1,4 +1,8 @@
-import { CodeableConcept, IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  CodeableConcept,
+  IdentifierAndReference,
+  WildflowerCodeSystem,
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Arbitrary, DateTime, Either, FastCheck as fc, Option, Schema } from 'effect'
@@ -38,7 +42,7 @@ const WireExerciseSetObservation = Schema.compose(Observation.Schema, ExerciseSe
 
 /**
  * What a set is made of: an `ExerciseRequest`, the workout carrying it out, a
- * start, a length up to ten minutes, and any count of reps.
+ * start, a length up to ten minutes, any count of reps, clean or not.
  */
 const exerciseSetObservationInputArb = fc
   .record({
@@ -47,6 +51,7 @@ const exerciseSetObservationInputArb = fc
     start: instantArb,
     lengthMillis: fc.nat({ max: 600_000 }),
     reps: fc.nat({ max: 30 }),
+    isClean: fc.boolean(),
   })
   .map(({ start, lengthMillis, workoutIndex, ...exerciseSetObservationInput }) => ({
     ...exerciseSetObservationInput,
@@ -87,6 +92,7 @@ describe('ExerciseSetObservation', () => {
             end: DateTime.unsafeMake('2026-01-05T18:00:40Z'),
           }),
           reps: 4,
+          isClean: true,
         })
       )
     )
@@ -104,6 +110,34 @@ describe('ExerciseSetObservation', () => {
       valueInteger: 4,
     })
     expect(wire.extension ?? []).toEqual([])
+    expect(wire.component ?? []).toEqual([])
+  })
+
+  it('should write a set made in full but not clean as its reps, and beside them a `clean` component of false', () => {
+    // Act
+    const wire = Schema.encodeSync(WireExerciseSetObservation)(
+      made(
+        ExerciseSetObservation.make({
+          observationId: 'obs-1',
+          exerciseRequest: squatExerciseRequest,
+          workoutProcedure: completedWorkoutAt({ exerciseRequest: squatExerciseRequest, index: 4 }),
+          span: Option.none(),
+          reps: 5,
+          isClean: false,
+        })
+      )
+    )
+
+    // Assert
+    expect(wire).toMatchObject({
+      valueInteger: 5,
+      component: [
+        {
+          code: { coding: [{ system: WildflowerCodeSystem.ExerciseForm, code: 'clean' }] },
+          valueBoolean: false,
+        },
+      ],
+    })
   })
 
   it('should read back every set it makes, with its `ServiceRequest` and its workout, through the wire', () => {
@@ -121,6 +155,7 @@ describe('ExerciseSetObservation', () => {
           start: DateTime.toEpochMillis(ExerciseSetObservation.startOf(exerciseSetObservation)),
           end: DateTime.toEpochMillis(ExerciseSetObservation.endOf(exerciseSetObservation)),
           reps: ExerciseSetObservation.repsOf(exerciseSetObservation),
+          isClean: ExerciseSetObservation.isClean(exerciseSetObservation),
           serviceRequestId: ExerciseSetObservation.serviceRequestIdOf(exerciseSetObservation),
         }).toEqual({
           exerciseId: ExerciseConcept.idOf(ExerciseRequest.exerciseOf(input.exerciseRequest)),
@@ -132,10 +167,113 @@ describe('ExerciseSetObservation', () => {
             }))
           ),
           reps: input.reps,
+          isClean: input.isClean,
           serviceRequestId: input.exerciseRequest.id,
         })
       }),
       { numRuns: WIRE_RUNS }
+    )
+  })
+
+  it('should write nothing about the form of a clean set, and read a set that says nothing of its form as clean', () => {
+    fc.assert(
+      fc.property(exerciseSetObservationInputArb, (input) => {
+        // Arrange
+        const jsonOf = (exerciseSetObservation: ExerciseSetObservation.Type): unknown =>
+          JSON.parse(
+            JSON.stringify(Schema.encodeSync(WireExerciseSetObservation)(exerciseSetObservation))
+          )
+        const { component: _, ...wireSayingNothingOfForm } = Schema.encodeSync(
+          WireExerciseSetObservation
+        )(made(ExerciseSetObservation.make(input)))
+
+        // Act
+        const cleanSetWire = jsonOf(made(ExerciseSetObservation.make({ ...input, isClean: true })))
+        const read = Schema.decodeUnknownSync(WireExerciseSetObservation)(wireSayingNothingOfForm)
+
+        // Assert
+        expect(cleanSetWire).toEqual(jsonOf(read))
+        expect(cleanSetWire).toHaveProperty('component', [])
+        expect(ExerciseSetObservation.isClean(read)).toBe(true)
+        expect(ExerciseSetObservation.repsOf(read)).toBe(input.reps)
+      }),
+      { numRuns: WIRE_RUNS }
+    )
+  })
+
+  it('should read whether a set was clean beside other components, and refuse two that say or one with no `valueBoolean`', () => {
+    fc.assert(
+      fc.property(exerciseSetObservationInputArb, fc.boolean(), (input, saysClean) => {
+        // Arrange
+        const decode = Schema.decodeEither(ExerciseSetObservation.Schema)
+        const cleanSet = made(ExerciseSetObservation.make({ ...input, isClean: true }))
+        const [notCleanComponent] = made(
+          ExerciseSetObservation.make({ ...input, isClean: false })
+        ).component
+        if (notCleanComponent === undefined) throw new Error('A set not clean has a component')
+        const aboutForm = { ...notCleanComponent, valueBoolean: saysClean }
+        const aboutSomethingElse = { ...notCleanComponent, code: cleanSet.code }
+
+        // Act
+        const readBesideAnother = decode({
+          ...cleanSet,
+          component: [aboutSomethingElse, aboutForm],
+        })
+        const readTwo = decode({ ...cleanSet, component: [aboutForm, notCleanComponent] })
+        const readWithNoValue = decode({
+          ...cleanSet,
+          component: [{ ...notCleanComponent, valueBoolean: null }],
+        })
+
+        // Assert
+        expect(Either.map(readBesideAnother, ExerciseSetObservation.isClean)).toEqual(
+          Either.right(saysClean)
+        )
+        expect(issuePathsOf(readTwo)).toEqual(['component'])
+        expect(issuePathsOf(readWithNoValue)).toEqual(['component'])
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('should correct whether a set was clean alone, leaving its reps, its period and its other components', () => {
+    fc.assert(
+      fc.property(exerciseSetObservationInputArb, (input) => {
+        // Arrange
+        const recorded = made(ExerciseSetObservation.make(input))
+        const [notCleanComponent] = made(
+          ExerciseSetObservation.make({ ...input, isClean: false })
+        ).component
+        if (notCleanComponent === undefined) throw new Error('A set not clean has a component')
+        const aboutSomethingElse = { ...notCleanComponent, code: recorded.code }
+        const recordedWithAnother = made(
+          Schema.decodeEither(ExerciseSetObservation.Schema)({
+            ...recorded,
+            component: [aboutSomethingElse, ...recorded.component],
+          })
+        )
+
+        // Act
+        const corrected = made(
+          ExerciseSetObservation.correct(recordedWithAnother, {
+            reps: ExerciseSetObservation.repsOf(recorded),
+            period: ExerciseSetObservation.periodOf(recorded),
+            isClean: !input.isClean,
+          })
+        )
+
+        // Assert
+        expect(ExerciseSetObservation.isClean(corrected)).toBe(!input.isClean)
+        expect(corrected.status).toBe('corrected')
+        expect(ExerciseSetObservation.repsOf(corrected)).toBe(input.reps)
+        expect(ExerciseSetObservation.periodOf(corrected)).toEqual(
+          ExerciseSetObservation.periodOf(recorded)
+        )
+        expect(corrected.component).toEqual(
+          input.isClean ? [aboutSomethingElse, notCleanComponent] : [aboutSomethingElse]
+        )
+      }),
+      { numRuns: RUNS }
     )
   })
 
@@ -149,6 +287,7 @@ describe('ExerciseSetObservation', () => {
         workoutProcedure,
         span: Option.none(),
         reps: 5,
+        isClean: true,
       })
     const done = completedWorkoutAt({ exerciseRequest: squatExerciseRequest, index: 4 })
     const underWay = startedWorkoutAt({ exerciseRequest: squatExerciseRequest, index: 4 })
@@ -361,6 +500,7 @@ describe('performedIn', () => {
     made(
       ExerciseSetObservation.make({
         ...set,
+        isClean: true,
         exerciseRequest: squatExerciseRequest,
         workoutProcedure,
       })

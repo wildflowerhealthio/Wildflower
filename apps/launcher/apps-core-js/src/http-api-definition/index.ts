@@ -1,6 +1,7 @@
 import { HttpApi } from '@effect/platform'
 import * as AppsAdmin from './apps-admin.ts'
 import * as Apps from './apps.ts'
+import * as ClientRegistration from './client-registration.ts'
 import * as Schemas from './schemas.ts'
 
 /**
@@ -18,4 +19,20 @@ const AppsApi = HttpApi.make('AppsApi').add(Apps.httpApiGroup)
  */
 const AppsAdminApi = HttpApi.make('AppsAdminApi').add(AppsAdmin.httpApiGroup)
 
-export { AppsApi, AppsAdminApi, Apps, AppsAdmin, Schemas }
+/**
+ * The authorization server's client registration endpoint, which adding and
+ * removing a catalog app calls. See {@link ClientRegistration}.
+ */
+const ClientRegistrationApi = HttpApi.make('ClientRegistrationApi').add(
+  ClientRegistration.httpApiGroup
+)
+
+export {
+  AppsApi,
+  AppsAdminApi,
+  Apps,
+  AppsAdmin,
+  ClientRegistration,
+  ClientRegistrationApi,
+  Schemas,
+}
