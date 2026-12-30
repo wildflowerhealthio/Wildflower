@@ -46,7 +46,7 @@ describe('HealthCardIdentifier.FromPrinted', () => {
               value: number,
               extension: [
                 {
-                  url: 'http://ontariohealth.ca/fhir/StructureDefinition/ca-on-setp-ext-health-card-version-code',
+                  url: 'http://hl7.org/fhir/ca/baseline/StructureDefinition/ext-identifierversion',
                   valueString: code,
                 },
               ],
