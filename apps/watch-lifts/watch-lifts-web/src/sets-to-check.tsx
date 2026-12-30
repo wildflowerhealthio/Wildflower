@@ -3,7 +3,7 @@ import { Session, type WorkoutSubmission } from '@wildflowerhealthio/watch-lifts
 import { Option } from 'effect'
 import { useId, useState, type JSX } from 'react'
 
-import { type ExerciseSets, notCleanTextOf } from './exercise-sets.ts'
+import type { ExerciseSets } from './exercise-sets.ts'
 import styles from './sets-to-check.module.css'
 
 /** Props for {@link SetsToCheck}. */
@@ -30,8 +30,10 @@ const setLabelOf = ({
 
 /**
  * A finished workout's sets as the lifter checks them before saving: each
- * exercise's sets as round buttons, one of which at a time opens under them
- * to change its reps, from 0 to the watch's 99, and to mark it not clean.
+ * exercise's sets as round buttons, as in Strength's Today: a set short of
+ * its reps tinted, one not clean with a "!" badge on its corner. One at a
+ * time opens under them to change its reps, from 0 to the watch's 99, and to
+ * mark it not clean.
  *
  * @remarks
  * Reps and form are all that change: no set is added or taken away, and none
@@ -68,7 +70,7 @@ const SetsToCheck = ({ exerciseSets, disabled, changeSet }: SetsToCheckProps): J
                     type="button"
                     className={cn(
                       styles['sets-to-check__set'],
-                      (reps < repsAskedFor || !isClean) && styles['sets-to-check__set--failed'],
+                      reps < repsAskedFor && styles['sets-to-check__set--short'],
                       isOpen(setIndex) && styles['sets-to-check__set--open'],
                       'text-heading-3'
                     )}
@@ -83,20 +85,14 @@ const SetsToCheck = ({ exerciseSets, disabled, changeSet }: SetsToCheckProps): J
                     }}
                   >
                     {reps}
+                    {!isClean && (
+                      <span className={styles['sets-to-check__set-not-clean']} aria-hidden>
+                        !
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
-            )}
-            {notCleanTextOf(sets).pipe(
-              Option.map((notCleanText) => (
-                <p
-                  key="not-clean"
-                  className={cn('text-body-4', styles['sets-to-check__not-clean'])}
-                >
-                  {notCleanText}
-                </p>
-              )),
-              Option.getOrNull
             )}
             {openSetIndex.pipe(
               Option.flatMap((setIndex) =>
@@ -122,7 +118,7 @@ const SetsToCheck = ({ exerciseSets, disabled, changeSet }: SetsToCheckProps): J
                       className={cn(
                         'button-3 outline',
                         styles['sets-to-check__not-clean-toggle'],
-                        !openSetShown.isClean && styles['sets-to-check__not-clean-toggle--on']
+                        !openSetShown.isClean && styles['sets-to-check__not-clean-toggle--pressed']
                       )}
                       aria-pressed={!openSetShown.isClean}
                       disabled={disabled}
@@ -135,6 +131,9 @@ const SetsToCheck = ({ exerciseSets, disabled, changeSet }: SetsToCheckProps): J
                         })
                       }}
                     >
+                      <span className={styles['sets-to-check__not-clean-badge']} aria-hidden>
+                        !
+                      </span>
                       Not clean
                     </button>
                   </div>

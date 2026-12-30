@@ -1,10 +1,13 @@
 /*
  * SetsToCheck skin — each exercise's name over a row of round set buttons, as
  * in Strength's Today, never under a thumb target. A set short of the reps
- * asked for, or not clean, takes the danger tint, and the open one a ring;
- * under the row, a soft panel with the set's caption and "Not clean" over its
- * reps between a minus and a plus. Tokens only, so dark mode needs no rule
- * here.
+ * asked for takes the danger tint; one not clean wears a "!" badge on its top
+ * right corner in the warning tint, cut out of the page by a ring of its
+ * background, so it reads by shape and glyph and never as the red of a short
+ * set; the open one has a ring. Under the row, a soft panel with the set's
+ * caption and "Not clean", which carries the same badge and while pressed its
+ * warning tint, over its reps between a minus and a plus. Tokens only, so
+ * dark mode needs no rule here.
  */
 
 .sets-to-check {
@@ -34,6 +37,7 @@
 }
 
 .sets-to-check__set {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -58,7 +62,7 @@
   cursor: not-allowed;
 }
 
-.sets-to-check__set--failed {
+.sets-to-check__set--short {
   border-color: var(--color-red-5);
   background: var(--color-red-9);
   color: var(--color-red-3);
@@ -70,9 +74,23 @@
     0 0 0 var(--space-2) var(--color-neutral-1);
 }
 
-.sets-to-check__not-clean {
-  color: var(--color-red-4);
+.sets-to-check__set-not-clean {
+  position: absolute;
+  top: calc(-1 * var(--space-3));
+  right: calc(-1 * var(--space-3));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-9);
+  aspect-ratio: 1;
+  border: var(--space-1) solid var(--color-warning);
+  border-radius: 50%;
+  background: var(--color-warning-background);
+  box-shadow: 0 0 0 var(--space-1) var(--color-background);
+  color: var(--color-warning-foreground);
+  font-size: var(--font-size-4);
   font-weight: var(--font-weight-4);
+  line-height: 1;
 }
 
 .sets-to-check__change {
@@ -114,12 +132,27 @@
 }
 
 .sets-to-check__not-clean-toggle {
+  gap: var(--space-3);
   min-height: var(--space-12);
   white-space: nowrap;
 }
 
-.sets-to-check__not-clean-toggle--on {
-  border-color: var(--color-red-5);
-  background: var(--color-red-9);
-  color: var(--color-red-3);
+.sets-to-check__not-clean-toggle--pressed {
+  border-color: var(--color-warning);
+  background: var(--color-warning-background);
+  color: var(--color-warning-foreground);
+}
+
+.sets-to-check__not-clean-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-9);
+  aspect-ratio: 1;
+  border: var(--space-1) solid var(--color-warning);
+  border-radius: 50%;
+  background: var(--color-warning-background);
+  color: var(--color-warning-foreground);
+  font-weight: var(--font-weight-4);
+  line-height: 1;
 }

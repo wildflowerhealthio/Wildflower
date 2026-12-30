@@ -102,7 +102,7 @@ const SignedInSession = ({
                 />
               )
             })}
-          {!isChecking && hasFailed && (
+          {!isChecking && hasFailed && unsavedCount === 0 && (
             <p className="text-body-3" role="status">
               Until it is saved, the session offered below may be the workout already done.
             </p>

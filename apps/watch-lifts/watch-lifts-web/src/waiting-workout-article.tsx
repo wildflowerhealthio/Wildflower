@@ -8,7 +8,7 @@ import {
 } from '@wildflowerhealthio/strength-core'
 import { type FinishedWorkout, WorkoutSubmission } from '@wildflowerhealthio/watch-lifts-core-js'
 import { DateTime, Match, Option } from 'effect'
-import { useState, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 
 import { type ExerciseSets, exerciseSetsOf, notCleanTextOf } from './exercise-sets.ts'
 import { loadTextOf } from './load-text.ts'
@@ -194,6 +194,19 @@ const WaitingWorkoutArticle = ({
   const lifterName = session.lifters[finishedWorkout.lifterIndex]?.name ?? ''
   /** The sets as the lifter has changed them; `None` until the first change. */
   const [changed, setChanged] = useState(Option.none<WorkoutSubmission.Type>())
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const saveButtonRef = useRef<HTMLButtonElement>(null)
+  /** Whether a save was pressed here and has not settled, so focus follows its outcome. */
+  const isSavePressedRef = useRef(false)
+  // The save button is disabled while it runs, and gone once the workout is
+  // saved or refused: focus goes back to it on a failure, else to the heading
+  // over what came of it.
+  useEffect(() => {
+    if (!isSavePressedRef.current || isSaving) return
+    isSavePressedRef.current = false
+    if (workoutWrite._tag === 'Unsaved') saveButtonRef.current?.focus()
+    else headingRef.current?.focus()
+  }, [isSaving, workoutWrite._tag])
   const writeStatus = writeStatusOf(workoutWrite, { lifterName, isRemoved })
   const statusLine = writeStatus.pipe(
     Option.map(({ text, isProblem }) =>
@@ -209,7 +222,7 @@ const WaitingWorkoutArticle = ({
   )
   return (
     <article className={styles['waiting-workout-article']}>
-      <h3 className="text-heading-1">
+      <h3 ref={headingRef} className="text-heading-1" tabIndex={-1}>
         {lifterName}, {dayTextOf(finishedWorkout)}
       </h3>
       {statusLine}
@@ -243,9 +256,11 @@ const WaitingWorkoutArticle = ({
                 <p className="text-body-3">Check the sets, then save.</p>
               )}
               <PageAction
+                ref={saveButtonRef}
                 isMain={isSaveMain}
                 disabled={isSaving}
                 onClick={() => {
+                  isSavePressedRef.current = true
                   void save(checked)
                 }}
               >
@@ -281,7 +296,7 @@ const WaitingWorkoutArticle = ({
         )),
         Match.tag('Refused', () => (
           <>
-            <RepsTable exerciseSets={exerciseSetsOf(waiting, Option.none())} />
+            <RepsTable exerciseSets={exerciseSetsOf(waiting, changed)} />
             <button
               type="button"
               className="button-2"

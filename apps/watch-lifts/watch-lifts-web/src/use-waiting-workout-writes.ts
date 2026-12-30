@@ -63,8 +63,9 @@ interface Saved {
  * The checks are held as queries: the page's opening starts them, and a query
  * runs once however often its component mounts. Each is never stale and never
  * retried by itself. A save is held beside them for as long as the page is
- * open, and checks its lifter's workouts again once it is on the record,
- * since the next one waits for it.
+ * open, and checks its lifter's workouts again once it has an outcome, saved
+ * or refused, since the next one waits for it; a failed save leaves them
+ * waiting.
  */
 const useWaitingWorkoutWrites = (
   waiting: ReadonlyArray<FinishedWorkout.Waiting>
@@ -89,6 +90,9 @@ const useWaitingWorkoutWrites = (
   const [saving, setSaving] = useState<ReadonlyArray<FinishedWorkout.Id>>([])
   const [saveError, setSaveError] = useState<Error | null>(null)
 
+  const isSaving = (id: FinishedWorkout.Id): boolean =>
+    saving.some((savingId) => FinishedWorkout.hasId(savingId, id))
+
   const savedOf = (id: FinishedWorkout.Id): Option.Option<WorkoutWrite> =>
     pipe(
       Arr.findLast(saves, (saved) => FinishedWorkout.hasId(saved.id, id)),
@@ -100,13 +104,16 @@ const useWaitingWorkoutWrites = (
     submission: WorkoutSubmission.Type
   ): Promise<void> => {
     const id = FinishedWorkout.idOf(waitingWorkout.finishedWorkout)
+    // One save at a time per workout: its button is disabled while one runs.
+    if (isSaving(id)) return Promise.resolve()
     setSaving((before) => [...before, id])
     setSaveError(null)
     return runSmart(saveSubmission(submission))
       .then(async (workoutWrite) => {
         setSaves((before) => [...before, { id, workoutWrite }])
-        if (!isOnRecord(workoutWrite)) return
-        // The records read since are from before this write.
+        // A failed save leaves the workout unsaved, and its later ones waiting.
+        if (workoutWrite._tag === 'Unsaved') return
+        // The records read since may be from before this write.
         queryClient.removeQueries({ queryKey: TRAINING_RECORD_KEY })
         await queryClient.refetchQueries({ queryKey: checksKeyOf(recordKeyOf(waitingWorkout)) })
       })
@@ -144,7 +151,7 @@ const useWaitingWorkoutWrites = (
     isChecking: checks.some(({ isPending }) => isPending),
     error: checks.find(({ error }) => error !== null)?.error ?? saveError,
     retry,
-    isSaving: (id) => saving.some((savingId) => FinishedWorkout.hasId(savingId, id)),
+    isSaving,
     save,
   }
 }
