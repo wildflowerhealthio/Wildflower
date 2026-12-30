@@ -170,7 +170,10 @@ describe('workout draft', () => {
   it('should leave out sets kept under a key no `ExerciseRequest` id could be', () => {
     const keptUnderAnotherKey = JSON.stringify({
       workoutEntry: {
-        enteredSetRepsByExerciseRequestId: { 'not an id': [5], 'sr-squat': [5] },
+        enteredSetsByExerciseRequestId: {
+          'not an id': [{ reps: 5, isClean: true }],
+          'sr-squat': [{ reps: 5, isClean: true }],
+        },
         start: '2026-09-21T17:30:00.000Z',
       },
       lastEnteredAt: '2026-09-21T17:35:00.000Z',
@@ -191,7 +194,7 @@ describe('workout draft', () => {
     ).toEqual(Option.some(['sr-squat']))
   })
 
-  it('should keep each set done as its reps and whether it was clean, under the name every kept draft has', () => {
+  it('should keep each set done as its reps and whether it was clean', () => {
     // Arrange
     const start = DateTime.unsafeMake('2026-09-21T17:30:00Z')
     const workoutDraft: WorkoutDraft = {
@@ -214,7 +217,7 @@ describe('workout draft', () => {
     // Assert
     expect(kept).toEqual({
       workoutEntry: {
-        enteredSetRepsByExerciseRequestId: {
+        enteredSetsByExerciseRequestId: {
           'sr-squat': [{ reps: 5, isClean: true }, { reps: 5, isClean: false }, null],
         },
         start: '2026-09-21T17:30:00.000Z',
@@ -223,14 +226,11 @@ describe('workout draft', () => {
     })
   })
 
-  it('should read a set a draft keeps as its reps alone as clean, beside sets kept whole', () => {
+  it('should read a draft whose sets are kept as their reps alone as no draft', () => {
     // Arrange
     const keptAsReps = JSON.stringify({
       workoutEntry: {
-        enteredSetRepsByExerciseRequestId: {
-          'sr-squat': [5, 3, null],
-          'sr-bench-press': [{ reps: 5, isClean: false }, 5],
-        },
+        enteredSetRepsByExerciseRequestId: { 'sr-squat': [5, 3, null] },
         start: '2026-09-21T17:30:00.000Z',
       },
       lastEnteredAt: '2026-09-21T17:35:00.000Z',
@@ -246,21 +246,7 @@ describe('workout draft', () => {
     )
 
     // Assert
-    expect(
-      Option.map(resumed, ({ workoutEntry }) => workoutEntry.enteredSetsByExerciseRequestId)
-    ).toEqual(
-      Option.some({
-        'sr-squat': [
-          Option.some({ reps: 5, isClean: true }),
-          Option.some({ reps: 3, isClean: true }),
-          Option.none(),
-        ],
-        'sr-bench-press': [
-          Option.some({ reps: 5, isClean: false }),
-          Option.some({ reps: 5, isClean: true }),
-        ],
-      })
-    )
+    expect(resumed).toEqual(Option.none())
   })
 
   it('should read nothing and fail nothing on a store that refuses every call', () => {

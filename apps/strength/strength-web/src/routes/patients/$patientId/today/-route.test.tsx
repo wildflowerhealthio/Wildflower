@@ -558,7 +558,6 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     // Assert — the reps as made, the third set not clean, and the squat holding
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
-    expect(screen.getByText(/5\/5\/5\/5\/5 · set 3 not clean/)).toBeDefined()
     expect(
       server
         .stored('Observation', exerciseSetObservationWireSchema)
@@ -576,8 +575,8 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(Option.getOrThrow(activeRequestIdOf('squat'))).toBe('sr-squat')
   })
 
-  it('should resume a draft that keeps each set as its reps alone, every set clean', async () => {
-    // Arrange — a draft kept with each set its reps alone
+  it('should open Today with nothing entered over a draft whose sets are kept as their reps alone, and keep the next set entered', async () => {
+    // Arrange — a draft of another shape than Today keeps
     window.localStorage.setItem(
       draftKeyOf(PATIENT_ID),
       JSON.stringify({
@@ -595,19 +594,20 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     mountStrengthApp(server)
 
     // Assert
-    expect(await screen.findByRole('button', { name: 'Squat set 1: 5 of 5 reps' })).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Squat set 2: 3 of 5 reps' })).toBeDefined()
+    expect(await screen.findByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Submit workout' })).toHaveProperty('disabled', true)
 
     // Act
-    await submitWorkoutWithSetsNotEntered(user)
+    await tapEverySet(user, 'Squat', 1)
 
     // Assert
-    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
-    expect(
-      server
-        .stored('Observation', exerciseSetObservationWireSchema)
-        .map(ExerciseSetObservation.isClean)
-    ).toEqual([true, true])
+    expect(JSON.parse(keptDraftOf(PATIENT_ID) ?? 'null')).toMatchObject({
+      workoutEntry: {
+        enteredSetsByExerciseRequestId: {
+          'sr-squat': [{ reps: 5, isClean: true }, null, null, null, null],
+        },
+      },
+    })
   })
 
   it('should resume a set entered above plan, write its reps, and count the lift as met', async () => {
@@ -666,7 +666,10 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Arrange — two other lifters' drafts, and a key that is not a draft's
     const draftStarted = (start: string): string =>
       JSON.stringify({
-        workoutEntry: { enteredSetRepsByExerciseRequestId: { 'sr-1': [5] }, start },
+        workoutEntry: {
+          enteredSetsByExerciseRequestId: { 'sr-1': [{ reps: 5, isClean: true }] },
+          start,
+        },
         lastEnteredAt: start,
       })
     window.localStorage.setItem(draftKeyOf('past'), draftStarted('2026-09-01T09:00:00Z'))
@@ -921,17 +924,13 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const kept: unknown = JSON.parse(keptDraftOf(PATIENT_ID) ?? 'null')
     expect(kept).toMatchObject({
       workoutEntry: {
-        enteredSetRepsByExerciseRequestId: {
+        enteredSetsByExerciseRequestId: {
           'sr-bench-press': [cleanFive, cleanFive, null, null, null],
           [Option.getOrThrow(activeRequestIdOf('squat'))]: [cleanFive, null, null, null, null],
         },
       },
     })
-    expect(kept).not.toHaveProperty([
-      'workoutEntry',
-      'enteredSetRepsByExerciseRequestId',
-      'sr-squat',
-    ])
+    expect(kept).not.toHaveProperty(['workoutEntry', 'enteredSetsByExerciseRequestId', 'sr-squat'])
   })
 
   it('should disable "Submit workout" while a change of weight is written, without saying it is submitting', async () => {

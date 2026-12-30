@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   ExerciseConcept,
+  ExerciseSetObservation,
   Load,
   PlannedWorkout,
   StrongLifts5x5,
@@ -364,19 +365,13 @@ describe('PlannedWorkoutView', () => {
     // Act
     await chooseSetReps('Squat', 3, 'Not clean')
 
-    // Assert: the row closes on the set, which says it was not clean.
-    expect(openChoicesLabels()).toEqual([])
+    // Assert: the row stays open, the toggle pressed and still focused, and the set says it was not clean.
+    expect(openChoicesLabels()).toEqual(['Squat set 3 reps'])
+    const notClean = screen.getByRole('button', { name: 'Not clean' })
+    expect(notClean.getAttribute('aria-pressed')).toBe('true')
+    expect(document.activeElement).toBe(notClean)
     const thirdSet = screen.getByRole('button', { name: 'Squat set 3: 5 of 5 reps, not clean' })
-    expect(document.activeElement).toBe(thirdSet)
     expect(setLabels('Squat').filter((label) => label?.endsWith('not clean'))).toHaveLength(1)
-
-    // Act: open its row again
-    await user.click(thirdSet)
-
-    // Assert
-    expect(screen.getByRole('button', { name: 'Not clean' }).getAttribute('aria-pressed')).toBe(
-      'true'
-    )
 
     // Act
     await user.click(thirdSet)
@@ -404,6 +399,41 @@ describe('PlannedWorkoutView', () => {
       'hold',
       'increment',
       'increment',
+    ])
+  })
+
+  it('should write a set marked after a set not done as the set it is on the record: the written second', async () => {
+    // Arrange: squat 5 / not done / 5 not clean / 5 / 5
+    const plannedWorkout = plannedWorkoutOf(strongLifts)
+    const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
+    const user = userEvent.setup()
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ plannedWorkout, onSubmit })} />)
+    await tapSets('Squat', 5)
+    await chooseSetReps('Squat', 2, 'Not done')
+    await chooseSetReps('Squat', 3, 'Not clean')
+
+    // Act
+    await user.click(submitButton())
+    await user.click(finishWorkoutButton())
+
+    // Assert: four sets written, numbered as written, the second not clean.
+    const workoutSubmission = onSubmit.mock.calls[0]?.[0]
+    if (workoutSubmission === undefined) throw new Error('nothing submitted')
+    const submitted = made(
+      PlannedWorkout.submit({
+        plannedWorkout,
+        start: workoutSubmission.start,
+        end: workoutSubmission.end,
+        setsByExerciseId: workoutSubmission.setsByExerciseId,
+        subject: SUBJECT,
+        mintId: (idToMint) => JSON.stringify(idToMint),
+      })
+    )
+    expect(submitted.exerciseSetObservations.map(ExerciseSetObservation.isClean)).toEqual([
+      true,
+      false,
+      true,
+      true,
     ])
   })
 
@@ -1200,7 +1230,8 @@ const tapSets = async (exerciseName: string, sets: number): Promise<void> => {
 
 /**
  * Put a done set right: tap the named exercise's set `setNumber` (counting
- * from 1) to open its reps row, then choose `choice` — a count, or "Not done".
+ * from 1) to open its reps row, unless it is open already, then choose
+ * `choice` — a count, "Not clean" or "Not done".
  */
 const chooseSetReps = async (
   exerciseName: string,
@@ -1208,9 +1239,10 @@ const chooseSetReps = async (
   choice: string
 ): Promise<void> => {
   const user = userEvent.setup({ delay: null })
-  await user.click(
-    screen.getByRole('button', { name: new RegExp(`^${exerciseName} set ${setNumber}: \\d+ of`) })
-  )
+  if (screen.queryByRole('group', { name: `${exerciseName} set ${setNumber} reps` }) === null)
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`^${exerciseName} set ${setNumber}: \\d+ of`) })
+    )
   await user.click(
     within(screen.getByRole('group', { name: `${exerciseName} set ${setNumber} reps` })).getByRole(
       'button',
