@@ -31,7 +31,7 @@ const exerciseNameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string
 
 /**
  * One exercise of a planned workout: its name, its load (the largest thing
- * on it) with sets × reps, the plates for each side of the bar, "failure N of
+ * on it) with sets × reps, the weight for each side of the bar, "failure N of
  * M" once it has failed at its load, and a {@link SetRepsButton} per set.
  *
  * @remarks
@@ -41,9 +41,9 @@ const exerciseNameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string
  * "Not done", enters it, closes them and puts focus back on the set.
  * "Change weight" ({@link ExerciseLoadChange}) sits under the load it
  * changes, and its editor opens there, above the sets. Its warm-up sets
- * ({@link ExerciseWarmUp}) open beside it, when it has any. The plates and the
- * warm-up are for the lifter at the rack, so a workout already submitted
- * shows neither.
+ * ({@link ExerciseWarmUp}) open beside it, when it has any. The weight a side
+ * and the warm-up are for the lifter at the rack, so a workout already
+ * submitted shows neither.
  */
 const PlannedWorkoutExercise = ({
   plannedWorkoutExercise,
@@ -83,7 +83,7 @@ const PlannedWorkoutExercise = ({
   /**
    * Called with the load the lifter saved for the exercise, another than the
    * one it has. Absent where the load is not the lifter's to change (a
-   * workout already submitted): "Change weight", the plates and the warm-up
+   * workout already submitted): "Change weight", the weight a side and the warm-up
    * are then not shown.
    */
   readonly onChangeLoad?: (load: Load.Type) => void
@@ -141,7 +141,7 @@ const PlannedWorkoutExercise = ({
         <h3 className={cn('text-heading-2', styles['planned-workout-exercise__name'])}>
           {exerciseName}
         </h3>
-        <div className={styles['planned-workout-exercise__load-and-plates']}>
+        <div className={styles['planned-workout-exercise__load-and-bar-loading']}>
           <p className={styles['planned-workout-exercise__prescription']}>
             <span className={cn('text-heading-5', styles['planned-workout-exercise__load'])}>
               {formatLoad(ExerciseRequest.loadOf(exerciseRequest))}
@@ -153,8 +153,8 @@ const PlannedWorkoutExercise = ({
           {barLoading.pipe(
             Option.map((shownBarLoading) => (
               <p
-                key="plates"
-                className={cn('text-heading-1', styles['planned-workout-exercise__plates'])}
+                key="bar-loading"
+                className={cn('text-heading-1', styles['planned-workout-exercise__bar-loading'])}
               >
                 {barLoadingLineOf(shownBarLoading)}
               </p>

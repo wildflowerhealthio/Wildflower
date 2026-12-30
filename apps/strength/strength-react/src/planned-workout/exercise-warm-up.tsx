@@ -8,8 +8,8 @@ import styles from './exercise-warm-up.module.css'
 
 /**
  * "Warm-up" on one exercise of a planned workout, closed until opened: its
- * warm-up sets, lightest first, each with its load, reps and plates. They are
- * read, never entered.
+ * warm-up sets, lightest first, each with its load, reps and weight a side.
+ * They are read, never entered.
  */
 const ExerciseWarmUp = ({
   exerciseName,
