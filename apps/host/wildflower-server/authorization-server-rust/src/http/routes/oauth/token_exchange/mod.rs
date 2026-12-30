@@ -55,10 +55,11 @@ pub enum TokenPayload {
     /// omitted (RFC 6749 §3.2), so it is answered `invalid_request`, as a body
     /// with no `grant_type` is.
     #[serde(rename = "")]
-    NoGrantType,
+    EmptyGrantType,
     /// Any other `grant_type`: one this endpoint does not take, answered
-    /// `unsupported_grant_type` (RFC 6749 §5.2). The variants above are the
-    /// list of grant types the endpoint takes.
+    /// `unsupported_grant_type` (RFC 6749 §5.2). `AuthorizationCode`,
+    /// `DeviceCode` and `RefreshToken` are the list of grant types the
+    /// endpoint takes.
     #[serde(other)]
     Unsupported,
 }
@@ -115,7 +116,7 @@ pub(super) async fn handle_token_request(
         TokenPayload::RefreshToken { refresh_token } => {
             exchanger.exchange_refresh_token(&authenticated_client, &refresh_token, now)
         }
-        TokenPayload::NoGrantType => {
+        TokenPayload::EmptyGrantType => {
             return TokenError::bad_request(
                 OAuthErrorCode::InvalidRequest,
                 Some("Missing grant_type"),
