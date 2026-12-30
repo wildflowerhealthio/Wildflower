@@ -7,8 +7,8 @@
 //!
 //! [rs]: ../../../../../docs/Agents/Review%20Standards%20Reference.md
 
-use std::fs;
-use std::io;
+use std::fs::{self, DirBuilder, OpenOptions};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -75,6 +75,41 @@ pub fn validate_file_name(name: &str) -> Result<(), SaveError> {
     Ok(())
 }
 
+/// The builder a recordings folder is created with and the options a
+/// recording is opened with.
+///
+/// Recordings hold response bodies as the portal sent them, so on Unix
+/// desktops a folder the app creates is readable by its owner only (0700),
+/// and so is each recording (0600). A folder that already exists keeps its
+/// mode, which the person may have chosen. Android's shared storage ignores
+/// modes, and iOS keeps the folder in the app's own container, so both keep
+/// the platform's defaults.
+fn owner_only_builders() -> (DirBuilder, OpenOptions) {
+    let mut folder = DirBuilder::new();
+    folder.recursive(true);
+    let mut recording = OpenOptions::new();
+    recording.write(true).create(true).truncate(true);
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    {
+        use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+        folder.mode(0o700);
+        recording.mode(0o600);
+    }
+    (folder, recording)
+}
+
+/// Creates `recordings_dir` and any missing parent, readable by its owner
+/// only where the platform allows ([`owner_only_builders`]). An existing
+/// folder is left as it is.
+///
+/// # Errors
+///
+/// Returns an error if the folder can't be created.
+pub fn create_recordings_dir(recordings_dir: &Path) -> io::Result<()> {
+    let (folder, _) = owner_only_builders();
+    folder.create(recordings_dir)
+}
+
 /// Distinguishes concurrent saves within one process; the pid distinguishes
 /// them across processes. Only the temporary name needs it.
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -93,7 +128,7 @@ static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 pub fn save_har(recordings_dir: &Path, file_name: &str, text: &str) -> Result<PathBuf, SaveError> {
     validate_file_name(file_name)?;
 
-    fs::create_dir_all(recordings_dir)?;
+    create_recordings_dir(recordings_dir)?;
 
     let target = recordings_dir.join(file_name);
     if target.try_exists()? {
@@ -106,7 +141,11 @@ pub fn save_har(recordings_dir: &Path, file_name: &str, text: &str) -> Result<Pa
         std::process::id()
     ));
 
-    if let Err(error) = fs::write(&temporary, text) {
+    let (_, recording) = owner_only_builders();
+    let written = recording
+        .open(&temporary)
+        .and_then(|mut file| file.write_all(text.as_bytes()));
+    if let Err(error) = written {
         let _ = fs::remove_file(&temporary);
         return Err(SaveError::Io(error));
     }
@@ -170,6 +209,45 @@ mod tests {
 
         assert!(path.starts_with(&target_dir));
         assert!(target_dir.is_dir());
+    }
+
+    /// The mode bits `path` grants its group and others.
+    #[cfg(unix)]
+    fn group_and_other_bits(path: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(path).expect("metadata").permissions().mode() & 0o077
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_created_folder_and_its_recordings_are_readable_by_their_owner_only() {
+        let root = tempfile::tempdir().expect("tempdir");
+        let target_dir = root.path().join("Wildflower Recordings");
+
+        let path = save_har(&target_dir, "a.har", "{}").expect("save succeeds");
+
+        assert_eq!(group_and_other_bits(&path), 0, "the recording");
+        assert_eq!(group_and_other_bits(&target_dir), 0, "the folder");
+    }
+
+    /// The person may have opened the folder on purpose, so its mode stays;
+    /// the recording itself is still the owner's only.
+    #[cfg(unix)]
+    #[test]
+    fn an_existing_folder_keeps_its_mode() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        fs::set_permissions(dir.path(), PermissionsExt::from_mode(0o755)).expect("open it");
+
+        let path = save_har(dir.path(), "a.har", "{}").expect("save succeeds");
+
+        let folder_mode = fs::metadata(dir.path())
+            .expect("metadata")
+            .permissions()
+            .mode();
+        assert_eq!(folder_mode & 0o777, 0o755, "the folder");
+        assert_eq!(group_and_other_bits(&path), 0, "the recording");
     }
 
     #[test]
@@ -268,7 +346,7 @@ mod tests {
         fs::write(&occupied, "not a directory").expect("seed");
 
         let error =
-            save_har(&occupied, "a.har", "{}").expect_err("expected create_dir_all to fail");
+            save_har(&occupied, "a.har", "{}").expect_err("expected the folder creation to fail");
 
         assert!(matches!(error, SaveError::Io(_)), "{error:?}");
     }
