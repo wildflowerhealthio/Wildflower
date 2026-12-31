@@ -2403,7 +2403,7 @@ read through the import's record key index (`RecordKeyIndex`,
   terminal record is saved as new, `id` that record's id, whose `Create`
   holds the one write; **`LinkToExisting`** `{ existingId }`, merged into
   a server record that nothing is written for; **`DontAdd`**;
-  **`CombinedIntoUndecidedRecord`**, another constituent of a terminal
+  **`CombinedIntoUndecidedRecord`**, a nonterminal constituent of a terminal
   record the plan holds that nothing is decided for, waiting on that
   record's decision; **`Open`**, nothing decided and the decision the
   record's own (the terminal record, or a record whose chain of
@@ -2418,7 +2418,7 @@ read through the import's record key index (`RecordKeyIndex`,
   into a server record, as a merge there taking no field is, and `DontAdd`
   where it is not added, and `CombinedIntoUndecidedRecord` while it is
   undecided. A **`LandedRecord`** says which of the last two it is by
-  `isOtherConstituent`, whether its terminal entry is another entry. Readers answer from it:
+  `isNonterminalConstituent`, whether its terminal entry is another entry. Readers answer from it:
   **`labelOf(resolved)`**, its tag, how the plan counts it
   (**`Label`**, the type of the `as const` tuple **`labels`**, which lists
   every tag); **`isUndecided(resolved)`**, whether it is `Open` or
@@ -2434,7 +2434,7 @@ read through the import's record key index (`RecordKeyIndex`,
   joins it by key. **`makeResolvedRecord(landed, written)`** makes one by
   one exhaustive match on what the choice that decides its record makes
   of its resolved resource: nothing decided is `CombinedIntoUndecidedRecord`
-  for another constituent (`isOtherConstituent`), else `Open`; saved as new is
+  for a nonterminal constituent (`isNonterminalConstituent`), else `Open`; saved as new is
   `Create`, writing what `written` holds, else its new record; combined
   into a new record is `CombinedIntoNewRecord`; merged into existing is `Update`
   when `written` holds a write, and `LinkToExisting` when it holds none;
@@ -2504,7 +2504,7 @@ read through the import's record key index (`RecordKeyIndex`,
   and those listed under Needs a decision; how many records there are is
   **`recordsOf`** (their sum) and how many are open the count under `Open`:
   the records waiting on a decision of their own, as many as
-  `ImportPlan.keysToDecide` names. Another constituent of an undecided
+  `ImportPlan.keysToDecide` names. A nonterminal constituent of an undecided
   record counts under `CombinedIntoUndecidedRecord`, in its file set's
   counts and overall.
   A record nothing is written for though its choice would write something
@@ -2611,7 +2611,7 @@ read through the import's record key index (`RecordKeyIndex`,
   record counts in the line of each set that holds or names it
   (`FileSetMember.memberOf`), once however many file-set records of it the set
   has, the sets in the order a record is first in them. Its tests pin
-  another constituent of an undecided record counted under
+  a nonterminal constituent of an undecided record counted under
   `CombinedIntoUndecidedRecord` and its terminal record alone under
   `Open`, in each file set and overall, as many open as
   `ImportPlan.keysToDecide` names.

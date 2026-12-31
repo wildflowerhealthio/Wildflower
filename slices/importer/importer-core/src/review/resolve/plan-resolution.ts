@@ -64,7 +64,7 @@ type Label = (typeof labels)[number]
  * - `LinkToExisting`: merged into a server record that nothing is written
  *   for; `existingId` is that record's id.
  * - `DontAdd`: not added.
- * - `CombinedIntoUndecidedRecord`: another constituent of a terminal
+ * - `CombinedIntoUndecidedRecord`: a nonterminal constituent of a terminal
  *   record the plan holds, for which nothing is decided. Its decision is
  *   that record's: it waits on it, blocking the write as `Open` does.
  * - `Open`: nothing decided, and the decision is the record's own
@@ -294,8 +294,8 @@ class LandedRecord
     readonly references: readonly ResolvedReference[]
     /** What the choice that decides the record makes of the resolved resource; `None` while nothing is decided for it. */
     readonly landedChoice: Option.Option<LandedChoice>
-    /** Whether the record is another constituent of a terminal record the plan holds, whose choice decides it. */
-    readonly isOtherConstituent: boolean
+    /** Whether the record is a nonterminal constituent of a terminal record the plan holds, whose choice decides it. */
+    readonly isNonterminalConstituent: boolean
   }>
   implements RecordKeyed.Type, IncomingResource.Type, FileSetMember.Type, RecordReviewed.Type
 {
@@ -341,7 +341,7 @@ const landedChoiceOfOwn = (
 
 /**
  * What `choice`, that of `terminal`, makes of `resolvedResource`, the
- * resolved resource of another constituent of its record: it goes wherever
+ * resolved resource of a nonterminal constituent of its record: it goes wherever
  * that record goes, bringing its identifiers and taking no field.
  */
 const landedChoiceOfCombined = (
@@ -412,7 +412,7 @@ const makeLandedRecord = (
       })
     ),
     landedChoice: landedChoiceOf(entry, terminal, resolvedResource),
-    isOtherConstituent: Option.exists(
+    isNonterminalConstituent: Option.exists(
       terminal,
       (terminalEntry) => !RecordKeyed.sameKey(terminalEntry, entry)
     ),
@@ -466,7 +466,7 @@ const literalReferenceIfAdded = (landed: LandedRecord): Option.Option<string> =>
  * `CombinedIntoNewRecord`; merged into existing is `Update` when `written`
  * holds the server record's write and `LinkToExisting` when it holds none;
  * not added is `DontAdd`. Nothing decided is `CombinedIntoUndecidedRecord`
- * for another constituent of a terminal record the plan holds, which is
+ * for a nonterminal constituent of a terminal record the plan holds, which is
  * undecided, else `Open`: a record waiting on a decision of its own, the
  * terminal record itself or one whose chain of combinations names a record
  * the plan does not hold or comes back on itself.
@@ -483,7 +483,7 @@ const makeResolvedRecord = (
     entry: landed.entry,
     outcome: Option.match(landed.landedChoice, {
       onNone: () =>
-        landed.isOtherConstituent ? Outcome.CombinedIntoUndecidedRecord() : Outcome.Open(),
+        landed.isNonterminalConstituent ? Outcome.CombinedIntoUndecidedRecord() : Outcome.Open(),
       onSome: Match.valueTags({
         SavedAsNew: ({ newRecord }) =>
           Outcome.Create({ written: Option.getOrElse(written, () => newRecord) }),
