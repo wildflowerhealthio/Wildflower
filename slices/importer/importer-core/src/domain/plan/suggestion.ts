@@ -8,6 +8,7 @@ import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-ty
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { type Array as Arr, Data, Option } from 'effect'
 
+import type * as RecordWithMatches from '../candidates/record-with-matches.ts'
 import type * as Difference from '../differences/difference.ts'
 import type * as RecordChoice from './record-choice.ts'
 
@@ -28,7 +29,7 @@ interface MergeChanges {
  * Why a record is suggested what it is. Every record has exactly one
  * reason, by what its matches' grades say and nothing else of them. The
  * reason holds the matches it was reached on, and nothing else of a plan
- * entry does ({@link matchesOf}).
+ * entry does ({@link matchesOf}, {@link matchesWithIncomingRecordsOf}).
  *
  * @remarks
  * Which reason a record gets is `suggestRecord`'s to say. What each holds:
@@ -40,6 +41,11 @@ interface MergeChanges {
  *   does.
  * - `MatchCertain` also: what the merge changes of the server record
  *   ({@link MergeChanges}).
+ * - `MatchesIncomingRecords`: `matchesWithIncomingRecords`, every other
+ *   record of the import matched to the record, of any grade, as Grade gave
+ *   them. The server holds no match of it. The records that match each other
+ *   are asked about in one question (`SamePersonQuestion`), and the record
+ *   has no choice until that is answered, however sure its matches are.
  * - `NamesNoPatient` and `NoMatch`: nothing.
  */
 type Reason = Data.TaggedEnum<{
@@ -47,13 +53,17 @@ type Reason = Data.TaggedEnum<{
     readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>
   }
   MatchNotCertain: { readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> }
+  MatchesIncomingRecords: {
+    readonly matchesWithIncomingRecords: Arr.NonEmptyReadonlyArray<RecordWithMatches.MatchWithIncomingRecord>
+  }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NamesNoPatient: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoMatch: Record<never, never>
 }>
 
-const { MatchCertain, MatchNotCertain, NamesNoPatient, NoMatch, $match } = Data.taggedEnum<Reason>()
+const { MatchCertain, MatchNotCertain, MatchesIncomingRecords, NamesNoPatient, NoMatch, $match } =
+  Data.taggedEnum<Reason>()
 
 type MatchCertain = ReturnType<typeof MatchCertain>
 type MatchNotCertain = ReturnType<typeof MatchNotCertain>
@@ -78,10 +88,26 @@ const reasonForMatches = (
     onNone: () => MatchNotCertain({ matches }),
   })
 
-/** The matches a record suggested for `reason` has: those the reason holds, none for a record with no match. */
+/** The server records matched to a record suggested for `reason`: those the reason holds, none for a record the server holds no match of. */
 const matchesOf: (reason: Reason) => readonly ResourceMatch.Type[] = $match({
   MatchCertain: ({ matches }) => matches,
   MatchNotCertain: ({ matches }) => matches,
+  MatchesIncomingRecords: () => [],
+  NamesNoPatient: () => [],
+  NoMatch: () => [],
+})
+
+/**
+ * The other records of the import a record suggested for `reason` is asked
+ * about with: those a `MatchesIncomingRecords` holds, none for any other
+ * reason, whose record is not asked about for them.
+ */
+const matchesWithIncomingRecordsOf: (
+  reason: Reason
+) => readonly RecordWithMatches.MatchWithIncomingRecord[] = $match({
+  MatchCertain: () => [],
+  MatchNotCertain: () => [],
+  MatchesIncomingRecords: ({ matchesWithIncomingRecords }) => matchesWithIncomingRecords,
   NamesNoPatient: () => [],
   NoMatch: () => [],
 })
@@ -101,7 +127,7 @@ const make = (choice: Option.Option<RecordChoice.Type>, reason: Reason): Type =>
 /** A reason the reviewer is asked about a record for ({@link isAskedOfReviewer}). */
 type AskedOfReviewerReason = Extract<
   Reason,
-  { readonly _tag: 'MatchNotCertain' | 'NamesNoPatient' }
+  { readonly _tag: 'MatchNotCertain' | 'MatchesIncomingRecords' | 'NamesNoPatient' }
 >
 
 /**
@@ -112,19 +138,22 @@ const isAskedOfReviewer = (reason: Reason): reason is AskedOfReviewerReason =>
   $match(reason, {
     MatchCertain: () => false,
     MatchNotCertain: () => true,
+    MatchesIncomingRecords: () => true,
     NamesNoPatient: () => true,
     NoMatch: () => false,
   })
 
 /**
  * Whether a record suggested for `reason` keeps an import with no reviewer
- * from writing anything: one asked of the reviewer whose answer decides
- * which server record it merges into. A record that names no patient does not: it is suggested Don't add, which
- * writes nothing of it.
+ * from writing anything while it has no choice: one asked of the reviewer
+ * whose answer decides which server record it merges into, or which other
+ * records of the import it is one with. A record that names no patient does
+ * not: it is suggested Don't add, which writes nothing of it.
  */
 const blocksImportWithNoReviewer: (reason: Reason) => boolean = $match({
   MatchCertain: () => false,
   MatchNotCertain: () => true,
+  MatchesIncomingRecords: () => true,
   NamesNoPatient: () => false,
   NoMatch: () => false,
 })
@@ -133,7 +162,9 @@ export {
   blocksImportWithNoReviewer,
   isAskedOfReviewer,
   make,
+  MatchesIncomingRecords,
   matchesOf,
+  matchesWithIncomingRecordsOf,
   NamesNoPatient,
   NoMatch,
   reasonForMatches,

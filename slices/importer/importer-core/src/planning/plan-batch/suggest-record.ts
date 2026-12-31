@@ -1,5 +1,5 @@
 /**
- * Suggest a record: the four rules that choose the suggestion one record of
+ * Suggest a record: the five rules that choose the suggestion one record of
  * an import plan defaults to.
  *
  * @packageDocumentation
@@ -95,32 +95,49 @@ const choiceSuggestedFor = (
   )
 
 /**
- * The suggestion for one record, by what its matches' grades say and
- * nothing else of them (`Suggestion.Reason`):
+ * The suggestion for one record, by what its matches say
+ * (`Suggestion.Reason`):
  *
- * - It has matches. Is exactly one of them certain
+ * - The server holds matches of it. Is exactly one of them certain
  *   (`RecordWithMatches.certainMatchOf`)?
  *   1. Yes: merge into it, taking the fields that fill a gap (none when no
  *      difference fills one), the reason holding what the merge changes.
  *   2. No: Needs a decision, nothing pre-selected. Why none is
  *      certain is each match's basis to say.
- * - It has no match. Is it missing its patient (`patientSubjectOfRecord`)?
- *   3. Yes: Needs a decision, Don't add pre-selected, so a record no
+ * - The server holds none. Do other records of the import match it
+ *   (`RecordWithMatches.Parts.matchesWithIncomingRecords`)?
+ *   3. Yes: Needs a decision, nothing pre-selected, whatever the grades: it
+ *      is asked about with those it matches (`SamePersonQuestion`), and no
+ *      record is combined with another unless a reviewer says so.
+ * - It has no match at all. Is it missing its patient (`patientSubjectOfRecord`)?
+ *   4. Yes: Needs a decision, Don't add pre-selected, so a record no
  *      patient's view would show is written only when the reviewer says so,
  *      and a capture full of them does not hold up the import. A type that
  *      is never one patient's record is never missing one, and neither is
  *      a source file.
- *   4. No: save as new.
+ *   5. No: save as new.
+ *
+ * @remarks
+ * A record with a server match follows rules 1 and 2 whatever it matches in
+ * the import: the question of a record it matches lists it. The third rule
+ * reads the record's own matches and nothing of the records ahead of it, so
+ * no order of the files changes which records are asked about.
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   const { recordWithMatches } = facts
-  const { matches } = recordWithMatches
+  const { matches, matchesWithIncomingRecords } = recordWithMatches
   if (Arr.isNonEmptyReadonlyArray(matches)) {
     const reason = Suggestion.reasonForMatches(matches, (certainMatch) => ({
       differences: differencesFor(facts, certainMatch),
       identifiersAdded: identifiersAddedTo(facts, certainMatch),
     }))
     return Suggestion.make(choiceSuggestedFor(facts, reason), reason)
+  }
+  if (Arr.isNonEmptyReadonlyArray(matchesWithIncomingRecords)) {
+    return Suggestion.make(
+      Option.none(),
+      Suggestion.MatchesIncomingRecords({ matchesWithIncomingRecords })
+    )
   }
 
   return PatientSubject.isMissing(patientSubjectOfRecord(recordWithMatches.record))

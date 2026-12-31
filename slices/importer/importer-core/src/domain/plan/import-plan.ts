@@ -11,7 +11,8 @@ import {
   type FhirResourceWithId,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal, HashSet, Option, pipe } from 'effect'
+import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
+import { Array as Arr, Equal, Function, HashMap, HashSet, Option, pipe } from 'effect'
 
 import type * as LogicalReferenceMap from '../candidates/logical-reference-map.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
@@ -23,6 +24,7 @@ import * as ContributionsMemo from './contributions-memo.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
+import * as SamePersonQuestion from './same-person-question.ts'
 
 /**
  * One entry per record of an import, in plan order, each holding its
@@ -198,19 +200,22 @@ const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
  * The keys of the records a decision is waited on, each once, in plan
  * order: for each undecided record ({@link isUndecided}), its terminal
  * record, where the decision is made, or the record itself when it has none.
+ * The records waiting on one `SamePersonQuestion` are one decision: the
+ * first of them stands for them all
+ * (`SamePersonQuestion.firstStillUndecidedByKey`).
  *
  * @remarks
  * So the constituents of one record are one decision, however many of them
- * are undecided.
+ * are undecided, and so are the records that may be one person.
  */
-const keysToDecide = (plan: Type): readonly RecordKey.Type[] =>
-  pipe(
-    plan.entries.filter((entry) => isUndecided(plan, entry)),
-    Arr.map((entry) =>
-      RecordKeyed.keyOf(Option.getOrElse(terminalEntryOf(plan, entry), () => entry))
-    ),
-    Arr.dedupe
-  )
+const keysToDecide = (plan: Type): readonly RecordKey.Type[] => {
+  const firstStillUndecidedByKey = SamePersonQuestion.firstStillUndecidedByKey(plan)
+  const keysWhereDecided = plan.entries
+    .filter((entry) => isUndecided(plan, entry))
+    .map((entry) => RecordKeyed.keyOf(Option.getOrElse(terminalEntryOf(plan, entry), () => entry)))
+    .map((key) => Option.getOrElse(HashMap.get(firstStillUndecidedByKey, key), () => key))
+  return dedupeInOrderBy(keysWhereDecided, Function.identity)
+}
 
 /** The existing record `entry`'s effective choice merges it into; `None` for any other choice and for no choice. */
 const existingResourceIfMergeChosen = (entry: PlanEntry.Type): Option.Option<FhirResourceWithId> =>

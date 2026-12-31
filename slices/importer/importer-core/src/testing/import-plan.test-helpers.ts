@@ -124,10 +124,11 @@ const recordWithMatches = (
   recordWithCandidates: RecordWithCandidates.Type,
   patientOfRecord: PatientOfQuery.Type = PatientOfQuery.NotCompared()
 ): RecordWithMatches.Type =>
-  RecordWithMatches.make(
-    recordWithCandidates.record,
-    gradeCandidatesOfRecord(recordWithCandidates, patientOfRecord)
-  )
+  RecordWithMatches.make({
+    record: recordWithCandidates.record,
+    matches: gradeCandidatesOfRecord(recordWithCandidates, patientOfRecord),
+    matchesWithIncomingRecords: [],
+  })
 
 /** A search that found `resources` exactly, by identifier, in that order. */
 const exactMatches = (
@@ -331,7 +332,13 @@ const undecidedTyraEntry = (): PlanEntry.Type => {
 const recordsWithMatchesOf = (
   entries: readonly PlanEntry.Type[]
 ): readonly RecordWithMatches.Type[] =>
-  entries.map((entry) => RecordWithMatches.make(entry.record, PlanEntry.matchesOf(entry)))
+  entries.map((entry) =>
+    RecordWithMatches.make({
+      record: entry.record,
+      matches: PlanEntry.matchesOf(entry),
+      matchesWithIncomingRecords: Suggestion.matchesWithIncomingRecordsOf(entry.suggestion.reason),
+    })
+  )
 
 /**
  * The entry of the one record `fileSetRecords` make, suggested what

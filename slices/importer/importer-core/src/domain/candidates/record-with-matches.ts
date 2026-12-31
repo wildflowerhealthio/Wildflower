@@ -1,10 +1,10 @@
 /**
- * A record with matches: an incoming record beside the server records
- * matched to it, each graded.
+ * A record with matches: an incoming record beside the server records and
+ * the other incoming records matched to it, each graded.
  *
  * @packageDocumentation
  */
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { type MatchBasis, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResourceWithId,
   type FhirResourceWithoutId,
@@ -16,6 +16,21 @@ import type * as IncomingRecord from '../records/incoming-record.ts'
 import * as IncomingResource from '../records/incoming-resource.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
+
+/**
+ * A match with another record of the import, `incomingRecord`: what a
+ * `ResourceMatch.Type` is of a server record. `basis` is what the two are a
+ * match on as the matcher graded them (`matchingPairsAmong`), which gives
+ * its grade (`MatchBasis.gradeOf`).
+ *
+ * @remarks
+ * It holds a key and no resource: what the other record is, and where it
+ * goes, is read off its plan entry.
+ */
+interface MatchWithIncomingRecord {
+  readonly incomingRecord: RecordKey.Type
+  readonly basis: MatchBasis.Type
+}
 
 /** What a record with matches is made of: every field of {@link RecordWithMatches}. */
 interface Parts {
@@ -35,10 +50,16 @@ interface Parts {
    * and this holds what that step gave.
    */
   readonly matches: readonly ResourceMatch.Type[]
+  /**
+   * Every other record of the import matched to the record, each once, best
+   * grade first, those of one grade in merge order. Each of two that match
+   * holds the other. None for a record that is no Patient or Practitioner.
+   */
+  readonly matchesWithIncomingRecords: readonly MatchWithIncomingRecord[]
 }
 
 /**
- * One incoming record and the server records matched to it ({@link Parts}).
+ * One incoming record and what is matched to it ({@link Parts}).
  *
  * @remarks
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds its
@@ -70,20 +91,19 @@ class RecordWithMatches
 type Type = RecordWithMatches
 
 /**
- * `record` beside its `matches`.
- *
- * @param matches - The server records matched to the record, as graded
- *   (`gradeCandidatesOfImport`). Its caller keeps one rule: they are the
- *   matches of the record's candidates, each once, best grade first.
+ * A record beside its matches, as graded (`gradeCandidatesOfImport`). Its
+ * caller keeps one rule: `matches` are those of the record's candidates and
+ * `matchesWithIncomingRecords` those of the import's other records, each
+ * once, best grade first.
  */
-const make = (record: IncomingRecord.Type, matches: readonly ResourceMatch.Type[]): Type =>
-  new RecordWithMatches({ record, matches })
+const make = (parts: Parts): Type => new RecordWithMatches(parts)
 
-/** `record` with no server record matched to it. */
-const unmatched = (record: IncomingRecord.Type): Type => make(record, [])
+/** `record` with nothing matched to it. */
+const unmatched = (record: IncomingRecord.Type): Type =>
+  make({ record, matches: [], matchesWithIncomingRecords: [] })
 
 /**
- * The record's certain match: the only one of its matches graded
+ * The record's certain match: the only one of its server matches graded
  * `certain` (`ResourceMatch.onlyCertainMatchAmong`), `None` when none is,
  * and when several are. A record is merged with nobody asked on this
  * answer.
@@ -92,4 +112,4 @@ const certainMatchOf = ({ matches }: Type): Option.Option<FhirResourceWithId> =>
   ResourceMatch.onlyCertainMatchAmong(matches)
 
 export { certainMatchOf, make, unmatched }
-export type { Parts, Type }
+export type { MatchWithIncomingRecord, Parts, Type }

@@ -1,6 +1,8 @@
 /**
- * Grade: every candidate of an import made a match, once. It gives each
- * record of the import beside the server records matched to it. A record
+ * Grade: every candidate of an import made a match, once, and its Patients
+ * and Practitioners graded against each other. It gives each record of the
+ * import beside the server records and the other incoming records matched to
+ * it. A record
  * that names a patient is graded knowing what was found for that patient,
  * which says whether a server record that shares its number is hers. Which
  * record of the import a reference names is known here and nowhere in the
@@ -11,6 +13,9 @@
 import {
   gradeCandidatesByIdentifier,
   gradeCandidates,
+  matchingPairsAmong,
+  MatchBasis,
+  MatchGrade,
   MatchQuery,
   PatientOfQuery,
   type ResourceMatch,
@@ -21,10 +26,12 @@ import {
   LogicalReference,
   PatientSubject,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Either, HashMap, Option } from 'effect'
 
 import {
   LogicalReferenceMap,
+  IncomingRecord,
   IncomingResource,
   type RecordKey,
   RecordKeyed,
@@ -139,6 +146,46 @@ const gradeExternalReferenceTargetCandidates = (
   )
 
 /**
+ * The matches of each of `records` among the others, by the record's key,
+ * best grade first, those of one grade in merge order
+ * (`IncomingRecord.inMergeOrder`): each pair the matcher finds
+ * (`matchingPairsAmong`), written on both its records. A record that matches
+ * none is absent.
+ *
+ * @remarks
+ * A record is compared though the server holds a match of it. It reads the
+ * records alone, so no order of the files changes who matches whom or how
+ * surely.
+ */
+const gradeIncomingRecordsAgainstEachOther = (
+  records: readonly IncomingRecord.Type[]
+): HashMap.HashMap<RecordKey.Type, readonly RecordWithMatches.MatchWithIncomingRecord[]> => {
+  const matchesOfEachRecord = matchingPairsAmong(
+    IncomingRecord.inMergeOrder(records),
+    IncomingResource.resourceOf
+  ).flatMap(({ pair: [first, second], basis }) => {
+    const [firstKey, secondKey] = [RecordKeyed.keyOf(first), RecordKeyed.keyOf(second)]
+    return [
+      { ofRecord: firstKey, match: { incomingRecord: secondKey, basis } },
+      { ofRecord: secondKey, match: { incomingRecord: firstKey, basis } },
+    ]
+  })
+  return HashMap.fromIterable(
+    groupInOrder(matchesOfEachRecord, ({ ofRecord }) => ofRecord).map(
+      ({ key, items }) =>
+        [
+          key,
+          Arr.sortWith(
+            Arr.map(items, ({ match }) => match),
+            ({ basis }) => MatchBasis.gradeOf(basis),
+            MatchGrade.bestFirst
+          ),
+        ] as const
+    )
+  )
+}
+
+/**
  * An import as Find on server found it, with every candidate of it graded
  * once: its records with matches, in plan order
  * (`RecordWithMatches.make`), and its external references' matches. A
@@ -159,6 +206,11 @@ const gradeExternalReferenceTargetCandidates = (
  * is is not known and no match of it is better than `possible`. Which records name a patient is
  * `patientSubjectOfRecord`'s to say. It reads what Find gave the record's
  * patient, never a suggestion, so no order of the records changes it.
+ *
+ * The records that name no patient are graded against each other too
+ * ({@link gradeIncomingRecordsAgainstEachOther}). A reference by a number
+ * several of the import's Patients carry still names one of several, though
+ * they match: nobody has said yet that they are one.
  */
 const gradeCandidatesOfImport = ({
   recordsWithCandidates,
@@ -174,22 +226,31 @@ const gradeCandidatesOfImport = ({
   const externalReferenceTargetMatches = gradeExternalReferenceTargetCandidates(
     externalReferenceTargetCandidates
   )
-  const gradedUnlessNamingPatient = recordsWithCandidates.map(
-    (recordWithCandidates): Either.Either<RecordWithMatches.Type, RecordAwaitingItsPatient> =>
+  const unlessNamingPatient = recordsWithCandidates.map(
+    (recordWithCandidates): Either.Either<RecordWithCandidates.Type, RecordAwaitingItsPatient> =>
       Option.match(
         PatientSubject.referenceIfNamed(patientSubjectOfRecord(recordWithCandidates.record)),
         {
-          onNone: () =>
-            Either.right(
-              RecordWithMatches.make(
-                recordWithCandidates.record,
-                gradeCandidatesOfRecord(recordWithCandidates, PatientOfQuery.NotCompared())
-              )
-            ),
+          onNone: () => Either.right(recordWithCandidates),
           onSome: (incomingPatientReference) =>
             Either.left({ recordWithCandidates, incomingPatientReference }),
         }
       )
+  )
+  const matchesWithIncomingRecordsByKey = gradeIncomingRecordsAgainstEachOther(
+    Arr.getRights(unlessNamingPatient).map(({ record }) => record)
+  )
+  const gradedUnlessNamingPatient = unlessNamingPatient.map(
+    Either.map((recordWithCandidates) =>
+      RecordWithMatches.make({
+        record: recordWithCandidates.record,
+        matches: gradeCandidatesOfRecord(recordWithCandidates, PatientOfQuery.NotCompared()),
+        matchesWithIncomingRecords: HashMap.get(
+          matchesWithIncomingRecordsByKey,
+          RecordKeyed.keyOf(recordWithCandidates.record)
+        ).pipe(Option.getOrElse(() => [])),
+      })
+    )
   )
   const recordsNamingNoPatient = HashMap.fromIterable(
     Arr.getRights(gradedUnlessNamingPatient).map(
@@ -200,9 +261,9 @@ const gradeCandidatesOfImport = ({
     recordWithCandidates,
     incomingPatientReference,
   }: RecordAwaitingItsPatient): RecordWithMatches.Type =>
-    RecordWithMatches.make(
-      recordWithCandidates.record,
-      gradeCandidatesOfRecord(
+    RecordWithMatches.make({
+      record: recordWithCandidates.record,
+      matches: gradeCandidatesOfRecord(
         recordWithCandidates,
         patientOfRecordNamedBy({
           recordKeyIndex,
@@ -210,8 +271,9 @@ const gradeCandidatesOfImport = ({
           externalReferenceTargetMatches,
           incomingPatientReference,
         })
-      )
-    )
+      ),
+      matchesWithIncomingRecords: [],
+    })
   return {
     recordsWithMatches: gradedUnlessNamingPatient.map(Either.getOrElse(gradeKnowingPatient)),
     externalReferenceTargetMatches,

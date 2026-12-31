@@ -122,16 +122,23 @@ const matchesOf = (entry: Type): readonly ResourceMatch.Type[] =>
   Suggestion.matchesOf(entry.suggestion.reason)
 
 /**
- * Whether a server record matched to `entry`'s record by identifier may be
+ * The server records matched to `entry`'s record by identifier that may be
  * its own: no evidence says the two are different entities
- * (`evidenceOfDifferentEntities`). Such a record goes to the server record,
- * never into another incoming one.
+ * (`evidenceOfDifferentEntities`).
  */
-const hasIdentityMatchThatMayBeItsOwn = (entry: Type): boolean =>
-  matchesOf(entry).some(
+const identityMatchesThatMayBeItsOwnOf = (entry: Type): readonly ResourceMatch.Type[] =>
+  matchesOf(entry).filter(
     ({ basis }) =>
       MatchBasis.$is('ByIdentifier')(basis) && Option.isNone(basis.evidenceOfDifferentEntities)
   )
+
+/**
+ * Whether `entry`'s record has an identity match that may be its own
+ * ({@link identityMatchesThatMayBeItsOwnOf}). Such a record goes to the
+ * server record, never into another incoming one.
+ */
+const hasIdentityMatchThatMayBeItsOwn = (entry: Type): boolean =>
+  Arr.isNonEmptyReadonlyArray(identityMatchesThatMayBeItsOwnOf(entry))
 
 /**
  * What keeps the ids {@link deterministicNextIdByHashing} gives apart from
@@ -307,6 +314,7 @@ export {
   hasIdentityMatchThatMayBeItsOwn,
   idIfAdded,
   idIfSavedAsNew,
+  identityMatchesThatMayBeItsOwnOf,
   keepsEdit,
   make,
   matchesOf,
