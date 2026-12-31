@@ -31,7 +31,7 @@ type WhoTheyAre = Data.TaggedEnum<{
   /** No two are one person's. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Separate: Record<never, never>
-  /** No two were put together and some are not added, so nothing was said of who they are. */
+  /** No two were put together and some are not added or still need a decision, so nothing was said of who they are. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NotSaid: Record<never, never>
 }>
@@ -49,7 +49,7 @@ const answeredTitle = (resourceType: string, whoTheyAre: WhoTheyAre): string =>
       `Same ${entityNounOf(resourceType)}: ${name}${apart === 0 ? '' : `, apart from ${countOf(apart, 'record')}`}`,
     SeveralPeople: () => `Several ${entityNounsOf(resourceType)}`,
     Separate: () => `Separate ${entityNounsOf(resourceType)}`,
-    NotSaid: () => 'Decided record by record',
+    NotSaid: () => 'Each decided on its own',
   })
 
 /** What the card asks about, for {@link recordsAskedAboutLine}. */
@@ -58,8 +58,8 @@ interface RecordsAskedAboutText {
   readonly resourceType: string
   /** The name they may all be, when one name speaks for them. */
   readonly whom: Option.Option<string>
-  /** Why some start ticked, or none ({@link LIKELY_ONES_TICKED_TEXT} and the ones after it). */
-  readonly whyTicked: string
+  /** Why some start ticked, or none, or what ticking does ({@link LIKELY_ONES_TICKED_TEXT} and the ones after it); `None` when there is nothing to say of the ticks. */
+  readonly whyTicked: Option.Option<string>
   /** Whether other records of the question were answered, so these are said to be more. */
   readonly isPartlyAnswered: boolean
 }
@@ -79,9 +79,12 @@ const recordsAskedAboutLine = ({
   whyTicked,
   isPartlyAnswered,
 }: RecordsAskedAboutText): string =>
-  count === 1
-    ? `1 ${resourceType} record still needs your answer.`
-    : `${count} ${isPartlyAnswered ? 'more ' : ''}${resourceType} records may be ${Option.getOrElse(whom, () => `one ${entityNounOf(resourceType)}`)}. ${whyTicked}`
+  [
+    count === 1
+      ? `1 ${resourceType} record still needs your answer.`
+      : `${count} ${isPartlyAnswered ? 'more ' : ''}${resourceType} records may be ${Option.getOrElse(whom, () => `one ${entityNounOf(resourceType)}`)}.`,
+    ...Option.toArray(whyTicked),
+  ].join(' ')
 
 /** Why some records start ticked: they are presumed to be one person's. */
 const LIKELY_ONES_TICKED_TEXT = 'The likely ones start ticked.'
@@ -103,14 +106,20 @@ const noneTickedAsSeveralText = (howMany: number, resourceType: string): string 
   `They look like ${howMany} different ${entityNounsOf(resourceType)}, so none starts ticked.`
 
 /** Why none starts ticked, when no two are presumed to be one person's. */
-const NONE_TICKED_AS_NOT_CLEAR_TEXT = 'None starts ticked: nothing makes it clear.'
+const noneTickedAsNotClearText = (resourceType: string): string =>
+  `None starts ticked: nothing shows which are the same ${entityNounOf(resourceType)}.`
 
-/** Said in place of why none starts ticked when one of them goes to an existing record, which the others can be put with. */
-const tickToUseExistingText = (resourceType: string): string =>
-  `One already goes to an existing record: tick any other that is the same ${entityNounOf(resourceType)}.`
+/**
+ * Said in place of why none starts ticked when `goingToExisting` of the
+ * records listed go to an existing record, which the others can be put with:
+ * "One of these already goes to an existing record. Tick any others that are
+ * the same person to put them there too."
+ */
+const tickToUseExistingText = (goingToExisting: number, resourceType: string): string =>
+  `${goingToExisting === 1 ? 'One of these already goes' : 'Some of these already go'} to an existing record. Tick any others that are the same ${entityNounOf(resourceType)} to put them there too.`
 
-/** What a page calls a number two records share: a health card's by its name, any other a number. */
-type SharedNumberName = 'health card number' | 'number'
+/** What a page calls an identifier two records share: a health card's by its name, any other an identifier. */
+type SharedIdentifierName = 'health card number' | 'identifier'
 
 /** What two people's records say that cannot both be true of one person. */
 type WhatDiffers = 'name' | 'birth date' | 'name and birth date'
@@ -118,17 +127,17 @@ type WhatDiffers = 'name' | 'birth date' | 'name and birth date'
 /** What two records are a match on, for {@link whyListedText}. */
 interface WhyListed {
   readonly resourceType: string
-  /** The number they share; `None` when they share none. */
-  readonly sharedNumber: Option.Option<SharedNumberName>
+  /** The identifier they share; `None` when they share none. */
+  readonly sharedIdentifier: Option.Option<SharedIdentifierName>
   /** What their names agree on; `None` when they agree on nothing. */
   readonly nameAgreement: Option.Option<HumanNameAgreement.Type>
-  /** What says they are different people, though they share the number; `None` when nothing does. */
+  /** What says they are different people, though they share the identifier; `None` when nothing does. */
   readonly whatDiffers: Option.Option<WhatDiffers>
   /** The other record, named when the card lists more than the two. */
   readonly otherRecord: Option.Option<string>
 }
 
-/** How what two records have in common is listed: "number, name and birth date". */
+/** How what two records have in common is listed: "identifier, name and birth date". */
 const partList = new Intl.ListFormat('en-GB', { style: 'long', type: 'conjunction' })
 
 /** What two records whose names agree so have in common: Patients compared by name were born on one day, but for those of whom one states no whole birth date. */
@@ -153,15 +162,13 @@ const nameAgreementParts = (
  */
 const whyListedText = ({
   resourceType,
-  sharedNumber,
+  sharedIdentifier,
   nameAgreement,
   whatDiffers,
   otherRecord,
 }: WhyListed): string => {
   const inCommon = [
-    ...Option.toArray(
-      Option.map(sharedNumber, (name) => (name === 'number' ? 'identifier' : name))
-    ),
+    ...Option.toArray(sharedIdentifier),
     // What differs is said in place of what the names still have in common.
     ...(Option.isSome(whatDiffers)
       ? []
@@ -186,11 +193,11 @@ const differsFromText = (
   otherRecords: Arr.NonEmptyReadonlyArray<string>
 ): string => `Different ${whatDiffers} from ${recordList.format(otherRecords)}`
 
-/** Two records that share a number and are evidently two people's, each as a sentence names it. */
-interface SharedNumberOfTwoText {
+/** Two records that share an identifier and are evidently two people's, each as a sentence names it. */
+interface SharedIdentifierOfTwoText {
   readonly record: string
   readonly otherRecord: string
-  readonly sharedNumber: SharedNumberName
+  readonly sharedIdentifier: SharedIdentifierName
   readonly whatDiffers: WhatDiffers
 }
 
@@ -201,78 +208,101 @@ const DIFFERENT_BETWEEN_TWO: { readonly [Differs in WhatDiffers]: string } = {
   'name and birth date': 'different names and birth dates',
 }
 
-/**
- * The warning that records share a number though they are evidently two
- * people's, a sentence for each two, then what it can mean and what to do.
- * The number itself is never in it. "Tyra Banks from lab.pdf and Nadia Banks
- * from clinic.har have the same health card number, but different names. One
- * file may have the wrong number. Check before you combine or import them."
- */
-const sharedNumberWarning = (pairs: Arr.NonEmptyReadonlyArray<SharedNumberOfTwoText>): string =>
-  [
-    ...pairs.map(
-      ({ record, otherRecord, sharedNumber, whatDiffers }) =>
-        `${record} and ${otherRecord} have the same ${sharedNumber}, but ${DIFFERENT_BETWEEN_TWO[whatDiffers]}.`
-    ),
-    'One file may have the wrong number. Check before you combine or import them.',
-  ].join(' ')
+/** What the warning of {@link sharedIdentifierWarning} is made of. */
+interface SharedIdentifierWarningText {
+  readonly pairs: Arr.NonEmptyReadonlyArray<SharedIdentifierOfTwoText>
+  /** Whether every record of the card is answered, so none is left to combine. */
+  readonly isAnswered: boolean
+}
 
-/** Said of a record of the card that also has a card of its own, for existing records it may be. */
+/**
+ * The warning that records share an identifier though they are evidently two
+ * people's, a sentence for each two, then what it can mean and what to do.
+ * The identifier's value is never in it. "Tyra Banks from lab.pdf and Nadia
+ * Banks from clinic.har have the same health card number, but different
+ * names. One file may have the wrong health card number. Check before you
+ * combine or import them." Once every record is answered: "Check before you
+ * import them."
+ */
+const sharedIdentifierWarning = ({ pairs, isAnswered }: SharedIdentifierWarningText): string => {
+  const [{ sharedIdentifier }] = pairs
+  const isOneKind = pairs.every((pair) => pair.sharedIdentifier === sharedIdentifier)
+  return [
+    ...pairs.map(
+      ({ record, otherRecord, sharedIdentifier: shared, whatDiffers }) =>
+        `${record} and ${otherRecord} have the same ${shared}, but ${DIFFERENT_BETWEEN_TWO[whatDiffers]}.`
+    ),
+    `One file may have the wrong ${isOneKind ? sharedIdentifier : 'identifier'}.`,
+    isAnswered ? 'Check before you import them.' : 'Check before you combine or import them.',
+  ].join(' ')
+}
+
+/** Said of a record of the card that also has a card of its own, for existing records it may be, while nothing is decided for it there. */
 const ALSO_ASKED_ON_ITS_OWN_LINE = 'May also match an existing record: it has its own card below'
 
 /** Said of a record of the card that goes to an existing record, and so cannot be ticked. */
 const CANNOT_BE_TICKED_LINE = "Can't be ticked: an existing record has its identifier"
 
-/**
- * Over the card's buttons: what becomes of the records left unticked. They
- * are saved separately, but for `askedAboutNext` of them, which may still be
- * one person and are asked about once this is answered.
- */
-const leftUntickedLine = (askedAboutNext: number, resourceType: string): string =>
-  askedAboutNext === 0
-    ? 'Records left unticked are saved separately.'
-    : `Records left unticked are saved separately. ${askedAboutNext} of them may be the same ${entityNounOf(resourceType)}, so you are asked about those next.`
+/** Said of a record of the card decided on its own card, beside where it goes, and so cannot be ticked. */
+const DECIDED_ON_ITS_OWN_CARD_LINE =
+  "Can't be ticked: it is decided on its own card below, where you can change it"
+
+/** What becomes of the records left unticked, for {@link leftUntickedLine}. */
+interface LeftUntickedText {
+  readonly resourceType: string
+  /** How many of those waiting for the answer may still be one person, and are asked about once this is answered. */
+  readonly askedAboutNext: number
+  /** Those that have a card of their own, which decides them, each as its line names it. */
+  readonly decidedOnOwnCard: readonly string[]
+}
 
 /**
- * Why an answer the card was about to send is refused, of `record`, the
- * ticked record it is refused for, as its line names it: it goes into
- * another existing record than another ticked one
- * (`GoesToAnotherExistingRecord`), or it cannot be combined with them as
- * they stand (`CannotBeCombined`).
+ * Over the card's buttons: what becomes of the records left unticked. Those
+ * waiting for the answer are saved as new, apart from `askedAboutNext` of
+ * them, which may still be one person and are asked about once this is
+ * answered, and apart from those with a card of their own. "Records left
+ * unticked are saved as new, apart from clinic.har, which is decided on its
+ * own card below."
  */
-type AnswerRefused = Data.TaggedEnum<{
-  GoesToAnotherExistingRecord: { readonly record: string }
-  CannotBeCombined: { readonly record: string }
-}>
-
-const AnswerRefused = Data.taggedEnum<AnswerRefused>()
-
-/**
- * Over the card's buttons, once an answer is refused: why, and what to do.
- * "Tyra Banks from clinic.har goes into a different existing record from
- * another ticked record, so they can't be combined. Untick one of them, or
- * change where it goes on its own card first."
- */
-const answerRefusedText: (refused: AnswerRefused) => string = AnswerRefused.$match({
-  GoesToAnotherExistingRecord: ({ record }) =>
-    `${record} goes into a different existing record from another ticked record, so they can't be combined. Untick one of them, or change where it goes on its own card first.`,
-  CannotBeCombined: ({ record }) =>
-    `${record} can't be combined with the other ticked records. Untick it and try again.`,
-})
+const leftUntickedLine = ({
+  resourceType,
+  askedAboutNext,
+  decidedOnOwnCard,
+}: LeftUntickedText): string => {
+  const apartFrom = [
+    ...(askedAboutNext === 0
+      ? []
+      : [
+          `${askedAboutNext} that may be the same ${entityNounOf(resourceType)}, which you are asked about next`,
+        ]),
+    ...(decidedOnOwnCard.length === 0
+      ? []
+      : [
+          `${recordList.format(decidedOnOwnCard)}, which ${decidedOnOwnCard.length === 1 ? 'is decided on its own card' : 'are decided on their own cards'} below`,
+        ]),
+  ]
+  return apartFrom.length === 0
+    ? 'Records left unticked are saved as new.'
+    : // Each part ends in a clause of its own, so a comma closes it before the next.
+      `Records left unticked are saved as new, apart from ${apartFrom.join(', and ')}.`
+}
 
 /**
  * Once the card is answered, what it says of the records linked to no one by
- * the answer: each names its person only by a number that several of the
- * card's records have, and those are not all one record. The number itself
- * is never in it. "2 records aren't linked to any person. Their files name
- * the person only by a number that more than one of these records have.
- * They are linked once all the records with that number are combined."
+ * the answer: each names its person only by an identifier that several of
+ * the card's records have, and those are not all one record. The
+ * identifier's value is never in it. "2 records aren't linked to any person.
+ * Their files name the person only by an identifier that more than one of
+ * these records has. They are linked once every record with that identifier
+ * is combined into one, or goes into one existing record."
  */
 const leftUnlinkedText = (count: number, resourceType: string): string => {
   const noun = entityNounOf(resourceType)
+  const linkedOnce =
+    'once every record with that identifier is combined into one, or goes into one existing record.'
   return count === 1
-    ? `1 record isn't linked to any ${noun}. Its file names the ${noun} only by a number that more than one of these records have. It is linked once all the records with that number are combined.`
-    : `${count} records aren't linked to any ${noun}. Their files name the ${noun} only by a number that more than one of these records have. They are linked once all the records with that number are combined.`
+    ? `1 record isn't linked to any ${noun}. Its file names the ${noun} only by an identifier that more than one of these records has. It is linked ${linkedOnce}`
+    : `${count} records aren't linked to any ${noun}. Their files name the ${noun} only by an identifier that more than one of these records has. They are linked ${linkedOnce}`
 }
 
 /** The button that saves each record of the card as a new record. */
@@ -300,7 +330,7 @@ const decidedAloneSentence = (count: number, whereItGoes: WhereKeptRecordGoes): 
   const isOne = count === 1
   const records = countOf(count, 'record')
   return WhereKeptRecordGoes.$match(whereItGoes, {
-    SavedAsNew: () => `${records} ${isOne ? 'is' : 'are'} saved separately.`,
+    SavedAsNew: () => `${records} ${isOne ? 'is' : 'are'} saved as new.`,
     IntoServerRecord: ({ serverRecordTitle }) =>
       `${records} ${isOne ? 'goes' : 'go'} into the existing record ${serverRecordTitle}.`,
     NotAdded: () => `${records} ${isOne ? 'is' : 'are'} not added.`,
@@ -311,7 +341,7 @@ const decidedAloneSentence = (count: number, whereItGoes: WhereKeptRecordGoes): 
 /**
  * The answer in words, once the records of the card are decided, a sentence
  * for each place they go. "3 records are combined into one, which is saved
- * as new. 1 record is saved separately." When none is combined and each is
+ * as new. 1 record is saved as new." When none is combined and each is
  * saved as new: "Kept separate: each is saved as a new record."
  */
 const answerText = (decided: readonly DecidedTogetherText[]): string => {
@@ -330,35 +360,36 @@ const answerText = (decided: readonly DecidedTogetherText[]): string => {
 }
 
 export {
-  answeredTitle,
   ALSO_ASKED_ON_ITS_OWN_LINE,
-  AnswerRefused,
-  answerRefusedText,
+  answeredTitle,
   answerText,
   CANNOT_BE_TICKED_LINE,
   CHANGE_ANSWER_LABEL,
+  DECIDED_ON_ITS_OWN_CARD_LINE,
   differsFromText,
+  existingRecordToUseLabel,
   KEEP_SEPARATE_LABEL,
   leftUnlinkedText,
   leftUntickedLine,
   LIKELY_ONES_TICKED_TEXT,
+  noneTickedAsNotClearText,
   noneTickedAsSeveralText,
-  NONE_TICKED_AS_NOT_CLEAR_TEXT,
   noneTickedAsTwoDifferText,
   recordsAskedAboutLine,
   samePersonQuestionTitle,
-  sharedNumberWarning,
+  sharedIdentifierWarning,
   STILL_TO_ANSWER_HEADING,
   tickToUseExistingText,
-  existingRecordToUseLabel,
   WhoTheyAre,
   whyListedText,
 }
 export type {
   DecidedTogetherText,
+  LeftUntickedText,
   RecordsAskedAboutText,
-  SharedNumberName,
-  SharedNumberOfTwoText,
+  SharedIdentifierName,
+  SharedIdentifierOfTwoText,
+  SharedIdentifierWarningText,
   WhatDiffers,
   WhyListed,
 }

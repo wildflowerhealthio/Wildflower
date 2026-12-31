@@ -16,7 +16,7 @@ import { editChipOf } from '../../wording/plan-text.ts'
 import { personDetailIfAny } from '../../wording/row-text.ts'
 import { CHANGE_ANSWER_LABEL } from '../../wording/same-person-question-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
-import { keysDecidedByAnswer, type RecordAskedAbout } from './question-reading.ts'
+import { keysDecidedByAnswer, type RecordAskedAbout } from '../who-is-asked-about.ts'
 import styles from './answered-records.module.css'
 
 /** What {@link AnsweredRecords} lists and takes back. */

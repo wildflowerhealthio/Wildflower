@@ -1,5 +1,5 @@
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-// oxlint-disable import/max-dependencies -- the answer is made here, of the question's reading, the combine dialog's lines, warning and second step, and the import's actions
+// oxlint-disable import/max-dependencies -- the answer is made here, of who is asked about and why, the combine dialog's lines, warning and second step, and the import's actions
 import {
   ImportPlan,
   IncomingResource,
@@ -9,16 +9,14 @@ import {
   SamePersonQuestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
-  applySamePersonAnswer,
   CombinedRecords,
   planToAnswerOn,
   type Review,
   recordsToCombineOf,
-  type SamePersonAnswer,
 } from '@wildflowerhealthio/importer-core/review'
 import { cn, useFallbackFocusOnUnmount } from '@wildflowerhealthio/react-kitchen-sink'
-import { Notice, widestLabel } from '@wildflowerhealthio/react-tundraish'
-import { Array as Arr, Either, Option } from 'effect'
+import { widestLabel } from '@wildflowerhealthio/react-tundraish'
+import { Array as Arr, Option } from 'effect'
 import { type JSX, type RefObject, useMemo, useRef, useState } from 'react'
 
 import type { IncomingRecordsCombination } from '../../../use-import-machine.ts'
@@ -40,36 +38,33 @@ import {
 import { existingRecordSubtitleIfAny, existingRecordTitleOf } from '../../wording/row-text.ts'
 import {
   ALSO_ASKED_ON_ITS_OWN_LINE,
-  type AnswerRefused,
-  answerRefusedText,
   CANNOT_BE_TICKED_LINE,
+  DECIDED_ON_ITS_OWN_CARD_LINE,
+  existingRecordToUseLabel,
   KEEP_SEPARATE_LABEL,
   leftUntickedLine,
-  existingRecordToUseLabel,
 } from '../../wording/same-person-question-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import {
-  answerRefusedOf,
-  canBeTicked,
-  differencesOf,
+  goesToExistingByIdentifier,
   isDecidedByQuestion,
   type Question,
   type RecordAskedAbout,
-  type SharedNumberOfTwo,
-  whyListedOf,
-} from './question-reading.ts'
+  type RecordsOnCard,
+} from '../who-is-asked-about.ts'
+import { namedInCard } from './names-on-card.ts'
+import type { SharedIdentifierOfTwo } from './shared-identifier-warning.ts'
+import { differencesOf, whyListedOf } from './why-listed.ts'
 import styles from './asked-records.module.css'
 
 /** What {@link AskedRecords} asks about, and where its answer goes. */
-interface AskedRecordsProps {
+interface AskedRecordsProps extends Pick<RecordsOnCard, 'askedAbout' | 'listed'> {
   readonly review: Review
   readonly question: Question
-  /** The question's records the card asks about, one at least. */
-  readonly asked: readonly RecordAskedAbout[]
-  /** Those of them presumed one, which are ticked when it comes. */
+  /** Those of `askedAbout` presumed one, which are ticked when it comes. */
   readonly tickedAtFirst: readonly RecordKey.Type[]
   /** The two records of each warning the card already shows, which the warning for the ticked records leaves out. */
-  readonly sharedNumbers: readonly SharedNumberOfTwo[]
+  readonly sharedIdentifiers: readonly SharedIdentifierOfTwo[]
   /** The DOM id of the card's title, which names the checkboxes' group. */
   readonly labelledBy: string
   /** Where focus goes when the answer takes these records away: the card's title. */
@@ -89,10 +84,13 @@ const labelOfExistingOffered = (
 }
 
 /**
- * The records of a same-person question that wait for its answer, a checkbox
+ * The records of a same-person question listed while it is open, a checkbox
  * each as the combine dialog lists them (`RecordToTick`), with why each is
- * listed; the warning that ticked records say they are different people;
- * what becomes of those left unticked; then the ways to answer:
+ * listed. Those the plan still asks about can be ticked, but for one that
+ * goes to an existing record by its identifier; one decided elsewhere, by
+ * its identifier or on its own card, says where it goes and cannot be
+ * ticked. Then the warning that ticked records say they are different
+ * people; what becomes of those left unticked; then the ways to answer:
  *
  * - **Keep separate** saves each record still waiting as a new record.
  * - **Use the existing record …**, for each existing record another of the
@@ -105,17 +103,16 @@ const labelOfExistingOffered = (
  *   the records can be ticked.
  *
  * The last two also save as new the records left unticked that the answer
- * covers (`SamePersonQuestion.savedAsNewBesideTicked`). An answer the plan
- * refuses (`applySamePersonAnswer`) is not sent: why is said over the
- * buttons until the ticks change. Everything is disabled while the write is
- * in flight.
+ * covers (`SamePersonQuestion.savedAsNewBesideTicked`). Everything is
+ * disabled while the write is in flight.
  */
 const AskedRecords = ({
   review,
   question,
-  asked,
+  askedAbout,
+  listed,
   tickedAtFirst,
-  sharedNumbers,
+  sharedIdentifiers,
   labelledBy,
   fallbackFocus,
 }: AskedRecordsProps): JSX.Element => {
@@ -124,19 +121,32 @@ const AskedRecords = ({
   const writeInFlight = useWriteInFlight()
   const [tickedKeys, setTickedKeys] = useState(tickedAtFirst)
   const [isChecking, setChecking] = useState(false)
-  const [refused, setRefused] = useState<Option.Option<AnswerRefused>>(Option.none())
   const rootRef = useRef<HTMLDivElement>(null)
   useFallbackFocusOnUnmount({ element: rootRef, fallbackFocus })
   const resourceType = IncomingResource.resourceTypeOf(question.records[0].entry)
+  const isTicked = ({ entry }: RecordAskedAbout): boolean =>
+    tickedKeys.some((ticked) => RecordKeyed.sameKey(entry, ticked))
+  const isAskedAbout = (record: RecordAskedAbout): boolean => askedAbout.includes(record)
+  const canBeTicked = (record: RecordAskedAbout): boolean =>
+    isAskedAbout(record) && !goesToExistingByIdentifier(record)
+  const waiting = SamePersonQuestion.stillUndecidedOf(plan, question)
+  const isWaiting = ({ entry }: RecordAskedAbout): boolean =>
+    waiting.some((waits) => RecordKeyed.sameKey(waits, entry))
   const savedAsNew = SamePersonQuestion.savedAsNewBesideTicked(plan, question, tickedKeys)
-  const leftWaiting = SamePersonQuestion.stillUndecidedOf(plan, question).filter(
-    (entry) =>
-      ![...tickedKeys, ...savedAsNew].some((settled) => RecordKeyed.sameKey(entry, settled))
-  ).length
-  const canCombine = asked.filter(canBeTicked).length >= 2
+  const askedAboutNext =
+    tickedKeys.length === 0
+      ? 0
+      : waiting.filter(
+          (entry) =>
+            ![...tickedKeys, ...savedAsNew].some((settled) => RecordKeyed.sameKey(entry, settled))
+        ).length
+  const decidedOnOwnCard = askedAbout
+    .filter((record) => !isWaiting(record) && !isTicked(record))
+    .map((record) => namedInCard(review, listed, record))
+  const canCombine = listed.filter(canBeTicked).length >= 2
   const { existingRecordsOffered } = question
   const isWarnedOfAlready = ({ record, other }: DifferentEntities): boolean =>
-    sharedNumbers.some((pair) =>
+    sharedIdentifiers.some((pair) =>
       [record, other].every((entry) =>
         pair.some((warnedOf) => RecordKeyed.sameKey(warnedOf.entry, entry))
       )
@@ -145,22 +155,19 @@ const AskedRecords = ({
     () => planToAnswerOn(plan, question, tickedKeys),
     [plan, question, tickedKeys]
   )
-  const recordsToCombine = recordsToCombineOf(planAnsweredOn, tickedKeys)
-  const differentEntities = recordsToCombine.pipe(
+  const differentEntities = recordsToCombineOf(planAnsweredOn, tickedKeys).pipe(
     Option.flatMap((ticked) => differentEntitiesTickedOf(planAnsweredOn, ticked)),
     Option.map((pairs) => pairs.filter((pair) => !isWarnedOfAlready(pair))),
     Option.filter(Arr.isNonEmptyArray)
   )
 
-  /** Why the plan refuses `answer`, as the card says it; `None` when it takes it. */
-  const refusalOf = (answer: SamePersonAnswer): Option.Option<AnswerRefused> =>
-    Either.getLeft(applySamePersonAnswer(plan, answer)).pipe(
-      Option.map((refusal) => answerRefusedOf(review, refusal))
-    )
-  const answerUnlessRefused = (answer: SamePersonAnswer): void => {
-    const refusal = refusalOf(answer)
-    setRefused(refusal)
-    if (Option.isNone(refusal)) void answerSamePersonQuestion(answer)
+  /** What the line of `record` says of it, beside why it is listed: why it cannot be ticked, or that it is asked about on its own card too. */
+  const notesOf = (record: RecordAskedAbout): readonly string[] => {
+    if (goesToExistingByIdentifier(record)) return [CANNOT_BE_TICKED_LINE]
+    if (!isAskedAbout(record)) return [DECIDED_ON_ITS_OWN_CARD_LINE]
+    return !isDecidedByQuestion(record.entry) && RecordReviewed.isAskedOfReviewer(record.entry)
+      ? [ALSO_ASKED_ON_ITS_OWN_LINE]
+      : []
   }
 
   const handleToggle = (key: RecordKey.Type): void => {
@@ -169,26 +176,15 @@ const AskedRecords = ({
         ? ticked.filter((tickedKey) => !RecordKeyed.sameKey(tickedKey, key))
         : [...ticked, key]
     )
-    setRefused(Option.none())
   }
   const handleKeepSeparate = (): void => {
-    answerUnlessRefused({
+    void answerSamePersonQuestion({
       combination: Option.none(),
-      savedAsNew: SamePersonQuestion.stillUndecidedOf(plan, question).map(RecordKeyed.keyOf),
+      savedAsNew: waiting.map(RecordKeyed.keyOf),
     })
   }
-  const handleCheck = (): void => {
-    const refusal = Option.flatMap(recordsToCombine, (ticked) =>
-      refusalOf({
-        combination: Option.some({ ...ticked, editOfTerminal: Option.none() }),
-        savedAsNew,
-      })
-    )
-    setRefused(refusal)
-    setChecking(Option.isNone(refusal))
-  }
   const handleCombine = (combination: IncomingRecordsCombination): void => {
-    answerUnlessRefused({ combination: Option.some(combination), savedAsNew })
+    void answerSamePersonQuestion({ combination: Option.some(combination), savedAsNew })
   }
   const handleUseExisting = async (existing: FhirResourceWithId): Promise<void> => {
     for (const key of tickedKeys) {
@@ -196,7 +192,7 @@ const AskedRecords = ({
       if ((await pickExistingRecord(key, existing)) === 'Cancelled') return
     }
     if (savedAsNew.length > 0) {
-      answerUnlessRefused({ combination: Option.none(), savedAsNew })
+      void answerSamePersonQuestion({ combination: Option.none(), savedAsNew })
     }
   }
 
@@ -207,7 +203,7 @@ const AskedRecords = ({
         disabled={writeInFlight}
         className={styles['asked-records__records']}
       >
-        {asked.map((record) => {
+        {listed.map((record) => {
           const { entry } = record
           const key = RecordKeyed.keyOf(entry)
           const isTickable = canBeTicked(record)
@@ -231,14 +227,11 @@ const AskedRecords = ({
                     )
               }
               notes={[
-                whyListedOf(review, question, asked, record),
-                ...differencesOf(review, asked, tickedAtFirst, record),
-                ...(isTickable ? [] : [CANNOT_BE_TICKED_LINE]),
-                ...(!isDecidedByQuestion(entry) && RecordReviewed.isAskedOfReviewer(entry)
-                  ? [ALSO_ASKED_ON_ITS_OWN_LINE]
-                  : []),
+                whyListedOf(review, question, listed, record),
+                ...differencesOf(review, listed, tickedAtFirst, record),
+                ...notesOf(record),
               ]}
-              isTicked={tickedKeys.some((ticked) => RecordKeyed.sameKey(ticked, key))}
+              isTicked={isTicked(record)}
               canBeTicked={isTickable}
               onToggle={() => {
                 handleToggle(key)
@@ -257,19 +250,11 @@ const AskedRecords = ({
         )),
         Option.getOrNull
       )}
-      {asked.length > 1 ? (
+      {listed.length > 1 ? (
         <p className={styles['asked-records__line']}>
-          {leftUntickedLine(tickedKeys.length === 0 ? 0 : leftWaiting, resourceType)}
+          {leftUntickedLine({ resourceType, askedAboutNext, decidedOnOwnCard })}
         </p>
       ) : null}
-      {refused.pipe(
-        Option.map((refusal) => (
-          <Notice key="answer-refused" tone="danger">
-            {answerRefusedText(refusal)}
-          </Notice>
-        )),
-        Option.getOrNull
-      )}
       <div className={styles['asked-records__buttons']}>
         <button
           type="button"
@@ -297,7 +282,9 @@ const AskedRecords = ({
             type="button"
             className="button-3 filled"
             disabled={writeInFlight || tickedKeys.length < 2}
-            onClick={handleCheck}
+            onClick={() => {
+              setChecking(true)
+            }}
             {...widestLabel({ labels: [CHECK_COMBINED_RECORD_LABEL, TICK_TWO_OR_MORE_LABEL] })}
           >
             {tickedKeys.length < 2 ? TICK_TWO_OR_MORE_LABEL : CHECK_COMBINED_RECORD_LABEL}

@@ -29,8 +29,8 @@ import {
 import * as ReasonTag from '../wording/reason-tag.ts'
 import * as RecordText from '../wording/record-text.ts'
 import { ManualInspectionRecordCard } from './manual-inspection-record-card/manual-inspection-record-card.tsx'
-import { hasCardOfItsOwn } from './same-person-question-card/question-reading.ts'
 import { SamePersonQuestionCard } from './same-person-question-card/same-person-question-card.tsx'
+import { hasCardOfItsOwn } from './who-is-asked-about.ts'
 import styles from './manual-inspection-records.module.css'
 
 /** What {@link ManualInspectionRecords} shows and does. */

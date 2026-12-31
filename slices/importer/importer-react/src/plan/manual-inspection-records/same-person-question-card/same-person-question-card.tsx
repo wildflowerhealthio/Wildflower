@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the card reads who is asked about, why, the names, the warning and the answer, each a module of its own
 import {
   IncomingResource,
   RecordKeyed,
@@ -17,21 +18,19 @@ import {
   leftUnlinkedText,
   recordsAskedAboutLine,
   samePersonQuestionTitle,
-  sharedNumberWarning,
+  sharedIdentifierWarning,
   STILL_TO_ANSWER_HEADING,
 } from '../../wording/same-person-question-text.ts'
+import { type Question, recordsOnCardOf } from '../who-is-asked-about.ts'
+import { decidedTogetherOf, whoTheyAreOf } from './answer-summary.ts'
 import { AnsweredRecords } from './answered-records.tsx'
 import { AskedRecords } from './asked-records.tsx'
+import { whomOf } from './names-on-card.ts'
 import {
-  decidedTogetherOf,
-  type Question,
-  recordsByAnswerOf,
-  sharedNumberOfTwoTextOf,
-  sharedNumbersOfTwoPeople,
-  whomOf,
-  whoTheyAreOf,
-  whyTickedOf,
-} from './question-reading.ts'
+  sharedIdentifierOfTwoTextOf,
+  sharedIdentifiersOfTwoPeople,
+} from './shared-identifier-warning.ts'
+import { whyTickedOf } from './why-listed.ts'
 import styles from './same-person-question-card.module.css'
 
 /** What {@link SamePersonQuestionCard} shows and does. */
@@ -48,17 +47,17 @@ interface SamePersonQuestionCardProps {
  * practitioner: "Are these the same person?", and once all are answered what
  * they are (`answeredTitle`); how many they are and whom they may be, or the
  * answer in words, then a warning for each two that
- * share a number though they are evidently two people's
- * (`sharedNumberWarning`), whatever is ticked and once they are kept
- * separate too. While records wait for an answer it asks about those
- * (`AskedRecords`), the likely ones of those it still asks about ticked
- * (`SamePersonQuestion.stillAskedAboutOf`), however often it is asked; those
- * answered are listed with where they go and **Change** (`AnsweredRecords`).
- * When an answer leaves some that may still be one, both are here: the
- * answer first, then those left under a heading of their own. Once all are
- * answered, a warning names the records the answer leaves linked to no one
- * (`SamePersonQuestion.referrersLeftUnlinkedOf`): they name their person by
- * a number several of the records have, never shown.
+ * share an identifier though they are evidently two people's
+ * (`sharedIdentifierWarning`), whatever is ticked and once they are kept
+ * separate too. While records wait for an answer it asks about those the
+ * plan still asks about (`AskedRecords`, `recordsOnCardOf`), the likely ones
+ * ticked, however often it is asked, with those decided elsewhere listed
+ * beside them; those answered are listed with where they go and **Change**
+ * (`AnsweredRecords`). When an answer leaves some that may still be one,
+ * both are here: the answer first, then those left under a heading of their
+ * own. Once all are answered, a warning names the records the answer leaves
+ * linked to no one (`SamePersonQuestion.referrersLeftUnlinkedOf`): they name
+ * their person by an identifier several of the records have, never shown.
  *
  * @remarks
  * Nothing of the card is in the plan before the answer: the ticks are
@@ -77,29 +76,26 @@ const SamePersonQuestionCard = ({
   const titleDomId = useId()
   const stillAskedDomId = useId()
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const { asked, answered } = useMemo(() => recordsByAnswerOf(review, question), [review, question])
-  const tickedAtFirst = useMemo(
-    () =>
-      SamePersonQuestion.tickedAtFirstOf(
-        SamePersonQuestion.stillAskedAboutOf(review.plan, question)
-      ),
-    [review.plan, question]
+  const { askedAbout, listed, answered } = useMemo(
+    () => recordsOnCardOf(review, question),
+    [review, question]
   )
-  const sharedNumbers = useMemo(
-    () => sharedNumbersOfTwoPeople(review, question),
+  const tickedAtFirst = useMemo(() => SamePersonQuestion.tickedAtFirstOf(askedAbout), [askedAbout])
+  const sharedIdentifiers = useMemo(
+    () => sharedIdentifiersOfTwoPeople(review, question),
     [review, question]
   )
   const resourceType = IncomingResource.resourceTypeOf(question.records[0].entry)
-  const isOpen = asked.length > 0
+  const isOpen = listed.length > 0
   const leftUnlinked = isOpen
     ? []
     : SamePersonQuestion.referrersLeftUnlinkedOf(review.plan, question)
   const isPartlyAnswered = isOpen && answered.length > 0
   const askedLine = recordsAskedAboutLine({
-    count: asked.length,
+    count: askedAbout.length,
     resourceType,
-    whom: isPartlyAnswered ? Option.none() : whomOf(review, asked, tickedAtFirst),
-    whyTicked: whyTickedOf(review, question, asked),
+    whom: isPartlyAnswered ? Option.none() : whomOf(review, askedAbout, tickedAtFirst),
+    whyTicked: whyTickedOf(review, question, { askedAbout, listed }),
     isPartlyAnswered,
   })
   return (
@@ -126,11 +122,12 @@ const SamePersonQuestionCard = ({
           {answered.length === 0 ? askedLine : answerText(decidedTogetherOf(review, answered))}
         </p>
       </div>
-      {Arr.isNonEmptyReadonlyArray(sharedNumbers) ? (
+      {Arr.isNonEmptyReadonlyArray(sharedIdentifiers) ? (
         <Notice tone="warning">
-          {sharedNumberWarning(
-            Arr.map(sharedNumbers, (pair) => sharedNumberOfTwoTextOf(review, pair))
-          )}
+          {sharedIdentifierWarning({
+            pairs: Arr.map(sharedIdentifiers, (pair) => sharedIdentifierOfTwoTextOf(review, pair)),
+            isAnswered: !isOpen,
+          })}
         </Notice>
       ) : null}
       {Arr.isNonEmptyReadonlyArray(leftUnlinked) ? (
@@ -167,12 +164,13 @@ const SamePersonQuestionCard = ({
       ) : null}
       {isOpen ? (
         <AskedRecords
-          key={asked.map(({ entry }) => recordKeyText(RecordKeyed.keyOf(entry))).join('\n')}
+          key={askedAbout.map(({ entry }) => recordKeyText(RecordKeyed.keyOf(entry))).join('\n')}
           review={review}
           question={question}
-          asked={asked}
+          askedAbout={askedAbout}
+          listed={listed}
           tickedAtFirst={tickedAtFirst}
-          sharedNumbers={sharedNumbers}
+          sharedIdentifiers={sharedIdentifiers}
           labelledBy={isPartlyAnswered ? stillAskedDomId : titleDomId}
           fallbackFocus={titleRef}
         />
