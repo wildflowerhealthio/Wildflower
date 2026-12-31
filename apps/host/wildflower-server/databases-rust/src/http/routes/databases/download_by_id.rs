@@ -1,14 +1,10 @@
 //! `GET /databases/{id}` — download a database as a consistent SQLite snapshot.
 
-use std::pin::Pin;
-use std::task::{Context, Poll};
-
-use axum::body::{Body, Bytes};
+use axum::body::Body;
 use axum::extract::Path;
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::http::HeaderValue;
 use axum::response::{IntoResponse, Response};
-use futures_core::Stream;
 use tokio::fs::File;
 use tokio_util::io::ReaderStream;
 
@@ -16,7 +12,6 @@ use crate::domain::capabilities::{DownloadSnapshot, Scoped};
 use crate::domain::DatabaseError;
 use crate::http::errors::DatabaseNotFoundBody;
 use crate::live_bindings::LiveDatabasesReader;
-use crate::ports::SnapshotFile;
 
 /// `GET /databases/{id}` — stream the database file as `application/vnd.sqlite3`
 /// (a `VACUUM INTO` snapshot, so it's internally consistent even while the
@@ -54,11 +49,10 @@ pub(crate) async fn handle_download_database(
     reader: Scoped<LiveDatabasesReader>,
     Path(id): Path<String>,
 ) -> Result<Response, DatabaseError> {
-    let DownloadSnapshot { filename, snapshot } = reader.download(&id).await?;
-
-    let file = File::open(snapshot.path())
-        .await
-        .map_err(|error| DatabaseError::infrastructure("open snapshot", error))?;
+    let DownloadSnapshot {
+        filename,
+        snapshot_file,
+    } = reader.download(&id).await?;
 
     // The filename is a catalogue id, enforced header-safe (ASCII alphanumeric
     // plus `.-_`, non-empty) at `DatabasesState::new`, so it never needs quote
@@ -72,46 +66,6 @@ pub(crate) async fn handle_download_database(
         ),
         (CONTENT_DISPOSITION, disposition),
     ];
-    let body = Body::from_stream(SnapshotStream::new(file, snapshot));
+    let body = Body::from_stream(ReaderStream::new(File::from_std(snapshot_file)));
     Ok((headers, body).into_response())
-}
-
-/// A response-body stream over the temporary snapshot file that removes it once
-/// the stream is dropped — after the body drains, or when the client disconnects
-/// mid-download. Lives here because [`handle_download_database`] is its only
-/// consumer.
-struct SnapshotStream {
-    inner: Option<ReaderStream<File>>,
-    /// Held, not read: dropping it removes the snapshot file.
-    _snapshot: SnapshotFile,
-}
-
-impl SnapshotStream {
-    fn new(file: File, snapshot: SnapshotFile) -> Self {
-        Self {
-            inner: Some(ReaderStream::new(file)),
-            _snapshot: snapshot,
-        }
-    }
-}
-
-impl Stream for SnapshotStream {
-    type Item = std::io::Result<Bytes>;
-
-    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        // `Self` is `Unpin` (every field is), so `get_mut` is sound.
-        let this = self.get_mut();
-        match this.inner.as_mut() {
-            Some(inner) => Pin::new(inner).poll_next(cx),
-            None => Poll::Ready(None),
-        }
-    }
-}
-
-impl Drop for SnapshotStream {
-    fn drop(&mut self) {
-        // Close the OS file handle before `_snapshot` drops and removes the
-        // file — required on Windows, harmless on Unix.
-        self.inner = None;
-    }
 }

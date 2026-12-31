@@ -7,9 +7,9 @@
 //! in-memory fake in tests, so `domain/` is swappable and
 //! runnable without a data directory.
 
+use std::fs::File;
 use std::sync::Arc;
 
-use super::SnapshotFile;
 use crate::config::DatabaseDescriptor;
 use crate::domain::{DatabaseError, DatabaseMetadata};
 
@@ -33,15 +33,15 @@ pub(crate) trait DatabaseFiles: Send + Sync + 'static {
         catalogue: Arc<[DatabaseDescriptor]>,
     ) -> Result<Vec<DatabaseMetadata>, DatabaseError>;
 
-    /// Snapshot the database to a fresh temp file the caller streams — a
-    /// consistent `VACUUM INTO` copy, removed when the [`SnapshotFile`] drops.
+    /// Snapshot the database as an open temporary file the caller streams — a
+    /// consistent `VACUUM INTO` copy, gone from disk once the [`File`] closes.
     /// An absent-but-catalogued database is [`NotFound`](DatabaseError::NotFound)
     /// (→ `404`). Owns dispatching the blocking `VACUUM`/IO off the async
     /// runtime.
     async fn temp_download_for_descriptor(
         &self,
         descriptor: DatabaseDescriptor,
-    ) -> Result<SnapshotFile, DatabaseError>;
+    ) -> Result<File, DatabaseError>;
 
     /// Schedule the database for deletion at next startup (drop a marker). An
     /// absent-but-catalogued database is [`NotFound`](DatabaseError::NotFound)

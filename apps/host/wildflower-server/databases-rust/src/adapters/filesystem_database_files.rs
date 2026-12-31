@@ -10,6 +10,7 @@
 //! `DatabaseFiles` port, and `crate::setup_databases` injects one of these — so
 //! `domain/` never touches the filesystem and stays stubbable.
 
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -18,7 +19,7 @@ use rusqlite::OpenFlags;
 
 use crate::config::DatabaseDescriptor;
 use crate::domain::{DatabaseError, DatabaseMetadata};
-use crate::ports::{DatabaseFiles, SnapshotFile};
+use crate::ports::DatabaseFiles;
 
 /// The production [`DatabaseFiles`]: resolves each catalogued id to
 /// `data_dir.join(id)` and delegates to the [`crate::files`] primitives. Built
@@ -71,16 +72,14 @@ impl DatabaseFiles for FilesystemDatabaseFiles {
     async fn temp_download_for_descriptor(
         &self,
         descriptor: DatabaseDescriptor,
-    ) -> Result<SnapshotFile, DatabaseError> {
+    ) -> Result<File, DatabaseError> {
         let path = self.path_for(&descriptor);
-        // If the caller stops waiting, the finished snapshot is dropped with
-        // the task's result, which removes its file.
         tokio::task::spawn_blocking(move || {
             // Prove existence before the (blocking) snapshot, so an
             // absent-but-catalogued database is a `404` rather than an opaque
             // open failure.
             if path.exists() {
-                crate::files::snapshot_to_temp(&path).map(Some)
+                crate::files::snapshot_database(&path).map(Some)
             } else {
                 Ok(None)
             }

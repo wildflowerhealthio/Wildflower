@@ -19,6 +19,7 @@
 //! accessor the methods use, so resolving an id to a database is inseparable from
 //! proving the scope.
 
+use std::fs::File;
 use std::sync::Arc;
 
 use wildflowerhealthio_scopes::{Grant, Scope};
@@ -27,7 +28,7 @@ pub(crate) use wildflowerhealthio_scope_capabilities::Scoped;
 
 use crate::config::DatabaseDescriptor;
 use crate::domain::{DatabaseError, DatabaseMetadata};
-use crate::ports::{DatabaseFiles, SnapshotFile};
+use crate::ports::DatabaseFiles;
 
 /// Resolve `id` to its catalogued descriptor **and** prove the caller's grant
 /// covers the descriptor scope `scope_of` selects — the one door from an id to a
@@ -101,26 +102,29 @@ impl<F: DatabaseFiles> DatabasesReader<F> {
     /// under-scoped caller gets a `403` whether or not the file is present — what
     /// does (deliberately) remain distinguishable is catalogue membership, which
     /// `GET /databases` already exposes to any authenticated caller. Unknown id /
-    /// absent file are `404`. Returns the download filename + the snapshot for
-    /// the handler to stream.
+    /// absent file are `404`. Returns the download filename + the open
+    /// snapshot file for the handler to stream.
     pub(crate) async fn download(&self, id: &str) -> Result<DownloadSnapshot, DatabaseError> {
         let descriptor =
             authorized_descriptor(&self.catalogue, &self.granted, id, |d| &d.read_scope)?;
         let filename = descriptor.id.clone();
-        let snapshot = self
+        let snapshot_file = self
             .files
             .temp_download_for_descriptor(descriptor.clone())
             .await?;
-        Ok(DownloadSnapshot { filename, snapshot })
+        Ok(DownloadSnapshot {
+            filename,
+            snapshot_file,
+        })
     }
 }
 
 /// The result of a successful [`DatabasesReader::download`] — the header filename
-/// and the snapshot the handler streams, whose file goes when it drops.
+/// and the open snapshot file the handler streams.
 #[derive(Debug)]
 pub(crate) struct DownloadSnapshot {
     pub(crate) filename: String,
-    pub(crate) snapshot: SnapshotFile,
+    pub(crate) snapshot_file: File,
 }
 
 /// Delete (schedule for deletion at next startup) a catalogued database —
@@ -171,16 +175,12 @@ mod tests {
     /// exercised without a real filesystem.
     struct FakeDatabaseFiles {
         present: HashSet<String>,
-        /// Where the fake's snapshots are created, so dropping one removes
-        /// only a file of its own.
-        snapshot_dir: tempfile::TempDir,
     }
 
     impl FakeDatabaseFiles {
         fn with(present: &[&str]) -> FakeDatabaseFiles {
             FakeDatabaseFiles {
                 present: present.iter().map(|id| (*id).to_owned()).collect(),
-                snapshot_dir: tempfile::tempdir().expect("snapshot dir"),
             }
         }
     }
@@ -212,9 +212,9 @@ mod tests {
         async fn temp_download_for_descriptor(
             &self,
             descriptor: DatabaseDescriptor,
-        ) -> Result<SnapshotFile, DatabaseError> {
+        ) -> Result<File, DatabaseError> {
             if self.present.contains(&descriptor.id) {
-                SnapshotFile::create(self.snapshot_dir.path().join(&descriptor.id))
+                tempfile::tempfile()
                     .map_err(|error| DatabaseError::infrastructure("create snapshot", error))
             } else {
                 Err(DatabaseError::NotFound { id: descriptor.id })

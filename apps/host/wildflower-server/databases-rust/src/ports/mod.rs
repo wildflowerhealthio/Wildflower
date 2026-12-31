@@ -13,6 +13,4 @@
 
 mod database_files;
 
-/// What [`DatabaseFiles`] hands back for a download, which the route streams.
-pub(crate) use crate::files::SnapshotFile;
 pub(crate) use database_files::DatabaseFiles;
