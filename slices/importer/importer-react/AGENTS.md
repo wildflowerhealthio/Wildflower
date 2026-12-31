@@ -778,7 +778,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     plan (importer-core's `SamePersonQuestion.questionsOf`), and one
     `ManualInspectionRecordCard` per other record in plan
     order. A record suggested by a question
-    (`question-reading.ts`' `isDecidedByQuestion`) has no card and no row of
+    (`who-is-asked-about.ts`' `isDecidedByQuestion`) has no card and no row of
     its own; one a question lists for its uncertain match on the server
     keeps its card, and the record others are combined into gets one when
     it has possible merges (`hasCardOfItsOwn`): those of the records
@@ -793,34 +793,57 @@ The importer has no HTTP wire union to derive, so there is no separate
     index in the plan's entries, which a choice never changes;
     `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
     as text).
+  - `manual-inspection-records/who-is-asked-about.ts` — who is asked
+    about, read by the section and the question's card, pure: whether a
+    record is decided by a question and whether it has a card of its own
+    (above), and a question's records by what is left to do
+    (`recordsOnCardOf`). While any record waits for the answer
+    (`SamePersonQuestion.stillUndecidedOf`) the card asks about those
+    importer-core's `SamePersonQuestion.stillAskedAboutOf` gives, the only
+    ones that can be ticked, and lists beside them each record decided
+    elsewhere and in no combination: one that goes to an existing record by
+    its identifier, and one decided on its own card. The rest are answered;
+    once none waits, all are. Read off the records' choices, so a choice
+    made on a record's own card or in its sheet reads right here.
   - `manual-inspection-records/same-person-question-card/` — "Are these the
     same person?" ("…practitioner?"), asked once for all the records of an
     import that may be one.
     - `same-person-question-card.tsx` — `SamePersonQuestionCard`: the title,
       the question until every record is answered and then what they are
-      (`answeredTitle`: "Same person: Tyra Banks", "Separate people"),
-      which takes focus when an answer or Change takes the focused control
-      away; under it, announced as it changes, how many records may be whom
-      and why some start ticked or none (`SamePersonQuestion.presumptionOf`),
-      or, once any is answered, the answer in words (`answerText`); a warning
-      for each two that share a number though they are evidently two
-      people's (`sharedNumberWarning`), whatever is ticked, and after Keep
-      separate too, but not once the two go into one record, and never with
-      the number in it; once every record is answered, a warning that names
-      the records left linked to no one
+      (`answeredTitle`: "Same person: Tyra Banks", "Separate people" when
+      each is saved as new or goes into an existing record, "Each decided on
+      its own" when one is not added or still needs a decision), which takes
+      focus when an answer or Change takes the focused control away; under
+      it, announced as it changes, how many records are asked about and whom
+      they may be, or that the one left still needs an answer, and why some
+      start ticked or none (`SamePersonQuestion.presumptionOf` of those
+      asked about) or what ticking puts with an existing record, or, once
+      any is answered, the answer in words (`answerText`); a warning for
+      each two that share an identifier though they are evidently two
+      people's (`sharedIdentifierWarning`), whatever is ticked, and after
+      Keep separate too, then saying to check before importing them alone,
+      but not once the two go into one record, and never with the
+      identifier's value in it; once every record is answered, a warning
+      that names the records left linked to no one
       (`SamePersonQuestion.referrersLeftUnlinkedOf`, `leftUnlinkedText`):
-      results and other records whose file names the person only by a
-      number several of the card's records have, while those are not all
-      one record, the number never in it; then the records answered, and
+      results and other records whose file names the person only by an
+      identifier several of the card's records have, while those are not
+      all one record, the value never in it; then the records answered, and
       those still asked about under "Still to answer" when an answer left
       some.
     - `asked-records.tsx` — `AskedRecords`, which holds the ticks, seeded from
       `tickedAtFirstOf` of the records the plan still asks about
       (`stillAskedAboutOf`), however often the question is asked again, and
       made again when the records asked about change (its key). Its lines are the combine dialog's (`RecordToTick`) with why
-      each is listed; then the dialog's different-people warning for what is
-      ticked, less the pairs the card already warns of; what becomes of
-      those left unticked, with how many are asked about next; then **Keep
+      each is listed. Only a record asked about can be ticked, and not one
+      that goes to an existing record by its identifier; a record decided
+      elsewhere says where it goes and why it cannot be ticked ("Can't be
+      ticked: it is decided on its own card below, where you can change
+      it"), and one asked about that has a card of its own says so too.
+      Then the dialog's different-people warning for what is ticked, less
+      the pairs the card already warns of; what becomes of those left
+      unticked (`leftUntickedLine`): saved as new, apart from those asked
+      about next and those decided on their own cards; then **Keep
       separate**, **Use the existing record …** for each existing record a
       record of the question goes to, and **Check the combined record**
       ("Tick two or more records", disabled, before two are), absent when
@@ -829,13 +852,9 @@ The importer has no HTTP wire union to derive, so there is no separate
       combine dialog on the plan the answer is made on
       (`planToAnswerOn`); its Combine sends the answer on the plan itself
       (`answerSamePersonQuestion`). Nothing goes into the plan before one
-      of them is pressed. Each answer is tried first
-      (`applySamePersonAnswer`): one the plan refuses is not sent, and a
-      danger notice over the buttons says why (`answerRefusedOf`,
-      `answerRefusedText`: "… goes into a different existing record from
-      another ticked record, so they can't be combined. …") until the ticks
-      change; Check the combined record says so in place of opening the
-      dialog.
+      of them is pressed. Only records the plan still asks about can be
+      ticked, so the plan takes every answer the card can send, and the
+      card holds no refusal.
     - `answered-records.tsx` — `AnsweredRecords`: each record decided, a
       button that opens its sheet, with its files, those of the records
       combined into it among them, and where it goes
@@ -843,16 +862,23 @@ The importer has no HTTP wire union to derive, so there is no separate
       (`takeBackSamePersonAnswer`), which asks first when a combined
       record's JSON goes with the answer
       (`ChoiceChangeConfirmScope.SamePersonAnswer`).
-    - `question-reading.ts` — what the card says and asks, pure: the records
-      asked about and answered (`recordsByAnswerOf`: read off the records'
-      choices, so a choice made in a sheet reads right here; those decided
-      by the question are asked about while in its `stillUndecidedOf`, those
-      combined into a record that was reset among them), why each is
-      listed (`whyListedOf`, from its best match's basis, naming the other
-      record's file unless only two are asked about) and what it is at odds
-      with (`differencesOf`). `two-records-compared.ts` — what differs
-      between two resources, and whether a number they share is a health card's
-      (fhir-ca-infoway's `HealthCardNumberSystem`).
+    - The card's readings, pure, a file for each decision:
+      `why-listed.ts` — why each record is listed (`whyListedOf`, from its
+      best match's basis, naming the other record's file unless only two
+      are listed), why some start ticked or none (`whyTickedOf`) and what a
+      record is at odds with (`differencesOf`); `names-on-card.ts` — how a
+      line names another record (`namedInCard`) and the one person several
+      records may be (`whomOf`, `nameOfOnePersonOf`: their names combined
+      as a combined record's are, by fhir-r4's `HumanName.combinedNamesOf`,
+      so each word keeps the most detailed casing they write);
+      `shared-identifier-warning.ts` — which two records share an
+      identifier though they are two people's, as the warning names them;
+      `answer-summary.ts` — who the records answered are
+      (`whoTheyAreOf`, the combined record's own name for a combination)
+      and where they go (`decidedTogetherOf`). `two-records-compared.ts` —
+      what differs between two records' resources, and whether an
+      identifier they share is a health card number (fhir-ca-infoway's
+      `HealthCardNumberSystem`).
       `wording/same-person-question-text.ts` holds every word of the card.
   - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
     one record that needs a decision: "Select a
@@ -2393,15 +2419,20 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   record that needs a decision, under its DOM id, its title opening its
   record's sheet but not while the write is in flight;
   `plan/manual-inspection-records/same-person-question-card/same-person-question-card.test.tsx`
-  drives the card over the real Review machine and the page's confirm: what
-  it lists, ticks and says in each state, each answer, a partial answer,
-  Change, an existing record offered, two existing records of one name
-  offered with nothing ticked, a shared number of two people, the records
-  an answer leaves linked to no one, an answer refused and said so, a
-  question asked again after a reset with its ticks and the record its
-  answer makes, a kept record whose other the server may hold asked about
-  on a card of its own and sent there into a server record, and
-  everything disabled while the write is in flight;
+  drives the card over the real Review machine and the page's confirm, with
+  the write bar's way to the first decision beside it: what it lists, ticks
+  and says in each state, each answer, a partial answer, Change, an existing
+  record offered, two existing records of one name offered with nothing
+  ticked, a shared identifier of two people, the records an answer leaves
+  linked to no one, a record with its own card decided there listed as one
+  that cannot be ticked, records sent to two server records on their own
+  cards, a record with its own card left unticked and the others kept
+  separate, a question asked again after a reset with its ticks and the
+  record its answer makes, the person named by the combined record's name,
+  a kept record whose other the server may hold asked about on a card of
+  its own, where the write bar's "1 decision to make" moves focus, and sent
+  there into a server record, and everything disabled while the write is
+  in flight;
   `plan/wording/same-person-question-text.test.ts` its sentences, and
   `importer-screen.test.tsx` four files of a person and her namesake
   written as two Patients;
