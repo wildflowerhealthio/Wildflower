@@ -24,7 +24,10 @@ import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, Data, Match, Number as Num, Option, String as Str, Struct } from 'effect'
 
-import type { ChoiceChangeConfirmScope } from '../choice-change-confirm-scope.ts'
+import type {
+  ChoiceChangeConfirmScope,
+  TakenOutOfCombination,
+} from '../choice-change-confirm-scope.ts'
 import type * as ExistingRecordQuery from '../existing-picker/existing-record-query.ts'
 import type { FileSetTitle } from '../file-set-title.ts'
 
@@ -1253,6 +1256,57 @@ const CHANGE_AND_REMOVE_EDITS_LABEL = 'Change and remove edits'
 const TAKE_OUT_LABEL = 'Change and take out'
 
 /**
+ * What a confirm says of records a choice change takes out of combinations
+ * whose kept records keep their edits: what stays in those edits and where
+ * to take it out, and what goes with the records taken out, their
+ * identifiers and the references to them. "What it added to Tyra Banks
+ * from a.har stays in that record's JSON: to take that out, edit Tyra Banks
+ * from a.har. Its identifiers no longer go with Tyra Banks from a.har, and
+ * records that reference it will reference it again."
+ */
+const takenOutLine = ({ takenOut, keptRecords }: TakenOutOfCombination): string => {
+  const kept = recordList.format(keptRecords)
+  const keptJson = keptRecords.length === 1 ? "that record's" : "those records'"
+  return takenOut === 1
+    ? `What it added to ${kept} stays in ${keptJson} JSON: to take that out, edit ${kept}. Its identifiers no longer go with ${kept}, and records that reference it will reference it again.`
+    : `What they added to ${kept} stays in ${keptJson} JSON: to take that out, edit ${kept}. Their identifiers no longer go with ${kept}, and records that reference them will reference them again.`
+}
+
+/**
+ * {@link takenOutLine} after what a change that removes edits says, saying
+ * first that it also takes records out: "This change also takes a record
+ * out of its combination with Tyra Banks from a.har. What it added …"
+ */
+const alsoTakenOutLine = (takenOut: TakenOutOfCombination): string => {
+  const kept = recordList.format(takenOut.keptRecords)
+  return `${
+    takenOut.takenOut === 1
+      ? `This change also takes a record out of its combination with ${kept}.`
+      : `This change also takes ${takenOut.takenOut} records out of their combinations with ${kept}.`
+  } ${takenOutLine(takenOut)}`
+}
+
+/** `line`, then what it says of records also taken out of combinations, when the change takes any ({@link alsoTakenOutLine}). */
+const withTakenOut = (line: string, takenOut: Option.Option<TakenOutOfCombination>): string =>
+  Option.match(takenOut, {
+    onNone: () => line,
+    onSome: (taken) => `${line} ${alsoTakenOutLine(taken)}`,
+  })
+
+/**
+ * What a confirm before a change that removes several edits says is lost:
+ * what was typed in them (`typedIn`, "in them", "in it", or nothing), and,
+ * when `combinedJsons` of them are combined records' JSON, which the
+ * reviewer may not have typed in, that JSON too.
+ */
+const editsLostLine = (typedIn: string, combinedJsons: number): string =>
+  combinedJsons === 0
+    ? `What you typed${typedIn} will be lost.`
+    : `What you typed${typedIn} will be lost, and so will ${
+        combinedJsons === 1 ? "a combined record's JSON" : `${combinedJsons} combined records' JSON`
+      }, though the records stay combined.`
+
+/**
  * What the confirm says before a choice change, by what it asks about
  * (`ChoiceChangeConfirmScope`).
  *
@@ -1276,56 +1330,65 @@ const TAKE_OUT_LABEL = 'Change and take out'
  * records it changes, "Remove your edits to 2 records?" and "Your edits
  * were made for the current choices of their records and of the records
  * before them that update the same existing record, so this change removes
- * them. What you typed will be lost."
+ * them. What you typed will be lost." When some of several edits are
+ * combined records' JSON, the loss says so ({@link editsLostLine}). When
+ * the change also takes records out of combinations whose kept records
+ * keep their edits, the line ends saying so ({@link alsoTakenOutLine}).
  *
- * Before one that takes records out of combinations whose kept records are
- * edited, naming each kept record, since that is where to edit: "Take this
- * record out of the combination?", "What it added to Tyra Banks from a.har stays
- * in that record's JSON. Nothing is removed from it: to take out what this
- * record added, edit Tyra Banks from a.har." and **Change and take out**;
- * for several, "Take 2 records out of their combinations?" and "What they added
- * to Tyra Banks from a.har stays in that record's JSON. …"
+ * Before one that only takes records out of combinations whose kept
+ * records are edited, naming each kept record, since that is where to
+ * edit: "Take this record out of the combination?", {@link takenOutLine}
+ * and **Change and take out**; for several, "Take 2 records out of their
+ * combinations?"
  */
 const choiceChangeConfirmWording: (scope: ChoiceChangeConfirmScope) => ChoiceChangeConfirmWording =
   Match.valueTags({
-    Record: () => ({
+    Record: ({ takenOut }) => ({
       title: 'Remove your edits to this record?',
-      line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
+      line: withTakenOut(
+        "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
+        takenOut
+      ),
       confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
     }),
-    KeptRecord: () => ({
+    KeptRecord: ({ takenOut }) => ({
       title: "Remove the combined record's JSON?",
-      line: "This record's JSON holds what combining put together from the records combined into it, and any changes made to it. It was made for this record's current choice, so changing it removes it. The records stay combined.",
+      line: withTakenOut(
+        "This record's JSON holds what combining put together from the records combined into it, and any changes made to it. It was made for this record's current choice, so changing it removes it. The records stay combined.",
+        takenOut
+      ),
       confirmLabel: 'Change and remove JSON',
     }),
-    Records: ({ editsRemoved }) => ({
+    Records: ({ editsRemoved, combinedJsons, takenOut }) => ({
       title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
-      line:
+      line: withTakenOut(
         editsRemoved === 1
-          ? '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.'
-          : `${editsRemoved} of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost.`,
+          ? `1 of these records has edits made for its current choice, so changing it removes them. ${editsLostLine(' in it', combinedJsons)}`
+          : `${editsRemoved} of these records have edits made for their current choice, so changing it removes them. ${editsLostLine(' in them', combinedJsons)}`,
+        takenOut
+      ),
       confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
     }),
-    RecordsAndLaterRecords: ({ editsRemoved }) => ({
+    RecordsAndLaterRecords: ({ editsRemoved, combinedJsons, takenOut }) => ({
       title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
-      line: 'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.',
+      line: withTakenOut(
+        `Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. ${editsLostLine('', combinedJsons)}`,
+        takenOut
+      ),
       confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
     }),
-    TakenOutOfCombination: ({ takenOut, keptRecords }) => {
-      const kept = recordList.format(keptRecords)
-      const isOneKept = keptRecords.length === 1
-      return takenOut === 1
+    TakenOutOfCombination: (takenOut) =>
+      takenOut.takenOut === 1
         ? {
             title: 'Take this record out of the combination?',
-            line: `What it added to ${kept} stays in that record's JSON. Nothing is removed from it: to take out what this record added, edit ${kept}.`,
+            line: takenOutLine(takenOut),
             confirmLabel: TAKE_OUT_LABEL,
           }
         : {
-            title: `Take ${takenOut} records out of their combinations?`,
-            line: `What they added to ${kept} stays in ${isOneKept ? "that record's" : "those records'"} JSON. Nothing is removed from it: to take out what these records added, edit ${kept}.`,
+            title: `Take ${takenOut.takenOut} records out of their combinations?`,
+            line: takenOutLine(takenOut),
             confirmLabel: TAKE_OUT_LABEL,
-          }
-    },
+          },
   })
 
 /** The title of the editor's dialog. */

@@ -984,7 +984,9 @@ describe('the record editor’s text', () => {
 
 describe('the confirm before a choice change removes edits or takes records out of merges', () => {
   it('speaks of the merged record’s JSON for a record with records combined into it, which stay merged', () => {
-    expect(choiceChangeConfirmWording(ChoiceChangeConfirmScope.KeptRecord())).toEqual({
+    expect(
+      choiceChangeConfirmWording(ChoiceChangeConfirmScope.KeptRecord({ takenOut: Option.none() }))
+    ).toEqual({
       title: "Remove the combined record's JSON?",
       line: "This record's JSON holds what combining put together from the records combined into it, and any changes made to it. It was made for this record's current choice, so changing it removes it. The records stay combined.",
       confirmLabel: 'Change and remove JSON',
@@ -1021,11 +1023,27 @@ describe('the confirm before a choice change removes edits or takes records out 
 
   it('says one record’s edit is lost, how many edits a change of several removes, singular for one, and when later records into the same existing record lose theirs', () => {
     expect([
-      choiceChangeConfirmWording(ChoiceChangeConfirmScope.Record()),
-      choiceChangeConfirmWording(ChoiceChangeConfirmScope.Records({ editsRemoved: 1 })),
-      choiceChangeConfirmWording(ChoiceChangeConfirmScope.Records({ editsRemoved: 2 })),
+      choiceChangeConfirmWording(ChoiceChangeConfirmScope.Record({ takenOut: Option.none() })),
       choiceChangeConfirmWording(
-        ChoiceChangeConfirmScope.RecordsAndLaterRecords({ editsRemoved: 1 })
+        ChoiceChangeConfirmScope.Records({
+          editsRemoved: 1,
+          combinedJsons: 0,
+          takenOut: Option.none(),
+        })
+      ),
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.Records({
+          editsRemoved: 2,
+          combinedJsons: 0,
+          takenOut: Option.none(),
+        })
+      ),
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.RecordsAndLaterRecords({
+          editsRemoved: 1,
+          combinedJsons: 0,
+          takenOut: Option.none(),
+        })
       ),
     ]).toEqual([
       {
