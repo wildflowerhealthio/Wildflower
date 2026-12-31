@@ -193,6 +193,10 @@ const naturalOrderName = (pn: PersonName.Type): string =>
 // merged on the server today with nobody asked. Without it they match by
 // name only, which is asked. Such a Patient is asked about again on each
 // import.
+//
+// It is still made, one for the study, and still tells two patients' files
+// of one study apart (`studyKey`). The study's records name it by its
+// file-set-scoped key, as it has no identifier to be named by.
 const patientIdentifierOf = (header: DicomHeader.Type): Option.Option<IssuedIdentifier> => {
   if (header.patientId !== undefined) {
     return Option.some(

@@ -229,7 +229,9 @@ const gradeCandidates = ({
  *
  * @remarks
  * The two of a pair match each other on the same basis, so a match read
- * from either side says the same.
+ * from either side says the same. A type's name rule can read one way only
+ * (a Practitioner's asks whether the query's given names are the stored
+ * one's), so a pair is compared both ways and the most agreement stands.
  *
  * Nothing here knows which resource comes first, what the store holds of
  * any of them, or what is done with a match: those are the caller's.

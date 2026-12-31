@@ -58,6 +58,14 @@ declare const questionsOf: (plan: ImportPlan.Type) => readonly Type[]
  * certain or probable) among those that can be combined, and every record
  * tied to it by presumed matches, straight or through others.
  *
+ * For Practitioners every match is presumed here, one by family name with an
+ * initial or alone among them ("Dr. Smith", "J. Smith", "John Smith"): among
+ * the doctors of one person's records, a family name in common is most
+ * likely one doctor. It is this question's reading of the match, not its
+ * grade: fhir-r4 still grades it `possible`, for the server too. Two with
+ * different first names ("Anna Lee", "Ben Lee") are no match, and are not
+ * asked about.
+ *
  * None when any two of those are evidently different entities
  * (`EvidenceOfDifferentEntities.betweenResources`: born on different days,
  * or no name in common), whatever number they share: the card then says

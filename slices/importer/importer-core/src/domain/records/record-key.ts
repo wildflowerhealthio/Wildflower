@@ -38,9 +38,12 @@ import * as RecordKeyed from './record-keyed.ts'
  * records are one person is asked, in one place (`SamePersonQuestion`), on
  * what matching says of their numbers, names and birth dates.
  *
- * An implied record keeps its key: what the reference naming it says, its
- * identifier. It is a mention, with nothing in it but that and a name. See
- * question 1 of the PR for doctors.
+ * An implied record follows the same rule. One named by its source's own id
+ * (a Shoppers `patientId`) is the record that id is of. One named only by a
+ * printed name, as most doctors are, has no source id
+ * (`DecodedRecord.sourceRecordId` is `None` for it, as the format says), so
+ * it is a record of its own in every file set that names it, and a doctor
+ * several files name is one question.
  *
  * @remarks
  * Structurally equal (`Data`), so it keys a `HashMap` or a `HashSet`. The
