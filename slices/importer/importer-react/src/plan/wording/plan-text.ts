@@ -118,11 +118,11 @@ const summaryTitle = (records: number, files: number): string =>
   `${countOf(records, 'record')} from ${countOf(files, 'file')}`
 
 /**
- * Under the Needs a decision count: how many records a decision is still
- * to be made at (`ImportPlan.keysToDecide`), so a record combined into one
- * of them is not counted again.
+ * Under the Needs a decision count: how many decisions are still to be made
+ * (`ImportPlan.keysToDecide`), so a record combined into another is not
+ * counted again, and the records that may be one person are one.
  */
-const openLine = (recordsToDecide: number): string => `${recordsToDecide} open`
+const openLine = (decisionsToMake: number): string => `${decisionsToMake} open`
 
 /** How many records of `counts` carry `label`, and its count word ({@link LABEL_WORDING}): "12 new". */
 const labelPartOf = (counts: PlanTotals.Counts, label: PlanResolution.Label): string =>
@@ -208,16 +208,17 @@ const selectRecordTitle = (record: RecordToSelect): string =>
 
 /**
  * The write bar's action beside a waiting Import while a decision is still
- * to be made, which scrolls to the first record to decide: "2 records need
- * a decision". It counts the records to decide (`ImportPlan.keysToDecide`),
- * so a record combined into one of them is not counted again.
+ * to be made, which scrolls to the first record to decide: "2 decisions to
+ * make". It counts decisions (`ImportPlan.keysToDecide`), so a record
+ * combined into another is not counted again, and the records that may be one
+ * person are one.
  */
-const needsADecisionLabel = (recordsToDecide: number): string =>
-  `${countOf(recordsToDecide, 'record')} ${recordsToDecide === 1 ? 'needs' : 'need'} a decision`
+const decisionsToMakeLabel = (decisionsToMake: number): string =>
+  `${countOf(decisionsToMake, 'decision')} to make`
 
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
-  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient, one for a patient who is not a certain match or a person with another birth date or name, or named no Patient record.'
+  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient, one for a patient who is not a certain match or a person with another birth date or name, matched another imported record, or named no Patient record.'
 
 /** Why a clinical record that names no patient needs a decision, on its card and in its sheet. */
 const NAMES_NO_PATIENT = 'names no Patient record'
@@ -227,7 +228,9 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  * several identity matches (`IdentityMatches`), there is evidence its one
  * identity match is another entity's (`IdentityMatchOfDifferentEntity`,
  * holding that evidence), its one identity match is a record of a patient
- * who is not certainly its own (`IdentityMatchOfPatientNotCertain`), it is a
+ * who is not certainly its own (`IdentityMatchOfPatientNotCertain`), no
+ * existing record matches it and other imported records do, so they may be one
+ * person (`MatchesIncomingRecords`), it is a
  * clinical record that names no patient (`NoPatientNamed`), or existing
  * records match it by name only (`NameMatches`,
  * with the identity fields the incoming record states that no match
@@ -247,6 +250,7 @@ type DecisionReason = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoPatientNamed: Record<never, never>
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
+  MatchesIncomingRecords: { readonly count: number }
 }>
 
 const DecisionReason = Data.taggedEnum<DecisionReason>()
@@ -276,7 +280,8 @@ const IDENTITY_MATCH_OF_PATIENT_NOT_CERTAIN =
  * identity matches, "identifier match, but another patient" or "identifier
  * match, but another birth date" for one there is evidence is another
  * entity's, "identifier match, but its patient is not a certain match" for
- * one whose patient is not certainly the record's own, "names no Patient
+ * one whose patient is not certainly the record's own, "matches 2 other
+ * imported records" for one that may be one person with them, "names no Patient
  * record" for one that names no patient,
  * "N name matches" and the fields they agree on, when any, for a record
  * matched by name only; "N name matches" too after an identity match's
@@ -311,6 +316,10 @@ const decisionMetaLine = ({
         referredText(referrers),
       ],
       NoPatientNamed: () => [NAMES_NO_PATIENT, referredText(referrers)],
+      MatchesIncomingRecords: ({ count }) => [
+        `matches ${countOf(count, 'other imported record')}`,
+        referredText(referrers),
+      ],
       NameMatches: ({ count, sameFields }) => [
         nameMatchesText(count),
         referredText(referrers),
@@ -2210,7 +2219,7 @@ export {
   summaryHeadingOf,
   summaryTitle,
   TRY_AGAIN_LABEL,
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   UNREADABLE_LINE,
   updatedOnText,
   updateWithImportLabel,

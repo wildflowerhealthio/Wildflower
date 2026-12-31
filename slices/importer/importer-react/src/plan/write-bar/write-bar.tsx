@@ -6,7 +6,7 @@ import { Array as Arr, Match, Option } from 'effect'
 import { type JSX, type ReactNode, useEffect, useId, useLayoutEffect, useState } from 'react'
 
 import {
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   READING_AGAIN_MESSAGE,
   recordCountLine,
   recordGroupLine,
@@ -76,7 +76,7 @@ const WriteBarContent = ({
         {isReadingAgain
           ? READING_AGAIN_MESSAGE
           : Match.value(review.write).pipe(
-              Match.tag('Blocked', () => needsADecisionLabel(keysToDecide.length)),
+              Match.tag('Blocked', () => decisionsToMakeLabel(keysToDecide.length)),
               Match.tag('Ready', () => (
                 <>
                   <span className={styles['write-bar__record-count']}>

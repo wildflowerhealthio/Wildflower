@@ -70,7 +70,7 @@ const ImportPlanPage = ({
       <SummaryCard
         totals={review.totals}
         batch={review}
-        recordsToDecide={ImportPlan.keysToDecide(review.plan).length}
+        decisionsToMake={ImportPlan.keysToDecide(review.plan).length}
       />
       <RecordSheetHost
         review={review}

@@ -160,7 +160,8 @@ const matchNotCertainReasonOf = (
 
 /**
  * Why `entry` needs a decision, for its card's meta line: what its matches
- * say ({@link matchNotCertainReasonOf}), or that it names no patient.
+ * say ({@link matchNotCertainReasonOf}), how many other imported records it
+ * may be one person with, or that it names no patient.
  */
 const decisionReasonOf = (
   entry: AskedEntry,
@@ -169,6 +170,8 @@ const decisionReasonOf = (
   Match.value(entry.suggestion.reason).pipe(
     Match.tagsExhaustive({
       MatchNotCertain: ({ matches }) => matchNotCertainReasonOf(entry, matches, possibleMerges),
+      MatchesIncomingRecords: ({ matchesWithIncomingRecords }) =>
+        DecisionReason.MatchesIncomingRecords({ count: matchesWithIncomingRecords.length }),
       NamesNoPatient: () => DecisionReason.NoPatientNamed(),
     })
   )
