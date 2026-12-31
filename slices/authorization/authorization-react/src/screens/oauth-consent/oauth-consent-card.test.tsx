@@ -485,7 +485,6 @@ describe("OAuthConsentCard — asking the server's owner", () => {
     expect(screen.queryByText('This app has never been seen before')).toBeNull()
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByText('Patient')).toBeNull()
-    expect(screen.queryByText(/can't yet limit an app to one patient/)).toBeNull()
   })
 
   test('a reader lacking nothing gets Allow and no reason', () => {
@@ -779,44 +778,6 @@ describe('OAuthConsentCard — launch patient', () => {
       payload: { patient: null },
     })
     expect(lastApprovedScopes()).toEqual(['launch/patient'])
-  })
-})
-
-describe('OAuthConsentCard — patient-scope warning', () => {
-  const warning = /can't yet limit an app to one patient/
-
-  test('a patient-context scope shows the warning above the buttons', () => {
-    renderCard(makeConsent({ scopes: ['patient/Observation.rs'] }), vi.fn())
-
-    const note = screen.getByText(warning)
-    expect(note.getAttribute('role')).toBe('note')
-    // Messages sit above the actions: the warning precedes the Allow button.
-    const allow = screen.getByRole('button', { name: 'Allow access' })
-    expect(note.compareDocumentPosition(allow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  test('a system-only request shows no warning', () => {
-    renderCard(makeConsent({ scopes: ['system/Observation.rs'] }), vi.fn())
-
-    expect(screen.queryByText(warning)).toBeNull()
-  })
-
-  test('unticking every patient-context interaction removes the warning', async () => {
-    // Arrange — a patient-context read alongside a system-context search.
-    const { user } = renderCard(
-      makeConsent({ scopes: ['patient/Observation.r', 'system/Condition.s'] }),
-      vi.fn()
-    )
-    expect(screen.getByText(warning)).toBeDefined()
-
-    // Act — untick the patient-context statement's only interaction.
-    await user.click(screen.getByRole('button', { name: /^Read$/ }))
-    await user.click(screen.getByRole('checkbox', { name: /Read/ }))
-
-    // Assert — the draft grants no patient-context scope, so the warning is gone.
-    expect(screen.queryByText(warning)).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
-    expect(lastApprovedScopes()).toEqual(['system/Condition.s'])
   })
 })
 

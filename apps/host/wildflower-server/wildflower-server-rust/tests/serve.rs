@@ -666,6 +666,16 @@ async fn the_server_listens_only_on_its_tunnel_listener() {
 /// A client token issued by and for `server_origin`, granting `scopes`, signed
 /// with the key the authorization server keeps in the server's database under `server_dir`.
 fn client_token(server_dir: &Path, server_origin: &str, scopes: &[String]) -> String {
+    client_token_for_patient(server_dir, server_origin, scopes, None)
+}
+
+/// [`client_token`] naming `patient`, as one approved for that patient does.
+fn client_token_for_patient(
+    server_dir: &Path,
+    server_origin: &str,
+    scopes: &[String],
+    patient: Option<&str>,
+) -> String {
     // The server's shared database (`WILDFLOWER_DB` in `set_up`); a wrong name
     // opens an empty one, with no signing key to find.
     let pool = wildflowerhealthio_persistence::open_pool(&server_dir.join("wildflower.sqlite"))
@@ -683,7 +693,7 @@ fn client_token(server_dir: &Path, server_origin: &str, scopes: &[String]) -> St
             ttl: chrono::Duration::minutes(5),
             issuer: server_origin,
             audience: Some(server_origin),
-            patient: None,
+            patient,
             sid: None,
         },
     )
@@ -857,6 +867,90 @@ async fn history_and_sql_answer_only_a_token_that_may_read_what_they_read() {
             queried.text(),
             export.text()
         );
+    }
+
+    shut_down(&shutdown, serving).await;
+}
+
+/// A `patient/` scope reaches the records of the patient the token names and
+/// nobody else's: that patient reads, another is refused, and a search finds
+/// only that patient's Observations whichever patient it asks for. With no
+/// patient in the token it reaches nothing. A `system/` scope reaches both.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_patient_scope_reaches_only_the_patient_the_token_names() {
+    let server_dir = tempfile::tempdir().expect("temp server folder");
+    let shutdown = CancellationToken::new();
+    let (tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    let writer = client_token(
+        server_dir.path(),
+        SERVER_ORIGIN,
+        &["system/*.cruds".to_owned()],
+    );
+    for patient in ["ada", "grace"] {
+        let subject = serde_json::json!({ "reference": format!("Patient/{patient}") });
+        for (path, body) in [
+            (
+                format!("/Patient/{patient}"),
+                serde_json::json!({ "resourceType": "Patient", "id": patient }),
+            ),
+            (
+                format!("/Observation/{patient}-weight"),
+                serde_json::json!({
+                    "resourceType": "Observation",
+                    "id": format!("{patient}-weight"),
+                    "status": "final",
+                    "code": { "text": "Weight" },
+                    "subject": subject,
+                }),
+            ),
+        ] {
+            let stored = tunnel
+                .send(with_json(
+                    request(Method::PUT, &path)
+                        .header(header::AUTHORIZATION, format!("Bearer {writer}")),
+                    &body,
+                ))
+                .await;
+            assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
+        }
+    }
+
+    let patient_scopes = ["patient/Patient.rs", "patient/Observation.rs"].map(str::to_owned);
+    let system_scopes = ["system/Patient.rs", "system/Observation.rs"].map(str::to_owned);
+    let (ok, forbidden) = (StatusCode::OK, StatusCode::FORBIDDEN);
+    for (scopes, named, reads, found) in [
+        (
+            &patient_scopes,
+            Some("ada"),
+            [ok, forbidden],
+            [Some(1), Some(0)],
+        ),
+        (&patient_scopes, None, [forbidden; 2], [None; 2]),
+        (&system_scopes, None, [ok; 2], [Some(1); 2]),
+    ] {
+        let bearer = client_token_for_patient(server_dir.path(), SERVER_ORIGIN, scopes, named);
+        for (patient, read, found) in [("ada", reads[0], found[0]), ("grace", reads[1], found[1])] {
+            let case = format!("{scopes:?} for {named:?} asking for {patient}");
+            let answered = tunnel
+                .send(get_with_bearer(&format!("/Patient/{patient}"), &bearer))
+                .await;
+            assert_eq!(answered.status, read, "{case}: {}", answered.text());
+            for parameter in ["patient=", "subject=Patient/"] {
+                let searched = tunnel
+                    .send(get_with_bearer(
+                        &format!("/Observation?{parameter}{patient}"),
+                        &bearer,
+                    ))
+                    .await;
+                let entries = (searched.status == ok).then(|| {
+                    searched.json()["entry"]
+                        .as_array()
+                        .map_or(0, |entries| entries.len())
+                });
+                assert_eq!(entries, found, "{case}, {parameter}: {}", searched.text());
+            }
+        }
     }
 
     shut_down(&shutdown, serving).await;

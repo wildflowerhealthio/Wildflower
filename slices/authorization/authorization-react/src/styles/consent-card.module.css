@@ -158,12 +158,6 @@
   border-top: 1.5px solid var(--color-divider);
 }
 
-/* The patient-scope stopgap warning (#416), above the actions. */
-.patient-scope-warning {
-  margin: 0;
-  color: var(--color-neutral-5);
-}
-
 .ask-owner-reason {
   margin: 0;
 }

@@ -828,10 +828,9 @@ includes `wildflower/AuthorizationRequest.u`. Asking posts
 `/authorization/oauth-consents/{id}/ask-owner`, which raises the request for
 the Owner so the host notifies them, then goes to the wait page; if the post
 fails, the page says to approve on the device running the server.
-The FHIR server doesn't yet limit a `patient/` scope to the token's patient
-(it checks it like a `system/` one, #416), so while the draft grants any
-`patient/` scope the card warns, above Allow and Deny, that the app can read
-those records for every patient.
+The FHIR server limits a `patient/` scope to the patient the token names, so
+while the draft grants one the card asks for a patient before it can be
+allowed.
 
 The host app opens the card as `/oauth/authorize/{id}/consent?then=back` in a
 browser signed in as the Owner (the desktop's default browser, an in-app
