@@ -1534,10 +1534,10 @@ const editsNotCarriedOverLine = (edits: number): string =>
 
 /**
  * Said, above the write bar, of the reviewer's choices a read again could
- * not carry over: a record's key changed, the server now holds a record the
- * reviewer chose to save as new, or such a record names no patient without
- * its edit. "2 choices were not kept when
- * the files were read again under the new settings."
+ * not carry over (`carryChoicesOver`): a record's key changed, for example,
+ * or the server now holds a record the reviewer chose to save as new.
+ * "2 choices were not kept when the files were read again under the new
+ * settings."
  */
 const choicesNotCarriedOverLine = (choices: number): string =>
   `${countOf(choices, 'choice')} ${choices === 1 ? 'was' : 'were'} not kept when the files were read again under the new settings.`

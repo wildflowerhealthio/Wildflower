@@ -45,8 +45,8 @@ const actionsOf = (show: (state: ReviewMachine.State) => void): ImportActions =>
     pickFiles: notInHarness('pickFiles'),
     ...choiceActionsOf(changeChoices),
     changeChoices,
-    combineIncomingRecords: (merge) =>
-      changeChoices(ReviewMachine.Event.IncomingRecordsCombined(merge)),
+    combineIncomingRecords: (combination) =>
+      changeChoices(ReviewMachine.Event.IncomingRecordsCombined(combination)),
     setRecordEdit: (key, edit) => step(ReviewMachine.Event.RecordEditSet({ key, edit })),
     changeSettings: notInHarness('changeSettings'),
     askToReadAgain: notInHarness('askToReadAgain'),

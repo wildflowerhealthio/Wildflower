@@ -209,7 +209,7 @@ describe('ImportMachine: settings changed and a read again asked', () => {
     })
   })
 
-  it('should clear the choices not kept as soon as a read again is asked, before it finishes', () => {
+  it('should clear the choices not carried over as soon as a read again is asked, before it finishes', () => {
     // Arrange
     const readingAgain = afterEvents(reviewing(), [DONT_ADD_PRESCRIPTION, lifeLabsZoneChanged()])
     const landed = readAgainPlannedAs(readingAgain, planOf([tyraA, tyraB], sampleServer()))

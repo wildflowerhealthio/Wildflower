@@ -71,7 +71,7 @@ interface CombineRecordsDialogProps {
   readonly review: ReviewForMerge
   /** The type whose imported records it lists: one a person's records have, `Patient` or `Practitioner`. */
   readonly resourceType: string
-  /** Merge the ticked records into the first of them in the import, with the merged record's JSON as its edit when that is one. */
+  /** Combine the ticked records into the first of them in the import, with the combined record's JSON as its edit when that is one. */
   readonly combineIncomingRecords: (combination: IncomingRecordsCombination) => void
   /**
    * The dialog has closed, by Merge records, Cancel, Escape or its ×, and
@@ -80,41 +80,41 @@ interface CombineRecordsDialogProps {
   readonly onClosed: () => void
 }
 
-/** The merged record of the records ticked, as the second step shows it; all of it read off the plan once, when the step opens. */
-interface MergedRecord extends SynthesizedCombination, RecordsToCombine {
+/** The combined record of the records ticked, as the second step shows it; all of it read off the plan once, when the step opens. */
+interface CombinedRecord extends SynthesizedCombination, RecordsToCombine {
   /** The entry of the kept record, the one the others are combined into. */
   readonly keptEntry: PlanEntry.Type
   /** The entries of the records ticked, the kept one first, then the others in the order their content is taken. */
   readonly tickedEntries: readonly PlanEntry.Type[]
-  /** How many of the ticked records are edited: the merged record's JSON replaces those edits. */
+  /** How many of the ticked records are edited: the combined record's JSON replaces those edits. */
   readonly editedRecords: number
   /** How many other records' edits the combination removes (`ImportPlan.keysWithEditRemoved`). */
   readonly otherEditsRemoved: number
 }
 
 /**
- * The merged record of the records of `plan` under `tickedKeys`
- * ({@link MergedRecord}): which is kept (`recordsToCombineOf`), the JSON its
+ * The combined record of the records of `plan` under `tickedKeys`
+ * ({@link CombinedRecord}): which is kept (`recordsToCombineOf`), the JSON its
  * edit starts from (`synthesizedCombinationOf`), and the edits the combination removes.
  * `None` for fewer than two records, and when the combination is refused, which
  * the list lets no selection be.
  */
-const mergedRecordOf = (
+const combinedRecordOf = (
   plan: ImportPlan.Type,
   tickedKeys: readonly RecordKey.Type[]
-): Option.Option<MergedRecord> =>
+): Option.Option<CombinedRecord> =>
   Option.flatMap(recordsToCombineOf(plan, tickedKeys), (recordsToCombine) =>
     Either.getRight(
       Either.all({
         synthesizedCombination: synthesizedCombinationOf(plan, recordsToCombine),
-        mergedPlan: combineIncomingRecordsInPlan(plan, {
+        combinedPlan: combineIncomingRecordsInPlan(plan, {
           ...recordsToCombine,
           editOfTerminal: Option.none(),
         }),
       })
     ).pipe(
       Option.bind('keptEntry', () => ImportPlan.get(plan, recordsToCombine.terminal)),
-      Option.map(({ synthesizedCombination, mergedPlan, keptEntry }): MergedRecord => {
+      Option.map(({ synthesizedCombination, combinedPlan, keptEntry }): CombinedRecord => {
         const tickedEntries = [
           keptEntry,
           ...Arr.filterMap(recordsToCombine.otherConstituents, (key) => ImportPlan.get(plan, key)),
@@ -127,7 +127,7 @@ const mergedRecordOf = (
           editedRecords: tickedEntries.filter(RecordReviewed.isEdited).length,
           otherEditsRemoved: ImportPlan.keysWithEditRemoved({
             before: plan,
-            after: mergedPlan,
+            after: combinedPlan,
           }).filter((key) => !tickedEntries.some((entry) => RecordKeyed.sameKey(entry, key)))
             .length,
         }
@@ -188,7 +188,7 @@ const RecordsToTick = ({
           const isKept = Option.exists(keptKeyIfSeveralTicked, (kept) =>
             RecordKeyed.sameKey(kept, key)
           )
-          const cannotBeMerged = Option.isSome(refusal)
+          const cannotBeCombined = Option.isSome(refusal)
           const otherConstituents = CombinedRecords.otherConstituentsOf(combinedRecords, key)
           // By the record's place in the list, which a tick does not change: a key's text can hold a space, which a list of ids cannot.
           const reasonDomId = `${reasonDomIdPrefix}-${index}`
@@ -203,7 +203,7 @@ const RecordsToTick = ({
               key={recordKeyText(key)}
               className={cn(
                 styles['combine-records-dialog__record'],
-                cannotBeMerged && styles['combine-records-dialog__record--cannot-be-merged']
+                cannotBeCombined && styles['combine-records-dialog__record--cannot-be-combined']
               )}
             >
               <input
@@ -214,11 +214,11 @@ const RecordsToTick = ({
                   [
                     ...(Option.isSome(detailIfAny) ? [detailDomId] : []),
                     ...(isKept ? [keptDomId] : []),
-                    ...(cannotBeMerged ? [reasonDomId] : []),
+                    ...(cannotBeCombined ? [reasonDomId] : []),
                   ].join(' ') || undefined
                 }
                 checked={tickedKeys.some((ticked) => RecordKeyed.sameKey(ticked, key))}
-                disabled={cannotBeMerged}
+                disabled={cannotBeCombined}
                 onChange={() => {
                   onToggle(key)
                 }}
@@ -264,7 +264,7 @@ const RecordsToTick = ({
                     .filter((part) => part !== null)
                     .join(KICKER_SEPARATOR)}
                 </span>
-                {cannotBeMerged ? (
+                {cannotBeCombined ? (
                   <span id={reasonDomId} className={styles['combine-records-dialog__record-line']}>
                     {CANNOT_BE_MERGED_LINE}
                   </span>
@@ -279,10 +279,10 @@ const RecordsToTick = ({
 }
 
 /**
- * The second step: the merged record's JSON, edited in place, beside the
+ * The second step: the combined record's JSON, edited in place, beside the
  * ticked records it was made from, each read only as reviewed under its
  * name, one open at a time, at first the first one combined into the kept
- * record, which the merged record's JSON starts from; then what the combination replaces, why an edit is
+ * record, which the combined record's JSON starts from; then what the combination replaces, why an edit is
  * refused, and Back, Cancel and Merge records.
  *
  * @remarks
@@ -291,16 +291,16 @@ const RecordsToTick = ({
  * as the kept record's edit; when it is what that record writes with no
  * edit, none is sent, which clears an edit the record had.
  */
-const MergedRecordStep = ({
+const CombinedRecordStep = ({
   review,
-  mergedRecord,
+  combinedRecord,
   isShown,
   onBack,
   onCancel,
   onMerge,
 }: {
   readonly review: ReviewForMerge
-  readonly mergedRecord: MergedRecord
+  readonly combinedRecord: CombinedRecord
   /** Whether the step is the one on screen; while the reviewer is back at the list it stays, hidden, with what they typed. */
   readonly isShown: boolean
   readonly onBack: () => void
@@ -315,7 +315,7 @@ const MergedRecordStep = ({
     otherConstituents,
     keptEntry,
     tickedEntries,
-  } = mergedRecord
+  } = combinedRecord
   const { text, changeText, refusal, dismissRefusal, tryKeepText } =
     useResourceEditDraft(synthesized)
   const jsonDomId = useId()
@@ -350,12 +350,12 @@ const MergedRecordStep = ({
   }
   const replacedLines = [
     ...(isCombined ? [] : [notCombinedLine({ keptRecord, whereItGoes })]),
-    ...(mergedRecord.editedRecords === 0
+    ...(combinedRecord.editedRecords === 0
       ? []
-      : [mergeReplacesEditsLine(mergedRecord.editedRecords)]),
-    ...(mergedRecord.otherEditsRemoved === 0
+      : [mergeReplacesEditsLine(combinedRecord.editedRecords)]),
+    ...(combinedRecord.otherEditsRemoved === 0
       ? []
-      : [mergeRemovesOtherEditsLine(mergedRecord.otherEditsRemoved)]),
+      : [mergeRemovesOtherEditsLine(combinedRecord.otherEditsRemoved)]),
   ]
   return (
     <div hidden={!isShown} className={styles['combine-records-dialog__step']}>
@@ -373,7 +373,7 @@ const MergedRecordStep = ({
           {editRemovedByLaterChoiceLine({ keptRecord, whereItGoes })}
         </p>
       </div>
-      <div className={styles['combine-records-dialog__merged']}>
+      <div className={styles['combine-records-dialog__combined']}>
         <div className={styles['combine-records-dialog__json']}>
           <label
             htmlFor={jsonDomId}
@@ -458,8 +458,8 @@ const MergedRecordStep = ({
  * nothing; Back goes to the list with the ticks as they were.
  *
  * @remarks
- * The merged record is read off the plan once, when the second step opens
- * for a selection ({@link mergedRecordOf}), never as the reviewer types,
+ * The combined record is read off the plan once, when the second step opens
+ * for a selection ({@link combinedRecordOf}), never as the reviewer types,
  * and its draft is seeded then. Back keeps the step, hidden, with what was
  * typed, and going on shows it again; a tick changed makes it anew. The
  * first checkbox that can be ticked has focus when the dialog opens, and
@@ -475,7 +475,7 @@ const CombineRecordsDialog = ({
   const { plan } = review
   const [open, setOpen] = useState(true)
   const [tickedKeys, setTickedKeys] = useState<readonly RecordKey.Type[]>([])
-  const [mergedRecordIfMade, setMergedRecordIfMade] = useState<Option.Option<MergedRecord>>(
+  const [combinedRecordIfMade, setCombinedRecordIfMade] = useState<Option.Option<CombinedRecord>>(
     Option.none()
   )
   const [isChecking, setChecking] = useState(false)
@@ -504,12 +504,12 @@ const CombineRecordsDialog = ({
       title={MERGE_RECORDS_TITLE}
       width={isChecking ? 'screen' : 'column'}
     >
-      {mergedRecordIfMade.pipe(
-        Option.map((mergedRecord) => (
-          <MergedRecordStep
-            key="merged-record"
+      {combinedRecordIfMade.pipe(
+        Option.map((combinedRecord) => (
+          <CombinedRecordStep
+            key="combined-record"
             review={review}
-            mergedRecord={mergedRecord}
+            combinedRecord={combinedRecord}
             isShown={isChecking}
             onBack={() => {
               setChecking(false)
@@ -535,8 +535,8 @@ const CombineRecordsDialog = ({
                 ? ticked.filter((tickedKey) => !RecordKeyed.sameKey(tickedKey, key))
                 : [...ticked, key]
             )
-            // Another selection is another merged record: the one made, and what was typed in it, go.
-            setMergedRecordIfMade(Option.none())
+            // Another selection is another combined record: the one made, and what was typed in it, go.
+            setCombinedRecordIfMade(Option.none())
           }}
         />
         <div className={styles['combine-records-dialog__buttons']}>
@@ -548,8 +548,8 @@ const CombineRecordsDialog = ({
             className="button-3 filled"
             disabled={!canGoOn}
             onClick={() => {
-              if (Option.isNone(mergedRecordIfMade)) {
-                setMergedRecordIfMade(mergedRecordOf(plan, tickedKeys))
+              if (Option.isNone(combinedRecordIfMade)) {
+                setCombinedRecordIfMade(combinedRecordOf(plan, tickedKeys))
               }
               setChecking(true)
             }}

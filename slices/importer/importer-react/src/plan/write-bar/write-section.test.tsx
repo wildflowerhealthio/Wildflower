@@ -19,7 +19,7 @@ import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   emptyPickedFile,
   incomingRecordOf,
-  mergedPairOf,
+  combinedPairOf,
   needingDecision,
   planOfEntries,
   probableMatch,
@@ -95,7 +95,7 @@ const blocked = reviewedPlanOf(
   ])
 )
 
-/** What the section is given besides the review: no failure, nothing not kept and the settings applied, but for what is given. */
+/** What the section is given besides the review: no failure, nothing not carried over and the settings applied, but for what is given. */
 interface SectionGiven {
   readonly settingsStatus?: SettingsStatus
   readonly writeFailure?: Option.Option<WriteFailure.Type>
@@ -249,7 +249,7 @@ describe('WriteSection', () => {
   })
 
   it('counts one decision for a record merged into a record that needs one', () => {
-    const merged = reviewedPlanOf(mergedPairOf(Option.none()).plan)
+    const merged = reviewedPlanOf(combinedPairOf(Option.none()).plan)
 
     renderSection(merged)
 
@@ -283,7 +283,7 @@ describe('WriteSection', () => {
     })
   })
 
-  it('announces the choices and edits not kept from a live region there before them', () => {
+  it('announces the choices and edits not carried over from a live region there before them', () => {
     const { rerender } = renderSectionOf(ready)
     const section = screen.getByRole('region', { name: IMPORT_THESE_RECORDS_HEADING })
     const liveBefore = Array.from(section.querySelectorAll('[role="status"], [aria-live="polite"]'))
@@ -435,7 +435,7 @@ describe('WriteSection', () => {
     }).toEqual({ names: ['Weight', 'Weight'], warnings: [] })
   })
 
-  it('says why the write failed, the settings not applied and the choices not kept above Import, only when there are', () => {
+  it('says why the write failed, the settings not applied and the choices not carried over above Import, only when there are', () => {
     const failure = WriteFailure.Unanswered()
     const readAgainFailure = Option.some(PlanningFailure.FilesNotRead())
     const said = [

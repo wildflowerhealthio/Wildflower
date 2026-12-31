@@ -12,7 +12,7 @@ import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   incomingRecordOf,
   KEPT_CHOICES,
-  mergedPairOf,
+  combinedPairOf,
   needingDecision,
   STORED_TYRA,
   newObservationOf,
@@ -131,7 +131,7 @@ describe('ManualInspectionRecords', () => {
 
     it('says on the merged record’s card where it goes, for each choice its kept record can have, and asks only at the kept record', () => {
       const cards = KEPT_CHOICES.map(([, keptChoice]) => {
-        const { plan } = mergedPairOf(keptChoice, { mergedNeedsDecision: true })
+        const { plan } = combinedPairOf(keptChoice, { combinedNeedsDecision: true })
         renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(plan)} />)
         const merged = cardOf('b.har')
         const read = {
@@ -176,7 +176,7 @@ describe('ManualInspectionRecords', () => {
     })
 
     it('offers no link to change the merge on either card, the kept record’s listing the record merged into it, and offers to merge Patient records over the cards', () => {
-      const { plan } = mergedPairOf(Option.none(), { mergedNeedsDecision: true })
+      const { plan } = combinedPairOf(Option.none(), { combinedNeedsDecision: true })
       const twoApart = planOfEntries(
         ['a.har', 'b.har'].map((fileName) =>
           needingDecision(incomingRecordOf(tyraWire(), 'Tyra Banks', fileName), [
@@ -219,7 +219,7 @@ describe('ManualInspectionRecords', () => {
     })
 
     it('undoes the merge by any other option of the merged record’s card', async () => {
-      const { merged, plan } = mergedPairOf(Option.none(), { mergedNeedsDecision: true })
+      const { merged, plan } = combinedPairOf(Option.none(), { combinedNeedsDecision: true })
       const makeChoice = vi.fn<ImportActions['makeChoice']>(() => Promise.resolve('Changed'))
       renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(plan)} />, {
         actions: { makeChoice },

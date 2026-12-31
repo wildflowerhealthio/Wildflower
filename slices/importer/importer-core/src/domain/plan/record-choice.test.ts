@@ -126,7 +126,7 @@ describe('RecordChoice.equivalence', () => {
     ]).toEqual([false, false])
   })
 
-  it('should hold two combines into an incoming record one when they name the record under one key', () => {
+  it('should hold two combinations into an incoming record one when they name the record under one key', () => {
     // Arrange / Act
     const equivalent = [
       RecordChoice.equivalence(combineIntoIncoming('lab-tyra'), combineIntoIncoming('lab-tyra')),

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { batchOf, KEPT_CHOICES, mergedPairOf, READ_AT } from '../plan.test-helpers.ts'
+import { batchOf, KEPT_CHOICES, combinedPairOf, READ_AT } from '../plan.test-helpers.ts'
 import * as CombinedRecordText from './combined-record-text.ts'
 
 describe('mergedIntoTextOf', () => {
   it('names the kept record by its title and file, and says where it goes by the plan’s choice for it, for each it can have and for none', () => {
     expect(
       KEPT_CHOICES.map(([, keptChoice]) => {
-        const { kept, plan } = mergedPairOf(keptChoice)
+        const { kept, plan } = combinedPairOf(keptChoice)
         return CombinedRecordText.mergedIntoTextOf(READ_AT, batchOf(plan), plan, kept)
       })
     ).toEqual([

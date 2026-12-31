@@ -31,8 +31,8 @@ interface WriteSectionProps {
  * Import, the line saying the records are written together or not at all;
  * then the batch's
  * action-required notes, why the last write failed, settings not applied, and choices and
- * edits not kept, each only when it has something to say, the choices and
- * edits not kept in a live region there while they say nothing, so they are
+ * edits not carried over, each only when it has something to say, the choices and
+ * edits not carried over in a live region there while they say nothing, so they are
  * announced as they come; then the
  * {@link WriteBar}, or, when nothing would be written, a sentence saying so
  * (`NothingToWriteSentence`) and no Import.

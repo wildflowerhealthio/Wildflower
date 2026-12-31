@@ -1,4 +1,4 @@
-/* The records merged into a kept record, one to a line. */
+/* The records combined into a kept record, one to a line. */
 .combined-records-list {
   display: flex;
   flex-direction: column;

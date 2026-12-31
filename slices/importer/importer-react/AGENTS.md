@@ -183,7 +183,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     import. What changes with a
     choice or a phase stays a prop: the review, the plan, the rows, groups
     and entries, the possible merges, the settings, their status, the
-    choices and edits not kept and the write's failure. Rows and cards are memoised over props equal in value, and a
+    choices and edits not carried over and the write's failure. Rows and cards are memoised over props equal in value, and a
     context whose value changed with a choice would render every row and
     card that reads it again; the actions object is the same from render to
     render, so reading it renders none again. Whether the write is in
@@ -440,7 +440,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `AttentionNeeded` a line in its section, `Routine` folded in its
     section; the notices, the sections and each section filter the notes
     by it (`FileSetNote.is`). It gives the Import these
-    records section the write's failure, the settings status and the choices and edits not kept, and the records
+    records section the write's failure, the settings status and the choices and edits not carried over, and the records
     decided automatically the settings. It puts the record sheet's host
     (`record-sheet/record-sheet-host.tsx`) around the cards, the Import these
     records section and the records decided automatically, and gives the
@@ -820,7 +820,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     one.
   - `write-bar/write-section.tsx` — `WriteSection`, the **Import these
     records** section, over the review, the write's failure, the settings'
-    status and the choices and edits not kept. Its heading, then, while there is an Import, its line ("The
+    status and the choices and edits not carried over. Its heading, then, while there is an Import, its line ("The
     records are written to the server together. If the server refuses any
     one of them, none are written."); then, full width, four lines, each in
     its own file in `write-bar/` and each only when it has something to
@@ -859,11 +859,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     requested settings. It ends "The import plan
     shown was read under the settings before, and Import writes that
     plan.". `NotCarriedOverLines` is the choices the last
-    read again could not keep, as a plain muted line ("2 choices were not
+    read again could not carry over, as a plain muted line ("2 choices were not
     kept when the files were read again under the new settings."), and the
-    edits it did not keep, as another ("1 edit was
+    edits it did not carry over, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
-    again keeps no edit. The two sit in a live region (`aria-live="polite"`)
+    again carries no edit over. The two sit in a live region (`aria-live="polite"`)
     that is always there and takes no room while they say nothing, so each
     is announced as it comes. When nothing would be written the section ends in
     `NothingToWriteSentence`, a sentence alone with no Import and no bar,
@@ -1993,7 +1993,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   JSON edited in its sheet's editor, its row then Edited with the detail as
   edited, and the transaction carrying the edit; the edit removed in the
   sheet and the record written as decoded; a read again under another time
-  zone not keeping an edit, said above the write bar until the next
+  zone not carrying an edit over, said above the write bar until the next
   choice), the existing-record picker (a Patient with no birth date, which
   no search matches, merged into a server Patient picked from every
   existing Patient through the row's link, its select listing choices
@@ -2064,7 +2064,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
 - `importer-screen.settings-keys.test.tsx` replaces the DICOM decode with
   one that keys each file's Patient by the equipment time zone (no format a
   jsdom test can read changes a key with a setting), and pins that a time
-  zone change says the choice it could not keep above the write bar, keeps
+  zone change says the choice it could not carry over above the write bar, keeps
   the other, and stops saying so at the next choice.
 - `plan/wording/plan-text.test.ts` pins the page's sentences as whole values (the editor's refusals, each write failure's and a file's settings' among them), and as a property that a file set's line
   leaves out exactly its zero parts and its parts sum to its records; `plan/wording/record-text.test.ts` pins the file title
@@ -2158,7 +2158,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   sets every record of a group from its menu, the rows not shown and those
   folded included;
   `plan/write-bar/write-section.test.tsx` renders what the Import these
-  records section, its bar and the lines above it say for each state, that the bar's status line and the lines not kept are announced from live regions there before they change, that nothing is docked while the card is in the window or below it, that the same content docks once it is scrolled past with its own descriptions and no second live region, inert while it fades out and gone with its height on the root once the fade ends, and that it hands focus to the card's Import as it leaves, `plan/summary-card/summary-card.test.tsx`
+  records section, its bar and the lines above it say for each state, that the bar's status line and the lines of what was not carried over are announced from live regions there before they change, that nothing is docked while the card is in the window or below it, that the same content docks once it is scrolled past with its own descriptions and no second live region, inert while it fades out and gone with its height on the root once the fade ends, and that it hands focus to the card's Import as it leaves, `plan/summary-card/summary-card.test.tsx`
   the summary's title and open count and `summary-files.test.ts` its file
   lines and picked-file count, and
   `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per

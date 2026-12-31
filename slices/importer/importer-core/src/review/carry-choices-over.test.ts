@@ -818,7 +818,7 @@ describe('carryChoicesOver, a combination into an incoming record', () => {
     },
     { read: 'without the other record', onto: () => planOf([fromPharmacy]), isCarriedOver: false },
   ])(
-    'should keep it, or name it not kept, for a batch read again $read',
+    'should carry it over, or name it not carried over, for a batch read again $read',
     ({ onto, isCarriedOver }) => {
       // Arrange — the pharmacy's Tyra combined into the lab's
       const from = withCombination(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
@@ -837,7 +837,7 @@ describe('carryChoicesOver, a combination into an incoming record', () => {
     }
   )
 
-  it('should not keep it for a record whose identity match on the server, once evidently a stranger, may now be its own', () => {
+  it('should not carry it over for a record whose identity match on the server, once evidently a stranger, may now be its own', () => {
     // Arrange — the server held the pharmacy's number for a Patient born another day, and now holds it for one born on Tyra's
     const strangerUnder = (birthDate: string): ReturnType<typeof stored> =>
       stored({ ...tyraWire('rx-tyra', { birthDate }, OTHER_SOURCE), id: 'stranger' })
@@ -974,7 +974,7 @@ describe('carryChoicesOver properties', () => {
     )
   })
 
-  it('should keep whether each entry is changed when the choices are kept on the batch read again under the same settings', () => {
+  it('should keep whether each entry is changed when the choices are carried over onto the batch read again under the same settings', () => {
     fc.assert(
       fc.property(consistentPlanArbitrary, (plan) => {
         // Act

@@ -272,7 +272,7 @@ const planWithRecordsCombined = (
     })
   )
 
-/** The stored Tyra the kept record of {@link mergedPairOf} matches by name. */
+/** The stored Tyra the kept record of {@link combinedPairOf} matches by name. */
 const STORED_TYRA = storedOf({ ...tyraWire(), id: 's-1' })
 
 /**
@@ -291,7 +291,7 @@ const KEPT_CHOICES: readonly (readonly [string, Option.Option<RecordChoice.Type>
 ]
 
 /** Two imported Tyras, one combined into the other, and the plan that holds them so. */
-interface MergedPair {
+interface CombinedPair {
   /** The kept record's entry as `plan` holds it: `a.har`'s Tyra, which needs a decision. */
   readonly kept: PlanEntry.Type
   /** The merged record's entry as `plan` holds it: `b.har`'s Tyra. */
@@ -303,27 +303,27 @@ interface MergedPair {
  * `a.har`'s Tyra, matched by name to {@link STORED_TYRA} so it needs a
  * decision, with `keptChoice` made, and `b.har`'s Tyra combined into it:
  * decided automatically, or needing a decision too when
- * `mergedNeedsDecision`, with `mergedFields` over its wire.
+ * `combinedNeedsDecision`, with `mergedFields` over its wire.
  */
-const mergedPairOf = (
+const combinedPairOf = (
   keptChoice: Option.Option<RecordChoice.Type>,
   {
-    mergedNeedsDecision = false,
+    combinedNeedsDecision = false,
     mergedFields = {},
-  }: { readonly mergedNeedsDecision?: boolean; readonly mergedFields?: object } = {}
-): MergedPair => {
+  }: { readonly combinedNeedsDecision?: boolean; readonly mergedFields?: object } = {}
+): CombinedPair => {
   const kept = needingDecision(incomingRecordOf(tyraWire(), 'Tyra Banks', 'a.har'), [
     probableMatch(STORED_TYRA),
   ])
-  const merged = mergedNeedsDecision
+  const merged = combinedNeedsDecision
     ? needingDecision(incomingRecordOf(tyraWire(mergedFields), 'Tyra Banks', 'b.har'), [
         probableMatch(STORED_TYRA),
       ])
     : tyraFrom('b.har', mergedFields)
-  const mergedPlan = planWithRecordsCombined(planOfEntries([kept, merged]), { merged, kept })
+  const combinedPlan = planWithRecordsCombined(planOfEntries([kept, merged]), { merged, kept })
   const plan = Option.match(keptChoice, {
-    onNone: () => mergedPlan,
-    onSome: (choice) => ImportPlan.choose(mergedPlan, [RecordKeyed.keyOf(kept)], choice),
+    onNone: () => combinedPlan,
+    onSome: (choice) => ImportPlan.choose(combinedPlan, [RecordKeyed.keyOf(kept)], choice),
   })
   return { kept: entryIn(plan, kept), merged: entryIn(plan, merged), plan }
 }
@@ -519,7 +519,7 @@ export {
   emptyPickedFile,
   entryIn,
   KEPT_CHOICES,
-  mergedPairOf,
+  combinedPairOf,
   planWithRecordsCombined,
   STORED_TYRA,
   tyraFrom,
