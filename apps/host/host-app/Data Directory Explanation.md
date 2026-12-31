@@ -38,7 +38,7 @@ Each run of a server gets its folder as `ServerRuntimeConfig.server_dir`, and
 the server creates the folder, applies scheduled database deletions in it
 (removing `health-data.sqlite` removes `fhir-exports/` with it, since every
 export there was made from it), removes any database download snapshot
-(`<stem>.export-<random>.tmp`) an earlier run was killed while writing, and opens both
+(`<stem>.export-<random>.tmp`, and its `-journal`) an earlier run left there, and opens both
 databases there; the data-management screen (`/databases`) exports and deletes
 that server's databases only. A download's snapshot loses its name as soon as
 it is written, and its space is freed when the download ends, however it ends. The base's `server_remove` takes the server off

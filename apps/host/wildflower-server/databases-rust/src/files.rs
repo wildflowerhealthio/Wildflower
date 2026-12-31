@@ -25,9 +25,9 @@
 //! A download's snapshot is a whole copy of the database. SQLite needs a name to
 //! write it to, so it is written to a temporary file beside the database; then
 //! the name is removed and only the open [`File`] is kept. The operating system
-//! frees the copy when that handle closes, whichever way the download ends. Only
-//! a process killed while SQLite is writing leaves a named snapshot behind, and
-//! the same startup purge removes it.
+//! frees the copy when that handle closes, whichever way the download ends. If
+//! the process is killed while SQLite is writing, or the name can't be removed,
+//! the same startup purge removes what was left.
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -81,7 +81,11 @@ pub(crate) fn snapshot_database(path: &Path) -> Result<File, DatabaseError> {
     // writes into it, so `snapshot`'s own handle reads the finished copy.
     conn.execute("VACUUM INTO ?1", [snapshot.path().to_string_lossy()])
         .map_err(|error| DatabaseError::infrastructure("VACUUM INTO snapshot", error))?;
-    Ok(snapshot.into_file())
+    let (snapshot_file, snapshot_path) = snapshot.into_parts();
+    if let Err(error) = snapshot_path.close() {
+        tracing::warn!(%error, "a snapshot file could not be removed; the next start removes it");
+    }
+    Ok(snapshot_file)
 }
 
 /// Create the empty, uniquely named file a snapshot of the database at `path`
@@ -95,10 +99,12 @@ fn create_snapshot_file(path: &Path) -> std::io::Result<NamedTempFile> {
         .tempfile_in(path.parent().unwrap_or(Path::new("")))
 }
 
-/// Whether `name` is a snapshot file's: `<stem>.export-<anything>.tmp`. No
-/// database, sidecar or marker has that shape.
+/// Whether `name` is a snapshot file's, `<stem>.export-<anything>.tmp`, or that
+/// of the `-journal` SQLite keeps beside it while writing. No database, marker
+/// or database's own sidecar has that shape.
 fn is_snapshot_file_name(name: &str) -> bool {
-    name.contains(SNAPSHOT_INFIX) && name.ends_with(SNAPSHOT_SUFFIX)
+    let snapshot_name = name.strip_suffix("-journal").unwrap_or(name);
+    snapshot_name.contains(SNAPSHOT_INFIX) && snapshot_name.ends_with(SNAPSHOT_SUFFIX)
 }
 
 /// Schedule the database at `path` for deletion at the next startup by writing
@@ -128,8 +134,9 @@ pub fn is_deletion_pending(path: &Path) -> bool {
 ///
 /// # Errors
 ///
-/// Returns an error if the directory can't be read or a present file can't be
-/// removed.
+/// Returns an error if the directory can't be read or a file scheduled for
+/// deletion can't be removed. A leftover snapshot that can't be removed is
+/// logged and left for the next start.
 pub fn purge_pending_deletions(data_dir: &Path) -> std::io::Result<()> {
     let entries = match std::fs::read_dir(data_dir) {
         Ok(entries) => entries,
@@ -143,7 +150,9 @@ pub fn purge_pending_deletions(data_dir: &Path) -> std::io::Result<()> {
             continue;
         };
         if is_snapshot_file_name(name) {
-            remove_if_present(&entry.path())?;
+            if let Err(error) = remove_if_present(&entry.path()) {
+                tracing::warn!(%error, name, "a leftover snapshot file could not be removed; the next start tries again");
+            }
             continue;
         }
         let Some(db_name) = name.strip_suffix(MARKER_SUFFIX) else {
@@ -212,6 +221,8 @@ mod tests {
             .expect("create snapshot file")
             .keep()
             .expect("leave the snapshot file behind");
+        let leftover_journal = sidecar(&leftover, "-journal");
+        std::fs::write(&leftover_journal, b"").expect("write leftover journal");
         let kept = [
             dir.path().join("health-data.sqlite"),
             dir.path().join("health-data.sqlite-journal"),
@@ -224,6 +235,7 @@ mod tests {
         purge_pending_deletions(dir.path()).expect("purge");
 
         assert!(!leftover.exists(), "the leftover snapshot is removed");
+        assert!(!leftover_journal.exists(), "its journal is removed");
         for path in &kept {
             assert!(path.exists(), "{} is kept", path.display());
         }
