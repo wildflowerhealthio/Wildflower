@@ -3,7 +3,10 @@ import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, hasId } from '@wildflowerhealthio/fhir-r4/resources'
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
-import { importFileSetRecordsWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import {
+  everyoneSeparate,
+  importFileSetRecordsWithSuggestions,
+} from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import {
   fileSetsOf,
   FindCandidates,
@@ -41,7 +44,8 @@ import * as Reader from './snapshot-reader.ts'
  * Every resource the one transaction writes when `bytes`, picked as
  * `fileName`, is read through the HAR importer and imported with every
  * suggestion taken onto a server that holds nothing (`fileSetsOf`, then
- * `importFileSetRecordsWithSuggestions` with `FindCandidates.nothingFound`).
+ * `importFileSetRecordsWithSuggestions` with `FindCandidates.nothingFound`),
+ * each person kept separate: two people of a generated account can share a name.
  */
 const importHar = (bytes: Uint8Array, fileName: string): Promise<readonly FhirResource[]> =>
   Effect.runPromise(
@@ -57,7 +61,8 @@ const importHar = (bytes: Uint8Array, fileName: string): Promise<readonly FhirRe
         importFileSetRecordsWithSuggestions(
           fileSetRecordsOf({ fileSets }),
           FindCandidates.nothingFound,
-          FindExternalReferenceTargets.nothingFound
+          FindExternalReferenceTargets.nothingFound,
+          everyoneSeparate
         )
       )
     )

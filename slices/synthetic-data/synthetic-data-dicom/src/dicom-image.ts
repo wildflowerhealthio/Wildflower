@@ -4,6 +4,7 @@ import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, withSubject } from '@wildflowerhealthio/fhir-r4/resources'
 import { fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
 import {
+  asTickedAtFirst,
   importFileSetRecordsWithSuggestions,
   type UndecidedRecords,
 } from '@wildflowerhealthio/importer-core/import-with-suggestions'
@@ -438,7 +439,8 @@ const importWithSubject = (
     const { resources } = yield* importFileSetRecordsWithSuggestions(
       fileSetRecordsOf({ fileSets }),
       FindCandidates.nothingFound,
-      FindExternalReferenceTargets.nothingFound
+      FindExternalReferenceTargets.nothingFound,
+      asTickedAtFirst
     )
     return resources
       .filter((resource) => resource.resourceType !== 'Patient')

@@ -27,6 +27,11 @@ import {
   readPickedFiles,
 } from '../planning/index.ts'
 import { ImportWrite, type PlanResolution, resolvePlan } from '../review/index.ts'
+import {
+  type AnswerSamePersonQuestion,
+  leftUnanswered,
+  withQuestionsAnswered,
+} from './answer-same-person-question.ts'
 
 /** One record only a reviewer can decide, as a failure names it: its key and its designation. */
 interface UndecidedRecord {
@@ -36,7 +41,8 @@ interface UndecidedRecord {
 
 /**
  * The run's plan holds records only a reviewer can decide
- * (`Suggestion.blocksImportWithNoReviewer`), so nothing can be written.
+ * (`Suggestion.blocksImportWithNoReviewer`) that have no choice, so nothing
+ * can be written.
  */
 class UndecidedRecords extends Data.TaggedError('UndecidedRecords')<{
   readonly records: readonly UndecidedRecord[]
@@ -81,7 +87,8 @@ const undecidedRecordsOf = (
 /**
  * Import file-set records already read with every suggestion taken: the file-set records are
  * given their candidates by `findCandidates`, their external references'
- * targets by `findExternalReferenceTargets`, and planned (`planImport`), resolved
+ * targets by `findExternalReferenceTargets`, and planned (`planImport`), its
+ * same-person questions answered by `answerSamePersonQuestion`, resolved
  * (`resolvePlan`) at the clock's instant, read once, and written
  * (`ImportWrite.of`).
  *
@@ -94,19 +101,30 @@ const undecidedRecordsOf = (
  *   `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` to find
  *   the external references' targets on the FHIR server, or
  *   `FindExternalReferenceTargets.nothingFound` for an import with no server
+ * @param answerSamePersonQuestion - Who is one person, of the records of the
+ *   import that may be: `asTickedAtFirst` to take those presumed to be. Left
+ *   out, no question is answered, and an import that meets one fails
  * @returns The resolution and the resources to write, which nothing here
  *   sends; fails with {@link UndecidedRecords} naming every record a reviewer
- *   has to decide, and with whatever either finder fails with
+ *   has to decide and that has no choice, and with whatever either finder fails with
  */
 const importFileSetRecordsWithSuggestions = <E, R>(
   fileSetRecords: readonly FileSetRecord.Type[],
   findCandidates: FindCandidates.Type<E, R>,
-  findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, R>
+  findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, R>,
+  answerSamePersonQuestion: AnswerSamePersonQuestion = leftUnanswered
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
   Effect.gen(function* () {
-    const plan = yield* planImport(fileSetRecords, findCandidates, findExternalReferenceTargets)
+    const plan = withQuestionsAnswered(
+      yield* planImport(fileSetRecords, findCandidates, findExternalReferenceTargets),
+      answerSamePersonQuestion
+    )
     const keysOfRecordsOnlyAReviewerDecides = plan.entries
-      .filter(({ suggestion }) => Suggestion.blocksImportWithNoReviewer(suggestion.reason))
+      .filter(
+        (entry) =>
+          Suggestion.blocksImportWithNoReviewer(entry.suggestion.reason) &&
+          ImportPlan.isUndecided(plan, entry)
+      )
       .map(RecordKeyed.keyOf)
     if (keysOfRecordsOnlyAReviewerDecides.length > 0) {
       return yield* new UndecidedRecords({
@@ -139,9 +157,12 @@ const importFileSetRecordsWithSuggestions = <E, R>(
  *   `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` to find
  *   the external references' targets on the FHIR server, or
  *   `FindExternalReferenceTargets.nothingFound` for an import with no server
+ * @param answerSamePersonQuestion - Who is one person, of the records of the
+ *   import that may be: `asTickedAtFirst` to take those presumed to be. Left
+ *   out, no question is answered, and an import that meets one fails
  * @returns The resolution and the resources to write, which nothing here
  *   sends; fails with {@link UndecidedRecords} naming every record a reviewer
- *   has to decide, and with whatever either finder fails with
+ *   has to decide and that has no choice, and with whatever either finder fails with
  *
  * @remarks
  * A file set its decode rejects, or Place cannot finish, is `Unreadable`,
@@ -151,14 +172,16 @@ const importWithSuggestions = <E, R, RMatch>(
   registry: ReadRegistry<R>,
   picks: readonly PickedFile.NamedBytes[],
   findCandidates: FindCandidates.Type<E, RMatch>,
-  findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, RMatch>
+  findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, RMatch>,
+  answerSamePersonQuestion?: AnswerSamePersonQuestion
 ): Effect.Effect<SuggestedImport, E | UndecidedRecords, R | RMatch> =>
   Effect.gen(function* () {
     const read = yield* readPickedFiles(registry, picks)
     const suggestedWrite = yield* importFileSetRecordsWithSuggestions(
       fileSetRecordsOf(read),
       findCandidates,
-      findExternalReferenceTargets
+      findExternalReferenceTargets,
+      answerSamePersonQuestion
     )
     return { ...read, ...suggestedWrite }
   })

@@ -5,6 +5,11 @@
  * @packageDocumentation
  */
 export {
+  type AnswerSamePersonQuestion,
+  asTickedAtFirst,
+  everyoneSeparate,
+} from './answer-same-person-question.ts'
+export {
   importFileSetRecordsWithSuggestions,
   importWithSuggestions,
   type SuggestedImport,

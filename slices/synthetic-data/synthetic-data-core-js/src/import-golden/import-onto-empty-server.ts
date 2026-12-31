@@ -20,6 +20,7 @@ import {
   isSourceFileOf,
 } from '@wildflowerhealthio/importer-core/formats'
 import {
+  asTickedAtFirst,
   importWithSuggestions,
   type SuggestedImport,
 } from '@wildflowerhealthio/importer-core/import-with-suggestions'
@@ -36,7 +37,8 @@ import { DateTime, Effect, Option, Order, Predicate, Schema } from 'effect'
  * suggestion taken, onto a server that holds nothing
  * (`importWithSuggestions` with `FindCandidates.nothingFound` and
  * `FindExternalReferenceTargets.nothingFound`), so every record is
- * saved as new but one that names no patient, which is not added.
+ * saved as new but one that names no patient, which is not added, and the
+ * records presumed one person, which are combined (`asTickedAtFirst`).
  * What comes back is what the transaction writes and the plan it is written
  * from, as the golden JSON the import golden pin compares.
  *
@@ -101,7 +103,8 @@ const suggestedImportOf = (
     REGISTRY,
     picks,
     FindCandidates.nothingFound,
-    FindExternalReferenceTargets.nothingFound
+    FindExternalReferenceTargets.nothingFound,
+    asTickedAtFirst
   )
 
 /** Every format that read a file set of `imported`, in registry order. */
