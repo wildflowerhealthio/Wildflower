@@ -187,8 +187,9 @@ const checkWaitingWorkouts = (
  * One lifter's workouts, in the order performed, each as it stands in turn:
  * each decides the loads the next was planned at, so once one is unsaved, or
  * its save is under way, the later ones wait for it, and once one has failed
- * they fail with it. One removed from the phone holds nothing back, as if it
- * were not there, and keeps its own write.
+ * they fail with it. One on the record stays so, whatever came before it,
+ * and passes on what holds the later ones back. One removed from the phone
+ * holds nothing back, as if it were not there, and keeps its own write.
  */
 const inTurn = (
   writesOfLifter: ReadonlyArray<WaitingWorkoutWrite>,
@@ -206,16 +207,20 @@ const inTurn = (
     (heldBackAs, ownWrite): [Option.Option<WorkoutWrite>, WaitingWorkoutWrite] => {
       const { finishedWorkout } = ownWrite.waiting
       if (isRemoved(finishedWorkout)) return [heldBackAs, ownWrite]
-      const workoutWrite = Option.getOrElse(heldBackAs, () => ownWrite.workoutWrite)
+      const workoutWrite = isOnRecord(ownWrite.workoutWrite)
+        ? ownWrite.workoutWrite
+        : Option.getOrElse(heldBackAs, () => ownWrite.workoutWrite)
       const laterHeldBackAs = Match.value(workoutWrite).pipe(
         Match.tag('Failed', (failure) => Option.some<WorkoutWrite>(failure)),
         Match.tag('Unsaved', 'AfterUnsaved', () =>
           Option.some<WorkoutWrite>(WorkoutWrite.AfterUnsaved())
         ),
         Match.orElse(() =>
-          isSaving(finishedWorkout)
-            ? Option.some<WorkoutWrite>(WorkoutWrite.AfterUnsaved())
-            : Option.none()
+          Option.orElse(heldBackAs, () =>
+            isSaving(finishedWorkout)
+              ? Option.some<WorkoutWrite>(WorkoutWrite.AfterUnsaved())
+              : Option.none()
+          )
         )
       )
       return [laterHeldBackAs, { waiting: ownWrite.waiting, workoutWrite }]

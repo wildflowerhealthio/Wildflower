@@ -120,10 +120,11 @@ const useWaitingWorkoutWrites = (
     return runSmart(saveSubmission(submission))
       .then(async (workoutWrite) => {
         setSaves((before) => [...before, { id, workoutWrite }])
+        // The records read since may be from before this write, or one that
+        // failed and may yet have reached the server.
+        queryClient.removeQueries({ queryKey: TRAINING_RECORD_KEY })
         // A failed save leaves the workout unsaved, and its later ones waiting.
         if (workoutWrite._tag === 'Unsaved') return
-        // The records read since may be from before this write.
-        queryClient.removeQueries({ queryKey: TRAINING_RECORD_KEY })
         await queryClient.refetchQueries({ queryKey: checksKeyOf(recordKeyOf(waitingWorkout)) })
       })
       .catch((error: unknown) => {
