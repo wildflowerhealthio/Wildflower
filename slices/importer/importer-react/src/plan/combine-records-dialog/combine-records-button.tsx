@@ -49,7 +49,7 @@ const CombineRecordsLink = ({
 /**
  * "Combine Patient records…": the link that opens the combine dialog
  * (`CombineRecordsDialog`) for the imported records of one type, on that
- * type's group of people's records and on Needs a decision. Nothing unless
+ * type's group of people's records and after the cards of Needs a decision. Nothing unless
  * at least two records of the type can be combined (importer-core's
  * `combineCandidatesOfType`). It holds whether its dialog is open and shows
  * it; the combination is the import's `combineIncomingRecords` (`useImportActions`).

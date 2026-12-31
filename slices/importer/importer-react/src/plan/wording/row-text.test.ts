@@ -179,7 +179,7 @@ describe('RowText.existingRecordSubtitleIfAny', () => {
           identifier: [CPSO],
         })
       ),
-    ]).toEqual([Option.some('1990-01-02 · female'), Option.some('No birthDate'), Option.none()])
+    ]).toEqual([Option.some('1990-01-02 · female'), Option.some('No birth date'), Option.none()])
   })
 })
 
@@ -221,7 +221,7 @@ describe('RowText.detailOf', () => {
       RowText.detailOf(READ_AT, referencedRecords, undated),
     ]).toEqual([
       RowText.RowDetail.Text({ text: '1990-01-02 · female' }),
-      RowText.RowDetail.Text({ text: 'No birthDate' }),
+      RowText.RowDetail.Text({ text: 'No birth date' }),
     ])
   })
 

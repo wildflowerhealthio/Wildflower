@@ -2110,7 +2110,7 @@ describe('ImporterScreen', () => {
       })
       expect(rowTextOf(tyra)).toEqual([
         'Tyra Banks',
-        'No birthDate · female',
+        'No birth date · female',
         `a.har · ${NO_MATCH_TAG} · referenced by 2 records`,
       ])
       // Its choice lists only choices: the way to an existing record is a link beside it
@@ -2234,7 +2234,7 @@ describe('ImporterScreen', () => {
       const picker = pickerDialog()
       const similar = within(picker).getByRole('radiogroup', { name: SIMILAR_RECORDS_HEADING })
       expect(within(similar).getByRole('radio').closest('label')?.textContent).toBe(
-        `Tyra BanksCertainNo birthDate${SERVER_A.patientId}updated 2026-06-02`
+        `Tyra BanksCertainNo birth date${SERVER_A.patientId}updated 2026-06-02`
       )
       const others = await within(picker).findByRole('radiogroup', {
         name: OTHER_EXISTING_RECORDS_HEADING,

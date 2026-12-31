@@ -1,5 +1,6 @@
 // oxlint-disable import/max-dependencies -- the section lists its two kinds of card and holds the picker they open, each in a folder of its own
 import {
+  ImportPlan,
   IncomingResource,
   OnePerRecord,
   RecordReviewed,
@@ -21,7 +22,7 @@ import {
 } from '../manual-inspection-record-card-ids.ts'
 import * as CombinedRecordText from '../wording/combined-record-text.ts'
 import {
-  MAY_BE_ONE_PERSON_LINE,
+  mayBeOnePersonLine,
   NEEDS_A_DECISION_HEADING,
   NEEDS_A_DECISION_LINE,
 } from '../wording/plan-text.ts'
@@ -42,7 +43,7 @@ interface ManualInspectionRecordsProps {
  * about: first a card for each question of several that may be one person
  * (`SamePersonQuestionCard`), then a card each, in plan order, for the
  * others. A record that waits for a question has no card of its own; one a
- * question lists for its match on the server does. The heading holds, for a Patient or a
+ * question lists for its match on the server does. After the cards comes, for a Patient or a
  * Practitioner among them, the link that combines imported records of that
  * type (`CombineRecordsButton`); nothing when no record needs one.
  * Each card is given what the review says of its record (`recordReviewOf`),
@@ -73,19 +74,9 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
         </h2>
         <p className={styles['manual-inspection-records__line']}>
           {entriesNeedingDecision.every(isDecidedByQuestion)
-            ? MAY_BE_ONE_PERSON_LINE
+            ? mayBeOnePersonLine(ImportPlan.keysToDecide(review.plan).length > 0)
             : NEEDS_A_DECISION_LINE}
         </p>
-        {Arr.dedupe(entriesNeedingDecision.map(IncomingResource.resourceTypeOf))
-          .filter((resourceType) => PEOPLE_TYPES.includes(resourceType))
-          .map((resourceType) => (
-            <CombineRecordsButton
-              key={resourceType}
-              review={review}
-              resourceType={resourceType}
-              fallbackFocus={headingRef}
-            />
-          ))}
       </div>
       {questions.map((question) => (
         <SamePersonQuestionCard
@@ -118,6 +109,16 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
           />
         ) : null
       })}
+      {Arr.dedupe(entriesNeedingDecision.map(IncomingResource.resourceTypeOf))
+        .filter((resourceType) => PEOPLE_TYPES.includes(resourceType))
+        .map((resourceType) => (
+          <CombineRecordsButton
+            key={resourceType}
+            review={review}
+            resourceType={resourceType}
+            fallbackFocus={headingRef}
+          />
+        ))}
       {existingRecordPicker.pipe(
         Option.map((pickerProps) => <ExistingPicker key="existing-picker" {...pickerProps} />),
         Option.getOrNull

@@ -215,7 +215,7 @@ const referenceDisplayOf = (
 
 /**
  * The detail under a row's title, read off its record as reviewed: a
- * Patient's birthDate and gender ("No birthDate" when it states none); a
+ * Patient's birthDate and gender ("No birth date" when it states none); a
  * Practitioner's key identifier (`IncomingResource.keyIdentifierOf`), in mono
  * ("No identifier" when it has none); any other record's references,
  * resolved, each that shows a reader something ({@link readableDisplayOf})
@@ -267,7 +267,7 @@ const detailOf = (
 /**
  * The subtitle under an existing record's title in the existing-record
  * picker, when its type has one, read off the stored resource: a Patient's
- * birthDate and gender ("No birthDate" when it states none), as
+ * birthDate and gender ("No birth date" when it states none), as
  * {@link detailOf} says them on a row. A Practitioner has none: the picker
  * lists its identifiers on their own line, and has nothing more to say of
  * it.
@@ -280,7 +280,7 @@ const existingRecordSubtitleIfAny = (
 /**
  * What tells one person's record from another's under its title in a list
  * to pick from, read off the resource, stored or imported: a Patient's
- * birthDate and gender ("No birthDate" when it states none), as
+ * birthDate and gender ("No birth date" when it states none), as
  * {@link detailOf} says them on a row. `None` for any other type.
  */
 const personDetailIfAny = (now: DateTime.DateTime, resource: FhirResource): Option.Option<string> =>

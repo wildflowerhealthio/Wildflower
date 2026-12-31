@@ -843,7 +843,7 @@ describe('a row’s text', () => {
       patientDetail({ birthDate: Option.some('1990-01-02'), gender: Option.some('female') }),
       patientDetail({ birthDate: Option.some('1990-01-02'), gender: Option.none() }),
       patientDetail({ birthDate: Option.none(), gender: Option.some('female') }),
-    ]).toEqual(['1990-01-02 · female', '1990-01-02', 'No birthDate · female'])
+    ]).toEqual(['1990-01-02 · female', '1990-01-02', 'No birth date · female'])
   })
 
   it('says each reference by its field, display only when it names nothing, then how many are held in extensions, and when there is none', () => {

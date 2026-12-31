@@ -11,6 +11,7 @@ import { type JSX, useId, useMemo, useRef } from 'react'
 
 import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
 import {
+  answeredTitle,
   answerText,
   recordsAskedAboutLine,
   samePersonQuestionTitle,
@@ -26,6 +27,7 @@ import {
   sharedNumberOfTwoTextOf,
   sharedNumbersOfTwoPeople,
   whomOf,
+  whoTheyAreOf,
   whyTickedOf,
 } from './question-reading.ts'
 import styles from './same-person-question-card.module.css'
@@ -41,8 +43,9 @@ interface SamePersonQuestionCardProps {
 
 /**
  * One card for all the imported records that may be one person, or one
- * practitioner: "Are these the same person?", how many they are and whom
- * they may be, or the answer in words, then a warning for each two that
+ * practitioner: "Are these the same person?", and once all are answered what
+ * they are (`answeredTitle`); how many they are and whom they may be, or the
+ * answer in words, then a warning for each two that
  * share a number though they are evidently two people's
  * (`sharedNumberWarning`), whatever is ticked and once they are kept
  * separate too. While records wait for an answer it asks about those
@@ -100,7 +103,9 @@ const SamePersonQuestionCard = ({
           tabIndex={-1}
           className={styles['same-person-question-card__title']}
         >
-          {samePersonQuestionTitle(resourceType)}
+          {isOpen
+            ? samePersonQuestionTitle(resourceType)
+            : answeredTitle(resourceType, whoTheyAreOf(review, answered))}
         </h3>
         <p aria-live="polite" className={styles['same-person-question-card__line']}>
           {answered.length === 0 ? askedLine : answerText(decidedTogetherOf(review, answered))}

@@ -33,6 +33,7 @@ import {
   CANCEL_LABEL,
   CHECK_COMBINED_RECORD_LABEL,
   COMBINE_RECORDS_LABEL,
+  combineRecordsLabel,
   COMBINED_RECORD_HEADING,
   COMBINED_RECORD_JSON_LABEL,
   TICK_TWO_OR_MORE_LABEL,
@@ -165,7 +166,11 @@ const renderQuestion = (found: readonly Found[], writeInFlight = false): void =>
   render(<Reviewed plan={suggestedPlanOf(found)} writeInFlight={writeInFlight} />)
 }
 
-const card = (): HTMLElement => screen.getByRole('region', { name: /^Are these the same/u })
+/** The card, whose title is the question until it is answered. */
+const card = (): HTMLElement =>
+  screen.getByRole('region', {
+    name: /^(?:Are these the same|Same person|Separate people|Several people|Decided)/u,
+  })
 
 /** Each paragraph of `element` and of what it holds, in order. */
 const linesOf = (element: HTMLElement): readonly (string | null)[] =>
@@ -220,7 +225,7 @@ const pharmacyAsReviewed = (): unknown => {
 }
 
 const RECORDS_AT_FIRST = [
-  'Tyra Banks | No birthDate | Imported · pharmacy.har | Same name as lab.pdf, with no birth date to compare',
+  'Tyra Banks | No birth date | Imported · pharmacy.har | Same name as lab.pdf, with no birth date to compare',
   'x TYRA BANKS | 1990-04-02 | Imported · lab.pdf | Same health card number, name and birth date as clinic.har',
   'x Tyra Banks | 1990-04-02 · female | Imported · clinic.har | Same health card number, name and birth date as lab.pdf',
   'Tyra Banks | 1962-11-30 | Imported · other-lab.pdf | Same name as pharmacy.har, with no birth date to compare | Different birth date from lab.pdf and clinic.har',
@@ -249,10 +254,19 @@ describe('SamePersonQuestionCard', () => {
       records: RECORDS_AT_FIRST,
       lines: [
         '4 Patient records may be Tyra Banks. The likely ones start ticked.',
-        'Records left unticked are saved separately, but for 2 that may be the same person: you are asked about those next.',
+        'Records left unticked are saved separately. 2 of them may be the same person, so you are asked about those next.',
       ],
       answers: [KEEP_SEPARATE_LABEL, CHECK_COMBINED_RECORD_LABEL],
     })
+  })
+
+  it('offers to combine records by hand after the question, never before it', () => {
+    renderQuestion(fourFiles)
+
+    const link = screen.getByRole('button', { name: combineRecordsLabel('Patient') })
+    expect(card().compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(
+      0
+    )
   })
 
   it('announces with a checkbox its birth date and why it is listed, and names their group by the question', () => {
@@ -352,13 +366,13 @@ describe('SamePersonQuestionCard', () => {
         '3 records are combined into one, which is saved as new. 1 record is saved separately.',
       ],
       answered: [
-        'Tyra BanksCombined | 1990-04-02 · female | Imported · pharmacy.har | Saved as new · 2 records combined into it',
+        'Tyra BanksCombined | 1990-04-02 · female | Imported · pharmacy.har, lab.pdf, and clinic.har | Saved as new · 2 records combined into it',
         'TYRA BANKS | 1990-04-02 | Imported · lab.pdf | Combined into Tyra Banks from pharmacy.har, which is saved as new',
         'Tyra Banks | 1990-04-02 · female | Imported · clinic.har | Combined into Tyra Banks from pharmacy.har, which is saved as new',
         'Tyra Banks | 1962-11-30 | Imported · other-lab.pdf | Saved as new',
       ],
       toTick: [],
-      focused: 'Are these the same person?',
+      focused: 'Same person: Tyra Banks, apart from 1 record',
     })
   })
 
@@ -375,31 +389,38 @@ describe('SamePersonQuestionCard', () => {
     }).toEqual({
       lines: [
         '2 records are combined into one, which is saved as new.',
-        '2 more Patient records may be one person. None starts ticked, because it is not clear they are one person.',
+        '2 more Patient records may be one person. None starts ticked: nothing makes it clear.',
         'Records left unticked are saved separately.',
       ],
       answered: 2,
       group: true,
       toTick: [
-        'Tyra Banks | No birthDate | Imported · pharmacy.har | Same name, with no birth date to compare',
+        'Tyra Banks | No birth date | Imported · pharmacy.har | Same name, with no birth date to compare',
         'Tyra Banks | 1962-11-30 | Imported · other-lab.pdf | Same name, with no birth date to compare',
       ],
     })
   })
 
-  it('keeps every record separate at once, and says so', async () => {
+  it('keeps every record separate at once, says so, and no longer says that an answer is waited on', async () => {
     renderQuestion(fourFiles)
+    const waitsLine =
+      'Some of the records in your files may be the same person. Nothing is imported until you have answered.'
+    const saidWaitsAtFirst = screen.queryByText(waitsLine) !== null
 
     await userEvent.click(button(KEEP_SEPARATE_LABEL))
 
     expect({
+      saidWaitsAtFirst,
+      saysWaits: screen.queryByText(waitsLine) !== null,
       lines: linesOf(card()),
       where: recordsAnswered().map((line) => line.split(' | ').at(-1)),
       focused: document.activeElement?.textContent,
     }).toEqual({
+      saidWaitsAtFirst: true,
+      saysWaits: false,
       lines: ['Kept separate: each is saved as a new record.'],
       where: ['Saved as new', 'Saved as new', 'Saved as new', 'Saved as new'],
-      focused: 'Are these the same person?',
+      focused: 'Separate people',
     })
   })
 
@@ -462,7 +483,7 @@ describe('SamePersonQuestionCard', () => {
       line: '3 Patient records may be Tyra Banks. None starts ticked, because hospital.har and walk-in.har have different birth dates.',
       records: [
         'Tyra Banks | 1985-07-01 | Imported · hospital.har | Same health card number and name as imaging.har, with no birth date to compare | Different birth date from walk-in.har',
-        'Tyra Banks | No birthDate | Imported · imaging.har | Same health card number and name as hospital.har, with no birth date to compare',
+        'Tyra Banks | No birth date | Imported · imaging.har | Same health card number and name as hospital.har, with no birth date to compare',
         'Tyra Banks | 1958-01-20 | Imported · walk-in.har | Same identifier and name as imaging.har, with no birth date to compare | Different birth date from hospital.har',
       ],
     })
@@ -625,7 +646,7 @@ describe('SamePersonQuestionCard', () => {
         line: '2 Patient records may be one person. One already goes to an existing record: tick any other that is the same person.',
         records: [
           "Tyra Banks | 1990-04-02 | Imported · clinic.har | Goes into the existing record Tyra Banks | Same identifier | Can't be ticked: an existing record has its identifier",
-          'T Banks | No birthDate | Imported · dentist.har | Same identifier',
+          'T Banks | No birth date | Imported · dentist.har | Same identifier',
         ],
         canTick: [false, true],
         answers: [KEEP_SEPARATE_LABEL, 'Use the existing record Tyra Banks (disabled)'],
@@ -664,7 +685,7 @@ describe('SamePersonQuestionCard', () => {
       expect({ joined, toTickAgain: recordsToTick().length }).toEqual({
         joined: {
           line: '2 records go into the existing record Tyra Banks. 1 record is saved separately.',
-          focused: 'Are these the same person?',
+          focused: 'Same person: Tyra Banks, apart from 1 record',
         },
         toTickAgain: 3,
       })
@@ -706,7 +727,7 @@ describe('SamePersonQuestionCard', () => {
         ],
         records: [
           'x Tyra Banks | 1990-04-02 | Imported · clinic.har | Same identifier | May also match an existing record: it has its own card below',
-          'x T Banks | No birthDate | Imported · dentist.har | Same identifier',
+          'x T Banks | No birth date | Imported · dentist.har | Same identifier',
         ],
         line: '2 records are combined into one, which needs a decision.',
       })

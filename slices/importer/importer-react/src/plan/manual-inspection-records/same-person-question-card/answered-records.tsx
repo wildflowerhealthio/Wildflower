@@ -32,7 +32,8 @@ interface AnsweredRecordsProps {
 
 /**
  * The records of a same-person question already decided, each a button that
- * opens its sheet, with where it goes, then **Change**, which takes the
+ * opens its sheet, with where it goes and, for one others are combined into,
+ * the files of them all, since it states what they do, then **Change**, which takes the
  * answer back, so that they are asked about again
  * (`takeBackSamePersonAnswer`). The page asks first when that removes the
  * combined record's JSON or another edit.
@@ -74,7 +75,7 @@ const AnsweredRecords = ({
                 <RecordLines
                   review={review}
                   entry={entry}
-                  otherConstituents={[]}
+                  otherConstituents={otherConstituents}
                   detailIfAny={personDetailIfAny(
                     review.readAt,
                     RecordReviewed.reviewedResourceOf(entry)

@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type Array as Arr, Option } from 'effect'
+import { type Array as Arr, Data, Option } from 'effect'
 
 import { countOf, recordList, WhereKeptRecordGoes, whereItGoesText } from './plan-text.ts'
 
@@ -20,6 +20,37 @@ const entityNounsOf = (resourceType: string): string =>
 /** The card's title: "Are these the same person?", "Are these the same practitioner?". */
 const samePersonQuestionTitle = (resourceType: string): string =>
   `Are these the same ${entityNounOf(resourceType)}?`
+
+/** The most the answer says of who the records are of, for {@link answeredTitle}. */
+type WhoTheyAre = Data.TaggedEnum<{
+  /** Every record, but for `apart` of them, is one person's, who goes by `name`. */
+  OnePerson: { readonly name: string; readonly apart: number }
+  /** Several of the records are one person's, and several others another's. */
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  SeveralPeople: Record<never, never>
+  /** No two are one person's. */
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  Separate: Record<never, never>
+  /** No two were put together and some are not added, so nothing was said of who they are. */
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NotSaid: Record<never, never>
+}>
+
+const WhoTheyAre = Data.taggedEnum<WhoTheyAre>()
+
+/**
+ * The card's title once every record is answered, in place of the question:
+ * "Same person: Tyra Banks", "Same person: Tyra Banks, apart from 1 record",
+ * "Separate people".
+ */
+const answeredTitle = (resourceType: string, whoTheyAre: WhoTheyAre): string =>
+  WhoTheyAre.$match(whoTheyAre, {
+    OnePerson: ({ name, apart }) =>
+      `Same ${entityNounOf(resourceType)}: ${name}${apart === 0 ? '' : `, apart from ${countOf(apart, 'record')}`}`,
+    SeveralPeople: () => `Several ${entityNounsOf(resourceType)}`,
+    Separate: () => `Separate ${entityNounsOf(resourceType)}`,
+    NotSaid: () => 'Decided record by record',
+  })
 
 /** What the card asks about, for {@link recordsAskedAboutLine}. */
 interface RecordsAskedAboutText {
@@ -72,8 +103,7 @@ const noneTickedAsSeveralText = (howMany: number, resourceType: string): string 
   `They look like ${howMany} different ${entityNounsOf(resourceType)}, so none starts ticked.`
 
 /** Why none starts ticked, when no two are presumed to be one person's. */
-const noneTickedAsNotClearText = (resourceType: string): string =>
-  `None starts ticked, because it is not clear they are one ${entityNounOf(resourceType)}.`
+const NONE_TICKED_AS_NOT_CLEAR_TEXT = 'None starts ticked: nothing makes it clear.'
 
 /** Said in place of why none starts ticked when one of them goes to an existing record, which the others can be put with. */
 const tickToUseExistingText = (resourceType: string): string =>
@@ -201,7 +231,7 @@ const CANNOT_BE_TICKED_LINE = "Can't be ticked: an existing record has its ident
 const leftUntickedLine = (askedAboutNext: number, resourceType: string): string =>
   askedAboutNext === 0
     ? 'Records left unticked are saved separately.'
-    : `Records left unticked are saved separately, but for ${askedAboutNext} that may be the same ${entityNounOf(resourceType)}: you are asked about those next.`
+    : `Records left unticked are saved separately. ${askedAboutNext} of them may be the same ${entityNounOf(resourceType)}, so you are asked about those next.`
 
 /** The button that saves each record of the card as a new record. */
 const KEEP_SEPARATE_LABEL = 'Keep separate'
@@ -258,6 +288,7 @@ const answerText = (decided: readonly DecidedTogetherText[]): string => {
 }
 
 export {
+  answeredTitle,
   ALSO_ASKED_ON_ITS_OWN_LINE,
   answerText,
   CANNOT_BE_TICKED_LINE,
@@ -267,7 +298,7 @@ export {
   leftUntickedLine,
   LIKELY_ONES_TICKED_TEXT,
   noneTickedAsSeveralText,
-  noneTickedAsNotClearText,
+  NONE_TICKED_AS_NOT_CLEAR_TEXT,
   noneTickedAsTwoDifferText,
   recordsAskedAboutLine,
   samePersonQuestionTitle,
@@ -275,6 +306,7 @@ export {
   STILL_TO_ANSWER_HEADING,
   tickToUseExistingText,
   existingRecordToUseLabel,
+  WhoTheyAre,
   whyListedText,
 }
 export type {

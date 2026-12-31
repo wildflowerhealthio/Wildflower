@@ -216,9 +216,9 @@ const selectRecordTitle = (record: RecordToSelect): string =>
 const decisionsToMakeLabel = (decisionsToMake: number): string =>
   `${countOf(decisionsToMake, 'decision')} to make`
 
-/** The line under the Needs a decision heading while every record listed is in a same-person question. */
-const MAY_BE_ONE_PERSON_LINE =
-  'Some of the records in your files may be the same person. Nothing is imported until you have answered.'
+/** The line under the Needs a decision heading while every record listed is in a same-person question: with what an answer is waited on for while a decision is still to be made. */
+const mayBeOnePersonLine = (isAnyToDecide: boolean): string =>
+  `Some of the records in your files may be the same person.${isAnyToDecide ? ' Nothing is imported until you have answered.' : ''}`
 
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
@@ -790,7 +790,7 @@ const personReasonLine = ({
     .filter((part) => part !== null)
     .join(' · ')
 
-/** A Patient's detail: "1990-01-02 · female", "No birthDate" when it states none. */
+/** A Patient's detail: "1990-01-02 · female", "No birth date" when it states none. */
 const patientDetail = ({
   birthDate,
   gender,
@@ -798,7 +798,7 @@ const patientDetail = ({
   readonly birthDate: Option.Option<string>
   readonly gender: Option.Option<string>
 }): string =>
-  [Option.getOrElse(birthDate, () => 'No birthDate'), ...Option.toArray(gender)].join(' · ')
+  [Option.getOrElse(birthDate, () => 'No birth date'), ...Option.toArray(gender)].join(' · ')
 
 /** A Practitioner's detail when it carries no identifier. */
 const NO_IDENTIFIER = 'No identifier'
@@ -2064,7 +2064,7 @@ const refusalMessagesOf = (outcomes: readonly EntryOutcome.Type[]): readonly str
   )
 
 export {
-  MAY_BE_ONE_PERSON_LINE,
+  mayBeOnePersonLine,
   countOf,
   recordList,
   whereItGoesText,

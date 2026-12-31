@@ -11,6 +11,7 @@ import {
   ImportPlan,
   IncomingResource,
   PlanEntry,
+  RecordChoice,
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
@@ -19,7 +20,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { CombinedRecords, type Review } from '@wildflowerhealthio/importer-core/review'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Match, Option } from 'effect'
+import { Array as Arr, Data, Match, Option } from 'effect'
 
 import * as CombinedRecordText from '../../wording/combined-record-text.ts'
 import * as RecordText from '../../wording/record-text.ts'
@@ -29,10 +30,11 @@ import {
   differsFromText,
   LIKELY_ONES_TICKED_TEXT,
   noneTickedAsSeveralText,
-  noneTickedAsNotClearText,
+  NONE_TICKED_AS_NOT_CLEAR_TEXT,
   noneTickedAsTwoDifferText,
   tickToUseExistingText,
   type WhatDiffers,
+  WhoTheyAre,
   type SharedNumberOfTwoText,
   whyListedText,
 } from '../../wording/same-person-question-text.ts'
@@ -81,9 +83,19 @@ const recordsByAnswerOf = (review: ReviewOfQuestion, question: Question): Record
 /** Whether `title` is written all in capitals. */
 const isAllCapitals = (title: string): boolean => title === title.toUpperCase()
 
+/** The fullest of `titles`, one not all in capitals before one that is; `None` of none. */
+const fullestOf = (titles: readonly string[]): Option.Option<string> => {
+  const inMixedCase = titles.filter((title) => !isAllCapitals(title))
+  return Arr.head(
+    [...(inMixedCase.length === 0 ? titles : inMixedCase)].toSorted(
+      (first, second) => second.length - first.length
+    )
+  )
+}
+
 /**
- * The name the records of `asked` may all be: the fullest of those presumed
- * one (`tickedAtFirst`), one not all in capitals before one that is; or the
+ * The name the records of `asked` may all be: the fullest ({@link fullestOf})
+ * of those presumed one (`tickedAtFirst`); or the
  * one name of them all when none is presumed. `None` when none is and they
  * go by several names.
  */
@@ -99,12 +111,7 @@ const whomOf = (
   const titles = (presumedOne.length === 0 ? asked : presumedOne).map(titleOf)
   const isOneName = Arr.dedupe(titles.map((title) => title.toLowerCase())).length === 1
   if (presumedOne.length === 0 && !isOneName) return Option.none()
-  const inMixedCase = titles.filter((title) => !isAllCapitals(title))
-  return Arr.head(
-    [...(inMixedCase.length === 0 ? titles : inMixedCase)].toSorted(
-      (first, second) => second.length - first.length
-    )
-  )
+  return fullestOf(titles)
 }
 
 /**
@@ -186,7 +193,7 @@ const whyTickedOf = (
       SeveralPeople: ({ groups }) => noneTickedAsSeveralText(groups.length, resourceType),
       NoTwoTheSame: () =>
         existingRecordsOffered.length === 0
-          ? noneTickedAsNotClearText(resourceType)
+          ? NONE_TICKED_AS_NOT_CLEAR_TEXT
           : tickToUseExistingText(resourceType),
     })
   )
@@ -350,10 +357,56 @@ const decidedTogetherOf = (
       isCombined: true,
       whereItGoes: whereItGoesOf(kept),
     })),
-    ...groupInOrder(alone, ({ entry }) => whereItGoesOf(entry)).map(
-      ({ key: whereItGoes, items }) => ({ count: items.length, isCombined: false, whereItGoes })
-    ),
+    ...groupInOrder(alone, ({ entry }) => {
+      const whereItGoes = whereItGoesOf(entry)
+      // Two existing records can go by one name, and are two places.
+      const existingId =
+        whereItGoes._tag === 'IntoServerRecord'
+          ? ImportPlan.idIfAdded(review.plan, entry)
+          : Option.none<string>()
+      return Data.struct({ whereItGoes, existingId })
+    }).map(({ key: { whereItGoes }, items }) => ({
+      count: items.length,
+      isCombined: false,
+      whereItGoes,
+    })),
   ]
+}
+
+/**
+ * Who the records of `answered` are of, by the answer: those that go into one
+ * record, combined or into one existing record, are one person's.
+ */
+const whoTheyAreOf = (
+  review: ReviewOfQuestion,
+  answered: readonly RecordAskedAbout[]
+): WhoTheyAre => {
+  const { readAt, plan } = review
+  const terminalOf = (entry: PlanEntry.Type): PlanEntry.Type =>
+    Option.getOrElse(ImportPlan.terminalEntryOf(plan, entry), () => entry)
+  const putTogether = groupInOrder(answered, ({ entry }) =>
+    ImportPlan.idIfAdded(plan, entry).pipe(
+      Option.map((id): string | RecordKey.Type => id),
+      Option.getOrElse(() => RecordKeyed.keyOf(terminalOf(entry)))
+    )
+  ).filter(({ items }) => items.length > 1 || isInCombination(review, items[0].entry))
+  const [onlyPerson, ...morePeople] = putTogether
+  if (onlyPerson === undefined) {
+    return answered.some(({ entry }) =>
+      Option.exists(ImportPlan.terminalChoiceOf(plan, entry), RecordChoice.is('DontAdd'))
+    )
+      ? WhoTheyAre.NotSaid()
+      : WhoTheyAre.Separate()
+  }
+  if (morePeople.length > 0) return WhoTheyAre.SeveralPeople()
+  const titles = onlyPerson.items.flatMap(({ entry }) => [
+    rowTitleOf(readAt, terminalOf(entry)),
+    rowTitleOf(readAt, entry),
+  ])
+  return WhoTheyAre.OnePerson({
+    name: Option.getOrElse(fullestOf(titles), () => rowTitleOf(readAt, onlyPerson.items[0].entry)),
+    apart: answered.length - onlyPerson.items.length,
+  })
 }
 
 /**
@@ -381,6 +434,7 @@ export {
   sharedNumberOfTwoTextOf,
   sharedNumbersOfTwoPeople,
   whomOf,
+  whoTheyAreOf,
   whyListedOf,
   whyTickedOf,
 }

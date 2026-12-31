@@ -4,17 +4,19 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { WhereKeptRecordGoes } from './plan-text.ts'
 import {
+  answeredTitle,
   answerText,
   differsFromText,
   leftUntickedLine,
   LIKELY_ONES_TICKED_TEXT,
   noneTickedAsSeveralText,
-  noneTickedAsNotClearText,
+  NONE_TICKED_AS_NOT_CLEAR_TEXT,
   noneTickedAsTwoDifferText,
   recordsAskedAboutLine,
   samePersonQuestionTitle,
   sharedNumberWarning,
   tickToUseExistingText,
+  WhoTheyAre,
   type WhyListed,
   whyListedText,
 } from './same-person-question-text.ts'
@@ -58,12 +60,12 @@ describe('the question', () => {
         whatDiffers: 'birth date',
       }),
       noneTickedAsSeveralText(2, 'Patient'),
-      noneTickedAsNotClearText('Patient'),
+      NONE_TICKED_AS_NOT_CLEAR_TEXT,
       tickToUseExistingText('Practitioner'),
     ]).toEqual([
       'None starts ticked, because a.har and b.har have different birth dates.',
       'They look like 2 different people, so none starts ticked.',
-      'None starts ticked, because it is not clear they are one person.',
+      'None starts ticked: nothing makes it clear.',
       'One already goes to an existing record: tick any other that is the same practitioner.',
     ])
   })
@@ -71,7 +73,7 @@ describe('the question', () => {
   it('says what becomes of the records left unticked, and which are asked about next', () => {
     expect([leftUntickedLine(0, 'Patient'), leftUntickedLine(2, 'Patient')]).toEqual([
       'Records left unticked are saved separately.',
-      'Records left unticked are saved separately, but for 2 that may be the same person: you are asked about those next.',
+      'Records left unticked are saved separately. 2 of them may be the same person, so you are asked about those next.',
     ])
   })
 })
@@ -158,6 +160,26 @@ describe('sharedNumberWarning', () => {
     ]).toEqual([
       'Tyra Banks from lab.pdf and Nadia Banks from clinic.har have the same health card number, but different names. One file may have the wrong number. Check before you combine or import them.',
       'Tyra Banks from lab.pdf and Nadia Banks from clinic.har have the same health card number, but different names and birth dates. Jo Park from a.har and Jo Park from b.har have the same number, but different birth dates. One file may have the wrong number. Check before you combine or import them.',
+    ])
+  })
+})
+
+describe('answeredTitle', () => {
+  it('says who the records are of, in place of the question', () => {
+    expect([
+      answeredTitle('Patient', WhoTheyAre.OnePerson({ name: 'Tyra Banks', apart: 0 })),
+      answeredTitle('Practitioner', WhoTheyAre.OnePerson({ name: 'Dr. Smith', apart: 2 })),
+      answeredTitle('Patient', WhoTheyAre.SeveralPeople()),
+      answeredTitle('Patient', WhoTheyAre.Separate()),
+      answeredTitle('Practitioner', WhoTheyAre.Separate()),
+      answeredTitle('Patient', WhoTheyAre.NotSaid()),
+    ]).toEqual([
+      'Same person: Tyra Banks',
+      'Same practitioner: Dr. Smith, apart from 2 records',
+      'Several people',
+      'Separate people',
+      'Separate practitioners',
+      'Decided record by record',
     ])
   })
 })
