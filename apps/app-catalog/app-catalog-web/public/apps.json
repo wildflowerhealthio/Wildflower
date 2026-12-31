@@ -8,7 +8,7 @@
     "contentLanguage": "en-CA",
     "tags": ["medications"],
     "helpUrl": "https://medications.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/medications.png",
     "screenshots": [
       "https://app-catalog.wildflowerhealth.io/images/screenshots/medications/refill-calendar.png",
       "https://app-catalog.wildflowerhealth.io/images/screenshots/medications/interactions-between-medications.png",
@@ -59,7 +59,7 @@
     "contentLanguage": "en-CA",
     "tags": ["charts", "lab-results", "vitals", "medications"],
     "helpUrl": "https://plots.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/plots.png",
     "screenshots": [
       "https://app-catalog.wildflowerhealth.io/images/screenshots/plots/inr-beside-warfarin-dose.png",
       "https://app-catalog.wildflowerhealth.io/images/screenshots/plots/a1c-beside-metformin-dose.png",
@@ -110,7 +110,7 @@
     "contentLanguage": "en-CA",
     "tags": ["medications", "lab-results", "vitals"],
     "helpUrl": "https://assistant.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/assistant.png",
     "screenshots": [
       "https://app-catalog.wildflowerhealth.io/images/screenshots/assistant/asking-about-a-result.png",
       "https://app-catalog.wildflowerhealth.io/images/screenshots/assistant/asking-about-prescriptions.png",
@@ -154,7 +154,7 @@
     "contentLanguage": "en-CA",
     "tags": ["fitness", "developer"],
     "helpUrl": "https://derivation.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/derivation.png",
     "screenshots": [
       "https://app-catalog.wildflowerhealth.io/images/screenshots/derivation/sleep-each-day.png",
       "https://app-catalog.wildflowerhealth.io/images/screenshots/derivation/what-one-night-came-from.png",
@@ -206,7 +206,7 @@
     "contentLanguage": "en-CA",
     "tags": ["fitness", "vitals"],
     "helpUrl": "https://fhir-sync-pebble.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/fhir-sync-pebble.png",
     "screenshots": [
       "https://app-catalog.wildflowerhealth.io/images/screenshots/fhir-sync-pebble/choosing-the-record-to-sync-to.png",
       "https://app-catalog.wildflowerhealth.io/images/screenshots/fhir-sync-pebble/choosing-a-patient.png"
@@ -249,7 +249,7 @@
     "contentLanguage": "en-CA",
     "tags": ["fitness"],
     "helpUrl": "https://strength.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/strength.png",
     "screenshots": [
       "https://app-catalog.wildflowerhealth.io/images/screenshots/strength/workout-in-progress.png",
       "https://app-catalog.wildflowerhealth.io/images/screenshots/strength/after-a-workout.png",
@@ -302,7 +302,7 @@
     "contentLanguage": "en-CA",
     "tags": ["data-import", "medications", "lab-results"],
     "helpUrl": "https://importer.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/importer.png",
     "screenshots": [
       "https://app-catalog.wildflowerhealth.io/images/screenshots/importer/reviewing-pharmacy-records.png",
       "https://app-catalog.wildflowerhealth.io/images/screenshots/importer/import-complete.png"
@@ -359,7 +359,7 @@
     "contentLanguage": "en-CA",
     "tags": ["test-data", "developer"],
     "helpUrl": "https://synthetic-data.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/synthetic-data.png",
     "screenshots": [
       "https://app-catalog.wildflowerhealth.io/images/screenshots/synthetic-data/choosing-people-to-load.png",
       "https://app-catalog.wildflowerhealth.io/images/screenshots/synthetic-data/people-loaded.png"
@@ -416,7 +416,7 @@
     "contentLanguage": "en-CA",
     "tags": ["imaging"],
     "helpUrl": "https://ohif-viewer.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/ohif-viewer.png",
     "screenshots": [
       "https://app-catalog.wildflowerhealth.io/images/screenshots/ohif-viewer/imaging-study.png",
       "https://app-catalog.wildflowerhealth.io/images/screenshots/ohif-viewer/measuring-on-a-slice.png"

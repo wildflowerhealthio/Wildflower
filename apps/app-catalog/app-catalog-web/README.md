@@ -48,7 +48,15 @@ expectations go unmet:
    migrations seed carries that client the same way, less any grant HALO
    has no value for (the device grant); its other fields come from what its
    own project publishes.
-3. Add two or three screenshots, listed in `screenshots` right after
+3. Give it an icon, as `iconUrl`. A Wildflower app has its own, published at
+   `https://app-catalog.wildflowerhealth.io/images/icons/<app>.png`: a 512×512
+   PNG under 150 KB, on flat cream that fills the square, since the pages that
+   show it round the corners. It is drawn in
+   [`slices/branding/icons`](../../../slices/branding/icons/README.md), which
+   says how to draw one that belongs with the rest, and copied to
+   `public/images/icons/`, never edited here. Another publisher's app keeps the
+   icon its publisher hosts.
+4. Add two or three screenshots, listed in `screenshots` right after
    `iconUrl`, the most telling first. Each is a file at
    `public/images/screenshots/<app>/<what-it-shows>.png`, published at
    `https://app-catalog.wildflowerhealth.io/images/screenshots/<app>/<what-it-shows>.png`.
@@ -65,9 +73,10 @@ expectations go unmet:
      people, a public sandbox's synthetic patients, or values invented for the
      picture, never a real person's record, even a de-identified one. No real
      account, address, token or server's name is in sight.
-4. Run the tests that hold it: `vp test` here (`src/catalog.test.ts` decodes
+5. Run the tests that hold it: `vp test` here (`src/catalog.test.ts` decodes
    the file, checks each Wildflower app against `branding-core`, and checks
-   that every app's screenshots are files here), and
+   that every app's screenshots, and each Wildflower app's own icon, are files
+   here), and
    `cargo test -p wildflowerhealthio-authorization-server
    app_catalog_preassigns_clients_as_seeded`, which checks each
    `preassignedCredentials`, and each Wildflower app's `launchUrl`, against
