@@ -23,7 +23,7 @@ import {
   FindExternalReferenceTargets,
   type PlanningMachine,
 } from '@wildflowerhealthio/importer-core/planning'
-import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { ReviewMachine, type SamePersonAnswer } from '@wildflowerhealthio/importer-core/review'
 import type { PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { positionedTextExtractorPdfjs } from '@wildflowerhealthio/positioned-text-web'
@@ -46,10 +46,14 @@ import { formatRegistry } from './registry.ts'
  */
 type ChoiceChangeOutcome = 'Changed' | 'Cancelled'
 
-/** A Review machine event that changes choices: a choice made, choices reset, an existing record picked, or two incoming records combined. */
+/** A Review machine event that changes choices: a choice made, choices reset, an existing record picked, several incoming records combined, or a same-person question answered. */
 type ChoiceChangeEvent = Data.TaggedEnum.Value<
   ReviewMachine.Event,
-  'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked' | 'IncomingRecordsCombined'
+  | 'ChoiceMade'
+  | 'ChoicesReset'
+  | 'ExistingRecordPicked'
+  | 'IncomingRecordsCombined'
+  | 'SamePersonAnswered'
 >
 
 /** Two incoming records said to be one, as the Review machine's `IncomingRecordsCombined` holds it. */
@@ -100,6 +104,25 @@ interface ImportActions {
   readonly combineIncomingRecords: (
     combination: IncomingRecordsCombination
   ) => Promise<ChoiceChangeOutcome>
+  /**
+   * Deliver the Review machine's `SamePersonAnswered`: every choice the
+   * answer of a same-person question makes, in one step. As for
+   * `combineIncomingRecords`, the edits a combination replaces are removed
+   * without asking. Taken only at Reviewing.
+   */
+  readonly answerSamePersonQuestion: (answer: SamePersonAnswer) => Promise<ChoiceChangeOutcome>
+  /**
+   * Take back the answer of a same-person question: `ChoicesReset` for the
+   * records it decided, under `decided`, then `RecordEditSet` with `None`
+   * for each record under `combinedJsons`, whose edit is a combined
+   * record's JSON that answer made. A reset alone leaves that JSON on its
+   * record, which would be asked about again stating what the others added.
+   * The page asks first when it removes an edit.
+   */
+  readonly takeBackSamePersonAnswer: (answered: {
+    readonly decided: readonly RecordKey.Type[]
+    readonly combinedJsons: readonly RecordKey.Type[]
+  }) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `RecordEditSet`: make `edit` the resource
    * of the record under `key`, in place of the one decoded, or take its
@@ -311,6 +334,9 @@ const actionsOf = (
     deliverToReview(change)
     return CHANGED
   }
+  const setRecordEdit: ImportActions['setRecordEdit'] = (key, edit) => {
+    deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
+  }
   return {
     pickFiles: (picks) => {
       deliver(ImportMachine.Event.FilesPicked({ picks }))
@@ -319,9 +345,14 @@ const actionsOf = (
     changeChoices,
     combineIncomingRecords: (combination) =>
       changeChoices(ReviewMachine.Event.IncomingRecordsCombined(combination)),
-    setRecordEdit: (key, edit) => {
-      deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
+    answerSamePersonQuestion: (answer) =>
+      changeChoices(ReviewMachine.Event.SamePersonAnswered(answer)),
+    takeBackSamePersonAnswer: ({ decided, combinedJsons }) => {
+      const outcome = changeChoices(ReviewMachine.Event.ChoicesReset({ keys: decided }))
+      for (const key of combinedJsons) setRecordEdit(key, Option.none())
+      return outcome
     },
+    setRecordEdit,
     changeSettings: (format, fileSetIds, formatSettings) => {
       deliver(ImportMachine.Event.SettingsChanged({ format, fileSetIds, formatSettings }))
     },

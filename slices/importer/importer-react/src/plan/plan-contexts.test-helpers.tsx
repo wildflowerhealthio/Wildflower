@@ -35,6 +35,8 @@ const importActionsOf = (given: Partial<ImportActions> = {}): ImportActions => (
   makeChoice: unexpected('makeChoice'),
   pickExistingRecord: unexpected('pickExistingRecord'),
   combineIncomingRecords: unexpected('combineIncomingRecords'),
+  answerSamePersonQuestion: unexpected('answerSamePersonQuestion'),
+  takeBackSamePersonAnswer: unexpected('takeBackSamePersonAnswer'),
   setRecordEdit: unexpected('setRecordEdit'),
   resetChoices: unexpected('resetChoices'),
   changeChoices: unexpected('changeChoices'),

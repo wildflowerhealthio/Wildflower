@@ -216,6 +216,10 @@ const selectRecordTitle = (record: RecordToSelect): string =>
 const decisionsToMakeLabel = (decisionsToMake: number): string =>
   `${countOf(decisionsToMake, 'decision')} to make`
 
+/** The line under the Needs a decision heading while every record listed is in a same-person question. */
+const MAY_BE_ONE_PERSON_LINE =
+  'Some of the records in your files may be the same person. Nothing is imported until you have answered.'
+
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
   'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient, one for a patient who is not a certain match or a person with another birth date or name, matched another imported record, or named no Patient record.'
@@ -408,6 +412,14 @@ type WhereKeptRecordGoes = Data.TaggedEnum<{
 
 const WhereKeptRecordGoes = Data.taggedEnum<WhereKeptRecordGoes>()
 
+/** What a sentence says of a kept record, after its name: "is saved as new", "goes into the existing record Tyra Banks", "is not added" or "needs a decision". */
+const whereItGoesText: (whereItGoes: WhereKeptRecordGoes) => string = WhereKeptRecordGoes.$match({
+  SavedAsNew: () => 'is saved as new',
+  IntoServerRecord: ({ serverRecordTitle }) => `goes into the existing record ${serverRecordTitle}`,
+  NotAdded: () => 'is not added',
+  NotDecided: () => 'needs a decision',
+})
+
 /**
  * What a combined record's row, card and sheet say became of it, with no
  * full stop: "Combined into Tyra Banks from a.har, which is saved as new",
@@ -421,14 +433,7 @@ const combinedIntoText = ({
   /** The kept record as a sentence names it ({@link recordFromFileText}). */
   readonly kept: string
   readonly whereKeptGoes: WhereKeptRecordGoes
-}): string =>
-  `Combined into ${kept}, which ${WhereKeptRecordGoes.$match(whereKeptGoes, {
-    SavedAsNew: () => 'is saved as new',
-    IntoServerRecord: ({ serverRecordTitle }) =>
-      `goes into the existing record ${serverRecordTitle}`,
-    NotAdded: () => 'is not added',
-    NotDecided: () => 'needs a decision',
-  })}`
+}): string => `Combined into ${kept}, which ${whereItGoesText(whereKeptGoes)}`
 
 /**
  * Said after {@link combinedIntoText} on a combined record's card and in its
@@ -1418,6 +1423,10 @@ const editsLostLine = ({
  * edit: "Take this record out of the combination?", {@link takenOutLine}
  * and **Change and take out**; for several, "Take 2 records out of their
  * combinations?"
+ *
+ * Before one that takes back the answer of a same-person question whose
+ * records were combined: "Change your answer?", that the records are asked
+ * about again and which edits are lost, and **Change answer**.
  */
 const choiceChangeConfirmWording: (scope: ChoiceChangeConfirmScope) => ChoiceChangeConfirmWording =
   Match.valueTags({
@@ -1477,6 +1486,22 @@ const choiceChangeConfirmWording: (scope: ChoiceChangeConfirmScope) => ChoiceCha
             line: takenOutLine(takenOut),
             confirmLabel: TAKE_OUT_LABEL,
           },
+    SamePersonAnswer: ({ editsRemoved, combinedJsons }) => {
+      const otherEdits = editsRemoved - combinedJsons
+      return {
+        title: 'Change your answer?',
+        line: [
+          'You are asked about these records again.',
+          combinedJsons === 1
+            ? "The combined record's JSON, and any change you made to it, will be lost."
+            : `The JSON of ${combinedJsons} combined records, and any change you made to it, will be lost.`,
+          ...(otherEdits === 0
+            ? []
+            : [`So will your edits to ${countOf(otherEdits, 'other record')}.`]),
+        ].join(' '),
+        confirmLabel: 'Change answer',
+      }
+    },
   })
 
 /** The title of the editor's dialog. */
@@ -1877,6 +1902,14 @@ const editRemovedByLaterChoiceLine = ({ keptRecord, whereItGoes }: CombinedRecor
     }
   )}, and you are asked first.`
 
+/**
+ * Said in place of {@link editRemovedByLaterChoiceLine} when a same-person
+ * question's card opened the step: changing the answer there takes the JSON
+ * away with it.
+ */
+const editRemovedWithAnswerLine = (keptRecord: string): string =>
+  `This JSON is kept as an edit to ${keptRecord}. Changing your answer later removes it, and you are asked first.`
+
 /** The name of the combine dialog's editable text field. */
 const COMBINED_RECORD_JSON_LABEL = 'Combined record JSON'
 
@@ -2031,6 +2064,11 @@ const refusalMessagesOf = (outcomes: readonly EntryOutcome.Type[]): readonly str
   )
 
 export {
+  MAY_BE_ONE_PERSON_LINE,
+  countOf,
+  recordList,
+  whereItGoesText,
+  editRemovedWithAnswerLine,
   ADDS_IDENTIFIER_LEAD,
   COPIED_DECODE_DIAGNOSTICS_LABEL,
   COPY_DECODE_DIAGNOSTICS_LABEL,

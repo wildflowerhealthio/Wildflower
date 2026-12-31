@@ -12,15 +12,20 @@ import {
   type PlanEntry,
   type RecordChoice,
   type RecordDesignation,
-  type RecordReviewed,
+  RecordKeyed,
+  RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
+import { CombinedRecords, type Review } from '@wildflowerhealthio/importer-core/review'
 import { type DateTime, Match, Option } from 'effect'
 
 import {
+  combinedIntoItText,
   combinedIntoText,
+  KICKER_SEPARATOR,
   recordFromFileText,
   TAKE_OUT_OF_COMBINATION_LINE,
   WhereKeptRecordGoes,
+  whereRecordGoesNowText,
 } from './plan-text.ts'
 import * as RecordText from './record-text.ts'
 import { existingRecordTitleOf, rowTitleOf } from './row-text.ts'
@@ -91,4 +96,37 @@ const combinedIntoTextWithWayOutOf = (
   kept: PlanEntry.Type
 ): string => `${combinedIntoTextOf(now, batch, plan, kept)}. ${TAKE_OUT_OF_COMBINATION_LINE}`
 
-export { combinedIntoTextWithWayOutOf, combinedIntoTextOf, recordFromFileOf, whereKeptRecordGoesBy }
+/**
+ * What a list of decided records says of where the record of `entry` goes:
+ * into another imported record ({@link combinedIntoTextOf}), or where its
+ * own choice sends it, with how many records are combined into it: "Saved as
+ * new · 2 records combined into it".
+ */
+const whereDecidedRecordGoes = (
+  review: Pick<Review, 'readAt' | 'fileSets' | 'plan' | 'combinedRecords'>,
+  entry: PlanEntry.Type
+): string => {
+  const { readAt, plan, combinedRecords } = review
+  if (RecordReviewed.isCombinedIntoIncoming(entry)) {
+    return ImportPlan.terminalEntryOf(plan, entry).pipe(
+      Option.map((kept) => combinedIntoTextOf(readAt, review, plan, kept)),
+      Option.getOrElse(() => '')
+    )
+  }
+  return [
+    whereRecordGoesNowText(whereKeptRecordGoesBy(readAt, ImportPlan.terminalChoiceOf(plan, entry))),
+    combinedIntoItText(
+      CombinedRecords.otherConstituentsOf(combinedRecords, RecordKeyed.keyOf(entry)).length
+    ),
+  ]
+    .filter((part) => part !== null)
+    .join(KICKER_SEPARATOR)
+}
+
+export {
+  combinedIntoTextWithWayOutOf,
+  combinedIntoTextOf,
+  recordFromFileOf,
+  whereDecidedRecordGoes,
+  whereKeptRecordGoesBy,
+}

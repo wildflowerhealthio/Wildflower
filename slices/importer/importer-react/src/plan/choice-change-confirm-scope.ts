@@ -53,6 +53,9 @@ interface TakenOutOfCombination {
  *   are edited (`takenOut`), when it takes any.
  * - It removes none, but takes records out of combinations whose kept
  *   records are edited (`TakenOutOfCombination`).
+ * - It takes back the answer of a same-person question that combined
+ *   records (`SamePersonAnswer`): the combined records' JSON
+ *   (`combinedJsons` of them) goes with it, among the `editsRemoved`.
  */
 type ChoiceChangeConfirmScope = Data.TaggedEnum<{
   Record: { readonly takenOut: Option.Option<TakenOutOfCombination> }
@@ -70,6 +73,7 @@ type ChoiceChangeConfirmScope = Data.TaggedEnum<{
     readonly takenOut: Option.Option<TakenOutOfCombination>
   }
   TakenOutOfCombination: TakenOutOfCombination
+  SamePersonAnswer: { readonly editsRemoved: number; readonly combinedJsons: number }
 }>
 
 const ChoiceChangeConfirmScope = Data.taggedEnum<ChoiceChangeConfirmScope>()
@@ -81,6 +85,13 @@ const keysOf = (change: ChoiceChangeEvent): readonly RecordKey.Type[] =>
     ChoicesReset: ({ keys }) => keys,
     ExistingRecordPicked: ({ key }) => [key],
     IncomingRecordsCombined: ({ otherConstituents }) => otherConstituents,
+    SamePersonAnswered: ({ combination, savedAsNew }) => [
+      ...Option.match(combination, {
+        onNone: () => [],
+        onSome: ({ otherConstituents }) => otherConstituents,
+      }),
+      ...savedAsNew,
+    ],
   })
 
 /**
@@ -96,6 +107,7 @@ const keysGivenTheirOwnChoiceBy = (change: ChoiceChangeEvent): readonly RecordKe
     ChoicesReset: ({ keys }) => keys,
     ExistingRecordPicked: ({ key }) => [key],
     IncomingRecordsCombined: () => [],
+    SamePersonAnswered: ({ savedAsNew }) => savedAsNew,
   })
 
 /** Whether records are combined into the record under `key` in `review`, so its edit is the combined record's JSON. */
@@ -122,6 +134,7 @@ const whereTakenOutGoes = (change: ChoiceChangeEvent, entry: PlanEntry.Type): Wh
     ChoicesReset: () => whereChoiceSends(RecordReviewed.suggestedChoiceOf(entry)),
     ExistingRecordPicked: (): WhereTakenOutGo => 'Written',
     IncomingRecordsCombined: (): WhereTakenOutGo => 'Undecided',
+    SamePersonAnswered: (): WhereTakenOutGo => 'Written',
   })
 
 /**
@@ -245,5 +258,32 @@ const makeConfirmScope = ({
   })
 }
 
-export { ChoiceChangeConfirmScope, makeConfirmScope }
+/**
+ * The keys of the records under one of `keys`' combinations whose edit is
+ * the combined record's JSON, and is of no use once the records under `keys`
+ * are asked about again: the kept record of each combination every other
+ * record of which is under one of `keys`.
+ *
+ * @remarks
+ * A reset leaves such an edit where it is (`PlanEntry.keepsEdit`), so a
+ * kept record would be asked about again stating what the others added.
+ */
+const combinedJsonsOfAnswer = (
+  review: Pick<Review, 'plan' | 'combinedRecords'>,
+  keys: readonly RecordKey.Type[]
+): readonly RecordKey.Type[] => {
+  const isUnderKeys = (entry: PlanEntry.Type): boolean =>
+    keys.some((key) => RecordKeyed.sameKey(entry, key))
+  return review.plan.entries
+    .filter((entry) => {
+      const others = CombinedRecords.otherConstituentsOf(
+        review.combinedRecords,
+        RecordKeyed.keyOf(entry)
+      )
+      return RecordReviewed.isEdited(entry) && others.length > 0 && others.every(isUnderKeys)
+    })
+    .map(RecordKeyed.keyOf)
+}
+
+export { ChoiceChangeConfirmScope, combinedJsonsOfAnswer, makeConfirmScope }
 export type { TakenOutOfCombination, WhereTakenOutGo }
