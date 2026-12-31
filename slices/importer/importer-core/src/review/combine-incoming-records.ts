@@ -191,6 +191,31 @@ const withTerminalDecided = (
 }
 
 /**
+ * `plan` with Save as new cleared for the record under `terminal`, when the
+ * reviewer chose it and the server may hold one of the records under
+ * `otherConstituents`, with nothing decided for it
+ * (`SamePersonQuestion.isAskedAboutOnServer`): once they are one, which
+ * server record they are is asked at the terminal record, as when an answer
+ * says so (`planToAnswerOn`). Otherwise `plan` as it is.
+ */
+const terminalSavedAsNewReopenedIn = (
+  plan: ImportPlan.Type,
+  terminal: RecordKey.Type,
+  otherConstituents: readonly RecordKey.Type[]
+): ImportPlan.Type => {
+  const isSavedAsNew = Option.exists(
+    Option.flatMap(ImportPlan.get(plan, terminal), ({ chosen }) => chosen),
+    RecordChoice.is('SaveAsNewRecord')
+  )
+  const isServerMatchOpen = otherConstituents.some((key) =>
+    Option.exists(ImportPlan.get(plan, key), (entry) =>
+      SamePersonQuestion.isAskedAboutOnServer(plan, entry)
+    )
+  )
+  return isSavedAsNew && isServerMatchOpen ? ImportPlan.reset(plan, [terminal]) : plan
+}
+
+/**
  * `plan` with each record under one of `otherConstituents` combined into the
  * one under `terminal`, and that one's edit made `editOfTerminal`. It is
  * a choice for the other constituents, one for a terminal record that has
@@ -201,9 +226,12 @@ const withTerminalDecided = (
  *    removes their own edits, as any choice that changes the record a record
  *    goes into does, by a merge or a combination. The other constituents of
  *    each of `otherConstituents` come along as they are.
- * 2. A terminal record with a choice keeps it. One with none gets the choice
- *    all the constituents give it ({@link withTerminalDecided}), whichever of
- *    them is the terminal one.
+ * 2. A terminal record with a choice keeps it: one sent to a server record
+ *    takes the others there, and one not to be added stays so. But one the
+ *    reviewer saved as new, while the server may hold another of them, is
+ *    asked about again ({@link terminalSavedAsNewReopenedIn}). One with none
+ *    gets the choice all the constituents give it
+ *    ({@link withTerminalDecided}), whichever of them is the terminal one.
  * 3. The terminal record's edit is `editOfTerminal` from then on
  *    (`ImportPlan.setEdit`): `Some` sets it, and `None` clears the one it
  *    had.
@@ -224,7 +252,7 @@ const withTerminalDecided = (
  * none), and a read again drops it, as it drops every edit.
  */
 const combineIncomingRecords = (
-  plan: ImportPlan.Type,
+  planAsItStands: ImportPlan.Type,
   {
     terminal,
     otherConstituents,
@@ -232,6 +260,7 @@ const combineIncomingRecords = (
   }: RecordsToCombine & { readonly editOfTerminal: Option.Option<FhirResource> }
 ): Either.Either<ImportPlan.Type, CombineRefusal> =>
   Either.gen(function* () {
+    const plan = terminalSavedAsNewReopenedIn(planAsItStands, terminal, otherConstituents)
     const terminalEntry = yield* Either.flatMap(
       Either.fromOption(ImportPlan.get(plan, terminal), () =>
         CombineRefusal.UndefinedForConstituents({ record: terminal })
