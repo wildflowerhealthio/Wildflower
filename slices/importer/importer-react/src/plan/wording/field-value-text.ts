@@ -96,19 +96,18 @@ const nameTextOf = (
 
 /**
  * A name in full, then its `use` when it states one: "Dr. Tyra Banks Jr
- * (official)". It is its `text` when it states one, which is how it is
- * written whole; else its prefixes, given names, family name and suffixes,
- * so names that differ only by a title or a suffix read apart.
+ * (official)". It is its prefixes, given names, family name and suffixes
+ * when it has a given or a family name, so names that differ only by a
+ * title or a suffix read apart, and a name that took a title from another
+ * shows it though its `text` was written before; else its `text`.
  */
-const fullNameTextOf = (
-  now: DateTime.DateTime,
-  name: typeof HumanName.Schema.Type
-): Option.Option<string> =>
+const fullNameTextOf = (name: typeof HumanName.Schema.Type): Option.Option<string> =>
   Option.map(
-    Option.flatMap(Option.fromNullable(HumanName.displayName([name], now)), (shown) =>
-      joinedText([name.text], '').pipe(
-        Option.orElse(() => joinedText([...name.prefix, shown, ...name.suffix], ' '))
-      )
+    Option.orElse(
+      Option.flatMap(joinedText([...name.given, name.family], ' '), () =>
+        joinedText([...name.prefix, ...name.given, name.family, ...name.suffix], ' ')
+      ),
+      () => joinedText([name.text], '')
     ),
     (text) => withUse(text, name.use)
   )
@@ -274,9 +273,7 @@ const entryTextOf = (
 ): Option.Option<string> =>
   Match.value(field).pipe(
     Match.when('extension', () => Option.none()),
-    Match.when('name', () =>
-      Option.flatMap(decodeName(entry), (name) => fullNameTextOf(now, name))
-    ),
+    Match.when('name', () => Option.flatMap(decodeName(entry), (name) => fullNameTextOf(name))),
     Match.orElse(() => readTextOf(now, field, [entry]))
   )
 
