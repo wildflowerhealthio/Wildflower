@@ -19,7 +19,7 @@ import { RequestedRegistration, requestedRegistrationOf } from './requested-regi
  * deletes.
  */
 type CatalogAppStanding = Data.TaggedEnum<{
-  /** Its scopes lack `launch`: it starts from its own app, never from the launcher. */
+  /** Its scopes lack `launch`: it starts from its own app, never from a launcher. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   StartsFromItsOwnApp: Record<never, never>
   /**
@@ -45,7 +45,7 @@ type CatalogAppStanding = Data.TaggedEnum<{
 }>
 const CatalogAppStanding = Data.taggedEnum<CatalogAppStanding>()
 
-/** Whether `app` starts from its own app rather than the launcher: its scopes lack `launch`. */
+/** Whether `app` starts from its own app rather than a launcher: its scopes lack `launch`. */
 const startsFromItsOwnApp = (app: AppCatalog.App): boolean =>
   !Array.contains(app.scopes ?? [], 'launch')
 

@@ -54,8 +54,10 @@ const holdsFragment = (launchUrl: AppCatalog.LaunchUrl): boolean => launchUrl.in
  * The registration `app` asks for, from its `preassignedCredentials`: its
  * client id, redirect URIs, grant types and auth method, its name, its
  * scopes space-separated (absent when the entry lists none), its catalog `id`
- * as the `software_id`, and its launch page and icon, which the server keeps
- * so that a launcher can show and open the app without the catalog.
+ * as the `software_id`, and its launch page and icon. The server keeps the
+ * launch page and icon sent when the app was added, and a later add fills
+ * only those it lacks, so a launcher can show and open an added app without
+ * the catalog, from what was sent then.
  */
 const requestedRegistrationOf = (app: AppCatalog.App): RequestedRegistration =>
   Option.fromNullable(app.preassignedCredentials).pipe(
