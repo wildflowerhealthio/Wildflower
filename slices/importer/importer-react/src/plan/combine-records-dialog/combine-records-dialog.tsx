@@ -381,8 +381,14 @@ const CombinedRecordStep = ({
     [review, tickedEntries]
   )
   useLayoutEffect(() => {
-    if (isShown) document.getElementById(jsonDomId)?.focus()
-  }, [jsonDomId, isShown])
+    if (!isShown) return
+    // Focus is in the JSON, but the step opens at its top: on a narrow
+    // screen scrolling to the JSON would cut off the lines and the warning
+    // over it.
+    document.getElementById(jsonDomId)?.focus({ preventScroll: true })
+    const dialog = document.getElementById(headingDomId)?.closest('dialog')
+    if (dialog !== null && dialog !== undefined) dialog.scrollTop = 0
+  }, [jsonDomId, headingDomId, isShown])
   const keptRecord = CombinedRecordText.recordFromFileOf(review.readAt, review, keptEntry)
   const whereItGoes = useMemo(
     () =>

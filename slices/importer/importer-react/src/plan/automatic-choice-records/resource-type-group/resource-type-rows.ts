@@ -63,7 +63,7 @@ const isFolded = (row: Row): boolean =>
 
 /**
  * Where a label sorts among the listed rows: Update, Create, then not added
- * or needed, then linked, merged or open. Merged and open rank alike, so a
+ * or needed, then linked, combined or open. Combined and open rank alike, so a
  * combined record keeps its place whatever is decided, or not yet, for its
  * kept record.
  */

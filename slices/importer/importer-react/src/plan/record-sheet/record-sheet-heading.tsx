@@ -14,7 +14,7 @@ interface RecordSheetHeadingProps {
   /** The title of the file the record is listed under (`RecordText.fileTitleOf`). */
   readonly fileTitle: string
   /** How many records are combined into it, which its edit chip reads (`editChipOf`). */
-  readonly recordsCombinedWithIt: number
+  readonly recordsCombinedIntoIt: number
   /** The title's element, focusable from script, which focus goes to when what had it is gone. */
   readonly ref: Ref<HTMLHeadingElement>
 }
@@ -29,7 +29,7 @@ const RecordSheetHeading = ({
   title,
   record,
   fileTitle,
-  recordsCombinedWithIt,
+  recordsCombinedIntoIt,
   ref,
 }: RecordSheetHeadingProps): JSX.Element => (
   <div className={styles['record-sheet-heading']}>
@@ -38,7 +38,7 @@ const RecordSheetHeading = ({
         {title}
       </h3>
       {RecordReviewed.isChanged(record) ? <Chip>{CHANGED_CHIP}</Chip> : null}
-      {RecordReviewed.isEdited(record) ? <Chip>{editChipOf(recordsCombinedWithIt)}</Chip> : null}
+      {RecordReviewed.isEdited(record) ? <Chip>{editChipOf(recordsCombinedIntoIt)}</Chip> : null}
     </div>
     <span className={styles['record-sheet-heading__file']}>{fileTitle}</span>
   </div>

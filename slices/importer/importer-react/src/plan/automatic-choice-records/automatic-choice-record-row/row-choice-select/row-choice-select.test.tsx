@@ -166,7 +166,7 @@ describe('RowChoiceSelect', () => {
       title: row.title,
       detail: row.detail,
       reasonLine: row.reasonLine,
-      recordsCombinedWithIt: 0,
+      recordsCombinedIntoIt: 0,
       keptRecordNameIfCombined: Option.none(),
       entry: Option.getOrThrow(
         Option.liftPredicate(

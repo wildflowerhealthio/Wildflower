@@ -54,7 +54,7 @@ interface RowParts extends DecidedRecordReview {
   /** Its last line: its reason tag or where it goes with its kept record, for a person its file and how many records reference it, how many are combined with it, and whether it is not needed ({@link reasonLineOf}). */
   readonly reasonLine: string
   /** How many records are combined with it, which its edit chip reads (`editChipOf`). */
-  readonly recordsCombinedWithIt: number
+  readonly recordsCombinedIntoIt: number
   /** The kept record it is combined with, as a sentence names it (`CombinedRecordText.recordFromFileOf`), which its choice names; `None` for a record combined with no imported record. */
   readonly keptRecordNameIfCombined: Option.Option<string>
   /** The existing records it could merge into, each with the title its option names it by. */
@@ -198,7 +198,7 @@ const rowFromResolved = (
       ),
       recordsCombinedIntoIt: otherConstituents.length,
     }),
-    recordsCombinedWithIt: otherConstituents.length,
+    recordsCombinedIntoIt: otherConstituents.length,
     keptRecordNameIfCombined: Option.map(terminalEntryIfCombined, (kept) =>
       CombinedRecordText.recordFromFileOf(review.readAt, review, kept)
     ),

@@ -108,7 +108,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
             <span>{row.title}</span>
             {isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
             {RecordReviewed.isEdited(row) ? (
-              <Chip>{editChipOf(row.recordsCombinedWithIt)}</Chip>
+              <Chip>{editChipOf(row.recordsCombinedIntoIt)}</Chip>
             ) : null}
           </span>
           <span className={styles['automatic-choice-record-row__detail']}>

@@ -1220,9 +1220,9 @@ const EDITED_CHIP = 'Edited'
  */
 const COMBINED_CHIP = 'Combined'
 
-/** The chip on an edited record with `recordsCombinedWithIt` records combined into it: {@link COMBINED_CHIP} when any is, else {@link EDITED_CHIP}. */
-const editChipOf = (recordsCombinedWithIt: number): string =>
-  recordsCombinedWithIt === 0 ? EDITED_CHIP : COMBINED_CHIP
+/** The chip on an edited record with `recordsCombinedIntoIt` records combined into it: {@link COMBINED_CHIP} when any is, else {@link EDITED_CHIP}. */
+const editChipOf = (recordsCombinedIntoIt: number): string =>
+  recordsCombinedIntoIt === 0 ? EDITED_CHIP : COMBINED_CHIP
 
 /** The sheet's link into the editor of a record's JSON, while the record is not edited. */
 const EDIT_JSON_LABEL = 'Edit JSON'
