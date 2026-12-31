@@ -103,10 +103,15 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
           void navigate({
             search: (previous) => ({ ...previous, q: typedQuery === '' ? undefined : typedQuery }),
             replace: true,
+            resetScroll: false,
           })
         }}
         toggleTag={(tag) => {
-          void navigate({ search: (previous) => ({ ...previous, tag: toggledIn(tags, tag) }) })
+          // Pressing a chip keeps the reader where the chips are.
+          void navigate({
+            search: (previous) => ({ ...previous, tag: toggledIn(tags, tag) }),
+            resetScroll: false,
+          })
         }}
         togglePublisher={(publisherId) => {
           void navigate({
@@ -114,6 +119,7 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
               ...previous,
               publisher: toggledIn(publisherIds, publisherId),
             }),
+            resetScroll: false,
           })
         }}
       />
