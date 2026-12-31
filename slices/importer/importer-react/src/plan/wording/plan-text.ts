@@ -1749,6 +1749,14 @@ const recordGoingIntoExistingRecordText = (record: string, serverRecordTitle: st
 /** Over a value set aside, as JSON, in a line's disclosure: "From Tyra Banks from b.har". */
 const fromRecordLabel = (record: string): string => `From ${record}`
 
+/**
+ * {@link fromRecordLabel} for one of several values of a line one record
+ * states, named by `value` as the line shows it: "From Tyra Banks from
+ * l.har: TYRA BANKS".
+ */
+const fromRecordValueLabel = (record: string, value: string): string =>
+  `${fromRecordLabel(record)}: ${value}`
+
 /** The disclosure that shows the rest of a long list of values set aside: "Show all 7". */
 const showAllLabel = (lines: number): string => `Show all ${lines}`
 
@@ -1965,6 +1973,7 @@ export {
   SHOW_VALUES_LABEL,
   USED_VALUE_LABEL,
   fromRecordLabel,
+  fromRecordValueLabel,
   recordAndRecordsCombinedIntoItText,
   recordGoingIntoExistingRecordText,
   showAllLabel,

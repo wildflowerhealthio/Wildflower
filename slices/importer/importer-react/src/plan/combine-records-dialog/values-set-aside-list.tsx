@@ -17,8 +17,8 @@ const ValuesSetAsideItem = ({ line }: { readonly line: ValuesSetAsideLine }): JS
       Option.map((wholeValues) => (
         <details key="whole-values" className={styles['values-set-aside-list__values']}>
           <summary>{SHOW_VALUES_LABEL}</summary>
-          {wholeValues.map(({ label, json }) => (
-            <div key={label}>
+          {wholeValues.map(({ key, label, json }) => (
+            <div key={key}>
               <span className={styles['values-set-aside-list__value-label']}>{label}</span>
               <pre className={styles['values-set-aside-list__value']}>{json}</pre>
             </div>

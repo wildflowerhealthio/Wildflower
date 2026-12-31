@@ -131,8 +131,12 @@ describe('ValuesSetAsideList', () => {
             key: 'a',
             text: 'maritalStatus: Married is used; Single from Tyra Banks from b.har is not.',
             wholeValues: Option.some([
-              { label: 'Used', json: '{"text":"Married"}' },
-              { label: 'From Tyra Banks from b.har', json: '{"text":"Single"}' },
+              { key: 'used', label: 'Used', json: '{"text":"Married"}' },
+              {
+                key: 'set-aside-0',
+                label: 'From Tyra Banks from b.har',
+                json: '{"text":"Single"}',
+              },
             ]),
           },
         ]}

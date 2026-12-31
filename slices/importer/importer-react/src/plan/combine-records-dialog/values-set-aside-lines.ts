@@ -23,6 +23,7 @@ import * as CombinedRecordText from '../wording/combined-record-text.ts'
 import { type ShownValue, shownEntryOfWire } from '../wording/field-value-text.ts'
 import {
   fromRecordLabel,
+  fromRecordValueLabel,
   type IdentifierLack,
   identifiersNotAddedLine,
   recordAndRecordsCombinedIntoItText,
@@ -34,6 +35,8 @@ import {
 
 /** A value of a line as JSON, whole, under what it is: the value used, or one set aside from a record. */
 interface WholeValue {
+  /** Its React key, which no other value of the line shares. */
+  readonly key: string
   readonly label: string
   readonly json: string
 }
@@ -200,11 +203,16 @@ const valuesSetAsideLinesOf = (
                 Option.match(standing, {
                   onNone: (): readonly WholeValue[] => [],
                   onSome: (value) => [
-                    { label: USED_VALUE_LABEL, json: JSON.stringify(value, null, 2) },
+                    { key: 'used', label: USED_VALUE_LABEL, json: JSON.stringify(value, null, 2) },
                   ],
                 }),
-                Arr.map(setAside, ({ value, record }): WholeValue => ({
-                  label: fromRecordLabel(record),
+                Arr.map(setAside, ({ value, shown, record }, index): WholeValue => ({
+                  key: `set-aside-${index}`,
+                  // A record that states two values of the line names each by what it shows.
+                  label:
+                    setAside.filter((other) => other.record === record).length === 1
+                      ? fromRecordLabel(record)
+                      : fromRecordValueLabel(record, shown.text),
                   json: JSON.stringify(value, null, 2),
                 }))
               )
