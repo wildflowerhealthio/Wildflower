@@ -488,7 +488,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       `rowTitleOf`, with a Changed `Chip` once the reviewer changed its
       choice and an Edited `Chip` once it is edited, "Combined" for a
       record with records combined into it, whose edit is the combined record's
-      JSON (`editChipOf`), over the file set it is listed under in mono), then **On import**, **Changed fields**,
+      JSON (`editChipOf`), over the files it is from, each in mono, those
+      of the records combined into it among them (`file-titles.tsx`)), then **On import**, **Changed fields**,
       **Referencing records**, **Referenced by**, **References**, the links
       into its JSON editor (`record-edit/record-edit-links.tsx`) and its
       Details
@@ -772,14 +773,20 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`RecordReviewed.isAskedOfReviewer`, read off its
     suggestion, so a decided record stays listed): the heading, why these
-    records are asked about (`mayBeOnePersonLine` while every one is in a
-    same-person question), one `SamePersonQuestionCard` per question of the
+    records are asked about (`mayBeOnePersonLine` while no record has a
+    card of its own), one `SamePersonQuestionCard` per question of the
     plan (importer-core's `SamePersonQuestion.questionsOf`), and one
     `ManualInspectionRecordCard` per other record in plan
     order. A record suggested by a question
     (`question-reading.ts`' `isDecidedByQuestion`) has no card and no row of
     its own; one a question lists for its uncertain match on the server
-    keeps its card. Each record's card is rendered inline, given what the review says of its record
+    keeps its card, and the record others are combined into gets one when
+    it has possible merges (`hasCardOfItsOwn`): those of the records
+    combined into it, which the server may hold. Which server record they
+    all are is asked there, once who they are is answered (importer-core's
+    `SamePersonQuestion.isAskedAboutOnServer`), and the write bar goes
+    there (`cardDomIdOfDecision`: a question's card only for a record in
+    its `stillUndecidedOf`). Each record's card is rendered inline, given what the review says of its record
     (importer-core's `recordReviewOf`: its entry, how many records
     reference it, its possible merges), narrowed to one that needs a
     decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
@@ -799,11 +806,18 @@ The importer has no HTTP wire union to derive, so there is no separate
       for each two that share a number though they are evidently two
       people's (`sharedNumberWarning`), whatever is ticked, and after Keep
       separate too, but not once the two go into one record, and never with
-      the number in it; then the records answered, and those still asked
-      about under "Still to answer" when an answer left some.
+      the number in it; once every record is answered, a warning that names
+      the records left linked to no one
+      (`SamePersonQuestion.referrersLeftUnlinkedOf`, `leftUnlinkedText`):
+      results and other records whose file names the person only by a
+      number several of the card's records have, while those are not all
+      one record, the number never in it; then the records answered, and
+      those still asked about under "Still to answer" when an answer left
+      some.
     - `asked-records.tsx` — `AskedRecords`, which holds the ticks, seeded from
-      `tickedAtFirstOf` and made again when the records asked about change
-      (its key). Its lines are the combine dialog's (`RecordToTick`) with why
+      `tickedAtFirstOf` of the records the plan still asks about
+      (`stillAskedAboutOf`), however often the question is asked again, and
+      made again when the records asked about change (its key). Its lines are the combine dialog's (`RecordToTick`) with why
       each is listed; then the dialog's different-people warning for what is
       ticked, less the pairs the card already warns of; what becomes of
       those left unticked, with how many are asked about next; then **Keep
@@ -811,8 +825,17 @@ The importer has no HTTP wire union to derive, so there is no separate
       record of the question goes to, and **Check the combined record**
       ("Tick two or more records", disabled, before two are), absent when
       fewer than two can be ticked. The last two also save as new what
-      `savedAsNewBesideTicked` gives. Nothing goes into the plan before one
-      of them is pressed.
+      `savedAsNewBesideTicked` gives. Check the combined record opens the
+      combine dialog on the plan the answer is made on
+      (`planToAnswerOn`); its Combine sends the answer on the plan itself
+      (`answerSamePersonQuestion`). Nothing goes into the plan before one
+      of them is pressed. Each answer is tried first
+      (`applySamePersonAnswer`): one the plan refuses is not sent, and a
+      danger notice over the buttons says why (`answerRefusedOf`,
+      `answerRefusedText`: "… goes into a different existing record from
+      another ticked record, so they can't be combined. …") until the ticks
+      change; Check the combined record says so in place of opening the
+      dialog.
     - `answered-records.tsx` — `AnsweredRecords`: each record decided, a
       button that opens its sheet, with its files, those of the records
       combined into it among them, and where it goes
@@ -822,7 +845,9 @@ The importer has no HTTP wire union to derive, so there is no separate
       (`ChoiceChangeConfirmScope.SamePersonAnswer`).
     - `question-reading.ts` — what the card says and asks, pure: the records
       asked about and answered (`recordsByAnswerOf`: read off the records'
-      choices, so a choice made in a sheet reads right here), why each is
+      choices, so a choice made in a sheet reads right here; those decided
+      by the question are asked about while in its `stillUndecidedOf`, those
+      combined into a record that was reset among them), why each is
       listed (`whyListedOf`, from its best match's basis, naming the other
       record's file unless only two are asked about) and what it is at odds
       with (`differencesOf`). `two-records-compared.ts` — what differs
@@ -1388,7 +1413,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       picker lists its own: its title, for a Patient its birth date and
       gender (`RowText.personDetailIfAny`, which tell two people of one
       name apart), "Imported" and each of its files in a chip (those of
-      the records combined into it too, `file-titles.tsx`), where it goes now
+      the records combined into it too, `plan/file-titles.tsx`), where it goes now
       ("Saved as new", "Goes into the existing record …", "Not added",
       "Needs a decision"), and how many records are combined into it. Once
       two or more are ticked, the record the others are combined into is
@@ -1415,7 +1440,11 @@ The importer has no HTTP wire union to derive, so there is no separate
       `different-entities-notice.tsx`'s, which a same-person question's card
       shows too. That card opens the dialog at the second step for its own
       ticks (`startsAtCombinedRecord`), with no Back: Cancel goes back to
-      the card.
+      the card. It shows the record the card's answer would make: the
+      records combined in the plan its answer is made on
+      (`planToCombineIn`, importer-core's `planToAnswerOn`), with what was
+      said of who they are taken back, while the edits the combination
+      replaces or removes are counted from the review's plan.
       Second, "Check the combined record": where the records go once
       combined (`combinedRecordJsonLine`, naming the existing record, or the
       kept record when nothing is added, and saying the JSON shows the
@@ -2366,7 +2395,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/manual-inspection-records/same-person-question-card/same-person-question-card.test.tsx`
   drives the card over the real Review machine and the page's confirm: what
   it lists, ticks and says in each state, each answer, a partial answer,
-  Change, an existing record offered, a shared number of two people, and
+  Change, an existing record offered, two existing records of one name
+  offered with nothing ticked, a shared number of two people, the records
+  an answer leaves linked to no one, an answer refused and said so, a
+  question asked again after a reset with its ticks and the record its
+  answer makes, a kept record whose other the server may hold asked about
+  on a card of its own and sent there into a server record, and
   everything disabled while the write is in flight;
   `plan/wording/same-person-question-text.test.ts` its sentences, and
   `importer-screen.test.tsx` four files of a person and her namesake
@@ -2401,7 +2435,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   every step show what they show rendered once from a review of the same
   plan through a new memo, every fold open.
   `plan/record-sheet/record-sheet.test.tsx` renders the sheet of a record suggested
-  new, of an identity match and of a record that needs a decision, each
+  new, of a record combined into another and of that kept record, with the
+  files of them all, of an identity match and of a record that needs a decision, each
   option with what describes it, the Suggested chip and its reason, each
   option's choice made by a click and by the arrow keys, the update
   checkbox partly checked, then taking every field, then none, the picker
