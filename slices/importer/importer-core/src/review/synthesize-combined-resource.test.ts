@@ -332,7 +332,7 @@ describe('synthesizedResourceOf, names', () => {
       resourceType: 'Patient',
       name: [
         { family: 'OKAFOR', given: ['TOBY'], text: 'TOBY OKAFOR' },
-        { family: 'OKAFOR', given: ['NADIA', 'TOBY'], text: 'OKAFOR, NADIA TOBY' },
+        { family: 'Okafor', given: ['Nadia', 'TOBY'], text: 'Okafor, Nadia TOBY' },
       ],
     })
   })
@@ -503,9 +503,9 @@ describe('synthesizedCombinationOf, the values set aside', () => {
 
     // Assert
     const nadiaTobyOkafor = {
-      family: 'OKAFOR',
-      given: ['NADIA', 'TOBY'],
-      text: 'OKAFOR, NADIA TOBY',
+      family: 'Okafor',
+      given: ['Nadia', 'TOBY'],
+      text: 'Okafor, Nadia TOBY',
     }
     const tobyOkafor = { family: 'OKAFOR', given: ['TOBY'], text: 'TOBY OKAFOR' }
     expect({
@@ -804,7 +804,7 @@ describe('synthesizedCombinationOf, the identifiers', () => {
   })
 })
 
-describe('synthesizedCombinationOf, names that stay apart', () => {
+describe('synthesizedCombinationOf, two records’ names', () => {
   /** The names the combination of `lab` and `pharmacy` shows, and the values it sets aside. */
   const namesAndSetAsideOf = (
     lab: FileSetRecord.Type,
@@ -818,6 +818,23 @@ describe('synthesizedCombinationOf, names that stay apart', () => {
       valuesSetAside: combination.valuesSetAside,
     }
   }
+
+  it('should hold a name in mixed case though the terminal record writes it in capitals, setting nothing aside', () => {
+    const lab = tyraFrom('lifelabs.pdf', 'lab-tyra', {
+      name: [{ family: 'ASHFORD', given: ['TYRA'], text: 'ASHFORD, TYRA' }],
+    })
+    const pharmacy = tyraFrom(
+      'rexall.har',
+      'rx-tyra',
+      { name: [{ family: 'Ashford', given: ['Tyra'], text: 'Ashford, Tyra' }] },
+      OTHER_SOURCE
+    )
+
+    expect(namesAndSetAsideOf(lab, pharmacy)).toEqual({
+      names: [{ family: 'Ashford', given: ['Tyra'], text: 'Ashford, Tyra' }],
+      valuesSetAside: [],
+    })
+  })
 
   it('should keep both names of a senior and a junior, setting nothing aside', () => {
     const lab = tyraFrom('lifelabs.pdf', 'lab-tyra', {

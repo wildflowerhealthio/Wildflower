@@ -193,8 +193,9 @@ const humanNamesIn = (
 
 /**
  * `fields` with its names combined, when it states `HumanName`s
- * ({@link humanNamesIn}): each name that another covers left out and its
- * prefixes and suffixes added to the one that covers it
+ * ({@link humanNamesIn}): each name that another covers left out, its
+ * prefixes and suffixes added to the one that covers it, and each word in
+ * the most detailed casing they write
  * (`HumanName.combinedNamesOf`). Else `fields` as they are.
  */
 const withNamesCombined = (
@@ -248,8 +249,9 @@ const synthesisOf = synthesisDecodedBy(Schema.decodeUnknownOption(FhirResourceSc
  *
  * A `name` list of `HumanName`s, the terminal record's own names among them,
  * has each name another covers left out, its prefixes and suffixes added
- * to the one that covers it (`HumanName.combinedNamesOf`): "Nadia Okafor"
- * is left out beside "NADIA TOBY OKAFOR".
+ * to the one that covers it, and each word in the most detailed casing they
+ * write (`HumanName.combinedNamesOf`): "Nadia Okafor" beside "NADIA TOBY
+ * OKAFOR" makes "Nadia TOBY Okafor".
  *
  * @remarks
  * Fields are compared as the resources are written (`FhirResourceSchema`
@@ -284,8 +286,8 @@ const synthesizedResourceOf = (
  *   synthesized resource's `standing` name covers
  *   (`HumanName.isCoveredBy`): it says no more of who the person is than
  *   that one, its titles and generational suffixes included; that one
- *   stands as written, with the credentials it lacked, and the titles and
- *   generational suffix when it carried none.
+ *   stands, with the credentials it lacked, the titles and generational
+ *   suffix when it carried none, and the most detailed casing.
  * - `MeaningfulInItsOwnRecordOnly`: an entry of `contained`,
  *   `modifierExtension` or `link`, which are never taken from another
  *   record.
@@ -359,8 +361,9 @@ const isSameHumanName = Schema.equivalence(HumanName.Schema)
 /**
  * The entries of `entries`, a record's names, that none of `heldNames`, the
  * synthesis's, holds, each with the name that covers it. A held name holds
- * an entry when it is that entry with the prefixes and suffixes it took
- * from the names it covers (`HumanName.withPrefixesAndSuffixesOf`).
+ * an entry when it is that entry with the prefixes, suffixes and casing it
+ * took from the names it covers (`HumanName.withDetailOf`), so a name that
+ * differs only in casing is not said to be set aside.
  */
 const namesSetAside = (
   heldNames: readonly (typeof HumanName.Schema.Type)[],
@@ -371,9 +374,7 @@ const namesSetAside = (
       decodeHumanName(entry),
       Option.filter(
         (name) =>
-          !heldNames.some((held) =>
-            isSameHumanName(HumanName.withPrefixesAndSuffixesOf(name, held), held)
-          )
+          !heldNames.some((held) => isSameHumanName(HumanName.withDetailOf(name, held), held))
       ),
       Option.flatMap((name) =>
         Arr.findFirst(heldNames, (held) => HumanName.isCoveredBy(name, held))

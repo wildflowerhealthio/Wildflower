@@ -881,7 +881,7 @@ describe('combinedNamesOf', () => {
     expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
       writtenNames([
         nameOf({ family: 'OKAFOR', given: ['TOBY'], text: 'TOBY OKAFOR' }),
-        nameOf({ family: 'OKAFOR', given: ['NADIA', 'TOBY'], text: 'OKAFOR, NADIA TOBY' }),
+        nameOf({ family: 'Okafor', given: ['Nadia', 'TOBY'], text: 'Okafor, Nadia TOBY' }),
       ])
     )
   })
@@ -985,7 +985,7 @@ describe('combinedNamesOf, titles and credentials written in the parts', () => {
     ].map(nameOf)
 
     expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
-      writtenNames([nameOf({ family: 'HALLORAN', given: ['DR.', 'SIMON', 'PAUL'] })])
+      writtenNames([nameOf({ family: 'HALLORAN', given: ['Dr.', 'SIMON', 'PAUL'] })])
     )
   })
 
@@ -1132,5 +1132,71 @@ describe('combinedNamesOf, titles a covering name lacks', () => {
       writtenNames(HumanName.combinedNamesOf([doctor, fuller].map(nameOf))),
       writtenNames(HumanName.combinedNamesOf([fuller, doctor].map(nameOf))),
     ]).toEqual([combined, combined])
+  })
+})
+
+describe('combinedNamesOf, casing', () => {
+  /** What the names of `wireNames` combine into, in the order given and in the reverse. */
+  const combinedEitherWay = (wireNames: readonly object[]): readonly unknown[] =>
+    [wireNames, wireNames.toReversed()].map((ordered) =>
+      writtenNames(HumanName.combinedNamesOf(ordered.map(nameOf)))
+    )
+
+  it('should keep the more detailed casing of two names that differ only in case, in the parts and the text, whichever comes first', () => {
+    const shouted = { family: 'DOE', given: ['JOHN'], text: 'JOHN DOE' }
+    const cased = { family: 'Doe', given: ['John'], text: 'John Doe' }
+    const combined = writtenNames([nameOf(cased)])
+
+    expect(combinedEitherWay([shouted, cased])).toEqual([combined, combined])
+  })
+
+  it('should write each word the covered name cases in its casing, and leave a word only the covering name has', () => {
+    const full = { family: 'OKAFOR', given: ['NADIA', 'TOBY'], text: 'OKAFOR, NADIA TOBY' }
+    const cased = { family: 'Okafor', given: ['Nadia'] }
+    const combined = writtenNames([
+      nameOf({ family: 'Okafor', given: ['Nadia', 'TOBY'], text: 'Okafor, Nadia TOBY' }),
+    ])
+
+    expect(combinedEitherWay([full, cased])).toEqual([combined, combined])
+  })
+
+  it('should prefer the casing that says more inside a word', () => {
+    const plain = { family: "Mcdonald-O'brien", given: ['Deshawn'] }
+    const detailed = { family: "McDonald-O'Brien", given: ['DeShawn'] }
+    const combined = writtenNames([nameOf(detailed)])
+
+    expect(combinedEitherWay([plain, detailed])).toEqual([combined, combined])
+  })
+
+  it('should take an accent with the casing, and never drop one for it', () => {
+    const accentInCased = [
+      { family: 'DOE', given: ['JOSE'] },
+      { family: 'Doe', given: ['José'] },
+    ].map(nameOf)
+    const accentInShouted = [
+      { family: 'DOE', given: ['JOSÉ'] },
+      { family: 'Doe', given: ['Jose'] },
+    ].map(nameOf)
+
+    expect([
+      writtenNames(HumanName.combinedNamesOf(accentInCased)),
+      writtenNames(HumanName.combinedNamesOf(accentInShouted)),
+    ]).toEqual([
+      writtenNames([nameOf({ family: 'Doe', given: ['José'] })]),
+      writtenNames([nameOf({ family: 'Doe', given: ['JOSÉ'] })]),
+    ])
+  })
+
+  it('should case a title, and leave credentials and generational suffixes as written', () => {
+    const names = [
+      { family: 'SMITH', given: ['JOHN'], prefix: ['DR.'], suffix: ['MD', 'III'] },
+      { family: 'Smith', given: ['John'], prefix: ['Dr.'], suffix: ['Md', 'Iii'] },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([
+        nameOf({ family: 'Smith', given: ['John'], prefix: ['Dr.'], suffix: ['MD', 'III'] }),
+      ])
+    )
   })
 })

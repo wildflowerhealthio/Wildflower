@@ -1,4 +1,4 @@
-import { Array as Arr, Option, Order, Schema, String as Str } from 'effect'
+import { Array as Arr, Option, Order, pipe, Schema, String as Str } from 'effect'
 
 import { type Comparable, comparableOfParts, type Named } from './human-name-comparable.ts'
 import { comparableWordOf, isGenerationalSuffix, partsReadFullyOf } from './human-name-parts.ts'
@@ -8,7 +8,7 @@ import * as Period from './period.ts'
  * One name covering another: two names of one person's records where one
  * says no more of who the person is than the other, its titles and
  * generational suffixes included, so a record made from both keeps the other alone, with the words
- * around a name that fold in. Apart from the `HumanName` schema, as
+ * around a name that fold in and the most detailed casing either writes. Apart from the `HumanName` schema, as
  * `human-name-comparable.ts` is; `HumanName` re-exports it.
  */
 
@@ -164,7 +164,7 @@ const wordsNotHeld = (held: readonly string[], offered: readonly string[]): read
  * covers another carries every title and generation the other does, or
  * none of that kind ({@link isCoveredBy}), so folding loses none of them
  * and gathers no two that no record stated together.
- * `coveringName` is otherwise as written: its `text`, and a title or
+ * `coveringName` is otherwise as written: its casing, its `text`, and a title or
  * credential written inside its own family or given names, stay where they
  * are.
  */
@@ -191,6 +191,97 @@ const withPrefixesAndSuffixesOf = <TName extends Coverable>(
   }
 }
 
+/** `word` as two spellings of one word are compared for their casing: ignoring case alone, so "José" is not "JOSE". */
+const uncasedOf = (word: string): string => word.normalize('NFC').toLowerCase()
+
+/**
+ * How detailed the casing of `word` is: how many times its letters change
+ * between upper and lower case along it. "JOHN" and "john" say nothing (0),
+ * "John" says where the name starts (1), "McDonald" more than "Mcdonald"
+ * (3 to 1).
+ */
+const casingDetailOf = (word: string): number => {
+  const isUpperByLetter = Array.from(word)
+    .filter((character) => character.toLowerCase() !== character.toUpperCase())
+    .map((letter) => letter === letter.toUpperCase())
+  return isUpperByLetter.filter(
+    (isUpper, index) => index > 0 && isUpper !== isUpperByLetter[index - 1]
+  ).length
+}
+
+/**
+ * Whether `spelling` writes `word` in more detailed casing
+ * ({@link casingDetailOf}), and drops no accent it writes: the two are one
+ * word but for their case, or `word` has no accent for `spelling` to drop.
+ */
+const isInMoreDetailedCasing = (spelling: string, word: string): boolean =>
+  casingDetailOf(spelling) > casingDetailOf(word) &&
+  (uncasedOf(spelling) === uncasedOf(word) || uncasedOf(word) === comparableWordOf(word))
+
+/** A word as a name's `text` writes it: letters, with the apostrophes, hyphens and dots among them. */
+const WRITTEN_WORD = /\p{L}[\p{L}\p{M}'’.-]*/gu
+
+/**
+ * The words of `name` whose casing can be read off another name of the same
+ * person: its family and given names and its titles, those written in its
+ * parts included. Credentials and generational suffixes are left out: "MD"
+ * and "III" are written as they are.
+ */
+const casedWordsOf = (name: Coverable): readonly string[] =>
+  Option.match(partsReadFullyOf(name), {
+    onNone: () => [],
+    onSome: ({ family, given, prefix }) => [
+      ...family.split(' '),
+      ...given,
+      ...name.prefix,
+      ...prefix,
+    ],
+  })
+
+/**
+ * `name` with each word of its family and given names, its titles and its
+ * `text` that `otherName` writes in more detailed casing
+ * ({@link isInMoreDetailedCasing}) written as `otherName` writes it. "JOHN
+ * PAUL DOE" beside "John Doe" is "John PAUL Doe": no casing is made up, so
+ * a word `otherName` lacks stays as written.
+ */
+const withMoreDetailedCasingOf = <TName extends Coverable>(
+  name: TName,
+  otherName: Coverable
+): TName => {
+  const spellings = casedWordsOf(otherName)
+  const recased = (written: string): string =>
+    written.replaceAll(WRITTEN_WORD, (word) =>
+      pipe(
+        spellings,
+        Arr.findFirst(
+          (spelling) =>
+            comparableWordOf(spelling) === comparableWordOf(word) &&
+            isInMoreDetailedCasing(spelling, word)
+        ),
+        Option.getOrElse(() => word)
+      )
+    )
+  return {
+    ...name,
+    family: typeof name.family === 'string' ? recased(name.family) : name.family,
+    given: name.given?.map(recased) ?? name.given,
+    prefix: name.prefix.map(recased),
+    text: typeof name.text === 'string' ? recased(name.text) : name.text,
+  }
+}
+
+/**
+ * `coveringName` with what `coveredName` writes that it does not: the words
+ * around the name ({@link withPrefixesAndSuffixesOf}), and the more detailed
+ * casing of the words both write ({@link withMoreDetailedCasingOf}).
+ */
+const withDetailOf = <TName extends Coverable>(
+  coveringName: TName,
+  coveredName: Coverable
+): TName =>
+  withMoreDetailedCasingOf(withPrefixesAndSuffixesOf(coveringName, coveredName), coveredName)
+
 /** A name of a list beside its place in it. */
 interface Placed<TName> {
   readonly name: TName
@@ -200,7 +291,7 @@ interface Placed<TName> {
 /**
  * `standing`, the names that stand so far, with `covered` folded into the
  * first of them that covers it as it now is, its words so far included
- * ({@link withPrefixesAndSuffixesOf}); else with `covered` standing too, so
+ * ({@link withDetailOf}); else with `covered` standing too, so
  * no name of the list is lost and no name takes a title or generation
  * beside one of its own.
  */
@@ -214,7 +305,7 @@ const withCoveredNameFolded = <TName extends Coverable>(
       onNone: () => [...standing, covered],
       onSome: (foldedInto) =>
         Arr.modify(standing, foldedInto, ({ name, index }) => ({
-          name: withPrefixesAndSuffixesOf(name, covered.name),
+          name: withDetailOf(name, covered.name),
           index,
         })),
     }
@@ -223,15 +314,16 @@ const withCoveredNameFolded = <TName extends Coverable>(
 /**
  * The names of `names` that no other covers ({@link isCoveredBy}), in their
  * order, each with the prefixes and suffixes of the names it covers, those
- * written inside their family and given names included
- * ({@link withPrefixesAndSuffixesOf}). Of two names that cover each other,
+ * written inside their family and given names included, and each word in the
+ * most detailed casing it or they write ({@link withDetailOf}): "JOHN DOE"
+ * and "John Doe" are "John Doe", whichever comes first. Of two names that cover each other,
  * the earlier stands. Each name covered, in order, is folded into the first
  * name that stands and still covers it once the names before it are folded
  * in; a name covered by two names that stand gives its words to the first.
  *
  * @remarks
- * A name that stands keeps its `text` as written, so `text` may not mention
- * a prefix or suffix folded into it. Covering is not transitive across
+ * A name that stands keeps its `text` as written but for its casing, so
+ * `text` may not mention a prefix or suffix folded into it. Covering is not transitive across
  * titles and generations: "John Smith" is covered by both "John Smith Jr"
  * and "John Smith Sr", which do not cover each other. A name covered that
  * no name standing covers once the others are folded in (one of them took a
@@ -255,5 +347,5 @@ const combinedNamesOf = <TName extends Coverable>(names: readonly TName[]): read
   ).map(({ name }) => name)
 }
 
-export { combinedNamesOf, isCoveredBy, withPrefixesAndSuffixesOf }
+export { combinedNamesOf, isCoveredBy, withDetailOf, withPrefixesAndSuffixesOf }
 export type { Coverable }
