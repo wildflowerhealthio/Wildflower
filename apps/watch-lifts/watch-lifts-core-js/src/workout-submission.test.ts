@@ -333,6 +333,21 @@ describe('submit', () => {
     ])
   })
 
+  it('should write nothing of a warm-up for an exercise with no set, ended after the workout', () => {
+    // One squat at 20 to 30 seconds, the workout's end; then a bench press
+    // warm-up of 120 seconds, ended at 150, before Finish.
+    const waiting = waitingOf(SALKS_SESSION, {
+      endedAt: STARTED_AT + 30,
+      setRepsByExerciseIndex: [[5]],
+      setTimesByExerciseIndex: [[{ enteredAt: STARTED_AT + 30, tookSeconds: 10 }]],
+      warmUpTimesByExerciseIndex: [null, { enteredAt: STARTED_AT + 150, tookSeconds: 120 }],
+      heartRate: { everySeconds: 5, samplesHex: '64'.repeat(30) },
+    })
+    const written = made(submitOn(waiting, Option.some(SALKS_TRAINING))).heartRateObservations
+
+    expect(written.map(({ note }) => note[0]?.text)).toStrictEqual(['During a set of Squat'])
+  })
+
   it('should have no warm-up for a workout the phone kept none of', () => {
     const waiting = waitingOf(SALKS_SESSION, {
       setRepsByExerciseIndex: [[5]],
