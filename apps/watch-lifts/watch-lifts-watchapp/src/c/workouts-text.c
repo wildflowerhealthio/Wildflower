@@ -121,7 +121,7 @@ void workouts_text_format_rest_in_short(
   snprintf(text, WORKOUTS_TEXT_REST_SIZE, "%s %s", workouts_text_rest_word(rest, now), duration);
 }
 
-void workouts_text_format_took(char text[WORKOUTS_TEXT_TOOK_SIZE], uint8_t took_seconds) {
+void workouts_text_format_took(char text[WORKOUTS_TEXT_TOOK_SIZE], uint16_t took_seconds) {
   if (took_seconds == 0) {
     snprintf(text, WORKOUTS_TEXT_TOOK_SIZE, "not timed");
     return;

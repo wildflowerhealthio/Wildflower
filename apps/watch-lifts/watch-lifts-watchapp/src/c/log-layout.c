@@ -11,6 +11,9 @@ static int16_t prv_line_height(const Session *session, const LogView *view, uint
   if (has_cursor && line->kind == LineEntry && line->entry.kind == EntrySet) {
     return is_changed ? LOG_CHANGED_SET_LINE_HEIGHT : LOG_SET_LINE_HEIGHT;
   }
+  if (has_cursor && line->kind == LineEntry && line->entry.kind == EntryWarmUp) {
+    return is_changed ? LOG_CHANGED_SET_LINE_HEIGHT : LOG_WARM_UP_LINE_HEIGHT;
+  }
   if (!is_changed) {
     return LOG_LINE_HEIGHT;
   }
@@ -33,6 +36,7 @@ static int16_t prv_end_height(const Session *session, const LogView *view) {
     case EndAsksToDiscard:
       return LOG_TITLE_HEIGHT;
     case EndHasSetUnderWay:
+    case EndHasWarmUpUnderWay:
       return LOG_SET_UNDER_WAY_HEIGHT + LOG_ROW_HEIGHT;
     case EndIsSending:
       return (int16_t)(session->lifter_count * LOG_FINISHED_LIFTER_HEIGHT +
@@ -50,6 +54,8 @@ static int16_t prv_choice_height(const LogView *view, uint16_t index) {
   switch (view->log.choices[index].kind) {
     case ChoiceSet:
       return has_cursor ? LOG_SET_CARD_HEIGHT : LOG_ROW_HEIGHT;
+    case ChoiceWarmUp:
+      return has_cursor ? LOG_WARM_UP_CARD_HEIGHT : LOG_ROW_HEIGHT;
     case ChoiceExercise:
       return view->log.end == EndAsksExercise ? LOG_EXERCISE_HEIGHT : LOG_ROW_HEIGHT;
     default:
@@ -149,7 +155,8 @@ void log_layout_make(const Session *session, const LogView *view, LogLayout *lay
 }
 
 int16_t log_layout_select_middle(const LogView *view, const LogLayout *layout) {
-  bool has_set_under_way = view->log.end == EndHasSetUnderWay;
+  bool has_set_under_way =
+    view->log.end == EndHasSetUnderWay || view->log.end == EndHasWarmUpUnderWay;
   int16_t height = has_set_under_way ? LOG_SET_UNDER_WAY_HEIGHT : layout->highlight_height;
   return (int16_t)(layout->highlight_top + height / 2);
 }
@@ -157,7 +164,8 @@ int16_t log_layout_select_middle(const LogView *view, const LogLayout *layout) {
 bool log_layout_pinned_exercise(const LogView *view, const LogLayout *layout, uint8_t *exercise) {
   const WorkoutLog *log = &view->log;
   LogStop stop = log_view_stop(view);
-  bool is_at_exercise = log->end == EndOffersSet || log->end == EndHasSetUnderWay;
+  bool is_at_exercise =
+    log->end == EndOffersSet || log->end == EndHasSetUnderWay || log->end == EndHasWarmUpUnderWay;
   uint16_t line;
   if (stop.kind == StopLine) {
     line = stop.index;

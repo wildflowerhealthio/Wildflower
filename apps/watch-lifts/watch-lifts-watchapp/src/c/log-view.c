@@ -45,6 +45,11 @@ static bool prv_is_at_wearer_offered(const LogView *view) {
     view->cursor == workout_log_stop_to_come_to(&view->log);
 }
 
+// Whether a set or a warm-up is under way: presses then answer it.
+static bool prv_has_under_way(const LogView *view) {
+  return view->log.end == EndHasSetUnderWay || view->log.end == EndHasWarmUpUnderWay;
+}
+
 // Goes to the end of the log with asked asked there, or nothing.
 static void prv_go_to_end(const HeldWorkouts *held, LogAsked asked, LogView *view) {
   workout_log_make(held, asked, &view->log);
@@ -69,6 +74,9 @@ void log_view_open(const HeldWorkouts *held, LogView *view) {
   prv_answer_reps(view, 0);
   if (view->log.end == EndHasSetUnderWay) {
     prv_answer_reps(view, prv_starting_reps(held, view));
+  }
+  if (view->log.end == EndHasWarmUpUnderWay) {
+    prv_ignore_select(view);
   }
 }
 
@@ -127,7 +135,8 @@ bool log_view_changes_answer(const LogView *view) {
 }
 
 static LogSelect prv_select_of_choice(LogChoiceKind kind) {
-  return kind == ChoiceStart || kind == ChoiceSet ? SelectStarts : SelectAnswers;
+  return kind == ChoiceStart || kind == ChoiceSet || kind == ChoiceWarmUp ? SelectStarts
+                                                                          : SelectAnswers;
 }
 
 static LogSelect prv_select_of_line(const LogView *view, const LogLine *line) {
@@ -139,7 +148,7 @@ LogSelect log_view_select(const LogView *view) {
   if (view->edit == EditWearer && !view->wearer.has_lifter) {
     return SelectDoesNothing;
   }
-  if (view->log.end == EndHasSetUnderWay || view->edit != EditNothing) {
+  if (prv_has_under_way(view) || view->edit != EditNothing) {
     return SelectAnswers;
   }
   LogStop stop = log_view_stop(view);
@@ -168,6 +177,8 @@ static LogAct prv_choose(const HeldWorkouts *held, const LogChoice *choice, LogV
       return (LogAct){ .kind = ActChooseExercise, .exercise = choice->exercise };
     case ChoiceSet:
       return (LogAct){ .kind = ActStartSet, .lifter = choice->lifter };
+    case ChoiceWarmUp:
+      return (LogAct){ .kind = ActStartWarmUp, .lifter = choice->lifter };
     case ChoiceFinishEarly:
       prv_go_to_end(held, AskedToFinish, view);
       break;
@@ -206,6 +217,9 @@ static void prv_edit(const HeldWorkouts *held, const LogLine *line, LogView *vie
   } else if (line->entry.kind == EntrySitOut) {
     view->edit = EditSitOut;
     prv_ignore_select(view);
+  } else if (line->entry.kind == EntryWarmUp) {
+    view->edit = EditWarmUp;
+    prv_ignore_select(view);
   } else {
     view->edit = EditReps;
     prv_answer_reps(view, line->entry.reps);
@@ -228,6 +242,9 @@ static LogAct prv_press_select(const HeldWorkouts *held, LogView *view) {
 
 // The act that gives the answer so far.
 static LogAct prv_answer(const HeldWorkouts *held, const LogView *view) {
+  if (view->log.end == EndHasWarmUpUnderWay) {
+    return (LogAct){ .kind = ActEnterWarmUp };
+  }
   if (view->log.end == EndHasSetUnderWay) {
     StartedSet started_set;
     workouts_started_set(held->session, held->workouts, &started_set);
@@ -244,6 +261,7 @@ static LogAct prv_answer(const HeldWorkouts *held, const LogView *view) {
         ? (LogAct){ .kind = ActTakeBackEntry, .entry = *entry }
         : (LogAct){ .kind = ActChangeReps, .entry = *entry, .reps = view->reps };
     case EditSitOut:
+    case EditWarmUp:
       return (LogAct){ .kind = ActTakeBackEntry, .entry = *entry };
     case EditWearer:
       return view->wearer.has_lifter
@@ -330,7 +348,7 @@ static LogAct prv_press_while_answering(const HeldWorkouts *held, LogPress press
       prv_change_answer(held, false, press == HoldDown, view);
       break;
     case PressBack:
-      if (view->log.end == EndHasSetUnderWay) {
+      if (prv_has_under_way(view)) {
         return (LogAct){ .kind = ActCancelSetStart };
       }
       view->edit = EditNothing;
@@ -382,7 +400,7 @@ LogAct log_view_press(const HeldWorkouts *held, LogPress press, LogView *view) {
     prv_ignore_select(view);
     return prv_no_act();
   }
-  if (view->log.end == EndHasSetUnderWay || view->edit != EditNothing) {
+  if (prv_has_under_way(view) || view->edit != EditNothing) {
     return prv_press_while_answering(held, press, view);
   }
   bool is_in_lines = view->cursor < workout_log_first_stop_of_end(&view->log);

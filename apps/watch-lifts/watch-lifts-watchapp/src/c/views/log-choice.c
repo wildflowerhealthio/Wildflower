@@ -113,13 +113,16 @@ static void prv_draw_set_card(GContext *ctx, GRect area, const Turn *turn, uint3
   set_load_draw_bar_loading(ctx, bar_loading_line, &s_session, planned->load);
 }
 
-// A lifter's set on one line: their rest, or before their first set what they
-// lift.
+// A lifter's set on one line: their rest, or what they lift before their first
+// set and under their warm-up, which has their rest.
 static void prv_draw_set_row(GContext *ctx, GRect area, const Turn *turn, uint32_t now) {
   const char *name = s_session.lifter_names[turn->lifter];
   GRect line = text_line_in(area, ROW_CAP_TOP);
   Rest rest;
-  if (rest_of_lifter(&s_session, &s_workouts, turn->lifter, &rest)) {
+  if (
+    !workouts_can_warm_up(&s_session, &s_workouts, turn->lifter) &&
+    rest_of_lifter(&s_session, &s_workouts, turn->lifter, &rest)
+  ) {
     char rest_text[WORKOUTS_TEXT_REST_SIZE];
     workouts_text_format_rest(rest_text, &rest, now);
     const SetPair pair = {
@@ -161,6 +164,42 @@ static void prv_draw_set(GContext *ctx, GRect area, uint8_t lifter, uint32_t now
   } else {
     prv_draw_set_row(ctx, area, &turn, now);
   }
+}
+
+// A lifter's warm-up as the card a set has, their rest where one runs and
+// "Warm up" where a set has its load; on one line, their name and "warm up".
+static void prv_draw_warm_up(GContext *ctx, GRect area, uint8_t lifter, uint32_t now) {
+  const char *name = s_session.lifter_names[lifter];
+  bool has_room_for_card = area.size.h >= (LOG_ROW_HEIGHT + LOG_WARM_UP_CARD_HEIGHT) / 2;
+  if (!has_room_for_card) {
+    const SetPair pair = {
+      { name, FONT_KEY_GOTHIC_18_BOLD },
+      { "warm up", FONT_KEY_GOTHIC_18 },
+    };
+    text_line_draw_first_fitting_pair(
+      ctx,
+      &pair,
+      1,
+      text_line_in(area, ROW_CAP_TOP),
+      GColorBlack,
+      GColorBlack
+    );
+    return;
+  }
+  Rest rest;
+  if (rest_of_lifter(&s_session, &s_workouts, lifter, &rest)) {
+    prv_draw_name_and_rest(ctx, area, name, &rest, now);
+  } else {
+    prv_draw_name(ctx, text_line_in(area, NAME_CAP_TOP), name);
+  }
+  text_line_draw(
+    ctx,
+    "Warm up",
+    FONT_KEY_BITHAM_30_BLACK,
+    text_line_in(area, LOAD_CAP_TOP),
+    GTextAlignmentLeft,
+    GColorBlack
+  );
 }
 
 // An exercise at its full size, with what each lifter loads there.
@@ -210,6 +249,7 @@ static const char *prv_words(const LogChoice *choice) {
       return "Discard";
     case ChoiceExercise:
     case ChoiceSet:
+    case ChoiceWarmUp:
       break;
   }
   return "";
@@ -233,6 +273,8 @@ void log_choice_draw(GContext *ctx, const LogView *view, uint16_t index, GRect a
   bool is_beside_sets = view->log.end == EndOffersSet;
   if (choice->kind == ChoiceSet) {
     prv_draw_set(ctx, area, choice->lifter, now);
+  } else if (choice->kind == ChoiceWarmUp) {
+    prv_draw_warm_up(ctx, area, choice->lifter, now);
   } else if (choice->kind != ChoiceExercise) {
     prv_draw_words(ctx, area, choice, is_beside_sets);
   } else if (is_beside_sets) {

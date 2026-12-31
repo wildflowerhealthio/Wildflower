@@ -15,9 +15,11 @@
 #define SECOND_CAP_TOP 30
 // Of a lifter's name on a row of its own.
 #define WEARER_CAP_TOP 9
-// And of a set's times, by whether its reps are being changed.
+// And of a set's times, by whether its reps are being changed, and of a
+// warm-up's.
 #define TIMES_CAP_TOP 57
 #define TIMES_UNDER_CHANGED_CAP_TOP 69
+#define WARM_UP_TIMES_CAP_TOP 34
 
 static void prv_draw_quiet(GContext *ctx, GRect area, const char *text, GTextAlignment alignment) {
   text_line_draw(
@@ -155,7 +157,8 @@ static void prv_draw_set(GContext *ctx, GRect area, const Entry *entry) {
   );
 }
 
-// How long the set took, and the rest before it where that is known.
+// How long the set or warm-up took, and the rest before it where that is
+// known.
 static void prv_draw_times(GContext *ctx, GRect line, const Entry *entry) {
   char took[WORKOUTS_TEXT_TOOK_SIZE];
   workouts_text_format_took(took, entry->took_seconds);
@@ -242,6 +245,66 @@ static void prv_draw_open_set(
   prv_draw_times(ctx, text_line_in(area, TIMES_CAP_TOP), entry);
 }
 
+// A warm-up entered: on a line its lifter and "warm-up", and with the cursor
+// on it, how long it took and the rest before it. Asked about, it can only be
+// taken back.
+static void prv_draw_warm_up(
+  GContext *ctx,
+  GRect area,
+  const Entry *entry,
+  bool has_cursor,
+  bool is_changed
+) {
+  const char *name = s_session.lifter_names[entry->lifter];
+  if (!has_cursor) {
+    const SetPair pair = {
+      { name, FONT_KEY_GOTHIC_18_BOLD },
+      { "warm-up", FONT_KEY_GOTHIC_18 },
+    };
+    text_line_draw_first_fitting_pair(
+      ctx,
+      &pair,
+      1,
+      text_line_in(area, LINE_CAP_TOP),
+      QUIET_TEXT_COLOR,
+      QUIET_TEXT_COLOR
+    );
+    return;
+  }
+  const char *beside_name = is_changed ? "" : "warm-up";
+  const SetPair pairs[] = {
+    { { name, FONT_KEY_GOTHIC_24_BOLD }, { beside_name, FONT_KEY_GOTHIC_24 } },
+    { { name, FONT_KEY_GOTHIC_18_BOLD }, { beside_name, FONT_KEY_GOTHIC_24 } },
+    { { name, FONT_KEY_GOTHIC_18_BOLD }, { beside_name, FONT_KEY_GOTHIC_18 } },
+  };
+  text_line_draw_first_fitting_pair(
+    ctx,
+    pairs,
+    ARRAY_LENGTH(pairs),
+    text_line_in(area, LINE_CAP_TOP),
+    GColorBlack,
+    GColorBlack
+  );
+  if (!is_changed) {
+    prv_draw_times(ctx, text_line_in(area, WARM_UP_TIMES_CAP_TOP), entry);
+    return;
+  }
+  prv_draw_answer(ctx, area, "undo warm-up?");
+  // It is offered again only before the lifter's first set there.
+  const WorkoutExercise *at_exercise =
+    &s_workouts.workouts[entry->lifter].exercises[entry->exercise];
+  if (!at_exercise->sat_out && at_exercise->entered_set_count == 0) {
+    text_line_draw(
+      ctx,
+      "to do it again",
+      FONT_KEY_GOTHIC_18,
+      text_line_in(area, TIMES_UNDER_CHANGED_CAP_TOP),
+      GTextAlignmentLeft,
+      GColorBlack
+    );
+  }
+}
+
 static void prv_draw_heading_name(GContext *ctx, GRect area, uint8_t exercise) {
   text_line_draw(
     ctx,
@@ -295,6 +358,8 @@ void log_line_draw(GContext *ctx, const LogView *view, uint16_t index, GRect are
     case LineEntry:
       if (line->entry.kind == EntrySitOut) {
         prv_draw_sit_out(ctx, area, &line->entry, changed_in != NULL);
+      } else if (line->entry.kind == EntryWarmUp) {
+        prv_draw_warm_up(ctx, area, &line->entry, has_cursor, changed_in != NULL);
       } else if (has_cursor) {
         prv_draw_open_set(ctx, area, &line->entry, changed_in);
       } else {

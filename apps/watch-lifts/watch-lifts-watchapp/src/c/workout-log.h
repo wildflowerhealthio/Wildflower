@@ -40,7 +40,7 @@ typedef enum {
   LineWearer,
   // The heading of the lines after it, which are all at one exercise.
   LineExercise,
-  // A set or a sit-out entered.
+  // A set, a sit-out or a warm-up entered.
   LineEntry,
   // The workouts are finished.
   LineFinished,
@@ -69,6 +69,8 @@ typedef enum {
   EndOffersSet,
   // Nothing to choose: a set is under way.
   EndHasSetUnderWay,
+  // Nothing to choose: a warm-up is under way.
+  EndHasWarmUpUnderWay,
   // No set is left.
   EndIsAllDone,
   // Whether to finish with sets left.
@@ -100,6 +102,8 @@ typedef enum {
   ChoiceExercise,
   // lifter's next set at the exercise under way.
   ChoiceSet,
+  // lifter's warm-up before their first set at the exercise under way.
+  ChoiceWarmUp,
   // Asks whether to, first.
   ChoiceFinishEarly,
   ChoiceFinish,
@@ -118,20 +122,21 @@ typedef enum {
 
 typedef struct {
   LogChoiceKind kind;
-  // Only meaningful for ChoiceWearer and ChoiceSet.
+  // Only meaningful for ChoiceWearer, ChoiceSet and ChoiceWarmUp.
   uint8_t lifter;
   // Only meaningful for ChoiceExercise.
   uint8_t exercise;
 } LogChoice;
 
 // Room for every line of any session: an entry takes up one of the sets asked
-// for, or a sit-out one of those it leaves out, and each has at most one
-// heading; then the exercise under way with nothing entered there, the plan,
-// the wearer and the finish.
+// for, or a sit-out one of those it leaves out, or is a lifter's one warm-up
+// at an exercise, and each has at most one heading; then the exercise under
+// way with nothing entered there, the plan, the wearer and the finish.
 #define WORKOUT_LOG_MAX_LINES \
-  (2 * SESSION_MAX_LIFTERS * SESSION_MAX_EXERCISES * SESSION_MAX_SETS + 4)
-// Both lifters' sets or as many exercises, finishing and the new plan.
-#define WORKOUT_LOG_MAX_CHOICES (SESSION_MAX_LIFTERS + SESSION_MAX_EXERCISES + 2)
+  (2 * SESSION_MAX_LIFTERS * SESSION_MAX_EXERCISES * (SESSION_MAX_SETS + 1) + 4)
+// Both lifters' warm-ups and sets, or as many exercises, finishing and the new
+// plan.
+#define WORKOUT_LOG_MAX_CHOICES (2 * SESSION_MAX_LIFTERS + SESSION_MAX_EXERCISES + 2)
 
 // How many of the plan's exercises are on the screen at once. A longer plan is
 // read an exercise at a time.

@@ -4,11 +4,19 @@
 
 enum {
   ExerciseOffsetEnteredSetCount = 0,
-  ExerciseOffsetSatOut = 1,
+  ExerciseOffsetEntered = 1,
   ExerciseOffsetSatOutAfterSeconds = 2,
   ExerciseOffsetWornByItsLifter = 4,
   ExerciseOffsetWornByTheOther = 5,
   ExerciseOffsetEnteredSets = 6,
+  ExerciseOffsetWarmUpEnteredAfterSeconds = ExerciseOffsetEnteredSets + 4 * SESSION_MAX_SETS,
+  ExerciseOffsetWarmUpTookSeconds = ExerciseOffsetWarmUpEnteredAfterSeconds + 2,
+};
+
+// The bits of [1].
+enum {
+  EnteredBitSatOut = 1 << 0,
+  EnteredBitWarmUp = 1 << 1,
 };
 
 enum {
@@ -22,6 +30,13 @@ enum {
 enum {
   Version1ExerciseOffsetEnteredSets = 4,
   Version1EnteredSetSize = 3,
+};
+
+// What [18] of the progress holds.
+enum {
+  ProgressNothingStarted = 0,
+  ProgressSetStarted = 1,
+  ProgressWarmUpStarted = 2,
 };
 
 enum {
@@ -68,11 +83,20 @@ void workout_persisted_encode(const Workout *workout, uint8_t out[WORKOUT_PERSIS
     uint8_t *bytes = &out[1 + exercise * WORKOUT_PERSISTED_EXERCISE_SIZE];
     bytes[ExerciseOffsetEnteredSetCount] = at_exercise->entered_set_count;
     if (at_exercise->sat_out) {
-      bytes[ExerciseOffsetSatOut] = 1;
+      bytes[ExerciseOffsetEntered] |= EnteredBitSatOut;
       prv_write_seconds(
         at_exercise->sat_out_after_seconds,
         &bytes[ExerciseOffsetSatOutAfterSeconds]
       );
+    }
+    const EnteredWarmUp *warm_up = &at_exercise->warm_up;
+    if (warm_up->is_entered) {
+      bytes[ExerciseOffsetEntered] |= EnteredBitWarmUp;
+      prv_write_seconds(
+        warm_up->entered_after_seconds,
+        &bytes[ExerciseOffsetWarmUpEnteredAfterSeconds]
+      );
+      prv_write_seconds(warm_up->took_seconds, &bytes[ExerciseOffsetWarmUpTookSeconds]);
     }
     for (uint8_t set = 0; set < at_exercise->entered_set_count && set < SESSION_MAX_SETS; set++) {
       const EnteredSet *entered_set = &at_exercise->entered_sets[set];
@@ -99,6 +123,22 @@ static bool prv_all_zero(const uint8_t *bytes, size_t length) {
     }
   }
   return true;
+}
+
+// Version 2's bytes as this version writes them, with no warm-up entered.
+static void prv_update_version_2(
+  const uint8_t bytes[WORKOUT_PERSISTED_VERSION_2_SIZE],
+  uint8_t out[WORKOUT_PERSISTED_SIZE]
+) {
+  memset(out, 0, WORKOUT_PERSISTED_SIZE);
+  out[0] = WORKOUT_PERSISTED_VERSION;
+  for (uint8_t exercise = 0; exercise < SESSION_MAX_EXERCISES; exercise++) {
+    memcpy(
+      &out[1 + exercise * WORKOUT_PERSISTED_EXERCISE_SIZE],
+      &bytes[1 + exercise * WORKOUT_PERSISTED_VERSION_2_EXERCISE_SIZE],
+      WORKOUT_PERSISTED_VERSION_2_EXERCISE_SIZE
+    );
+  }
 }
 
 // Version 1's bytes as this version writes them, neither of the facts it
@@ -145,23 +185,33 @@ static bool prv_read_exercise(
   WorkoutExercise *out
 ) {
   uint8_t entered_set_count = bytes[ExerciseOffsetEnteredSetCount];
-  uint8_t sat_out = bytes[ExerciseOffsetSatOut];
+  uint8_t entered = bytes[ExerciseOffsetEntered];
+  bool sat_out = (entered & EnteredBitSatOut) != 0;
+  bool has_warm_up = (entered & EnteredBitWarmUp) != 0;
   uint16_t sat_out_after_seconds = prv_read_seconds(&bytes[ExerciseOffsetSatOutAfterSeconds]);
   uint8_t worn_by_its_lifter = bytes[ExerciseOffsetWornByItsLifter];
   uint8_t worn_by_the_other = bytes[ExerciseOffsetWornByTheOther];
+  uint16_t warm_up_took_seconds = prv_read_seconds(&bytes[ExerciseOffsetWarmUpTookSeconds]);
   if (
-    entered_set_count > planned->sets || sat_out > 1 ||
-    (sat_out == 1 && entered_set_count == planned->sets) ||
-    (sat_out == 0 && sat_out_after_seconds != 0) ||
+    entered_set_count > planned->sets || (entered & ~(EnteredBitSatOut | EnteredBitWarmUp)) != 0 ||
+    (sat_out && entered_set_count == planned->sets) || (!sat_out && sat_out_after_seconds != 0) ||
     !prv_are_bits_of_sets(worn_by_its_lifter | worn_by_the_other, entered_set_count) ||
-    (worn_by_its_lifter & worn_by_the_other) != 0
+    (worn_by_its_lifter & worn_by_the_other) != 0 || (has_warm_up && planned->sets == 0) ||
+    (!has_warm_up && !prv_all_zero(&bytes[ExerciseOffsetWarmUpEnteredAfterSeconds], 4)) ||
+    (warm_up_took_seconds != 0 && warm_up_took_seconds < SET_MIN_TOOK_SECONDS) ||
+    warm_up_took_seconds > WARM_UP_MAX_TOOK_SECONDS
   ) {
     return false;
   }
   *out = (WorkoutExercise){
     .entered_set_count = entered_set_count,
-    .sat_out = sat_out == 1,
+    .sat_out = sat_out,
     .sat_out_after_seconds = sat_out_after_seconds,
+    .warm_up = {
+      .is_entered = has_warm_up,
+      .entered_after_seconds = prv_read_seconds(&bytes[ExerciseOffsetWarmUpEnteredAfterSeconds]),
+      .took_seconds = warm_up_took_seconds,
+    },
   };
   const uint8_t *sets_bytes = &bytes[ExerciseOffsetEnteredSets];
   for (uint8_t set = 0; set < entered_set_count; set++) {
@@ -194,8 +244,15 @@ bool workout_persisted_decode(
   Workout *out
 ) {
   uint8_t updated[WORKOUT_PERSISTED_SIZE];
+  // An earlier version's [1] is 1 or 0: none has a warm-up.
+  bool is_earlier_version = length != WORKOUT_PERSISTED_SIZE;
   if (length == WORKOUT_PERSISTED_VERSION_1_SIZE) {
     prv_update_version_1(bytes, updated);
+    bytes = updated;
+  } else if (
+    length == WORKOUT_PERSISTED_VERSION_2_SIZE && bytes[0] == WORKOUT_PERSISTED_VERSION_2
+  ) {
+    prv_update_version_2(bytes, updated);
     bytes = updated;
   } else if (length != WORKOUT_PERSISTED_SIZE || bytes[0] != WORKOUT_PERSISTED_VERSION) {
     return false;
@@ -209,16 +266,27 @@ bool workout_persisted_decode(
     const PlannedExercise *planned = exercise < session->exercise_count
       ? &session->exercises[exercise].planned[lifter]
       : &asked_for_nothing;
-    if (!prv_read_exercise(
-          &bytes[1 + exercise * WORKOUT_PERSISTED_EXERCISE_SIZE],
-          planned,
-          &workout.exercises[exercise]
-        )) {
+    if (
+      !prv_read_exercise(
+        &bytes[1 + exercise * WORKOUT_PERSISTED_EXERCISE_SIZE],
+        planned,
+        &workout.exercises[exercise]
+      ) ||
+      (is_earlier_version && workout.exercises[exercise].warm_up.is_entered)
+    ) {
       return false;
     }
   }
   *out = workout;
   return true;
+}
+
+// [18] of the progress of workouts.
+static uint8_t prv_started_byte(const Workouts *workouts) {
+  if (!workouts->has_started_set) {
+    return ProgressNothingStarted;
+  }
+  return workouts->started_set.is_warm_up ? ProgressWarmUpStarted : ProgressSetStarted;
 }
 
 void workouts_progress_persisted_encode(
@@ -238,7 +306,7 @@ void workouts_progress_persisted_encode(
     workouts->has_chosen_exercise ? (uint8_t)(1 + workouts->chosen_exercise) : 0;
   out[ProgressOffsetWearer] = workouts->has_wearer ? (uint8_t)(1 + workouts->wearer) : 0;
   const StartedSet *started_set = &workouts->started_set;
-  out[ProgressOffsetHasStartedSet] = workouts->has_started_set ? 1 : 0;
+  out[ProgressOffsetHasStartedSet] = prv_started_byte(workouts);
   out[ProgressOffsetStartedSetTurn] = started_set->turn.exercise;
   out[ProgressOffsetStartedSetTurn + 1] = started_set->turn.lifter;
   out[ProgressOffsetStartedSetTurn + 2] = started_set->turn.set;
@@ -250,6 +318,7 @@ void workouts_progress_persisted_encode(
 static size_t prv_progress_size(uint8_t version) {
   switch (version) {
     case WORKOUTS_PROGRESS_PERSISTED_VERSION:
+    case WORKOUTS_PROGRESS_PERSISTED_VERSION_4:
       return WORKOUTS_PROGRESS_PERSISTED_SIZE;
     case WORKOUTS_PROGRESS_PERSISTED_VERSION_3:
       return WORKOUTS_PROGRESS_PERSISTED_VERSION_3_SIZE;
@@ -262,25 +331,29 @@ static size_t prv_progress_size(uint8_t version) {
   }
 }
 
-// Reads the set started from the progress's bytes. Returns false for bytes
-// workouts_progress_persisted_encode never writes for workouts of session in
-// phase.
+// Reads the set or warm-up started from the progress's bytes. Returns false
+// for bytes workouts_progress_persisted_encode never writes for workouts of
+// session in phase.
 static bool prv_read_started_set(
   const Session *session,
   const uint8_t progress[WORKOUTS_PROGRESS_PERSISTED_SIZE],
   uint8_t phase,
   StartedSet *started_set
 ) {
-  uint8_t has_started_set = progress[ProgressOffsetHasStartedSet];
+  uint8_t started = progress[ProgressOffsetHasStartedSet];
+  bool can_be_warm_up = progress[ProgressOffsetVersion] == WORKOUTS_PROGRESS_PERSISTED_VERSION;
   const uint8_t *turn = &progress[ProgressOffsetStartedSetTurn];
   *started_set = (StartedSet){
     .turn = { .exercise = turn[0], .lifter = turn[1], .set = turn[2] },
     .started_at = prv_read_moment(&progress[ProgressOffsetStartedSetAt]),
+    .is_warm_up = started == ProgressWarmUpStarted,
   };
-  if (has_started_set == 0) {
+  if (started == ProgressNothingStarted) {
     return prv_all_zero(turn, WORKOUTS_PROGRESS_PERSISTED_SIZE - ProgressOffsetStartedSetTurn);
   }
-  return has_started_set == 1 && phase == WorkoutsUnderway &&
+  bool is_started = started == ProgressSetStarted ||
+    (started == ProgressWarmUpStarted && can_be_warm_up && started_set->turn.set == 0);
+  return is_started && phase == WorkoutsUnderway &&
     started_set->turn.exercise < session->exercise_count &&
     started_set->turn.lifter < session->lifter_count;
 }
@@ -324,7 +397,7 @@ bool workouts_progress_persisted_decode(
   out->chosen_exercise = chosen_exercise > 0 ? (uint8_t)(chosen_exercise - 1) : 0;
   out->has_wearer = wearer > 0;
   out->wearer = wearer > 0 ? (uint8_t)(wearer - 1) : 0;
-  out->has_started_set = progress[ProgressOffsetHasStartedSet] == 1;
+  out->has_started_set = progress[ProgressOffsetHasStartedSet] != ProgressNothingStarted;
   out->started_set = started_set;
   return true;
 }

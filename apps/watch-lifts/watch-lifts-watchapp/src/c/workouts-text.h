@@ -76,7 +76,8 @@ void workouts_text_format_reps_of_asked_for(
 #define WORKOUTS_TEXT_DURATION_SIZE sizeof("999:59")
 void workouts_text_format_duration(char text[WORKOUTS_TEXT_DURATION_SIZE], uint32_t seconds);
 
-// What a rest is called beside its time at now: "rest", and "rested" once it is long enough.
+// What a rest is called beside its time at now: "rest", and "rested" once it
+// is long enough, which one after a warm-up never is.
 const char *workouts_text_rest_word(const Rest *rest, uint32_t now);
 
 // How long a lifter has rested at now, counting on once rested enough:
@@ -91,10 +92,10 @@ void workouts_text_format_rest_in_short(
   uint32_t now
 );
 
-// How long a set entered took: "took 0:44", and "not timed" when it is not
-// known.
-#define WORKOUTS_TEXT_TOOK_SIZE sizeof("took 4:15")
-void workouts_text_format_took(char text[WORKOUTS_TEXT_TOOK_SIZE], uint8_t took_seconds);
+// How long a set or warm-up entered took: "took 0:44", "took 12:05", and
+// "not timed" when it is not known.
+#define WORKOUTS_TEXT_TOOK_SIZE sizeof("took 1092:15")
+void workouts_text_format_took(char text[WORKOUTS_TEXT_TOOK_SIZE], uint16_t took_seconds);
 
 // The sets and reps exercise asks for: "3x5", or where the lifters are asked for
 // different ones, each lifter's in turn: "1x5, 3x5".
