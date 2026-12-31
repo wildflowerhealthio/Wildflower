@@ -9,6 +9,8 @@
  * @packageDocumentation
  */
 import {
+  type PlanEntry,
+  RecordChoice,
   RecordReviewed,
   type RecordKey,
   RecordKeyed,
@@ -16,6 +18,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   PlanResolution,
+  recordReviewOf,
   resourceEditStartsFrom,
   type Review,
 } from '@wildflowerhealthio/importer-core/review'
@@ -51,6 +54,10 @@ interface RecordSheetModel {
   readonly resourceEditor: Option.Option<ResourceEditorProps>
   /** Show the record under `key` in the sheet, in place of this one, and focus its title. */
   readonly handleSwitchActiveRecord: (key: RecordKey.Type) => void
+  /** The entry of the kept record the record is merged into (`RecordReview`'s `terminalEntryIfMerged`). */
+  readonly keptEntryIfMerged: Option.Option<PlanEntry.Type>
+  /** The entries of the records merged into the record (`RecordReview`'s `otherConstituents`). */
+  readonly otherConstituents: readonly PlanEntry.Type[]
 }
 
 /**
@@ -100,7 +107,9 @@ const useRecordSheetModel = (
   const resourceEditor: Option.Option<ResourceEditorProps> = isResourceEditorOpen
     ? Option.some({
         title,
-        consequence: editConsequenceOf(RecordReviewed.effectiveChoiceOf(entry)),
+        consequence: editConsequenceOf(
+          Option.filter(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.isTerminal)
+        ),
         resource: resourceEditStartsFrom(possibleMerges, entry),
         onEdit: (edit) => {
           setRecordEdit(RecordKeyed.keyOf(entry), Option.some(edit))
@@ -116,6 +125,7 @@ const useRecordSheetModel = (
     })
     titleRef.current?.focus()
   }
+  const { terminalEntryIfMerged, otherConstituents } = recordReviewOf(review, resolved)
   return {
     referrers,
     titleRef,
@@ -130,6 +140,8 @@ const useRecordSheetModel = (
     },
     resourceEditor,
     handleSwitchActiveRecord,
+    keptEntryIfMerged: terminalEntryIfMerged,
+    otherConstituents,
   }
 }
 

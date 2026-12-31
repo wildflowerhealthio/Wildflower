@@ -65,6 +65,10 @@ interface ImportActionsProviderProps {
  * and the caller can move focus once the action resolves `Changed`.
  * Cancel changes nothing, and the action resolves `Cancelled`.
  *
+ * `mergeIncomingRecords` does not ask: the merge dialog
+ * (`MergeRecordsDialog`) says which edits the merge removes before it is
+ * confirmed, so its event is delivered at once.
+ *
  * A change that is slow to apply is delivered behind its status
  * (`useApplyingChoiceStatus`, `ApplyingChoiceStatusOverlay`), once the reviewer
  * has said yes, if asked. Every other change is delivered without a status.
@@ -116,7 +120,13 @@ const ImportActionsProvider = ({
         )
       })
     }
-    return { ...actions, ...choiceActionsOf(changeChoices), changeChoices }
+    return {
+      ...actions,
+      ...choiceActionsOf(changeChoices),
+      changeChoices,
+      mergeIncomingRecords: (merge) =>
+        deliverBehindStatusIfSlow(ReviewMachine.Event.IncomingRecordsMerged(merge)),
+    }
   }, [actions, latestReviewMachineState, deliverBehindStatusIfSlow])
   return (
     <ImportActionsContext value={askingActions}>

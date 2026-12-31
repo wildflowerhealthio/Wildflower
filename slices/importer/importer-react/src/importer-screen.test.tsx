@@ -49,6 +49,11 @@ import {
   identityMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_LABEL,
+  MERGE_RECORDS_LABEL,
+  MERGE_RECORDS_TITLE,
+  mergeRecordsLabel,
+  CHECK_MERGED_RECORD_LABEL,
+  MERGED_RECORD_JSON_LABEL,
   IMPORT_THESE_RECORDS_HEADING,
   IMPORTING_LABEL,
   IMPORTING_PLAN_KICKER,
@@ -2509,6 +2514,103 @@ describe('ImporterScreen', () => {
         DONT_ADD_LABEL,
       ])
       expect(pickerLink(tyra, USE_EXISTING_LINK_LABEL)).toBeDefined()
+    })
+  })
+
+  describe('merging imported records', () => {
+    stubNativeDialogPerTest()
+
+    /** Tyra captured off three servers: each capture states a field the others lack, and two disagree on her gender. */
+    const threeCaptures = (): readonly File[] => [
+      harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'a.har'),
+      harOf(
+        tyraBanksHar(SERVER_B, {
+          gender: 'other',
+          telecom: [{ system: 'phone', value: '555-0100' }],
+        }),
+        'b.har'
+      ),
+      harOf(
+        tyraBanksHar(
+          { baseUrl: 'https://c.example.org/fhir', patientId: 'c-1' },
+          { maritalStatus: { text: 'Married' } }
+        ),
+        'c.har'
+      ),
+    ]
+
+    it('merges three imported Patients of one person into one, written with all three identifiers and the union of their fields, and writes nothing when the files are imported again', async () => {
+      // Arrange — nothing stored
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await readFiles(threeCaptures())
+
+      // Act — tick all three, check the merged record, merge
+      await userEvent.click(
+        await screen.findByRole('button', { name: mergeRecordsLabel('Patient') })
+      )
+      const dialog = screen.getByRole('dialog', { name: MERGE_RECORDS_TITLE })
+      for (const checkbox of within(dialog).getAllByRole('checkbox')) {
+        // oxlint-disable-next-line no-await-in-loop -- one click after another, as a reviewer ticks
+        await userEvent.click(checkbox)
+      }
+      await userEvent.click(within(dialog).getByRole('button', { name: CHECK_MERGED_RECORD_LABEL }))
+      const seeded: unknown = JSON.parse(
+        within(dialog).getByLabelText<HTMLTextAreaElement>(MERGED_RECORD_JSON_LABEL).value
+      )
+      await userEvent.click(within(dialog).getByRole('button', { name: MERGE_RECORDS_LABEL }))
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull()
+      })
+      const toWrite = statusLine()
+      await userEvent.click(writeButton())
+      await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+
+      // Assert — one Patient: the first capture's, with what the others add, the earlier gender standing
+      const patients = writes()
+        .filter(isResourceWrite)
+        .filter((write) => write.url.includes('/Patient/'))
+        .map((write) =>
+          Schema.decodeUnknownSync(
+            Schema.Struct({
+              identifier: Schema.Array(Schema.Struct({ value: Schema.String })),
+              gender: Schema.String,
+              telecom: Schema.Array(Schema.Struct({ value: Schema.String })),
+              maritalStatus: Schema.Struct({ text: Schema.String }),
+            })
+          )(JSON.parse(write.body))
+        )
+      expect(seeded).toMatchObject({
+        gender: 'female',
+        telecom: [{ system: 'phone', value: '555-0100' }],
+        maritalStatus: { text: 'Married' },
+      })
+      expect({ toWrite, patients }).toEqual({
+        toWrite: '12 records 10 new · 2 merged',
+        patients: [
+          {
+            identifier: [
+              { value: SERVER_A.patientId },
+              { value: SERVER_B.patientId },
+              { value: 'c-1' },
+            ],
+            gender: 'female',
+            telecom: [{ value: '555-0100' }],
+            maritalStatus: { text: 'Married' },
+          },
+        ],
+      })
+
+      // Act — the same three files again
+      const firstImport = writes().length
+      await readFiles(threeCaptures())
+      await screen.findByRole('region', { name: IMPORT_PLAN_LABEL })
+
+      // Assert — each Patient matches the one written by its own identifier, and nothing is to write
+      expect({ toWrite: statusLine(), written: writes().length - firstImport }).toEqual({
+        toWrite: ALL_SAME_AS_EXISTING_SENTENCE,
+        written: 0,
+      })
     })
   })
 

@@ -8,8 +8,14 @@
  *
  * @packageDocumentation
  */
-import { OnePerRecord, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import {
+  ImportPlan,
+  OnePerRecord,
+  type PlanEntry,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
+import {
+  IncomingMerges,
   type PlanResolution,
   type PossibleMerge,
   possibleMergesOfRecord,
@@ -36,15 +42,20 @@ import {
  * - Then each of its possible merges, in order.
  * - Then what the row shows of each record its references name, in the
  *   order of the references.
+ * - Then the entry of the kept record it is merged into, whose title, file
+ *   and choice its reason line says, or the entries of the records merged
+ *   into it, which its reason line counts. A record has one or the other,
+ *   or neither.
  *
  * @remarks
- * The two lists are not marked apart, and need not be: a possible merge is
- * never a reference display, and the resolved record says how many
- * references there are.
+ * The lists are not marked apart, and need not be: a possible merge is
+ * never a reference display nor an entry, the resolved record says how
+ * many references there are, and its choice says whether an entry is the
+ * kept record's or a merged record's.
  */
 type RowDependenciesKey = readonly [
   AutomaticChoiceRecordRows.DecidedRecord,
-  ...(PossibleMerge | ReferenceDisplay)[],
+  ...(PossibleMerge | ReferenceDisplay | PlanEntry.Type)[],
 ]
 
 /**
@@ -56,12 +67,20 @@ type RowDependenciesKey = readonly [
  * @param canonicalReferenceDisplays - What the row shows of each record its
  *   references name, each the memo's canonical one
  *   ({@link canonicalReferenceDisplayOf})
+ * @param entriesOfMergedOrKeptRecords - The entry of the kept record it is
+ *   merged into, or the entries of the records merged into it
  */
 const makeRowDependenciesKey = (
   decided: AutomaticChoiceRecordRows.DecidedRecord,
   canonicalPossibleMerges: readonly PossibleMerge[],
-  canonicalReferenceDisplays: readonly ReferenceDisplay[]
-): RowDependenciesKey => [decided, ...canonicalPossibleMerges, ...canonicalReferenceDisplays]
+  canonicalReferenceDisplays: readonly ReferenceDisplay[],
+  entriesOfMergedOrKeptRecords: readonly PlanEntry.Type[]
+): RowDependenciesKey => [
+  decided,
+  ...canonicalPossibleMerges,
+  ...canonicalReferenceDisplays,
+  ...entriesOfMergedOrKeptRecords,
+]
 
 /**
  * What a canonical possible merge is looked up by: a possible merge's own
@@ -232,9 +251,20 @@ const rowOf = (
       )
     )
   )
+  const keptEntryIfMerged = Option.filter(
+    ImportPlan.terminalEntryOf(review.plan, decided.entry),
+    (terminal) => terminal !== decided.entry
+  )
+  const otherConstituents = IncomingMerges.otherConstituentsOf(
+    review.incomingMerges,
+    RecordKeyed.keyOf(decided)
+  )
   return WeakTupleMap.getOrInsertComputed(
     memo.rowsFound,
-    makeRowDependenciesKey(decided, canonicalPossibleMerges, canonicalReferenceDisplays),
+    makeRowDependenciesKey(decided, canonicalPossibleMerges, canonicalReferenceDisplays, [
+      ...Option.toArray(keptEntryIfMerged),
+      ...otherConstituents,
+    ]),
     () => AutomaticChoiceRecordRows.rowFromResolved(review, referencedRecords, decided)
   )
 }

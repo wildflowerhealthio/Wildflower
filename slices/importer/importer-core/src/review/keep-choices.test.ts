@@ -31,6 +31,13 @@ import {
   tyraWire,
   storedTyraUnder,
 } from '../testing/import-plan.test-helpers.ts'
+import {
+  entryIn,
+  fromLab,
+  fromPharmacy,
+  storedTyra as storedLabTyra,
+  withMerge,
+} from '../testing/incoming-merges.test-helpers.ts'
 import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
 import { keepChoices } from './keep-choices.ts'
 import { possibleMergeIntoPicked } from './possible-merges.ts'
@@ -756,6 +763,97 @@ describe('keepChoices, the plan read again', () => {
       keysOfChoicesNotKept: [givenTyraKey],
       keysOfEditsNotKept: [givenTyraKey, recodedKey],
     })
+  })
+})
+
+describe('keepChoices, a merge into an incoming record', () => {
+  it.each([
+    { read: 'as it was', onto: () => planOf([fromLab, fromPharmacy]), isKept: true },
+    {
+      read: 'with the other record now on the server',
+      onto: () =>
+        planOf(
+          [fromLab, fromPharmacy],
+          serverHolding([[RecordKeyed.keyOf(fromLab), exactMatches(storedLabTyra)]])
+        ),
+      isKept: true,
+    },
+    {
+      read: 'with its own record now on the server, where it goes',
+      onto: () =>
+        planOf(
+          [fromLab, fromPharmacy],
+          serverHolding([[RecordKeyed.keyOf(fromPharmacy), exactMatches(storedLabTyra)]])
+        ),
+      isKept: false,
+    },
+    {
+      read: 'with a match by name it was never offered',
+      onto: () =>
+        planOf(
+          [fromLab, fromPharmacy],
+          serverHolding([
+            [RecordKeyed.keyOf(fromPharmacy), fuzzyMatches([storedLabTyra, 'probable'])],
+          ])
+        ),
+      isKept: false,
+    },
+    { read: 'without the other record', onto: () => planOf([fromPharmacy]), isKept: false },
+  ])('should keep it, or name it not kept, for a batch read again $read', ({ onto, isKept }) => {
+    // Arrange — the pharmacy's Tyra merged into the lab's
+    const from = withMerge(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
+
+    // Act
+    const { plan, keysOfChoicesNotKept } = keepChoices({ from, onto: onto() })
+
+    // Assert
+    expect({
+      chosen: entryIn(plan, fromPharmacy).chosen,
+      keysOfChoicesNotKept,
+    }).toEqual({
+      chosen: isKept ? entryIn(from, fromPharmacy).chosen : Option.none(),
+      keysOfChoicesNotKept: isKept ? [] : [RecordKeyed.keyOf(fromPharmacy)],
+    })
+  })
+
+  it('should not keep it for a record whose identity match on the server, once evidently a stranger, may now be its own', () => {
+    // Arrange — the server held the pharmacy's number for a Patient born another day, and now holds it for one born on Tyra's
+    const strangerUnder = (birthDate: string): ReturnType<typeof stored> =>
+      stored({ ...tyraWire('rx-tyra', { birthDate }, OTHER_SOURCE), id: 'stranger' })
+    const holding = (birthDate: string): ImportPlan.Type =>
+      planOf(
+        [fromLab, fromPharmacy],
+        serverHolding([[RecordKeyed.keyOf(fromPharmacy), exactMatches(strangerUnder(birthDate))]])
+      )
+    const from = withMerge(holding('1950-01-01'), fromPharmacy, fromLab)
+
+    // Act
+    const { plan, keysOfChoicesNotKept } = keepChoices({ from, onto: holding('1990-01-02') })
+
+    // Assert
+    expect({ chosen: entryIn(plan, fromPharmacy).chosen, keysOfChoicesNotKept }).toEqual({
+      chosen: Option.none(),
+      keysOfChoicesNotKept: [RecordKeyed.keyOf(fromPharmacy)],
+    })
+  })
+
+  it('should send the record kept merged wherever the other record goes as read again', () => {
+    // Arrange — the pharmacy's Tyra merged into the lab's, and the server now holding the lab's
+    const from = withMerge(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
+    const onto = planOf(
+      [fromLab, fromPharmacy],
+      serverHolding([[RecordKeyed.keyOf(fromLab), exactMatches(storedLabTyra)]])
+    )
+
+    // Act
+    const { plan } = keepChoices({ from, onto })
+
+    // Assert
+    expect(
+      [fromLab, fromPharmacy].map((fileSetRecord) =>
+        PlanResolution.labelOf(resolvedOf(resolutionOf(plan), fileSetRecord))
+      )
+    ).toEqual(['Update', 'Update'])
   })
 })
 

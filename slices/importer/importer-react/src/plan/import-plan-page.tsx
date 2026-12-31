@@ -1,5 +1,5 @@
 // oxlint-disable import/max-dependencies -- the page lays out its parts, each a file of its own, over the records titled once for them
-import type { RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
+import { ImportPlan, type RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import type { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
@@ -67,7 +67,11 @@ const ImportPlanPage = ({
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   return (
     <section aria-label={IMPORT_PLAN_LABEL} className={styles['import-plan-page']}>
-      <SummaryCard totals={review.totals} batch={review} />
+      <SummaryCard
+        totals={review.totals}
+        batch={review}
+        recordsToDecide={ImportPlan.keysToDecide(review.plan).length}
+      />
       <RecordSheetHost
         review={review}
         referencedRecords={referencedRecords}

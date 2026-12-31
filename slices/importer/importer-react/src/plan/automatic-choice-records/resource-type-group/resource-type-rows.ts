@@ -12,7 +12,7 @@ import {
   RecordKeyed,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Order } from 'effect'
 
 import * as ReasonTag from '../../wording/reason-tag.ts'
@@ -61,13 +61,19 @@ const isChangedOrEdited = (row: Row): boolean =>
 const isFolded = (row: Row): boolean =>
   ReasonTag.isSameAsExisting(AutomaticChoiceRecordRows.reasonOf(row)) && !isChangedOrEdited(row)
 
-/** Where a label sorts among the listed rows: Update, Create, then not added or needed, then linked. */
-const LABEL_RANK: { readonly [Label in AutomaticChoiceRecordRows.RowLabel]: number } = {
+/**
+ * Where a label sorts among the listed rows: Update, Create, then not added
+ * or needed, then linked, merged or open. Merged and open rank alike, so a
+ * merged record keeps its place whatever is decided for its kept record.
+ */
+const LABEL_RANK: { readonly [Label in PlanResolution.Label]: number } = {
   Update: 1,
   Create: 2,
   DontAdd: 3,
   Unneeded: 3,
   LinkToExisting: 4,
+  MergedIntoNewRecord: 4,
+  Open: 4,
 }
 
 /**

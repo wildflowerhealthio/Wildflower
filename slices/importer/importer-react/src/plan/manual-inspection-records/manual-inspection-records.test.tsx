@@ -1,15 +1,20 @@
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import { RecordChoice, type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import { Option } from 'effect'
 import type { JSX } from 'react'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import type { ImportActions } from '../../use-import-machine.ts'
 import { manualInspectionRecordCardDomId } from '../manual-inspection-record-card-ids.ts'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   incomingRecordOf,
+  KEPT_CHOICES,
+  mergedPairOf,
   needingDecision,
+  STORED_TYRA,
   newObservationOf,
   planOfEntries,
   probableMatch,
@@ -105,6 +110,128 @@ describe('ManualInspectionRecords', () => {
     expect({ openedWhileWriting, opened: openRecord.mock.calls }).toEqual({
       openedWhileWriting: 0,
       opened: [[RecordKeyed.keyOf(tyra)]],
+    })
+  })
+
+  describe('with one record that needs a decision merged into another', () => {
+    /** The card of the Tyra that the file `fileName` brings. */
+    const cardOf = (fileName: string): HTMLElement =>
+      screen.getByRole('region', {
+        name: `Select a Patient record for Tyra Banks from ${fileName}`,
+      })
+
+    /** The labels of the options a card has selected, and whether it says nothing is selected. */
+    const selectionOf = (card: HTMLElement): object => ({
+      selected: within(card)
+        .getAllByRole<HTMLInputElement>('radio')
+        .filter((radio) => radio.checked)
+        .map((radio) => radio.closest('label')?.textContent),
+      saysNotSelected: card.textContent.includes('Not selected'),
+    })
+
+    it('says on the merged record’s card where it goes, for each choice its kept record can have, and asks only at the kept record', () => {
+      const cards = KEPT_CHOICES.map(([, keptChoice]) => {
+        const { plan } = mergedPairOf(keptChoice, { mergedNeedsDecision: true })
+        renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(plan)} />)
+        const merged = cardOf('b.har')
+        const read = {
+          whereItGoes: within(merged).getByText(/^Merged into/u).firstChild?.textContent,
+          merged: selectionOf(merged),
+          keptSaysNotSelected: cardOf('a.har').textContent.includes('Not selected'),
+        }
+        cleanup()
+        return read
+      })
+
+      const mergedIntoKept = {
+        selected: ['Merge into this imported record'],
+        saysNotSelected: false,
+      }
+      expect(cards).toEqual([
+        {
+          whereItGoes:
+            'Merged into Tyra Banks from a.har, which is saved as new. Choose another option to take this record out of the merge.',
+          merged: mergedIntoKept,
+          keptSaysNotSelected: false,
+        },
+        {
+          whereItGoes:
+            'Merged into Tyra Banks from a.har, which goes into the existing record Tyra Banks. Choose another option to take this record out of the merge.',
+          merged: mergedIntoKept,
+          keptSaysNotSelected: false,
+        },
+        {
+          whereItGoes:
+            'Merged into Tyra Banks from a.har, which is not added. Choose another option to take this record out of the merge.',
+          merged: mergedIntoKept,
+          keptSaysNotSelected: false,
+        },
+        {
+          whereItGoes:
+            'Merged into Tyra Banks from a.har, which needs a decision. Choose another option to take this record out of the merge.',
+          merged: mergedIntoKept,
+          keptSaysNotSelected: true,
+        },
+      ])
+    })
+
+    it('offers no link to change the merge on either card, the kept record’s listing the record merged into it, and offers to merge Patient records over the cards', () => {
+      const { plan } = mergedPairOf(Option.none(), { mergedNeedsDecision: true })
+      const twoApart = planOfEntries(
+        ['a.har', 'b.har'].map((fileName) =>
+          needingDecision(incomingRecordOf(tyraWire(), 'Tyra Banks', fileName), [
+            probableMatch(STORED_TYRA),
+          ])
+        )
+      )
+      /** The links of a card, in the order it shows them: every button but its title's. */
+      const linksOf = (card: HTMLElement): readonly (string | null)[] =>
+        within(card)
+          .getAllByRole('button')
+          .slice(1)
+          .map((link) => link.textContent)
+
+      renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(plan)} />)
+      const merged = {
+        mergedCardLinks: linksOf(cardOf('b.har')),
+        keptCardLinks: linksOf(cardOf('a.har')),
+        mergedIntoKept: within(cardOf('a.har')).getByText('Merged into this record')
+          .nextElementSibling?.textContent,
+        // One record of the two can still be merged, so there is nothing to merge it with.
+        offersToMerge: screen.queryByRole('button', { name: 'Merge Patient records…' }) !== null,
+      }
+      cleanup()
+      renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(twoApart)} />)
+
+      expect({
+        merged,
+        offersToMergeTwoApart:
+          screen.queryByRole('button', { name: 'Merge Patient records…' }) !== null,
+      }).toEqual({
+        merged: {
+          mergedCardLinks: ['Choose another existing record…'],
+          keptCardLinks: ['Choose another existing record…'],
+          mergedIntoKept: 'Tyra Banks from b.har',
+          offersToMerge: false,
+        },
+        offersToMergeTwoApart: true,
+      })
+    })
+
+    it('undoes the merge by any other option of the merged record’s card', async () => {
+      const { merged, plan } = mergedPairOf(Option.none(), { mergedNeedsDecision: true })
+      const makeChoice = vi.fn<ImportActions['makeChoice']>(() => Promise.resolve('Changed'))
+      renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(plan)} />, {
+        actions: { makeChoice },
+      })
+
+      await userEvent.click(
+        within(cardOf('b.har')).getByRole('radio', { name: /Save as a new record/u })
+      )
+
+      expect(makeChoice.mock.calls).toEqual([
+        [[RecordKeyed.keyOf(merged)], RecordChoice.SaveAsNewRecord()],
+      ])
     })
   })
 })

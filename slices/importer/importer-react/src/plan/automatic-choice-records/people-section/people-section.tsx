@@ -1,7 +1,8 @@
 import type { BatchAsRead, ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import type { DateTime } from 'effect'
-import { type JSX, useId } from 'react'
+import { type JSX, useId, useRef } from 'react'
 
+import { MergeRecordsButton } from '../../merge-records-dialog/merge-records-button.tsx'
 import { PEOPLE_HEADING, PEOPLE_LINE } from '../../wording/plan-text.ts'
 import { ResourceTypeGroup } from '../resource-type-group/resource-type-group.tsx'
 import type * as ResourceTypeRows from '../resource-type-group/resource-type-rows.ts'
@@ -22,7 +23,9 @@ interface PeopleSectionProps {
 /**
  * The Patients and Practitioners decided automatically, whichever file
  * brought them: the heading, the line saying other records reference them,
- * and one group per type. Nothing when there are none.
+ * and one group per type, each with the link that merges imported records
+ * of its type when two or more can be merged (`MergeRecordsButton`).
+ * Nothing when there are none.
  */
 const PeopleSection = ({
   rowsByResourceType,
@@ -31,11 +34,17 @@ const PeopleSection = ({
   plan,
 }: PeopleSectionProps): JSX.Element | null => {
   const headingDomId = useId()
+  const headingRef = useRef<HTMLHeadingElement>(null)
   if (rowsByResourceType.length === 0) return null
   return (
     <section aria-labelledby={headingDomId} className={styles['people-section']}>
       <div className={styles['people-section__heading']}>
-        <h3 id={headingDomId} className={styles['people-section__title']}>
+        <h3
+          ref={headingRef}
+          id={headingDomId}
+          tabIndex={-1}
+          className={styles['people-section__title']}
+        >
           {PEOPLE_HEADING}
         </h3>
         <p className={styles['people-section__line']}>{PEOPLE_LINE}</p>
@@ -47,6 +56,13 @@ const PeopleSection = ({
           now={now}
           batch={batch}
           plan={plan}
+          menu={
+            <MergeRecordsButton
+              review={{ readAt: now, fileSets: batch.fileSets, plan }}
+              resourceType={rows.resourceType}
+              fallbackFocus={headingRef}
+            />
+          }
         />
       ))}
     </section>

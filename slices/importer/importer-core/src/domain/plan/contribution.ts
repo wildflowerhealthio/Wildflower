@@ -74,14 +74,14 @@ const fromMerge = (
  * What `entry`'s record contributes, bringing `incomingResource`
  * ({@link fromMerge}). It contributes only when the entry's effective
  * choice merges it into an existing record
- * (`RecordReviewed.effectiveChoiceIfMerge`). `None` when the choice is not a
+ * (`RecordReviewed.effectiveChoiceIfMergeIntoExisting`). `None` when the choice is not a
  * merge, or there is no choice.
  */
 const fromEntryIfMerge = (
   entry: RecordReviewed.Type,
   incomingResource: FhirResource
 ): Option.Option<Type> =>
-  Option.map(RecordReviewed.effectiveChoiceIfMerge(entry), (merge) =>
+  Option.map(RecordReviewed.effectiveChoiceIfMergeIntoExisting(entry), (merge) =>
     fromMerge(entry, merge, incomingResource)
   )
 

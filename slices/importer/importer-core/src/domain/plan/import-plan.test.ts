@@ -2,35 +2,49 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, FastCheck as fc, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { PlanResolution } from '../../review/index.ts'
+import { ImportWrite, PlanResolution } from '../../review/index.ts'
 import {
   afterSteps,
   drBrown,
   earlierIntoSharedTyra,
   fileSetRecordOf,
+  fuzzyMatches,
   keyByBatchScopedKey,
   laterIntoSharedTyra,
   prescription,
   reviewerStepArbitrary,
   samplePlan,
   sharedTyra,
+  serverHolding,
   sharedTyraServer,
   stored,
   tyraA,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
+import {
+  entryIn,
+  fromClinic,
+  fromLab,
+  fromPharmacy,
+  labResult,
+  pharmacyIntoLab,
+  storedTyra as storedLabTyra,
+  withMerge,
+} from '../../testing/incoming-merges.test-helpers.ts'
 import { planOf, resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
+import type * as FileSetRecord from '../records/file-set-record.ts'
 import * as OnePerRecord from '../records/one-per-record.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as ImportPlan from './import-plan.ts'
-import type * as PlanEntry from './plan-entry.ts'
+import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 
 /**
  * Covers the plan's own transitions: reading a record by its key, the
- * reviewer's choice, a reset back to the suggestion, and an edit.
+ * reviewer's choice, a reset back to the suggestion, and an edit; and the
+ * id a record is added under.
  */
 
 const prescriptionKey = RecordKeyed.keyOf(prescription)
@@ -72,6 +86,206 @@ describe('ImportPlan.has', () => {
 
     // Assert
     expect({ held, notHeld }).toEqual({ held: true, notHeld: false })
+  })
+})
+
+describe('ImportPlan.idIfAdded', () => {
+  it('should give the existing record’s id for a merge, the id if saved as new for a record saved as new, and none for one not added', () => {
+    // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges, and Tyra again, not added
+    const plan = samplePlan()
+    const { entries } = plan
+    const [tyra, prescriptionEntry] = entries
+    if (tyra === undefined || prescriptionEntry === undefined)
+      throw new Error('The sample plan has three records')
+    const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
+
+    // Act
+    const ids = [...entries, notAdded].map((entry) => ImportPlan.idIfAdded(plan, entry))
+
+    // Assert
+    expect(ids).toEqual([
+      Option.some('p-1'),
+      Option.some(PlanEntry.idIfSavedAsNew(prescriptionEntry)),
+      Option.some('pr-1'),
+      Option.none(),
+    ])
+  })
+})
+
+describe('ImportPlan.terminalEntryOf, terminalChoiceOf, isUndecided and idIfAdded', () => {
+  it('should read a record merged into another through the terminal one, and every other record through itself', () => {
+    // Arrange — the pharmacy's Tyra merged into the lab's, the lab's saved as new, then not added
+    const plan = pharmacyIntoLab()
+    const notAdded = ImportPlan.choose(plan, [RecordKeyed.keyOf(fromLab)], RecordChoice.DontAdd())
+
+    // Act
+    const read = [plan, notAdded].map((asChosen) =>
+      [fromLab, fromPharmacy, labResult].map((fileSetRecord) => {
+        const entry = entryIn(asChosen, fileSetRecord)
+        return {
+          terminal: Option.map(ImportPlan.terminalEntryOf(asChosen, entry), RecordKeyed.keyOf),
+          choice: ImportPlan.terminalChoiceOf(asChosen, entry),
+          isUndecided: ImportPlan.isUndecided(asChosen, entry),
+          id: ImportPlan.idIfAdded(asChosen, entry),
+        }
+      })
+    )
+
+    // Assert
+    const labId = PlanEntry.idIfSavedAsNew(entryIn(plan, fromLab))
+    const labResultId = PlanEntry.idIfSavedAsNew(entryIn(plan, labResult))
+    const asRead = (
+      fileSetRecord: FileSetRecord.Type,
+      choice: RecordChoice.Type,
+      id: Option.Option<string>
+    ): unknown => ({
+      terminal: Option.some(RecordKeyed.keyOf(fileSetRecord)),
+      choice: Option.some(choice),
+      isUndecided: false,
+      id,
+    })
+    const savedAsNew = RecordChoice.SaveAsNewRecord()
+    expect(read).toEqual([
+      [
+        asRead(fromLab, savedAsNew, Option.some(labId)),
+        asRead(fromLab, savedAsNew, Option.some(labId)),
+        asRead(labResult, savedAsNew, Option.some(labResultId)),
+      ],
+      [
+        asRead(fromLab, RecordChoice.DontAdd(), Option.none()),
+        asRead(fromLab, RecordChoice.DontAdd(), Option.none()),
+        asRead(labResult, savedAsNew, Option.some(labResultId)),
+      ],
+    ])
+  })
+
+  it.each([
+    {
+      chain: 'comes back on itself',
+      choices: [
+        [fromPharmacy, RecordKeyed.keyOf(fromLab)],
+        [fromLab, RecordKeyed.keyOf(fromPharmacy)],
+      ] as const,
+    },
+    {
+      chain: 'names a record the plan holds no entry for',
+      choices: [[fromPharmacy, keyByBatchScopedKey('nowhere')]] as const,
+    },
+  ])(
+    'should give none when the chain $chain, which leaves the record undecided and blocks the write',
+    ({ choices }) => {
+      // Arrange — merges made by choice alone, which the page never offers
+      const plan = choices.reduce(
+        (chosen, [fileSetRecord, nextConstituent]) =>
+          ImportPlan.choose(
+            chosen,
+            [RecordKeyed.keyOf(fileSetRecord)],
+            RecordChoice.MergeIntoIncomingRecord({ nextConstituent })
+          ),
+        planOf([fromLab, fromPharmacy])
+      )
+      const pharmacy = entryIn(plan, fromPharmacy)
+
+      // Act
+      const terminal = ImportPlan.terminalEntryOf(plan, pharmacy)
+
+      // Assert
+      expect({
+        terminal,
+        choice: ImportPlan.terminalChoiceOf(plan, pharmacy),
+        isUndecided: ImportPlan.isUndecided(plan, pharmacy),
+        id: ImportPlan.idIfAdded(plan, pharmacy),
+        label: labelsOf(plan)[1],
+        isWriteBlocked: ImportWrite.match(ImportWrite.of(resolutionOf(plan)), {
+          Ready: () => false,
+          Blocked: ({ undecided }) => undecided.some((key) => RecordKeyed.sameKey(pharmacy, key)),
+        }),
+      }).toEqual({
+        terminal: Option.none(),
+        choice: Option.none(),
+        isUndecided: true,
+        id: Option.none(),
+        label: 'Open',
+        isWriteBlocked: true,
+      })
+    }
+  )
+})
+
+describe('ImportPlan.keysToDecide', () => {
+  /** The plan of `fileSetRecords`, each of `undecided` asked of the reviewer: the server holds a Patient each may be. */
+  const planAsking = (
+    fileSetRecords: readonly FileSetRecord.Type[],
+    undecided: readonly FileSetRecord.Type[]
+  ): ImportPlan.Type =>
+    planOf(
+      fileSetRecords,
+      serverHolding(
+        undecided.map(
+          (fileSetRecord) =>
+            [RecordKeyed.keyOf(fileSetRecord), fuzzyMatches([storedLabTyra, 'possible'])] as const
+        )
+      )
+    )
+
+  it('should give one key, that of the terminal record, for an undecided record with two merged into it', () => {
+    // Arrange — the pharmacy's and the clinic's Tyra merged into the lab's, which is asked of the reviewer
+    const plan = withMerge(
+      withMerge(planAsking([fromLab, fromPharmacy, fromClinic], [fromLab]), fromPharmacy, fromLab),
+      fromClinic,
+      fromLab
+    )
+
+    // Act
+    const keys = ImportPlan.keysToDecide(plan)
+
+    // Assert
+    expect(keys).toEqual([RecordKeyed.keyOf(fromLab)])
+  })
+
+  it('should give each undecided record once, in plan order, at the place of the first record it leaves undecided', () => {
+    // Arrange — the pharmacy's Tyra, first in the plan, merged into the lab's, last; the lab's and the clinic's asked of the reviewer
+    const plan = withMerge(
+      planAsking([fromPharmacy, fromClinic, fromLab], [fromLab, fromClinic]),
+      fromPharmacy,
+      fromLab
+    )
+
+    // Act
+    const keys = ImportPlan.keysToDecide(plan)
+
+    // Assert
+    expect(keys).toEqual([RecordKeyed.keyOf(fromLab), RecordKeyed.keyOf(fromClinic)])
+  })
+
+  it('should give a record on a chain that comes back on itself its own key', () => {
+    // Arrange — merges made by choice alone, which the page never offers
+    const plan = ImportPlan.choose(
+      ImportPlan.choose(
+        planOf([fromLab, fromPharmacy]),
+        [RecordKeyed.keyOf(fromPharmacy)],
+        RecordChoice.MergeIntoIncomingRecord({ nextConstituent: RecordKeyed.keyOf(fromLab) })
+      ),
+      [RecordKeyed.keyOf(fromLab)],
+      RecordChoice.MergeIntoIncomingRecord({ nextConstituent: RecordKeyed.keyOf(fromPharmacy) })
+    )
+
+    // Act
+    const keys = ImportPlan.keysToDecide(plan)
+
+    // Assert
+    expect(keys).toEqual([RecordKeyed.keyOf(fromLab), RecordKeyed.keyOf(fromPharmacy)])
+  })
+
+  it('should give none when every record is decided, merged ones included', () => {
+    // Arrange
+    const plan = pharmacyIntoLab()
+
+    // Act
+    const keys = ImportPlan.keysToDecide(plan)
+
+    // Assert
+    expect(keys).toEqual([])
   })
 })
 

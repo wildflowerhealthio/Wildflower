@@ -3,9 +3,11 @@ import { userEvent } from '@testing-library/user-event'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   Difference,
+  type ImportPlan,
   PlanEntry,
   RecordChoice,
   type RecordKey,
+  RecordKeyed,
   Suggestion,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -23,7 +25,11 @@ import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import {
   automaticChoiceRowsOf,
   incomingRecordOf,
+  KEPT_CHOICES,
+  mergedPairOf,
   planOfEntries,
+  planWithRecordsMerged,
+  tyraFrom,
   tyraWire,
   reviewedPlanOf,
   storedOf,
@@ -88,6 +94,33 @@ const renderRow = (
     rerender(<AutomaticChoiceRecordRow {...againProps} />)
   }
   return { makeChoice, resetChoices, openRecord, props, renderAgain }
+}
+
+/**
+ * The row of `record`, one of `plan`'s decided automatically, rendered under
+ * the page's contexts, with the `makeChoice` those hold.
+ */
+const renderRowIn = (
+  plan: ImportPlan.Type,
+  record: RecordKeyed.Type
+): {
+  readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
+} => {
+  const row = Option.getOrThrow(
+    Arr.findFirst(automaticChoiceRowsOf(reviewedPlanOf(plan)), (listed) =>
+      RecordKeyed.sameKey(listed, record)
+    )
+  )
+  const makeChoice = vi.fn<ImportActions['makeChoice']>(() => Promise.resolve('Changed'))
+  renderInPlanContexts(
+    <AutomaticChoiceRecordRow
+      row={row}
+      openExistingRecordPicker={vi.fn()}
+      fallbackFocus={createRef()}
+    />,
+    { actions: { makeChoice } }
+  )
+  return { makeChoice }
 }
 
 /** The row's choice. */
@@ -215,5 +248,66 @@ describe('AutomaticChoiceRecordRow', () => {
     expect([afterSameProps - before, rendersOf(AutomaticChoiceRecordRow) - afterSameProps]).toEqual(
       [0, 1]
     )
+  })
+
+  describe('of a record merged into another imported record', () => {
+    it('says where it goes for each choice its kept record can have, shows that it is merged, and never asks to select', () => {
+      const rows = KEPT_CHOICES.map(([, keptChoice]) => {
+        const { merged, plan } = mergedPairOf(keptChoice)
+        renderRowIn(plan, merged)
+        const read = {
+          reason: screen.getByText(/Merged into/u).textContent,
+          selected: selectedLabel(),
+          options: optionLabels(),
+        }
+        cleanup()
+        return read
+      })
+
+      const options = ['Merge into Tyra Banks from a.har', 'Save as a new record', "Don't add"]
+      expect(rows).toEqual(
+        [
+          'is saved as new',
+          'goes into the existing record Tyra Banks',
+          'is not added',
+          'needs a decision',
+        ].map((whereKeptGoes) => ({
+          reason: `b.har · Merged into Tyra Banks from a.har, which ${whereKeptGoes}`,
+          selected: 'Merge into Tyra Banks from a.har',
+          options,
+        }))
+      )
+    })
+
+    it('links to the record picker alone, and undoes the merge by another choice', async () => {
+      const { merged, plan } = mergedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
+      const { makeChoice } = renderRowIn(plan, merged)
+
+      await userEvent.selectOptions(choice(), 'Save as a new record')
+
+      expect({
+        pickAnother:
+          screen.queryByRole('button', { name: 'Choose another existing record…' }) !== null,
+        chosen: makeChoice.mock.calls,
+      }).toEqual({
+        pickAnother: true,
+        chosen: [[[RecordKeyed.keyOf(merged)], RecordChoice.SaveAsNewRecord()]],
+      })
+    })
+
+    it('counts the records merged into a kept record on its row', () => {
+      const fromA = tyraFrom('a.har')
+      const fromB = tyraFrom('b.har')
+      const plan = planWithRecordsMerged(planOfEntries([fromA, fromB]), {
+        merged: fromB,
+        kept: fromA,
+      })
+
+      renderRowIn(plan, fromA)
+
+      expect(screen.getByText(/merged into it/u).textContent).toBe(
+        'a.har · New · no match · 1 record merged into it'
+      )
+    })
   })
 })

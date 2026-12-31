@@ -14,18 +14,20 @@
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, HashSet, Option, pipe } from 'effect'
+import { Array as Arr, Data, Either, HashSet, Option, pipe } from 'effect'
 
 import {
   ImportPlan,
   type PlannedBatch,
-  type RecordChoice,
+  RecordChoice,
   RecordKeyed,
   type RecordKey,
   RecordReferences,
+  RecordReviewed,
 } from '../domain/index.ts'
 import { chooseExisting } from './choose-existing.ts'
 import { keepChoices } from './keep-choices.ts'
+import { mergeIncomingRecords } from './merge-incoming-records.ts'
 import * as ReferenceTarget from './resolve/reference-target.ts'
 import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.ts'
 
@@ -36,6 +38,10 @@ import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf }
  * - `ChoicesReset`: the records under `keys` back to their suggestions.
  * - `ExistingRecordPicked`: `existing`, a server record, picked for the
  *   record under `key` to merge into.
+ * - `IncomingRecordsMerged`: several incoming records said to be one. The
+ *   records under `otherConstituents` go into the one under `terminal`, and
+ *   `editOfTerminal` is that one's edit from then on, made in the same
+ *   step: `None` is no edit, and clears one it had.
  * - `RecordEditSet`: the record under `key` edited to `edit`, which
  *   replaces its resource as decoded, or its edit removed by `None`.
  * - `WriteAsked`: Write asked.
@@ -44,6 +50,11 @@ type Event = Data.TaggedEnum<{
   ChoiceMade: { readonly keys: readonly RecordKey.Type[]; readonly choice: RecordChoice.Type }
   ChoicesReset: { readonly keys: readonly RecordKey.Type[] }
   ExistingRecordPicked: { readonly key: RecordKey.Type; readonly existing: FhirResourceWithId }
+  IncomingRecordsMerged: {
+    readonly terminal: RecordKey.Type
+    readonly otherConstituents: readonly RecordKey.Type[]
+    readonly editOfTerminal: Option.Option<FhirResource>
+  }
   RecordEditSet: { readonly key: RecordKey.Type; readonly edit: Option.Option<FhirResource> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   WriteAsked: Record<never, never>
@@ -169,12 +180,18 @@ const applyPlanChanged = ({
  * - `ChoicesReset`: the plan with the reset (`ImportPlan.reset`).
  * - `ExistingRecordPicked`: the plan with the record merged into the
  *   existing record picked (`chooseExisting`).
+ * - `IncomingRecordsMerged`: the plan with the other constituents merged
+ *   into the terminal one, and that one's edit set or cleared
+ *   (`mergeIncomingRecords`).
  * - `RecordEditSet`: the plan with the record edited, or its edit removed
  *   (`ImportPlan.setEdit`).
  *
  * @returns `None` when `event` changes no plan: Write asked, an existing
- *   record picked or an edit for a record the plan holds no entry for, and
- *   a pick `chooseExisting` refuses.
+ *   record picked or an edit for a record the plan holds no entry for, a
+ *   pick `chooseExisting` refuses, and a merge `mergeIncomingRecords`
+ *   refuses. So does a choice that merges a record into an incoming record,
+ *   which only `IncomingRecordsMerged` makes, and an edit of a record merged
+ *   into one, which writes nothing of its own.
  */
 const planChangedBy = ({
   state: {
@@ -186,11 +203,20 @@ const planChangedBy = ({
   readonly event: Event
 }): Option.Option<ImportPlan.Type> =>
   Event.$match(event, {
-    ChoiceMade: ({ keys, choice }) => Option.some(ImportPlan.choose(plan, keys, choice)),
+    ChoiceMade: ({ keys, choice }) =>
+      RecordChoice.is('MergeIntoIncomingRecord')(choice)
+        ? Option.none()
+        : Option.some(ImportPlan.choose(plan, keys, choice)),
     ChoicesReset: ({ keys }) => Option.some(ImportPlan.reset(plan, keys)),
     ExistingRecordPicked: ({ key, existing }) => chooseExisting(plan, key, existing),
+    IncomingRecordsMerged: (merge) => Either.getRight(mergeIncomingRecords(plan, merge)),
     RecordEditSet: ({ key, edit }) =>
-      ImportPlan.has(plan, key) ? Option.some(ImportPlan.setEdit(plan, key, edit)) : Option.none(),
+      Option.exists(
+        ImportPlan.get(plan, key),
+        (entry) => !RecordReviewed.isMergedIntoIncoming(entry)
+      )
+        ? Option.some(ImportPlan.setEdit(plan, key, edit))
+        : Option.none(),
     WriteAsked: () => Option.none(),
   })
 
@@ -286,7 +312,11 @@ const referrersRetargetedBy = ({
         pipe(
           Arr.zip(before.entries, after.entries),
           Arr.filter(([entryBefore, entryAfter]) =>
-            ReferenceTarget.landsElsewhere({ now: readAt, before: entryBefore, after: entryAfter })
+            ReferenceTarget.landsElsewhere({
+              now: readAt,
+              before: { plan: before, entry: entryBefore },
+              after: { plan: after, entry: entryAfter },
+            })
           ),
           Arr.flatMap(([entryBefore]) =>
             RecordReferences.referrersOf(before.recordReferences, RecordKeyed.keyOf(entryBefore))

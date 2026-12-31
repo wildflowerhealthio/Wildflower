@@ -47,21 +47,45 @@ describe('countTotals', () => {
       fileSets: totals.fileSets.map(({ fileSetId, counts }) => [fileSetId, counts]),
     }).toEqual({
       overall: {
-        byLabel: { Create: 1, Update: 2, LinkToExisting: 0, DontAdd: 0, Open: 0, Unneeded: 0 },
+        byLabel: {
+          Create: 1,
+          Update: 2,
+          MergedIntoNewRecord: 0,
+          LinkToExisting: 0,
+          DontAdd: 0,
+          Open: 0,
+          Unneeded: 0,
+        },
         needsDecision: 1,
       },
       fileSets: [
         [
           fileSetIdOf('a.har'),
           {
-            byLabel: { Create: 1, Update: 2, LinkToExisting: 0, DontAdd: 0, Open: 0, Unneeded: 0 },
+            byLabel: {
+              Create: 1,
+              Update: 2,
+              MergedIntoNewRecord: 0,
+              LinkToExisting: 0,
+              DontAdd: 0,
+              Open: 0,
+              Unneeded: 0,
+            },
             needsDecision: 1,
           },
         ],
         [
           fileSetIdOf('b.pdf'),
           {
-            byLabel: { Create: 0, Update: 1, LinkToExisting: 0, DontAdd: 0, Open: 0, Unneeded: 0 },
+            byLabel: {
+              Create: 0,
+              Update: 1,
+              MergedIntoNewRecord: 0,
+              LinkToExisting: 0,
+              DontAdd: 0,
+              Open: 0,
+              Unneeded: 0,
+            },
             needsDecision: 0,
           },
         ],
@@ -114,6 +138,7 @@ describe('countTotals', () => {
     expect(overall.byLabel).toEqual({
       Create: 0,
       Update: 1,
+      MergedIntoNewRecord: 0,
       LinkToExisting: 0,
       DontAdd: 1,
       Open: 0,

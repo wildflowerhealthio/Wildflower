@@ -35,12 +35,14 @@ import {
   exactMatches,
   fuzzyMatches,
   incomingRecordOf,
+  mergedPairOf,
   planOfEntries,
   probableMatch,
   reviewedPlanOf,
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
+import { EDIT_KEPT_RECORD_LINE } from '../wording/plan-text.ts'
 import { RecordSheet } from './record-sheet.tsx'
 
 /**
@@ -54,7 +56,8 @@ import { RecordSheet } from './record-sheet.tsx'
  * takes, the records that reference a record not added, how many records
  * reference a record by field, and the references a record makes, a
  * reference to a record of the import showing that record; then its JSON
- * editor: an edit kept, changed and removed, and an edit refused.
+ * editor: an edit kept, changed and removed, and an edit refused; then a
+ * record merged into another imported record, and its kept record.
  */
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
@@ -1286,5 +1289,99 @@ describe('RecordSheet edit', () => {
       shownAfter: changedFields() !== null,
       focusOn: document.activeElement?.tagName,
     }).toEqual({ shownWhileEdited: true, shownAfter: false, focusOn: 'H3' })
+  })
+})
+
+describe('RecordSheet of merged records', () => {
+  /** The sheet of the record of `plan` under `key`, which follows a link to another record. */
+  const renderSheetIn = (plan: ImportPlan.Type, key: RecordKey.Type): void => {
+    const review = reviewedPlanOf(plan)
+    const Sheet = (): JSX.Element => {
+      const [activeKey, setActiveKey] = useState(key)
+      const [actions] = useState(() => importActionsOf())
+      const referencedRecords = useMemo(
+        () =>
+          PlanPageMemo.referencedRecordsOf(
+            PlanPageMemo.emptyWithReadAt(review.readAt),
+            review.resolution
+          ),
+        []
+      )
+      return (
+        <PlanContexts actions={actions}>
+          <RecordSheet
+            review={review}
+            referencedRecords={referencedRecords}
+            resolved={Option.getOrThrow(OnePerRecord.get(review.resolution, activeKey))}
+            isReadingAgain={false}
+            switchActiveRecord={setActiveKey}
+            onClosed={vi.fn()}
+          />
+        </PlanContexts>
+      )
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Sheet />
+      </QueryClientProvider>
+    )
+  }
+
+  it('shows a merged record as merged into its kept record, says where it goes, and offers no edit but says where to edit', () => {
+    const { merged, plan } = mergedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
+
+    renderSheetIn(plan, RecordKeyed.keyOf(merged))
+
+    expect({
+      firstOption: optionsShown()[0],
+      otherOptions: optionsShown()
+        .slice(1)
+        .map(({ name, checked }) => [name, checked]),
+      editLinks: within(sheet()).queryAllByRole('button', { name: /Edit JSON|Change edit/u })
+        .length,
+      saysWhereToEdit: sheet().textContent.includes(EDIT_KEPT_RECORD_LINE),
+    }).toEqual({
+      firstOption: {
+        name: 'Merge into this imported record',
+        checked: true,
+        disabled: false,
+        description: [
+          'Merged into Tyra Banks from a.har, which is saved as new. Choose another option to take this record out of the merge.',
+        ],
+      },
+      otherOptions: [
+        ['Use this existing record', false],
+        ['Save as a new record', false],
+        ["Don't add", false],
+      ],
+      editLinks: 0,
+      saysWhereToEdit: true,
+    })
+  })
+
+  it('follows a merged record’s one link, to its kept record, where to edit, and lists there the records merged into it', async () => {
+    const { merged, plan } = mergedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
+    renderSheetIn(plan, RecordKeyed.keyOf(merged))
+    /** The sheet's links that name a record. */
+    const recordLinks = (): readonly (string | null)[] =>
+      within(sheet())
+        .queryAllByRole('button', { name: /Tyra Banks from/u })
+        .map((link) => link.textContent)
+
+    const linksOfMerged = recordLinks()
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Tyra Banks from a.har' }))
+    const mergedRecords = within(screen.getByRole('region', { name: 'Merged into this record' }))
+
+    expect({
+      linksOfMerged,
+      linksOfKept: recordLinks(),
+      mergedRecordsListed: mergedRecords.getAllByRole('listitem').map((item) => item.textContent),
+      keptHasEditLink: within(sheet()).queryAllByRole('button', { name: 'Edit JSON' }).length,
+    }).toEqual({
+      linksOfMerged: ['Tyra Banks from a.har'],
+      linksOfKept: [],
+      mergedRecordsListed: ['Tyra Banks from b.har'],
+      keptHasEditLink: 1,
+    })
   })
 })

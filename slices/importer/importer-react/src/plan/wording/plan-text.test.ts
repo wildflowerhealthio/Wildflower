@@ -110,6 +110,32 @@ import {
   referenceFieldLabel,
   referencingRecordLine,
   takeFieldLabel,
+  WhereKeptRecordGoes,
+  mergedIntoText,
+  MERGE_INTO_IMPORTED_LABEL,
+  mergeIntoImportedOptionLabel,
+  MERGE_RECORDS_TITLE,
+  MERGE_RECORDS_LABEL,
+  mergeRemovesOtherEditsLine,
+  MERGE_EXPLANATION,
+  EDIT_KEPT_RECORD_LINE,
+  editRemovedByLaterChoiceLine,
+  KEPT_RECORD_TAG,
+  notCombinedLine,
+  TAKE_OUT_OF_MERGE_LINE,
+  mergeRecordsLabel,
+  tickRecordsHeading,
+  CANNOT_BE_MERGED_LINE,
+  TICK_TWO_OR_MORE_LABEL,
+  CHECK_MERGED_RECORD_LABEL,
+  MERGED_RECORD_HEADING,
+  madeFromLine,
+  MERGED_RECORD_JSON_LABEL,
+  MADE_FROM_HEADING,
+  mergeReplacesEditsLine,
+  BACK_LABEL,
+  whereRecordGoesNowText,
+  mergedRecordJsonLine,
 } from './plan-text.ts'
 
 /** Counts with `byLabel` as given, every label left out counting zero. */
@@ -125,6 +151,7 @@ const WORDS: readonly (readonly [PlanResolution.Label, string])[] = [
   ['LinkToExisting', 'linked'],
   ['DontAdd', 'not added'],
   ['Unneeded', 'not needed'],
+  ['MergedIntoNewRecord', 'merged'],
   ['Open', 'open'],
 ]
 
@@ -190,9 +217,19 @@ describe('fileSetLine', () => {
   it('says every part that counts a record, in order', () => {
     expect(
       fileSetLine(
-        countsOf({ Create: 12, Update: 2, LinkToExisting: 55, DontAdd: 3, Unneeded: 4, Open: 1 })
+        countsOf({
+          Create: 12,
+          Update: 2,
+          LinkToExisting: 55,
+          DontAdd: 3,
+          Unneeded: 4,
+          MergedIntoNewRecord: 2,
+          Open: 1,
+        })
       )
-    ).toBe('77 records · 12 new · 2 updated · 55 linked · 3 not added · 4 not needed · 1 open')
+    ).toBe(
+      '79 records · 12 new · 2 updated · 55 linked · 3 not added · 4 not needed · 2 merged · 1 open'
+    )
   })
 
   it('leaves out exactly the zero parts, and its parts sum to the records it counts', () => {
@@ -591,8 +628,9 @@ describe('editConsequenceOf', () => {
   it('says what an edit is written over, for each choice and for none', () => {
     expect([
       editConsequenceOf(
-        Option.some(
-          RecordChoice.mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' }))
+        Option.liftPredicate(
+          RecordChoice.mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' })),
+          RecordChoice.isTerminal
         )
       ),
       editConsequenceOf(Option.some(RecordChoice.SaveAsNewRecord())),
@@ -728,23 +766,26 @@ describe('a row’s text', () => {
 
   it('says a record’s tag, a person’s file and referrers, and when either is not needed, a person then counting no referrer', () => {
     expect([
-      recordReasonLine({ tag: 'New · no match', isUnneeded: false }),
-      recordReasonLine({ tag: 'New · no match', isUnneeded: true }),
+      recordReasonLine({ tag: 'New · no match', mergedRecords: 0, isUnneeded: false }),
+      recordReasonLine({ tag: 'New · no match', mergedRecords: 0, isUnneeded: true }),
       personReasonLine({
         fileTitle: 'a.har',
         tag: 'New · no match',
+        mergedRecords: 0,
         referrers: 22,
         isUnneeded: false,
       }),
       personReasonLine({
         fileTitle: 'a.har',
         tag: 'New · no match',
+        mergedRecords: 0,
         referrers: 0,
         isUnneeded: true,
       }),
       personReasonLine({
         fileTitle: 'a.har',
         tag: 'New · no match',
+        mergedRecords: 0,
         referrers: 1,
         isUnneeded: true,
       }),
@@ -1063,8 +1104,159 @@ describe('a record’s sheet on the references it makes', () => {
       LinkToExisting: 'Linked',
       DontAdd: 'Not added',
       Unneeded: 'Not needed',
+      MergedIntoNewRecord: 'Merged',
       Open: 'Select…',
       displayOnly: 'Display only',
     })
+  })
+})
+
+describe('merged records', () => {
+  it('says where a merged record goes by where its kept record goes, in one sentence with four endings', () => {
+    const kept = 'Tyra Banks from a.har'
+    expect(
+      [
+        WhereKeptRecordGoes.SavedAsNew(),
+        WhereKeptRecordGoes.IntoServerRecord({ serverRecordTitle: 'T. Banks' }),
+        WhereKeptRecordGoes.NotAdded(),
+        WhereKeptRecordGoes.NotDecided(),
+      ].map((whereKeptGoes) => mergedIntoText({ kept, whereKeptGoes }))
+    ).toEqual([
+      'Merged into Tyra Banks from a.har, which is saved as new',
+      'Merged into Tyra Banks from a.har, which goes into the existing record T. Banks',
+      'Merged into Tyra Banks from a.har, which is not added',
+      'Merged into Tyra Banks from a.har, which needs a decision',
+    ])
+  })
+
+  it('counts the records merged into a kept record on its row, before its referrers, and says nothing of none', () => {
+    expect([
+      recordReasonLine({ tag: 'New · no match', mergedRecords: 2, isUnneeded: false }),
+      personReasonLine({
+        fileTitle: 'a.har',
+        tag: 'New · no match',
+        mergedRecords: 1,
+        referrers: 22,
+        isUnneeded: false,
+      }),
+    ]).toEqual([
+      'New · no match · 2 records merged into it',
+      'a.har · New · no match · 1 record merged into it · referenced by 22 records',
+    ])
+  })
+
+  it('counts merged records among a line of counts, and not on the summary card or in what a write writes', () => {
+    const counts = countsOf({ Create: 1, MergedIntoNewRecord: 2 })
+    expect({
+      groupLine: recordGroupLine(counts),
+      onSummaryCard: isCountedOnSummaryCard('MergedIntoNewRecord'),
+      written: completeLine(counts),
+    }).toEqual({
+      groupLine: '1 new · 2 merged',
+      onSummaryCard: false,
+      written: '1 new, 0 updated, 0 linked.',
+    })
+  })
+
+  it('names the merge dialog, its two steps and what each says, in words true wherever the merged record goes', () => {
+    expect([
+      MERGE_INTO_IMPORTED_LABEL,
+      mergeIntoImportedOptionLabel('Tyra Banks from a.har'),
+      mergeRecordsLabel('Patient'),
+      MERGE_RECORDS_TITLE,
+      tickRecordsHeading('Patient'),
+      MERGE_EXPLANATION,
+      CANNOT_BE_MERGED_LINE,
+      TICK_TWO_OR_MORE_LABEL,
+      CHECK_MERGED_RECORD_LABEL,
+      MERGED_RECORD_HEADING,
+      madeFromLine({
+        keptRecord: 'Tyra Banks from a.har',
+        whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+      }),
+      MERGED_RECORD_JSON_LABEL,
+      MADE_FROM_HEADING,
+      mergeReplacesEditsLine(2),
+      mergeRemovesOtherEditsLine(1),
+      mergeRemovesOtherEditsLine(2),
+      BACK_LABEL,
+      MERGE_RECORDS_LABEL,
+      EDIT_KEPT_RECORD_LINE,
+      notCombinedLine({
+        keptRecord: 'Tyra Banks from a.har',
+        whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+      }),
+      editRemovedByLaterChoiceLine({
+        keptRecord: 'Tyra Banks from a.har',
+        whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+      }),
+      KEPT_RECORD_TAG,
+      TAKE_OUT_OF_MERGE_LINE,
+    ]).toEqual([
+      'Merge into this imported record',
+      'Merge into Tyra Banks from a.har',
+      'Merge Patient records…',
+      'Merge imported records',
+      'Tick the Patient records that are the same',
+      'The records you tick become one record, which goes where the first ticked record in this list goes now. Next you check its JSON. All their identifiers go with it, and records that reference any of them will reference it instead.',
+      "Can't be merged: an existing record has its identifier and may be the same record. To put another record with it, choose that existing record for both.",
+      'Tick two or more records',
+      'Check the merged record',
+      'Check the merged record',
+      'It starts from Tyra Banks from a.har, the kept record, and adds each field and list item the others have that it lacks. Where two records disagree, the one listed first under Made from stands. Everything else can be changed here.',
+      'Merged record JSON',
+      'Made from',
+      'This JSON replaces your edits to 2 of these records.',
+      'Merging removes your edits to 1 other record that updates the same existing record.',
+      'Merging removes your edits to 2 other records that update the same existing record.',
+      'Back',
+      'Merge records',
+      'This record has nothing of its own to edit while it is merged: only its identifiers go with the record it is merged into, wherever that goes. To change what is written, edit',
+      "What the other records hold could not be added to this JSON automatically, so it is Tyra Banks from a.har's alone. Copy what you need from the records under Made from.",
+      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the merge leaves what it brought in this JSON. Choosing an existing record for Tyra Banks from a.har later removes the edit, and you are asked first.',
+      'Kept',
+      'Choose another option to take this record out of the merge.',
+    ])
+  })
+
+  it('says, of a kept record that goes into an existing record, that the JSON starts from what it writes there, and that any other choice removes it', () => {
+    const merged = {
+      keptRecord: 'Tyra Banks from a.har',
+      whereItGoes: WhereKeptRecordGoes.IntoServerRecord({ serverRecordTitle: 'T. Banks' }),
+    }
+
+    expect([
+      madeFromLine(merged),
+      notCombinedLine(merged),
+      editRemovedByLaterChoiceLine(merged),
+    ]).toEqual([
+      'It starts from what Tyra Banks from a.har, the kept record, writes into the existing record T. Banks, and adds each field and list item the records under Made from have that it lacks. Where they disagree, what it starts from stands, then the record listed first. Everything else can be changed here.',
+      'What the other records hold could not be added to this JSON automatically, so it is what Tyra Banks from a.har writes into the existing record T. Banks, nothing added. Copy what you need from the records under Made from.',
+      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the merge leaves what it brought in this JSON. Any choice for Tyra Banks from a.har other than the existing record T. Banks removes the edit, and you are asked first.',
+    ])
+  })
+
+  it('says where a record goes now on its line of the list, and where the merged record goes over its JSON', () => {
+    const wheres = [
+      WhereKeptRecordGoes.SavedAsNew(),
+      WhereKeptRecordGoes.IntoServerRecord({ serverRecordTitle: 'T. Banks' }),
+      WhereKeptRecordGoes.NotAdded(),
+      WhereKeptRecordGoes.NotDecided(),
+    ]
+    expect([
+      ...wheres.map(whereRecordGoesNowText),
+      ...wheres.map((whereItGoes) =>
+        mergedRecordJsonLine({ keptRecord: 'Tyra Banks from a.har', whereItGoes })
+      ),
+    ]).toEqual([
+      'Saved as new',
+      'Goes into the existing record T. Banks',
+      'Not added',
+      'Needs a decision',
+      "The records are saved as one new record: this JSON, with the identifiers of all of them added. Its resourceType and identifiers can't be changed here.",
+      "The records go into the existing record T. Banks. This JSON is written there, with the identifiers of all of them added. Its resourceType, id and identifiers can't be changed here.",
+      "The records are not added. This JSON is used only if you save Tyra Banks from a.har as a new record. Its resourceType and identifiers can't be changed here.",
+      "Nothing is decided for Tyra Banks from a.har yet, so none of the records is added. This JSON is used only if you save Tyra Banks from a.har as a new record. Its resourceType and identifiers can't be changed here.",
+    ])
   })
 })

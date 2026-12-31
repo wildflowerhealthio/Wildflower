@@ -11,8 +11,19 @@ export * as ImportWrite from './resolve/import-write.ts'
 export * as ReferenceTarget from './resolve/reference-target.ts'
 export { resolvePlan } from './resolve/resolve-plan.ts'
 export { otherRecordCollidingWith } from './choose-existing.ts'
+export * as IncomingMerges from './incoming-merges.ts'
+export {
+  mergeCandidatesOfType,
+  mergeIncomingRecords,
+  MergeRefusal,
+  recordsToMergeOf,
+} from './merge-incoming-records.ts'
+export type { MergeCandidate, RecordsToMerge } from './merge-incoming-records.ts'
+export { synthesizedMergeOf, synthesizedResourceOf } from './synthesize-merged-resource.ts'
+export type { SynthesizedMerge } from './synthesize-merged-resource.ts'
 export {
   possibleMergeIntoPicked,
+  possibleMergesOf,
   possibleMergesOfRecord,
   resourceEditStartsFrom,
 } from './possible-merges.ts'

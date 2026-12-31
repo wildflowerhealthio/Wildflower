@@ -1,0 +1,649 @@
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  ImportPlan,
+  RecordChoice,
+  RecordKeyed,
+  RecordReviewed,
+} from '@wildflowerhealthio/importer-core/domain'
+import type * as Review from '@wildflowerhealthio/importer-core/review'
+import {
+  mergeIncomingRecords as mergeIncomingRecordsInPlan,
+  synthesizedMergeOf,
+} from '@wildflowerhealthio/importer-core/review'
+import { Array as Arr, Either, Option, Schema } from 'effect'
+import { createRef, type JSX, useRef, useState } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+
+import { stubNativeDialogPerTest } from '../../native-dialog.test-helpers.ts'
+import type { ImportActions } from '../../use-import-machine.ts'
+import {
+  importActionsOf,
+  PlanContexts,
+  renderInPlanContexts,
+} from '../plan-contexts.test-helpers.tsx'
+import {
+  entryIn,
+  incomingRecordOf,
+  needingDecision,
+  planOfEntries,
+  planWithRecordsMerged,
+  probableMatch,
+  reviewedPlanOf,
+  STORED_TYRA,
+  storedOf,
+  tyraFrom,
+  tyraMatchedByIdentifier,
+  tyraWire,
+} from '../plan.test-helpers.ts'
+import {
+  BACK_LABEL,
+  CANCEL_LABEL,
+  CANNOT_BE_MERGED_LINE,
+  CHECK_MERGED_RECORD_LABEL,
+  editRemovedByLaterChoiceLine,
+  KEPT_RECORD_TAG,
+  IDENTIFIERS_CHANGED_MESSAGE,
+  madeFromLine,
+  MERGE_EXPLANATION,
+  MERGE_RECORDS_LABEL,
+  MERGE_RECORDS_TITLE,
+  MERGED_RECORD_JSON_LABEL,
+  notCombinedLine,
+  mergedRecordJsonLine,
+  mergeRecordsLabel,
+  mergeReplacesEditsLine,
+  TICK_TWO_OR_MORE_LABEL,
+  tickRecordsHeading,
+  WhereKeptRecordGoes,
+} from '../wording/plan-text.ts'
+import { MergeRecordsButton } from './merge-records-button.tsx'
+import { MergeRecordsDialog, type MergeRecordsDialogProps } from './merge-records-dialog.tsx'
+
+vi.mock('@wildflowerhealthio/importer-core/review', async (importOriginal) => {
+  const actual = await importOriginal<typeof Review>()
+  return { ...actual, synthesizedMergeOf: vi.fn(actual.synthesizedMergeOf) }
+})
+
+const identifiedBy = (value: string): object => ({
+  identifier: [{ system: `https://${value}.example/id`, value }],
+})
+
+/** Tyra as three files bring her: each states a field the others lack, and the first two disagree on her gender. */
+const fromA = tyraFrom('a.har', { ...identifiedBy('a-1'), gender: 'female' })
+const fromB = tyraFrom('b.har', {
+  ...identifiedBy('b-2'),
+  gender: 'other',
+  telecom: [{ system: 'phone', value: '555-0100' }],
+})
+const fromC = tyraFrom('c.har', { ...identifiedBy('c-3'), maritalStatus: { text: 'Married' } })
+
+const A = 'Tyra Banks from a.har'
+const B = 'Tyra Banks from b.har'
+const C = 'Tyra Banks from c.har'
+
+type MergeIncomingRecords = MergeRecordsDialogProps['mergeIncomingRecords']
+
+/** The dialog over the Patients of `plan`, the three Tyras unless given, with what it calls. */
+const renderDialog = (
+  plan: ImportPlan.Type = planOfEntries([fromA, fromB, fromC])
+): {
+  readonly mergeIncomingRecords: ReturnType<typeof vi.fn<MergeIncomingRecords>>
+  readonly onClosed: ReturnType<typeof vi.fn<() => void>>
+} => {
+  const mergeIncomingRecords = vi.fn<MergeIncomingRecords>()
+  const onClosed = vi.fn<() => void>()
+  render(
+    <MergeRecordsDialog
+      review={reviewedPlanOf(plan)}
+      resourceType="Patient"
+      mergeIncomingRecords={mergeIncomingRecords}
+      onClosed={onClosed}
+    />
+  )
+  return { mergeIncomingRecords, onClosed }
+}
+
+const dialog = (): HTMLElement => screen.getByRole('dialog', { name: MERGE_RECORDS_TITLE })
+
+/** Tick the records named, in that order, and go on to the merged record. */
+const tickAndCheck = async (names: readonly string[]): Promise<void> => {
+  for (const name of names) {
+    // oxlint-disable-next-line no-await-in-loop -- one click after another, as a reviewer ticks
+    await userEvent.click(screen.getByRole('checkbox', { name }))
+  }
+  await userEvent.click(screen.getByRole('button', { name: CHECK_MERGED_RECORD_LABEL }))
+}
+
+/** The merged record's JSON field. */
+const mergedJson = (): HTMLTextAreaElement =>
+  screen.getByLabelText<HTMLTextAreaElement>(MERGED_RECORD_JSON_LABEL)
+
+/** Replace the merged record's JSON with `json`. */
+const typeMergedJson = async (json: string): Promise<void> => {
+  await userEvent.clear(mergedJson())
+  await userEvent.click(mergedJson())
+  await userEvent.paste(json)
+}
+
+/** What the merge's edit says of the fields the three Tyras differ on; `None` for a merge with no edit. */
+const fieldsOfEdit = (edit: Option.Option<FhirResource>): Option.Option<unknown> =>
+  Option.map(edit, (resource) => {
+    const { gender, telecom, maritalStatus, identifier } = Schema.decodeUnknownSync(
+      Schema.Struct({
+        gender: Schema.NullishOr(Schema.String),
+        telecom: Schema.Array(Schema.Struct({ value: Schema.String })),
+        maritalStatus: Schema.NullishOr(Schema.Struct({ text: Schema.String })),
+        identifier: Schema.Array(Schema.Struct({ value: Schema.String })),
+      })
+    )(Schema.encodeSync(FhirResourceSchema)(resource))
+    return { gender, telecom, maritalStatus, identifier }
+  })
+
+stubNativeDialogPerTest()
+
+afterEach(cleanup)
+
+describe('MergeRecordsDialog', () => {
+  it('lists every imported record of the type with its file and where it goes now, the first with focus, and goes on only once two are ticked', async () => {
+    renderDialog()
+    const goOn = (): object => {
+      const button = within(dialog()).getAllByRole<HTMLButtonElement>('button').at(-1)
+      return { label: button?.textContent, disabled: button?.disabled }
+    }
+    const atFirst = {
+      heading: screen.getByRole('group', { name: tickRecordsHeading('Patient') }) !== null,
+      explanation: screen.queryByText(MERGE_EXPLANATION) !== null,
+      records: within(dialog())
+        .getAllByRole('checkbox')
+        .map((checkbox) => checkbox.closest('label')?.textContent),
+      focused: document.activeElement?.getAttribute('aria-label'),
+      goOn: goOn(),
+    }
+
+    await userEvent.click(screen.getByRole('checkbox', { name: B }))
+    const oneTicked = goOn()
+    await userEvent.click(screen.getByRole('checkbox', { name: C }))
+
+    expect({ atFirst, oneTicked, twoTicked: goOn() }).toEqual({
+      atFirst: {
+        heading: true,
+        explanation: true,
+        records: [
+          'Tyra Banks1990-01-02 · femaleImported · a.harSaved as new',
+          'Tyra Banks1990-01-02 · otherImported · b.harSaved as new',
+          'Tyra Banks1990-01-02Imported · c.harSaved as new',
+        ],
+        focused: A,
+        goOn: { label: TICK_TWO_OR_MORE_LABEL, disabled: true },
+      },
+      oneTicked: { label: TICK_TWO_OR_MORE_LABEL, disabled: true },
+      twoTicked: { label: CHECK_MERGED_RECORD_LABEL, disabled: false },
+    })
+  })
+
+  it('lists a record that matches a server record by identifier, which cannot be ticked, with why, and a kept record once with the files of the records merged into it', () => {
+    const onServer = tyraMatchedByIdentifier('d.har', storedOf({ ...tyraWire(), id: 's-1' }))
+    const plan = planWithRecordsMerged(planOfEntries([fromA, fromB, fromC, onServer]), {
+      merged: fromB,
+      kept: fromA,
+    })
+
+    renderDialog(plan)
+
+    expect(
+      within(dialog())
+        .getAllByRole<HTMLInputElement>('checkbox')
+        .map((checkbox) => [checkbox.closest('label')?.textContent, checkbox.disabled])
+    ).toEqual([
+      [
+        'Tyra Banks1990-01-02 · femaleImported · a.har and b.harSaved as new · 1 record merged into it',
+        false,
+      ],
+      ['Tyra Banks1990-01-02Imported · c.harSaved as new', false],
+      [
+        `Tyra Banks1990-01-02Imported · d.harGoes into the existing record Tyra Banks${CANNOT_BE_MERGED_LINE}`,
+        true,
+      ],
+    ])
+  })
+
+  it('tags the record the others are merged into Kept once two are ticked, whatever order they were ticked in, and no record before', async () => {
+    renderDialog()
+    const keptRecords = (): readonly (string | null)[] =>
+      within(dialog())
+        .getAllByText(KEPT_RECORD_TAG)
+        .map(
+          (tag) => tag.closest('label')?.querySelector('input')?.getAttribute('aria-label') ?? null
+        )
+
+    await userEvent.click(screen.getByRole('checkbox', { name: C }))
+    const withOneTicked = within(dialog()).queryByText(KEPT_RECORD_TAG) !== null
+    await userEvent.click(screen.getByRole('checkbox', { name: B }))
+
+    expect({ withOneTicked, withTwoTicked: keptRecords() }).toEqual({
+      withOneTicked: false,
+      withTwoTicked: [B],
+    })
+  })
+
+  it('announces with a checkbox what tells its person apart, that it is kept, and why it cannot be ticked', async () => {
+    const onServer = tyraMatchedByIdentifier('d.har', storedOf({ ...tyraWire(), id: 's-1' }))
+    renderDialog(planOfEntries([fromA, fromB, onServer]))
+    const describedBy = (name: string): readonly (string | null)[] =>
+      (screen.getByRole('checkbox', { name }).getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((domId) => document.getElementById(domId)?.textContent ?? null)
+
+    await userEvent.click(screen.getByRole('checkbox', { name: B }))
+    await userEvent.click(screen.getByRole('checkbox', { name: A }))
+
+    expect([describedBy(A), describedBy(B), describedBy('Tyra Banks from d.har')]).toEqual([
+      ['1990-01-02 · female', KEPT_RECORD_TAG],
+      ['1990-01-02 · other'],
+      ['1990-01-02', CANNOT_BE_MERGED_LINE],
+    ])
+  })
+
+  it('shows one record made from the three ticked, whatever order they were ticked in: the first in the import with each field the others add, beside each of them read only', async () => {
+    renderDialog()
+
+    await tickAndCheck([C, B, A])
+
+    const sources = [...dialog().querySelectorAll('details')].map((source) => ({
+      name: source.querySelector('summary')?.textContent,
+      readOnly: source.querySelector('textarea')?.readOnly,
+      open: source.open,
+    }))
+    expect({
+      line:
+        screen.queryByText(
+          mergedRecordJsonLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
+        ) !== null,
+      focused: document.activeElement === mergedJson(),
+      seeded: JSON.parse(mergedJson().value) as unknown,
+      sources,
+    }).toEqual({
+      line: true,
+      focused: true,
+      seeded: {
+        resourceType: 'Patient',
+        ...tyraWire(),
+        ...identifiedBy('a-1'),
+        gender: 'female',
+        telecom: [{ system: 'phone', value: '555-0100' }],
+        maritalStatus: { text: 'Married' },
+      },
+      sources: [
+        { name: A, readOnly: true, open: false },
+        { name: B, readOnly: true, open: true },
+        { name: C, readOnly: true, open: false },
+      ],
+    })
+  })
+
+  it('merges the others into the first in the import with the merged record as its edit, and closes', async () => {
+    const { mergeIncomingRecords, onClosed } = renderDialog()
+
+    await tickAndCheck([B, C, A])
+    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+
+    expect({
+      merges: mergeIncomingRecords.mock.calls.map(
+        ([{ terminal, otherConstituents, editOfTerminal }]) => ({
+          terminal,
+          otherConstituents,
+          edit: fieldsOfEdit(editOfTerminal),
+        })
+      ),
+      closed: onClosed.mock.calls.length,
+    }).toEqual({
+      merges: [
+        {
+          terminal: RecordKeyed.keyOf(fromA),
+          otherConstituents: [RecordKeyed.keyOf(fromB), RecordKeyed.keyOf(fromC)],
+          edit: Option.some({
+            gender: 'female',
+            telecom: [{ value: '555-0100' }],
+            maritalStatus: { text: 'Married' },
+            identifier: [{ value: 'a-1' }],
+          }),
+        },
+      ],
+      closed: 1,
+    })
+  })
+
+  it('makes the merge with the JSON as the reviewer changed it', async () => {
+    const { mergeIncomingRecords } = renderDialog()
+
+    await tickAndCheck([A, B])
+    await typeMergedJson(mergedJson().value.replace('"female"', '"other"'))
+    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+
+    expect(
+      mergeIncomingRecords.mock.calls.map(([{ editOfTerminal }]) => fieldsOfEdit(editOfTerminal))
+    ).toEqual([
+      Option.some({
+        gender: 'other',
+        telecom: [{ value: '555-0100' }],
+        maritalStatus: undefined,
+        identifier: [{ value: 'a-1' }],
+      }),
+    ])
+  })
+
+  it('makes no edit when the merged record is the kept record as it stands', async () => {
+    const plain = [tyraFrom('x.har'), tyraFrom('y.har')]
+    const { mergeIncomingRecords } = renderDialog(planOfEntries(plain))
+
+    await tickAndCheck(['Tyra Banks from x.har', 'Tyra Banks from y.har'])
+    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+
+    expect(mergeIncomingRecords.mock.calls.map(([{ editOfTerminal }]) => editOfTerminal)).toEqual([
+      Option.none(),
+    ])
+  })
+
+  it('refuses an edit that changes the identifiers, above the actions, and stays open with nothing merged', async () => {
+    const { mergeIncomingRecords, onClosed } = renderDialog()
+
+    await tickAndCheck([A, B])
+    await typeMergedJson(mergedJson().value.replace('a-1', 'a-9'))
+    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+
+    const refusal = within(dialog()).getByRole('alert')
+    const mergeButton = screen.getByRole('button', { name: MERGE_RECORDS_LABEL })
+    expect({
+      refusalSaysWhy: refusal.textContent.includes(IDENTIFIERS_CHANGED_MESSAGE),
+      refusalIsAboveActions:
+        (refusal.compareDocumentPosition(mergeButton) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+      merges: mergeIncomingRecords.mock.calls.length,
+      closed: onClosed.mock.calls.length,
+    }).toEqual({ refusalSaysWhy: true, refusalIsAboveActions: true, merges: 0, closed: 0 })
+  })
+
+  it('goes back to the list with the ticks as they were, keeps what was typed while they stay, makes the merged record anew for another selection, and changes nothing on Cancel', async () => {
+    const { mergeIncomingRecords, onClosed } = renderDialog()
+
+    await tickAndCheck([A, B])
+    await typeMergedJson('{}')
+    await userEvent.click(screen.getByRole('button', { name: BACK_LABEL }))
+    const tickedOnceBack = within(dialog())
+      .getAllByRole<HTMLInputElement>('checkbox')
+      .map((checkbox) => checkbox.checked)
+    await tickAndCheck([])
+    const typedKept = mergedJson().value
+    const hasFocusAgain = document.activeElement === mergedJson()
+    await userEvent.click(screen.getByRole('button', { name: BACK_LABEL }))
+    await tickAndCheck([C])
+    const seededAgain = JSON.parse(mergedJson().value) as unknown
+    await userEvent.click(screen.getByRole('button', { name: CANCEL_LABEL }))
+
+    expect(seededAgain).toMatchObject({ gender: 'female', maritalStatus: { text: 'Married' } })
+    expect({
+      tickedOnceBack,
+      typedKept,
+      hasFocusAgain,
+      merges: mergeIncomingRecords.mock.calls.length,
+      closed: onClosed.mock.calls.length,
+    }).toEqual({
+      tickedOnceBack: [true, true, false],
+      typedKept: '{}',
+      hasFocusAgain: true,
+      merges: 0,
+      closed: 1,
+    })
+  })
+
+  it('clears the edit the kept record had when the reviewer puts the JSON back to what it writes without one', async () => {
+    const [x, y] = [tyraFrom('x.har'), tyraFrom('y.har')]
+    const edited = ImportPlan.setEdit(
+      planOfEntries([x, y]),
+      RecordKeyed.keyOf(x),
+      Option.some(Schema.decodeUnknownSync(FhirResourceSchema)(tyraWire({ gender: 'other' })))
+    )
+    const { mergeIncomingRecords } = renderDialog(edited)
+
+    await tickAndCheck(['Tyra Banks from x.har', 'Tyra Banks from y.har'])
+    const seededFromEdit = mergedJson().value.includes('"other"')
+    const saysEditsReplaced = screen.queryByText(mergeReplacesEditsLine(1)) !== null
+    await typeMergedJson(mergedJson().value.replace(/\s*"gender": "other",?/, ''))
+    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+
+    expect({
+      seededFromEdit,
+      saysEditsReplaced,
+      edits: mergeIncomingRecords.mock.calls.map(([{ editOfTerminal }]) => editOfTerminal),
+    }).toEqual({
+      seededFromEdit: true,
+      saysEditsReplaced: true,
+      edits: [Option.none()],
+    })
+    // And the plan the merge gives holds no edit of the kept record
+    const [merge] = Option.getOrThrow(Arr.head(mergeIncomingRecords.mock.calls))
+    const mergedPlan = Either.getOrThrow(mergeIncomingRecordsInPlan(edited, merge))
+    expect(RecordReviewed.isEdited(entryIn(mergedPlan, x))).toBe(false)
+  })
+
+  it('says, above the actions, that the records could not be combined when they make no record together, the JSON the kept record’s alone', async () => {
+    vi.mocked(synthesizedMergeOf).mockImplementationOnce((plan, recordsToMerge) =>
+      Either.map(
+        mergeIncomingRecordsInPlan(plan, { ...recordsToMerge, editOfTerminal: Option.none() }),
+        () => ({
+          withoutEdit: RecordReviewed.reviewedResourceOf(fromA),
+          synthesized: RecordReviewed.reviewedResourceOf(fromA),
+          isCombined: false,
+        })
+      )
+    )
+    renderDialog()
+
+    await tickAndCheck([A, B])
+
+    const said = within(dialog()).getByText(
+      notCombinedLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
+    )
+    const mergeButton = screen.getByRole('button', { name: MERGE_RECORDS_LABEL })
+    expect({
+      isAboveActions:
+        (said.compareDocumentPosition(mergeButton) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+      saysMadeFromOthers:
+        screen.queryByText(
+          madeFromLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
+        ) !== null,
+      jsonHasOthersPhone: mergedJson().value.includes('555-0100'),
+    }).toEqual({ isAboveActions: true, saysMadeFromOthers: false, jsonHasOthersPhone: false })
+  })
+
+  it('says, wherever the kept record goes, that changing where it goes later removes the JSON as its edit, which a server record chosen for it then does', async () => {
+    // Arrange — u.har's Tyra may be the server's, so the reviewer is asked; b.har's is saved as new
+    const undecided = needingDecision(
+      incomingRecordOf(tyraWire(identifiedBy('u-1')), 'Tyra Banks', 'u.har'),
+      [probableMatch(STORED_TYRA)]
+    )
+    const plan = planOfEntries([undecided, fromB])
+    const notAdded = ImportPlan.choose(plan, [RecordKeyed.keyOf(undecided)], RecordChoice.DontAdd())
+    const savedAsNew = ImportPlan.choose(
+      plan,
+      [RecordKeyed.keyOf(undecided)],
+      RecordChoice.SaveAsNewRecord()
+    )
+    const saidFor: boolean[] = []
+    for (const asChosen of [notAdded, savedAsNew]) {
+      renderDialog(asChosen)
+      // oxlint-disable-next-line no-await-in-loop -- one dialog after another
+      await tickAndCheck(['Tyra Banks from u.har', B])
+      saidFor.push(
+        screen.queryByText(
+          editRemovedByLaterChoiceLine({
+            keptRecord: 'Tyra Banks from u.har',
+            whereItGoes: WhereKeptRecordGoes.NotAdded(),
+          })
+        ) !== null
+      )
+      cleanup()
+    }
+    const { mergeIncomingRecords } = renderDialog(plan)
+
+    // Act — merged while undecided, then the server record chosen for the kept record
+    await tickAndCheck(['Tyra Banks from u.har', B])
+    const mergeButton = screen.getByRole('button', { name: MERGE_RECORDS_LABEL })
+    await userEvent.click(mergeButton)
+    const [merge] = Option.getOrThrow(Arr.head(mergeIncomingRecords.mock.calls))
+    const merged = Either.getOrThrow(mergeIncomingRecordsInPlan(plan, merge))
+    const intoServerRecord = ImportPlan.choose(
+      merged,
+      [RecordKeyed.keyOf(undecided)],
+      RecordChoice.mergeTakingNoField(STORED_TYRA)
+    )
+
+    // Assert
+    expect({
+      saidFor,
+      editedOnceMerged: RecordReviewed.isEdited(entryIn(merged, undecided)),
+      editedOnceIntoServerRecord: RecordReviewed.isEdited(entryIn(intoServerRecord, undecided)),
+    }).toEqual({
+      saidFor: [true, true],
+      editedOnceMerged: true,
+      editedOnceIntoServerRecord: false,
+    })
+  })
+
+  it('makes the merged record once for a selection, however much is typed', async () => {
+    renderDialog()
+    const madeBefore = vi.mocked(synthesizedMergeOf).mock.calls.length
+
+    await tickAndCheck([A, B, C])
+    const madeAtStepTwo = vi.mocked(synthesizedMergeOf).mock.calls.length - madeBefore
+    await userEvent.type(mergedJson(), '   ')
+
+    expect({
+      madeAtStepTwo,
+      madeSince: vi.mocked(synthesizedMergeOf).mock.calls.length - madeBefore - madeAtStepTwo,
+    }).toEqual({ madeAtStepTwo: 1, madeSince: 0 })
+  })
+
+  it('says the merged record’s JSON replaces the edits of the ticked records, whose edits it was made from', async () => {
+    const editOfB = Schema.decodeUnknownSync(FhirResourceSchema)(
+      tyraWire({ ...identifiedBy('b-2'), birthDate: '1990-01-02', communication: [] })
+    )
+    const plan = ImportPlan.setEdit(
+      planOfEntries([fromA, fromB]),
+      RecordKeyed.keyOf(fromB),
+      Option.some(editOfB)
+    )
+    renderDialog(plan)
+
+    await tickAndCheck([A, B])
+
+    expect({
+      says: screen.queryByText(mergeReplacesEditsLine(1)) !== null,
+      // The edit of b.har's Tyra took her phone number away, so the merged record has none.
+      seededHasPhone: mergedJson().value.includes('555-0100'),
+    }).toEqual({ says: true, seededHasPhone: false })
+  })
+})
+
+describe('MergeRecordsButton', () => {
+  /** The button over the Patients of `plan`, under the page's contexts, with the action it calls. */
+  const renderButton = (
+    plan: ImportPlan.Type
+  ): ReturnType<typeof vi.fn<ImportActions['mergeIncomingRecords']>> => {
+    const mergeIncomingRecords = vi.fn<ImportActions['mergeIncomingRecords']>(() =>
+      Promise.resolve('Changed')
+    )
+    renderInPlanContexts(
+      <MergeRecordsButton
+        review={reviewedPlanOf(plan)}
+        resourceType="Patient"
+        fallbackFocus={createRef()}
+      />,
+      { actions: { mergeIncomingRecords } }
+    )
+    return mergeIncomingRecords
+  }
+
+  it('is offered only while two or more records of the type can be merged', () => {
+    const offered = [
+      planOfEntries([fromA, fromB]),
+      planOfEntries([fromA]),
+      planWithRecordsMerged(planOfEntries([fromA, fromB]), { merged: fromB, kept: fromA }),
+      planOfEntries([
+        fromA,
+        tyraMatchedByIdentifier('d.har', storedOf({ ...tyraWire(), id: 's-1' })),
+      ]),
+    ].map((plan) => {
+      renderButton(plan)
+      const isOffered =
+        screen.queryByRole('button', { name: mergeRecordsLabel('Patient') }) !== null
+      cleanup()
+      return isOffered
+    })
+
+    expect(offered).toEqual([true, false, false, false])
+  })
+
+  it('opens the merge dialog, merges through the import’s action, and puts focus back on itself', async () => {
+    const mergeIncomingRecords = renderButton(planOfEntries([fromA, fromB]))
+    const button = screen.getByRole('button', { name: mergeRecordsLabel('Patient') })
+
+    await userEvent.click(button)
+    await tickAndCheck([A, B])
+    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+
+    expect({
+      merges: mergeIncomingRecords.mock.calls.map(([{ terminal, otherConstituents }]) => [
+        terminal,
+        otherConstituents,
+      ]),
+      open: screen.queryAllByRole('dialog').length,
+      focused: document.activeElement === button,
+    }).toEqual({
+      merges: [[RecordKeyed.keyOf(fromA), [RecordKeyed.keyOf(fromB)]]],
+      open: 0,
+      focused: true,
+    })
+  })
+
+  it('hands focus to the heading over it when the merge leaves fewer than two records to merge, which takes it away', async () => {
+    // Arrange — a page whose merge is applied to the plan it shows
+    const Page = (): JSX.Element => {
+      const [plan, setPlan] = useState(() => planOfEntries([fromA, fromB]))
+      const headingRef = useRef<HTMLHeadingElement>(null)
+      const [actions] = useState(() =>
+        importActionsOf({
+          mergeIncomingRecords: () => {
+            setPlan((before) => planWithRecordsMerged(before, { merged: fromB, kept: fromA }))
+            return Promise.resolve('Changed')
+          },
+        })
+      )
+      return (
+        <PlanContexts actions={actions}>
+          <h3 ref={headingRef} tabIndex={-1}>
+            Patient
+          </h3>
+          <MergeRecordsButton
+            review={reviewedPlanOf(plan)}
+            resourceType="Patient"
+            fallbackFocus={headingRef}
+          />
+        </PlanContexts>
+      )
+    }
+    render(<Page />)
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: mergeRecordsLabel('Patient') }))
+    await tickAndCheck([A, B])
+    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+
+    // Assert
+    expect({
+      offered: screen.queryByRole('button', { name: mergeRecordsLabel('Patient') }) !== null,
+      focused: document.activeElement?.textContent,
+    }).toEqual({ offered: false, focused: 'Patient' })
+  })
+})

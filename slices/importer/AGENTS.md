@@ -65,6 +65,11 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Incoming / existing**: the two sides of a merge, always this pair. The
   incoming record is the one merged in; the existing record is the server
   record it goes into.
+- **Merge into an incoming record**: two records of the import said to be
+  one (`RecordChoice.MergeIntoIncomingRecord`). It merges identity alone
+  and takes no field. Records merged together are the **constituents** of
+  one record; one of them is **terminal** (`ImportPlan.terminalEntryOf`),
+  and its choice decides where they all go.
 - **Contribution**: what one incoming record brings to the existing record
   it merges into (`Contribution`). A merge that takes no field still
   contributes the record's identifiers.
@@ -271,7 +276,8 @@ sits above `http-extraction` and below every binding.
   several files bring of one entity become one incoming record, with one entry in
   the plan (`RecordKey` says when). Its candidates are found once on the server (`FindCandidates.findCandidatesOnServer`),
   and its entry holds one choice (save as new, merge into an existing
-  record, or don't add) that every reference to it lands on when the plan
+  record, merge into another incoming record, or don't add) that every
+  reference to it lands on when the plan
   is resolved. No format links
   anything itself: a format's job is to make each resource name its
   identity, by a literal to a resource the same decode emits or by a logical

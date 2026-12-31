@@ -114,7 +114,7 @@ describe('an existing record picked under another record’s derived id', () => 
       collidingRecord,
       tyraAddedUnder: Option.flatMap(
         ImportPlan.get(picked.destination.review.plan, tyra),
-        PlanEntry.idIfAdded
+        (entry) => ImportPlan.idIfAdded(picked.destination.review.plan, entry)
       ),
     }).toEqual({ collidingRecord: Option.none(), tyraAddedUnder: Option.some(tyraDerivedId) })
   })

@@ -7,6 +7,7 @@
 import { type Data, Option } from 'effect'
 
 import type { ImportPlan, PlannedBatch } from '../domain/index.ts'
+import * as IncomingMerges from './incoming-merges.ts'
 import { type PossibleMerges, possibleMergesOf } from './possible-merges.ts'
 import { countTotals } from './resolve/count-totals.ts'
 import * as ImportWrite from './resolve/import-write.ts'
@@ -40,6 +41,8 @@ interface Review extends PlannedBatch {
   readonly write: ImportWrite.Type
   /** The possible merges of each entry of the plan that has an existing record. */
   readonly possibleMerges: PossibleMerges
+  /** Which records of the plan are merged into which (`IncomingMerges.groupedByTerminalEntry`). */
+  readonly incomingMerges: IncomingMerges.Type
   readonly resolutionMemo: ResolutionMemo.Type
 }
 
@@ -64,6 +67,7 @@ const reviewThrough = (
     totals: countTotals(resolution),
     write: ImportWrite.of(resolution),
     possibleMerges: possibleMergesOf(plan),
+    incomingMerges: IncomingMerges.groupedByTerminalEntry(plan),
     resolutionMemo,
   }
 }

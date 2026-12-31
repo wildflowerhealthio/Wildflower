@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchBasis, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   type FhirResource,
@@ -122,6 +122,25 @@ const matchesOf = (entry: Type): readonly ResourceMatch.Type[] =>
   Suggestion.matchesOf(entry.suggestion.reason)
 
 /**
+ * Whether a server record matched to `entry`'s record by identifier may be
+ * its own: no evidence says the two are different entities
+ * (`evidenceOfDifferentEntities`). Such a record goes to the server record,
+ * never into another incoming one.
+ *
+ * @remarks
+ * A match whose patient is graded only `possible` (`gradeOfPatientMatch`)
+ * may be its own still: that is the grade when which patient the record
+ * names is not known, as well as when the stored patient is evidently
+ * someone else. The grade does not say which, so this does not read
+ * `MatchBasis.evidenceOfDifferentEntitiesOf`, which counts that as evidence.
+ */
+const hasIdentityMatchThatMayBeItsOwn = (entry: Type): boolean =>
+  matchesOf(entry).some(
+    ({ basis }) =>
+      MatchBasis.$is('ByIdentifier')(basis) && Option.isNone(basis.evidenceOfDifferentEntities)
+  )
+
+/**
  * What keeps the ids {@link deterministicNextIdByHashing} gives apart from
  * the ids derived for a source's records: it is hashed where a source's
  * system is. It names no identifier system, and no identifier carries it.
@@ -165,19 +184,31 @@ const idIfSavedAsNew = (entry: Type): string => {
  * Whether an edit made under `before`'s effective choice
  * (`RecordReviewed.effectiveChoiceOf`) still stands under
  * `after`'s, one entry under two choices: it does when both merge into the
- * same existing record (`sameStoredResource`), whatever fields each takes,
- * or neither merges.
+ * same record (`RecordChoice.mergesIntoSameRecord`), whatever fields each
+ * takes, or neither merges. No choice merges into nothing, as don't add
+ * does.
+ *
+ * @remarks
+ * So a merge into an incoming record removes the record's edit: nothing is
+ * written for the record from then on.
  */
-const keepsEdit = (before: Type, after: Type): boolean =>
-  Option.getEquivalence(sameStoredResource)(
-    Option.flatMap(RecordReviewed.effectiveChoiceOf(before), RecordChoice.existingIfMerge),
-    Option.flatMap(RecordReviewed.effectiveChoiceOf(after), RecordChoice.existingIfMerge)
+const keepsEdit = (before: Type, after: Type): boolean => {
+  const choiceBefore = Option.getOrElse(
+    RecordReviewed.effectiveChoiceOf(before),
+    RecordChoice.DontAdd
   )
+  const choiceAfter = Option.getOrElse(
+    RecordReviewed.effectiveChoiceOf(after),
+    RecordChoice.DontAdd
+  )
+  return RecordChoice.mergesIntoSameRecord(choiceBefore, choiceAfter)
+}
 
 /**
  * `entry` with the reviewer's `choice`: `entry` itself when the choice it
  * holds already equals `choice` (`Equal`: a merge equals only a merge into
- * the same existing record object, taking the same fields).
+ * the same existing record object, taking the same fields, or into the
+ * incoming record under the same key).
  *
  * @remarks
  * An edit only means something over the resource it was made from, so a
@@ -225,20 +256,21 @@ const reviewedResourceIfChosen = (entry: Type, choice: RecordChoice.Type): FhirR
 /**
  * The id `entry`'s effective choice (`RecordReviewed.effectiveChoiceOf`)
  * adds its record under: the existing record's for merge into existing,
- * its id if saved as new ({@link idIfSavedAsNew}) for save as new. `None` for don't add, and for no
- * choice.
+ * its id if saved as new ({@link idIfSavedAsNew}) for save as new. `None` for
+ * don't add, for no choice, and for a merge into an incoming record, which
+ * adds nothing of the entry's own.
  *
  * @remarks
- * Read off the entry alone, so every record's id is known before any
- * record lands, and a landed record's choice writes or links under the
- * same id. A record left out as unneeded keeps this id, though it is
- * neither written nor linked.
+ * Read off the entry alone. Resolve reads the plan's `ImportPlan.idIfAdded`,
+ * which asks this of the record's terminal entry, so a record merged into
+ * an incoming record has the id its terminal record is added under.
  */
 const idIfAdded = (entry: Type): Option.Option<string> =>
   Option.flatMap(
     RecordReviewed.effectiveChoiceOf(entry),
     RecordChoice.match({
       MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
+      MergeIntoIncomingRecord: () => Option.none(),
       SaveAsNewRecord: () => Option.some(idIfSavedAsNew(entry)),
       DontAdd: () => Option.none(),
     })
@@ -278,6 +310,7 @@ const existingRecordsToMergeInto = (entry: Type): readonly ExistingRecord.Type[]
 
 export {
   existingRecordsToMergeInto,
+  hasIdentityMatchThatMayBeItsOwn,
   idIfAdded,
   idIfSavedAsNew,
   keepsEdit,
