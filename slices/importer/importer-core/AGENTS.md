@@ -1798,7 +1798,8 @@ Beside it:
   covers is left out, and the one that covers it stands, in its own
   place, with the credentials it lacked, the titles and generational
   suffix when it carries none, and each word in the most detailed casing
-  they write, "John Doe" over "JOHN DOE" (fhir-r4's
+  they write, "John Doe" over "JOHN DOE" and "van Damme" over "VAN DAMME",
+  never one no record writes (fhir-r4's
   `HumanName.combinedNamesOf`; a name is covered by another of the same
   family whose given names start with its own, read with the titles and
   credentials written in either's parts left out; their `use` and `period`
@@ -1806,7 +1807,7 @@ Beside it:
   now; and every title and generational suffix of the covered name one the
   other carries, or the other carrying none of that kind, so "Sr" and
   "Jr", "Mr" and "Mrs", or "Mrs Dr" and "Mrs", stay apart). A name covered by two names that
-  stand gives its words to the first of them, and a standing name keeps
+  stand gives its titles and suffixes to the first of them, and a standing name keeps
   its `text` as written but for its casing, so `text` may not mention a word folded in.
   An Organization's `name`, a string, is a
   single-valued field. The variants of one choice element

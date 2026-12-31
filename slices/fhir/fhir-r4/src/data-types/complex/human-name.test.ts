@@ -1168,6 +1168,76 @@ describe('combinedNamesOf, casing', () => {
     expect(combinedEitherWay([plain, detailed])).toEqual([combined, combined])
   })
 
+  it('should write a small-letter particle over capitals, whichever comes first', () => {
+    const cruz = [
+      { family: 'DE LA CRUZ', given: ['ANA'], text: 'DE LA CRUZ, ANA' },
+      { family: 'de la Cruz', given: ['Ana'], text: 'de la Cruz, Ana' },
+    ]
+    const damme = [
+      { family: 'VAN DAMME', given: ['JAN', 'PIET'] },
+      { family: 'van Damme', given: ['Jan'] },
+    ]
+    const hooft = [
+      { family: "'T HOOFT", given: ['ANN'] },
+      { family: "'t Hooft", given: ['Ann'] },
+    ]
+
+    expect([cruz, damme, hooft].map(combinedEitherWay)).toEqual(
+      [
+        { family: 'de la Cruz', given: ['Ana'], text: 'de la Cruz, Ana' },
+        { family: 'van Damme', given: ['Jan', 'PIET'] },
+        { family: "'t Hooft", given: ['Ann'] },
+      ].map((combined) => [writtenNames([nameOf(combined)]), writtenNames([nameOf(combined)])])
+    )
+  })
+
+  it('should leave "van" and "Van" as the name that stands writes it, neither saying more', () => {
+    const small = nameOf({ family: 'van Damme', given: ['Jan'] })
+    const capital = nameOf({ family: 'Van Damme', given: ['Jan'] })
+
+    expect([
+      HumanName.combinedNamesOf([small, capital]),
+      HumanName.combinedNamesOf([capital, small]),
+    ]).toEqual([[small], [capital]])
+  })
+
+  it('should read a word with a ß among capitals as capitals', () => {
+    const cased = { family: 'Großmann', given: ['Uwe'] }
+    const combined = writtenNames([nameOf(cased)])
+
+    expect(combinedEitherWay([{ family: 'GROßMANN', given: ['UWE'] }, cased])).toEqual([
+      combined,
+      combined,
+    ])
+  })
+
+  it('should case words written with several to a part or with other marks around them', () => {
+    const cased = { family: 'O`Brien', given: ['William', '(Bill)'], prefix: ['Prof. Dr.'] }
+    const combined = writtenNames([nameOf(cased)])
+
+    expect(
+      combinedEitherWay([
+        { family: 'O`BRIEN', given: ['WILLIAM', '(BILL)'], prefix: ['PROF. DR.'] },
+        cased,
+      ])
+    ).toEqual([combined, combined])
+  })
+
+  it('should case every name that stands and covers the cased one', () => {
+    const names = [
+      { family: 'DOE', given: ['JOHN', 'PAUL'] },
+      { family: 'DOE', given: ['JOHN', 'PETER'] },
+      { family: 'Doe', given: ['John'] },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([
+        nameOf({ family: 'Doe', given: ['John', 'PAUL'] }),
+        nameOf({ family: 'Doe', given: ['John', 'PETER'] }),
+      ])
+    )
+  })
+
   it('should take an accent with the casing, and never drop one for it', () => {
     const accentInCased = [
       { family: 'DOE', given: ['JOSE'] },

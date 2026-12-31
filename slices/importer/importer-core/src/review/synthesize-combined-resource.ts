@@ -362,8 +362,8 @@ const isSameHumanName = Schema.equivalence(HumanName.Schema)
  * The entries of `entries`, a record's names, that none of `heldNames`, the
  * synthesis's, holds, each with the name that covers it. A held name holds
  * an entry when it is that entry with the prefixes, suffixes and casing it
- * took from the names it covers (`HumanName.withDetailOf`), so a name that
- * differs only in casing is not said to be set aside.
+ * took from the names it covers (`HumanName.withDetailOf`), so "JOHN DOE" is
+ * not said to be set aside beside "John Doe".
  */
 const namesSetAside = (
   heldNames: readonly (typeof HumanName.Schema.Type)[],
