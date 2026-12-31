@@ -35,7 +35,7 @@ interface RecordReviewParts {
   /** The entries of its other constituents (`CombinedRecords.otherConstituentsOf`), which its card lists. */
   readonly otherConstituents: readonly PlanEntry.Type[]
   /**
-   * For a record combined with an incoming record, its terminal entry
+   * For a record combined into an incoming record, its terminal entry
    * (`ImportPlan.terminalEntryOf`), which says where it goes;
    * `None` for every other record, and when there is none.
    */
@@ -46,7 +46,7 @@ interface RecordReviewParts {
  * What a review says of one of its records: its entry, how the plan counts
  * it, how many records of the import reference it, the existing records it
  * could merge into, its other constituents, and, when it is
- * combined with an incoming record, its terminal entry.
+ * combined into an incoming record, its terminal entry.
  *
  * @remarks
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds its
@@ -117,7 +117,7 @@ const recordReviewOf = (
     referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
     possibleMerges: possibleMergesOfRecord(review.possibleMerges, key),
     otherConstituents: CombinedRecords.otherConstituentsOf(review.combinedRecords, key),
-    terminalEntryIfCombined: RecordReviewed.isCombinedWithIncoming(resolved.entry)
+    terminalEntryIfCombined: RecordReviewed.isCombinedIntoIncoming(resolved.entry)
       ? ImportPlan.terminalEntryOf(review.plan, resolved.entry)
       : Option.none(),
   })

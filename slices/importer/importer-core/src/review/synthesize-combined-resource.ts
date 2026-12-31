@@ -505,7 +505,7 @@ const recordValuesSetAside = (
 /** What a combination of several incoming records writes for the terminal one, before and after the others' content is taken. */
 interface SynthesizedCombination {
   /**
-   * What the terminal record writes once the others are combined with it
+   * What the terminal record writes once the others are combined into it
    * and it has no edit (`resourceEditStartsFrom`): its own resource, or for
    * a record that goes into a server record what that merge writes. An
    * edit equal to it is no edit.

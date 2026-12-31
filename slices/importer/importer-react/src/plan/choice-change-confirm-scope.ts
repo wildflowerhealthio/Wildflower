@@ -74,7 +74,7 @@ type ChoiceChangeConfirmScope = Data.TaggedEnum<{
 
 const ChoiceChangeConfirmScope = Data.taggedEnum<ChoiceChangeConfirmScope>()
 
-/** The keys of the records `change` names: its keys, the one an existing record is picked for, or those combined with another incoming record. */
+/** The keys of the records `change` names: its keys, the one an existing record is picked for, or those combined into another incoming record. */
 const keysOf = (change: ChoiceChangeEvent): readonly RecordKey.Type[] =>
   Match.valueTags(change, {
     ChoiceMade: ({ keys }) => keys,
@@ -92,7 +92,7 @@ const keysOf = (change: ChoiceChangeEvent): readonly RecordKey.Type[] =>
 const keysGivenTheirOwnChoiceBy = (change: ChoiceChangeEvent): readonly RecordKey.Type[] =>
   Match.valueTags(change, {
     ChoiceMade: ({ keys, choice }) =>
-      RecordChoice.is('CombineWithIncomingRecord')(choice) ? [] : keys,
+      RecordChoice.is('CombineIntoIncomingRecord')(choice) ? [] : keys,
     ChoicesReset: ({ keys }) => keys,
     ExistingRecordPicked: ({ key }) => [key],
     IncomingRecordsCombined: () => [],
@@ -111,7 +111,7 @@ const whereChoiceSends = (choice: Option.Option<RecordChoice.Type>): WhereTakenO
         SaveAsNewRecord: (): WhereTakenOutGo => 'Written',
         MergeIntoExistingRecord: (): WhereTakenOutGo => 'Written',
         DontAdd: (): WhereTakenOutGo => 'NotAdded',
-        CombineWithIncomingRecord: (): WhereTakenOutGo => 'Undecided',
+        CombineIntoIncomingRecord: (): WhereTakenOutGo => 'Undecided',
       }),
   })
 
@@ -186,7 +186,7 @@ const takenOutOfCombinationOf = ({
 }): Option.Option<TakenOutOfCombination> => {
   const takenOutOfEdited = Arr.filterMap(keysGivenTheirOwnChoiceBy(change), (key) =>
     ImportPlan.get(review.plan, key).pipe(
-      Option.filter(RecordReviewed.isCombinedWithIncoming),
+      Option.filter(RecordReviewed.isCombinedIntoIncoming),
       Option.flatMap((combined) =>
         ImportPlan.terminalEntryOf(review.plan, combined).pipe(
           Option.filter(RecordReviewed.isEdited),

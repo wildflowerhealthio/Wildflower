@@ -56,9 +56,9 @@ type Label = (typeof labels)[number]
  * - `Update`: merged into a server record that something is written for (a
  *   taken field, an edit, an identifier or a link it gains); `written` is
  *   that record's write, which every record merging into it shares.
- * - `CombinedIntoNewRecord`: combined with an incoming record, where the
+ * - `CombinedIntoNewRecord`: combined into an incoming record, where the
  *   terminal record is saved as new; `id` is that record's id, and its
- *   `Create` holds the one write. A record combined with an incoming record
+ *   `Create` holds the one write. A record combined into an incoming record
  *   whose terminal record goes into a server record is `Update` or
  *   `LinkToExisting`, as one merged there taking no field.
  * - `LinkToExisting`: merged into a server record that nothing is written
@@ -160,7 +160,7 @@ const labelOf = ({ outcome }: ResolvedRecord): Label => outcome._tag
 /**
  * Whether nothing is decided for `resolved`'s record, which blocks the
  * write: its outcome is `Open`, or `CombinedIntoUndecidedRecord` for a
- * record combined with an incoming record while nothing is decided for the
+ * record combined into an incoming record while nothing is decided for the
  * terminal record.
  */
 const isUndecided = ({ outcome }: ResolvedRecord): boolean =>
@@ -247,10 +247,10 @@ type Type = OnePerRecord.Type<ResolvedRecord>
  *
  * - `MergedIntoExisting`: what the record contributes to the existing
  *   record it merges into, bringing the resolved resource
- *   (`Contribution.fromMerge`). For a record combined with an incoming
+ *   (`Contribution.fromMerge`). For a record combined into an incoming
  *   record whose terminal record merges into an existing record, it is the
  *   contribution of a merge into that record that takes no field.
- * - `CombinedIntoNew`: the record is combined with an incoming record, and
+ * - `CombinedIntoNew`: the record is combined into an incoming record, and
  *   the terminal record, the one under `newRecordKey`, is saved as new
  *   under `newRecordId`. It brings `resolvedResource` for its identifiers
  *   alone.

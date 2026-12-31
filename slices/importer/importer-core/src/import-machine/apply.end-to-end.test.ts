@@ -37,8 +37,8 @@ import { initial, type State } from './import-state.ts'
  * Covers an import end to end, its state in a `Machine` with the real
  * handlers, over a fake registry and a server that starts holding nothing
  * and keeps every write: picks read, given candidates and reviewed; a write
- * sent and done; a choice made while a read again is under way, kept when it
- * finishes; a Save as new not kept once a write that got no answer has
+ * sent and done; a choice made while a read again is under way, carried over when it
+ * finishes; a Save as new not carried over once a write that got no answer has
  * landed its record; a record with no identifier written again under its
  * minted id once the server is read again after such a write; and a read
  * again's plan aborted when the import starts over.
@@ -256,7 +256,7 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
     })
   })
 
-  it('should not keep a Save as new whose record a write that got no answer landed, and name its key among the choices not kept', async () => {
+  it('should not carry over a Save as new whose record a write that got no answer landed, and name its key among the choices not carried over', async () => {
     // Arrange — the server keeps the transaction but its answer never comes back
     const server = fakeServer({ writesAnswered: false })
 

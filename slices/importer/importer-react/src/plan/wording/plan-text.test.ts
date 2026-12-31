@@ -923,7 +923,7 @@ describe('a file’s settings’ text', () => {
     ])
   })
 
-  it('says how many choices a read again could not keep, singular for one', () => {
+  it('says how many choices a read again could not carry over, singular for one', () => {
     expect([choicesNotCarriedOverLine(1), choicesNotCarriedOverLine(2)]).toEqual([
       '1 choice was not kept when the files were read again under the new settings.',
       '2 choices were not kept when the files were read again under the new settings.',
@@ -932,7 +932,7 @@ describe('a file’s settings’ text', () => {
 })
 
 describe('the record editor’s text', () => {
-  it('says how many edits a read again did not keep, singular for one', () => {
+  it('says how many edits a read again did not carry over, singular for one', () => {
     expect([editsNotCarriedOverLine(1), editsNotCarriedOverLine(2)]).toEqual([
       '1 edit was not kept: the files were read again under the new settings.',
       '2 edits were not kept: the files were read again under the new settings.',

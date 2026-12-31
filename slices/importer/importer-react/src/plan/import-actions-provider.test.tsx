@@ -203,7 +203,7 @@ describe('ImportActionsProvider', () => {
   })
 
   it('combines two imported records at once, asking nothing though it removes the other constituent’s edit: the combine dialog has said so', async () => {
-    // Arrange — two Tyras, the second edited: combining it with the first removes its edit
+    // Arrange — two Tyras, the second edited: combining it into the first removes its edit
     const [first, second] = [tyraFrom('a.har'), tyraFrom('b.har')]
     const plan = ImportPlan.setEdit(
       planOfEntries([first, second]),

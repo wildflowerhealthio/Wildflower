@@ -124,8 +124,10 @@ const applyReadAgainStarted = ({ state }: { readonly state: State }): State => (
  *   (`carryChoicesOver`). A choice made while the read again ran is carried
  *   over too.
  * - A choice for a record the new plan holds no entry for is not carried
- *   over, nor is a Save as new for a record read again with an identity
- *   match it lacked. Its key is among the choices not carried over.
+ *   over, nor is one the record as read again no longer allows
+ *   (`carryChoicesOver`), such as Save as new for a record with a match it
+ *   lacked, whatever its grade. Its key is among the choices not carried
+ *   over.
  * - No edit is carried over: the key of each record the reviewer edited is
  *   among the edits not carried over.
  * - The review is the new batch's (`reviewOf`), with a new resolution
@@ -190,9 +192,9 @@ const applyPlanChanged = ({
  * @returns `None` when `event` changes no plan: Write asked, an existing
  *   record picked or an edit for a record the plan holds no entry for, a
  *   pick `chooseExisting` refuses, and a combination `combineIncomingRecords`
- *   refuses. So does a choice that combines a record with an incoming
+ *   refuses. So does a choice that combines a record into an incoming
  *   record, which only `IncomingRecordsCombined` makes, and an edit of a
- *   record combined with one, which writes nothing of its own.
+ *   record combined into one, which writes nothing of its own.
  */
 const planChangedBy = ({
   state: {
@@ -205,7 +207,7 @@ const planChangedBy = ({
 }): Option.Option<ImportPlan.Type> =>
   Event.$match(event, {
     ChoiceMade: ({ keys, choice }) =>
-      RecordChoice.is('CombineWithIncomingRecord')(choice)
+      RecordChoice.is('CombineIntoIncomingRecord')(choice)
         ? Option.none()
         : Option.some(ImportPlan.choose(plan, keys, choice)),
     ChoicesReset: ({ keys }) => Option.some(ImportPlan.reset(plan, keys)),
@@ -215,7 +217,7 @@ const planChangedBy = ({
     RecordEditSet: ({ key, edit }) =>
       Option.exists(
         ImportPlan.get(plan, key),
-        (entry) => !RecordReviewed.isCombinedWithIncoming(entry)
+        (entry) => !RecordReviewed.isCombinedIntoIncoming(entry)
       )
         ? Option.some(ImportPlan.setEdit(plan, key, edit))
         : Option.none(),

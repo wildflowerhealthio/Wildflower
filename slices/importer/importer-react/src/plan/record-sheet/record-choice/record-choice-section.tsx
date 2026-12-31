@@ -25,7 +25,7 @@ interface RecordChoiceSectionProps {
 /**
  * The **On import** of a record's sheet: its choice
  * (`RecordChoiceRadioGroup`), from what the review says of the record
- * (`recordReviewOf`). For a record combined with another imported record, it
+ * (`recordReviewOf`). For a record combined into another imported record, it
  * says where that record goes with its kept record
  * (`CombinedRecordText.combinedIntoTextWithWayOutOf`).
  */

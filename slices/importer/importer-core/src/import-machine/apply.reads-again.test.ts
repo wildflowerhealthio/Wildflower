@@ -53,8 +53,8 @@ import type { SettingsStatus } from './settings-status.ts'
  * The model makes the plan the reviewer's choices make (`ImportPlan.choose`,
  * `ImportPlan.reset`, `mergeFillingGaps` over `possibleMergeIntoPicked`). It
  * keeps them across each read again as `carryChoicesOver` does: a choice whose
- * record is gone is not kept, and a merge keeps only the fields that still
- * differ. The choices not kept are compared with the model's on their own,
+ * record is gone is not carried over, and a merge keeps only the fields that still
+ * differ. The choices not carried over are compared with the model's on their own,
  * since the rebuilt state makes its choices after its read.
  *
  * Covers too that the plan under review holds each record key once
@@ -245,7 +245,7 @@ const rebuiltOf = (firstPlan: ImportPlan.Type, followed: Followed): State => {
   )
 }
 
-/** Every query's answer on a state, the choices not kept left out of its phase. */
+/** Every query's answer on a state, the choices not carried over left out of its phase. */
 interface Answers {
   readonly phase: unknown
   readonly waitingOn: Option.Option<PlanningMachine.SideEffect>
@@ -253,7 +253,7 @@ interface Answers {
   readonly review: Option.Option<Review>
 }
 
-/** Every query's answer on `state`, and the review of its planned batch, the choices not kept left out of its phase. */
+/** Every query's answer on `state`, and the review of its planned batch, the choices not carried over left out of its phase. */
 const answersOf = (state: State): Answers => ({
   phase:
     state._tag === 'Reviewing'
@@ -275,7 +275,7 @@ const choicesNotCarriedOverOf = (state: State): readonly RecordKey.Type[] =>
   state._tag === 'Reviewing' ? state.reviewing.choicesNotCarriedOver : []
 
 describe('ImportMachine reads again', () => {
-  it('should answer every query after choices and reads again as on the last plan read with the choices in force kept, and not keep the choices keeping drops', () => {
+  it('should answer every query after choices and reads again as on the last plan read with the choices in force carried over, and not carry over the choices that drops', () => {
     fc.assert(
       fc.property(
         fileSetRecordsArbitrary,

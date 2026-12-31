@@ -30,10 +30,10 @@ import * as RowText from '../../wording/row-text.ts'
 /**
  * What of a record review (`recordReviewOf`) the row of a record decided
  * automatically holds: its entry, suggested for a reason a row shows; its
- * label, `Open` only for one combined with an imported record nothing is
+ * label, `Open` only for one combined into an imported record nothing is
  * decided for; and its referrers.
  * Its possible merges the row holds titled ({@link RowPossibleMerge}), and
- * the title of the kept record it is combined with.
+ * the title of the kept record it is combined into.
  */
 interface DecidedRecordReview extends Pick<RecordReview, 'referrers'> {
   readonly entry: ReasonTag.DecidedEntry
@@ -51,11 +51,11 @@ interface RowParts extends DecidedRecordReview {
   /** The name the row lists the record under (`RowText.rowTitleOf`). */
   readonly title: string
   readonly detail: RowText.RowDetail
-  /** Its last line: its reason tag or where it goes with its kept record, for a person its file and how many records reference it, how many are combined with it, and whether it is not needed ({@link reasonLineOf}). */
+  /** Its last line: its reason tag or where it goes with its kept record, for a person its file and how many records reference it, how many are combined into it, and whether it is not needed ({@link reasonLineOf}). */
   readonly reasonLine: string
   /** How many records are combined with it, which its edit chip reads (`editChipOf`). */
   readonly recordsCombinedIntoIt: number
-  /** The kept record it is combined with, as a sentence names it (`CombinedRecordText.recordFromFileOf`), which its choice names; `None` for a record combined with no imported record. */
+  /** The kept record it is combined into, as a sentence names it (`CombinedRecordText.recordFromFileOf`), which its choice names; `None` for a record combined into no imported record. */
   readonly keptRecordNameIfCombined: Option.Option<string>
   /** The existing records it could merge into, each with the title its option names it by. */
   readonly possibleMerges: readonly RowPossibleMerge[]
@@ -127,10 +127,10 @@ const isPerson = (row: IncomingResource.Type): boolean =>
 
 /**
  * The last line of `decided`'s row: its reason tag (`ReasonTag.reasonTagOf`),
- * or, for a record combined with an imported record, where it goes
+ * or, for a record combined into an imported record, where it goes
  * (`combinedInto`, `CombinedRecordText.combinedIntoTextOf`); for a person also
  * its file in `batch` and how many records reference it; how many records
- * are combined with it (`recordsCombinedIntoIt`); then whether it is not needed,
+ * are combined into it (`recordsCombinedIntoIt`); then whether it is not needed,
  * which for a person stands in place of the count of referrers
  * (`personReasonLine`).
  */
@@ -175,7 +175,7 @@ const isDecidedRecord = (resolved: PlanResolution.ResolvedRecord): resolved is D
  * The row of `decided`, a record of `review` decided automatically: what
  * `review` says of it (`recordReviewOf`), titled as `referencedRecords`
  * titles it, each existing record it could merge into titled once, and the
- * kept record it is combined with, if any.
+ * kept record it is combined into, if any.
  */
 const rowFromResolved = (
   review: ReviewForRows,

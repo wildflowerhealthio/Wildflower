@@ -34,6 +34,7 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import { planOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { otherRecordCollidingWith } from '../choose-existing.ts'
 import {
   combineCandidatesOfType,
   combineIncomingRecords,
@@ -49,7 +50,7 @@ import {
  * with it, a reference to a Patient in no file the server holds, an id
  * minted over a server record under a derived id), what the server holds
  * of them, and the reviewer's steps over its plan, each a choice, a
- * combination with another incoming record, a reset or an edit (among them one that
+ * combination into another incoming record, a reset or an edit (among them one that
  * leaves the record's resource as it is).
  */
 
@@ -383,7 +384,9 @@ const generatedPlanOf = ({ fileSetRecords, server }: GeneratedImport): ImportPla
  * choice, an edit (by `option` among its type's edits), an edit to the
  * record's own resource, or its edit cleared. A choice other than the
  * record's combination undoes it, and so does a reset. An edit of a record
- * combined with another changes nothing, as the machine has it.
+ * combined into another changes nothing, as the machine has it, and nor
+ * does a merge into a server record another record's id collides with
+ * (`otherRecordCollidingWith`), which a pick is refused for.
  */
 interface PlanStep {
   readonly index: number
@@ -507,7 +510,7 @@ const afterPlanStep = (
           const { record } = entry
           const resourceType = IncomingResource.resourceTypeOf(record)
           if (change === 'reset') return ImportPlan.reset(plan, [RecordKeyed.keyOf(record)])
-          if (RecordReviewed.isCombinedWithIncoming(entry) && change !== 'choose') return plan
+          if (RecordReviewed.isCombinedIntoIncoming(entry) && change !== 'choose') return plan
           if (change === 'clearEdit')
             return ImportPlan.setEdit(plan, RecordKeyed.keyOf(record), Option.none())
           if (change === 'editAsItIs')
@@ -524,7 +527,13 @@ const afterPlanStep = (
             )
           return Option.match(pickOf(choicesFor(resourceType), option), {
             onNone: () => plan,
-            onSome: (choice) => ImportPlan.choose(plan, [RecordKeyed.keyOf(record)], choice),
+            onSome: (choice) => {
+              const key = RecordKeyed.keyOf(record)
+              const isRefused = Option.exists(RecordChoice.existingRecordOf(choice), (existing) =>
+                Option.isSome(otherRecordCollidingWith(plan, key, existing))
+              )
+              return isRefused ? plan : ImportPlan.choose(plan, [key], choice)
+            },
           })
         },
       })

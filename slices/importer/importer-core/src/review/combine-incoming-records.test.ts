@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the properties read a whole import: its plan, its choices, its write and what an edit keeps
 import { isDeepStrictEqual } from 'node:util'
 
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
@@ -7,6 +8,7 @@ import {
   literalReferenceOf,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Either, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -71,7 +73,7 @@ import * as PlanResolution from './resolve/plan-resolution.ts'
 import { synthesizedCombinationOf } from './synthesize-combined-resource.ts'
 
 /**
- * Covers one incoming record combined with another, from the choice to the
+ * Covers one incoming record combined into another, from the choice to the
  * write: which records it can be combined with, the one choice and at most one
  * edit a combination makes, what is written and where references land for each
  * choice of the terminal record, and what holds of the write
@@ -224,7 +226,7 @@ describe('combineIncomingRecords, the record combined in goes wherever the termi
     })
     const edited = ImportPlan.setEdit(mergedIntoStored, keyOf(fromClinic), Option.some(clinicEdit))
 
-    // Act — the pharmacy's Tyra combined with the lab's, so into the stored record ahead of the clinic's
+    // Act — the pharmacy's Tyra combined into the lab's, so into the stored record ahead of the clinic's
     const plan = withCombination(edited, fromPharmacy, fromLab)
 
     // Assert
@@ -295,7 +297,7 @@ describe('combineIncomingRecords, the record combined in goes wherever the termi
 })
 
 describe('combineIncomingRecords, a chain of combinations', () => {
-  /** The pharmacy's Tyra combined with the lab's, then the lab's with the clinic's. */
+  /** The pharmacy's Tyra combined into the lab's, then the lab's into the clinic's. */
   const pharmacyIntoLabIntoClinic = (): ImportPlan.Type =>
     withCombination(
       withCombination(planOf([fromLab, fromPharmacy, fromClinic]), fromPharmacy, fromLab),
@@ -329,7 +331,7 @@ describe('combineIncomingRecords, a chain of combinations', () => {
     })
   })
 
-  it('should give a record back to the one it was combined with once that one’s combination is undone', () => {
+  it('should give a record back to the one it was combined into once that one’s combination is undone', () => {
     // Arrange
     const plan = pharmacyIntoLabIntoClinic()
 
@@ -351,8 +353,8 @@ describe('combineIncomingRecords, a chain of combinations', () => {
 })
 
 describe('combineIncomingRecords, the choice and the edit it makes', () => {
-  it('should refuse a record that is itself combined with another as the terminal one, naming it, so the plan stays as it is', () => {
-    // Arrange — the pharmacy's Tyra combined with the lab's
+  it('should refuse a record that is itself combined into another as the terminal one, naming it, so the plan stays as it is', () => {
+    // Arrange — the pharmacy's Tyra combined into the lab's
     const plan = withCombination(planOf([fromLab, fromPharmacy, fromClinic]), fromPharmacy, fromLab)
 
     // Act
@@ -368,7 +370,7 @@ describe('combineIncomingRecords, the choice and the edit it makes', () => {
     )
   })
 
-  it('should combine several records at once with the terminal one: one Patient, under its id, with every identifier', () => {
+  it('should combine several records at once into the terminal one: one Patient, under its id, with every identifier', () => {
     // Arrange
     const plan = planOf([fromLab, fromPharmacy, fromClinic, labResult, pharmacyResult])
 
@@ -414,7 +416,7 @@ describe('combineIncomingRecords, the choice and the edit it makes', () => {
     )
   })
 
-  it('should refuse a combination of no record with the terminal one', () => {
+  it('should refuse a combination of no record into the terminal one', () => {
     const plan = planOf([fromLab, fromPharmacy])
 
     expect(
@@ -599,7 +601,7 @@ describe('combineIncomingRecords and combineCandidatesOfType, who can be combine
     'tyra',
     'hospital.har'
   )
-  /** The lab's and clinic's Tyras free, the pharmacy's held by the server, the hospital's combined with the lab's. */
+  /** The lab's and clinic's Tyras free, the pharmacy's held by the server, the hospital's combined into the lab's. */
   const planOfFour = (): ImportPlan.Type =>
     withCombination(
       planOf(
@@ -661,7 +663,7 @@ describe('combineIncomingRecords and combineCandidatesOfType, who can be combine
     )
   })
 
-  it('should refuse a record already combined with another as one to combine, naming it', () => {
+  it('should refuse a record already combined into another as one to combine, naming it', () => {
     const combinedPlan = combineIncomingRecords(planOfFour(), {
       otherConstituents: [keyOf(fromHospital)],
       terminal: keyOf(fromClinic),
@@ -689,7 +691,7 @@ describe('combineIncomingRecords, an implied record that is terminal or on a cha
   )
 
   it('should write the server record an implied terminal record goes into, with its identifier, the combined record’s and its edit', () => {
-    // Arrange — the implied Tyra merged into her stored record, then the pharmacy's combined with her, with an edit stating her gender and phone
+    // Arrange — the implied Tyra merged into her stored record, then the pharmacy's combined into her, with an edit stating her gender and phone
     const edit = detached(tyraWire('lab-tyra', { gender: 'female', telecom: PHONE }))
     const plan = withCombination(
       ImportPlan.choose(
@@ -730,7 +732,7 @@ describe('combineIncomingRecords, an implied record that is terminal or on a cha
   })
 
   it('should keep an implied record in the middle of a chain a decoded record is on, its identifier written', () => {
-    // Arrange — the pharmacy's Tyra combined with the implied ghost, and the ghost with the clinic's Tyra
+    // Arrange — the pharmacy's Tyra combined into the implied ghost, and the ghost into the clinic's Tyra
     const plan = withCombination(
       withCombination(planOf([fromPharmacy, impliedGhost, fromClinic]), fromPharmacy, impliedGhost),
       impliedGhost,
@@ -756,7 +758,7 @@ describe('combineIncomingRecords, an implied record that is terminal or on a cha
   })
 
   it('should keep every implied record on a chain from a decoded record to an implied one, their identifiers written under the last', () => {
-    // Arrange — the pharmacy's Tyra combined with the implied ghost, and the ghost with the implied Tyra of the lab
+    // Arrange — the pharmacy's Tyra combined into the implied ghost, and the ghost into the implied Tyra of the lab
     const plan = withCombination(
       withCombination(
         planOf([fromPharmacy, impliedGhost, impliedByLab]),
@@ -785,8 +787,8 @@ describe('combineIncomingRecords, an implied record that is terminal or on a cha
     })
   })
 
-  it('should leave out an implied record combined with another that no kept record names or is combined with', () => {
-    // Arrange — the implied ghost combined with the implied Tyra, beside the pharmacy's Tyra
+  it('should leave out an implied record combined into another that no kept record names or is combined with', () => {
+    // Arrange — the implied ghost combined into the implied Tyra, beside the pharmacy's Tyra
     const plan = withCombination(
       planOf([impliedByLab, impliedGhost, fromPharmacy]),
       impliedGhost,
@@ -806,7 +808,7 @@ describe('combineIncomingRecords, an implied record that is terminal or on a cha
   })
 
   it('should count a left-out record combined into a new record unneeded with it, though it would add no identifier', () => {
-    // Arrange — two implied Patients nothing names: one carrying two identifiers, one keyed by the second of them, combined with the first
+    // Arrange — two implied Patients nothing names: one carrying two identifiers, one keyed by the second of them, combined into the first
     const impliedWithCard = fileSetRecordOf(
       detached({
         ...tyraWire('rx-tyra', {}, OTHER_SOURCE),
@@ -840,8 +842,8 @@ describe('combineIncomingRecords, an implied record that is terminal or on a cha
 })
 
 describe('combineCandidatesOfType', () => {
-  it('should offer every record of the type combined with no other, a person once, in merge order', () => {
-    // Arrange — the pharmacy's Tyra combined with the lab's
+  it('should offer every record of the type combined into no other, a person once, in merge order', () => {
+    // Arrange — the pharmacy's Tyra combined into the lab's
     const plan = withCombination(
       planOf([fromLab, fromPharmacy, fromClinic, labResult]),
       fromPharmacy,
@@ -974,7 +976,7 @@ describe('recordsToCombineOf', () => {
 })
 
 describe('combineIncomingRecords, implied records', () => {
-  it('should write an implied record nothing names once a decoded record is combined with it', () => {
+  it('should write an implied record nothing names once a decoded record is combined into it', () => {
     // Arrange — the lab only implies Tyra, and no record of the import names her
     const impliedByLab = fileSetRecordOf(fromLab.resource, 'tyra#placeholder', 'lifelabs.pdf', {
       isImplied: true,
@@ -995,7 +997,7 @@ describe('combineIncomingRecords, implied records', () => {
   })
 
   it('should add the identifiers of an implied record combined into a new record once a record kept names it', () => {
-    // Arrange — the lab implies a Patient keyed by `ghost`, its result names her by it, and she is combined with the pharmacy's Tyra
+    // Arrange — the lab implies a Patient keyed by `ghost`, its result names her by it, and she is combined into the pharmacy's Tyra
     const impliedGhost = fileSetRecordOf(
       detached(tyraWire('ghost')),
       'ghost#placeholder',
@@ -1264,17 +1266,19 @@ const ADDED_LABELS: readonly PlanResolution.Label[] = [
 
 /**
  * The top-level fields `edit` changes from `resource`, the record's own,
- * beside their values as edited: each that holds no reference, but the id
- * and the identifiers, which Resolve rewrites.
+ * beside their values as edited. Left out is what Resolve rewrites: the
+ * id, the identifiers, each field that holds a reference, and `meta` when
+ * it names the source file (`MetaSource.sourceOf`).
  */
 const fieldsEditChanges = (
   resource: FhirResource,
   edit: FhirResource
 ): Readonly<Record<string, unknown>> => {
   const withReferences = new Set(
-    [resource, edit].flatMap((held) =>
-      ResourceReferences.collect(held).map(({ path }) => path.split(/[.[]/)[0])
-    )
+    [resource, edit].flatMap((held) => [
+      ...ResourceReferences.collect(held).map(({ path }) => path.split(/[.[]/)[0]),
+      ...(Option.isSome(MetaSource.sourceOf(held)) ? ['meta'] : []),
+    ])
   )
   const own = new Map<string, unknown>(Object.entries(resource))
   return Object.fromEntries(
@@ -1298,7 +1302,7 @@ const STEP_ARBITRARIES = [
 
 describe('An import with combinations of incoming records, whatever the reviewer’s steps', () => {
   it.each(STEP_ARBITRARIES)(
-    'should never hold an edit of a record combined with another, and block the write exactly on the records nothing is decided for, while a decision is waited on, over $steps',
+    'should never hold an edit of a record combined into another, and block the write exactly on the records nothing is decided for, while a decision is waited on, over $steps',
     ({ stepArbitrary }) => {
       fc.assert(
         fc.property(
@@ -1314,7 +1318,7 @@ describe('An import with combinations of incoming records, whatever the reviewer
               combinedAndEdited: plan.entries
                 .filter(
                   (entry) =>
-                    RecordReviewed.isCombinedWithIncoming(entry) && RecordReviewed.isEdited(entry)
+                    RecordReviewed.isCombinedIntoIncoming(entry) && RecordReviewed.isEdited(entry)
                 )
                 .map(keyOf),
               blockedBy: blockedBy(plan),

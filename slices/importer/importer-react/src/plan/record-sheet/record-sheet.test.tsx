@@ -57,7 +57,7 @@ import { RecordSheet } from './record-sheet.tsx'
  * reference a record by field, and the references a record makes, a
  * reference to a record of the import showing that record; then its JSON
  * editor: an edit kept, changed and removed, and an edit refused; then a
- * record combined with another imported record, and its kept record.
+ * record combined into another imported record, and its kept record.
  */
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {

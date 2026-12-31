@@ -113,8 +113,8 @@ describe('ImportPlan.idIfAdded', () => {
 })
 
 describe('ImportPlan.terminalEntryOf, terminalChoiceOf, isUndecided and idIfAdded', () => {
-  it('should read a record combined with another through the terminal one, and every other record through itself', () => {
-    // Arrange — the pharmacy's Tyra combined with the lab's, the lab's saved as new, then not added
+  it('should read a record combined into another through the terminal one, and every other record through itself', () => {
+    // Arrange — the pharmacy's Tyra combined into the lab's, the lab's saved as new, then not added
     const plan = pharmacyIntoLab()
     const notAdded = ImportPlan.choose(plan, [RecordKeyed.keyOf(fromLab)], RecordChoice.DontAdd())
 
@@ -180,7 +180,7 @@ describe('ImportPlan.terminalEntryOf, terminalChoiceOf, isUndecided and idIfAdde
           ImportPlan.choose(
             chosen,
             [RecordKeyed.keyOf(fileSetRecord)],
-            RecordChoice.CombineWithIncomingRecord({ nextConstituent })
+            RecordChoice.CombineIntoIncomingRecord({ nextConstituent })
           ),
         planOf([fromLab, fromPharmacy])
       )
@@ -229,7 +229,7 @@ describe('ImportPlan.keysToDecide', () => {
     )
 
   it('should give one key, that of the terminal record, for an undecided record with two other constituents', () => {
-    // Arrange — the pharmacy's and the clinic's Tyra combined with the lab's, which is asked of the reviewer
+    // Arrange — the pharmacy's and the clinic's Tyra combined into the lab's, which is asked of the reviewer
     const plan = withCombination(
       withCombination(
         planAsking([fromLab, fromPharmacy, fromClinic], [fromLab]),
@@ -248,7 +248,7 @@ describe('ImportPlan.keysToDecide', () => {
   })
 
   it('should give each undecided record once, in plan order, at the place of the first record it leaves undecided', () => {
-    // Arrange — the pharmacy's Tyra, first in the plan, combined with the lab's, last; the lab's and the clinic's asked of the reviewer
+    // Arrange — the pharmacy's Tyra, first in the plan, combined into the lab's, last; the lab's and the clinic's asked of the reviewer
     const plan = withCombination(
       planAsking([fromPharmacy, fromClinic, fromLab], [fromLab, fromClinic]),
       fromPharmacy,
@@ -268,10 +268,10 @@ describe('ImportPlan.keysToDecide', () => {
       ImportPlan.choose(
         planOf([fromLab, fromPharmacy]),
         [RecordKeyed.keyOf(fromPharmacy)],
-        RecordChoice.CombineWithIncomingRecord({ nextConstituent: RecordKeyed.keyOf(fromLab) })
+        RecordChoice.CombineIntoIncomingRecord({ nextConstituent: RecordKeyed.keyOf(fromLab) })
       ),
       [RecordKeyed.keyOf(fromLab)],
-      RecordChoice.CombineWithIncomingRecord({ nextConstituent: RecordKeyed.keyOf(fromPharmacy) })
+      RecordChoice.CombineIntoIncomingRecord({ nextConstituent: RecordKeyed.keyOf(fromPharmacy) })
     )
 
     // Act

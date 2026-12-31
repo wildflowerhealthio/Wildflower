@@ -162,10 +162,10 @@ const namedRecordKeysOf = (memo: Type, resource: FhirResource): RecordKeyIndex.N
 /**
  * The terminal entry of `entry`'s record in `plan`
  * (`ImportPlan.terminalEntryOf`) when that is another entry: none for a
- * record combined with no incoming record, and when there is none.
+ * record combined into no incoming record, and when there is none.
  *
  * @remarks
- * What a key gains for a record combined with an incoming record: what
+ * What a key gains for a record combined into an incoming record: what
  * becomes of it is read from that other entry, which can change while its
  * own stays the same object. A combined record with no terminal entry gains
  * nothing, and nothing is decided for it whatever else the plan holds, so its own entry is still all its key needs.
@@ -174,11 +174,11 @@ const terminalEntryIfAnother = (
   plan: ImportPlan.Type,
   entry: PlanEntry.Type
 ): readonly PlanEntry.Type[] =>
-  RecordReviewed.isCombinedWithIncoming(entry)
+  RecordReviewed.isCombinedIntoIncoming(entry)
     ? Option.toArray(ImportPlan.terminalEntryOf(plan, entry))
     : NO_OTHER_ENTRY
 
-/** No terminal entry but the record's own: one list, so reading it for a record combined with none makes nothing. */
+/** No terminal entry but the record's own: one list, so reading it for a record combined into none makes nothing. */
 const NO_OTHER_ENTRY: readonly PlanEntry.Type[] = []
 
 /**

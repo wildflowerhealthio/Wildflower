@@ -2031,7 +2031,7 @@ describe('ImporterScreen', () => {
       }).toEqual({ row: ['Tyra Banks', '1990-01-02'], written: ['1990-01-02'] })
     })
 
-    it('says above the write bar that a read again did not keep an edit, until the next choice', async () => {
+    it('says above the write bar that a read again did not carry an edit over, until the next choice', async () => {
       // Arrange — a capture and a study, Tyra Banks edited
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })

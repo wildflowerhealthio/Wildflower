@@ -18,13 +18,13 @@ import { reviewOf } from './review.ts'
 
 /**
  * Covers the other constituents of each terminal record of a plan, as a
- * page that lists them reads it: combined with it straight or through
+ * page that lists them reads it: combined into it straight or through
  * another; and what a review says of each.
  */
 
 const keyOf = RecordKeyed.keyOf
 
-/** The three Tyras with a result: the pharmacy's combined with the lab's, then the lab's with the clinic's. */
+/** The three Tyras with a result: the pharmacy's combined into the lab's, then the lab's into the clinic's. */
 const pharmacyIntoLabIntoClinic = (): ImportPlan.Type =>
   withCombination(
     withCombination(planOf([fromLab, fromPharmacy, fromClinic, labResult]), fromPharmacy, fromLab),
@@ -50,7 +50,7 @@ describe('CombinedRecords.groupedByTerminalEntry and otherConstituentsOf', () =>
     })
   })
 
-  it('should give no entries, one value for every record, for a record nothing is combined with', () => {
+  it('should give no entries, one value for every record, for a record nothing is combined into', () => {
     // Arrange
     const combinedRecords = CombinedRecords.groupedByTerminalEntry(pharmacyIntoLabIntoClinic())
 

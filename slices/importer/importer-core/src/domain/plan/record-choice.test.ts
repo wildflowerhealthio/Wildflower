@@ -17,20 +17,20 @@ import * as RecordChoice from './record-choice.ts'
  * into, and when two are one; and the three merges a reviewer moves between.
  */
 
-/** Combine with the incoming record under the key given `batchScopedKey`. */
-const combineWithIncoming = (batchScopedKey: string): RecordChoice.Type =>
-  RecordChoice.CombineWithIncomingRecord({ nextConstituent: keyByBatchScopedKey(batchScopedKey) })
+/** Combine into the incoming record under the key given `batchScopedKey`. */
+const combineIntoIncoming = (batchScopedKey: string): RecordChoice.Type =>
+  RecordChoice.CombineIntoIncomingRecord({ nextConstituent: keyByBatchScopedKey(batchScopedKey) })
 
 /** Merge into `existing`, taking `fields`. */
 const mergeInto = (existing: typeof storedTyra, ...fields: readonly string[]): RecordChoice.Type =>
   RecordChoice.MergeIntoExistingRecord({ existing, fieldsTaken: HashSet.fromIterable(fields) })
 
 describe('RecordChoice.existingRecordOf', () => {
-  it('should give a merge’s existing record, and none for a combination with an incoming record, Save as new and Don’t add', () => {
+  it('should give a merge’s existing record, and none for a combination into an incoming record, Save as new and Don’t add', () => {
     // Arrange / Act
     const existing = [
       mergeInto(storedBrown, 'gender'),
-      combineWithIncoming('lab-tyra'),
+      combineIntoIncoming('lab-tyra'),
       RecordChoice.SaveAsNewRecord(),
       RecordChoice.DontAdd(),
     ].map(RecordChoice.existingRecordOf)
@@ -46,10 +46,10 @@ describe('RecordChoice.existingRecordOf', () => {
 })
 
 describe('RecordChoice.nextConstituentOf and isTerminal', () => {
-  it('should give the key a combination with an incoming record names, and hold every other choice terminal', () => {
+  it('should give the key a combination into an incoming record names, and hold every other choice terminal', () => {
     // Arrange
     const choices = [
-      combineWithIncoming('lab-tyra'),
+      combineIntoIncoming('lab-tyra'),
       mergeInto(storedTyra),
       RecordChoice.SaveAsNewRecord(),
       RecordChoice.DontAdd(),
@@ -81,9 +81,9 @@ describe('RecordChoice.mergesIntoSameRecord', () => {
         'Tyra stored',
       ],
       [mergeInto(storedBrown), 'Dr. Brown stored'],
-      [combineWithIncoming('lab-tyra'), 'the lab’s Tyra'],
-      [combineWithIncoming('lab-tyra'), 'the lab’s Tyra'],
-      [combineWithIncoming('rx-tyra'), 'the pharmacy’s Tyra'],
+      [combineIntoIncoming('lab-tyra'), 'the lab’s Tyra'],
+      [combineIntoIncoming('lab-tyra'), 'the lab’s Tyra'],
+      [combineIntoIncoming('rx-tyra'), 'the pharmacy’s Tyra'],
       [RecordChoice.SaveAsNewRecord(), 'none'],
       [RecordChoice.DontAdd(), 'none'],
     ]
@@ -126,13 +126,13 @@ describe('RecordChoice.equivalence', () => {
     ]).toEqual([false, false])
   })
 
-  it('should hold two combines with an incoming record one when they name the record under one key', () => {
+  it('should hold two combinations into an incoming record one when they name the record under one key', () => {
     // Arrange / Act
     const equivalent = [
-      RecordChoice.equivalence(combineWithIncoming('lab-tyra'), combineWithIncoming('lab-tyra')),
-      RecordChoice.equivalence(combineWithIncoming('lab-tyra'), combineWithIncoming('rx-tyra')),
-      RecordChoice.equivalence(combineWithIncoming('lab-tyra'), RecordChoice.SaveAsNewRecord()),
-      RecordChoice.equivalence(combineWithIncoming('lab-tyra'), mergeInto(storedTyra)),
+      RecordChoice.equivalence(combineIntoIncoming('lab-tyra'), combineIntoIncoming('lab-tyra')),
+      RecordChoice.equivalence(combineIntoIncoming('lab-tyra'), combineIntoIncoming('rx-tyra')),
+      RecordChoice.equivalence(combineIntoIncoming('lab-tyra'), RecordChoice.SaveAsNewRecord()),
+      RecordChoice.equivalence(combineIntoIncoming('lab-tyra'), mergeInto(storedTyra)),
     ]
 
     // Assert

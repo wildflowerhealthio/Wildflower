@@ -11,7 +11,7 @@ import type * as RecordKey from '../records/record-key.ts'
 
 /**
  * Merge the record into an existing record, taking `fieldsTaken` from the
- * import, combine it with another incoming record, save the record as a new
+ * import, combine it into another incoming record, save the record as a new
  * one, or don't add it.
  *
  * @remarks
@@ -27,7 +27,7 @@ import type * as RecordKey from '../records/record-key.ts'
  * and the references to it, to that record. Content comes from the terminal
  * constituent, plus whatever the reviewer's edit takes from the others.
  *
- * `CombineWithIncomingRecord` says the record is the same thing as the
+ * `CombineIntoIncomingRecord` says the record is the same thing as the
  * incoming record under `nextConstituent`, the next constituent along the
  * chain. It takes no field: nothing is written for the record, and what
  * becomes of it is read from its terminal record, never from this choice
@@ -39,7 +39,7 @@ type Type = Data.TaggedEnum<{
     readonly existing: FhirResourceWithId
     readonly fieldsTaken: HashSet.HashSet<string>
   }
-  CombineWithIncomingRecord: {
+  CombineIntoIncomingRecord: {
     readonly nextConstituent: RecordKey.Type
   }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -50,7 +50,7 @@ type Type = Data.TaggedEnum<{
 
 const {
   MergeIntoExistingRecord,
-  CombineWithIncomingRecord,
+  CombineIntoIncomingRecord,
   SaveAsNewRecord,
   DontAdd,
   $is: is,
@@ -60,7 +60,7 @@ const {
 /**
  * A terminal choice: one that decides by itself what becomes of a record
  * (merge into an existing record, save as new, don't add), as against
- * `CombineWithIncomingRecord`, which names the next constituent along the
+ * `CombineIntoIncomingRecord`, which names the next constituent along the
  * chain of combinations. A terminal record (`ImportPlan.terminalEntryOf`) holds one,
  * or none.
  */
@@ -70,7 +70,7 @@ type Terminal = Data.TaggedEnum.Value<
 >
 
 /** Whether `choice` is a terminal choice ({@link Terminal}). */
-const isTerminal = (choice: Type): choice is Terminal => !is('CombineWithIncomingRecord')(choice)
+const isTerminal = (choice: Type): choice is Terminal => !is('CombineIntoIncomingRecord')(choice)
 
 /**
  * Merge into `existing`, taking the field of every one of `differences`,
@@ -101,9 +101,9 @@ const existingRecordOf = (choice: Type): Option.Option<FhirResourceWithId> =>
     Option.map(({ existing }) => existing)
   )
 
-/** The key of the constituent this choice combines its record with; `None` for a terminal choice. */
+/** The key of the constituent this choice combines its record into; `None` for a terminal choice. */
 const nextConstituentOf = (choice: Type): Option.Option<RecordKey.Type> =>
-  Option.liftPredicate(choice, is('CombineWithIncomingRecord')).pipe(
+  Option.liftPredicate(choice, is('CombineIntoIncomingRecord')).pipe(
     Option.map(({ nextConstituent }) => nextConstituent)
   )
 
@@ -137,7 +137,7 @@ export {
   isTerminal,
   match,
   MergeIntoExistingRecord,
-  CombineWithIncomingRecord,
+  CombineIntoIncomingRecord,
   mergeFillingGaps,
   mergesIntoSameRecord,
   mergeTakingEveryField,

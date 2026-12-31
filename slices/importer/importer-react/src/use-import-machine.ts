@@ -90,7 +90,7 @@ interface ImportActions {
   ) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `IncomingRecordsCombined`: combine the
-   * records under `otherConstituents` with the incoming record under
+   * records under `otherConstituents` into the incoming record under
    * `terminal`, the kept one, and make `editOfTerminal` that record's edit
    * when the reviewer made one. It removes the other constituents' own
    * edits without asking: the combine dialog (`CombineRecordsDialog`) has
@@ -98,14 +98,14 @@ interface ImportActions {
    * records can be combined.
    */
   readonly combineIncomingRecords: (
-    merge: IncomingRecordsCombination
+    combination: IncomingRecordsCombination
   ) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `RecordEditSet`: make `edit` the resource
    * of the record under `key`, in place of the one decoded, or take its
    * edit away with `None`. Taken only at Reviewing, and only when the plan
    * under review holds a record under `key`. A read again keeps no edit;
-   * the page shows how many were not kept.
+   * the page shows how many were not carried over.
    */
   readonly setRecordEdit: (key: RecordKey.Type, edit: Option.Option<FhirResource>) => void
   /**
@@ -126,8 +126,8 @@ interface ImportActions {
    * file sets of `fileSetIds`, each of `format`, at Reviewing and Writing. At
    * Reviewing it also starts a read again: every file set whose settings
    * are not those it was read under is read again, and the batch is
-   * planned again. The reviewer's choices are kept for the records the new
-   * plan still has; the page shows how many were not kept. A read again
+   * planned again. The reviewer's choices are carried over for the records the new
+   * plan still has; the page shows how many were not carried over. A read again
    * under way is aborted.
    */
   readonly changeSettings: <K extends FormatKind>(

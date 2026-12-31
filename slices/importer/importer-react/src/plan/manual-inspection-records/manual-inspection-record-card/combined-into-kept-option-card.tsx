@@ -10,7 +10,7 @@ import { rowTitleOf } from '../../wording/row-text.ts'
 import { OptionBody } from './option-body.tsx'
 
 /**
- * The option card of the kept record a record is combined with, selected:
+ * The option card of the kept record a record is combined into, selected:
  * the kept record, read from its file. Where the combined record goes with
  * it is said over the card's options. It is shown only while that is the record's choice, which the
  * combine dialog makes, so selecting it changes nothing.

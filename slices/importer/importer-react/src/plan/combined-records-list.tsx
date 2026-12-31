@@ -16,12 +16,12 @@ interface CombinedRecordsListProps {
   readonly now: DateTime.Zoned
   /** The file sets of the batch, whose titles say which file each record is from. */
   readonly fileSets: BatchAsRead['fileSets']
-  /** The entries of the records combined with the kept record (`RecordReview`'s `otherConstituents`). */
+  /** The entries of the records combined into the kept record (`RecordReview`'s `otherConstituents`). */
   readonly entries: readonly PlanEntry.Type[]
 }
 
 /**
- * The records combined with a kept record, on its card and in its sheet:
+ * The records combined into a kept record, on its card and in its sheet:
  * each its name and the file it is from. A record is taken out of the combination
  * by any other choice on it, on its own row, card or sheet.
  */

@@ -41,7 +41,7 @@ const empty: Type = HashMap.empty()
  *   merge order
  *
  * @remarks
- * This is all a combination with an incoming record writes: identity, and no
+ * This is all a combination into an incoming record writes: identity, and no
  * content. Group adds the identifiers of a record's other files to it the
  * same way (`IncomingRecord.withIdentifiersAdded`). The combine dialog's
  * synthesized resource shows the identifiers by it too

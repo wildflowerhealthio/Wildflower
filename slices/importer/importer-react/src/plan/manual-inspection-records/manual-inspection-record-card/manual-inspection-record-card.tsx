@@ -52,7 +52,7 @@ interface ManualInspectionRecordCardProps {
   readonly fileTitle: string
   /** The file sets of the batch, whose titles say which file each other record the card names is from: the same object for as long as the plan is up. */
   readonly fileSets: BatchAsRead['fileSets']
-  /** Where the record goes with its kept record, as a sentence that names that record (`CombinedRecordText.combinedIntoTextWithWayOutOf`); `None` for a record combined with no imported record. */
+  /** Where the record goes with its kept record, as a sentence that names that record (`CombinedRecordText.combinedIntoTextWithWayOutOf`); `None` for a record combined into no imported record. */
   readonly combinedInto: Option.Option<string>
   /** The card's DOM id, which the write bar scrolls to. */
   readonly domId: string
@@ -73,10 +73,10 @@ interface ManualInspectionRecordCardProps {
  * chosen. Its list holds which record the picker is open for and shows the
  * picker.
  *
- * A record combined with another imported record says, under its meta line,
+ * A record combined into another imported record says, under its meta line,
  * where it goes with its kept record (`combinedInto`); that kept record is
  * its first option, selected (`CombinedIntoKeptOptionCard`). Any other option
- * takes it out of the combination. A kept record lists the records combined with
+ * takes it out of the combination. A kept record lists the records combined into
  * it under its options (`CombinedRecordsList`).
  *
  * @remarks

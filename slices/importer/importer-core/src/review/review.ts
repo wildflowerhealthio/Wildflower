@@ -41,7 +41,7 @@ interface Review extends PlannedBatch {
   readonly write: ImportWrite.Type
   /** The possible merges of each entry of the plan that has an existing record. */
   readonly possibleMerges: PossibleMerges
-  /** Which records of the plan are combined with which (`CombinedRecords.groupedByTerminalEntry`). */
+  /** Which records of the plan are combined into which (`CombinedRecords.groupedByTerminalEntry`). */
   readonly combinedRecords: CombinedRecords.Type
   readonly resolutionMemo: ResolutionMemo.Type
 }
