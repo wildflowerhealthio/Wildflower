@@ -10,7 +10,6 @@ import {
   withLocalNetworkAccessHint,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
-  DEFAULT_SERVER_PRESET_GROUPS,
   MENU_COPY,
   RELAY_GROUP_NAME,
   RELAY_NAME_DESCRIPTION,
@@ -41,7 +40,7 @@ interface FhirR4ConnectMenuProps {
    * launch's callback.
    */
   readonly redirectUri: string
-  /** The one-click choices, grouped by server; defaults to {@link DEFAULT_SERVER_PRESET_GROUPS}. */
+  /** The one-click choices, grouped by server; defaults to `serverPresetGroupsFor('fhir-r4')`. */
   readonly presetGroups?: readonly ServerPresetGroup[]
   /**
    * Why the last launch failed, when the page was reached by failing one —
@@ -52,9 +51,10 @@ interface FhirR4ConnectMenuProps {
 }
 
 /**
- * Props for a {@link ConnectMenu} that signs the Wildflower launcher in to a
- * server. The menu picks the server, from the wildflower target's
- * `serverPresetGroupsFor` groups and its entries; the caller runs the sign-in.
+ * Props for a {@link ConnectMenu} on a page that runs its own sign-in to a
+ * Wildflower server, as the launcher and the App Catalog do. The menu picks
+ * the server, from its preset groups and its entries; the caller runs the
+ * sign-in.
  */
 interface WildflowerConnectMenuProps {
   readonly target: 'wildflower'
@@ -88,6 +88,8 @@ interface WildflowerConnectMenuProps {
    * `?server=`) does not start a second sign-in.
    */
   readonly autoConnect?: boolean
+  /** The one-click choices, grouped by server; defaults to `serverPresetGroupsFor('wildflower')`. */
+  readonly presetGroups?: readonly ServerPresetGroup[]
 }
 
 /**
@@ -191,10 +193,7 @@ const ConnectMenu = (props: ConnectMenuProps): JSX.Element => {
   const launching = state.kind === 'launching'
   const chosenServer = props.target === 'wildflower' ? props.chosenServer : undefined
   const copy = MENU_COPY[props.target]
-  const presetGroups =
-    props.target === 'fhir-r4'
-      ? (props.presetGroups ?? DEFAULT_SERVER_PRESET_GROUPS)
-      : serverPresetGroupsFor('wildflower')
+  const presetGroups = props.presetGroups ?? serverPresetGroupsFor(props.target)
 
   /**
    * Connect to `serverUrl` the target's way, resolving to a problem to show or

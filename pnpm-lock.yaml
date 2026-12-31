@@ -280,6 +280,9 @@ importers:
 
   apps/app-catalog/app-catalog-web:
     dependencies:
+      '@effect/platform':
+        specifier: 'catalog:'
+        version: 0.97.4(effect@3.22.6)
       '@fontsource-variable/atkinson-hyperlegible-mono':
         specifier: 'catalog:'
         version: 5.3.1
@@ -295,15 +298,30 @@ importers:
       '@wildflowerhealthio/app-catalog-core-js':
         specifier: workspace:*
         version: link:../../../slices/app-catalog-core-js
+      '@wildflowerhealthio/authorization-core':
+        specifier: workspace:*
+        version: link:../../../slices/authorization/authorization-core
       '@wildflowerhealthio/branding-core':
         specifier: workspace:*
         version: link:../../../slices/branding/branding-core
       '@wildflowerhealthio/branding-react':
         specifier: workspace:*
         version: link:../../../slices/branding/branding-react
+      '@wildflowerhealthio/fhir-r4-react':
+        specifier: workspace:*
+        version: link:../../../slices/fhir/fhir-r4-react
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
       '@wildflowerhealthio/react-tundraish':
         specifier: workspace:*
         version: link:../../../global/react-tundraish
+      '@wildflowerhealthio/shared-structures-core':
+        specifier: workspace:*
+        version: link:../../../slices/shared-structures/shared-structures-core
+      '@wildflowerhealthio/smart-app-react':
+        specifier: workspace:*
+        version: link:../../../slices/smart-app-react
       effect:
         specifier: 'catalog:'
         version: 3.22.6

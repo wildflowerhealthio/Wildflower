@@ -42,7 +42,7 @@ expectations go unmet:
    and terms, with `type: "smart-app"` and `contentLanguage: "en-CA"`. Its OAuth
    client goes in `preassignedCredentials`, with
    `registrationModes: ["preassigned"]`, and its `scopes` are those its config
-   requests: the launcher registers the app from them. `eligibilityCriteria`
+   requests: the launcher and this site register the app from them. `eligibilityCriteria`
    says who the app is for, naming the resources it reads in parentheses rather
    than FHIR or Wildflower. Another publisher's app takes its fields from what
    its own project publishes.
@@ -96,8 +96,36 @@ is found it says so and offers to clear the search and filters.
 `/app/<id>` is one app's page: its icon, name and publisher, its short
 description, its screenshots, what it does, who it is for, what it asks to
 access in words (`app-catalog-core-js`'s `requestedAccessOf`, with what its
-sign-in needs folded beneath), and its policies and contacts. An id
-the catalog doesn't list says so and links back to the list.
+sign-in needs folded beneath), and its policies and contacts. An id the
+catalog doesn't list is looked up among the connected server's own apps; one
+listed nowhere says so and links back to the list.
+
+### On a server
+
+Connected to a Wildflower server, the site adds apps to it. A launcher opens it
+with a SMART launch (`?iss=` and `launch`), or the reader picks a server with
+"connect your server". Either way it signs in there
+(`src/server-session/`, over `authorization-core/smart-client`), refusing
+before it leaves a server that isn't a Wildflower one, and comes back to the
+page it was on. The access token stays in memory and lasts minutes. The tab
+remembers which server it is signed in to (`signed-in-server.ts`), so a reload
+signs in again, and the URL names none, so a copied link takes nobody to it. A
+request the server refuses as no longer signed in offers to sign in again, back
+to the same page. A failed sign-in is said on the list and on an app's page,
+and neither a reload nor coming Back from the server repeats it. A server that
+doesn't answer in 20 seconds is given up on. Disconnect forgets the sign-in.
+
+Signed in (`src/set-up-apps/`):
+
+- The list marks each app that is set up, read from the server's list of its
+  clients, and starts with the apps that come with the server, from its own
+  `GET /apps`.
+- An app's page has **Add**, which registers its client with its launch page and
+  icon, or **Remove**, which asks first and signs the app out everywhere
+  (`app-catalog-core-js/registration`). The page says what the app asks for, so
+  it is Add's confirmation, and the list has no Add. An app that is never added
+  in advance says why instead, and the App Catalog doesn't offer to remove
+  itself.
 
 ### Reading the catalog
 

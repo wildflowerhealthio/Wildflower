@@ -3,8 +3,9 @@
 The **App Catalog**: Wildflower's
 [HALO 2.0.0-DFT-preBallot App Catalog](https://simplifier.net/guide/halo/Home/HALO-Components/App-Catalog),
 the SMART on FHIR apps worth trying with a Wildflower server, published at
-`https://app-catalog.wildflowerhealth.io/apps`. The catalog is not a SMART
-app: it has no OAuth client and no home-screen tile.
+`https://app-catalog.wildflowerhealth.io/apps`. The site is also a SMART app:
+opened from a launcher, or connected to a Wildflower server, it adds apps to
+that server and removes them. Signed out it is the public catalog.
 
 ## Packages
 
@@ -24,6 +25,13 @@ which the launcher reads catalogs with too.
   one's client id and scopes to the app's own config: the launcher registers an
   app from its entry
   ([Apps Explanation](../../docs/Apps/Explanation.md#the-launchers-home-screen)).
+- **No telemetry.** The site is a public page, so it asks no consent question
+  and reports nothing. It imports `ConnectMenu` from
+  `smart-app-react/connect-menu`, never the package's index, which would bring
+  the crash reporter into the bundle.
+- **It holds no health data** and asks for none: its scopes are `openid launch
+  wildflower/Client.crd`, the client a server registers for it
+  (`src/server-session/registration.ts`).
 - **A page reads the catalog from `/apps`**, as any HALO client does, so an
   edit reaches readers when it is published. The launcher's bundled copy is
   only a fallback, labelled as such, and is as old as the launcher's last

@@ -11,10 +11,13 @@ import { CATALOG_JSON_PATH } from '@wildflowerhealthio/app-catalog-core-js/locat
 import { Array, pipe, Schema } from 'effect'
 import type { JSX } from 'react'
 
+import { type IsAppSetUp, useIsAppSetUp } from '../set-up-apps/set-up-apps.ts'
 import { CatalogList } from './-catalog-list.tsx'
 import { CatalogRead } from './-catalog-read.tsx'
 import { PageTitle } from './-page-title.tsx'
 import { SearchControls } from './-search-controls.tsx'
+import { ServerApps } from './-server-apps.tsx'
+import { ServerLine } from './-server-line.tsx'
 
 /**
  * `?q=` as text. The router reads a value that looks like a number or a
@@ -82,8 +85,14 @@ const toggledIn = <A,>(values: readonly A[], value: A): readonly A[] | undefined
   return Array.isEmptyReadonlyArray(toggled) ? undefined : toggled
 }
 
+/** Props for {@link SearchableCatalog}. */
+interface SearchableCatalogProps {
+  readonly catalog: AppCatalog.Catalog
+  readonly isAppSetUp: IsAppSetUp
+}
+
 /** The catalog's apps under the search field and filter chips, narrowed by the URL's search. */
-function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }): JSX.Element {
+function SearchableCatalog({ catalog, isAppSetUp }: SearchableCatalogProps): JSX.Element {
   const { q: query = '', tag: tags = [], publisher: selectedPublisherIds = [] } = Route.useSearch()
   const navigate = Route.useNavigate()
   const publisherCounts = publishersOf(catalog)
@@ -122,6 +131,7 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
       />
       <CatalogList
         apps={filter(search(catalog, query), selectedFilters)}
+        isAppSetUp={isAppSetUp}
         clearSearchAndFilters={() => {
           // From the top, since the whole list is back.
           void navigate({ search: {} })
@@ -134,6 +144,7 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
 /** The catalog's home: every app in the catalog, found by searching or filtering. */
 function CatalogHome(): JSX.Element {
   const { basepath } = useRouter()
+  const isAppSetUp = useIsAppSetUp()
   return (
     <>
       <title>Wildflower App Catalog</title>
@@ -142,7 +153,11 @@ function CatalogHome(): JSX.Element {
         The SMART on FHIR apps worth trying with a Wildflower server, also published as a HALO App
         Catalog: <a href={`${basepath}${CATALOG_JSON_PATH}`}>{CATALOG_JSON_PATH}</a>.
       </p>
-      <CatalogRead>{(catalog) => <SearchableCatalog catalog={catalog} />}</CatalogRead>
+      <ServerLine />
+      <ServerApps isAppSetUp={isAppSetUp} />
+      <CatalogRead>
+        {(catalog) => <SearchableCatalog catalog={catalog} isAppSetUp={isAppSetUp} />}
+      </CatalogRead>
     </>
   )
 }

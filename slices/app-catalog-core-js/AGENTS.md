@@ -33,7 +33,8 @@ which offers apps from the catalogs it reads and adds them
   the entry asks for none in advance or can't be sent.
   `readCatalogAppStanding` answers where the app stands
   (`CatalogAppStanding`), read by `GET /authorization/register/{clientId}`
-  (`readStoredClient`, the one place that decides it), and `addCatalogApp` and
+  (`readStoredClient`), or `catalogAppStandingAmong` from the server's list of
+  clients, one read for every app; and `addCatalogApp` and
   `removeCatalogApp` take the metadata a standing carries and answer where it
   then stands. `whatAddingTrustsOf` reads, from that same metadata, what an
   Add's confirmation shows. An app whose scopes lack `launch` starts from its
