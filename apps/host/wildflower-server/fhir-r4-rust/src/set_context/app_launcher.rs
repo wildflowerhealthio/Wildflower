@@ -22,8 +22,8 @@ pub(crate) struct SetContextState {
 }
 
 /// Mint a launch: `Scoped<AppLauncher>` in the `$set-context` handler, gated
-/// by the `wildflower/launch` umbrella, the scope `POST /apps/{id}` takes. It
-/// is a known scope, so the `wildflower/*` resource wildcard doesn't cover it.
+/// by the `wildflower/launch` umbrella. It is a known scope, so the
+/// `wildflower/*` resource wildcard doesn't cover it.
 pub(crate) struct AppLauncher {
     software_id_launch_minter: Arc<dyn SoftwareIdLaunchMinter>,
 }

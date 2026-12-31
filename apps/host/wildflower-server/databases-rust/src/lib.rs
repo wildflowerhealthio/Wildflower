@@ -13,7 +13,7 @@
 //! Matching an incoming id against that catalogue both resolves the file and
 //! closes path traversal (only catalogued filenames ever reach the filesystem).
 //!
-//! Layered like `apps-rust` / `request-log-rust`:
+//! Layered like `request-log-rust`:
 //!
 //!  - [`config`] — the host-supplied [`DatabaseDescriptor`] catalogue.
 //!  - [`domain`] — the failure vocabulary ([`domain::DatabaseError`]), the wire
@@ -67,8 +67,7 @@ pub use config::{DatabaseDescriptor, DatabasesConfig};
 pub use files::purge_pending_deletions;
 pub use live_bindings::state::DatabasesState;
 
-/// Build the `/databases` router over the server's folder, mirroring
-/// `apps-rust`'s `setup_apps`. The server passes its folder; the slice
+/// Build the `/databases` router over the server's folder. The server passes its folder; the slice
 /// resolves each catalogued database beneath it on demand.
 ///
 /// The returned router carries no middleware — the consumer wraps it with its

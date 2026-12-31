@@ -1,5 +1,5 @@
 //! Admin-gated capabilities for the admin API — the relay's copy of the
-//! slices' default-safe authorization pattern (apps-rust's
+//! slices' default-safe authorization pattern (request-log-rust's
 //! `domain::capabilities`, recipe in `docs/Authorization/Scope-Gated
 //! Endpoints How-To.md`). They live in `domain/` beside the [`TunnelStore`]
 //! port they operate through, never importing `crate::site`, so a forgotten
@@ -54,9 +54,8 @@ mod tests {
     /// state, the store, a registry change, or a hand-written signer check.
     /// Bypassing the capability would need one of these tokens, and this
     /// test fails if one appears outside the file's tests, so a forgotten
-    /// admin check can't ship silently. (Mirrors apps-rust's
-    /// `apps_handlers_reach_the_store_only_through_capabilities`;
-    /// advisory-strength: the needles are textual.)
+    /// admin check can't ship silently. (Advisory-strength: the needles
+    /// are textual.)
     #[test]
     fn admin_handlers_reach_the_tunnels_only_through_capabilities() {
         const FORBIDDEN: &[&str] = &["State<Arc<TunnelRegistry", ".store", ".change(", "SignedBy"];
