@@ -14,7 +14,7 @@ describe('scopePhraseOf', () => {
         'user/Observation.rs',
         'system/*.cruds',
         'wildflower/launch',
-        'wildflower/Apps.r',
+        'wildflower/RequestLog.r',
         'not-a-scope',
       ].map(scopePhraseOf)
     ).toEqual([
@@ -26,7 +26,7 @@ describe('scopePhraseOf', () => {
       'read and search Observations, for everyone you have access to',
       'create, read, update, delete, and search all medical record types, for everyone on your server',
       'launch apps you have access to',
-      'read Apps',
+      'read Request log',
       'not-a-scope',
     ])
   })

@@ -171,7 +171,7 @@ mod tests {
     /// A store holding the app `app`, the paired session `sid-1` holding
     /// `wildflower/launch`, gone on past its limited page for `app` and
     /// `other-app`, and the pending widening `widen-1` of it, asking for
-    /// `wildflower/Apps.r` and `patient/Patient.rs`.
+    /// `wildflower/RequestLog.r` and `patient/Patient.rs`.
     fn store() -> FakeGrantStore {
         let store = FakeGrantStore::default();
         store
@@ -204,7 +204,10 @@ mod tests {
                     sid: "sid-1".to_owned(),
                     client_id: "app".to_owned(),
                     browser_name: "Firefox on Linux".to_owned(),
-                    requested_scopes: owned_scopes(&["wildflower/Apps.r", "patient/Patient.rs"]),
+                    requested_scopes: owned_scopes(&[
+                        "wildflower/RequestLog.r",
+                        "patient/Patient.rs",
+                    ]),
                     ttl: Duration::minutes(5),
                 },
                 Utc::now(),
@@ -266,7 +269,7 @@ mod tests {
             .expect("reads");
         assert_eq!(view.request, stored(&store));
         assert_eq!(view.client_name, "app display name");
-        assert_eq!(view.starting_scopes, ["wildflower/Apps.r"]);
+        assert_eq!(view.starting_scopes, ["wildflower/RequestLog.r"]);
         assert_eq!(view.missing_approval_scopes, Vec::<String>::new());
     }
 
@@ -280,7 +283,7 @@ mod tests {
         let outcome = owner(&store)
             .approve_session_widening(
                 "widen-1",
-                owned_scopes(&["wildflower/Apps.r", "system/Observation.rs"]),
+                owned_scopes(&["wildflower/RequestLog.r", "system/Observation.rs"]),
                 Utc::now(),
             )
             .expect("approves");
@@ -288,14 +291,14 @@ mod tests {
         assert_eq!(
             stored(&store).state,
             PolledState::Approved(SessionWideningApproval {
-                granted_scopes: owned_scopes(&["wildflower/Apps.r"]),
+                granted_scopes: owned_scopes(&["wildflower/RequestLog.r"]),
             })
         );
         let after = store.tx().browser_session_by_sid("sid-1").unwrap().unwrap();
         assert_eq!(
             after,
             BrowserSession {
-                scopes: owned_scopes(&["wildflower/launch", "wildflower/Apps.r"]),
+                scopes: owned_scopes(&["wildflower/launch", "wildflower/RequestLog.r"]),
                 ..before
             }
         );
@@ -348,11 +351,14 @@ mod tests {
         assert_eq!(
             decider(
                 &store,
-                &["wildflower/AuthorizationRequest.u", "wildflower/Apps.r"]
+                &[
+                    "wildflower/AuthorizationRequest.u",
+                    "wildflower/RequestLog.r"
+                ]
             )
             .approve_session_widening(
                 "widen-1",
-                owned_scopes(&["wildflower/Apps.r", "patient/Patient.rs"]),
+                owned_scopes(&["wildflower/RequestLog.r", "patient/Patient.rs"]),
                 Utc::now(),
             ),
             Err(AuthorizationServerError::InsufficientApproverScope {
@@ -360,9 +366,9 @@ mod tests {
             })
         );
         assert_eq!(
-            decider(&store, &["wildflower/Apps.r"]).approve_session_widening(
+            decider(&store, &["wildflower/RequestLog.r"]).approve_session_widening(
                 "widen-1",
-                owned_scopes(&["wildflower/Apps.r"]),
+                owned_scopes(&["wildflower/RequestLog.r"]),
                 Utc::now(),
             ),
             Err(AuthorizationServerError::InsufficientScope {
@@ -384,7 +390,7 @@ mod tests {
         assert_eq!(
             owner(&store).approve_session_widening(
                 "widen-1",
-                owned_scopes(&["wildflower/Apps.r"]),
+                owned_scopes(&["wildflower/RequestLog.r"]),
                 Utc::now(),
             ),
             Ok(ConsentOutcome::Denied { redirect: None })

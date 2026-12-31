@@ -4,7 +4,7 @@ The **App Catalog**: Wildflower's
 [HALO 2.0.0-DFT-preBallot App Catalog](https://simplifier.net/guide/halo/Home/HALO-Components/App-Catalog),
 the SMART on FHIR apps worth trying with a Wildflower server, published at
 `https://app-catalog.wildflowerhealth.io/apps`. The catalog is not a SMART
-app: it has no OAuth client, no homescreen tile and no dev tile.
+app: it has no OAuth client and no home-screen tile.
 
 ## Packages
 
@@ -19,10 +19,11 @@ which the launcher reads catalogs with too.
 ## Rules
 
 - **The catalog is a committed file, decoded by a test.** Every edit goes
-  through `public/apps.json`; `src/catalog.test.ts` holds Wildflower
-  Health's entries to `branding-core`, and `authorization-server-rust`'s
-  `app_catalog_preassigns_clients_as_seeded` holds every entry's
-  `preassignedCredentials` to the client its migrations seed.
+  through `public/apps.json`; `src/catalog.test.ts` holds Wildflower Health's
+  entries to `branding-core`, and `src/catalog-registrations.test.ts` holds each
+  one's client id and scopes to the app's own config: the launcher registers an
+  app from its entry
+  ([Apps Explanation](../../docs/Apps/Explanation.md#the-launchers-home-screen)).
 - **A page reads the catalog from `/apps`**, as any HALO client does, so an
   edit reaches readers when it is published. The launcher's bundled copy is
   only a fallback, labelled as such, and is as old as the launcher's last

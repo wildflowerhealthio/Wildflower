@@ -27,25 +27,12 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  * `launch/patient` for the same reason, and no bare `launch`: that scope is
  * EHR-launch-only, and no EHR launches this app.
  *
- * `clientId` depends on how this build is being served:
- *
- * - A **production** build is published to
- *   `https://fhir-sync-pebble.wildflowerhealth.io/` and authorizes as the
- *   `6847df97d54c31936d54ca1b36b3bb09` client (the authorization server migration
- *   `0017_seed_fhir_sync_pebble_client`, scopes widened by `0018`, re-keyed
- *   by `0030_rekey_fhir_sync_pebble_clients`), which registers that absolute
- *   URL.
- * - The **vite dev server** (`vp run -F @wildflowerhealthio/fhir-sync-pebble-web dev`, on the port
- *   `dev-app-ports.json` pins) authorizes as the debug-only
- *   `61e195d6b08bab6bf2cedb1ef3831fa7` client (`authorization-server-rust`'s `seed_dev_app_clients`),
- *   which registers `http://localhost:{port}/`.
- *
- * The scope string MUST equal the client's `allowed_scopes` element for
- * element: a scope the app requests but the client is not allowed fails
- * `/authorize`. Nothing spans the TS/Rust boundary to check it, so the pairing
- * is held by mirrors — this comment, the migration's header, the vector asserted
- * in `authorization-server-rust`'s `db/clients.rs`, and the dev client in `seeding.rs`.
- * Change one, change all four.
+ * A **production** build, published to
+ * `https://fhir-sync-pebble.wildflowerhealth.io/`, signs in as the client the
+ * app's App Catalog entry names, and the **vite dev server** as one of its own.
+ * A server creates either when the Owner approves its first sign-in, a dev
+ * build's with a warning. The entry declares this same scope string;
+ * `app-catalog-web`'s `catalog-registrations.test.ts` holds the two together.
  */
 const smartRegistration: SmartRegistration = {
   clientId: import.meta.env.DEV

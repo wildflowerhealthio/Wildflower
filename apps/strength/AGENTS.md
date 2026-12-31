@@ -398,10 +398,9 @@ template rather than a special case.
   day row, an exercise row) the part of the state it edits; the parsing of a
   numeric field's text; and the `ProblemLine` under a field.
 
-- `strength-web` — [the app](./strength-web/AGENTS.md), which composes core
-  and react around a SMART shell: it reads the lifter's record, mints the ids,
-  reads the clock and writes what core returns. Its homescreen tile is
-  `strength` (`strength-dev` in a debug build).
+- `strength-web` — [the app](./strength-web/AGENTS.md), which composes core and
+  react around a SMART shell: it reads the lifter's record, mints the ids, reads
+  the clock and writes what core returns.
 
 ## Rules
 

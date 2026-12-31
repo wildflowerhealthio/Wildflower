@@ -4,7 +4,7 @@
 
 A SMART App Launch hands the app an opaque `launch` value, and the app echoes it back at `/oauth/authorize`. The [launch context](<../../Domain/Launch Context Explanation.md>) page says what one is: for one app or for a server's launcher, five minutes to live, spent once. This page is the two ends of its life. **Minting happens in-process, when an app is launched; consuming happens inside the `/oauth/authorize` request that presents it.**
 
-The authorization server owns the `launch_contexts` table, and nothing outside it writes there directly. The apps slice, the base and the FHIR server's `$set-context` reach it through the public `LaunchContextMinter` binding, which can only mint. Every mint clears out the launches already expired in the same write scope, so expired launches need no sweeper of their own.
+The authorization server owns the `launch_contexts` table, and nothing outside it writes there directly. The base and the FHIR server's `$set-context` reach it through the public `LaunchContextMinter` binding, which can only mint. Every mint clears out the launches already expired in the same write scope, so expired launches need no sweeper of their own.
 
 The tests consume a launch [as `/oauth/authorize` does](<../Test Fixtures Explanation.md#launch-contexts>), inside a write scope of the same store.
 

@@ -38,16 +38,14 @@ expectations go unmet:
    Health publisher and contacts the other entries carry, its menu name from
    `branding-core`'s `HEADER_NAV_GROUPS` as `name`, its `APP_DESCRIPTIONS`
    tagline as `descriptionShort` and paragraphs (joined by a space) as
-   `description`, its landing page as `helpUrl`, and the site's privacy
-   policy and terms, with `type: "smart-app"` and `contentLanguage: "en-CA"`.
-   Its OAuth client goes in `preassignedCredentials`,
-   copied field for field from the row the authorization server's migrations
-   seed, with `registrationModes: ["preassigned"]`. `eligibilityCriteria`
-   says who the app is for, naming the resources it reads in parentheses
-   rather than FHIR or Wildflower. Another publisher's app whose client the
-   migrations seed carries that client the same way, less any grant HALO
-   has no value for (the device grant); its other fields come from what its
-   own project publishes.
+   `description`, its landing page as `helpUrl`, and the site's privacy policy
+   and terms, with `type: "smart-app"` and `contentLanguage: "en-CA"`. Its OAuth
+   client goes in `preassignedCredentials`, with
+   `registrationModes: ["preassigned"]`, and its `scopes` are those its config
+   requests: the launcher registers the app from them. `eligibilityCriteria`
+   says who the app is for, naming the resources it reads in parentheses rather
+   than FHIR or Wildflower. Another publisher's app takes its fields from what
+   its own project publishes.
 3. Give it an icon, as `iconUrl`. A Wildflower app has its own, published at
    `https://app-catalog.wildflowerhealth.io/images/icons/<app>.png`: a 512×512
    PNG under 150 KB, on flat cream that fills the square, since the pages that
@@ -74,14 +72,12 @@ expectations go unmet:
      people, a public sandbox's synthetic patients, or values invented for the
      picture, never a real person's record, even a de-identified one. No real
      account, address, token or server's name is in sight.
-5. Run the tests that hold it: `vp test` here (`src/catalog.test.ts` decodes
-   the file, checks each Wildflower app against `branding-core`, and checks
-   that every app's screenshots, and every icon served from here, are files
-   here, with no two Wildflower apps sharing one), and
-   `cargo test -p wildflowerhealthio-authorization-server
-   app_catalog_preassigns_clients_as_seeded`, which checks each
-   `preassignedCredentials`, and each Wildflower app's `launchUrl`, against
-   the seeded client.
+5. List a Wildflower app's config in `src/catalog-registrations.test.ts`, then
+   run `vp test` here: that test checks the entry's client id and scopes
+   against the config, and `src/catalog.test.ts` decodes the file, checks each
+   Wildflower app against `branding-core`, and checks that every app's
+   screenshots, and every icon served from here, are files here, with no two
+   Wildflower apps sharing an icon.
 
 ## The page
 
@@ -89,12 +85,19 @@ The site is a React app with TanStack Router's file routes under
 `src/routes/`. `src/main.tsx` restores a GitHub Pages 404 redirect before
 anything else reads the URL, then starts the router at the directory the
 build is served from. Every page has the shared site header and footer
-(`branding-react`) around the catalog's title.
+(`branding-react`) around its own title.
 
 `/` is the catalog list: a search field, a chip per tag and per publisher
-with how many apps each holds, and the apps found, each with its icon, name,
+with how many apps each holds (behind a Filter button on a phone), and the apps
+found, each with its icon, name,
 one-line description, tags and publisher, linking to `app/<id>`. When nothing
 is found it says so and offers to clear the search and filters.
+
+`/app/<id>` is one app's page: its icon, name and publisher, its short
+description, its screenshots, what it does, who it is for, what it asks to
+access in words (`app-catalog-core-js`'s `requestedAccessOf`, with what its
+sign-in needs folded beneath), and its policies and contacts. An id
+the catalog doesn't list says so and links back to the list.
 
 ### Reading the catalog
 

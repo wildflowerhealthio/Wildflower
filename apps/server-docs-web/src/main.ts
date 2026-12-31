@@ -36,7 +36,7 @@ import { RETAINED_SIGN_IN_REQUEST_KEY, CLIENT_ID, REGISTERED_REDIRECT_URI } from
 
 /**
  * Boots the static Wildflower server-docs console: a Scalar API reference over
- * the five committed slice snapshots, targeted at whichever running server the
+ * the four committed slice snapshots, targeted at whichever running server the
  * `?server=` parameter names, optionally signed in to that server as the
  * console's SMART client (see `smart-client.ts` and `sign-in.ts`). With no
  * `?server=` it has no target: it shows the connect choices

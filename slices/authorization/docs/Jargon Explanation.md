@@ -377,7 +377,7 @@ went on for the same app before (a row in
 ### LaunchContext
 
 One SMART App Launch `launch` value this server handed out, and what it
-binds. An in-process launcher (the apps slice's `POST /apps/{id}`, the base's
+binds. An in-process launcher (the FHIR server's `$set-context`, the base's
 Launch) mints it through the authorization server's `LaunchContextMinter` and puts it in the
 app's launch URL; the app forwards it to `/oauth/authorize`.
 

@@ -10,11 +10,10 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  * patients" (see `app.tsx`). An EHR launch that puts a patient in context
  * opens on that patient.
  *
- * The seeded OAuth clients carry exactly this set — the production client
- * (the authorization server migration `0022_seed_health_viewer_app_client`) and the
- * debug-only `plots-dev` client in `authorization-server-rust`'s
- * `seed_dev_app_clients` — so a scope added here alone fails `/authorize`
- * against a Wildflower host.
+ * The app's App Catalog entry declares this same set, the scopes the launcher
+ * registers the app with; `app-catalog-web`'s `catalog-registrations.test.ts`
+ * holds the two together. A scope added here alone sends the next sign-in to
+ * the Owner with a warning.
  *
  * The bare `launch` scope is formally EHR-context-only per the SMART App
  * Launch IG (a standalone launch has no EHR context to launch into);
@@ -26,19 +25,13 @@ const PLOTS_SCOPE =
   'launch openid fhirUser system/Observation.rs system/MedicationRequest.rs system/Patient.rs'
 
 /**
- * The OAuth client the build launches as, which depends on how it is served:
+ * The OAuth client the build signs in as:
  *
- * - A **production** build is published to
- *   `https://plots.wildflowerhealth.io/` and launches as the
- *   `plots` tile's client, `474e103de61f9141c4b640d59bfa130e`.
- * - The **vite dev server** (`vp run -F @wildflowerhealthio/plots-web dev`, on the port
- *   `dev-app-ports.json` pins) launches as the `plots-dev`
- *   tile's client, `e7efc7c805f5f8f640bb3b3d48a2d7aa`.
- *
- * The ids are random (`openssl rand -hex 16`), not the tile ids. Either way
- * `clientId` equals the app row's `client_id`: a launch checks the caller's
- * grant against that client's scopes, and `/authorize` matches the redirect
- * against that client's registered URIs.
+ * - A **production** build, published to
+ *   `https://plots.wildflowerhealth.io/`, signs in as the client its App
+ *   Catalog entry preassigns.
+ * - The **vite dev server** signs in as a client no server holds in advance:
+ *   its first sign-in asks the Owner, with a warning.
  */
 const PLOTS_CLIENT_ID = import.meta.env.DEV
   ? 'e7efc7c805f5f8f640bb3b3d48a2d7aa'

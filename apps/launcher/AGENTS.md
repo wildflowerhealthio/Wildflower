@@ -3,7 +3,7 @@
 The **launcher**: the web app that manages a Wildflower server, published at
 <https://launcher.wildflowerhealth.io/>, and the packages beside it that only
 the launcher uses: the TypeScript halves of the server features it manages
-(databases, the request log, the app registry). The app itself is
+(databases, the request log) and its apps. The app itself is
 [`launcher-web`](./launcher-web/AGENTS.md).
 
 Where a feature also has a server half, its Rust crate lives with the server
@@ -21,10 +21,7 @@ the host runs, in
 - [`apps-core-js`](./apps-core-js) and [`apps-react`](./apps-react) — the
   launcher's apps: the HALO catalogs it offers them from, adding and removing
   one at the server, the Owner's home screen as the server keeps it, and
-  launching. `apps-core-js` still holds the old app registry's `HttpApi`
-  definition and clients, held to
-  `apps/host/wildflower-server/apps-rust/openapi/apps.openapi.json` by its drift
-  test, until the registry is deleted (#2037); the launcher no longer calls it.
+  launching.
   - **Catalogs** (`catalogs/`): `readCatalogs` takes the list of catalogs as a
     value, each a `CatalogSource` (its base URL and, if it has one, the
     undecoded copy of it this build carries), and reads each `GET [base]apps`

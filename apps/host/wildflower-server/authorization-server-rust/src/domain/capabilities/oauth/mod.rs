@@ -18,7 +18,7 @@
 //!    only the browser session that made the request, or one holding the
 //!    scopes to read any request, so a leaked request id collects nothing;
 //!  - in-process: [`LaunchContexts`] mints the SMART App Launch contexts an app
-//!    launch hands out (for the host and the apps slice), and
+//!    launch hands out (for the host and `$set-context`), and
 //!    [`CodeAuthorizationStarter`] consumes one inside its scope
 //!    ([`consume_launch`]);
 //!  - in-process minted: [`SameDeviceSignIn`] redeems a one-time same-device

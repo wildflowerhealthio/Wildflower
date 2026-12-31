@@ -3,7 +3,7 @@
 //! the tunnel listener.
 //!
 //! [`set_up`] opens the host's databases, sets up each server slice
-//! (the authorization server, FHIR R4, OHIF, request log, apps, databases), gates
+//! (the authorization server, FHIR R4, OHIF, request log, databases), gates
 //! them, and wraps the result for the **tunnel listener** in the CORS policy,
 //! the forwarded-request report and the tunnel front, which holds each request
 //! to the server's domain. Every request is served at the server's origin,
@@ -41,7 +41,7 @@
 //!    [`CertificateState`] with what a run observed that it is derived from,
 //!    and [`CertificateHistoryEntry`].
 //!  - `adapters` — ports implemented here, where both sides are in reach:
-//!    apps' `LaunchContextMinter` and fhir-r4's `SoftwareIdLaunchMinter` from the
+//!    fhir-r4's `SoftwareIdLaunchMinter` from the
 //!    authorization server's launch contexts, and the monitor's `HealthProbe` over `reqwest`; and the device certificate,
 //!    rustls-acme's order and renewal of the tunnel listener's certificate
 //!    as [`DeviceCertificateConfig`] says, which reports its state and
@@ -51,12 +51,15 @@
 //!    with its PROXY header reader and its TLS, the `/health` checks and the
 //!    unmatched-route `404`.
 //!  - `live_bindings` — [`set_up`] and [`WildflowerServer`].
+//!  - `retired_tables` — the migrations that drop the tables of slices that
+//!    are gone from the shared database.
 
 mod adapters;
 mod config;
 mod domain;
 mod http;
 mod live_bindings;
+mod retired_tables;
 
 pub use adapters::acme_certificate::{
     cached_certificate_state, CertificateControlError, CertificateOrderKind,

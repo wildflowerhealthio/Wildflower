@@ -3,8 +3,7 @@
 //! r2d2 pool of Diesel `SqliteConnection`s (`wildflowerhealthio_persistence::DieselPool`) onto
 //! the shared database file, applies the embedded request-log migrations once
 //! on construction, and implements the port by delegating to the query bodies
-//! in [`crate::db::logged_requests`]. Mirrors `apps-rust`'s
-//! `SqliteAppsStore`.
+//! in [`crate::db::logged_requests`].
 
 use anyhow::Context;
 use chrono::{DateTime, Utc};

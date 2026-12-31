@@ -17,7 +17,7 @@
 //! a PROXY protocol v2 header. The `/health` the reachability monitor asks
 //! through the relay is answered there, and logged.
 //!
-//! A SMART app's launch carries a `launch` the apps slice mints through
+//! A SMART app's launch carries a `launch` that `$set-context` mints through
 //! the authorization server, which the app's `/oauth/authorize` consumes once,
 //! from a browser with a browser session; a browser without one is sent to
 //! pairing first, leaving the launch unspent.
@@ -731,10 +731,10 @@ async fn the_request_log_records_forwarded_requests_behind_its_scope() {
     let request_log_reader = client_token(server_dir.path(), SERVER_ORIGIN, &request_log_scopes);
     let other_servers_reader =
         client_token(server_dir.path(), OTHER_SERVER_ORIGIN, &request_log_scopes);
-    let apps_reader = client_token(
+    let clients_reader = client_token(
         server_dir.path(),
         SERVER_ORIGIN,
-        &["wildflower/Apps.r".to_owned()],
+        &["wildflower/Client.r".to_owned()],
     );
 
     let metadata = tunnel
@@ -753,7 +753,7 @@ async fn the_request_log_records_forwarded_requests_behind_its_scope() {
     .expect("the forwarded request is logged in time");
     assert_eq!(
         tunnel
-            .send(get_with_bearer("/requests", &apps_reader))
+            .send(get_with_bearer("/requests", &clients_reader))
             .await
             .status,
         StatusCode::FORBIDDEN
@@ -980,12 +980,11 @@ async fn a_request_without_a_bearer_is_unauthorized() {
         start_serving(server_dir.path(), observers(), shutdown.clone()).await;
 
     // The authorization server's admin surface, the request log, the database
-    // catalogue, the apps and the FHIR API.
+    // catalogue and the FHIR API.
     for path in [
         "/authorization/clients",
         "/requests",
         "/databases",
-        "/apps",
         "/Patient",
     ] {
         assert_eq!(
@@ -1047,9 +1046,9 @@ async fn the_tunnel_listener_serves_remote_requests_as_the_public_origin() {
     // is the only one since the last.
     let mut logged_requests = LoggedRequests::of(server_dir.path());
 
-    // The owner-gated `/apps` refuses a request with no bearer. It is reported
+    // The gated `/requests` refuses a request with no bearer. It is reported
     // with no visitor address (no PROXY header).
-    let (status, _) = tunnel_exchange(&tunnel, None, &tunnel_get("/apps", DOMAIN, ""))
+    let (status, _) = tunnel_exchange(&tunnel, None, &tunnel_get("/requests", DOMAIN, ""))
         .await
         .expect("the tunnel listener answers");
     assert_eq!(status, 401);
@@ -1202,12 +1201,6 @@ struct AppClient {
     redirect_uri: &'static str,
 }
 
-/// The seeded Plots client.
-const PLOTS: AppClient = AppClient {
-    client_id: "474e103de61f9141c4b640d59bfa130e",
-    redirect_uri: "https://plots.wildflowerhealth.io/",
-};
-
 /// `GET /oauth/authorize` for `app`'s client with `launch`, as the app's
 /// browser would reach it, carrying `session_cookie` when there is one.
 async fn authorize_launch(
@@ -1244,76 +1237,6 @@ async fn authorize_launch(
         .await
 }
 
-/// The composition root's launch wiring: `POST /apps/{id}` for a SMART app
-/// answers its launch URL with the FHIR base as `iss` and a `launch` the authorization server
-/// minted for the app's client. A browser without a session is sent to
-/// pairing and leaves the launch unspent; the signed-in browser's request
-/// parks one authorization request with it, and a second use goes back to
-/// the app, told the launch was already used.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_smart_launch_is_minted_for_its_client_and_consumed_once() {
-    let server = UiServer::start().await;
-    let tunnel = &server.tunnel;
-    let launcher = client_token(
-        server.server_dir.path(),
-        SERVER_ORIGIN,
-        &[
-            "system/*.cruds".to_owned(),
-            "wildflower/*.cruds".to_owned(),
-            "wildflower/launch".to_owned(),
-        ],
-    );
-
-    let launched = tunnel
-        .send(
-            request(Method::POST, "/apps/plots")
-                .header(header::AUTHORIZATION, format!("Bearer {launcher}"))
-                .body(Full::default())
-                .expect("a request"),
-        )
-        .await;
-    assert_eq!(launched.status, StatusCode::OK);
-    let launch_url = Url::parse(launched.json()["url"].as_str().expect("a launch URL"))
-        .expect("the launch URL parses");
-    let launch_param = |name: &str| {
-        launch_url
-            .query_pairs()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.into_owned())
-            .unwrap_or_else(|| panic!("{launch_url} carries {name}"))
-    };
-    let (launch, iss) = (launch_param("launch"), launch_param("iss"));
-    assert_eq!(iss, SERVER_ORIGIN);
-    assert!(!launch.is_empty());
-
-    let sessionless = authorize_launch(tunnel, &PLOTS, None, &launch, &iss).await;
-    assert_eq!(sessionless.status, StatusCode::FOUND);
-    assert!(
-        sessionless.location().starts_with("pair?next="),
-        "a browser without a session pairs first, got {}",
-        sessionless.location()
-    );
-
-    let owner_cookie = server.sign_in_as_the_owner().await;
-    let parked = authorize_launch(tunnel, &PLOTS, Some(&owner_cookie), &launch, &iss).await;
-    assert_eq!(parked.status, StatusCode::FOUND);
-    assert!(
-        parked.location().ends_with("/consent"),
-        "the launch parks a request for the Owner, got {}",
-        parked.location()
-    );
-    let replayed = authorize_launch(tunnel, &PLOTS, Some(&owner_cookie), &launch, &iss).await;
-    assert_eq!(replayed.status, StatusCode::FOUND);
-    assert_eq!(
-        replayed.location(),
-        "https://plots.wildflowerhealth.io/?error=invalid_request\
-         &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz",
-        "the launch works once"
-    );
-
-    server.shut_down().await;
-}
-
 /// A client registered for a HALO catalog app, by its `software_id`.
 const HALO_APP: AppClient = AppClient {
     client_id: "halo-app",
@@ -1328,8 +1251,9 @@ const HALO_APP_ID: &str = "halo-catalog-entry";
 /// under is `404`; a second client can't be registered under a taken
 /// `software_id`; for an app registered with its catalog id as
 /// `software_id`, it answers a `launchID` the authorization server minted for
-/// that app's client, bound to no patient, which the app's
-/// `/oauth/authorize` consumes once.
+/// that app's client, bound to no patient. A browser without a session is
+/// sent to pairing and leaves the launch unspent; the signed-in browser's
+/// `/oauth/authorize` consumes it once.
 #[tokio::test(flavor = "multi_thread")]
 async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
     let server = UiServer::start().await;
@@ -1444,6 +1368,14 @@ async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
     assert_eq!(
         (stored.client_id(), stored.patient(), stored.consumed_at),
         (Some(HALO_APP.client_id), None, None)
+    );
+
+    let sessionless = authorize_launch(tunnel, &HALO_APP, None, &launch, SERVER_ORIGIN).await;
+    assert_eq!(sessionless.status, StatusCode::FOUND);
+    assert!(
+        sessionless.location().starts_with("pair?next="),
+        "a browser without a session pairs first, got {}",
+        sessionless.location()
     );
 
     let owner_cookie = server.sign_in_as_the_owner().await;

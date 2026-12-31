@@ -70,9 +70,8 @@ export default defineConfig({
     ],
   },
   worker: { format: 'es' },
-  // The homescreen's "Importer (Dev)" tile launches this port's
-  // root, so the dev server must hold exactly it. Run with
-  // `vp run -F @wildflowerhealthio/importer-web dev`.
+  // The port `dev-app-ports.json` pins, so the address the Owner approves at
+  // the dev server's first sign-in stays the same.
   server: devAppServer('importer-dev'),
   build: {
     // Published beside the bundle and referenced from it, so devtools show the
