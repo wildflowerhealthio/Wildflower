@@ -772,7 +772,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`RecordReviewed.isAskedOfReviewer`, read off its
     suggestion, so a decided record stays listed): the heading, why these
-    records are asked about (`MAY_BE_ONE_PERSON_LINE` while every one is in a
+    records are asked about (`mayBeOnePersonLine` while every one is in a
     same-person question), one `SamePersonQuestionCard` per question of the
     plan (importer-core's `SamePersonQuestion.questionsOf`), and one
     `ManualInspectionRecordCard` per other record in plan
@@ -790,6 +790,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     same person?" ("…practitioner?"), asked once for all the records of an
     import that may be one.
     - `same-person-question-card.tsx` — `SamePersonQuestionCard`: the title,
+      the question until every record is answered and then what they are
+      (`answeredTitle`: "Same person: Tyra Banks", "Separate people"),
       which takes focus when an answer or Change takes the focused control
       away; under it, announced as it changes, how many records may be whom
       and why some start ticked or none (`SamePersonQuestion.presumptionOf`),
@@ -812,7 +814,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       `savedAsNewBesideTicked` gives. Nothing goes into the plan before one
       of them is pressed.
     - `answered-records.tsx` — `AnsweredRecords`: each record decided, a
-      button that opens its sheet, with where it goes
+      button that opens its sheet, with its files, those of the records
+      combined into it among them, and where it goes
       (`CombinedRecordText.whereDecidedRecordGoes`), and **Change**
       (`takeBackSamePersonAnswer`), which asks first when a combined
       record's JSON goes with the answer
@@ -1361,7 +1364,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       "Combine Patient records…" (`combineRecordsLabel`, the one place the
       words are): a link in the heading of a Patient or
       Practitioner group of the people's section (the group's `menu` slot),
-      and under the Needs a decision heading for a type with a card there,
+      and after the cards of Needs a decision for a type with a card there,
       as tall as a tap needs (`--tap-target`).
       It is offered only while two or more records of the type can be
       combined (importer-core's `combineCandidatesOfType`), holds whether its
@@ -1682,7 +1685,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     the existing-record picker (`existingRecordSubtitleIfAny`, read off the
     stored resource), and a row's
     detail (`RowDetail`): a
-    Patient's birthDate and gender ("No birthDate"), a Practitioner's key
+    Patient's birthDate and gender ("No birth date"), a Practitioner's key
     identifier in mono ("No identifier"), any other record's resolved
     references as `field: display`, but those held in an extension
     (`extension`, `modifierExtension`: `isListedInRowDetail`), which are
