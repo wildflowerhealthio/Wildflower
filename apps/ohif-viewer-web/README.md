@@ -79,47 +79,24 @@ block here is a hand-rolled copy of those steps and has to track them.
 `?iss=` without `launch` sets the FHIR server without an OAuth redirect, for
 standalone testing.
 
-### Client, scopes and the Wildflower server
+### Client and scopes
 
-The Wildflower server seeds what the viewer needs:
+The launcher registers the viewer from its entry in the
+[App Catalog](../app-catalog/AGENTS.md), whose launch URL and redirect are both
+`https://ohif-viewer.wildflowerhealth.io/fhir-viewer`
+([Apps Explanation](../../docs/Apps/Explanation.md#the-launchers-home-screen)).
+`app-config.js` sends the entry's client ID as `smartClientId` and its scopes as
+`smartScope`; `app-catalog-web`'s `catalog-registrations.test.ts` holds the two
+together. `?client_id=` on the launch URL or a value saved from the SMART
+Preferences panel still overrides the client ID, for launching from another FHIR
+server.
 
-- apps migration `0007_seed_ohif_viewer_app` registers the `ohif-viewer`
-  app row whose launch URL is the worklist launch above;
-- The authorization server migration `0009_seed_ohif_viewer_client` registers the
-  viewer's public PKCE client with `https://wildflowerhealth.io/ohif-viewer/` as its
-  redirect URI and the read-only scopes the viewer requests;
-  `0010_ohif_viewer_client_fhir_viewer_redirect` repoints that redirect at the
-  `/fhir-viewer` route, and `0016_repair_ohif_viewer_client` seeds the client in
-  that end state on an install that skipped `0009` (it shares its version with
-  another migration). `0029_rekey_ohif_viewer_clients` re-keys it to a
-  random id (`941de68e6b59eb9dcc32df8ede89e636`) and the dev client to another,
-  and apps migration `0020_rekey_ohif_viewer_clients` points the tiles and their
-  launch URLs' `clientId` at them. `0037_add_app_origin_redirect_uris` adds
-  `https://ohif-viewer.wildflowerhealth.io/fhir-viewer` in front of that
-  redirect, and apps migration `0024_launch_apps_from_their_own_origins`
-  moves the tile's launch URL to the viewer's origin.
+### Dev build
 
-`app-config.js` sends that client ID as `smartClientId` and a `smartScope` that
-must stay equal, element for element, to that client's `allowed_scopes` (and to
-the dev client's in `authorization-server-rust/src/seeding.rs`). `?client_id=` on the
-launch URL or a value saved from the SMART Preferences panel still overrides
-the client ID, for launching from another FHIR server.
-
-### Dev row
-
-A debug build of the host also seeds an `ohif-viewer-dev` row and client
-(`apps-rust/src/dev_seed.rs`, `authorization-server-rust/src/seeding.rs`) on the port
-`dev-app-ports.json` names. `vp run -F @wildflowerhealthio/ohif-viewer-web dev` previews
-`dist/` on that port, and `app-config.js` sends the dev client's ID
-(`f9866f7b1d0d8505dc65ef4f749664b5`) when served from a loopback origin.
-
-Like the other first-party apps' dev rows, this one launches
-`http://localhost:<port>/fhir-viewer?…`, the production launch template against
-the preview origin. The preview server is the sole origin, so the viewer's
-cross-origin behaviour in dev matches production. The dev client's
-`http://localhost:<port>/fhir-viewer` redirect URI is what matches the launch —
-exact-URL, hence the route rather than the root. The tile serves nothing until
-the preview is running.
+`vp run -F @wildflowerhealthio/ohif-viewer-web dev` previews `dist/` on the port
+`dev-app-ports.json` names. Served from a loopback origin, `app-config.js` sends
+a client ID no server holds in advance, so its first sign-in asks the Owner,
+with a warning.
 
 ## Updating the viewer
 

@@ -90,6 +90,7 @@ const performedSetsByExerciseIdOf = ({
       submittedWorkoutExercise.exerciseSetObservations.map(
         (exerciseSetObservation): PlannedWorkout.PerformedSet => ({
           reps: ExerciseSetObservation.repsOf(exerciseSetObservation),
+          isClean: ExerciseSetObservation.isClean(exerciseSetObservation),
           span: ExerciseSetObservation.spanIn(workoutProcedure, exerciseSetObservation),
         })
       ),
@@ -562,9 +563,9 @@ interface Corrected {
    * The workout as corrected: what `PlannedWorkout.submit` returns for the
    * corrected sets over {@link plannedWorkoutBefore}, under the ids the
    * workout was written with and its own start and end. The workout's
-   * `Procedure`, a set whose reps and period did not change and a next
+   * `Procedure`, a set whose reps, period and form did not change and a next
    * `ExerciseRequest` still issued at the same load are the resources the
-   * record holds; a set whose reps or period changed is `corrected`. Sets are
+   * record holds; a set where any of them changed is `corrected`. Sets are
    * positional, so when some are left out those after them move up, each
    * taking its own span with it to an earlier id.
    */
@@ -579,7 +580,7 @@ interface Corrected {
 
 /**
  * The set as the correction leaves it: the recorded set at its place in the
- * exercise when its reps and period are the ones recorded, that set
+ * exercise when its reps, its period and whether it was clean are as recorded, that set
  * `corrected` when they are not, and the newly made set when the workout
  * recorded none there.
  */
@@ -597,15 +598,21 @@ const correctedExerciseSetObservationOf = (
       onSome: (recordedExerciseSetObservation) => {
         const reps = ExerciseSetObservation.repsOf(madeExerciseSetObservation)
         const period = ExerciseSetObservation.periodOf(madeExerciseSetObservation)
+        const isClean = ExerciseSetObservation.isClean(madeExerciseSetObservation)
         const isAsRecorded =
           ExerciseSetObservation.repsOf(recordedExerciseSetObservation) === reps &&
+          ExerciseSetObservation.isClean(recordedExerciseSetObservation) === isClean &&
           ExerciseSetObservation.spanEquivalence(
             ExerciseSetObservation.periodOf(recordedExerciseSetObservation),
             period
           )
         return isAsRecorded
           ? Either.right(recordedExerciseSetObservation)
-          : ExerciseSetObservation.correct(recordedExerciseSetObservation, { reps, period })
+          : ExerciseSetObservation.correct(recordedExerciseSetObservation, {
+              reps,
+              period,
+              isClean,
+            })
       },
     })
   )

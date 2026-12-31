@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/apps-core-js",
   "version": "0.0.0",
   "private": true,
-  "description": "App registry and HTTP API for launching FHIR apps.",
+  "description": "The launcher's apps: HALO catalogs, client registration, the home screen and launching.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -38,6 +38,8 @@
     "@effect/platform": "catalog:",
     "@types/node": "catalog:",
     "@wildflowerhealthio/app-catalog-core-js": "workspace:*",
+    "@wildflowerhealthio/branding-core": "workspace:*",
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/shared-structures-core": "workspace:*",
     "effect": "catalog:",
@@ -49,6 +51,8 @@
   "peerDependencies": {
     "@effect/platform": "catalog:",
     "@wildflowerhealthio/app-catalog-core-js": "workspace:*",
+    "@wildflowerhealthio/branding-core": "workspace:*",
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/shared-structures-core": "workspace:*",
     "effect": "catalog:"

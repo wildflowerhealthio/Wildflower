@@ -76,6 +76,7 @@ const renderApp = (): void => {
             chosenLifters: chosenLiftersStarting(['ada']),
             navigate: (): void => undefined,
           }}
+          onSaveUnderWayChange={(): void => undefined}
         />
       </SignInLandingContext>
     </QueryClientProvider>

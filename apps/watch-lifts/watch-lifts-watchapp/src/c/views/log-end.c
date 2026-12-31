@@ -13,6 +13,7 @@
 #define UNDER_WAY_REPS_CAP_TOP 37
 #define UNDER_WAY_OF_REPS_CAP_TOP 48
 #define UNDER_WAY_SIT_OUT_CAP_TOP 41
+#define UNDER_WAY_WARM_UP_CAP_TOP 41
 #define UNDER_WAY_TIME_CAP_TOP 84
 #define GAP_AFTER_REPS 7
 
@@ -47,9 +48,12 @@ static const char *prv_title(const LogView *view) {
       return "Drop this workout?";
     case EndAsksToDiscard:
       return "Discard for good?";
+    case EndAsksToCancel:
+      return "Cancel workout?";
     case EndWaitsForPlan:
     case EndShowsPlan:
     case EndHasSetUnderWay:
+    case EndHasWarmUpUnderWay:
     case EndIsSending:
     case EndIsOnPhone:
       break;
@@ -105,7 +109,7 @@ static void prv_draw_waiting(GContext *ctx, GRect area, uint32_t now) {
     58,
     "Send it from WatchLifts on the phone.",
     FONT_KEY_GOTHIC_18,
-    QUIET_TEXT_COLOR
+    GColorBlack
   );
   for (uint32_t dot = 0; dot < DOTS; dot++) {
     graphics_context_set_fill_color(ctx, dot == now % DOTS ? UNDER_WAY_COLOR : GColorLightGray);
@@ -158,6 +162,55 @@ static void prv_draw_reps_under_way(GContext *ctx, const LogView *view, GRect ar
   );
 }
 
+// How long what is under way has run, at the bottom of its card.
+static void prv_draw_time_under_way(
+  GContext *ctx,
+  GRect area,
+  const StartedSet *started_set,
+  uint32_t now
+) {
+  char duration[WORKOUTS_TEXT_DURATION_SIZE];
+  uint32_t seconds = now > started_set->started_at ? now - started_set->started_at : 0;
+  workouts_text_format_duration(duration, seconds);
+  text_line_draw(
+    ctx,
+    duration,
+    FONT_KEY_LECO_32_BOLD_NUMBERS,
+    text_line_in(area, UNDER_WAY_TIME_CAP_TOP),
+    GTextAlignmentLeft,
+    GColorWhite
+  );
+}
+
+// A warm-up under way, as a set is with nothing to count: the lifter, "Warm
+// up" and the time.
+static void prv_draw_warm_up_under_way(
+  GContext *ctx,
+  GRect area,
+  const StartedSet *started_set,
+  uint32_t now
+) {
+  graphics_context_set_fill_color(ctx, UNDER_WAY_COLOR);
+  graphics_fill_rect(ctx, area, 0, GCornerNone);
+  text_line_draw(
+    ctx,
+    s_session.lifter_names[started_set->turn.lifter],
+    FONT_KEY_GOTHIC_24_BOLD,
+    text_line_in(area, UNDER_WAY_NAME_CAP_TOP),
+    GTextAlignmentLeft,
+    GColorWhite
+  );
+  text_line_draw(
+    ctx,
+    "Warm up",
+    FONT_KEY_BITHAM_30_BLACK,
+    text_line_in(area, UNDER_WAY_WARM_UP_CAP_TOP),
+    GTextAlignmentLeft,
+    GColorWhite
+  );
+  prv_draw_time_under_way(ctx, area, started_set, now);
+}
+
 static void prv_draw_set_under_way(
   GContext *ctx,
   const LogView *view,
@@ -185,17 +238,7 @@ static void prv_draw_set_under_way(
     GColorWhite
   );
   prv_draw_reps_under_way(ctx, view, area, planned->reps);
-  char duration[WORKOUTS_TEXT_DURATION_SIZE];
-  uint32_t seconds = now > started_set->started_at ? now - started_set->started_at : 0;
-  workouts_text_format_duration(duration, seconds);
-  text_line_draw(
-    ctx,
-    duration,
-    FONT_KEY_LECO_32_BOLD_NUMBERS,
-    text_line_in(area, UNDER_WAY_TIME_CAP_TOP),
-    GTextAlignmentLeft,
-    GColorWhite
-  );
+  prv_draw_time_under_way(ctx, area, started_set, now);
 }
 
 static void prv_draw_meanwhile(
@@ -250,7 +293,7 @@ static void prv_draw_finished_workouts(GContext *ctx, GRect area, const char *wo
       ARRAY_LENGTH(pairs),
       text_line_in(lifter_area, FINISHED_LIFTER_CAP_TOP),
       GColorBlack,
-      s_workouts.received_by_phone[lifter] ? UNDER_WAY_COLOR : QUIET_TEXT_COLOR
+      s_workouts.received_by_phone[lifter] ? GColorDarkGreen : GColorBlack
     );
     lifter_area.origin.y += LOG_FINISHED_LIFTER_HEIGHT;
   }
@@ -260,7 +303,7 @@ static void prv_draw_finished_workouts(GContext *ctx, GRect area, const char *wo
     s_session.lifter_count * LOG_FINISHED_LIFTER_HEIGHT + 8,
     words,
     FONT_KEY_GOTHIC_18,
-    QUIET_TEXT_COLOR
+    GColorBlack
   );
 }
 
@@ -269,14 +312,19 @@ void log_end_draw(GContext *ctx, const LogView *view, GRect area, uint32_t now) 
     case EndWaitsForPlan:
       prv_draw_waiting(ctx, area, now);
       break;
-    case EndHasSetUnderWay: {
+    case EndHasSetUnderWay:
+    case EndHasWarmUpUnderWay: {
       StartedSet started_set;
       if (!workouts_started_set(&s_session, &s_workouts, &started_set)) {
         break;
       }
       GRect card = area;
       card.size.h = LOG_SET_UNDER_WAY_HEIGHT;
-      prv_draw_set_under_way(ctx, view, card, &started_set, now);
+      if (started_set.is_warm_up) {
+        prv_draw_warm_up_under_way(ctx, card, &started_set, now);
+      } else {
+        prv_draw_set_under_way(ctx, view, card, &started_set, now);
+      }
       GRect row = GRect(area.origin.x, area.origin.y + card.size.h, area.size.w, LOG_ROW_HEIGHT);
       prv_draw_meanwhile(ctx, row, &started_set, now);
       break;
@@ -299,6 +347,7 @@ void log_end_draw(GContext *ctx, const LogView *view, GRect area, uint32_t now) 
     case EndAsksToFinish:
     case EndAsksToTakeNewPlan:
     case EndAsksToDiscard:
+    case EndAsksToCancel:
       prv_draw_title(ctx, view, area);
       break;
   }

@@ -4,6 +4,7 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   ExerciseRequest,
   PerformedWorkout,
+  type PlannedWorkout,
   StrongLifts5x5,
   SubmittedWorkout,
   WorkoutHeartRate,
@@ -20,8 +21,10 @@ import {
   progressionCaseArb,
   someOrFail,
   startedLifterRecord,
+  submittedSetsOf,
+  withSubmitted,
 } from '@wildflowerhealthio/strength-core/test-helpers'
-import { Array as Arr, Duration, FastCheck as fc, Option } from 'effect'
+import { Array as Arr, DateTime, Duration, FastCheck as fc, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ChangeableLatestWorkout } from './latest-workout-change.ts'
@@ -109,6 +112,57 @@ describe('WorkoutHistoryView', () => {
     expect(screen.queryByRole('region', { name: 'Bench Press heart rate' })).toBeNull()
   })
 
+  it('should end the recovery of a lift’s last set where the warm-up for the next starts, and draw the warm-up as no set', async () => {
+    // A squat set of a minute; a warm-up for the bench press from 2:00 to
+    // 3:00, then its set at 5:00. Down from 120 after the squat to 109 by the
+    // warm-up, 140 during it, 80 after it.
+    const lifterRecord = afterPacedWorkout({
+      lifterRecord: strongLifts,
+      pacedSetsByExerciseId: {
+        squat: [{ reps: 5, restSeconds: 0, tookSeconds: 60, isTimed: true }],
+        'bench-press': [{ reps: 5, restSeconds: 240, tookSeconds: 60, isTimed: true }],
+      },
+    })
+    const start = WorkoutProcedure.startOf(
+      someOrFail(Arr.head(PerformedWorkout.forEachCompleted(lifterRecord))).workoutProcedure
+    )
+    const beatsAt = (sample: number): number => {
+      if (sample < 12) return 100 + sample
+      if (sample < 24) return 132 - sample
+      if (sample < 36) return 140
+      return sample < 60 ? 80 : 100
+    }
+    render(
+      <WorkoutHistoryView
+        {...historyProps(
+          withHeartRate(
+            lifterRecord,
+            Array.from({ length: 72 }, (_, sample) => beatsAt(sample)),
+            {
+              'sr-bench-press': {
+                start: DateTime.add(start, { seconds: 120 }),
+                end: DateTime.add(start, { seconds: 180 }),
+              },
+            }
+          )
+        )}
+      />
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: /Workout A/ }))
+
+    const rowsOf = (exerciseName: string): readonly (readonly (string | null)[])[] =>
+      within(screen.getByRole('region', { name: `${exerciseName} heart rate` }))
+        .getAllByRole('row')
+        .map((row) =>
+          within(row)
+            .queryAllByRole('cell')
+            .map(({ textContent }) => textContent)
+        )
+    expect(rowsOf('Squat')).toEqual([[], ['1', '120', '109']])
+    expect(rowsOf('Bench Press')).toEqual([[], ['1', '100', '–']])
+  })
+
   it('should leave out the chart of the rests when no rest was measured', async () => {
     const lifterRecord = afterPacedWorkout({
       lifterRecord: strongLifts,
@@ -165,6 +219,58 @@ describe('WorkoutHistoryView', () => {
     expect(badgeOf('Bench Press')).toBe('Success: Met')
     expect(rowOf('Barbell Row').textContent).toContain('No sets')
     expect(badgeOf('Barbell Row')).toBe('Skipped')
+  })
+
+  it('should mark a set not clean among five fives, and say which under the reps, the lift failed', () => {
+    const lifterRecord = withSubmitted({
+      lifterRecord: strongLifts,
+      submitted: submittedSetsOf({
+        lifterRecord: strongLifts,
+        setsByExerciseId: {
+          squat: [clean, clean, notClean, clean, clean],
+          'bench-press': [clean, clean, clean, clean, clean],
+        },
+      }),
+    })
+
+    render(<WorkoutHistoryView {...historyProps(lifterRecord)} />)
+
+    expect(rowOf('Squat').textContent).toContain('45 lb 5/5/5/5/5')
+    expect(within(rowOf('Squat')).getByRole('paragraph').textContent).toBe('set 3 not clean')
+    expect(markedRepsOf(rowOf('Squat'))).toEqual(['5'])
+    expect(badgeOf('Squat')).toBe('Error: Failed')
+    expect(rowOf('Bench Press').textContent).not.toContain('not clean')
+    expect(markedRepsOf(rowOf('Bench Press'))).toEqual([])
+    expect(badgeOf('Bench Press')).toBe('Success: Met')
+  })
+
+  it('should name an extra set that was not clean beside a met lift, which it does not fail', () => {
+    const lifterRecord = withSubmitted({
+      lifterRecord: strongLifts,
+      submitted: submittedSetsOf({
+        lifterRecord: strongLifts,
+        setsByExerciseId: { squat: [clean, clean, clean, clean, clean, notClean] },
+      }),
+    })
+
+    render(<WorkoutHistoryView {...historyProps(lifterRecord)} />)
+
+    expect(within(rowOf('Squat')).getByRole('paragraph').textContent).toBe('set 6 not clean')
+    expect(markedRepsOf(rowOf('Squat'))).toEqual(['5'])
+    expect(badgeOf('Squat')).toBe('Success: Met')
+  })
+
+  it('should say nothing of form when every set was clean', () => {
+    const lifterRecord = afterWorkout({
+      lifterRecord: strongLifts,
+      setRepsByExerciseId: { squat: [5, 5, 5, 4, 3], 'bench-press': [5, 5, 5, 5, 5] },
+    })
+
+    render(<WorkoutHistoryView {...historyProps(lifterRecord)} />)
+
+    expect(screen.queryByText(/not clean/)).toBeNull()
+    expect(markedRepsOf(rowOf('Squat'))).toEqual([])
+    expect(markedRepsOf(rowOf('Bench Press'))).toEqual([])
   })
 
   it('should keep showing an earlier workout at the load it was done at once that load is changed by hand', () => {
@@ -291,6 +397,42 @@ describe('WorkoutHistoryView of a workout with timed sets', () => {
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('should dot under the figure of a set not clean in the drawing, timed or not, say so in words, and name it in its table row', async () => {
+    const user = userEvent.setup()
+    const lifterRecord = afterPacedWorkout({
+      lifterRecord: strongLifts,
+      pacedSetsByExerciseId: {
+        squat: [
+          paced(28, 60),
+          paced(30, 170),
+          { ...paced(31, 180), isTimed: false, isClean: false },
+        ],
+        'bench-press': [paced(24, 285), { ...paced(41, 95), reps: 4, isClean: false }],
+      },
+    })
+    render(<WorkoutHistoryView {...historyProps(lifterRecord)} />)
+
+    expect(drawingOf('Squat')).toBe(
+      '5, 5, and 5 (not clean) reps. Rest between sets: 2 minutes 50 seconds and not known. Set 3 not timed.'
+    )
+    expect(drawingOf('Bench Press')).toBe(
+      '5 and 4 (short, not clean) reps. Rest between sets: 1 minute 35 seconds.'
+    )
+    expect(notCleanDotsIn(rowOf('Squat'))).toBe(1)
+    expect(notCleanDotsIn(rowOf('Bench Press'))).toBe(1)
+    expect(within(rowOf('Squat')).getByRole('paragraph').textContent).toBe('set 3 not clean')
+    expect(badgeOf('Squat')).toBe('Error: Failed')
+
+    await user.click(screen.getByRole('button'))
+
+    expect(tableOf('Squat')).toEqual([
+      ['1', '5', '28 s', ''],
+      ['2', '5', '30 s', '2:50'],
+      ['3', '5 not clean', 'not timed', ''],
+    ])
+    expect(tableOf('Bench Press').map(([, reps]) => reps)).toEqual(['5', '4 not clean'])
   })
 
   it('should say in a line what is timed of a lift with one timed set or none, and nothing of a skipped one', async () => {
@@ -535,6 +677,21 @@ const timedWorkout = afterPacedWorkout({
   },
 })
 
+/** A set entered clean, and one that was not, neither timed. */
+const clean: PlannedWorkout.PerformedSet = { reps: 5, isClean: true, span: Option.none() }
+const notClean: PlannedWorkout.PerformedSet = { ...clean, isClean: false }
+
+// The not-clean marks are purely visual (the words beside them are what a
+// screen reader hears), so they are found by their class.
+
+/** The reps under the not-clean mark in `row`, in order. */
+const markedRepsOf = (row: HTMLElement): readonly (string | null)[] =>
+  [...row.querySelectorAll('[class*="not-clean-reps"]')].map(({ textContent }) => textContent)
+
+/** How many figures in the drawing in `row` are dotted under as not clean. */
+const notCleanDotsIn = (row: HTMLElement): number =>
+  row.querySelectorAll('[class*="not-clean-dots"]').length
+
 /** What an element shows on the page, without what only a screen reader is told. */
 const shownTextOf = (element: Element): string => {
   const copy = document.createElement('div')
@@ -560,14 +717,21 @@ const valueTicksOf = (figure: HTMLElement): readonly (string | null)[] =>
     ({ textContent }) => textContent
   )
 
-/** `lifterRecord` with the heart rate of its first workout, `beats` from its start, one every 5 seconds. */
-const withHeartRate = (lifterRecord: LifterRecord, beats: readonly number[]): LifterRecord => {
+/**
+ * `lifterRecord` with the heart rate of its first workout, `beats` from its
+ * start, one every 5 seconds, and over the warm-ups of `warmUpSpans`.
+ */
+const withHeartRate = (
+  lifterRecord: LifterRecord,
+  beats: readonly number[],
+  warmUpSpans: WorkoutHeartRate.WarmUpSpansByServiceRequestId = {}
+): LifterRecord => {
   const performedWorkout = someOrFail(Arr.head(PerformedWorkout.forEachCompleted(lifterRecord)))
   return {
     ...lifterRecord,
     heartRateObservations: made(
-      WorkoutHeartRate.observationsOf(
-        {
+      WorkoutHeartRate.observationsOf({
+        workoutHeartRate: {
           trace: {
             start: WorkoutProcedure.startOf(performedWorkout.workoutProcedure),
             period: Duration.seconds(5),
@@ -575,8 +739,9 @@ const withHeartRate = (lifterRecord: LifterRecord, beats: readonly number[]): Li
           },
           mintId: (index) => `hr-${index}`,
         },
-        performedWorkout
-      )
+        performedWorkout,
+        warmUpSpans,
+      })
     ),
   }
 }

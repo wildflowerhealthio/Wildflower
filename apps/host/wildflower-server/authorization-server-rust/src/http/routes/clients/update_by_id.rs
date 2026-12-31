@@ -131,8 +131,9 @@ fn refresh_policy_from_body<'de, D: Deserializer<'de>>(
 /// - A disable is stamped with the server's now, whatever time is sent. A
 ///   disabled client is refused at `/oauth/authorize` and `/oauth/token`.
 ///   Idempotent (a client that already has a `disabledAt` keeps it).
-///   Disabling an essential client — the host app's or the browser-session
-///   client — is refused with `409 EssentialClient`.
+///   Disabling an essential client — the host app's, the browser-session
+///   client, the Launcher's or the Authorization app's — is refused with
+///   `409 EssentialClient`.
 /// - A new `refreshPolicy` applies to the client's refresh-token families on
 ///   their next refresh.
 ///

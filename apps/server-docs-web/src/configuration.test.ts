@@ -25,7 +25,6 @@ describe('consoleConfiguration', () => {
   it('renders one source per documented slice, in the host order, first one open', () => {
     expect(configuration.sources.map((source) => source.title)).toEqual([
       'Wildflower Authorization',
-      'Apps',
       'Databases',
       'Request log',
       'FHIR R4',
@@ -35,7 +34,6 @@ describe('consoleConfiguration', () => {
     )
     expect(configuration.sources.map((source) => source.default)).toEqual([
       true,
-      false,
       false,
       false,
       false,
@@ -64,7 +62,7 @@ describe('consoleConfiguration', () => {
 
   it('prefills the shared bearer field with the signed-in token', () => {
     // One `authentication` block beside the sources, so a single sign-in reaches
-    // all five documents rather than being re-entered per slice.
+    // all four documents rather than being re-entered per slice.
     const signedIn = consoleConfiguration('https://example-tunnel-origin', {
       prefersDarkMode: false,
       accessToken: 'header.payload.signature',
@@ -72,7 +70,7 @@ describe('consoleConfiguration', () => {
     expect(signedIn.authentication?.securitySchemes[BEARER_SCHEME_NAME].token).toBe(
       'header.payload.signature'
     )
-    expect(signedIn.sources).toHaveLength(5)
+    expect(signedIn.sources).toHaveLength(4)
   })
 
   it('leaves the send button on, as Scalar has it, while there is a target', () => {

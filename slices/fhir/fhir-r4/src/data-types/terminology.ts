@@ -63,10 +63,18 @@ const WildflowerCodeSystem = {
    */
   Exercise: `${WILDFLOWER_CODE_SYSTEM_BASE}/exercise`,
   /**
+   * How a set of an exercise was performed, as an `Observation.component.code`
+   * on the set's `Observation`, beside its reps: `clean` with a `valueBoolean`
+   * of `false` for a set whose reps were made but not with clean form. A set
+   * with no such component was clean.
+   */
+  ExerciseForm: `${WILDFLOWER_CODE_SYSTEM_BASE}/exercise-form`,
+  /**
    * How a measurement stands to the exercise it names, as an
    * `Observation.component.code` whose value is an {@link Exercise} concept:
-   * `rest-after` for one taken resting after it. One taken during it is LOINC's
-   * own `73985-4`, Exercise activity; LOINC has none for the rest.
+   * `rest-after` for one taken resting after it, and `warm-up-for` for one
+   * taken warming up before its first set. One taken during it is LOINC's own
+   * `73985-4`, Exercise activity; LOINC has none for the rest or the warm-up.
    */
   ExerciseRelation: `${WILDFLOWER_CODE_SYSTEM_BASE}/exercise-relation`,
   /**

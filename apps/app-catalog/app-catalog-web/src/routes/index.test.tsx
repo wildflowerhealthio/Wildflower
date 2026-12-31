@@ -97,6 +97,23 @@ describe('the catalog list at /', () => {
     })
   })
 
+  it('should open and close the filters from the Filter button, which says how many are on', async () => {
+    renderSiteAt('/?tag=fitness&tag=vitals')
+    const filterButton = await screen.findByRole('button', { name: 'Filter (2 on)' })
+    // What the button names, which the stylesheet shows by `data-open` on a phone.
+    const filters = document.getElementById(filterButton.getAttribute('aria-controls') ?? '')
+    const shown = (): readonly unknown[] => [
+      filterButton.getAttribute('aria-expanded'),
+      filters?.dataset['open'],
+    ]
+    expect(filters?.contains(screen.getByRole('button', { name: chipName('Fitness') }))).toBe(true)
+    expect(shown()).toEqual(['false', 'false'])
+    fireEvent.click(filterButton)
+    expect(shown()).toEqual(['true', 'true'])
+    fireEvent.click(filterButton)
+    expect(shown()).toEqual(['false', 'false'])
+  })
+
   it('should list only the apps of a publisher once its chip is pressed', async () => {
     renderSiteAt('/')
     fireEvent.click(await screen.findByRole('button', { name: chipName('The MITRE Corporation') }))
@@ -104,6 +121,36 @@ describe('the catalog list at /', () => {
     expect(await listedAppNames()).toEqual(
       catalogNamesWhere(({ publisher }) => publisher.name === 'The MITRE Corporation')
     )
+  })
+
+  it('should keep the page where it is while searching and filtering, and start an opened app at its top', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    const { router } = renderSiteAt('/')
+    const scrollsOnceSettledAt = async (inSearch: string): Promise<number> => {
+      await waitFor(() => {
+        expect(router.state.status).toBe('idle')
+        expect(router.state.location.searchStr).toContain(inSearch)
+      })
+      return scrollTo.mock.calls.length
+    }
+    const publisher = catalog[0]?.publisher
+    const field = await searchField()
+    const before = await scrollsOnceSettledAt('')
+
+    fireEvent.change(field, { target: { value: 'data' } })
+    const afterTyping = await scrollsOnceSettledAt('q=data')
+    fireEvent.click(screen.getByRole('button', { name: chipName('Fitness') }))
+    const afterTag = await scrollsOnceSettledAt('tag=')
+    fireEvent.click(screen.getByRole('button', { name: chipName(publisher?.name ?? '') }))
+    const afterPublisher = await scrollsOnceSettledAt('publisher=')
+    await router.navigate({ to: '/app/$id', params: { id: catalog[0]?.id ?? '' } })
+    await screen.findByRole('link', { name: 'All apps' })
+
+    expect([afterTyping, afterTag, afterPublisher]).toEqual([before, before, before])
+    await waitFor(() => {
+      expect(scrollTo.mock.calls.length).toBeGreaterThan(before)
+      expect(scrollTo.mock.lastCall?.[0]).toMatchObject({ top: 0 })
+    })
   })
 
   it('should show ?q= in the search field and list only the apps it finds', async () => {

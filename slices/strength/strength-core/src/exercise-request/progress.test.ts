@@ -13,6 +13,7 @@ import {
   fewFailuresCaseArb,
   incrementCaseArb,
   made,
+  notCleanOf,
   type ProgressionCase,
   progressionCaseArb,
   performedWorkoutAt,
@@ -392,6 +393,63 @@ describe('ExerciseRequest.progress', () => {
       fc.property(incrementCaseArb, (progressionCase) => {
         const issued = someOrFail(stepOf(progressionCase).next)
         expect(Either.isRight(Schema.decodeEither(ExerciseRequest.Schema)(issued))).toBe(true)
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('should judge a met workout with any one set it asks for not clean as it does with that set short: no increment, and a failure counted', () => {
+    fc.assert(
+      fc.property(incrementCaseArb, fc.nat(), (progressionCase, anyIndex) => {
+        // Arrange
+        const { exerciseRequest, exerciseSetObservations } = progressionCase
+        const latestAttempt = someOrFail(
+          Arr.last(ExerciseRequest.attemptsAt(exerciseRequest, progressionCase))
+        )
+        const setMadeInFull = someOrFail(
+          Arr.get(
+            latestAttempt.exerciseSetObservations,
+            anyIndex % ExerciseRequest.setsOf(exerciseRequest)
+          )
+        )
+        const withThatSetAs = (
+          exerciseSetObservation: ExerciseSetObservation.Type
+        ): ProgressionCase => ({
+          ...progressionCase,
+          exerciseSetObservations: exerciseSetObservations.map((recorded) =>
+            recorded === setMadeInFull ? exerciseSetObservation : recorded
+          ),
+        })
+        const failuresIn = (performed: Performed): number =>
+          ExerciseRequest.consecutiveFailures(
+            exerciseRequest,
+            ExerciseRequest.attemptsAt(exerciseRequest, performed)
+          )
+
+        // Act
+        const withSetNotClean = withThatSetAs(
+          notCleanOf({
+            exerciseRequest,
+            workoutProcedure: latestAttempt.workoutProcedure,
+            exerciseSetObservation: setMadeInFull,
+          })
+        )
+        const withSetShort = withThatSetAs(
+          made(
+            ExerciseSetObservation.correct(setMadeInFull, {
+              reps: ExerciseRequest.repsOf(exerciseRequest) - 1,
+              period: ExerciseSetObservation.periodOf(setMadeInFull),
+              isClean: true,
+            })
+          )
+        )
+
+        // Assert
+        expect(stepOf(withSetNotClean).decision).not.toBe('increment')
+        expect(stepOf(withSetNotClean)).toEqual(stepOf(withSetShort))
+        expect(failuresIn(progressionCase)).toBe(0)
+        expect(failuresIn(withSetNotClean)).toBeGreaterThanOrEqual(1)
+        expect(failuresIn(withSetNotClean)).toBe(failuresIn(withSetShort))
       }),
       { numRuns: RUNS }
     )

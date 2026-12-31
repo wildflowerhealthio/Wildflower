@@ -87,7 +87,7 @@ const CLIENT_ID = '03a513940b52f8c2649a5366d1a26d19'
  * - `launch` carries the EHR launch a SMART launch opens the page with;
  * - `launch/patient` asks a plain SMART server for the patient Home launches
  *   apps with;
- * - `wildflower/launch` launches an app from Home (`POST /apps/{id}`);
+ * - `wildflower/launch` launches an app from Home (HALO's `$set-context`);
  * - `system/*.cruds` and `wildflower/*.cruds` cover what Home and Settings
  *   read and change, and are the most the launcher's consent prompts can
  *   approve and its launches can delegate: both require the launcher's own

@@ -28,9 +28,6 @@ in a slice because more than one product uses them (`slices/authorization`,
   [Capability Statement](./fhir-r4-rust/docs/Capability%20Statement.md). The
   schemas and client every app reads it through are
   [`slices/fhir`](../../../slices/fhir/AGENTS.md).
-- [`apps-rust`](./apps-rust/AGENTS.md) — the app registry and launch routes
-  (`/apps`, `/home-screen`). Its TypeScript half is `apps-core-js` and
-  `apps-react` in `apps/launcher/`.
 - **`tunnel-rust`** — the embedded `rathole` client that dials the relay and
   hands each visitor's stream to the server's tunnel listener. Its daemon
   re-dials with backoff, stops once the relay refuses the tunnel's token or
@@ -56,8 +53,8 @@ in a slice because more than one product uses them (`slices/authorization`,
   in this folder.
 - **The TypeScript half reads across folders.** Each OpenAPI snapshot is
   committed beside its crate (`<crate>/openapi/`) and read by relative path:
-  `databases-core-js`'s, `request-log-core-js`'s and
-  `apps-core-js`'s drift tests in `apps/launcher/`, `authorization-core`'s drift
+  `databases-core-js`'s and `request-log-core-js`'s drift tests in
+  `apps/launcher/`, `authorization-core`'s drift
   test and schema codegen in `slices/authorization`, and `apps/server-docs-web`.
   The FHIR R4 snapshot is the exception: HFS emits no spec, so `fhir-r4`
   generates it from its `HttpApi` and commits it in

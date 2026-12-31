@@ -8,13 +8,12 @@ import {
   tagsOf,
 } from '@wildflowerhealthio/app-catalog-core-js'
 import { CATALOG_JSON_PATH } from '@wildflowerhealthio/app-catalog-core-js/location'
-import { PageLoading } from '@wildflowerhealthio/react-tundraish'
 import { Array, pipe, Schema } from 'effect'
 import type { JSX } from 'react'
 
-import { useCatalog } from '../catalog-query.ts'
 import { CatalogList } from './-catalog-list.tsx'
-import { CatalogReadError } from './-catalog-read-error.tsx'
+import { CatalogRead } from './-catalog-read.tsx'
+import { PageTitle } from './-page-title.tsx'
 import { SearchControls } from './-search-controls.tsx'
 
 /**
@@ -93,6 +92,17 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
     Array.some(publisherCounts, ({ publisher }) => publisher.id === publisherId)
   )
   const selectedFilters = { tags, publisherIds }
+  /** Change the search in place, so the page stays where the reader left it. */
+  const changeSearchInPlace = (
+    changed: Partial<ReturnType<typeof Route.useSearch>>,
+    { replace = false }: { readonly replace?: boolean } = {}
+  ): void => {
+    void navigate({
+      search: (previous) => ({ ...previous, ...changed }),
+      replace,
+      resetScroll: false,
+    })
+  }
   return (
     <>
       <SearchControls
@@ -101,51 +111,24 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
         publisherCounts={publisherCounts}
         selectedFilters={selectedFilters}
         changeQuery={(typedQuery) => {
-          void navigate({
-            search: (previous) => ({ ...previous, q: typedQuery === '' ? undefined : typedQuery }),
-            replace: true,
-          })
+          changeSearchInPlace({ q: typedQuery === '' ? undefined : typedQuery }, { replace: true })
         }}
         toggleTag={(tag) => {
-          void navigate({ search: (previous) => ({ ...previous, tag: toggledIn(tags, tag) }) })
+          changeSearchInPlace({ tag: toggledIn(tags, tag) })
         }}
         togglePublisher={(publisherId) => {
-          void navigate({
-            search: (previous) => ({
-              ...previous,
-              publisher: toggledIn(publisherIds, publisherId),
-            }),
-          })
+          changeSearchInPlace({ publisher: toggledIn(publisherIds, publisherId) })
         }}
       />
       <CatalogList
         apps={filter(search(catalog, query), selectedFilters)}
         clearSearchAndFilters={() => {
+          // From the top, since the whole list is back.
           void navigate({ search: {} })
         }}
       />
     </>
   )
-}
-
-/**
- * The catalog once it has loaded, searchable; until then, that it is
- * loading, or why it could not be read.
- */
-function CatalogRead(): JSX.Element {
-  const catalogQuery = useCatalog()
-  if (catalogQuery.isPending) return <PageLoading message="Loading the catalog…" />
-  if (catalogQuery.isError) {
-    return (
-      <CatalogReadError
-        error={catalogQuery.error}
-        retry={() => {
-          void catalogQuery.refetch()
-        }}
-      />
-    )
-  }
-  return <SearchableCatalog catalog={catalogQuery.data} />
 }
 
 /** The catalog's home: every app in the catalog, found by searching or filtering. */
@@ -154,11 +137,12 @@ function CatalogHome(): JSX.Element {
   return (
     <>
       <title>Wildflower App Catalog</title>
+      <PageTitle>Wildflower App Catalog</PageTitle>
       <p>
         The SMART on FHIR apps worth trying with a Wildflower server, also published as a HALO App
         Catalog: <a href={`${basepath}${CATALOG_JSON_PATH}`}>{CATALOG_JSON_PATH}</a>.
       </p>
-      <CatalogRead />
+      <CatalogRead>{(catalog) => <SearchableCatalog catalog={catalog} />}</CatalogRead>
     </>
   )
 }

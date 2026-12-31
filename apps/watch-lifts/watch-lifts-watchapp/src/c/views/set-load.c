@@ -2,26 +2,21 @@
 
 #include "set-load.h"
 #include "text-line.h"
-#include "../bar-loading.h"
 #include "../session-text.h"
 #include "../workouts-text.h"
 
 // Between a load and its unit, where they are set apart.
 #define GAP_AFTER_LOAD 6
 
-void set_load_draw_plates(GContext *ctx, GRect line, const Session *session, Load load) {
-  BarLoading loading = bar_loading_make(session, load);
+void set_load_draw_bar_loading(GContext *ctx, GRect line, const Session *session, Load load) {
   char in_full[WORKOUTS_TEXT_BAR_LOADING_SIZE];
-  workouts_text_format_bar_loading(in_full, &loading, BarLoadingInFull);
+  workouts_text_format_bar_loading(in_full, session, load, BarLoadingInFull);
   char in_short[WORKOUTS_TEXT_BAR_LOADING_SIZE];
-  workouts_text_format_bar_loading(in_short, &loading, BarLoadingInShort);
-  char per_side[SESSION_TEXT_PER_SIDE_SIZE];
-  session_text_format_per_side(per_side, session, load);
+  workouts_text_format_bar_loading(in_short, session, load, BarLoadingInShort);
   const SetText settings[] = {
     { in_full, FONT_KEY_GOTHIC_18 },
     { in_short, FONT_KEY_GOTHIC_18 },
     { in_short, FONT_KEY_GOTHIC_14_BOLD },
-    { per_side, FONT_KEY_GOTHIC_18 },
   };
   text_line_draw_first_fitting(
     ctx,

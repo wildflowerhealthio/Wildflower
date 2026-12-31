@@ -1,8 +1,24 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
+import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
+import {
+  addCatalogApp,
+  HomeScreen,
+  HomeScreenText,
+  launchCatalogApp,
+  readCatalogAppStanding,
+  readHomeScreen,
+  readServerSupport,
+  saveHomeScreen,
+  removeCatalogApp,
+  RequestedRegistration,
+  requestedRegistrationOf,
+  SignedInFhirBase,
+  WILDFLOWER_CATALOG_SOURCE,
+} from '@wildflowerhealthio/apps-core-js'
 import { makeBearerAuthStateStore } from '@wildflowerhealthio/authorization-react'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, FastCheck as fc, Layer } from 'effect'
+import { Effect, FastCheck as fc, Layer, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { buildRunAuthed } from '../runtime-layer.ts'
@@ -103,6 +119,83 @@ describe('apiTransport', () => {
     ])
   })
 
+  it("should send adding and removing a catalog app to the session's server with its bearer", async () => {
+    // Arrange
+    const { runAuthed, recorded } = runnerOver('https://ruth.relay.example', 'owner-token')
+    const [catalogApp] = Schema.decodeUnknownSync(AppCatalog.Catalog)(
+      Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
+    )
+    if (catalogApp === undefined) throw new Error('the bundled catalog lists no app')
+    const registration = requestedRegistrationOf(catalogApp)
+    if (!RequestedRegistration.$is('Requested')(registration)) {
+      throw new Error('the bundled catalog’s first app asks for no registration')
+    }
+    const { clientMetadata } = registration
+    const clientId = clientMetadata.client_id
+
+    // Act — the stub answers none as the endpoint would; only where they went matters.
+    await runAuthed(Effect.either(readCatalogAppStanding(catalogApp)))
+    await runAuthed(Effect.either(addCatalogApp(clientMetadata)))
+    await runAuthed(Effect.either(removeCatalogApp(clientMetadata)))
+
+    // Assert
+    expect(recorded).toEqual([
+      {
+        url: `https://ruth.relay.example/authorization/register/${clientId}`,
+        authorization: 'Bearer owner-token',
+      },
+      {
+        url: 'https://ruth.relay.example/authorization/register',
+        authorization: 'Bearer owner-token',
+      },
+      {
+        url: `https://ruth.relay.example/authorization/register/${clientId}`,
+        authorization: 'Bearer owner-token',
+      },
+    ])
+  })
+
+  it("should send every home-screen read and write, and each launch, to the session's server with its bearer", async () => {
+    // Arrange
+    const { runAuthed, recorded } = runnerOver('https://ruth.relay.example', 'owner-token')
+    const homeScreen = HomeScreen.make([])
+    const storedHomeScreen = {
+      id: 'home',
+      versionId: '1',
+      text: HomeScreenText.Readable({ homeScreen }),
+      resource: { resourceType: 'Basic', id: 'home' },
+    }
+
+    // Act — the stub answers each with an empty searchset; only where they went matters.
+    await runAuthed(Effect.either(readHomeScreen))
+    await runAuthed(Effect.either(saveHomeScreen(Option.none(), homeScreen)))
+    await runAuthed(Effect.either(saveHomeScreen(Option.some(storedHomeScreen), homeScreen)))
+    await runAuthed(
+      Effect.either(launchCatalogApp({ appId: 'an-app', launchUrl: 'https://app.example/launch' }))
+    )
+    await runAuthed(Effect.either(readServerSupport))
+
+    // Assert
+    // Each write here answers no stored resource, so the launcher reads the home screen again.
+    expect(
+      recorded
+        .map(({ url, authorization }) => ({ url: url.split('?')[0], authorization }))
+        .toSorted((left, right) => (left.url ?? '').localeCompare(right.url ?? ''))
+    ).toEqual([
+      {
+        url: 'https://ruth.relay.example/.well-known/smart-configuration',
+        authorization: 'Bearer owner-token',
+      },
+      { url: 'https://ruth.relay.example/$set-context', authorization: 'Bearer owner-token' },
+      { url: 'https://ruth.relay.example/Basic', authorization: 'Bearer owner-token' },
+      { url: 'https://ruth.relay.example/Basic', authorization: 'Bearer owner-token' },
+      { url: 'https://ruth.relay.example/Basic', authorization: 'Bearer owner-token' },
+      { url: 'https://ruth.relay.example/Basic', authorization: 'Bearer owner-token' },
+      { url: 'https://ruth.relay.example/Basic/home', authorization: 'Bearer owner-token' },
+      { url: 'https://ruth.relay.example/metadata', authorization: 'Bearer owner-token' },
+    ])
+  })
+
   it("should always send FHIR reads to the origin's root, whatever the origin", async () => {
     await fc.assert(
       fc.asyncProperty(originArb, async (origin) => {
@@ -171,7 +264,11 @@ const runnerOverSession = (
       )
     })
   )
-  const { runAuthed } = buildRunAuthed(apiTransport(transport, session), Layer.empty)
+  const { runAuthed } = buildRunAuthed(
+    apiTransport(transport, session),
+    SignedInFhirBase.layerOf(session.serverUrl),
+    Layer.empty
+  )
   return { runAuthed, recorded }
 }
 

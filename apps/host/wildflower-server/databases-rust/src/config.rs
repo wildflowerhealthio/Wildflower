@@ -1,5 +1,4 @@
-//! Open-time configuration for the databases slice, mirroring
-//! `apps-rust`'s `AppsConfig`. There is no shared `Connection` here — the slice
+//! Open-time configuration for the databases slice. There is no shared `Connection` here — the slice
 //! works at the file level, so it needs only the directory the databases live
 //! in plus the host-supplied catalogue of which databases to expose.
 

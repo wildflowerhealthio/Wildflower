@@ -10,11 +10,10 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  * `PatientPicker`). An EHR launch that puts a patient in context opens on that
  * patient.
  *
- * The seeded OAuth clients carry exactly this set — the production client (the
- * authorization server migration `0054_seed_derivation_client`) and the
- * debug-only `derivation-dev` client in `authorization-server-rust`'s
- * `seed_dev_app_clients` — so a scope added here alone fails `/authorize`
- * against a Wildflower host.
+ * The app's App Catalog entry declares this same set, the scopes the launcher
+ * registers the app with; `app-catalog-web`'s `catalog-registrations.test.ts`
+ * holds the two together. A scope added here alone sends the next sign-in to
+ * the Owner with a warning.
  *
  * The bare `launch` scope is formally EHR-context-only per the SMART App
  * Launch IG (a standalone launch has no EHR context to launch into);
@@ -26,19 +25,13 @@ const DERIVATION_SCOPE =
   'launch openid fhirUser system/Device.crus system/Observation.crus system/Patient.rs system/Provenance.crus'
 
 /**
- * The OAuth client the build launches as, which depends on how it is served:
+ * The OAuth client the build signs in as:
  *
- * - A **production** build is published to
- *   `https://derivation.wildflowerhealth.io/` and launches as the
- *   `derivation` tile's client, `e21bfc2b2c812bad0a38c900e676f75f`.
- * - The **vite dev server** (`vp run -F @wildflowerhealthio/derivation-web dev`,
- *   on the port `dev-app-ports.json` pins) launches as the `derivation-dev`
- *   tile's client, `c6b6223e362a805ae64852c76db544b9`.
- *
- * The ids are random (`openssl rand -hex 16`), not the tile ids. Either way
- * `clientId` equals the app row's `client_id`: a launch checks the caller's
- * grant against that client's scopes, and `/authorize` matches the redirect
- * against that client's registered URIs.
+ * - A **production** build, published to
+ *   `https://derivation.wildflowerhealth.io/`, signs in as the client its App
+ *   Catalog entry preassigns.
+ * - The **vite dev server** signs in as a client no server holds in advance:
+ *   its first sign-in asks the Owner, with a warning.
  */
 const DERIVATION_CLIENT_ID = import.meta.env.DEV
   ? 'c6b6223e362a805ae64852c76db544b9'

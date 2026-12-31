@@ -139,7 +139,13 @@ describe('SettingsScreen', () => {
   test('leads back to the apps home, which links here from its gear', async () => {
     renderSettingsScreen()
     await findSettingsHeading()
-    expect(screen.getByRole('link', { name: 'Apps' }).getAttribute('href')).toBe('/home')
+    expect(screen.getByRole('link', { name: 'Back to home screen' }).getAttribute('href')).toBe(
+      '/home'
+    )
+    // The back link's name is not the Apps row's, so neither is heard as the other.
+    expect(
+      screen.getAllByRole('link', { name: /^Apps/ }).map((link) => link.getAttribute('href'))
+    ).toEqual(['/settings/apps'])
   })
 
   test('links Arrange home screen to the home screen in edit mode', async () => {

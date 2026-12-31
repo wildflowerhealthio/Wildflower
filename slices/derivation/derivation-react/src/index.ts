@@ -17,9 +17,11 @@
  *   and the plan in hand may be out of date, for a page to say them too;
  *   {@link noticeSaysStaleLine}, whether the notice is saying one of them,
  *   so a page beside it does not say it twice.
- * - {@link unreadStoredCountOf} and {@link unreadEntriesOf} — how many
- *   entries among the values on the server could not be read, and the words
- *   for them: the one count and wording the notice and a page share.
+ * - {@link unreadStoredCountOf}, {@link unreadStoredAtCountOf} and
+ *   {@link unreadEntriesOf} — how many entries among the values on the
+ *   server could not be read and could be of a day, how many could be a
+ *   value by its id, and the words for them: the counts and wording the
+ *   notice and a page share.
  * - {@link relativeReferenceOf} — the one reading of a reference to a
  *   resource on the app's server: its type, id and version, relative or
  *   under the server's base, so a page compares references as this does.
@@ -28,7 +30,7 @@
  */
 export { DerivationNotice, type DerivationNoticeProps } from './derivation-notice.tsx'
 export { GenerateOutcome } from './generate-plan.ts'
-export type { DerivationRead, EveryPageRead, SourcesRead } from './read-derivation.ts'
+export type { DerivationRead, EveryPageRead, SourcesRead, StoredRead } from './read-derivation.ts'
 export { SavedBy } from './read-value-provenance.ts'
 export { type RelativeReference, relativeReferenceOf } from './relative-reference.ts'
 export {
@@ -42,7 +44,7 @@ export {
   GenerateProgress,
   useDerivationPlan,
 } from './use-derivation-plan.ts'
-export { unreadEntriesOf, unreadStoredCountOf } from './unread-stored.ts'
+export { unreadEntriesOf, unreadStoredAtCountOf, unreadStoredCountOf } from './unread-stored.ts'
 export {
   SavedByReading,
   useSavedBy,

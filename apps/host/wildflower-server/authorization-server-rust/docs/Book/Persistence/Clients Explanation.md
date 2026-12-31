@@ -20,6 +20,10 @@ The port is [`ClientsTx`](<../Grant Store/Clients Explanation.md#item-ClientsTx>
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/clients.rs SqliteGrantTx::client_by_id tests="tests::upsert_and_fetch_round_trip"}}
 
+#### `client_ids_with_software_id`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/clients.rs SqliteGrantTx::client_ids_with_software_id tests="tests::client_ids_with_software_id_are_the_client_registered_with_it"}}
+
 #### `is_client_disabled`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/clients.rs SqliteGrantTx::is_client_disabled}}
@@ -58,12 +62,12 @@ A fresh store isn't empty, as the migrations seed the first-party clients, so th
 
 ## The seeded clients
 
-The SMART apps' clients aren't written by Rust: SQL migrations insert their rows. **These tests are the guard that the hand-written SQL decodes as a `Client`.** Several also pin a row to the app it registers, read from that app's own source, so the row and the scopes the app asks for can't drift apart unnoticed.
+The Launcher's, Wildflower Authorization's, Server Docs' and WatchLifts' clients start as rows SQL migrations insert; an app a public catalog lists has none until the Owner adds or approves it. **These tests are the guard that the hand-written SQL decodes as a `Client`.** Several also pin a row to the app it registers, read from that app's own source, so the row and the scopes the app asks for can't drift apart unnoticed.
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/db/clients.rs tests::migrations_seed_the_smart_app_clients}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/clients.rs tests::migrations_seed_only_the_clients_no_catalog_entry_registers}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/clients.rs tests::migrations_seed_the_authorization_web_client_with_the_apps_own_scopes}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/clients.rs tests::migrations_narrow_the_launcher_client_to_the_apps_own_scopes}}
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/db/clients.rs tests::app_catalog_preassigns_clients_as_seeded}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/clients.rs tests::migrations_seed_the_watch_lifts_client_with_the_page_s_own_scopes}}

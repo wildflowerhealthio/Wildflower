@@ -1489,6 +1489,12 @@ importers:
       '@wildflowerhealthio/app-catalog-core-js':
         specifier: workspace:*
         version: link:../../../slices/app-catalog-core-js
+      '@wildflowerhealthio/branding-core':
+        specifier: workspace:*
+        version: link:../../../slices/branding/branding-core
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../../slices/fhir/fhir-r4
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink

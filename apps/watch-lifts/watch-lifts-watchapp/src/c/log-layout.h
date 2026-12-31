@@ -23,6 +23,8 @@
 // A set entered, with the cursor on it and with its reps being changed.
 #define LOG_SET_LINE_HEIGHT 78
 #define LOG_CHANGED_SET_LINE_HEIGHT 92
+// A warm-up entered with the cursor on it.
+#define LOG_WARM_UP_LINE_HEIGHT 56
 // A sit-out, and who has the watch on, being changed.
 #define LOG_CHANGED_SIT_OUT_HEIGHT 66
 #define LOG_CHANGED_WEARER_HEIGHT (LOG_LINE_HEIGHT + 2 * LOG_CHOICE_HEIGHT)
@@ -35,8 +37,9 @@
 #define LOG_CHOICE_HEIGHT 30
 #define LOG_EXERCISE_HEIGHT 49
 #define LOG_SET_CARD_HEIGHT 96
+#define LOG_WARM_UP_CARD_HEIGHT 74
 
-// The set under way, and under it the other lifter's row.
+// The set or warm-up under way, and under it the other lifter's row.
 #define LOG_SET_UNDER_WAY_HEIGHT 116
 // What is read where there is nothing to choose.
 #define LOG_WAITING_HEIGHT 130

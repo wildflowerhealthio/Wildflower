@@ -290,7 +290,7 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(cellsOf('Fri 4 Dec').slice(1)).toEqual(['', '', 'not saved → 30 min', 'not saved → 1'])
   })
 
-  it('should not say a day is not saved while a saved entry could not be read', async () => {
+  it('should say may be saved only of the value an unread saved entry names by id', async () => {
     const server = serverWithPatients()
     for (const span of spansOfDay('2026-12-09')) server.seed(span)
     const [saved] = madeOf(spansOfDay('2026-12-09'))
@@ -303,9 +303,12 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     mountDerivationApp(server, RULE_ROUTE)
 
     await waitFor(() => {
-      expect(cellsOf('Wed 9 Dec').slice(0, 2)).toEqual([
+      expect(cellsOf('Wed 9 Dec')).toEqual([
         'new, may already be saved',
         'may be saved → 8 h',
+        'not saved → 2 h',
+        'not saved → 30 min',
+        'not saved → 1',
       ])
     })
   })

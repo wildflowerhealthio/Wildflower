@@ -1,7 +1,12 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
-import { LiftSettings, PhoneSettings, Session } from '@wildflowerhealthio/watch-lifts-core-js'
+import {
+  type FinishedWorkout,
+  LiftSettings,
+  PhoneSettings,
+  Session,
+} from '@wildflowerhealthio/watch-lifts-core-js'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { readPageUrl } from './page-url.ts'
@@ -152,6 +157,61 @@ describe('WeightsPage', () => {
     expect(nameInput("First lifter's name").getAttribute('aria-invalid')).toBe('false')
   })
 
+  it('should list the finished workouts on the phone with their reps, and take one off it only at Done', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const waiting = [salksWorkout()]
+    const navigate = renderPage(PhoneSettings.configurationUrl(PAGE_URL, SAVED, waiting))
+    const salks = screen.getByRole('heading', { name: /^Salk, / }).closest('article')
+    if (salks === null) throw new Error('no workout headed Salk')
+    const removedStatus =
+      'Will be removed from this phone when you press “Done, without saving the weights”. “Save to watch” keeps it on the phone.'
+
+    // Assert — the reps to enter by hand, and nothing to hand back yet
+    expect(
+      within(salks)
+        .getAllByRole('row')
+        .map((row) => [...row.children].map(({ textContent }) => textContent).join(' | '))
+    ).toStrictEqual([
+      'Exercise | Reps',
+      'Squat | 115 lb 5/5/5/5/5',
+      'Bench Press | 110 lb 5/5/5/5/5',
+      'Bent Over Row | 95 lb 5/5/5/5/3',
+      'Overhead Press | 75 lb No sets entered',
+      'Deadlift | 185 lb No sets entered',
+    ])
+    expect(screen.queryByRole('button', { name: /^Done/ })).toBeNull()
+
+    // Act — removed, kept after all
+    await user.click(within(salks).getByRole('button', { name: 'Remove from this phone' }))
+    expect(within(salks).getByText(removedStatus)).toBeDefined()
+    await user.click(within(salks).getByRole('button', { name: 'Keep on this phone' }))
+
+    // Assert
+    expect(within(salks).queryByText(removedStatus)).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Done/ })).toBeNull()
+
+    // Act — saving the table keeps it on the phone
+    await user.click(screen.getByRole('button', { name: 'Save to watch' }))
+    expect(keptAfter(navigate, waiting).waiting).toHaveLength(1)
+
+    // Act — removed, then Done
+    await user.click(within(salks).getByRole('button', { name: 'Remove from this phone' }))
+    await user.click(screen.getByRole('button', { name: 'Done, without saving the weights' }))
+
+    // Assert
+    expect(keptAfter(navigate, waiting).waiting).toStrictEqual([])
+  })
+
+  it('should say when finished workouts on the phone could not be read', () => {
+    // Act
+    renderPage(`${PAGE_URL}#${PhoneSettings.WAITING_PARAM}=${encodeURIComponent('[1]')}`)
+
+    // Assert
+    expect(screen.getByRole('heading', { name: 'Finished workouts' })).toBeDefined()
+    expect(screen.getByText(/could not be read, so they are not listed here/)).toBeDefined()
+  })
+
   it('should refuse to send the weights anywhere but the Pebble app', () => {
     // Act
     renderPage(
@@ -180,10 +240,44 @@ const SAVED: LiftSettings.Type = {
 /** Renders the page as `main.tsx` does for `url`, returning its `navigate`. */
 const renderPage = (url: string): ReturnType<typeof vi.fn<(url: string) => void>> => {
   const navigate = vi.fn<(url: string) => void>()
-  const { settings, returnTarget } = readPageUrl(new URL(url))
-  render(<WeightsPage settings={settings} returnTarget={returnTarget} navigate={navigate} />)
+  render(<WeightsPage {...readPageUrl(new URL(url))} navigate={navigate} />)
   return navigate
 }
+
+/** Salk's workout of the table's session: the squat and bench whole, a row set short, nothing after. */
+const salksWorkout = (): FinishedWorkout.Waiting => {
+  const sessionId = '0123456789abcdef'
+  const session = PhoneSettings.toSession(SAVED, sessionId)
+  if ('kind' in session) throw new Error('the saved settings make a session')
+  const startedAt = Date.UTC(2026, 8, 20, 17, 30) / 1000
+  return {
+    session,
+    finishedWorkout: {
+      sessionId,
+      lifterIndex: 0,
+      startedAt,
+      endedAt: startedAt + 3600,
+      setRepsByExerciseIndex: [
+        [5, 5, 5, 5, 5],
+        [5, 5, 5, 5, 5],
+        [5, 5, 5, 5, 3],
+      ],
+      setTimesByExerciseIndex: [],
+      warmUpTimesByExerciseIndex: [],
+      heartRate: null,
+    },
+  }
+}
+
+/** What the phone keeps once the page has last handed back through `navigate`, having had `waiting`. */
+const keptAfter = (
+  navigate: ReturnType<typeof vi.fn<(url: string) => void>>,
+  waiting: ReadonlyArray<FinishedWorkout.Waiting>
+): PhoneSettings.Kept =>
+  PhoneSettings.afterResponse(
+    { ...PhoneSettings.DEFAULT, sent: [], waiting, written: [] },
+    (navigate.mock.lastCall?.[0] ?? '').slice(ReturnTarget.DEFAULT.length)
+  )
 
 const weightInput = (name: string): HTMLInputElement =>
   screen.getByRole<HTMLInputElement>('textbox', { name })

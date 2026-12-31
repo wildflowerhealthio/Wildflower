@@ -6,7 +6,7 @@ import {
   PlannedWorkout,
   SubmittedWorkout,
 } from '@wildflowerhealthio/strength-core'
-import { made, SUBJECT } from '@wildflowerhealthio/strength-core/test-helpers'
+import { cleanUntimedSetsOf, made, SUBJECT } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Arbitrary, Array as Arr, DateTime, Either, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -55,6 +55,7 @@ const waitingOf = (
     endedAt: STARTED_AT + 3600,
     setRepsByExerciseIndex: session.exercises.map(() => [5, 5, 5, 5, 5]),
     setTimesByExerciseIndex: [],
+    warmUpTimesByExerciseIndex: [],
     heartRate: null,
     ...finishedWorkout,
   },
@@ -99,7 +100,7 @@ describe('submit', () => {
               subject: SUBJECT,
               start: DateTime.unsafeMake(STARTED_AT * 1000),
               end: DateTime.unsafeMake((STARTED_AT + 3600) * 1000),
-              setsByExerciseId: PlannedWorkout.untimedSetsOf(
+              setsByExerciseId: cleanUntimedSetsOf(
                 Object.fromEntries(
                   SALKS_SESSION.exercises.map(({ exerciseId }, exerciseIndex) => [
                     exerciseId,
@@ -298,6 +299,65 @@ describe('submit', () => {
     expect(write()).toStrictEqual(written)
   })
 
+  it('should write the heart rate over a warm-up and the rest after it, and none of a warm-up no set follows', () => {
+    // Arrange — warming up for the squat from 0 to 10 seconds, squats at 20 to
+    // 30 and 40 to 50, and a warm-up for the bench press with no set of it;
+    // 100 to 111 beats, a sample every 5
+    const waiting = waitingOf(SALKS_SESSION, {
+      setRepsByExerciseIndex: [[5, 5]],
+      setTimesByExerciseIndex: [
+        [
+          { enteredAt: STARTED_AT + 30, tookSeconds: 10 },
+          { enteredAt: STARTED_AT + 50, tookSeconds: 10 },
+        ],
+      ],
+      warmUpTimesByExerciseIndex: [
+        { enteredAt: STARTED_AT + 10, tookSeconds: 10 },
+        { enteredAt: STARTED_AT + 60, tookSeconds: 5 },
+      ],
+      heartRate: { everySeconds: 5, samplesHex: '6465666768696a6b6c6d6e6f' },
+    })
+
+    // Act
+    const written = made(submitOn(waiting, Option.some(SALKS_TRAINING))).heartRateObservations
+
+    // Assert
+    expect(
+      written.map(({ note, valueSampledData }) => [note[0]?.text, valueSampledData.data])
+    ).toStrictEqual([
+      ['Warming up for Squat', '100 101'],
+      ['Resting after warming up for Squat', '102 103'],
+      ['During a set of Squat', '104 105'],
+      ['Resting after a set of Squat', '106 107'],
+      ['During a set of Squat', '108 109'],
+    ])
+  })
+
+  it('should write nothing of a warm-up for an exercise with no set, ended after the workout', () => {
+    // One squat at 20 to 30 seconds, the workout's end; then a bench press
+    // warm-up of 120 seconds, ended at 150, before Finish.
+    const waiting = waitingOf(SALKS_SESSION, {
+      endedAt: STARTED_AT + 30,
+      setRepsByExerciseIndex: [[5]],
+      setTimesByExerciseIndex: [[{ enteredAt: STARTED_AT + 30, tookSeconds: 10 }]],
+      warmUpTimesByExerciseIndex: [null, { enteredAt: STARTED_AT + 150, tookSeconds: 120 }],
+      heartRate: { everySeconds: 5, samplesHex: '64'.repeat(30) },
+    })
+    const written = made(submitOn(waiting, Option.some(SALKS_TRAINING))).heartRateObservations
+
+    expect(written.map(({ note }) => note[0]?.text)).toStrictEqual(['During a set of Squat'])
+  })
+
+  it('should have no warm-up for a workout the phone kept none of', () => {
+    const waiting = waitingOf(SALKS_SESSION, {
+      setRepsByExerciseIndex: [[5]],
+      setTimesByExerciseIndex: [[{ enteredAt: STARTED_AT + 30, tookSeconds: 10 }]],
+      heartRate: { everySeconds: 5, samplesHex: '6465666768696a6b' },
+    })
+
+    expect(submissionOf(waiting).warmUpSpansByExerciseId).toEqual({})
+  })
+
   it('should write every set within the workout whatever its time, each exercise read back in the order done', () => {
     const setsArb = fc.array(
       fc.record({
@@ -457,7 +517,7 @@ describe('a workout written from the watch, in Strength', () => {
       SubmittedWorkout.correct({
         submittedWorkout,
         workoutProcedures: record.workoutProcedures,
-        setsByExerciseId: PlannedWorkout.untimedSetsOf({
+        setsByExerciseId: cleanUntimedSetsOf({
           squat: [5, 5, 5, 5, 4],
           'bench-press': [5, 5, 5, 5, 5],
           'barbell-row': [5, 5, 5, 5, 5],
@@ -477,6 +537,138 @@ describe('a workout written from the watch, in Strength', () => {
     ).toStrictEqual(['hold', 'increment', 'increment'])
     expect(corrected.withdrawnExerciseRequests.map(({ id }) => id)).toStrictEqual([
       `wl-${SESSION_ID}-0-0-next`,
+    ])
+  })
+})
+
+describe('changeSet', () => {
+  /** Salk's day A with a time for every set, and his heart rate all through it. */
+  const timedWaiting = waitingOf(SALKS_SESSION, {
+    setRepsByExerciseIndex: [
+      [5, 5, 5, 5, 5],
+      [5, 5, 5, 5, 5],
+      [5, 5, 5, 5, 5],
+    ],
+    setTimesByExerciseIndex: [0, 1, 2].map((exerciseIndex) =>
+      [0, 1, 2, 3, 4].map((setIndex) => ({
+        enteredAt: STARTED_AT + 60 + (exerciseIndex * 5 + setIndex) * 120,
+        tookSeconds: 30,
+      }))
+    ),
+    heartRate: {
+      everySeconds: 5,
+      samplesHex: Arr.makeBy(720, (index) => (90 + (index % 60)).toString(16)).join(''),
+    },
+  })
+
+  const setChangeArb = fc.record({
+    exerciseIndex: fc.integer({ min: 0, max: 2 }),
+    setIndex: fc.integer({ min: 0, max: 4 }),
+    reps: fc.integer({ min: 0, max: Session.MAX_REPS }),
+    isClean: fc.boolean(),
+  })
+
+  const submitted = (submission: WorkoutSubmission.Type): PlannedWorkout.Submitted =>
+    made(
+      WorkoutSubmission.submit({
+        submission,
+        subject: SUBJECT,
+        trainingRead: { current: Option.some(SALKS_TRAINING) },
+      })
+    )
+
+  it("should write the set changed with its new reps and form, and everything else, its time and the heart rate's cutting included, as without the change", () => {
+    fc.assert(
+      fc.property(setChangeArb, ({ exerciseIndex, setIndex, reps, isClean }) => {
+        // Arrange
+        const asSent = submissionOf(timedWaiting)
+        const exerciseId = SALKS_SESSION.exercises[exerciseIndex]?.exerciseId ?? ''
+        const changedSetId = `wl-${SESSION_ID}-0-${exerciseIndex}-0${setIndex}`
+
+        // Act
+        const changed = Option.getOrThrow(
+          WorkoutSubmission.changeSet(asSent, { exerciseId, setIndex, reps, isClean })
+        )
+
+        // Assert
+        const written = submitted(changed)
+        const withoutChange = submitted(asSent)
+        expect(written.workoutProcedure).toStrictEqual(withoutChange.workoutProcedure)
+        expect(written.heartRateObservations).toStrictEqual(withoutChange.heartRateObservations)
+        expect(written.heartRateObservations.length).toBeGreaterThan(0)
+        expect(
+          written.exerciseSetObservations.map((exerciseSetObservation) => ({
+            id: exerciseSetObservation.id,
+            period: ExerciseSetObservation.periodOf(exerciseSetObservation),
+          }))
+        ).toStrictEqual(
+          withoutChange.exerciseSetObservations.map((exerciseSetObservation) => ({
+            id: exerciseSetObservation.id,
+            period: ExerciseSetObservation.periodOf(exerciseSetObservation),
+          }))
+        )
+        expect(
+          written.exerciseSetObservations.filter(({ id }) => id !== changedSetId)
+        ).toStrictEqual(
+          withoutChange.exerciseSetObservations.filter(({ id }) => id !== changedSetId)
+        )
+        const changedSet = written.exerciseSetObservations.find(({ id }) => id === changedSetId)
+        expect(
+          changedSet && {
+            reps: ExerciseSetObservation.repsOf(changedSet),
+            isClean: ExerciseSetObservation.isClean(changedSet),
+          }
+        ).toStrictEqual({ reps, isClean })
+      }),
+      { numRuns: numRunsFor({ base: 30 }) }
+    )
+  })
+
+  it('should hold the load of an exercise with a set of every rep that was not clean', () => {
+    // Arrange
+    const asSent = submissionOf(waitingOf(SALKS_SESSION))
+
+    // Act
+    const changed = Option.getOrThrow(
+      WorkoutSubmission.changeSet(asSent, {
+        exerciseId: 'squat',
+        setIndex: 4,
+        reps: 5,
+        isClean: false,
+      })
+    )
+
+    // Assert
+    expect(
+      submitted(changed).exerciseRequestProgresses.map(({ decision }) => decision)
+    ).toStrictEqual(['hold', 'increment', 'increment'])
+  })
+
+  it('should add no set, nor take reps past what the watch allows', () => {
+    // Arrange
+    const asSent = submissionOf(waitingOf(SALKS_SESSION, { setRepsByExerciseIndex: [[5, 5]] }))
+    const change = { exerciseId: 'squat', setIndex: 1, reps: 5, isClean: true }
+
+    // Act
+    const changes = [
+      { ...change, setIndex: 2 },
+      { ...change, setIndex: -1 },
+      { ...change, exerciseId: 'bench-press', setIndex: 0 },
+      { ...change, reps: Session.MAX_REPS + 1 },
+      { ...change, reps: -1 },
+      { ...change, reps: 4.5 },
+      change,
+    ].map((setChange) => WorkoutSubmission.changeSet(asSent, setChange))
+
+    // Assert
+    expect(changes.map(Option.isSome)).toStrictEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
     ])
   })
 })

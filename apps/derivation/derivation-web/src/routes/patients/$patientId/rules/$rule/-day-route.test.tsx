@@ -220,7 +220,7 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     ])
   })
 
-  it('should not say a value made now is not saved while a saved entry could not be read', async () => {
+  it('should not say a value made now is not saved while an unread saved entry names its id, and say it of the others', async () => {
     const server = serverWithPatients()
     for (const span of spansOfDay('2026-12-09')) server.seed(span)
     server.seed(undecodableSavedOf('2026-12-09'))
@@ -236,6 +236,9 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(within(nightsSleep).queryByText(/^Not saved\./u)).toBeNull()
     expect(within(nightsSleep).getByText(', may already be saved')).toBeDefined()
     expect(screen.getByText('This day:').textContent).toBe('This day: new, may already be saved')
+    const restfulSleep = screen.getByRole('region', { name: "Night's restful sleep" })
+    expect(within(restfulSleep).getByText(/^Not saved\./u)).toBeDefined()
+    expect(within(restfulSleep).queryByText(', may already be saved')).toBeNull()
   })
 
   it('should count a left-out source that says no day on every day', async () => {
