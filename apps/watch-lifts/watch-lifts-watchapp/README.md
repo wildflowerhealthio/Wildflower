@@ -34,9 +34,11 @@ line for each thing that has happened, and at its end what can be chosen now. A
 choice is the log's next stop: Up and Down move through them, Select takes one,
 it becomes a line of the log, and what follows unfolds. No set to come is listed
 but the next. The line at the top has the time and the heart rate. The screen
-is emery's 200 x 228. Every text is black, or white on solid green, since grey
-is too light to read on the watch's display: what labels a line, or is past,
-is set in regular type beside the bold of what it labels.
+is emery's 200 x 228. No text is grey, which is too light to read on the
+watch's display: what labels a line, or is past, is black in regular type beside
+the bold of what it labels. The text in colour is white on a set or warm-up
+under way, the red reps of a set that fell short, the blue of a new plan and
+"on the phone" in dark green.
 
 | Word               | What it is                                                                                                   | What it is not                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
@@ -64,8 +66,8 @@ gives an answer, three dots change something. An arrow head by Up and by Down
 says each does something. Pale green is a choice, solid green a set under way and
 yellow the past.
 
-- **Up, Down** go a stop back and on. **Held**, Up goes to the heading before and
-  Down to the end of the log.
+- **Up, Down** go a stop back and on. **Held**, Up goes to the heading before,
+  and at the most to the plan, and Down to the end of the log.
 - **Back** goes to the end of the log, then away from what is asked there, then
   to the first choice. From there it leaves the app, and nothing is lost by
   leaving.
@@ -159,20 +161,24 @@ was asked: the line above the plan, or the end of the log, nothing asked, from
 "Finish with sets left?".
 
 **Cancelling** drops the workouts under way, every set, sit-out and warm-up
-entered and a set or warm-up under way, with the heart rate read, and keeps and
-sends nothing (`state_cancel_workouts`). The session held stays, with its
+entered, with the heart rate read, and keeps and sends nothing
+(`state_cancel_workouts`). While a set or warm-up is under way the presses are
+its own, so it is ended or cancelled first. The session held stays, with its
 workouts not started, on the plan; a session waiting is taken in its place, as
-"Take the new plan" takes it. It is what Finish with no set entered does.
+"Take the new plan" takes it. It is what Finish with no set entered does. If the
+workouts have timed out by the time "Cancel workout" is pressed, they are
+finished and kept instead, as for "Take the new plan": a press made on a
+question asked twelve hours ago never loses a workout.
 
 **No run of Selects, however long, finishes, drops, cancels or discards
-anything.**
-Select does nothing until a second has passed without it: when "Finish and
-save" becomes the choice with every set done, when anything is asked, when the lifter offered
-as the wearer becomes the choice, when a sit-out or a warm-up is asked about,
-when a question closes without a press, when a warm-up starts or is under way as
-the app opens, and when the answer becomes "sit out", "undo this set?", "undo
-sit-out?" or "undo warm-up?". Each press ignored starts the second again
-(`LogView`'s `ignores_select`). Up or Down to another answer ends it.
+anything.** Select does nothing until a second has passed without it: when
+"Finish and save" becomes the choice with every set done, when anything is
+asked, when the lifter offered as the wearer becomes the choice, when a sit-out
+or a warm-up is asked about, when a question closes without a press, when a
+warm-up starts or is under way as the app opens, and when the answer becomes
+"sit out", "undo this set?", "undo sit-out?" or "undo warm-up?". Each press
+ignored starts the second again (`LogView`'s `ignores_select`). Up or Down to
+another answer ends it.
 
 **While finished workouts wait for the phone,** "Discard them" is under "Kept here
 until the phone has them", for a phone that is never coming back; the watch is
