@@ -11,8 +11,8 @@
 //! upsert leaves as the Owner set it.
 //!
 //! Any other app's client is created when the Owner adds the app from the
-//! launcher or approves its first sign-in. WatchLifts' settings page, which no
-//! catalog lists, is seeded in SQL (migration `0052_seed_watch_lifts_client`).
+//! launcher or approves its first sign-in. Server Docs and WatchLifts' settings
+//! page, which the App Catalog doesn't list, are seeded in SQL.
 
 use anyhow::Context;
 use chrono::{Duration, Utc};
@@ -98,11 +98,10 @@ pub(crate) const AUTHORIZATION_APP_SCOPES: &[&str] = &[
 ];
 
 /// Wrap the host-owned connection `pool` in a grant store (applying
-/// migrations)
-/// and run the runtime-derived first-boot seeding steps from `config` — the
-/// signing key, the essential clients, the FHIR server UI's client, and the
-/// clients of the launcher and the Authorization app the server is
-/// configured with. Safe to call on every boot.
+/// migrations) and run the runtime-derived first-boot seeding steps from
+/// `config` — the signing key, the essential clients, the FHIR server UI's
+/// client, and the clients of the launcher and the Authorization app the
+/// server is configured with. Safe to call on every boot.
 ///
 /// # Errors
 ///

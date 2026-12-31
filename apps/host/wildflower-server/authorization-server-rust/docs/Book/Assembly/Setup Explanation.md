@@ -101,7 +101,6 @@ The host imports the crate root, not its modules. Beyond the items above, the ro
 - **the gates and cookies**: `authorization_server_auth_middleware` and `AuthorizationServerAuthMiddleware`, `ensure_bearer_header`, `AuthorizationServerState`, and the browser-session cookie's name, header and helpers;
 - **the in-process handles**: `LaunchContextMinter`, `SameDeviceSignInCodeMinter`, `PendingConsentWatcher`, `InProcessTokenVerifier`;
 - **the start gate**: `AuthorizationStartGate`, which the host implements, and `AdmitEveryAuthorizationStart`;
-- `grantable_admin_scopes`, every admin scope the `/authorization` surface enforces;
-- in debug builds only, [`seed_dev_app_clients`](<Seeding Explanation.md#item-seed_dev_app_clients>).
+- `grantable_admin_scopes`, every admin scope the `/authorization` surface enforces.
 
 The modules `config`, `crypto_util`, `db`, `domain` and `http` stay public too: the integration tests reach into some of them, and the crate's public doc links point into them.
