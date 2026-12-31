@@ -50,9 +50,11 @@ use wildflowerhealthio_authorization_server::domain::access_token::{
     mint_access_token, NewAccessTokenArgs,
 };
 use wildflowerhealthio_authorization_server::domain::grant_store::{
-    LaunchContextsTx as _, SigningKeysTx as _,
+    ClientsTx as _, LaunchContextsTx as _, SigningKeysTx as _,
 };
-use wildflowerhealthio_authorization_server::{GrantStore, SqliteGrantStore};
+use wildflowerhealthio_authorization_server::{
+    GrantStore, SqliteGrantStore, AUTHORIZATION_APP_CLIENT_ID, LAUNCHER_CLIENT_ID,
+};
 use wildflowerhealthio_request_log::domain::request_log::RequestLogFilter;
 use wildflowerhealthio_request_log::domain::RequestLogStore;
 use wildflowerhealthio_request_log::SqliteRequestLogStore;
@@ -1474,6 +1476,69 @@ async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
          &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz",
         "the launch works once"
     );
+
+    server.shut_down().await;
+}
+
+/// The server ensures a client for the launcher and the Authorization app
+/// its host configured, each returning to its app's root, and a token
+/// holding every `wildflower/` scope, as the launcher's does, can't delete
+/// either through the registration endpoint.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_configured_launcher_and_authorization_app_keep_their_clients() {
+    let server = UiServer::start().await;
+    let launcher = client_token(
+        server.server_dir.path(),
+        SERVER_ORIGIN,
+        &["wildflower/*.cruds".to_owned()],
+    );
+    let pool = wildflowerhealthio_persistence::open_pool(
+        &server.server_dir.path().join("wildflower.sqlite"),
+    )
+    .expect("open the server's database");
+    let store = SqliteGrantStore::new(pool).expect("grant store");
+    let stored = |client_id: &str| {
+        store
+            .read(|tx| tx.client_by_id(client_id))
+            .expect("client query")
+    };
+
+    for (client_id, root) in [
+        (LAUNCHER_CLIENT_ID, "https://launcher.test/launcher/"),
+        (
+            AUTHORIZATION_APP_CLIENT_ID,
+            "https://authorization.test/authorization/",
+        ),
+    ] {
+        let ensured = stored(client_id).expect("ensured at boot");
+        assert!(
+            ensured
+                .redirect_uris
+                .contains(&Url::parse(root).expect("a redirect")),
+            "{client_id}: {:?}",
+            ensured.redirect_uris
+        );
+        let refused = server
+            .tunnel
+            .send(
+                request(
+                    Method::DELETE,
+                    &format!("/authorization/register/{client_id}"),
+                )
+                .header(header::AUTHORIZATION, format!("Bearer {launcher}"))
+                .body(Full::default())
+                .expect("a request"),
+            )
+            .await;
+        assert_eq!(
+            (refused.status, refused.json()),
+            (
+                StatusCode::FORBIDDEN,
+                serde_json::json!({ "error": "HostEnsuredClient", "clientId": client_id })
+            )
+        );
+        assert_eq!(stored(client_id), Some(ensured), "{client_id}");
+    }
 
     server.shut_down().await;
 }

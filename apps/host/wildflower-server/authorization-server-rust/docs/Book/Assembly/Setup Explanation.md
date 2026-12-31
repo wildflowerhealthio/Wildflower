@@ -31,6 +31,12 @@ Two clients are **essential** (see [`is_essential_client`](<../Domain/Client Exp
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/lib.rs BROWSER_SESSION_CLIENT_ID}}
 
+**Two more clients are the Owner's way in from a browser**, the Launcher's and the Authorization app's. The apps compile their ids in, so the ids are constants here too, and seeding [ensures](<Seeding Explanation.md#item-ensure_launcher_client>) a client under each for the launcher and Authorization app the host is configured with.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/lib.rs LAUNCHER_CLIENT_ID}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/lib.rs AUTHORIZATION_APP_CLIENT_ID}}
+
 ### The Owner's authority
 
 **A token covering the widest scopes covers every per-resource scope an `/authorization` route asks for**, so the Owner passes every gate. The Owner's scopes add `wildflower/launch`, which is a known scope rather than a resource scope, so the `wildflower/*` wildcard doesn't cover it and it has to be listed.
@@ -45,7 +51,7 @@ Two clients are **essential** (see [`is_essential_client`](<../Domain/Client Exp
 
 **Build the server over the host's database, and start it working.** In order:
 
-1. **Open and seed the store** ([`open_and_seed_store`](<Seeding Explanation.md#item-open_and_seed_store>)): run the migrations, make sure a signing key is active, and rewrite the server's own clients.
+1. **Open and seed the store** ([`open_and_seed_store`](<Seeding Explanation.md#item-open_and_seed_store>)): run the migrations, make sure a signing key is active, rewrite the server's own clients, and ensure the Launcher's and the Authorization app's.
 2. **Build the shared state** ([`AuthorizationServerState`](<Live Bindings Explanation.md#item-AuthorizationServerState>)) from the config, with a [stale-session cutoff](<../Domain/Browser Session Explanation.md#item-StaleSessionCutoff>) at the run's start. The host ends an Owner session once the server's last launch view closes, so one no open view holds is one whose ending was missed, as across the app's exit, or failed. **The run's start cuts off the Owner sessions earlier runs signed in, except those the host's launch views still open hold**: setup is handed those views' sign-in codes, whichever run minted them, and exempts the sessions they signed in, so the restart a return from a suspend brings on iOS keeps an open view signed in. The others are stale, and nothing is written for them, so a store that can't be written then doesn't keep the server from starting. Paired sessions stand.
 3. **Publish the [Owner prompt](<../Domain/Owner Prompt Explanation.md>)** on `owner_approval_tx`. The channel's value doesn't survive a restart, but the row does, so a request left pending across a restart is in the server's first status, and the host notifies about it.
 4. **Start the background sweeps** below.
