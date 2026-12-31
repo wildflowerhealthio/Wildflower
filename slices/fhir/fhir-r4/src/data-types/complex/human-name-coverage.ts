@@ -6,8 +6,8 @@ import * as Period from './period.ts'
 
 /*
  * One name covering another: two names of one person's records where one
- * says no more of who the person is than the other, and nothing at odds with
- * it, so a record made from both keeps the other alone, with the words
+ * says no more of who the person is than the other, its titles and
+ * generational suffixes included, so a record made from both keeps the other alone, with the words
  * around a name that fold in. Apart from the `HumanName` schema, as
  * `human-name-comparable.ts` is; `HumanName` re-exports it.
  */
@@ -62,29 +62,34 @@ const keysOfKind = (
   isKind: (word: string) => boolean
 ): ReadonlySet<string> => new Set(words.filter(isKind).map(aroundWordKeyOf))
 
+/** Whether `keys` holds nothing, or every key of `others`. */
+const isEmptyOrHoldsAll = (keys: ReadonlySet<string>, others: ReadonlySet<string>): boolean =>
+  keys.size === 0 || [...others].every((key) => keys.has(key))
+
 /**
- * Whether the words written around `name` and `otherName`
- * ({@link wordsAroundOf}) are at odds: both carry a title (a prefix) and
- * none in common ("Mr" and "Mrs"), or both carry a generational suffix and
- * not the same ones ("Sr" and "Jr"), the words compared ignoring case,
- * diacritics and dots. Credentials are never at odds ("MD" and "PhD"), and
- * a name with no word of a kind is at odds with none of that kind.
+ * Whether the words written around `name` ({@link wordsAroundOf}) say no
+ * more than those around `coveringName`: each title `name` carries (every
+ * prefix is one) is one `coveringName` carries, or `coveringName` carries
+ * no title; and the same for generational suffixes. The words are compared
+ * ignoring case, diacritics and dots. Credentials say nothing here: any
+ * two fold together ("MD" and "PhD"). So "Dr Tyra Banks" says no more than
+ * "Tyra Belle Banks", whose name takes "Dr", but "Mrs Dr Tyra Banks" says
+ * more than "Mrs Tyra Belle Banks", and "John Smith Jr" more than "John
+ * Smith Sr".
  */
-const haveWordsAroundAtOdds = (name: Coverable, otherName: Coverable): boolean => {
+const saysNoMoreAroundThan = (name: Coverable, coveringName: Coverable): boolean => {
   const around = wordsAroundOf(name)
-  const otherAround = wordsAroundOf(otherName)
-  const titles = keysOfKind(around.prefix, () => true)
-  const otherTitles = keysOfKind(otherAround.prefix, () => true)
-  const generational = keysOfKind(around.suffix, isGenerationalSuffix)
-  const otherGenerational = keysOfKind(otherAround.suffix, isGenerationalSuffix)
-  const titlesAtOdds =
-    titles.size > 0 && otherTitles.size > 0 && ![...titles].some((key) => otherTitles.has(key))
-  const generationalAtOdds =
-    generational.size > 0 &&
-    otherGenerational.size > 0 &&
-    (generational.size !== otherGenerational.size ||
-      [...generational].some((key) => !otherGenerational.has(key)))
-  return titlesAtOdds || generationalAtOdds
+  const coveringAround = wordsAroundOf(coveringName)
+  return (
+    isEmptyOrHoldsAll(
+      keysOfKind(coveringAround.prefix, () => true),
+      keysOfKind(around.prefix, () => true)
+    ) &&
+    isEmptyOrHoldsAll(
+      keysOfKind(coveringAround.suffix, isGenerationalSuffix),
+      keysOfKind(around.suffix, isGenerationalSuffix)
+    )
+  )
 }
 
 /** The uses of a name in use now, beside a name that states no use. */
@@ -124,14 +129,15 @@ const isCoveredInTime = (name: Coverable, coveringName: Coverable): boolean => {
  * covered by "NADIA TOBY OKAFOR"; "TOBY OKAFOR" is not, its given name not
  * the first of the other's. Two names cover each other when they are equal
  * but for their `text`, prefixes and suffixes, those written in their parts
- * ("DR. SIMON HALLORAN", "SIMON HALLORAN MD") included, unless those words
- * are at odds ({@link haveWordsAroundAtOdds}): "John Smith Sr" and "John
- * Smith Jr" are two people, and neither covers the other.
+ * ("DR. SIMON HALLORAN", "SIMON HALLORAN MD") included. And `name`'s
+ * titles and generational suffixes say no more than `coveringName`'s
+ * ({@link saysNoMoreAroundThan}): "John Smith Sr" and "John Smith Jr" are
+ * two people, and neither covers the other.
  */
 const isCoveredBy = (name: Coverable, coveringName: Coverable): boolean =>
   statesFamily(name) &&
   statesFamily(coveringName) &&
-  !haveWordsAroundAtOdds(name, coveringName) &&
+  saysNoMoreAroundThan(name, coveringName) &&
   isCoveredInTime(name, coveringName) &&
   Option.exists(
     Option.all([comparableReadFullyOf(name), comparableReadFullyOf(coveringName)]),
@@ -154,8 +160,10 @@ const wordsNotHeld = (held: readonly string[], offered: readonly string[]): read
  * ({@link wordsAroundOf}) that none written around it is, ignoring case,
  * diacritics and dots, added to its `prefix` or `suffix` after its own, once
  * and as first written: every credential, and the titles and generational
- * suffixes only when `coveringName` carries none of that kind, so a name
- * never gathers two titles or two generations no record stated together.
+ * suffixes only when `coveringName` carries none of that kind. A name that
+ * covers another carries every title and generation the other does, or
+ * none of that kind ({@link isCoveredBy}), so folding loses none of them
+ * and gathers no two that no record stated together.
  * `coveringName` is otherwise as written: its `text`, and a title or
  * credential written inside its own family or given names, stay where they
  * are.
@@ -193,7 +201,8 @@ interface Placed<TName> {
  * `standing`, the names that stand so far, with `covered` folded into the
  * first of them that covers it as it now is, its words so far included
  * ({@link withPrefixesAndSuffixesOf}); else with `covered` standing too, so
- * no name of the list is lost and no name takes words at odds with its own.
+ * no name of the list is lost and no name takes a title or generation
+ * beside one of its own.
  */
 const withCoveredNameFolded = <TName extends Coverable>(
   standing: readonly Placed<TName>[],
@@ -223,10 +232,10 @@ const withCoveredNameFolded = <TName extends Coverable>(
  * @remarks
  * A name that stands keeps its `text` as written, so `text` may not mention
  * a prefix or suffix folded into it. Covering is not transitive across
- * words at odds: "John Smith" is covered by both "John Smith Jr" and "John
- * Smith Sr", which do not cover each other. A name covered that no name
- * standing covers once the others are folded in (it is at odds with a word
- * one of them took) stands as well, in its own place. A name with no family
+ * titles and generations: "John Smith" is covered by both "John Smith Jr"
+ * and "John Smith Sr", which do not cover each other. A name covered that
+ * no name standing covers once the others are folded in (one of them took a
+ * title or generation it lacks) stands as well, in its own place. A name with no family
  * name stands, unless another is equal to it whole, which the caller
  * compares.
  */
