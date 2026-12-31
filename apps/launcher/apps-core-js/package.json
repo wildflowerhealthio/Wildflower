@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/apps-core-js",
   "version": "0.0.0",
   "private": true,
-  "description": "The launcher's apps: HALO catalogs, client registration, the home screen and launching.",
+  "description": "The launcher's apps: HALO catalogs, the home screen and launching.",
   "license": "MIT",
   "repository": {
     "type": "git",

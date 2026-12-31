@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the home screen composes its tiles, their arranging, launching, its first run and the launcher's walkthrough
 import {
   type Announcements,
   DndContext,
@@ -21,7 +22,6 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-// oxlint-disable import/max-dependencies -- the home screen composes its tiles, their arranging, launching, its first run and the launcher's walkthrough
 import type { CatalogAppStanding } from '@wildflowerhealthio/app-catalog-core-js/registration'
 import {
   type CatalogReading,
