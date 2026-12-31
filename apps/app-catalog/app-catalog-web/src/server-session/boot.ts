@@ -42,17 +42,20 @@ const Boot = Data.taggedEnum<Boot>()
 /** What a load that stays on the page found. */
 type SettledBoot = Exclude<Boot, { readonly _tag: 'Leaving' }>
 
-/** The in-app route `pathname` and `search` name under `basepath`, without the server's own parameters. */
-const routeOf = (pathname: string, search: string, basepath: string): string => {
+/** What of a page's address names an in-app route. A `Location` satisfies it. */
+type RouteAddress = Pick<Location, 'pathname' | 'search' | 'hash'>
+
+/** The in-app route `address` names under `basepath`, fragment included, without the server's own parameters. */
+const routeOf = ({ pathname, search, hash }: RouteAddress, basepath: string): string => {
   const params = new URLSearchParams(search)
   for (const name of SMART_LAUNCH_PARAMS) params.delete(name)
   const query = params.toString()
   const path = pathname.startsWith(basepath) ? pathname.slice(basepath.length) : ''
-  return `/${path}${query === '' ? '' : `?${query}`}`
+  return `/${path}${query === '' ? '' : `?${query}`}${hash}`
 }
 
 /**
- * The path and query of `returnTo` under `basepath`, or the app's root for one
+ * The path, query and fragment of `returnTo` under `basepath`, or the app's root for one
  * a browser would resolve to another origin (`//elsewhere`, `/\elsewhere`):
  * the request in progress it rode in is only as trusted as `sessionStorage`.
  */
@@ -107,10 +110,13 @@ const bootPage = async (page: BootPage, basepath: string): Promise<Boot> => {
   const { pathname, search, hash } = page.location
   const settleAt = (returnTo: string | undefined): void => {
     const settled = underBasepath(basepath, returnTo)
-    page.history.replaceState(null, '', `${settled.pathname}${settled.search}${hash}`)
+    page.history.replaceState(null, '', `${settled.pathname}${settled.search}${settled.hash}`)
   }
   if (isAuthorizationResponse(search)) {
-    const answeredRoute = routeOf(pathname, searchWithoutAuthorizationResponse(search), basepath)
+    const answeredRoute = routeOf(
+      { pathname, search: searchWithoutAuthorizationResponse(search), hash },
+      basepath
+    )
     const finished = await finishSignIn(page, basepath, search)
     return Either.match(finished, {
       onLeft: (signInProblem) => {
@@ -131,7 +137,7 @@ const bootPage = async (page: BootPage, basepath: string): Promise<Boot> => {
     })
   }
 
-  const returnTo = routeOf(pathname, search, basepath)
+  const returnTo = routeOf(page.location, basepath)
   const toStart = signInToStart(page)
   if (Option.isNone(toStart)) {
     settleAt(returnTo)

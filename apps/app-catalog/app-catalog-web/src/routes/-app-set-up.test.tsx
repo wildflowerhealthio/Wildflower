@@ -351,6 +351,14 @@ describe('an app’s page, for the reader’s server', () => {
     ).toBeTruthy()
   })
 
+  it('should say why a sign-in failed on the page of an app only the server lists, and offer to connect', async () => {
+    renderSiteAt(`/app/${SERVER_DOCS_ID}`, {
+      signInProblem: { reason: 'It didn’t answer.', serverUrl: Option.some(SERVER_URL) },
+    })
+    expect(await screen.findByText(`Couldn’t connect ${HOST}. It didn’t answer.`)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'connect your server' })).toBeTruthy()
+  })
+
   it('should say why a sign-in failed, above the offer to connect', async () => {
     renderSiteAt(`/app/${medications.id}`, {
       signInProblem: { reason: 'It didn’t answer.', serverUrl: Option.some(SERVER_URL) },

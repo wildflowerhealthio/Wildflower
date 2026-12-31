@@ -1,26 +1,48 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import { PageLoading } from '@wildflowerhealthio/react-tundraish'
+import { ErrorBanner, PageLoading } from '@wildflowerhealthio/react-tundraish'
 import { Array, Option } from 'effect'
 import type { JSX } from 'react'
 
+import { useServerConnection } from '../server-session/server-connection.ts'
 import { useServerApps } from '../set-up-apps/set-up-apps.ts'
 import { AppDetails } from './-app-details.tsx'
 import { CatalogRead } from './-catalog-read.tsx'
+import { ConnectServerButton } from './-connect-server.tsx'
 import { PageTitle } from './-page-title.tsx'
 import { ServerAppsUnread } from './-server-apps.tsx'
+import { problemTextOf } from './-server-line.tsx'
 
-/** That the catalog lists no app with the id in the URL, with the way to those it does. */
-const AppNotListed = (): JSX.Element => (
-  <>
-    <title>App not found · Wildflower App Catalog</title>
-    <PageTitle>App not found</PageTitle>
-    <p>
-      The catalog doesn’t list an app at this address. It may have been taken out.{' '}
-      <Link to="/">See all apps</Link>
-    </p>
-  </>
-)
+/**
+ * That the catalog lists no app with the id in the URL, with the way to those
+ * it does. With no server connected the app may be one that comes with the
+ * reader's server, so it says why a sign-in failed, if one did, and offers to
+ * connect.
+ */
+function AppNotListed(): JSX.Element {
+  const { connection } = useServerConnection()
+  return (
+    <>
+      <title>App not found · Wildflower App Catalog</title>
+      <PageTitle>App not found</PageTitle>
+      <p>
+        The catalog doesn’t list an app at this address. It may have been taken out.{' '}
+        <Link to="/">See all apps</Link>
+      </p>
+      {connection._tag === 'NotConnected' ? (
+        <>
+          <ErrorBanner
+            error={Option.getOrNull(Option.map(connection.signInProblem, problemTextOf))}
+          />
+          <p>
+            If it came with your server,{' '}
+            <ConnectServerButton inline>connect your server</ConnectServerButton> to see it.
+          </p>
+        </>
+      ) : null}
+    </>
+  )
+}
 
 /**
  * An id the public catalog doesn't list: one of the connected server's own

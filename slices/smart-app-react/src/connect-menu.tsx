@@ -51,9 +51,10 @@ interface FhirR4ConnectMenuProps {
 }
 
 /**
- * Props for a {@link ConnectMenu} that signs the Wildflower launcher in to a
- * server. The menu picks the server, from its preset groups and its entries;
- * the caller runs the sign-in.
+ * Props for a {@link ConnectMenu} on a page that runs its own sign-in to a
+ * Wildflower server, as the launcher and the App Catalog do. The menu picks
+ * the server, from its preset groups and its entries; the caller runs the
+ * sign-in.
  */
 interface WildflowerConnectMenuProps {
   readonly target: 'wildflower'

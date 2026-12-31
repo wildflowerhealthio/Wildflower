@@ -9,7 +9,8 @@ import { forgetSignedInServer } from './signed-in-server.ts'
 
 /** The slice of `window` a connection leaves from. A real `Window` satisfies it. */
 interface ConnectionPage extends SignInWindow {
-  readonly location: SignInWindow['location'] & Pick<Location, 'pathname' | 'search' | 'assign'>
+  readonly location: SignInWindow['location'] &
+    Pick<Location, 'pathname' | 'search' | 'hash' | 'assign'>
 }
 
 /** Props for {@link ServerConnectionProvider}. */
@@ -45,7 +46,7 @@ function ServerConnectionProvider({
       stopConnecting()
       const attempt = new AbortController()
       attemptUnderWay.current = attempt
-      const returnTo = routeOf(page.location.pathname, page.location.search, basepath)
+      const returnTo = routeOf(page.location, basepath)
       const started = await startSignIn(
         page,
         basepath,

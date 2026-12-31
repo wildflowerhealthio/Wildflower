@@ -42,6 +42,14 @@ describe('bootPage', () => {
     expect(page.url()).toBe('/pr-7/app/some-id?q=ohif#privacy')
   })
 
+  it('should come back from a sign-in with the fragment it was opened with', async () => {
+    const { page, asked } = await launchAt(`/pr-7/app/some-id?iss=${ISS}#privacy`)
+    expect(page.url()).toBe('/pr-7/app/some-id#privacy')
+    page.navigate(`/pr-7/?code=code-1&state=${asked.get('state')}`)
+    await bootPage(page, '/pr-7/')
+    expect(page.url()).toBe('/pr-7/app/some-id#privacy')
+  })
+
   it('should leave to sign in when a launcher opens it, passing the launch on', async () => {
     const { page, boot, asked } = await launchAt(`/pr-7/?iss=${ISS}&launch=nonce-1`)
     expect(boot).toEqual(Boot.Leaving())
