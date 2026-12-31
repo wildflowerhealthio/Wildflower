@@ -153,7 +153,7 @@ const stubPage = (path: string, server: StubServer): StubPage => {
     navigate: (next) => {
       current = new URL(next, current)
     },
-    url: () => `${current.pathname}${current.search}`,
+    url: () => `${current.pathname}${current.search}${current.hash}`,
     fetch: server.fetch,
     crypto: globalThis.crypto,
     sessionStorage: {
@@ -174,6 +174,9 @@ const stubPage = (path: string, server: StubServer): StubPage => {
       },
       get search() {
         return current.search
+      },
+      get hash() {
+        return current.hash
       },
       protocol: 'https:',
       assign: (url) => {

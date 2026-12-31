@@ -5,7 +5,7 @@ import { ConnectMenu } from '@wildflowerhealthio/smart-app-react/connect-menu'
 import { type JSX, type ReactNode, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import { useServerConnection } from '../server-session/server-connection.ts'
+import { hostOf, useServerConnection } from '../server-session/server-connection.ts'
 import { readFailureNoteOf } from '../set-up-apps/failure-notes.ts'
 
 /** The menu's demo servers aren't Wildflower servers, so no app can be added to one. */
@@ -26,6 +26,8 @@ interface ConnectServerButtonProps {
 function ConnectServerButton({ inline = false, children }: ConnectServerButtonProps): JSX.Element {
   const { connect, stopConnecting } = useServerConnection()
   const [choosing, setChoosing] = useState(false)
+  // A reader who has gone to another page meanwhile isn't taken from it.
+  useEffect(() => stopConnecting, [stopConnecting])
   const choose = (): void => {
     setChoosing(true)
   }
@@ -64,9 +66,11 @@ interface SignInAgainProps {
 
 /** Leaves to sign in to `serverUrl` again, saying why under the button if it can't. */
 function SignInAgain({ serverUrl }: SignInAgainProps): JSX.Element {
-  const { connect } = useServerConnection()
+  const { connect, stopConnecting } = useServerConnection()
   const [problem, setProblem] = useState<string>()
   const [leaving, setLeaving] = useState(false)
+  // A reader who has gone to another page meanwhile isn't taken from it.
+  useEffect(() => stopConnecting, [stopConnecting])
   // Back from the server can bring the page back as it was left, mid-leaving.
   useEffect(() => {
     const startOver = ({ persisted }: PageTransitionEvent): void => {
@@ -138,7 +142,7 @@ function EndedSignIn({ serverUrl }: SignInAgainProps): JSX.Element {
   return (
     <>
       <p>
-        Your sign-in to {new URL(serverUrl).host} has ended.{' '}
+        Your sign-in to {hostOf(serverUrl)} has ended.{' '}
         <LinkButton onClick={disconnect}>Disconnect</LinkButton>
       </p>
       <SignInAgain serverUrl={serverUrl} />

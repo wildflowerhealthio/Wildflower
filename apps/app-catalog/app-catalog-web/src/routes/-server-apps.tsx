@@ -2,7 +2,7 @@ import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Array } from 'effect'
 import type { JSX } from 'react'
 
-import { useServerApps } from '../set-up-apps/set-up-apps.ts'
+import { type IsSetUp, useServerApps } from '../set-up-apps/set-up-apps.ts'
 import { CatalogListApp } from './-catalog-list.tsx'
 import listStyles from './-catalog-list.module.css'
 import styles from './-server-apps.module.css'
@@ -28,7 +28,7 @@ const ServerAppsUnread = ({ retry }: ServerAppsUnreadProps): JSX.Element => (
 )
 
 /** The apps that come with the connected server, above the catalog's; nothing when there are none. */
-function ServerApps(): JSX.Element | null {
+function ServerApps({ isSetUp }: { readonly isSetUp: IsSetUp }): JSX.Element | null {
   const { data: serverApps, isError, refetch } = useServerApps()
   if (serverApps === undefined) return isError ? <ServerAppsUnread retry={refetch} /> : null
   if (Array.isEmptyReadonlyArray(serverApps)) return null
@@ -39,7 +39,7 @@ function ServerApps(): JSX.Element | null {
       </h2>
       <ul className={listStyles['catalog-list']}>
         {serverApps.map((app) => (
-          <CatalogListApp key={app.id} app={app} />
+          <CatalogListApp key={app.id} app={app} isSetUp={isSetUp(app)} />
         ))}
       </ul>
     </section>

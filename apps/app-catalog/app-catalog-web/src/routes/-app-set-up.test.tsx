@@ -62,6 +62,24 @@ const slowAnswer = (): { readonly answered: Promise<void>; readonly answer: () =
   }
 }
 
+/** The open choice of a server. */
+const serverChoice = (): HTMLElement =>
+  screen.getByRole('dialog', { name: 'Add apps to your server' })
+
+/** Picks the stub server in the open choice of a server. */
+const connectStubServer = (): void => {
+  const anotherServer = within(
+    within(serverChoice()).getByRole('form', { name: 'Another Wildflower server' })
+  )
+  fireEvent.change(anotherServer.getByLabelText('Server URL'), { target: { value: SERVER_URL } })
+  fireEvent.click(anotherServer.getByRole('button', { name: 'Connect' }))
+}
+
+/** Closes the open choice of a server. */
+const closeServerChoice = (): void => {
+  fireEvent.click(within(serverChoice()).getByRole('button', { name: 'Close' }))
+}
+
 /** Lets a sign-in that is no longer wanted run to where it would have left. */
 const settled = (): Promise<void> =>
   new Promise((resolve) => {
@@ -238,22 +256,56 @@ describe('an app’s page, for the reader’s server', () => {
     fireEvent.click((await onYourServer()).getByRole('button', { name: 'Disconnect' }))
     discovery.answer()
     await settled()
-    expect(page.left).toEqual([])
+    expect({ left: page.left, stored: [...page.stored.keys()] }).toEqual({ left: [], stored: [] })
+  })
+
+  it('should not leave for a sign-in once the reader has gone to another page', async () => {
+    const discovery = slowAnswer()
+    const { page } = renderSiteAt(`/app/${medications.id}`, {
+      signedIn: true,
+      answer: () => new Response(null, { status: 401 }),
+      beforeDiscovery: () => discovery.answered,
+    })
+    await press('Sign in again')
+    fireEvent.click(screen.getByRole('link', { name: 'All apps' }))
+    await screen.findByRole('heading', { level: 1, name: 'Wildflower App Catalog' })
+    discovery.answer()
+    await settled()
+    expect({ left: page.left, stored: [...page.stored.keys()] }).toEqual({ left: [], stored: [] })
   })
 
   it('should not leave for a server whose choice was closed again', async () => {
     const discovery = slowAnswer()
     const { page } = renderSiteAt('/', { beforeDiscovery: () => discovery.answered })
     fireEvent.click(await screen.findByRole('button', { name: 'connect your server' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'Add apps to your server' }))
-    const anotherServer = within(dialog.getByRole('form', { name: 'Another Wildflower server' }))
-    fireEvent.change(anotherServer.getByLabelText('Server URL'), { target: { value: SERVER_URL } })
-    fireEvent.click(anotherServer.getByRole('button', { name: 'Connect' }))
+    connectStubServer()
     await settled()
-    fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
+    closeServerChoice()
     discovery.answer()
     await settled()
-    expect(page.left).toEqual([])
+    expect({ left: page.left, stored: [...page.stored.keys()] }).toEqual({ left: [], stored: [] })
+  })
+
+  it('should keep the request of the sign-in it leaves for when one called off before it is answered late', async () => {
+    const calledOffDiscovery = slowAnswer()
+    const discoveries = [calledOffDiscovery.answered]
+    const { page } = renderSiteAt('/', {
+      beforeDiscovery: () => discoveries.shift() ?? Promise.resolve(),
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'connect your server' }))
+    connectStubServer()
+    await settled()
+    closeServerChoice()
+    fireEvent.click(screen.getByRole('button', { name: 'connect your server' }))
+    connectStubServer()
+    await waitFor(() => {
+      expect(page.left).toHaveLength(1)
+    })
+    calledOffDiscovery.answer()
+    await settled()
+    const askedState = new URL(page.left[0] ?? '').searchParams.get('state')
+    expect(page.left).toHaveLength(1)
+    expect([...page.stored.values()].join('')).toContain(`"${askedState}"`)
   })
 
   it('should keep the page of an app that came with the server once the sign-in has ended', async () => {
@@ -291,6 +343,22 @@ describe('the list, for the reader’s server', () => {
       'Wildflower App Catalog',
       'Wildflower Server Docs',
       'Wildflower Medications Set up',
+    ])
+  })
+
+  it('should ask the server what is set up once, however the list is then narrowed', async () => {
+    const { server } = renderSiteAt('/', {
+      signedIn: true,
+      clients: { [MEDICATIONS_CLIENT_ID]: medications.id },
+    })
+    await screen.findByText('Set up')
+    const searchField = screen.getByRole('searchbox', { name: 'Search' })
+    fireEvent.change(searchField, { target: { value: 'matches no app at all' } })
+    await screen.findByText('No apps match.')
+    fireEvent.change(searchField, { target: { value: '' } })
+    await screen.findAllByText('Set up')
+    expect(server.requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      'GET /authorization/clients',
     ])
   })
 

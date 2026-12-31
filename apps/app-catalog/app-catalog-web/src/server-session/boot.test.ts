@@ -36,6 +36,12 @@ describe('bootPage', () => {
     expect({ left: page.left, url: page.url() }).toEqual({ left: [], url: '/pr-7/?q=ohif' })
   })
 
+  it('should keep the fragment of the link it was opened with', async () => {
+    const page = stubPage('/pr-7/app/some-id?q=ohif#privacy', stubServer())
+    await bootPage(page, '/pr-7/')
+    expect(page.url()).toBe('/pr-7/app/some-id?q=ohif#privacy')
+  })
+
   it('should leave to sign in when a launcher opens it, passing the launch on', async () => {
     const { page, boot, asked } = await launchAt(`/pr-7/?iss=${ISS}&launch=nonce-1`)
     expect(boot).toEqual(Boot.Leaving())

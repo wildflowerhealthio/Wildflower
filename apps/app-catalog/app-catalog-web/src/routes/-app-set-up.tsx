@@ -11,7 +11,7 @@ import { Option } from 'effect'
 import { type JSX, useEffect, useRef, useState } from 'react'
 
 import { APP_CATALOG_CLIENT_ID } from '../server-session/registration.ts'
-import { useServerConnection } from '../server-session/server-connection.ts'
+import { hostOf, useServerConnection } from '../server-session/server-connection.ts'
 import type { SignInProblem } from '../server-session/sign-in.ts'
 import { changeFailureNoteOf } from '../set-up-apps/failure-notes.ts'
 import { AppChange, useChangeApp, useSetUpApps } from '../set-up-apps/set-up-apps.ts'
@@ -21,7 +21,7 @@ import {
   SetUpAppsUnread,
   SignInAgain,
 } from './-connect-server.tsx'
-import { hostOf, problemTextOf } from './-server-line.tsx'
+import { problemTextOf } from './-server-line.tsx'
 import styles from './-app-set-up.module.css'
 
 /** The launcher, opened on the server at `serverUrl`. */

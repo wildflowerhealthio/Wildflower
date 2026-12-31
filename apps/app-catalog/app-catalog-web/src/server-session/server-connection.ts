@@ -30,6 +30,9 @@ interface ServerConnectionActions {
   readonly expire: () => void
 }
 
+/** The host of the server at `serverUrl`, as a reader knows it. */
+const hostOf = (serverUrl: string): string => new URL(serverUrl).host
+
 const ServerConnectionContext = createContext<ServerConnectionActions | null>(null)
 
 /** The page's connection to a server, and what to do about it. */
@@ -41,5 +44,5 @@ const useServerConnection = (): ServerConnectionActions => {
   return actions
 }
 
-export { ServerConnection, ServerConnectionContext, useServerConnection }
+export { hostOf, ServerConnection, ServerConnectionContext, useServerConnection }
 export type { ServerConnectionActions }

@@ -3,14 +3,11 @@ import { ErrorBanner, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { useServerConnection } from '../server-session/server-connection.ts'
+import { hostOf, useServerConnection } from '../server-session/server-connection.ts'
 import type { SignInProblem } from '../server-session/sign-in.ts'
 import { useSetUpApps } from '../set-up-apps/set-up-apps.ts'
 import { ConnectServerButton, EndedSignIn, SetUpAppsUnread } from './-connect-server.tsx'
 import styles from './-server-line.module.css'
-
-/** The host of the server at `serverUrl`, as a reader knows it. */
-const hostOf = (serverUrl: string): string => new URL(serverUrl).host
 
 /** Why a sign-in failed before the page loaded, naming the server where that is known. */
 const problemTextOf = ({ reason, serverUrl }: SignInProblem): string =>
@@ -68,4 +65,4 @@ function ServerLine(): JSX.Element {
   }
 }
 
-export { hostOf, problemTextOf, ServerLine }
+export { problemTextOf, ServerLine }

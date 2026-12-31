@@ -63,6 +63,9 @@ const SERVER_TIMEOUT = Duration.seconds(20)
 
 const TOOK_TOO_LONG = 'It took too long to answer.'
 
+/** For a sign-in nothing can call off, such as the one a load starts by itself. */
+const NEVER_CALLED_OFF = new AbortController().signal
+
 /** The authorization API `discovered` advertises, which apps are added and removed through. */
 const authorizationApiOf = (
   discovered: DiscoveredSmartServer
@@ -94,12 +97,17 @@ interface SignInStart {
  * Starts signing `page` in to `serverUrl`: the address to leave for, or why it
  * can't start. A server apps can't be set up on is refused here, before the
  * reader is sent anywhere.
+ *
+ * Aborting `calledOff` stops it where it is, so a start no longer wanted
+ * doesn't go on to write its request in progress over a later one's; the
+ * promise then rejects.
  */
 const startSignIn = (
   page: SignInWindow,
   basepath: string,
   serverUrl: string,
-  signInStart: SignInStart
+  signInStart: SignInStart,
+  calledOff: AbortSignal = NEVER_CALLED_OFF
 ): Promise<Either.Either<string, string>> =>
   Effect.gen(function* () {
     const discovered = yield* discoverSmartServer(serverUrl)
@@ -114,7 +122,7 @@ const startSignIn = (
     Effect.timeoutFail({ duration: SERVER_TIMEOUT, onTimeout: () => TOOK_TOO_LONG }),
     Effect.either,
     Effect.provide(BrowserSignIn.layerFromWindow(page, RETAINED_SIGN_IN_REQUEST_KEY)),
-    Effect.runPromise
+    (signInStarting) => Effect.runPromise(signInStarting, { signal: calledOff })
   )
 
 /** A sign-in the browser came back from: the session, and the route it was started from. */

@@ -23,7 +23,8 @@ import {
 
 /** The slice of `window` a boot reads and rewrites. A real `Window` satisfies it. */
 interface BootPage extends SignInWindow {
-  readonly location: SignInWindow['location'] & Pick<Location, 'pathname' | 'search' | 'assign'>
+  readonly location: SignInWindow['location'] &
+    Pick<Location, 'pathname' | 'search' | 'hash' | 'assign'>
   readonly history: Pick<History, 'replaceState'>
 }
 
@@ -103,10 +104,10 @@ const waitsOnServer = (page: BootPage): boolean =>
  * Whatever comes of it, the server's parameters leave the URL.
  */
 const bootPage = async (page: BootPage, basepath: string): Promise<Boot> => {
-  const { pathname, search } = page.location
+  const { pathname, search, hash } = page.location
   const settleAt = (returnTo: string | undefined): void => {
     const settled = underBasepath(basepath, returnTo)
-    page.history.replaceState(null, '', `${settled.pathname}${settled.search}`)
+    page.history.replaceState(null, '', `${settled.pathname}${settled.search}${hash}`)
   }
   if (isAuthorizationResponse(search)) {
     const answeredRoute = routeOf(pathname, searchWithoutAuthorizationResponse(search), basepath)

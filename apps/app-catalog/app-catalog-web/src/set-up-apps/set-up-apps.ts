@@ -8,6 +8,8 @@ import {
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import {
   addCatalogApp,
+  CatalogAppStanding,
+  catalogAppStandingAmong,
   type ClientRegistration,
   type ListedClient,
   removeCatalogApp,
@@ -65,6 +67,21 @@ const useSetUpApps = (): UseQueryResult<readonly ListedClient[]> => {
       !isInsufficientScopeBody(failure) &&
       failureCount < RETRIES_AFTER_A_FAILED_READ,
   })
+}
+
+/** Tells whether an app is set up on the connected server. */
+type IsSetUp = (app: AppCatalog.App) => boolean
+
+/**
+ * Whether each app is set up on the connected server, which none is until
+ * that is known. A list reads it once for all its apps: each new reader of
+ * what is set up asks the server again.
+ */
+const useIsSetUp = (): IsSetUp => {
+  const { data: setUpApps } = useSetUpApps()
+  return (app) =>
+    setUpApps !== undefined &&
+    CatalogAppStanding.$is('Added')(catalogAppStandingAmong(setUpApps, app))
 }
 
 /** What to do to the app registered with some metadata. */
@@ -149,4 +166,5 @@ const useServerApps = (): UseQueryResult<AppCatalog.Catalog> => {
   })
 }
 
-export { AppChange, useChangeApp, useServerApps, useSetUpApps }
+export { AppChange, useChangeApp, useIsSetUp, useServerApps, useSetUpApps }
+export type { IsSetUp }

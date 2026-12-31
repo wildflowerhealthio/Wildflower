@@ -34,16 +34,30 @@ function ServerConnectionProvider({
       ? ServerConnection.Connected({ session: boot.session })
       : ServerConnection.NotConnected({ signInProblem: boot.signInProblem })
   )
-  // The sign-in being started, if it hasn't been called off: a server can take
-  // a while to answer, and the reader may have thought better of it by then.
-  const attemptUnderWay = useRef<object>(null)
+  // Calls off the sign-in being started: a server can take a while to answer,
+  // and the reader may have thought better of it by then.
+  const attemptUnderWay = useRef<AbortController>(null)
+  const stopConnecting = useCallback((): void => {
+    attemptUnderWay.current?.abort()
+  }, [])
   const connect = useCallback(
     async (serverUrl: string): Promise<string | undefined> => {
-      const attempt = {}
+      stopConnecting()
+      const attempt = new AbortController()
       attemptUnderWay.current = attempt
       const returnTo = routeOf(page.location.pathname, page.location.search, basepath)
-      const started = await startSignIn(page, basepath, serverUrl, { returnTo })
-      if (attemptUnderWay.current !== attempt) return undefined
+      const started = await startSignIn(
+        page,
+        basepath,
+        serverUrl,
+        { returnTo },
+        attempt.signal
+      ).catch((failure: unknown) => {
+        // A start that was called off rejects; anything else is a defect.
+        if (attempt.signal.aborted) return null
+        throw failure
+      })
+      if (started === null || attempt.signal.aborted) return undefined
       return Either.match(started, {
         onLeft: (reason) => reason,
         onRight: (signInUrl) => {
@@ -53,11 +67,8 @@ function ServerConnectionProvider({
         },
       })
     },
-    [page, basepath]
+    [page, basepath, stopConnecting]
   )
-  const stopConnecting = useCallback((): void => {
-    attemptUnderWay.current = null
-  }, [])
   const disconnect = useCallback((): void => {
     stopConnecting()
     setConnection(ServerConnection.NotConnected({ signInProblem: Option.none() }))
