@@ -6,15 +6,11 @@
  */
 import { Array as Arr, Either, Option } from 'effect'
 
-import {
-  type ImportPlan,
-  type RecordKey,
-  RecordKeyed,
-  SamePersonQuestion,
-} from '../domain/index.ts'
+import { ImportPlan, type RecordKey, RecordKeyed, SamePersonQuestion } from '../domain/index.ts'
 import {
   applySamePersonAnswer,
   editOfTerminalFrom,
+  OnePerson,
   planToAnswerOn,
   recordsToCombineOf,
   type SamePersonAnswer,
@@ -41,11 +37,14 @@ const asTickedAtFirst: AnswerSamePersonQuestion = ({ tickedAtFirst }) =>
 const everyoneSeparate: AnswerSamePersonQuestion = () => Option.some([])
 
 /**
- * The answer that combines the records of `question` under `keys` with what
- * the reviewer would be shown to accept, unedited
+ * The answer that combines the records of `question` under `keys` as new
+ * with what the reviewer would be shown to accept, unedited
  * (`synthesizedCombinationOf`). `None` when they cannot be combined: fewer
  * than two of the plan, one that goes to a server record, or records that
- * make no resource together, whose content would be lost.
+ * make no resource together, whose content would be lost. `None` too when
+ * the server may hold one of them (`SamePersonQuestion.hasUncertainServerMatch`):
+ * saving them as new says they are none of what it holds, which is a
+ * reviewer's to say.
  */
 const answerCombining = (
   plan: ImportPlan.Type,
@@ -53,6 +52,11 @@ const answerCombining = (
   keys: readonly RecordKey.Type[]
 ): Option.Option<SamePersonAnswer> =>
   Option.gen(function* () {
+    yield* Option.liftPredicate(keys, (ofOnePerson) =>
+      Arr.filterMap(ofOnePerson, (key) => ImportPlan.get(plan, key)).every(
+        (entry) => !SamePersonQuestion.hasUncertainServerMatch(entry)
+      )
+    )
     const answeredOn = planToAnswerOn(plan, question, keys)
     const recordsToCombine = yield* recordsToCombineOf(answeredOn, keys)
     const synthesizedCombination = yield* Option.filter(
@@ -60,13 +64,15 @@ const answerCombining = (
       ({ isCombined }) => isCombined
     )
     return {
-      combination: Option.some({
-        ...recordsToCombine,
-        editOfTerminal: editOfTerminalFrom(
-          synthesizedCombination,
-          synthesizedCombination.synthesized
-        ),
-      }),
+      onePerson: Option.some(
+        OnePerson.CombinedAsNew({
+          ...recordsToCombine,
+          editOfTerminal: editOfTerminalFrom(
+            synthesizedCombination,
+            synthesizedCombination.synthesized
+          ),
+        })
+      ),
       savedAsNew: SamePersonQuestion.savedAsNewBesideTicked(plan, question, keys),
     }
   })
@@ -76,7 +82,7 @@ const answerKeepingSeparate = (
   plan: ImportPlan.Type,
   question: SamePersonQuestion.Type
 ): SamePersonAnswer => ({
-  combination: Option.none(),
+  onePerson: Option.none(),
   savedAsNew: SamePersonQuestion.stillUndecidedOf(plan, question).map(RecordKeyed.keyOf),
 })
 

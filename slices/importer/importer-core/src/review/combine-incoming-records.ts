@@ -26,27 +26,35 @@ import {
 import { chooseExisting } from './choose-existing.ts'
 
 /**
- * Why incoming records are not combined, each naming the record it is about.
+ * Why incoming records are not combined, or not put into one server record
+ * by a same-person answer, each naming the record it is about.
  *
  * - `UndefinedForConstituents`: a combination is defined for two or more
  *   different records of one type that the plan holds. `record` is the one
  *   that takes these outside that: the same record named as terminal and as
  *   another constituent, a record of another type than the terminal one, a
  *   key the plan holds no entry for, or the terminal one when no other
- *   constituent is named.
+ *   constituent is named. Records put into a server record are one or more
+ *   the plan holds, each of the server record's type, and an answer names
+ *   none of them as saved as new too.
  * - `GoesToExistingRecord`: `record` has an identity match on the server
  *   that may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`),
  *   which is where it goes. It is in no combination, as the terminal constituent
- *   or as another.
+ *   or as another, and no answer puts it anywhere.
  * - `RecordIsNotTerminal`: `record` is combined into an incoming record
  *   already, so it is another record's constituent and not terminal. It is
  *   taken out of that combination first, by any other choice; its terminal record
  *   stands for it in a combination meanwhile.
+ * - `ExistingRecordTakenByAnother`: `record`, another record of the import,
+ *   would be saved as new under the server record's id
+ *   (`otherRecordCollidingWith`), so the server record is taken to be that
+ *   record's, and no other goes into it.
  */
 type CombineRefusal = Data.TaggedEnum<{
   UndefinedForConstituents: { readonly record: RecordKey.Type }
   GoesToExistingRecord: { readonly record: RecordKey.Type }
   RecordIsNotTerminal: { readonly record: RecordKey.Type }
+  ExistingRecordTakenByAnother: { readonly record: RecordKey.Type }
 }>
 
 const CombineRefusal = Data.taggedEnum<CombineRefusal>()
@@ -145,6 +153,35 @@ const entryInCombination = (entry: PlanEntry.Type): Either.Either<PlanEntry.Type
     onSome: Either.left,
   })
 
+/**
+ * The entry of the record under `terminal`, when the records under
+ * `terminal` and `otherConstituents` can be combined in `plan`; else the
+ * first refusal met, naming its record ({@link CombineRefusal}).
+ */
+const terminalEntryToCombine = (
+  plan: ImportPlan.Type,
+  { terminal, otherConstituents }: RecordsToCombine
+): Either.Either<PlanEntry.Type, CombineRefusal> =>
+  Either.gen(function* () {
+    const terminalEntry = yield* Either.flatMap(
+      Either.fromOption(ImportPlan.get(plan, terminal), () =>
+        CombineRefusal.UndefinedForConstituents({ record: terminal })
+      ),
+      entryInCombination
+    )
+    if (otherConstituents.length === 0) {
+      return yield* Either.left(CombineRefusal.UndefinedForConstituents({ record: terminal }))
+    }
+    yield* Either.all(otherConstituents.map((key) => entryToCombine(plan, terminalEntry, key)))
+    return terminalEntry
+  })
+
+/** Why the records under `recordsToCombine` are not combined in `plan` ({@link combineIncomingRecords}); `None` when they are. */
+const combineRefusalOf = (
+  plan: ImportPlan.Type,
+  recordsToCombine: RecordsToCombine
+): Option.Option<CombineRefusal> => Either.getLeft(terminalEntryToCombine(plan, recordsToCombine))
+
 /** The existing record what becomes of `entry`'s record merges it into in `plan` (`ImportPlan.terminalChoiceOf`); `None` for any other choice and for none. */
 const existingRecordGoneInto = (
   plan: ImportPlan.Type,
@@ -195,8 +232,8 @@ const withTerminalDecided = (
  * reviewer chose it and the server may hold one of the records under
  * `otherConstituents`, with nothing decided for it
  * (`SamePersonQuestion.isAskedAboutOnServer`): once they are one, which
- * server record they are is asked at the terminal record, as when an answer
- * says so (`planToAnswerOn`). Otherwise `plan` as it is.
+ * server record they are is asked at the terminal record. Otherwise `plan`
+ * as it is.
  */
 const terminalSavedAsNewReopenedIn = (
   plan: ImportPlan.Type,
@@ -261,16 +298,7 @@ const combineIncomingRecords = (
 ): Either.Either<ImportPlan.Type, CombineRefusal> =>
   Either.gen(function* () {
     const plan = terminalSavedAsNewReopenedIn(planAsItStands, terminal, otherConstituents)
-    const terminalEntry = yield* Either.flatMap(
-      Either.fromOption(ImportPlan.get(plan, terminal), () =>
-        CombineRefusal.UndefinedForConstituents({ record: terminal })
-      ),
-      entryInCombination
-    )
-    if (otherConstituents.length === 0) {
-      return yield* Either.left(CombineRefusal.UndefinedForConstituents({ record: terminal }))
-    }
-    yield* Either.all(otherConstituents.map((key) => entryToCombine(plan, terminalEntry, key)))
+    const terminalEntry = yield* terminalEntryToCombine(plan, { terminal, otherConstituents })
     const withOtherConstituentsCombined = ImportPlan.choose(
       plan,
       otherConstituents,
@@ -282,5 +310,11 @@ const combineIncomingRecords = (
     return ImportPlan.setEdit(decided, terminal, editOfTerminal)
   })
 
-export { combineCandidatesOfType, combineIncomingRecords, CombineRefusal, recordsToCombineOf }
+export {
+  combineCandidatesOfType,
+  combineIncomingRecords,
+  CombineRefusal,
+  combineRefusalOf,
+  recordsToCombineOf,
+}
 export type { CombineCandidate, RecordsToCombine }

@@ -43,8 +43,8 @@ import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf }
  *   records under `otherConstituents` go into the one under `terminal`, and
  *   `editOfTerminal` is that one's edit from then on, made in the same
  *   step: `None` is no edit, and clears one it had.
- * - `SamePersonAnswered`: a `SamePersonQuestion` answered, every choice the
- *   answer makes in one step (`SamePersonAnswer`).
+ * - `SamePersonAnswered`: a `SamePersonQuestion` answered, every choice
+ *   `answer` makes in one step (`SamePersonAnswer`).
  * - `RecordEditSet`: the record under `key` edited to `edit`, which
  *   replaces its resource as decoded, or its edit removed by `None`.
  * - `WriteAsked`: Write asked.
@@ -58,7 +58,7 @@ type Event = Data.TaggedEnum<{
     readonly otherConstituents: readonly RecordKey.Type[]
     readonly editOfTerminal: Option.Option<FhirResource>
   }
-  SamePersonAnswered: SamePersonAnswer
+  SamePersonAnswered: { readonly answer: SamePersonAnswer }
   RecordEditSet: { readonly key: RecordKey.Type; readonly edit: Option.Option<FhirResource> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   WriteAsked: Record<never, never>
@@ -198,7 +198,7 @@ const applyPlanChanged = ({
  * @returns `None` when `event` changes no plan: Write asked, an existing
  *   record picked or an edit for a record the plan holds no entry for, a
  *   pick `chooseExisting` refuses, and a combination `combineIncomingRecords`
- *   refuses, an answer's among them. So does a choice that combines a record into an incoming
+ *   refuses, and an answer `applySamePersonAnswer` refuses. So does a choice that combines a record into an incoming
  *   record, which only `IncomingRecordsCombined` and `SamePersonAnswered`
  *   make, and an edit of a
  *   record combined into one, which writes nothing of its own.
@@ -221,7 +221,7 @@ const planChangedBy = ({
     ExistingRecordPicked: ({ key, existing }) => chooseExisting(plan, key, existing),
     IncomingRecordsCombined: (combination) =>
       Either.getRight(combineIncomingRecords(plan, combination)),
-    SamePersonAnswered: (answer) => Either.getRight(applySamePersonAnswer(plan, answer)),
+    SamePersonAnswered: ({ answer }) => Either.getRight(applySamePersonAnswer(plan, answer)),
     RecordEditSet: ({ key, edit }) =>
       Option.exists(
         ImportPlan.get(plan, key),

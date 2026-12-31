@@ -20,7 +20,9 @@ export {
 } from './combine-incoming-records.ts'
 export type { CombineCandidate, RecordsToCombine } from './combine-incoming-records.ts'
 export {
+  answerRefusalOf,
   applySamePersonAnswer,
+  OnePerson,
   planToAnswerOn,
   type SamePersonAnswer,
 } from './apply-same-person-answer.ts'
