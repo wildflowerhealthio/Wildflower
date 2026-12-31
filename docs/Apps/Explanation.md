@@ -6,7 +6,7 @@ launched, and where a user's PHI can and can't go when they launch one.
 ## What an app is
 
 An app is a thing the user launches from the home screen: an app of a HALO
-[catalog](#the-catalog), or a bookmark the Owner made. The server keeps no
+[catalog](#catalogs), or a bookmark the Owner made. The server keeps no
 registry of apps. It holds an OAuth client for each app it knows, and the
 launcher keeps the home screen.
 
@@ -37,12 +37,19 @@ its own project: crash reports, which can carry data the app loaded, and
 anonymized performance data, each behind its own switch. See the
 [Telemetry Explanation](../../slices/telemetry/docs/Telemetry%20Explanation.md).
 
-## The catalog
+## Catalogs
 
 The launcher offers apps from Wildflower's App Catalog,
 <https://app-catalog.wildflowerhealth.io/> (`apps/app-catalog/`): a [HALO app
 catalog](https://simplifier.net/guide/halo/Home/HALO-Components/App-Catalog), a
 JSON array of apps at `GET /apps`, public and read with no credentials.
+
+A server also publishes a catalog of its own at `GET <FHIR base>/apps`, in the
+same shape and as public: the two apps that come with it, the App Catalog and
+Server Docs. Both are set up once, when the server is new or first updated to a
+version that has them. The Owner may remove either, and it stays removed until
+its entry here is registered again. The file is
+`wildflower-server-rust/catalog/apps.json`.
 
 ## The launcher's home screen
 
@@ -67,13 +74,16 @@ An app's OAuth client exists because one of three things happened:
 
 - **the Owner added the app** from the launcher, which registers its catalog
   entry's `preassignedCredentials` at `POST /authorization/register` (RFC 7591)
-  with the entry's `id` as `software_id`. A tile whose app the server doesn't
+  with the entry's `id` as `software_id`; a registration may also carry the
+  app's launch page (`initiate_login_uri`) and logo (`logo_uri`), which the
+  server keeps and lists with the client. A tile whose app the server doesn't
   hold for its catalog entry asks to add it, with the same confirmation as
   Browse apps; removing the app deletes the client (RFC 7592);
 - **the Owner approved it at its first sign-in**, which the consent card warns
   is a new app. This is how an app no catalog lists, a PR preview or a dev
   server signs in. Its tile, if a catalog lists it, still asks to add it;
-- **the server set it up itself**: the clients in
+- **the server set it up itself**: the App Catalog and Server Docs, once, and
+  at every start the clients in
   [Seeding](../../apps/host/wildflower-server/authorization-server-rust/docs/Book/Assembly/Seeding%20Explanation.md).
 
 A client's redirect URIs are absolute URLs, matched by exact equality at

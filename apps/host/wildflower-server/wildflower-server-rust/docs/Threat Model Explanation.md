@@ -27,7 +27,9 @@ here.
    foreign origin is `403`.
 6. **The bearer gate** (`require_valid_bearer_token`) in front of FHIR,
    databases, request log and OHIF; the authorization server gates its own
-   routes. Discovery documents and `/health` are the only unauthenticated paths.
+   routes. Discovery documents, `/health` and `/apps` (the server's own
+   app catalog, the same file on every server) are the only unauthenticated
+   paths.
 7. **Per-slice capabilities**, scope by scope.
 
 Nothing is reached any other way. There is no loopback listener, so a
