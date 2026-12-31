@@ -1073,6 +1073,18 @@ describe('combinedNamesOf, words at odds', () => {
     )
   })
 
+  it('should fold a name that took a generational suffix into one that carries it and more', () => {
+    const names = [
+      { family: 'Okafor' },
+      { family: 'Okafor', suffix: ['Jr'] },
+      { family: 'Okafor', suffix: ['Jr', 'Sr'] },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([nameOf({ family: 'Okafor', suffix: ['Jr', 'Sr'] })])
+    )
+  })
+
   it('should keep a current name beside a maiden name that would cover it', () => {
     const names = [
       { family: 'Ashford', given: ['Tyra'] },
@@ -1199,6 +1211,16 @@ describe('combinedNamesOf, casing', () => {
       HumanName.combinedNamesOf([small, capital]),
       HumanName.combinedNamesOf([capital, small]),
     ]).toEqual([[small], [capital]])
+  })
+
+  it('should take a name that writes a small "c" among capitals as one in capitals, never over the same name cased', () => {
+    const cased = { family: 'McDonald', given: ['John'] }
+    const combined = writtenNames([nameOf(cased)])
+
+    expect(combinedEitherWay([{ family: 'McDONALD', given: ['JOHN'] }, cased])).toEqual([
+      combined,
+      combined,
+    ])
   })
 
   it('should read a word with a ß among capitals as capitals', () => {

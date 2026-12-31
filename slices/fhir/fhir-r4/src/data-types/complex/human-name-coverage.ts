@@ -217,9 +217,11 @@ const isInCapitals = (word: string): boolean => {
   return letters.length > 1 && letters.every(isCapital)
 }
 
-/** How many capitals start a part inside `word`, after a small letter or a mark: 1 in "McDonald" and "O'Brien", none in "Mcdonald". */
+/** How many capitals start a part inside `word`, after a small letter or a mark: 1 in "McDonald" and "O'Brien", none in "Mcdonald". None in a word with two capitals side by side: "McDONALD" is "McDonald" in capitals. */
 const capitalsInsideOf = (word: string): number =>
-  [...word.matchAll(/(?<=[^\p{Lu}\p{M}]\p{M}*)\p{Lu}/gu)].length
+  /\p{Lu}\p{M}*\p{Lu}/u.test(word)
+    ? 0
+    : [...word.matchAll(/(?<=[^\p{Lu}\p{M}]\p{M}*)\p{Lu}/gu)].length
 
 /** A word of a name, and how much its casing says ({@link casingDetailOf}). */
 interface Spelling {
@@ -228,21 +230,24 @@ interface Spelling {
 }
 
 /**
- * How much the casing of `word` says, `isNameInMixedCase` being whether the
- * name it is written in is. Nothing (0) when the whole name is in capitals
- * or in small letters, or the word is in capitals; else 1, small letters
- * too, so "van" of "Jan van Damme" says more than "VAN"; and 1 more for each
- * capital inside it, so "McDonald" says more than "Mcdonald".
+ * How much the casing of `word` says, `isInMixedCaseName` being whether the
+ * name it is written in is in mixed case. 1 when the word is in mixed case
+ * itself ("Dr." of "Dr. JOHN DOE"), or is not in capitals and its name is in
+ * mixed case, so "van" of "Jan van Damme" says more than "VAN"; and 1 more
+ * for each capital inside it, so "McDonald" says more than "Mcdonald". Else
+ * nothing (0).
  */
-const casingDetailOf = (word: string, isNameInMixedCase: boolean): number =>
-  isNameInMixedCase && !isInCapitals(word) ? 1 + capitalsInsideOf(word) : 0
+const casingDetailOf = (word: string, isInMixedCaseName: boolean): number =>
+  isInMixedCase(word) || (isInMixedCaseName && !isInCapitals(word)) ? 1 + capitalsInsideOf(word) : 0
 
 /** A word as a name writes it: letters, with the apostrophes, hyphens and dots among them. */
 const WRITTEN_WORD = /\p{L}[\p{L}\p{M}'’.-]*/gu
 
-/** `name`'s family and given names, as one text: what says whether it is in mixed case. */
-const partsTextOf = (name: Coverable): string =>
-  [name.family ?? '', ...(name.given ?? [])].join(' ')
+/** Whether `name`'s family and given names, read as one, are in mixed case, the credentials and suffixes in them left out: "smith MD" is not. */
+const isNameInMixedCase = (name: Coverable): boolean =>
+  Option.exists(partsReadFullyOf(name), ({ family, given }) =>
+    isInMixedCase([family, ...given].join(' '))
+  )
 
 /**
  * The words of `name` whose casing another name of the same person can be
@@ -251,13 +256,13 @@ const partsTextOf = (name: Coverable): string =>
  * "MD" and "III" are written as they are.
  */
 const spellingsOf = (name: Coverable): readonly Spelling[] => {
-  const isNameInMixedCase = isInMixedCase(partsTextOf(name))
+  const isInMixedCaseName = isNameInMixedCase(name)
   return Option.match(partsReadFullyOf(name), {
     onNone: () => [],
     onSome: ({ family, given, prefix }) =>
       [family, ...given, ...name.prefix, ...prefix]
         .flatMap((part) => part.match(WRITTEN_WORD) ?? [])
-        .map((word) => ({ word, detail: casingDetailOf(word, isNameInMixedCase) })),
+        .map((word) => ({ word, detail: casingDetailOf(word, isInMixedCaseName) })),
   })
 }
 
@@ -279,7 +284,7 @@ const withMostDetailedCasingOf = <TName extends Coverable>(
   name: TName,
   otherNames: readonly Coverable[]
 ): TName => {
-  const isNameInMixedCase = isInMixedCase(partsTextOf(name))
+  const isInMixedCaseName = isNameInMixedCase(name)
   const spellings = otherNames.flatMap(spellingsOf)
   const recased = (written: string): string =>
     written.replaceAll(
@@ -291,7 +296,7 @@ const withMostDetailedCasingOf = <TName extends Coverable>(
               comparableWordOf(spelling.word) === comparableWordOf(word) &&
               keepsAccentsOf(word, spelling.word)
           ),
-          { word, detail: casingDetailOf(word, isNameInMixedCase) },
+          { word, detail: casingDetailOf(word, isInMixedCaseName) },
           (most, spelling) => (spelling.detail > most.detail ? spelling : most)
         ).word
     )
@@ -355,7 +360,9 @@ const withCoveredNameFolded = <TName extends Coverable>(
  * the earlier stands. Each name covered, in order, is folded into the first
  * name that stands and still covers it once the names before it are folded
  * in; a name covered by two names that stand gives its prefixes and suffixes
- * to the first, and its casing to both.
+ * to the first, and its casing to both. The names that stand are combined
+ * again until none covers another, so combining them once more changes
+ * nothing.
  *
  * @remarks
  * A name that stands keeps its `text` as written but for its casing, so
@@ -377,7 +384,7 @@ const combinedNamesOf = <TName extends Coverable>(names: readonly TName[]): read
         !(isCoveredBy(other.name, name) && index < other.index)
     )
   const [standing, covered] = Arr.partition(placed, isCovered)
-  return Arr.sort(
+  const combined = Arr.sort(
     Arr.reduce<Placed<TName>, readonly Placed<TName>[]>(covered, standing, withCoveredNameFolded),
     Order.mapInput(Order.number, ({ index }: Placed<TName>) => index)
   ).map(({ name, index }) =>
@@ -386,6 +393,8 @@ const combinedNamesOf = <TName extends Coverable>(names: readonly TName[]): read
       names.filter((other) => isCoveredBy(other, names[index] ?? name))
     )
   )
+  // A name that took a title or generation may now be covered by one that stands beside it.
+  return combined.length === names.length ? combined : combinedNamesOf(combined)
 }
 
 export { combinedNamesOf, isCoveredBy, withDetailOf, withPrefixesAndSuffixesOf }
