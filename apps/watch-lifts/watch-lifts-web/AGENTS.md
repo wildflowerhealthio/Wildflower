@@ -29,7 +29,9 @@ differs is below.
 - `app-root.tsx` — `SmartAppRoot` as `watchLifts` around `App`, under a line
   that swaps it for the weights table (`WeightsPage`). The shell stays
   mounted, hidden, under the table: it reads the sign-in's return out of the
-  URL once.
+  URL once. While a save is under way on the signed-in page (`App`'s
+  `onSaveUnderWayChange`), the line is disabled, with why above it: the
+  table's hand-backs leave the page, which could cut the save off.
 - `app.tsx` — completes the handshake under `SmartHandshakeGate`, which
   provides the runtime every read runs on (`useRunSmart`). There is no router:
   nothing here reads a route context.
@@ -188,8 +190,9 @@ of one saved are folded away:
   earlier one is not saved, or its save is under way: "Save (name)'s earlier
   workout above first.", with its reps, as changed if the lifter changed them
   while it was to check. Once the earlier one's save has an outcome, saved or
-  refused, the lifter's workouts are checked again; a failed save leaves it
-  waiting. Each workout is checked on its own, and which wait is decided over
+  refused or failed, the lifter's workouts are checked again, since a failed
+  save may have reached the record; the later one waits while the earlier one
+  is still to save. Each workout is checked on its own, and which wait is decided over
   the checks (`inTurn`), so a removed earlier one frees the later one without
   a read. One on the record stays saved whatever the workouts before it show.
 - **Saved**: with the load each exercise moves to, as Strength decides it from
@@ -208,7 +211,8 @@ of one saved are folded away:
   hand, as the lifter changed them when the save was refused.
 - **Not saved yet**: a save failed, said above its "Try saving again", which
   looks for it on the record first; or a check failed, and "Try again" checks
-  it again. After a failed save the sets can't be changed, and the page says
+  it again. The check after a failed save finds one that reached the record
+  all the same, and it is then saved. After a failed save the sets can't be changed, and the page says
   "The sets stay as they were sent: that save may have reached the record.":
   a workout found on the record is not written again, so a change made
   between the tries would be lost. The lifter's later workouts wait for it.
