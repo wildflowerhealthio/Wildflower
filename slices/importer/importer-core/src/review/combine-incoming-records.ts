@@ -32,7 +32,7 @@ import {
  *   that may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`),
  *   which is where it goes. It is in no combination, as the terminal constituent
  *   or as another.
- * - `RecordIsNotTerminal`: `record` is combined with an incoming record
+ * - `RecordIsNotTerminal`: `record` is combined into an incoming record
  *   already, so it is another record's constituent and not terminal. It is
  *   taken out of that combination first, by any other choice; its terminal record
  *   stands for it in a combination meanwhile.
@@ -54,7 +54,7 @@ const CombineRefusal = Data.taggedEnum<CombineRefusal>()
  */
 const refusalIfInCombination = (entry: PlanEntry.Type): Option.Option<CombineRefusal> => {
   const record = RecordKeyed.keyOf(entry)
-  if (RecordReviewed.isCombinedWithIncoming(entry)) {
+  if (RecordReviewed.isCombinedIntoIncoming(entry)) {
     return Option.some(CombineRefusal.RecordIsNotTerminal({ record }))
   }
   return PlanEntry.hasIdentityMatchThatMayBeItsOwn(entry)
@@ -69,7 +69,7 @@ interface CombineCandidate {
 }
 
 /**
- * Every record of `plan` of `resourceType` that is combined with no incoming
+ * Every record of `plan` of `resourceType` that is combined into no incoming
  * record, in merge order (`IncomingRecord.inMergeOrder`), each with why it
  * cannot be combined with the others when it cannot
  * ({@link refusalIfInCombination}). So a person is offered once, as their
@@ -83,12 +83,12 @@ const combineCandidatesOfType = (
   IncomingRecord.inMergeOrder(
     plan.entries.filter(
       (entry) =>
-        !RecordReviewed.isCombinedWithIncoming(entry) &&
+        !RecordReviewed.isCombinedIntoIncoming(entry) &&
         IncomingResource.resourceTypeOf(entry) === resourceType
     )
   ).map((entry) => ({ entry, refusal: refusalIfInCombination(entry) }))
 
-/** Several incoming records to combine: the terminal constituent, and the other constituents, combined with it in this order. */
+/** Several incoming records to combine: the terminal constituent, and the other constituents, combined into it in this order. */
 interface RecordsToCombine {
   readonly terminal: RecordKey.Type
   readonly otherConstituents: readonly RecordKey.Type[]
@@ -113,7 +113,7 @@ const recordsToCombineOf = (
     : Option.none()
 }
 
-/** Why the record under `otherConstituent` is not combined with `terminalEntry`; `Right` its entry when it is. */
+/** Why the record under `otherConstituent` is not combined into `terminalEntry`; `Right` its entry when it is. */
 const entryToCombine = (
   plan: ImportPlan.Type,
   terminalEntry: PlanEntry.Type,
@@ -140,13 +140,13 @@ const entryInCombination = (entry: PlanEntry.Type): Either.Either<PlanEntry.Type
   })
 
 /**
- * `plan` with each record under one of `otherConstituents` combined with the
+ * `plan` with each record under one of `otherConstituents` combined into the
  * one under `terminal`, and that one's edit made `editOfTerminal`. It is
  * one choice for the other constituents and one edit, each made as any
  * other is:
  *
- * 1. The records under `otherConstituents` are combined with the one under
- *    `terminal` (`ImportPlan.choose` with `CombineWithIncomingRecord`). That
+ * 1. The records under `otherConstituents` are combined into the one under
+ *    `terminal` (`ImportPlan.choose` with `CombineIntoIncomingRecord`). That
  *    removes their own edits, as any choice that changes the record a record
  *    goes into does, by a merge or a combination. The terminal record keeps
  *    the choice it has, and the other constituents of each of
@@ -193,7 +193,7 @@ const combineIncomingRecords = (
       ImportPlan.choose(
         plan,
         otherConstituents,
-        RecordChoice.CombineWithIncomingRecord({ nextConstituent: terminal })
+        RecordChoice.CombineIntoIncomingRecord({ nextConstituent: terminal })
       ),
       terminal,
       editOfTerminal

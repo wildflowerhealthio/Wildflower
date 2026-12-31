@@ -119,8 +119,8 @@ const modifyEntries = ({
 
 /**
  * The terminal entry of `entry`'s record: its own, unless its effective
- * choice combines it with another incoming record
- * (`RecordChoice.CombineWithIncomingRecord`), when it is the terminal entry of
+ * choice combines it into another incoming record
+ * (`RecordChoice.CombineIntoIncomingRecord`), when it is the terminal entry of
  * that record. So a chain of combinations is followed to its end, and the entry
  * given back holds a terminal choice or none.
  *
@@ -148,7 +148,7 @@ const terminalEntryOf = (plan: Type, entry: PlanEntry.Type): Option.Option<PlanE
               endOfChainFrom(next, HashSet.add(passedKeys, nextConstituent))
             ),
     })
-  return RecordReviewed.isCombinedWithIncoming(entry)
+  return RecordReviewed.isCombinedIntoIncoming(entry)
     ? endOfChainFrom(entry, HashSet.make(RecordKeyed.keyOf(entry)))
     : Option.some(entry)
 }
@@ -268,7 +268,7 @@ const laterInMergeOrder = ({
  * ahead of it applied (`resourceEditStartsFrom`), so a change to what one
  * of those contributes moves where the edit starts.
  *
- * A record combined with an incoming record contributes nothing here, though
+ * A record combined into an incoming record contributes nothing here, though
  * it goes into the existing record its terminal record merges into: it
  * brings its identifiers alone, which an edit cannot change and
  * which are added whatever the edit says. So it moves the start of no edit.

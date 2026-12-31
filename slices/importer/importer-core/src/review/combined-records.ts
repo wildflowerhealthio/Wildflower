@@ -18,7 +18,7 @@ import {
 /**
  * Under the key of each terminal record with other constituents
  * (`ImportPlan.terminalEntryOf`), the entries of those constituents,
- * combined with it straight or through another, in plan order. A record with
+ * combined into it straight or through another, in plan order. A record with
  * no other constituent is absent.
  *
  * @remarks
@@ -32,7 +32,7 @@ const groupedByTerminalEntry = (plan: ImportPlan.Type): Type =>
   HashMap.fromIterable(
     groupInOrder(
       Arr.filterMap(
-        plan.entries.filter(RecordReviewed.isCombinedWithIncoming),
+        plan.entries.filter(RecordReviewed.isCombinedIntoIncoming),
         (otherConstituent) =>
           Option.map(ImportPlan.terminalEntryOf(plan, otherConstituent), (terminal) => ({
             terminalKey: RecordKeyed.keyOf(terminal),

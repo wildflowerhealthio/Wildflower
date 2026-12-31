@@ -104,7 +104,7 @@ describe('ReferenceTarget.of', () => {
   })
 })
 
-describe('ReferenceTarget.of, a record combined with an incoming record', () => {
+describe('ReferenceTarget.of, a record combined into an incoming record', () => {
   it.each([
     {
       terminal: 'is saved as new',
@@ -185,7 +185,7 @@ describe('ReferenceTarget.landsElsewhere', () => {
     }).toEqual({ elsewhere: [true, true, false], isSameEntry: true })
   })
 
-  it('should land a record elsewhere once it is combined with another, and not when the terminal record is only edited', () => {
+  it('should land a record elsewhere once it is combined into another, and not when the terminal record is only edited', () => {
     // Arrange
     const suggested = planOf([fromLab, fromPharmacy])
     const combined = withCombination(suggested, fromPharmacy, fromLab)

@@ -776,7 +776,7 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
     }
   )
 
-  it('should resolve as a new memo does when incoming records are combined, two and three at once, combined on with others and taken out again', () => {
+  it('should resolve as a new memo does when incoming records are combined, two and three at once, combined on into others and taken out again', () => {
     fc.assert(
       fc.property(
         fc.array(combineHeavyPlanStepArbitrary, { minLength: 1, maxLength: 12 }),

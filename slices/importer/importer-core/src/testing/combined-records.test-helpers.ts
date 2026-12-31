@@ -20,9 +20,9 @@ import {
 import { planOf, resolutionOf, resolvedOf } from './resolve-plan.test-helpers.ts'
 
 /**
- * Builders for the tests of one incoming record combined with another: three
+ * Builders for the tests of one incoming record combined into another: three
  * files' Patients of one Tyra, each under its own identifier, a result of
- * hers named by each of two of them, and a plan with one combined with
+ * hers named by each of two of them, and a plan with one combined into
  * another, beside what a plan writes and labels.
  */
 
@@ -76,7 +76,7 @@ const entryIn = (plan: ImportPlan.Type, fileSetRecord: FileSetRecord.Type): Plan
   Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(fileSetRecord)))
 
 /**
- * `plan` with the record of `otherConstituent` combined with that of `terminal`, which
+ * `plan` with the record of `otherConstituent` combined into that of `terminal`, which
  * the test expects it can be (`combineIncomingRecords`), that one edited to
  * `editOfTerminal` when given.
  */
@@ -94,7 +94,7 @@ const withCombination = (
     })
   )
 
-/** The pharmacy's Tyra combined with the lab's, each with a result of hers, on an empty server. */
+/** The pharmacy's Tyra combined into the lab's, each with a result of hers, on an empty server. */
 const pharmacyIntoLab = (): ImportPlan.Type =>
   withCombination(planOf([fromLab, fromPharmacy, labResult, pharmacyResult]), fromPharmacy, fromLab)
 

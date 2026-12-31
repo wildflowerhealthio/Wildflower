@@ -34,7 +34,7 @@ interface RecordChoiceRadioGroupProps {
   readonly recordReview: RecordReview
   /** Called with the record's own key: opens the record picker the sheet shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
-  /** Where the record goes with its kept record, as a sentence (`CombinedRecordText.mergedIntoTextWithWayOutOf`), for one combined with another imported record; `None` for every other record. */
+  /** Where the record goes with its kept record, as a sentence (`CombinedRecordText.mergedIntoTextWithWayOutOf`), for one combined into another imported record; `None` for every other record. */
   readonly mergedInto: Option.Option<string>
 }
 
@@ -60,7 +60,7 @@ type ChoiceTag = RecordChoice.Type['_tag']
  * For a type no existing-record query can be made for, the choice shows
  * the one existing record and cannot change it; the row's select can.
  *
- * A record combined with another imported record has that kept record as its
+ * A record combined into another imported record has that kept record as its
  * first option, "Merge into this imported record", selected
  * (`MergedIntoKeptOption`): where it goes with the kept record. Any other
  * option takes it out of the combination.

@@ -52,7 +52,7 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
   )
 
 /**
- * The choices `row` offers, in order. For a record combined with an imported
+ * The choices `row` offers, in order. For a record combined into an imported
  * record, first comes that choice, "Merge into Tyra Banks", naming the kept
  * record: it is there to show, and only the combine dialog makes it. Then
  * comes one per possible merge, "Use Tyra Banks", with ", updated" when the
@@ -67,15 +67,15 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
  */
 const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => {
   const ownMerge = RecordReviewed.effectiveChoiceIfMergeIntoExisting(row)
-  const ownCombinationWithIncoming = Option.filter(
+  const ownCombinationIntoIncoming = Option.filter(
     RecordReviewed.effectiveChoiceOf(row),
-    RecordChoice.is('CombineWithIncomingRecord')
+    RecordChoice.is('CombineIntoIncomingRecord')
   )
   return [
     ...Option.toArray(
       Option.zipWith(
         row.keptRecordNameIfCombined,
-        ownCombinationWithIncoming,
+        ownCombinationIntoIncoming,
         (title, choice): RowChoice => ({
           label: mergeIntoImportedOptionLabel(title),
           tone: 'neutral',

@@ -22,7 +22,7 @@ const MergedIntoKeptOption = ({
 }): JSX.Element => (
   <ChoiceOption
     name={name}
-    value="CombineWithIncomingRecord"
+    value="CombineIntoIncomingRecord"
     label={MERGE_INTO_IMPORTED_LABEL}
     consequence={whereItGoes}
     checked

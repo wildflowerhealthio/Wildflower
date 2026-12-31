@@ -143,7 +143,7 @@ describe('ManualInspectionRecords', () => {
         return read
       })
 
-      const combinedWithKept = {
+      const combinedIntoKept = {
         selected: ['Merge into this imported record'],
         saysNotSelected: false,
       }
@@ -151,25 +151,25 @@ describe('ManualInspectionRecords', () => {
         {
           whereItGoes:
             'Merged into Tyra Banks from a.har, which is saved as new. Choose another option to take this record out of the merge.',
-          merged: combinedWithKept,
+          merged: combinedIntoKept,
           keptSaysNotSelected: false,
         },
         {
           whereItGoes:
             'Merged into Tyra Banks from a.har, which goes into the existing record Tyra Banks. Choose another option to take this record out of the merge.',
-          merged: combinedWithKept,
+          merged: combinedIntoKept,
           keptSaysNotSelected: false,
         },
         {
           whereItGoes:
             'Merged into Tyra Banks from a.har, which is not added. Choose another option to take this record out of the merge.',
-          merged: combinedWithKept,
+          merged: combinedIntoKept,
           keptSaysNotSelected: false,
         },
         {
           whereItGoes:
             'Merged into Tyra Banks from a.har, which needs a decision. Choose another option to take this record out of the merge.',
-          merged: combinedWithKept,
+          merged: combinedIntoKept,
           keptSaysNotSelected: true,
         },
       ])
@@ -195,7 +195,7 @@ describe('ManualInspectionRecords', () => {
       const merged = {
         mergedCardLinks: linksOf(cardOf('b.har')),
         keptCardLinks: linksOf(cardOf('a.har')),
-        combinedWithKept: within(cardOf('a.har')).getByText('Merged into this record')
+        combinedIntoKept: within(cardOf('a.har')).getByText('Merged into this record')
           .nextElementSibling?.textContent,
         // One record of the two can still be combined, so there is nothing to combine it with.
         offersToMerge: screen.queryByRole('button', { name: 'Merge Patient records…' }) !== null,
@@ -211,7 +211,7 @@ describe('ManualInspectionRecords', () => {
         merged: {
           mergedCardLinks: ['Choose another existing record…'],
           keptCardLinks: ['Choose another existing record…'],
-          combinedWithKept: 'Tyra Banks from b.har',
+          combinedIntoKept: 'Tyra Banks from b.har',
           offersToMerge: false,
         },
         offersToMergeTwoApart: true,

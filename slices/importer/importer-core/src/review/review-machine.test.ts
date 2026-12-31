@@ -325,7 +325,7 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
 })
 
 describe('ReviewMachine.apply: incoming records combined', () => {
-  it('should combine the one record with the other and make the edit, clearing the choices and edits not carried over', () => {
+  it('should combine the one record into the other and make the edit, clearing the choices and edits not carried over', () => {
     // Arrange
     const plan = planOf([fromLab, fromPharmacy])
     const before = {
@@ -357,8 +357,8 @@ describe('ReviewMachine.apply: incoming records combined', () => {
     )
   })
 
-  it('should be unchanged by a combination with a record that is itself combined with another', () => {
-    // Arrange — the pharmacy's Tyra combined with the lab's
+  it('should be unchanged by a combination into a record that is itself combined into another', () => {
+    // Arrange — the pharmacy's Tyra combined into the lab's
     const plan = withCombination(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
     const before = ReviewMachine.startReviewing(plannedBatchOf(plan))
 
@@ -378,20 +378,20 @@ describe('ReviewMachine.apply: incoming records combined', () => {
 
   it.each([
     {
-      event: 'a combination with an incoming record made as a choice',
+      event: 'a combination into an incoming record made as a choice',
       eventOf: () =>
         Event.ChoiceMade({
           keys: [keyOf(fromLab)],
-          choice: RecordChoice.CombineWithIncomingRecord({ nextConstituent: keyOf(fromClinic) }),
+          choice: RecordChoice.CombineIntoIncomingRecord({ nextConstituent: keyOf(fromClinic) }),
         }),
     },
     {
-      event: 'an edit of a record combined with another',
+      event: 'an edit of a record combined into another',
       eventOf: () =>
         Event.RecordEditSet({ key: keyOf(fromPharmacy), edit: Option.some(fromLab.resource) }),
     },
     {
-      event: 'a record combined with itself',
+      event: 'a record combined into itself',
       eventOf: () =>
         Event.IncomingRecordsCombined({
           otherConstituents: [keyOf(fromClinic)],
@@ -400,7 +400,7 @@ describe('ReviewMachine.apply: incoming records combined', () => {
         }),
     },
   ])('should be unchanged by $event', ({ eventOf }) => {
-    // Arrange — the pharmacy's Tyra combined with the lab's
+    // Arrange — the pharmacy's Tyra combined into the lab's
     const before = ReviewMachine.startReviewing(
       plannedBatchOf(
         withCombination(planOf([fromLab, fromPharmacy, fromClinic]), fromPharmacy, fromLab)
@@ -701,7 +701,7 @@ describe('ReviewMachine.referrersRetargetedBy', () => {
   })
 
   it('should give the referrers of the other constituents of a record when its choice lands it elsewhere, and those of a record once combined', () => {
-    // Arrange — the pharmacy's Tyra combined with the lab's, each named by a result
+    // Arrange — the pharmacy's Tyra combined into the lab's, each named by a result
     const plan = pharmacyIntoLab()
     const state = ReviewMachine.startReviewing(plannedBatchOf(plan))
     const events = [

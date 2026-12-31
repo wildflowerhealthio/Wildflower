@@ -90,7 +90,7 @@ interface ImportActions {
   ) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `IncomingRecordsCombined`: combine the
-   * records under `otherConstituents` with the incoming record under
+   * records under `otherConstituents` into the incoming record under
    * `terminal`, the kept one, and make `editOfTerminal` that record's edit
    * when the reviewer made one. It removes the other constituents' own
    * edits without asking: the combine dialog (`CombineRecordsDialog`) has

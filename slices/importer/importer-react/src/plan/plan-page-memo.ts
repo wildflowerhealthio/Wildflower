@@ -42,7 +42,7 @@ import {
  * - Then each of its possible merges, in order.
  * - Then what the row shows of each record its references name, in the
  *   order of the references.
- * - Then the entry of the kept record it is combined with, whose title, file
+ * - Then the entry of the kept record it is combined into, whose title, file
  *   and choice its reason line says, or the entries of its other
  *   constituents, which its reason line counts. A record has one or the other,
  *   or neither.
@@ -68,7 +68,7 @@ type RowDependenciesKey = readonly [
  *   references name, each the memo's canonical one
  *   ({@link canonicalReferenceDisplayOf})
  * @param entriesOfMergedOrKeptRecords - The entry of the kept record it is
- *   combined with, or the entries of its other constituents
+ *   combined into, or the entries of its other constituents
  */
 const makeRowDependenciesKey = (
   decided: AutomaticChoiceRecordRows.DecidedRecord,

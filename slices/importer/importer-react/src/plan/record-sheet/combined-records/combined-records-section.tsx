@@ -12,13 +12,13 @@ interface CombinedRecordsSectionProps {
   readonly now: DateTime.Zoned
   /** The batch as read, whose file sets say which file each merged record is from. */
   readonly batch: Pick<BatchAsRead, 'fileSets'>
-  /** The entries of the records combined with the sheet's record (`RecordReview`'s `otherConstituents`). */
+  /** The entries of the records combined into the sheet's record (`RecordReview`'s `otherConstituents`). */
   readonly otherConstituents: readonly PlanEntry.Type[]
 }
 
 /**
  * The **Merged into this record** of a kept record's sheet: the records
- * combined with it (`CombinedRecordsList`). Nothing for a record none is
+ * combined into it (`CombinedRecordsList`). Nothing for a record none is
  * merged into.
  */
 const CombinedRecordsSection = ({

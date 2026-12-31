@@ -190,7 +190,7 @@ const idIfSavedAsNew = (entry: Type): string => {
  * add does.
  *
  * @remarks
- * So a combination with an incoming record removes the record's edit:
+ * So a combination into an incoming record removes the record's edit:
  * nothing is written for the record from then on.
  */
 const keepsEdit = (before: Type, after: Type): boolean => {
@@ -258,12 +258,12 @@ const reviewedResourceIfChosen = (entry: Type, choice: RecordChoice.Type): FhirR
  * The id `entry`'s effective choice (`RecordReviewed.effectiveChoiceOf`)
  * adds its record under: the existing record's for merge into existing,
  * its id if saved as new ({@link idIfSavedAsNew}) for save as new. `None` for
- * don't add, for no choice, and for a combination with an incoming record,
+ * don't add, for no choice, and for a combination into an incoming record,
  * which adds nothing of the entry's own.
  *
  * @remarks
  * Read off the entry alone. Resolve reads the plan's `ImportPlan.idIfAdded`,
- * which asks this of the record's terminal entry, so a record combined with
+ * which asks this of the record's terminal entry, so a record combined into
  * an incoming record has the id its terminal record is added under.
  */
 const idIfAdded = (entry: Type): Option.Option<string> =>
@@ -271,7 +271,7 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
     RecordReviewed.effectiveChoiceOf(entry),
     RecordChoice.match({
       MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-      CombineWithIncomingRecord: () => Option.none(),
+      CombineIntoIncomingRecord: () => Option.none(),
       SaveAsNewRecord: () => Option.some(idIfSavedAsNew(entry)),
       DontAdd: () => Option.none(),
     })

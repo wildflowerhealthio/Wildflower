@@ -69,7 +69,7 @@ describe('SetEveryRecordMenu', () => {
   })
 
   it('undoes the merge of a record of its rows merged into another, whichever item sets them', async () => {
-    // Arrange — two new Observations, the second combined with the first
+    // Arrange — two new Observations, the second combined into the first
     const [kept, merged] = [newObservationOf(0), newObservationOf(1)]
     const mergedPlan = planWithRecordsCombined(planOfEntries([kept, merged]), { merged, kept })
     /** The review after `event`, as the Review machine gives it. */

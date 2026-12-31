@@ -784,7 +784,7 @@ describe('carryChoicesOver, the plan read again', () => {
   })
 })
 
-describe('carryChoicesOver, a combination with an incoming record', () => {
+describe('carryChoicesOver, a combination into an incoming record', () => {
   it.each([
     { read: 'as it was', onto: () => planOf([fromLab, fromPharmacy]), isCarriedOver: true },
     {
@@ -820,7 +820,7 @@ describe('carryChoicesOver, a combination with an incoming record', () => {
   ])(
     'should keep it, or name it not kept, for a batch read again $read',
     ({ onto, isCarriedOver }) => {
-      // Arrange — the pharmacy's Tyra combined with the lab's
+      // Arrange — the pharmacy's Tyra combined into the lab's
       const from = withCombination(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
 
       // Act
@@ -862,7 +862,7 @@ describe('carryChoicesOver, a combination with an incoming record', () => {
   })
 
   it('should send the record kept combined wherever the other record goes as read again', () => {
-    // Arrange — the pharmacy's Tyra combined with the lab's, and the server now holding the lab's
+    // Arrange — the pharmacy's Tyra combined into the lab's, and the server now holding the lab's
     const from = withCombination(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
     const onto = planOf(
       [fromLab, fromPharmacy],

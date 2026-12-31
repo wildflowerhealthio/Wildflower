@@ -93,8 +93,8 @@ describe('PlanResolution.makeLandedRecord', () => {
   })
 })
 
-describe('PlanResolution.makeLandedRecord, a record combined with an incoming record', () => {
-  /** The pharmacy's Tyra landed, combined with the lab's, which has `choice`. */
+describe('PlanResolution.makeLandedRecord, a record combined into an incoming record', () => {
+  /** The pharmacy's Tyra landed, combined into the lab's, which has `choice`. */
   const pharmacyLandedWithLab = (
     choice: Option.Option<RecordChoice.Type>
   ): PlanResolution.LandedRecord => {
@@ -189,7 +189,7 @@ describe('PlanResolution.makeLandedRecord, a record combined with an incoming re
 
 describe('PlanResolution.combinationIntoNewOf, literalReferenceIfAdded and isUndecided', () => {
   it('should read each landed choice: the new record combined into, the literal it is written under, and whether nothing is decided', () => {
-    // Arrange — the lab's Tyra saved as new, the pharmacy's combined with it, a result not added, and Tyra merged into her stored record, and undecided
+    // Arrange — the lab's Tyra saved as new, the pharmacy's combined into it, a result not added, and Tyra merged into her stored record, and undecided
     const plan = ImportPlan.choose(
       pharmacyIntoLab(),
       [RecordKeyed.keyOf(labResult)],
@@ -428,7 +428,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
 // Helpers
 
 /**
- * The record of `entry`, combined with no incoming record so that it is its
+ * The record of `entry`, combined into no incoming record so that it is its
  * own terminal record, landed with `resolved` as its resolved resource: its resource
  * as decoded unless given.
  */

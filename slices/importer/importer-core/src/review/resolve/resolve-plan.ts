@@ -184,9 +184,9 @@ const keysOfRecordsCombinedWith = (
   kept: readonly PlanResolution.LandedRecord[],
   undecided: readonly PlanResolution.LandedRecord[]
 ): HashSet.HashSet<RecordKey.Type> => {
-  const undecidedCombined = undecided.filter(RecordReviewed.isCombinedWithIncoming)
+  const undecidedCombined = undecided.filter(RecordReviewed.isCombinedIntoIncoming)
   const keptRecords = new Set(Arr.isNonEmptyReadonlyArray(undecidedCombined) ? kept : [])
-  const combinedWithKept = undecidedCombined.filter((record) =>
+  const combinedIntoKept = undecidedCombined.filter((record) =>
     pipe(
       RecordReviewed.nextConstituentOf(record),
       Option.flatMap((nextConstituent) => OnePerRecord.get(landedRecords, nextConstituent)),
@@ -195,7 +195,7 @@ const keysOfRecordsCombinedWith = (
   )
   return HashSet.fromIterable([
     ...Arr.filterMap(kept, RecordReviewed.nextConstituentOf),
-    ...combinedWithKept.map(RecordKeyed.keyOf),
+    ...combinedIntoKept.map(RecordKeyed.keyOf),
   ])
 }
 
@@ -364,7 +364,7 @@ const writtenByMergesFor = (
  * 1. The plan's choices say where a reference to each record lands
  *    (`landReferences`), by each record's target (`ReferenceTarget.of`). A
  *    record whose choice adds it lands on a literal under its id, even one
- *    later left out ({@link isLeftOut}). One combined with another incoming
+ *    later left out ({@link isLeftOut}). One combined into another incoming
  *    record lands where its terminal record does
  *    (`ImportPlan.terminalEntryOf`).
  * 2. Each record as reviewed, its edit or its resource, has its references
@@ -394,7 +394,7 @@ const writtenByMergesFor = (
  * - save as new: the resolved resource under its id, carrying as well each
  *   identifier the records combined into it carry and it lacks
  *   (`NewRecordWrites.withIdentifiersOf`);
- * - combination with an incoming record: nothing of its own. It goes
+ * - combination into an incoming record: nothing of its own. It goes
  *   wherever its terminal record goes: into its new record, into the server record
  *   that one merges into, as a merge taking no field, or nowhere;
  * - merge into existing: the server record with the taken fields of every

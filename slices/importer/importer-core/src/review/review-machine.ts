@@ -190,9 +190,9 @@ const applyPlanChanged = ({
  * @returns `None` when `event` changes no plan: Write asked, an existing
  *   record picked or an edit for a record the plan holds no entry for, a
  *   pick `chooseExisting` refuses, and a combination `combineIncomingRecords`
- *   refuses. So does a choice that combines a record with an incoming
+ *   refuses. So does a choice that combines a record into an incoming
  *   record, which only `IncomingRecordsCombined` makes, and an edit of a
- *   record combined with one, which writes nothing of its own.
+ *   record combined into one, which writes nothing of its own.
  */
 const planChangedBy = ({
   state: {
@@ -205,7 +205,7 @@ const planChangedBy = ({
 }): Option.Option<ImportPlan.Type> =>
   Event.$match(event, {
     ChoiceMade: ({ keys, choice }) =>
-      RecordChoice.is('CombineWithIncomingRecord')(choice)
+      RecordChoice.is('CombineIntoIncomingRecord')(choice)
         ? Option.none()
         : Option.some(ImportPlan.choose(plan, keys, choice)),
     ChoicesReset: ({ keys }) => Option.some(ImportPlan.reset(plan, keys)),
@@ -215,7 +215,7 @@ const planChangedBy = ({
     RecordEditSet: ({ key, edit }) =>
       Option.exists(
         ImportPlan.get(plan, key),
-        (entry) => !RecordReviewed.isCombinedWithIncoming(entry)
+        (entry) => !RecordReviewed.isCombinedIntoIncoming(entry)
       )
         ? Option.some(ImportPlan.setEdit(plan, key, edit))
         : Option.none(),

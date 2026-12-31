@@ -82,7 +82,7 @@ interface CombineRecordsDialogProps {
 
 /** The merged record of the records ticked, as the second step shows it; all of it read off the plan once, when the step opens. */
 interface MergedRecord extends SynthesizedCombination, RecordsToCombine {
-  /** The entry of the kept record, the one the others are combined with. */
+  /** The entry of the kept record, the one the others are combined into. */
   readonly keptEntry: PlanEntry.Type
   /** The entries of the records ticked, the kept one first, then the others in the order their content is taken. */
   readonly tickedEntries: readonly PlanEntry.Type[]
@@ -136,11 +136,11 @@ const mergedRecordOf = (
   )
 
 /**
- * The first step: every imported record of the type that is combined with no
+ * The first step: every imported record of the type that is combined into no
  * other, a checkbox each, with its files, where it goes now and how many
- * records are combined with it; a Patient also with its birth date and
+ * records are combined into it; a Patient also with its birth date and
  * gender, which tell two people of one name apart. Once two or more are
- * ticked, the one the others are combined with is tagged Kept
+ * ticked, the one the others are combined into is tagged Kept
  * (`recordsToCombineOf`). One that cannot be combined cannot be ticked, and
  * says why. A checkbox is named by its record and file, and announces its
  * birth date and gender, its tag and why it cannot be ticked with it
@@ -281,7 +281,7 @@ const RecordsToTick = ({
 /**
  * The second step: the merged record's JSON, edited in place, beside the
  * ticked records it was made from, each read only as reviewed under its
- * name, one open at a time, at first the first one combined with the kept
+ * name, one open at a time, at first the first one combined into the kept
  * record, which the merged record's JSON starts from; then what the combination replaces, why an edit is
  * refused, and Back, Cancel and Merge records.
  *
@@ -448,10 +448,10 @@ const MergedRecordStep = ({
 /**
  * The combine dialog: combine several imported records of one type into
  * one, in two steps. First it lists every record of the type that is
- * combined with no other (importer-core's `combineCandidatesOfType`), a checkbox each;
+ * combined into no other (importer-core's `combineCandidatesOfType`), a checkbox each;
  * with two or more ticked, **Check the merged record** goes on. Then it
  * shows one record made from them all as JSON to edit (`synthesizedCombinationOf`)
- * beside the ticked records, and **Merge records** combines the others with
+ * beside the ticked records, and **Merge records** combines the others into
  * the first of them in the import (`recordsToCombineOf`), which is never
  * asked, with the JSON as that record's edit, or no edit when the JSON is
  * what the record writes without one. Cancel, Escape and the × change
