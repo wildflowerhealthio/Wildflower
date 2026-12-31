@@ -30,10 +30,14 @@ const SERVER_URL = 'https://lovelace.wildflowerhealth.io'
 /** A page whose loader the server rejects with a 401, as Home's would be. */
 const DENIED_LOADER_PATH = '/denied-loader'
 
+/** A page whose loader fails for a reason signing in again can't fix. */
+const FAILING_PATH = '/failing'
+
 /** A page whose loader the test finishes. */
 const SLOW_PATH = '/slow'
 
-const { slowPageLoaded, startSignIn } = vi.hoisted(() => ({
+const { failingLoader, slowPageLoaded, startSignIn } = vi.hoisted(() => ({
+  failingLoader: vi.fn(() => Promise.reject(new Error('the server is down'))),
   slowPageLoaded: Promise.withResolvers<void>(),
   // Never settles, so the landing never leaves for a URL jsdom can't open.
   startSignIn: vi.fn(() => new Promise<never>(() => {})),
@@ -95,7 +99,13 @@ vi.mock('./routeTree.gen.ts', async () => {
       }),
     component: () => <p>denied loader page</p>,
   })
-  return { routeTree: rootRoute.addChildren([landing, denied, deniedLoader, slow]) }
+  const failing = createRoute({
+    getParentRoute: () => rootRoute,
+    path: FAILING_PATH,
+    loader: failingLoader,
+    errorComponent: () => <p>failing page error</p>,
+  })
+  return { routeTree: rootRoute.addChildren([landing, denied, deniedLoader, failing, slow]) }
 })
 
 afterEach(() => {
@@ -176,6 +186,17 @@ describe('the first route', () => {
       expect(document.body.textContent).toContain('turned away the sign-in that just finished')
     })
     expect(startSignIn).not.toHaveBeenCalled()
+  })
+
+  test('that fails to load shows its error, without loading again when the router mounts', async () => {
+    // Arrange + Act
+    await renderDeniedPage(undefined, FAILING_PATH)
+
+    // Assert
+    await waitFor(() => {
+      expect(document.body.textContent).toContain('failing page error')
+    })
+    expect(failingLoader).toHaveBeenCalledTimes(1)
   })
 
   test('has loaded by the time the tree is handed over, so it replaces the boot screen at once', async () => {
