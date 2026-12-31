@@ -140,6 +140,7 @@ const nameBasisGraded = (grade: 'probable' | 'possible'): MatchBasis.Type =>
   MatchBasis.ByNameOnly({
     nameAgreement:
       grade === 'probable' ? HumanNameAgreement.FamilyAndGiven() : HumanNameAgreement.FamilyOnly(),
+    isBirthDateMissing: false,
   })
 
 /** A search that found each of `matches`, a resource and its grade, by name, in that order. */
@@ -484,9 +485,18 @@ const tyraSearchResultArbitrary: fc.Arbitrary<ResourceMatch.SearchResult> = fc.o
     fc.record({
       resource: storedTyraArbitrary,
       basis: fc.constantFrom(
-        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
-        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
-        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.GivenOnly() })
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+          isBirthDateMissing: false,
+        }),
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyOnly(),
+          isBirthDateMissing: false,
+        }),
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.GivenOnly(),
+          isBirthDateMissing: false,
+        })
       ),
     }),
     5

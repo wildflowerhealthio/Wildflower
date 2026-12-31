@@ -67,7 +67,13 @@ describe('gradeCandidatesByIdentifier', () => {
   it("should grade the only record that answers probable when its patient is only probably the query's patient", () => {
     // Arrange
     const tyra = knownAs([
-      [stored(P_7), MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() })],
+      [
+        stored(P_7),
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+          isBirthDateMissing: false,
+        }),
+      ],
     ])
     const namesakes = stored(weightOf('Patient/p-7'))
 
@@ -83,7 +89,13 @@ describe('gradeCandidatesByIdentifier', () => {
   it("should grade a record whose patient is only possibly the query's patient possible, with no evidence that it is another's", () => {
     // Arrange
     const tyra = knownAs([
-      [stored(P_7), MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() })],
+      [
+        stored(P_7),
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyOnly(),
+          isBirthDateMissing: false,
+        }),
+      ],
     ])
     const possiblyHers = stored(weightOf('Patient/p-7'))
 
@@ -309,7 +321,9 @@ describe('gradeCandidates', () => {
     nameAgreement: HumanNameAgreement.Type
   ): ResourceMatch.SearchResult =>
     ResourceMatch.FuzzyMatches({
-      matchesByNameOnly: [{ resource, basis: MatchBasis.ByNameOnly({ nameAgreement }) }],
+      matchesByNameOnly: [
+        { resource, basis: MatchBasis.ByNameOnly({ nameAgreement, isBirthDateMissing: false }) },
+      ],
     })
   const literalGradeAndBasisOf = (match: ResourceMatch.Type): string =>
     `${literalReferenceOf(match.resource)} ${ResourceMatch.gradeOf(match)} ${match.basis._tag}`

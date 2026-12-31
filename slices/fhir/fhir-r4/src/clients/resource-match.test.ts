@@ -161,10 +161,11 @@ describe('ResourceMatch.search: the name stage', () => {
       form: { identifier: 'https://shoppers.example/customer|1', _count: '1000' },
     })
     // The searches of different types run concurrently, so their order is not pinned.
-    expect(nameSearches).toHaveLength(2)
+    expect(nameSearches).toHaveLength(3)
     expect(nameSearches).toEqual(
       expect.arrayContaining([
         { url: '/Patient/_search', form: { birthdate: BORN, _count: '1000' } },
+        { url: '/Patient/_search', form: { name: 'brown', _count: '1000' } },
         { url: '/Practitioner/_search', form: { name: 'brown', _count: '1000' } },
       ])
     )
@@ -176,7 +177,12 @@ describe('ResourceMatch.search: the name stage', () => {
         'Patient/p-browning possible fuzzy',
       ],
       ['Patient/p-1 possible fuzzy', 'Patient/p-ann possible fuzzy'],
-      [],
+      // Ann Brown who states no birth date: possibly any of that name
+      [
+        'Patient/p-1 possible fuzzy',
+        'Patient/p-ann possible fuzzy',
+        'Patient/p-older possible fuzzy',
+      ],
       ['Practitioner/d-jon possible fuzzy'],
       ['Practitioner/d-jon probable fuzzy'],
     ])
@@ -206,12 +212,13 @@ describe('ResourceMatch.search: the name stage', () => {
         { birthdate: BORN, _count: '1000' },
         { birthdate: BORN, _count: '1000', _cursor: '1' },
         { birthdate: BORN, _count: '1000', _cursor: '2' },
+        { name: 'brown', _count: '1000' },
       ],
       result: [['Patient/p-ann probable fuzzy']],
     })
   })
 
-  it('should search Patients by the distinct birth dates of every query, and no name', async () => {
+  it('should search Patients by the distinct birth dates of every query, then by the distinct family words', async () => {
     // Arrange
     const queries = [
       queryOf(patientWire({ name: [ANN_BROWN], birthDate: BORN })),
@@ -228,6 +235,7 @@ describe('ResourceMatch.search: the name stage', () => {
     // Assert
     expect(requests).toEqual([
       { url: '/Patient/_search', form: { birthdate: `${BORN},1990-05-06`, _count: '1000' } },
+      { url: '/Patient/_search', form: { name: 'brown,smith,jones', _count: '1000' } },
     ])
   })
 
@@ -288,11 +296,14 @@ describe('ResourceMatch.search: the name stage', () => {
     const { requests, result } = await runWith(ResourceMatch.search(queries, EVERY_GRADE), () =>
       searchset([ann])
     )
+    const searchesByBirthDate = Array.filterMap(requests, ({ form }) =>
+      Option.fromNullable(form['birthdate'])
+    )
 
     // Assert
     expect({
-      chunkSizes: requests.map(({ form }) => form['birthdate']?.split(',').length),
-      lastChunk: requests.at(-1)?.form['birthdate'],
+      chunkSizes: searchesByBirthDate.map((birthdate) => birthdate.split(',').length),
+      lastChunk: searchesByBirthDate.at(-1),
       found: Array.zipWith(queries, result, foundRefs).flat(),
     }).toEqual({
       chunkSizes: [OR_VALUES_PER_SEARCH, 1],
@@ -328,6 +339,7 @@ describe('ResourceMatch.search: the name stage', () => {
       searches: [
         { identifier: 'https://shoppers.example/customer|1', _count: '1000' },
         { birthdate: BORN, _count: '1000' },
+        { name: 'brown', _count: '1000' },
       ],
       found: [['Patient/p-stranger possible exact', 'Patient/p-ann probable fuzzy']],
       holdsBoth: ['ExactAndFuzzyMatches'],
@@ -387,9 +399,8 @@ describe('ResourceMatch.search: the name stage', () => {
     })
   })
 
-  it('should search nothing by name for a resource its rule cannot grade by: a Patient with no birth date, a person with no family name', async () => {
+  it('should search nothing by name for a person with no family name', async () => {
     const queries = [
-      queryOf(patientWire({ name: [ANN_BROWN] })),
       queryOf(patientWire({ name: [{ given: ['Ann'] }], birthDate: BORN })),
       queryOf(practitionerWire({ name: [{ given: ['Jonathan'] }] })),
     ]
@@ -401,7 +412,7 @@ describe('ResourceMatch.search: the name stage', () => {
 
     expect({ requests, result: Array.zipWith(queries, result, foundRefs) }).toEqual({
       requests: [],
-      result: [[], [], []],
+      result: [[], []],
     })
   })
 

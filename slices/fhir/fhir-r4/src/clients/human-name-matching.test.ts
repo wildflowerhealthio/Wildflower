@@ -25,7 +25,7 @@ describe('HumanNameMatching.canCompare', () => {
     {
       saying: 'a Patient with a family name and no birth date',
       resource: patient(ANN_BROWN, null),
-      expected: false,
+      expected: true,
     },
     {
       saying: 'a Patient with a birth date and no family name',
@@ -69,20 +69,32 @@ describe('HumanNameMatching.agreementBetween', () => {
     {
       stored: 'a Patient who states no birth date',
       storedResource: patient(ANN_BROWN, null),
-      agreement: Option.none(),
+      agreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
     },
     { stored: 'a Practitioner', storedResource: practitioner(ANN_BROWN), agreement: Option.none() },
   ])(
-    'should compare a Patient’s names only with those of $stored',
+    'should compare a Patient’s names with those of $stored by whether their birth dates allow it',
     ({ storedResource, agreement }) => {
       expect(HumanNameMatching.agreementBetween(query, storedResource)).toEqual(agreement)
     }
   )
 
-  it('should find no agreement for a Patient who states no birth date, though the stored one states none either', () => {
+  it('should agree with no birth date to compare only on the family and given names, whichever states more of them', () => {
+    const ann = patient(ANN_BROWN, null)
+    const annMarie = patient([{ family: 'Brown', given: ['Ann', 'Marie'] }], '1980-02-03')
+    const beth = patient([{ family: 'Brown', given: ['Beth'] }], '1980-02-03')
+    const brown = patient([{ family: 'Brown' }], '1980-02-03')
+    const both = Option.some(HumanNameAgreement.FamilyAndGiven())
+
     expect(
-      HumanNameMatching.agreementBetween(patient(ANN_BROWN, null), patient(ANN_BROWN, null))
-    ).toEqual(Option.none())
+      [
+        [ann, ann],
+        [ann, annMarie],
+        [annMarie, ann],
+        [ann, beth],
+        [ann, brown],
+      ].map(([first = ann, second = ann]) => HumanNameMatching.agreementBetween(first, second))
+    ).toEqual([both, both, both, Option.none(), Option.none()])
   })
 
   it('should compare two Practitioners by their names alone, and a type matched by identifier only by nothing', () => {

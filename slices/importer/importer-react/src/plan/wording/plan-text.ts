@@ -217,7 +217,7 @@ const needsADecisionLabel = (recordsToDecide: number): string =>
 
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
-  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient, one for a patient who is not a certain match or a Patient with another birth date, or named no Patient record.'
+  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient, one for a patient who is not a certain match or a person with another birth date or name, or named no Patient record.'
 
 /** Why a clinical record that names no patient needs a decision, on its card and in its sheet. */
 const NAMES_NO_PATIENT = 'names no Patient record'

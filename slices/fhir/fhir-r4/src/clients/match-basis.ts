@@ -40,7 +40,9 @@ import * as MatchGrade from './match-grade.ts'
  *
  * `ByNameOnly` (`ResourceMatch.search`'s name stage): the stored resource
  * answers to no identifier of the query, and its names agree with the
- * query's on `nameAgreement`.
+ * query's on `nameAgreement`. `isBirthDateMissing`: the two are Patients of
+ * whom either states no birth date, so nothing but their names was compared;
+ * `false` for any other type.
  */
 type Type = Data.TaggedEnum<{
   ByIdentifier: {
@@ -49,7 +51,10 @@ type Type = Data.TaggedEnum<{
     readonly evidenceOfDifferentEntities: Option.Option<EvidenceOfDifferentEntities.Type>
     readonly gradeOfPatientMatch: Option.Option<MatchGrade.Type>
   }
-  ByNameOnly: { readonly nameAgreement: HumanNameAgreement.Type }
+  ByNameOnly: {
+    readonly nameAgreement: HumanNameAgreement.Type
+    readonly isBirthDateMissing: boolean
+  }
 }>
 
 const { ByIdentifier, ByNameOnly, $is, $match } = Data.taggedEnum<Type>()
@@ -114,8 +119,9 @@ const gradeBeforePatientIsCompared = (
  * (`gradeOfPatientMatch`): a record is never more surely one entity's than
  * its patient is.
  *
- * A match by name only: `probable` when the family and given names agree,
- * else `possible`.
+ * A match by name only: `possible` when no birth date could be compared,
+ * whatever the names agree on; else `probable` when the family and given
+ * names agree, and `possible` when less does.
  */
 const gradeOf: (basis: Type) => MatchGrade.Type = $match({
   ByIdentifier: (matchWithIdentifierBasis) => {
@@ -127,7 +133,8 @@ const gradeOf: (basis: Type) => MatchGrade.Type = $match({
       Option.getOrElse(() => gradeBeforePatient)
     )
   },
-  ByNameOnly: ({ nameAgreement }) => gradeOfNameAgreement(nameAgreement),
+  ByNameOnly: ({ nameAgreement, isBirthDateMissing }) =>
+    isBirthDateMissing ? 'possible' : gradeOfNameAgreement(nameAgreement),
 })
 
 export { $is, $match, ByIdentifier, ByNameOnly, evidenceOfDifferentEntitiesOf, gradeOf }

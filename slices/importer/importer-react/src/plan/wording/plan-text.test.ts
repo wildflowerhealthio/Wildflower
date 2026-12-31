@@ -458,13 +458,19 @@ describe('existingKicker', () => {
       existingKicker({
         updatedOn: Option.some('2026-06-02'),
         knownBy: ExistingRecord.Matched({
-          basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+          basis: MatchBasis.ByNameOnly({
+            nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+            isBirthDateMissing: false,
+          }),
         }),
       }),
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
-          basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+          basis: MatchBasis.ByNameOnly({
+            nameAgreement: HumanNameAgreement.FamilyOnly(),
+            isBirthDateMissing: false,
+          }),
         }),
       }),
       existingKicker({

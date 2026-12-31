@@ -210,7 +210,10 @@ const generatedBatchOf = (
             ),
             (resource) => ({
               resource,
-              basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+              basis: MatchBasis.ByNameOnly({
+                nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+                isBirthDateMissing: false,
+              }),
             })
           ),
         }),

@@ -50,7 +50,10 @@ const tyraByIdentifier: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
 const tyraByName: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
   {
     resource: storedTyra,
-    basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+    basis: MatchBasis.ByNameOnly({
+      nameAgreement: HumanNameAgreement.FamilyOnly(),
+      isBirthDateMissing: false,
+    }),
   },
 ]
 
@@ -202,7 +205,10 @@ describe('ReasonTag.decisionReasonOf', () => {
     }
     const herOwnByName = {
       resource: { ...storedTyra, id: 'p-by-name' },
-      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+      basis: MatchBasis.ByNameOnly({
+        nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+        isBirthDateMissing: false,
+      }),
     }
     const entry = PlanEntry.make(
       incomingRecordOf(tyraWire(), 'Tyra'),

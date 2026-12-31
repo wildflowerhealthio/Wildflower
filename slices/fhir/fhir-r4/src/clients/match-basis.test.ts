@@ -45,17 +45,34 @@ describe('MatchBasis.gradeOf', () => {
     },
     {
       evidence: 'family and given names alone',
-      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+      basis: MatchBasis.ByNameOnly({
+        nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+        isBirthDateMissing: false,
+      }),
       grade: 'probable',
     },
     {
+      evidence: 'family and given names alone, with no birth date to compare',
+      basis: MatchBasis.ByNameOnly({
+        nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+        isBirthDateMissing: true,
+      }),
+      grade: 'possible',
+    },
+    {
       evidence: 'the family name alone',
-      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+      basis: MatchBasis.ByNameOnly({
+        nameAgreement: HumanNameAgreement.FamilyOnly(),
+        isBirthDateMissing: false,
+      }),
       grade: 'possible',
     },
     {
       evidence: 'a given name alone',
-      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.GivenOnly() }),
+      basis: MatchBasis.ByNameOnly({
+        nameAgreement: HumanNameAgreement.GivenOnly(),
+        isBirthDateMissing: false,
+      }),
       grade: 'possible',
     },
   ])('should grade $evidence $grade', ({ basis, grade }) => {
@@ -126,7 +143,10 @@ describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
       ),
       MatchBasis.evidenceOfDifferentEntitiesOf(byIdentifier({})),
       MatchBasis.evidenceOfDifferentEntitiesOf(
-        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() })
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+          isBirthDateMissing: false,
+        })
       ),
     ]).toEqual([
       Option.some(EvidenceOfDifferentEntities.BirthDatesAtOdds()),
@@ -177,6 +197,7 @@ const nameAgreementArbitrary: fc.Arbitrary<HumanNameAgreement.Type> = fc.constan
 
 const evidenceArbitrary: fc.Arbitrary<EvidenceOfDifferentEntities.Type> = fc.constantFrom(
   EvidenceOfDifferentEntities.BirthDatesAtOdds(),
+  EvidenceOfDifferentEntities.NamesAtOdds(),
   EvidenceOfDifferentEntities.PatientsAtOdds()
 )
 

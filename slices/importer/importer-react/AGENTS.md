@@ -2128,8 +2128,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   edited, and the transaction carrying the edit; the edit removed in the
   sheet and the record written as decoded; a read again under another time
   zone not carrying an edit over, said above the write bar until the next
-  choice), the existing-record picker (a Patient with no birth date, which
-  no search matches, merged into a server Patient picked from every
+  choice), the existing-record picker (a Patient with no birth date, whose
+  server record is named only as text so no search matches it, merged into a server Patient picked from every
   existing Patient through the row's link, its select listing choices
   only, focus in the search field and back on the link, the same element
   once the row is changed,
