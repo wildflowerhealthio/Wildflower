@@ -8,7 +8,7 @@ import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Option } from 'effect'
-import { type JSX, useId, useMemo, useRef } from 'react'
+import { type JSX, type RefObject, useId, useMemo } from 'react'
 
 import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
 import * as CombinedRecordText from '../../wording/combined-record-text.ts'
@@ -40,6 +40,8 @@ interface SamePersonQuestionCardProps {
   readonly question: Question
   /** The card's DOM id, which the write bar scrolls to. */
   readonly domId: string
+  /** The card's title, where focus goes when what the card or a record's own card shows is taken away. */
+  readonly titleRef: RefObject<HTMLHeadingElement | null>
 }
 
 /**
@@ -64,18 +66,19 @@ interface SamePersonQuestionCardProps {
  * `AskedRecords`' own, made again when the records asked about change, by a
  * key of theirs. The answer is not held anywhere either: it is read off the
  * choices the records have, so a choice made in a record's sheet reads right
- * here. What an answer takes away hands focus to the title, and the line
- * under it is announced as it changes. The edge is the warning colour while
+ * here. What an answer takes away hands focus to the title, as does a
+ * record's own card that the answer takes away, and the line under it is
+ * announced as it changes. The edge is the warning colour while
  * records wait.
  */
 const SamePersonQuestionCard = ({
   review,
   question,
   domId,
+  titleRef,
 }: SamePersonQuestionCardProps): JSX.Element => {
   const titleDomId = useId()
   const stillAskedDomId = useId()
-  const titleRef = useRef<HTMLHeadingElement>(null)
   const { askedAbout, listed, answered } = useMemo(
     () => recordsOnCardOf(review, question),
     [review, question]

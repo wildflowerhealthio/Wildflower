@@ -118,6 +118,7 @@ const renderEntry = (
     fileTitle: RecordText.fileTitleOf(batchOf(plan), entry),
     domId: 'import-plan-record-0',
     openExistingRecordPicker: vi.fn(),
+    fallbackFocus: { current: null },
   }
   const { rerender } = renderInPlanContexts(<ManualInspectionRecordCard {...props} />, {
     actions: { makeChoice },

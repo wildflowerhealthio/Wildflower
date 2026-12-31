@@ -10,10 +10,14 @@ import {
   IncomingResource,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReferenceTarget } from '@wildflowerhealthio/importer-core/review'
-import { cn, propsAreEffectTsEqual } from '@wildflowerhealthio/react-kitchen-sink'
+import {
+  cn,
+  propsAreEffectTsEqual,
+  useFallbackFocusOnUnmount,
+} from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, LinkButton, RadioCardGroup } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, Option } from 'effect'
-import { type JSX, memo, useId } from 'react'
+import { type JSX, memo, type RefObject, useId, useRef } from 'react'
 
 import { Code } from '../../code.tsx'
 import { CombinedRecordsList } from '../../combined-records-list.tsx'
@@ -58,6 +62,8 @@ interface ManualInspectionRecordCardProps {
   readonly domId: string
   /** Called with the card's own record's key: opens the existing-record picker its list shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
+  /** Where focus goes when the card is taken away while it holds focus: the title of the same-person question that then says where its record goes, else the list's heading. */
+  readonly fallbackFocus: RefObject<HTMLElement | null>
 }
 
 /**
@@ -77,7 +83,9 @@ interface ManualInspectionRecordCardProps {
  * where it goes with its kept record (`combinedInto`); that kept record is
  * its first option, selected (`CombinedIntoKeptOptionCard`). Any other option
  * takes it out of the combination. A kept record lists the records combined into
- * it under its options (`CombinedRecordsList`).
+ * it under its options (`CombinedRecordsList`). A card taken away while it
+ * holds focus, as a same-person question's answer takes a record's card
+ * away, hands focus to `fallbackFocus`.
  *
  * @remarks
  * Each option shows the fields the options differ on, an existing record's
@@ -105,6 +113,7 @@ const UnmemoisedManualInspectionRecordCard = ({
   combinedInto,
   domId,
   openExistingRecordPicker,
+  fallbackFocus,
 }: ManualInspectionRecordCardProps): JSX.Element => {
   const { entry, referrers, possibleMerges, otherConstituents, terminalEntryIfCombined } =
     recordReview
@@ -113,6 +122,8 @@ const UnmemoisedManualInspectionRecordCard = ({
   const openRecord = useOpenRecordAction()
   const radioName = useId()
   const titleDomId = useId()
+  const cardRef = useRef<HTMLElement>(null)
+  useFallbackFocusOnUnmount({ element: cardRef, fallbackFocus })
   const choice = RecordReviewed.effectiveChoiceOf(recordReview)
   const isOpen = Option.isNone(choice)
   const title = RowText.rowTitleOf(now, recordReview)
@@ -132,6 +143,7 @@ const UnmemoisedManualInspectionRecordCard = ({
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(recordReview)
   return (
     <section
+      ref={cardRef}
       id={domId}
       aria-labelledby={titleDomId}
       className={cn(

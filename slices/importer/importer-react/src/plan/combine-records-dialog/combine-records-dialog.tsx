@@ -63,7 +63,7 @@ import {
   WhereKeptRecordGoes,
   whereRecordGoesNowText,
 } from '../wording/plan-text.ts'
-import { savedAsNewNotAsText } from '../wording/same-person-question-text.ts'
+import { leftToDecideNotAsText, savedAsNewNotAsText } from '../wording/same-person-question-text.ts'
 import { DifferentEntitiesNotice } from './different-entities-notice.tsx'
 import {
   type DifferentEntitiesTicked,
@@ -79,8 +79,9 @@ type ReviewForCombination = Pick<Review, 'readAt' | 'fileSets' | 'plan'>
 
 /**
  * A combination a same-person question's card checks as its answer: the
- * combined record is saved as new, so it is none of the existing records
- * the card offered.
+ * combined record is none of the existing records the card offered, so it
+ * is saved as new, or left to decide on its own card when a record combined
+ * into it by hand may be a server record the card did not offer.
  */
 interface CombinationAsAnswer {
   /**
@@ -91,6 +92,8 @@ interface CombinationAsAnswer {
   readonly planToAnswerOn: ImportPlan.Type
   /** The existing records the card offered, each as its button names it, which the combined record does not go into. */
   readonly existingRecordsOffered: readonly string[]
+  /** Whether the answer leaves the combined record to decide on its own card, not saved as new (`applySamePersonAnswer`). */
+  readonly isLeftToDecide: boolean
 }
 
 /** What {@link CombineRecordsDialog} lists and does. */
@@ -179,15 +182,20 @@ const combinedRecordOf = (
           ...recordsToCombine,
           ...synthesizedCombination,
           keptEntry,
-          whereItGoes: Option.isSome(asAnswer)
-            ? WhereKeptRecordGoes.SavedAsNew()
-            : CombinedRecordText.whereKeptRecordGoesBy(
+          whereItGoes: asAnswer.pipe(
+            Option.map(({ isLeftToDecide }) =>
+              isLeftToDecide ? WhereKeptRecordGoes.NotDecided() : WhereKeptRecordGoes.SavedAsNew()
+            ),
+            Option.getOrElse(() =>
+              CombinedRecordText.whereKeptRecordGoesBy(
                 readAt,
                 Option.flatMap(
                   ImportPlan.get(combinedPlan, recordsToCombine.terminal),
                   (keptOnceCombined) => ImportPlan.terminalChoiceOf(combinedPlan, keptOnceCombined)
                 )
-              ),
+              )
+            )
+          ),
           tickedEntries,
           differentEntities: differentEntitiesTickedOf(planToCombineIn, recordsToCombine),
           editedRecords: tickedEntries.filter(isEditedInReview).length,
@@ -305,8 +313,9 @@ const RecordsToTick = ({
  * it shows left to the combination (`editOfTerminalFrom`); when that is
  * what the record writes with no edit, none is sent, which clears an edit
  * the record had. As a same-person answer it says, over its actions, that
- * the combined record is saved as new and is none of the existing records
- * the card offered (`savedAsNewNotAsText`).
+ * the combined record is none of the existing records the card offered,
+ * and is saved as new (`savedAsNewNotAsText`) or left to decide on its own
+ * card (`leftToDecideNotAsText`).
  */
 const CombinedRecordStep = ({
   review,
@@ -480,9 +489,11 @@ const CombinedRecordStep = ({
         Option.getOrNull
       )}
       {asAnswer.pipe(
-        Option.map(({ existingRecordsOffered }) => (
+        Option.map(({ existingRecordsOffered, isLeftToDecide }) => (
           <p key="saved-as-new" className={styles['combine-records-dialog__line']}>
-            {savedAsNewNotAsText(existingRecordsOffered)}
+            {isLeftToDecide
+              ? leftToDecideNotAsText(existingRecordsOffered)
+              : savedAsNewNotAsText(existingRecordsOffered)}
           </p>
         )),
         Option.getOrNull
@@ -528,7 +539,8 @@ const CombinedRecordStep = ({
  * while the JSON holds what the reviewer typed; Back goes to the list with
  * the ticks as they were. Opened by a same-person question's card, which
  * has its own list, it starts at the second step and has no Back, and shows
- * the record its answer would make, saved as new (`asAnswer`).
+ * the record its answer would make, saved as new or left to decide
+ * (`asAnswer`).
  *
  * @remarks
  * The combined record is read off the plan once, when the second step opens

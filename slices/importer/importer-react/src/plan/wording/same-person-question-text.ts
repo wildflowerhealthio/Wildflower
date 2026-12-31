@@ -328,6 +328,20 @@ const savedAsNewNotAsText = (existingRecordsOffered: readonly string[]): string 
     ? 'This is saved as a new record.'
     : `This is saved as a new record, not as ${existingRecordChoices.format(existingRecordsOffered)}, already on the server.`
 
+/**
+ * Over the buttons of the step that checks the combined record, when the
+ * card opened it and a record combined into one of the ticked ones by hand
+ * may be a server record the card did not offer: the combined record is
+ * none of `existingRecordsOffered`, each named as its button names it, and
+ * which server record it is, if any, is decided on its own card. "This is
+ * not Tyra Banks, already on the server, but a record combined into it may
+ * be another: it needs a decision on its own card."
+ */
+const leftToDecideNotAsText = (existingRecordsOffered: readonly string[]): string =>
+  existingRecordsOffered.length === 0
+    ? 'A record combined into it may already be on the server: it needs a decision on its own card.'
+    : `This is not ${existingRecordChoices.format(existingRecordsOffered)}, already on the server, but a record combined into it may be another: it needs a decision on its own card.`
+
 /** The records an answer into an existing record is refused for, each as a sentence names it. */
 interface AnswerRefusedNames {
   /** The record the refusal names. */
@@ -415,6 +429,7 @@ export {
   differsFromText,
   existingRecordToUseLabel,
   KEEP_SEPARATE_LABEL,
+  leftToDecideNotAsText,
   leftUnlinkedText,
   leftUntickedLine,
   LIKELY_ONES_TICKED_TEXT,

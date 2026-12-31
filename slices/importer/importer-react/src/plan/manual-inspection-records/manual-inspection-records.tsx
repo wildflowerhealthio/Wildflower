@@ -3,13 +3,14 @@ import {
   ImportPlan,
   IncomingResource,
   OnePerRecord,
+  type PlanEntry,
   RecordReviewed,
   RecordKeyed,
   SamePersonQuestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf, type Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
-import { type JSX, useMemo, useRef } from 'react'
+import { createRef, type JSX, type RefObject, useMemo, useRef } from 'react'
 
 import { PEOPLE_TYPES } from '../automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
 import { CombineRecordsButton } from '../combine-records-dialog/combine-records-button.tsx'
@@ -52,6 +53,9 @@ interface ManualInspectionRecordsProps {
  * Each card is given what the review says of its record (`recordReviewOf`),
  * narrowed to a record that needs a decision (`ReasonTag.isAskedRecordReview`).
  * A record stays listed once it is decided: both read its suggestion.
+ * A record's card taken away while it holds focus hands it to the title of
+ * the question that asks about its record, which then says where it goes,
+ * else to the list's heading.
  * The list holds which of its records the record picker is open
  * for, and shows the picker after its cards (`useExistingRecordPicking`),
  * which it asks before it shows nothing, so a record that stops needing a
@@ -68,6 +72,28 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
     entriesNeedingDecision
   )
   const questions = useMemo(() => SamePersonQuestion.questionsOf(review.plan), [review.plan])
+  const questionKeysText = questions
+    .map((question) => recordKeyText(RecordKeyed.keyOf(question.records[0].entry)))
+    .join('\n')
+  /** The title of each question's card by its first record's key, the same refs while the questions are. */
+  const titleRefs = useMemo(
+    () =>
+      new Map(
+        questionKeysText
+          .split('\n')
+          .map((keyText) => [keyText, createRef<HTMLHeadingElement>()] as const)
+      ),
+    [questionKeysText]
+  )
+  /** The title of `question`'s card. */
+  const titleRefOf = (question: SamePersonQuestion.Type): RefObject<HTMLHeadingElement | null> =>
+    titleRefs.get(recordKeyText(RecordKeyed.keyOf(question.records[0].entry))) ?? headingRef
+  /** Where focus goes when the card of `entry`'s record is taken away: the title of the question asking about it, else the list's heading. */
+  const fallbackFocusOf = (entry: PlanEntry.Type): RefObject<HTMLElement | null> =>
+    SamePersonQuestion.questionAskingAbout(review.plan, RecordKeyed.keyOf(entry)).pipe(
+      Option.map(titleRefOf),
+      Option.getOrElse((): RefObject<HTMLElement | null> => headingRef)
+    )
   const cardsOfTheirOwn = OnePerRecord.inOrder(review.resolution).flatMap((resolved, index) => {
     const recordReview = recordReviewOf(review, resolved)
     return ReasonTag.isAskedRecordReview(recordReview) && hasCardOfItsOwn(review.plan, recordReview)
@@ -93,6 +119,7 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
           review={review}
           question={question}
           domId={Option.getOrThrow(samePersonQuestionCardDomIdOf(review.plan, question))}
+          titleRef={titleRefOf(question)}
         />
       ))}
       {cardsOfTheirOwn.map(({ recordReview, index }) => (
@@ -112,6 +139,7 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
           )}
           domId={manualInspectionRecordCardDomId(index)}
           openExistingRecordPicker={openExistingRecordPicker}
+          fallbackFocus={fallbackFocusOf(recordReview.entry)}
         />
       ))}
       {Arr.dedupe(entriesNeedingDecision.map(IncomingResource.resourceTypeOf))

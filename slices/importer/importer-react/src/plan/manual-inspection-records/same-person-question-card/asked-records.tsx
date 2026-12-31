@@ -10,6 +10,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   answerRefusalOf,
+  applySamePersonAnswer,
   CombinedRecords,
   type CombineRefusal,
   OnePerson,
@@ -20,7 +21,7 @@ import {
 } from '@wildflowerhealthio/importer-core/review'
 import { cn, useFallbackFocusOnUnmount } from '@wildflowerhealthio/react-kitchen-sink'
 import { Notice, widestLabel } from '@wildflowerhealthio/react-tundraish'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, Either, Option } from 'effect'
 import { type JSX, type RefObject, useMemo, useRef, useState } from 'react'
 
 import type { IncomingRecordsCombination } from '../../../use-import-machine.ts'
@@ -87,6 +88,33 @@ const nameOfExistingOffered = (
   return [title, ...Option.toArray(detail)].join(', ')
 }
 
+/**
+ * Whether combining the records under `ticked` as the answer, on
+ * `planAnsweredOn` (`planToAnswerOn`), leaves the record they are combined
+ * into undecided in `plan` once answered (`applySamePersonAnswer`): a
+ * record combined into one of them by hand may be a server record the card
+ * did not offer, which is then asked on the kept record's own card.
+ */
+const isLeftToDecideWhenCombined = (
+  plan: ImportPlan.Type,
+  planAnsweredOn: ImportPlan.Type,
+  ticked: readonly RecordKey.Type[],
+  savedAsNew: readonly RecordKey.Type[]
+): boolean =>
+  Option.exists(recordsToCombineOf(planAnsweredOn, ticked), (recordsToCombine) => {
+    const answered = applySamePersonAnswer(plan, {
+      onePerson: Option.some(
+        OnePerson.CombinedAsNew({ ...recordsToCombine, editOfTerminal: Option.none() })
+      ),
+      savedAsNew,
+    })
+    return Option.exists(Either.getRight(answered), (answeredPlan) =>
+      Option.exists(ImportPlan.get(answeredPlan, recordsToCombine.terminal), (kept) =>
+        ImportPlan.isUndecided(answeredPlan, kept)
+      )
+    )
+  })
+
 /** An existing record the card offers: how it is named, and the answer that puts the ticked records into it, when there is one, with why it is refused, when it is, and that in words. */
 interface ExistingOffered {
   readonly existing: FhirResourceWithId
@@ -109,7 +137,9 @@ interface ExistingOffered {
  *
  * - **Keep separate** saves each record still waiting as a new record.
  * - **Use the existing record …**, for each existing record the question
- *   offers (`existingRecordsOffered`), puts every ticked record into it
+ *   offers as the choices stand
+ *   (`SamePersonQuestion.existingRecordsStillOfferedOf`), so none a record
+ *   decided on its own card said it is not, puts every ticked record into it
  *   (`OnePerson.IntoExistingRecord`). It needs a ticked record with no card
  *   of its own (`SamePersonQuestion.isDecidedByAnswer`): one that has a card
  *   says where it goes there, and ticked alone it is said to be no one else,
@@ -118,8 +148,10 @@ interface ExistingOffered {
  * - **Check the combined record**, once two are ticked, opens the combine
  *   dialog at its second step as the answer (`asAnswer`), on the plan the
  *   answer is made on (`planToAnswerOn`), with what was said of the ticked
- *   records taken back, which says the combined record is saved as new and
- *   is none of the existing records offered; its Combine answers the
+ *   records taken back, which says the combined record is none of the
+ *   existing records offered, and is saved as new, or left to decide on its
+ *   own card when a record combined into it by hand may be a server record
+ *   not offered ({@link isLeftToDecideWhenCombined}); its Combine answers the
  *   question (`OnePerson.CombinedAsNew`), and Cancel comes back here with
  *   nothing changed. It is not there when fewer than two of the records can
  *   be ticked.
@@ -177,7 +209,10 @@ const AskedRecords = ({
     .filter((record) => !isWaiting(record) && !isTicked(record))
     .map((record) => namedInCard(review, listed, record))
   const canCombine = listed.filter(canBeTicked).length >= 2
-  const { existingRecordsOffered } = question
+  const existingRecordsOffered = useMemo(
+    () => SamePersonQuestion.existingRecordsStillOfferedOf(plan, question),
+    [plan, question]
+  )
   const isWarnedOfAlready = ({ record, other }: DifferentEntities): boolean =>
     sharedIdentifiers.some((pair) =>
       [record, other].every((entry) =>
@@ -361,6 +396,12 @@ const AskedRecords = ({
           asAnswer={{
             planToAnswerOn: planAnsweredOn,
             existingRecordsOffered: offered.map(({ name }) => name),
+            isLeftToDecide: isLeftToDecideWhenCombined(
+              plan,
+              planAnsweredOn,
+              tickedKeys,
+              savedAsNew
+            ),
           }}
           combineIncomingRecords={handleCombine}
           onClosed={() => {
