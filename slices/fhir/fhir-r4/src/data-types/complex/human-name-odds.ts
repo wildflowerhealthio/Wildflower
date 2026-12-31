@@ -68,6 +68,19 @@ const nameWordsOf = (name: NamedWithSuffix): Option.Option<NameWords> => {
   )
 }
 
+/** What {@link nameWordsOfEach} gave each list of names, by the list. */
+const nameWordsFound = new WeakMap<readonly NamedWithSuffix[], readonly NameWords[]>()
+
+/** The words of each of `names` that has a family name ({@link nameWordsOf}), read once per list and kept while the list is, as `comparablesOf` is. */
+const nameWordsOfEach = (names: readonly NamedWithSuffix[]): readonly NameWords[] => {
+  const found = nameWordsFound.get(names)
+  if (found !== undefined) return found
+
+  const nameWords = Arr.filterMap(names, nameWordsOf)
+  nameWordsFound.set(names, nameWords)
+  return nameWords
+}
+
 /** Whether `initial` is one letter, and `word` starts with it. One letter of a script without case is a whole name, not an initial. */
 const isInitialOf = (initial: string, word: string): boolean =>
   initial.length === 1 && hasCase(initial) && word.startsWith(initial)
@@ -118,11 +131,11 @@ const areNamesAtOdds = (
   firstNames: readonly NamedWithSuffix[],
   secondNames: readonly NamedWithSuffix[]
 ): boolean => {
-  const secondNameWords = Arr.filterMap(secondNames, nameWordsOf)
+  const secondNameWords = nameWordsOfEach(secondNames)
   return (
     firstNames.some(statesFamily) &&
     secondNames.some(statesFamily) &&
-    !Arr.filterMap(firstNames, nameWordsOf).some((first) =>
+    !nameWordsOfEach(firstNames).some((first) =>
       secondNameWords.some(
         (second) =>
           couldBeOneOfTheOther(first.family, second.family) &&

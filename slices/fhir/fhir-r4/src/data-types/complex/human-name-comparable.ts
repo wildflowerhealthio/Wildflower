@@ -51,9 +51,24 @@ const comparableOfParts = (parts: Pick<Parts, 'family' | 'given'>): Option.Optio
 const comparableOf = (name: Named): Option.Option<Comparable> =>
   Option.flatMap(partsOf(name), comparableOfParts)
 
-/** Every name of `names` that can be compared ({@link comparableOf}), in the order of `names`. */
-const comparablesOf = (names: readonly Named[]): readonly Comparable[] =>
-  Arr.filterMap(names, comparableOf)
+/** What {@link comparablesOf} gave each list of names, by the list. */
+const comparablesFound = new WeakMap<readonly Named[], readonly Comparable[]>()
+
+/**
+ * Every name of `names` that can be compared ({@link comparableOf}), in the order of `names`.
+ *
+ * @remarks
+ * Read once per list and kept while the list is: a batch compares one
+ * person's names with every other's who shares a number or a birth date.
+ */
+const comparablesOf = (names: readonly Named[]): readonly Comparable[] => {
+  const found = comparablesFound.get(names)
+  if (found !== undefined) return found
+
+  const comparables = Arr.filterMap(names, comparableOf)
+  comparablesFound.set(names, comparables)
+  return comparables
+}
 
 /** Whether any name of `names` can be compared with another's ({@link comparableOf}): one with a family name. */
 const hasComparable = (names: readonly Named[]): boolean =>

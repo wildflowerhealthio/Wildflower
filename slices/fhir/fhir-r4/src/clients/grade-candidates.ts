@@ -221,14 +221,19 @@ interface MatchingPair<T> {
 const identifierTokensOf = (resource: FhirResource): readonly string[] =>
   MatchQuery.qualifiedIdentifiersOf(resource).map(TokenSearchParam.fromQualifiedIdentifier)
 
+/** A resource of a batch, beside the search tokens of its qualified identifiers ({@link identifierTokensOf}). */
+interface ResourceWithTokens {
+  readonly resource: FhirResource
+  readonly identifierTokens: ReadonlySet<string>
+}
+
 /** The basis `first` and `second`, two resources of one batch, are a match of each other on ({@link matchingPairsAmong}); `None` when they are none. */
 const basisBetween = (
-  first: FhirResource,
-  second: FhirResource
+  { resource: first, identifierTokens: firstTokens }: ResourceWithTokens,
+  { resource: second, identifierTokens: secondTokens }: ResourceWithTokens
 ): Option.Option<MatchBasis.Type> => {
   const nameAgreement = HumanNameMatching.mostAgreementBetween(first, second)
-  const tokensOfSecond = new Set(identifierTokensOf(second))
-  return identifierTokensOf(first).some((token) => tokensOfSecond.has(token))
+  return Array.fromIterable(firstTokens).some((token) => secondTokens.has(token))
     ? Option.some(
         MatchBasis.ByIdentifier({
           recordsWithIdentifier: 1,
@@ -247,12 +252,15 @@ interface ComparisonKey {
   readonly text: string
 }
 
-/** The comparison keys of `resource`; none for a type not matched by name, which {@link matchingPairsAmong} does not compare. */
-const comparisonKeysOf = (resource: FhirResource): readonly ComparisonKey[] => {
+/** The comparison keys of a resource; none for a type not matched by name, which {@link matchingPairsAmong} does not compare. */
+const comparisonKeysOf = ({
+  resource,
+  identifierTokens,
+}: ResourceWithTokens): readonly ComparisonKey[] => {
   const { resourceType } = resource
   return HumanNameMatching.isMatchedResourceType(resourceType)
     ? [
-        ...identifierTokensOf(resource).map((text): ComparisonKey => ({
+        ...Array.fromIterable(identifierTokens).map((text): ComparisonKey => ({
           resourceType,
           sharedBy: 'identifier',
           text,
@@ -303,7 +311,8 @@ const matchingPairsAmong = <T>(
 ): readonly MatchingPair<T>[] => {
   const compared = items.map((item, position) => {
     const resource = resourceOf(item)
-    return { item, position, resource, comparisonKeys: comparisonKeysOf(resource) }
+    const withTokens = { resource, identifierTokens: new Set(identifierTokensOf(resource)) }
+    return { item, position, ...withTokens, comparisonKeys: comparisonKeysOf(withTokens) }
   })
   type Compared = (typeof compared)[number]
   const comparedByKey = TextKeyedMap.fromGroupedEntries({
@@ -327,7 +336,7 @@ const matchingPairsAmong = <T>(
   }
   return compared.flatMap((first) =>
     Array.filterMap(laterSharingKeyWith(first), (second) =>
-      Option.map(basisBetween(first.resource, second.resource), (basis): MatchingPair<T> => ({
+      Option.map(basisBetween(first, second), (basis): MatchingPair<T> => ({
         pair: [first.item, second.item],
         basis,
       }))
