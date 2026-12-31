@@ -26,7 +26,7 @@ import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 import * as SamePersonQuestion from './same-person-question.ts'
-import { entryUnder as get, isUndecided, terminalEntryOf } from './terminal-entry.ts'
+import { get, isUndecided, terminalEntryOf } from './terminal-entry.ts'
 
 /**
  * One entry per record of an import, in plan order, each holding its

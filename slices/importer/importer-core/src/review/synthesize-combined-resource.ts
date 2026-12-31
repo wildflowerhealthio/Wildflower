@@ -351,10 +351,29 @@ const fhirJsonOf = (json: unknown): unknown => {
   )
 }
 
-/** The entries of `entries` that `held`, the list the synthesis holds, has no entry equal to by structure. */
-const entriesNotHeld = (held: unknown, entries: readonly unknown[]): readonly unknown[] => {
+/**
+ * A value a constituent states, `asCopied` as the terminal record would hold
+ * it ({@link asHeldByTerminal}), which is what is compared, beside `stated`,
+ * as its record states it, which is what is shown.
+ */
+interface StatedValue {
+  readonly asCopied: unknown
+  readonly stated: unknown
+}
+
+/** Each entry of `value`, a list-valued field's, beside its stated form; none when it is no list. */
+const entriesOf = ({ asCopied, stated }: StatedValue): readonly StatedValue[] =>
+  Array.isArray(asCopied) && Array.isArray(stated)
+    ? Arr.zipWith(asCopied, stated, (entryAsCopied: unknown, statedEntry: unknown) => ({
+        asCopied: entryAsCopied,
+        stated: statedEntry,
+      }))
+    : []
+
+/** The entries of `entries` that `held`, the list the synthesis holds, has no entry equal to by structure, as copied. */
+const entriesNotHeld = (held: unknown, entries: readonly StatedValue[]): readonly StatedValue[] => {
   const heldTexts = new Set(Array.isArray(held) ? held.map(canonicalTextOf) : [])
-  return entries.filter((entry) => !heldTexts.has(canonicalTextOf(entry)))
+  return entries.filter(({ asCopied }) => !heldTexts.has(canonicalTextOf(asCopied)))
 }
 
 const decodeHumanName = Schema.decodeUnknownOption(HumanName.Schema)
@@ -370,11 +389,11 @@ const isSameHumanName = Schema.equivalence(HumanName.Schema)
  */
 const namesSetAside = (
   heldNames: readonly (typeof HumanName.Schema.Type)[],
-  entries: readonly unknown[]
+  entries: readonly StatedValue[]
 ): readonly (readonly [unknown, SetAsideReason])[] =>
   Arr.filterMap(entries, (entry) =>
     pipe(
-      decodeHumanName(entry),
+      decodeHumanName(entry.asCopied),
       Option.filter(
         (name) =>
           !heldNames.some((held) => isSameHumanName(HumanName.withDetailOf(name, held), held))
@@ -385,7 +404,7 @@ const namesSetAside = (
       Option.map(
         (standing) =>
           [
-            entry,
+            entry.stated,
             SetAsideReason.CoveredByAnotherEntry({
               standing: fhirJsonOf(encodeHumanName(standing)),
             }),
@@ -397,16 +416,17 @@ const namesSetAside = (
 /**
  * What of `value`, which a constituent states in `field`, the
  * synthesis's `fields` do not hold, each with why: none when they hold it.
+ * Each is compared as copied, and given as stated.
  */
 const fieldValuesSetAside = (
   choiceGroups: readonly (readonly string[])[],
   fields: Readonly<Record<string, unknown>>,
-  [field, value]: readonly [string, unknown]
+  [field, value]: readonly [string, StatedValue]
 ): readonly (readonly [unknown, SetAsideReason])[] => {
   const held = fields[field]
-  if (FIELDS_OF_ITS_OWN_RECORD_ONLY.includes(field) && Array.isArray(value)) {
-    return entriesNotHeld(held, value).map((entry) => [
-      entry,
+  if (FIELDS_OF_ITS_OWN_RECORD_ONLY.includes(field) && Array.isArray(value.asCopied)) {
+    return entriesNotHeld(held, entriesOf(value)).map(({ stated }) => [
+      stated,
       SetAsideReason.MeaningfulInItsOwnRecordOnly(),
     ])
   }
@@ -415,38 +435,38 @@ const fieldValuesSetAside = (
       .filter((group) => group.includes(field))
       .flatMap((group) => group.filter((variant) => hasValue(fields[variant])))
       .map((standingVariant) => [
-        value,
+        value.stated,
         SetAsideReason.AnotherVariantStands({
           standingVariant,
           standing: fhirJsonOf(fields[standingVariant]),
         }),
       ])
   }
-  if (field === 'extension' && Array.isArray(held) && Array.isArray(value)) {
-    return Arr.filterMap(entriesNotHeld(held, value), (entry) =>
+  if (field === 'extension' && Array.isArray(held)) {
+    return Arr.filterMap(entriesNotHeld(held, entriesOf(value)), (entry) =>
       Option.map(
         Arr.findFirst(
           held,
-          (heldEntry) => extensionUrlTextOf(heldEntry) === extensionUrlTextOf(entry)
+          (heldEntry) => extensionUrlTextOf(heldEntry) === extensionUrlTextOf(entry.asCopied)
         ),
         (standing) =>
           [
-            entry,
+            entry.stated,
             SetAsideReason.ExtensionOfSameUrlStands({ standing: fhirJsonOf(standing) }),
           ] as const
       )
     )
   }
-  if (field === 'name' && Array.isArray(value)) {
+  if (field === 'name' && Array.isArray(value.asCopied)) {
     return Option.match(humanNamesIn(fields), {
       onNone: () => [],
-      onSome: (heldNames) => namesSetAside(heldNames, value),
+      onSome: (heldNames) => namesSetAside(heldNames, entriesOf(value)),
     })
   }
-  if (Array.isArray(held) && Array.isArray(value)) return []
-  return canonicalTextOf(held) === canonicalTextOf(value)
+  if (Array.isArray(held) && Array.isArray(value.asCopied)) return []
+  return canonicalTextOf(held) === canonicalTextOf(value.asCopied)
     ? []
-    : [[value, SetAsideReason.AnotherValueStands({ standing: fhirJsonOf(held) })]]
+    : [[value.stated, SetAsideReason.AnotherValueStands({ standing: fhirJsonOf(held) })]]
 }
 
 const decodeIdentifier = Schema.decodeUnknownOption(IdentifierAndReference.IdentifierSchema)
@@ -550,24 +570,18 @@ const recordValuesSetAside = (
   { record, stated, asCopied }: ConstituentStating
 ): readonly ValueSetAside[] => {
   const statedFields = encodedFieldsOf(stated)
-  /** `value`, the whole of `field` as copied or one entry of it, as `stated` states it. */
-  const asStated = (field: string, valueAsCopied: unknown, value: unknown): unknown => {
-    const statedValue = statedFields[field]
-    return value !== valueAsCopied && Array.isArray(valueAsCopied) && Array.isArray(statedValue)
-      ? statedValue[valueAsCopied.indexOf(value)]
-      : statedValue
-  }
   return Object.entries(encodedFieldsOf(asCopied))
     .filter(([field, value]) => hasValue(value) && !FIELDS_NEVER_COMPARED.includes(field))
     .flatMap(([field, valueAsCopied]) =>
-      fieldValuesSetAside(choiceGroups, fields, [field, valueAsCopied]).map(
-        ([valueSetAside, reason]): ValueSetAside => ({
-          record,
-          field,
-          value: fhirJsonOf(asStated(field, valueAsCopied, valueSetAside)),
-          reason,
-        })
-      )
+      fieldValuesSetAside(choiceGroups, fields, [
+        field,
+        { asCopied: valueAsCopied, stated: statedFields[field] },
+      ]).map(([statedValueSetAside, reason]): ValueSetAside => ({
+        record,
+        field,
+        value: fhirJsonOf(statedValueSetAside),
+        reason,
+      }))
     )
 }
 

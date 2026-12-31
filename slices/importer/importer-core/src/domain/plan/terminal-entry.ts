@@ -13,7 +13,7 @@ import type * as PlanEntry from './plan-entry.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 
 /** The entry of `plan` for the record under `key`. */
-const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): Option.Option<PlanEntry.Type> =>
+const get = (plan: ImportPlan.Type, key: RecordKey.Type): Option.Option<PlanEntry.Type> =>
   Arr.findFirst(plan.entries, (entry) => RecordKeyed.sameKey(entry, key))
 
 /**
@@ -46,7 +46,7 @@ const terminalEntryOf = (
       onSome: (nextConstituent) =>
         HashSet.has(passedKeys, nextConstituent)
           ? Option.none()
-          : Option.flatMap(entryUnder(plan, nextConstituent), (next) =>
+          : Option.flatMap(get(plan, nextConstituent), (next) =>
               endOfChainFrom(next, HashSet.add(passedKeys, nextConstituent))
             ),
     })
@@ -66,4 +66,4 @@ const isUndecided = (plan: ImportPlan.Type, entry: PlanEntry.Type): boolean =>
     Option.getOrElse(() => true)
   )
 
-export { entryUnder, isUndecided, terminalEntryOf }
+export { get, isUndecided, terminalEntryOf }

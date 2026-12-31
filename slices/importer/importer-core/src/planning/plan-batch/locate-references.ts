@@ -18,6 +18,7 @@ import {
   RecordKeyIndex,
   RecordReferences,
   RecordKeyed,
+  SamePersonQuestion,
 } from '../../domain/index.ts'
 
 /** One qualified identifier a record keyed by identifier carries, as the logical reference that names it. */
@@ -71,10 +72,6 @@ const identifiersCarriedBy = (record: IncomingRecord.Type): readonly IdentifierO
     : []
 }
 
-/** Whether `record` is of a person, whom a same-person question can ask about: a Patient or a Practitioner. */
-const isPerson = (record: IncomingRecord.Type): boolean =>
-  ['Patient', 'Practitioner'].includes(IncomingResource.resourceTypeOf(record))
-
 /**
  * The records a reference by an identifier could name, each once, among the
  * records carrying it (`onRecords`, one entry each time a record's resource
@@ -83,9 +80,8 @@ const isPerson = (record: IncomingRecord.Type): boolean =>
  * @remarks
  * A decoded record beats an implied record: when any record carrying it is
  * decoded, the implied records are out (`FileSetMember.isImplied`). Not for a
- * person ({@link isPerson}): whether someone a file only names is the person
- * another file holds under that number is asked
- * (`SamePersonQuestion`), and no rule about files answers it. Several left
+ * type a same-person question asks about
+ * (`SamePersonQuestion.isOfResourceTypeAskedAbout`). Several left
  * are all contenders, even when one of them is keyed by that identifier.
  */
 const contendersAmong = (
@@ -95,7 +91,13 @@ const contendersAmong = (
     Arr.map(onRecords, ({ record }) => record),
     RecordKeyed.sameKey
   )
-  if (isPerson(Arr.headNonEmpty(records))) return records
+  if (
+    SamePersonQuestion.isOfResourceTypeAskedAbout(
+      IncomingResource.resourceOf(Arr.headNonEmpty(records))
+    )
+  ) {
+    return records
+  }
 
   const decodedRecords = records.filter((record) => !FileSetMember.isImplied(record))
   return Arr.isNonEmptyReadonlyArray(decodedRecords) ? decodedRecords : records

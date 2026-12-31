@@ -9,7 +9,11 @@ import {
   MatchBasis,
   MatchGrade,
 } from '@wildflowerhealthio/fhir-r4/clients'
-import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResource,
+  type FhirResourceWithId,
+  sameStoredResource,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy, groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, HashMap, HashSet, MutableHashMap, Option } from 'effect'
 
@@ -22,7 +26,26 @@ import type * as ImportPlan from './import-plan.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 import * as Suggestion from './suggestion.ts'
-import { entryUnder, isUndecided, terminalEntryOf } from './terminal-entry.ts'
+import { get, isUndecided, terminalEntryOf } from './terminal-entry.ts'
+
+/**
+ * The resource types a same-person question asks about: the people of an
+ * import, whose records match one another by name as well as by number.
+ */
+const RESOURCE_TYPES_ASKED_ABOUT = ['Patient', 'Practitioner'] as const
+
+/**
+ * Whether `resource` is of a type a same-person question asks about
+ * ({@link RESOURCE_TYPES_ASKED_ABOUT}). Whether someone a file only names
+ * is the one another file holds under the same number is then asked, and no
+ * rule about files answers it.
+ */
+const isOfResourceTypeAskedAbout = <TResource extends FhirResource>(
+  resource: TResource
+): resource is Extract<
+  TResource,
+  { readonly resourceType: (typeof RESOURCE_TYPES_ASKED_ABOUT)[number] }
+> => RESOURCE_TYPES_ASKED_ABOUT.some((resourceType) => resourceType === resource.resourceType)
 
 /**
  * A record of a question, and why it is in it: `matches`, its matches with
@@ -194,7 +217,7 @@ interface TwoAtOdds {
 const firstTwoAtOdds = (records: RecordsAskedAbout): Option.Option<TwoAtOdds> => {
   const asDifferentlyStated = dedupeInOrderBy(records, ({ entry }) => {
     const resource = IncomingResource.resourceOf(entry)
-    return resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
+    return isOfResourceTypeAskedAbout(resource)
       ? JSON.stringify([resource.name, resource.birthDate])
       : RecordKeyed.keyOf(entry)
   })
@@ -429,7 +452,7 @@ const stillAskedAboutOf = (plan: ImportPlan.Type, question: Type): readonly Reco
   return Arr.filterMap(question.records, ({ entry: entryWhenRead, matches }) =>
     Option.map(
       Option.filter(
-        entryUnder(plan, RecordKeyed.keyOf(entryWhenRead)),
+        get(plan, RecordKeyed.keyOf(entryWhenRead)),
         (entry) =>
           HashSet.has(waiting, RecordKeyed.keyOf(entry)) ||
           (hasUncertainServerMatch(entry) && RecordReviewed.isUndecided(entry))
@@ -503,7 +526,7 @@ const referrersLeftUnlinkedOf = (
 ): readonly PlanEntry.Type[] => {
   const keysOfQuestion = HashSet.fromIterable(question.records.map(keyOfAsked))
   const idWhereAddedOf = (key: RecordKey.Type): Option.Option<string> =>
-    entryUnder(plan, key).pipe(
+    get(plan, key).pipe(
       Option.flatMap((entry) => terminalEntryOf(plan, entry)),
       Option.flatMap(PlanEntry.idIfAdded)
     )
@@ -530,6 +553,7 @@ export {
   firstStillUndecidedByKey,
   groupsAmong,
   isAskedAboutOnServer,
+  isOfResourceTypeAskedAbout,
   isStillUndecided,
   Presumption,
   presumptionOf,

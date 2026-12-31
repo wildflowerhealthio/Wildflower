@@ -51,7 +51,17 @@ const comparableOfParts = (parts: Pick<Parts, 'family' | 'given'>): Option.Optio
 const comparableOf = (name: Named): Option.Option<Comparable> =>
   Option.flatMap(partsOf(name), comparableOfParts)
 
-/** What {@link comparablesOf} gave each list of names, by the list. */
+/**
+ * What {@link comparablesOf} gave each list of names, by the list: a cache
+ * for the life of the module.
+ *
+ * @remarks
+ * Safe because the list is the key and nothing else is: weakly held, so an
+ * entry goes when its list does, and a decoded resource's names are never
+ * changed in place, so a list gives the same names each time it is read.
+ * A caller that builds a list of names and then changes it would be given
+ * what it held at first (the Consumer Gotchas Reference says so).
+ */
 const comparablesFound = new WeakMap<readonly Named[], readonly Comparable[]>()
 
 /**

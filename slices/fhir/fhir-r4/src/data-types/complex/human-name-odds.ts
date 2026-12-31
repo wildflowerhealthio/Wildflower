@@ -68,7 +68,11 @@ const nameWordsOf = (name: NamedWithSuffix): Option.Option<NameWords> => {
   )
 }
 
-/** What {@link nameWordsOfEach} gave each list of names, by the list. */
+/**
+ * What {@link nameWordsOfEach} gave each list of names, by the list: a cache
+ * for the life of the module, safe as `comparablesOf`'s is, being keyed
+ * weakly by a list nothing changes in place.
+ */
 const nameWordsFound = new WeakMap<readonly NamedWithSuffix[], readonly NameWords[]>()
 
 /** The words of each of `names` that has a family name ({@link nameWordsOf}), read once per list and kept while the list is, as `comparablesOf` is. */
