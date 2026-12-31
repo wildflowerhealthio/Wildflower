@@ -132,7 +132,7 @@ const namesake = (
     name: [{ family: 'Ashford', given: ['Tyra'] }],
     birthDate: '1990-01-02',
   }),
-  basis: MatchBasis.ByNameOnly({ nameAgreement, isBirthDateMissing: false }),
+  basis: MatchBasis.ByNameOnly({ nameAgreement }),
 })
 
 /** A server in which `match` alone matches every Patient of the import, by name, and nothing else matches. */

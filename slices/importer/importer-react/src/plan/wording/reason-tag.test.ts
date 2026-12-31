@@ -52,7 +52,6 @@ const tyraByName: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
     resource: storedTyra,
     basis: MatchBasis.ByNameOnly({
       nameAgreement: HumanNameAgreement.FamilyOnly(),
-      isBirthDateMissing: false,
     }),
   },
 ]
@@ -207,7 +206,6 @@ describe('ReasonTag.decisionReasonOf', () => {
       resource: { ...storedTyra, id: 'p-by-name' },
       basis: MatchBasis.ByNameOnly({
         nameAgreement: HumanNameAgreement.FamilyAndGiven(),
-        isBirthDateMissing: false,
       }),
     }
     const entry = PlanEntry.make(

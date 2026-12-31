@@ -460,7 +460,6 @@ describe('existingKicker', () => {
         knownBy: ExistingRecord.Matched({
           basis: MatchBasis.ByNameOnly({
             nameAgreement: HumanNameAgreement.FamilyAndGiven(),
-            isBirthDateMissing: false,
           }),
         }),
       }),
@@ -469,7 +468,6 @@ describe('existingKicker', () => {
         knownBy: ExistingRecord.Matched({
           basis: MatchBasis.ByNameOnly({
             nameAgreement: HumanNameAgreement.FamilyOnly(),
-            isBirthDateMissing: false,
           }),
         }),
       }),

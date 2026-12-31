@@ -183,7 +183,6 @@ const probableMatch = (resource: FhirResourceWithId): ResourceMatch.Type => ({
   resource,
   basis: MatchBasis.ByNameOnly({
     nameAgreement: HumanNameAgreement.FamilyAndGiven(),
-    isBirthDateMissing: false,
   }),
 })
 

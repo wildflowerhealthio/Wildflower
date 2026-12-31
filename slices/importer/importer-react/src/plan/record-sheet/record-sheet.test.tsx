@@ -255,7 +255,6 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
       resource: fuzzyMatchTyra,
       basis: MatchBasis.ByNameOnly({
         nameAgreement: HumanNameAgreement.FamilyOnly(),
-        isBirthDateMissing: false,
       }),
     }),
     serverRecordUnderDerivedId: Option.some(storedTyra),

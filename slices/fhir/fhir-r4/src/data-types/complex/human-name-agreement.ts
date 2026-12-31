@@ -15,6 +15,10 @@ import { type Comparable, comparablesOf, type Named } from './human-name-compara
  * @remarks
  * - `FamilyAndGiven`: the family names are equal and the stored name has
  *   every given name the query's has.
+ * - `FamilyAndGivenUndated`: as `FamilyAndGiven`, of two people of whom
+ *   either states no birth date, by a type's rule that compares birth dates:
+ *   nothing but their names says they are one. A rule for two names gives it
+ *   to none; a rule for two resources does.
  * - `FamilyOnly`: the family names are equal and the given names are not so
  *   covered.
  * - `GivenOnly`: the family names differ and a given name is shared.
@@ -23,17 +27,21 @@ type Type = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   FamilyAndGiven: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  FamilyAndGivenUndated: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   FamilyOnly: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   GivenOnly: Record<never, never>
 }>
 
-const { FamilyAndGiven, FamilyOnly, GivenOnly, $is, $match } = Data.taggedEnum<Type>()
+const { FamilyAndGiven, FamilyAndGivenUndated, FamilyOnly, GivenOnly, $is, $match } =
+  Data.taggedEnum<Type>()
 
 const RANK: { readonly [Tag in Type['_tag']]: number } = {
   FamilyAndGiven: 0,
-  FamilyOnly: 1,
-  GivenOnly: 2,
+  FamilyAndGivenUndated: 1,
+  FamilyOnly: 2,
+  GivenOnly: 3,
 }
 
 /** Name agreements, the one that says most first: family and given names, the family name only, a given name only. */
@@ -69,5 +77,14 @@ const mostBetween = (
   })
 }
 
-export { $is, $match, FamilyAndGiven, FamilyOnly, GivenOnly, mostAgreementFirst, mostBetween }
+export {
+  $is,
+  $match,
+  FamilyAndGiven,
+  FamilyAndGivenUndated,
+  FamilyOnly,
+  GivenOnly,
+  mostAgreementFirst,
+  mostBetween,
+}
 export type { AgreementOfNames, Type }

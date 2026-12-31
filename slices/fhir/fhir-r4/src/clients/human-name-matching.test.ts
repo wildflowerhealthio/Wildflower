@@ -69,7 +69,7 @@ describe('HumanNameMatching.agreementBetween', () => {
     {
       stored: 'a Patient who states no birth date',
       storedResource: patient(ANN_BROWN, null),
-      agreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
+      agreement: Option.some(HumanNameAgreement.FamilyAndGivenUndated()),
     },
     { stored: 'a Practitioner', storedResource: practitioner(ANN_BROWN), agreement: Option.none() },
   ])(
@@ -84,7 +84,7 @@ describe('HumanNameMatching.agreementBetween', () => {
     const annMarie = patient([{ family: 'Brown', given: ['Ann', 'Marie'] }], '1980-02-03')
     const beth = patient([{ family: 'Brown', given: ['Beth'] }], '1980-02-03')
     const brown = patient([{ family: 'Brown' }], '1980-02-03')
-    const both = Option.some(HumanNameAgreement.FamilyAndGiven())
+    const both = Option.some(HumanNameAgreement.FamilyAndGivenUndated())
 
     expect(
       [

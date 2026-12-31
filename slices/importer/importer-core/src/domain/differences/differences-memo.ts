@@ -121,10 +121,10 @@ const differencesOf = (
       existing,
       memo.equivalentLiteralReferences
     )
-    const isRecordOfAnotherPatient =
+    const mayBeRecordOfAnotherPatient =
       memo.recordsThatMayBeOfAnotherPatient.get(incoming)?.has(literalReferenceOf(existing)) ??
       false
-    return isRecordOfAnotherPatient ? withPatientAmong(differences, incoming) : differences
+    return mayBeRecordOfAnotherPatient ? withPatientAmong(differences, incoming) : differences
   })
 
 export { differencesOf, make }

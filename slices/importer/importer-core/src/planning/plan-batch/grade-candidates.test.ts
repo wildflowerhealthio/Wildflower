@@ -66,24 +66,25 @@ const weightWire = {
 
 /**
  * The server records matched to `incoming` by `searchResult`, graded, in an
- * import that also holds Tyra ({@link tyraA}) when `foundForTyra` says what
+ * import that also holds Tyra (`incomingTyra`) when `foundForTyra` says what
  * the server holds of her.
  */
 const matchedTo = (
   incoming: object,
   searchResult: ResourceMatch.SearchResult,
-  foundForTyra: Option.Option<ResourceMatch.SearchResult> = Option.none()
+  foundForTyra: Option.Option<ResourceMatch.SearchResult> = Option.none(),
+  incomingTyra: FileSetRecord.Type = tyraA
 ): readonly ResourceMatch.Type[] => {
   const incomingRecord = fileSetRecordOf(detached(incoming), 'incoming')
   const { records, recordReferences } = groupFileSetRecords([
-    ...Option.toArray(Option.as(foundForTyra, tyraA)),
+    ...Option.toArray(Option.as(foundForTyra, incomingTyra)),
     incomingRecord,
   ])
   const { recordsWithMatches } = gradeCandidatesOfImport({
     recordsWithCandidates: serverHolding([
       [RecordKeyed.keyOf(incomingRecord), searchResult],
       ...Option.toArray(
-        Option.map(foundForTyra, (found) => [RecordKeyed.keyOf(tyraA), found] as const)
+        Option.map(foundForTyra, (found) => [RecordKeyed.keyOf(incomingTyra), found] as const)
       ),
     ])(records),
     recordKeyIndex: recordReferences.recordKeyIndex,
@@ -243,6 +244,29 @@ describe('gradeCandidatesOfImport, the import holding the record’s Patient', (
       expect(matches.map(ResourceMatch.gradeOf)).toEqual([grade])
     }
   )
+
+  it('should not presume a weight hers whose patient is one of two Tyras under her number, when she states no birth date to tell them by', () => {
+    // Arrange — the two born forty years apart
+    const undatedTyra = fileSetRecordOf(
+      detached(tyraWire('tyra', { birthDate: undefined })),
+      'undated'
+    )
+    const bothUnderHerNumber = exactMatches(
+      tyraBornOn('1990-01-02', 'p-1'),
+      tyraBornOn('1950-06-07', 'p-2')
+    )
+
+    // Act
+    const matches = matchedTo(
+      { ...weightWire, subject: patientNamedBy('tyra') },
+      exactMatches(stored({ ...weightWire, id: 'o-1', subject: { reference: 'Patient/p-2' } })),
+      Option.some(bothUnderHerNumber),
+      undatedTyra
+    )
+
+    // Assert
+    expect(matches.map(ResourceMatch.gradeOf)).toEqual(['possible'])
+  })
 
   it('should read a record that names its Patient by the literal the import writes her under', () => {
     // Arrange

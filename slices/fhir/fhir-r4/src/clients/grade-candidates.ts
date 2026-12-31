@@ -33,7 +33,8 @@ import * as ResourceMatch from './resource-match.ts'
  *
  * - what the two say of themselves
  *   (`EvidenceOfDifferentEntities.betweenResources`): `BirthDatesAtOdds`
- *   for two Patients born on different days;
+ *   for two Patients born on different days, `NamesAtOdds` for two people
+ *   no name of whom could be the other's;
  * - `PatientsAtOdds`: the caller gave the stored Patients matched to
  *   the patient `queryResource` names (`PatientOfQuery.MatchedTo`), and
  *   the one `stored` names is evidently another person

@@ -847,8 +847,9 @@ gives candidates, grading turns them into matches
   matched to the record by identifier may be its own: no evidence says the
   two are different entities (the `ByIdentifier` basis'
   `evidenceOfDifferentEntities` is `None`). A match whose patient is graded
-  only `possible` still counts: that grade does not say whether the stored
-  patient is someone else or which patient the record names is not known.
+  only `possible` still counts, unless the stored patient is evidently
+  someone else: that grade alone says only that whose record it is is not
+  known.
   Such a record goes to the server record, never into another incoming one
   (`combineIncomingRecords`, `carryChoicesOver`). Its tests pin it true for
   a server record carrying the record's identifier, and false when nothing

@@ -124,8 +124,8 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
  * - several do: how many.
  *
  * Beside a match that answers to an identifier, it also says how many match
- * the record by name only: a Patient whose every identity match was born
- * another day is looked for by name too, and her own record may be among
+ * the record by name only: a person whose every identity match was born
+ * another day, or has a name at odds with hers, is looked for by name too, and her own record may be among
  * those.
  */
 const matchNotCertainReasonOf = (

@@ -118,11 +118,9 @@ describe('patientReferencesOfRecordsDifferAsWritten', () => {
 describe('gradeOfPatientMatchBetween', () => {
   const probablyHer = MatchBasis.ByNameOnly({
     nameAgreement: HumanNameAgreement.FamilyAndGiven(),
-    isBirthDateMissing: false,
   })
   const possiblyHer = MatchBasis.ByNameOnly({
     nameAgreement: HumanNameAgreement.FamilyOnly(),
-    isBirthDateMissing: false,
   })
 
   const bornAnotherDay = byIdentifier({

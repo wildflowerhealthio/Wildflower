@@ -259,10 +259,7 @@ const fuzzyMatchesAmong = (
         HumanNameMatching.agreementBetween(queryResource, resource).pipe(
           Option.map((nameAgreement): Type => ({
             resource,
-            basis: MatchBasis.ByNameOnly({
-              nameAgreement,
-              isBirthDateMissing: HumanNameMatching.isBirthDateMissing(queryResource, resource),
-            }),
+            basis: MatchBasis.ByNameOnly({ nameAgreement }),
           }))
         )
       )

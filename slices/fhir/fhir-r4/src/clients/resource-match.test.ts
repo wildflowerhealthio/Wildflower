@@ -848,7 +848,7 @@ const identifierArbitrary = fc.record({
 })
 
 const structuredNameArbitrary = fc.record({
-  family: fc.constantFrom('Brown', 'Browning', 'BRÖWN'),
+  family: fc.constantFrom('Brown', 'Browning', 'BRÖWN', '李'),
   given: fc.subarray(['Ann', 'Jonathan', 'J']),
 })
 

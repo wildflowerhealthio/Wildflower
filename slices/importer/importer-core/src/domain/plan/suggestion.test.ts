@@ -17,7 +17,6 @@ const brownByName: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
     resource: storedBrown,
     basis: MatchBasis.ByNameOnly({
       nameAgreement: HumanNameAgreement.FamilyOnly(),
-      isBirthDateMissing: false,
     }),
   },
 ]

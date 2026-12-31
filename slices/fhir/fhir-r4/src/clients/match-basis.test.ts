@@ -29,6 +29,15 @@ describe('MatchBasis.gradeOf', () => {
       grade: 'possible',
     },
     {
+      evidence:
+        'one of several that answer, its family and given names agreeing with no birth date to compare',
+      basis: byIdentifier({
+        recordsWithIdentifier: 2,
+        nameAgreement: Option.some(HumanNameAgreement.FamilyAndGivenUndated()),
+      }),
+      grade: 'possible',
+    },
+    {
       evidence: 'one of several that answer, its names agreeing on nothing',
       basis: byIdentifier({ recordsWithIdentifier: 2 }),
       grade: 'possible',
@@ -47,15 +56,13 @@ describe('MatchBasis.gradeOf', () => {
       evidence: 'family and given names alone',
       basis: MatchBasis.ByNameOnly({
         nameAgreement: HumanNameAgreement.FamilyAndGiven(),
-        isBirthDateMissing: false,
       }),
       grade: 'probable',
     },
     {
       evidence: 'family and given names alone, with no birth date to compare',
       basis: MatchBasis.ByNameOnly({
-        nameAgreement: HumanNameAgreement.FamilyAndGiven(),
-        isBirthDateMissing: true,
+        nameAgreement: HumanNameAgreement.FamilyAndGivenUndated(),
       }),
       grade: 'possible',
     },
@@ -63,7 +70,6 @@ describe('MatchBasis.gradeOf', () => {
       evidence: 'the family name alone',
       basis: MatchBasis.ByNameOnly({
         nameAgreement: HumanNameAgreement.FamilyOnly(),
-        isBirthDateMissing: false,
       }),
       grade: 'possible',
     },
@@ -71,7 +77,6 @@ describe('MatchBasis.gradeOf', () => {
       evidence: 'a given name alone',
       basis: MatchBasis.ByNameOnly({
         nameAgreement: HumanNameAgreement.GivenOnly(),
-        isBirthDateMissing: false,
       }),
       grade: 'possible',
     },
@@ -145,7 +150,6 @@ describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
       MatchBasis.evidenceOfDifferentEntitiesOf(
         MatchBasis.ByNameOnly({
           nameAgreement: HumanNameAgreement.FamilyAndGiven(),
-          isBirthDateMissing: false,
         })
       ),
     ]).toEqual([

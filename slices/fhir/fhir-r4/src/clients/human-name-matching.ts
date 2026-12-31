@@ -45,8 +45,9 @@ type NameCandidateSearchEffect = Effect.Effect<
 interface Rule {
   /**
    * The name candidates of `queryResources`: every stored resource whose
-   * names agree with any of theirs on anything, and others, whose names
-   * agree on nothing. Nothing is sent when no query resource of the rule's
+   * names agree with any of theirs on anything, but for one only its `text`
+   * would find ({@link searchByFamily}), and others, whose names agree on
+   * nothing. Nothing is sent when no query resource of the rule's
    * type gives a value to search by.
    */
   readonly searchNameCandidates: (
@@ -131,12 +132,11 @@ const familyWordsToSearchBy = (
   Array.dedupe(queryResources.flatMap(({ name }) => HumanName.familySearchWordsOf(name)))
 
 /**
- * Every stored Practitioner with a name starting with a family name word of
- * `queryResources` ({@link familyWordsToSearchBy}): a `name` search ORing the
- * words (`StringSearchParam.anyOf`), a chunk of them at a time
- * ({@link searchAnyOf}), no given name sent, since two Practitioners' names
- * agree on nothing unless their family names are equal; nothing sent when
- * there is no such word.
+ * Every stored resource of `resourceType` with a name starting with a family
+ * name word of `queryResources` ({@link familyWordsToSearchBy}): a `name`
+ * search ORing the words (`StringSearchParam.anyOf`), a chunk of them at a
+ * time ({@link searchAnyOf}), no given name sent; nothing sent when there is
+ * no such word.
  *
  * @remarks
  * HFS indexes a name's family, each given name and its text as separate
@@ -144,54 +144,30 @@ const familyWordsToSearchBy = (
  * resource when any of them starts with it. So `brown` finds the family names
  * "Brown" and "Browning", but not a stored name written only as text ("DR J
  * BROWN"), which the rule could compare: such a resource is no name
- * candidate, unless another of its names is found.
+ * candidate, unless another of its names, or its birth date, is found.
  */
-const searchPractitionersByFamily = (
-  queryResources: readonly MatchQuery.ResourceOf<'Practitioner'>[]
+const searchByFamily = (
+  resourceType: MatchedResourceType,
+  queryResources: readonly MatchQuery.ResourceOf<MatchedResourceType>[]
 ): NameCandidateSearchEffect =>
   Array.match(familyWordsToSearchBy(queryResources), {
     onEmpty: (): NameCandidateSearchEffect => Effect.succeed([]),
     onNonEmpty: (familyWords) =>
-      searchAnyOf('Practitioner', familyWords, (client, words, paging) =>
-        client.Practitioner.Search({
+      searchAnyOf(resourceType, familyWords, (client, words, paging) =>
+        client[resourceType].Search({
           payload: { name: StringSearchParam.anyOf(words), ...paging },
         })
       ),
   })
 
-/**
- * Every stored Patient with a name starting with a family name word of
- * `queryResources` ({@link familyWordsToSearchBy}), searched for as
- * {@link searchPractitionersByFamily} searches Practitioners: it finds those
- * who state no birth date, and those a query with none may be.
- */
-const searchPatientsByFamily = (
-  queryResources: readonly MatchQuery.ResourceOf<'Patient'>[]
-): NameCandidateSearchEffect =>
-  Array.match(familyWordsToSearchBy(queryResources), {
-    onEmpty: (): NameCandidateSearchEffect => Effect.succeed([]),
-    onNonEmpty: (familyWords) =>
-      searchAnyOf('Patient', familyWords, (client, words, paging) =>
-        client.Patient.Search({
-          payload: { name: StringSearchParam.anyOf(words), ...paging },
-        })
-      ),
-  })
-
-/** The stored Patients worth comparing with `queryResources`: born on one of their days ({@link searchPatientsBornOn}) or of one of their families ({@link searchPatientsByFamily}), each once. */
+/** The stored Patients worth comparing with `queryResources`: born on one of their days ({@link searchPatientsBornOn}) or of one of their families ({@link searchByFamily}), each once. */
 const searchPatientsBornOnOrOfFamily = (
   queryResources: readonly MatchQuery.ResourceOf<'Patient'>[]
 ): NameCandidateSearchEffect =>
   Effect.map(
-    Effect.all([searchPatientsBornOn(queryResources), searchPatientsByFamily(queryResources)]),
+    Effect.all([searchPatientsBornOn(queryResources), searchByFamily('Patient', queryResources)]),
     (found) => Array.dedupeWith(found.flat(), sameStoredResource)
   )
-
-/** Whether two Patients' birth dates cannot be compared: either states none. */
-const isBirthDateMissingOfPatients = (
-  first: MatchQuery.ResourceOf<'Patient'>,
-  second: MatchQuery.ResourceOf<'Patient'>
-): boolean => first.birthDate === null || second.birthDate === null
 
 /**
  * What the names of the stored Patient `stored` agree with `query`'s on, by
@@ -199,24 +175,22 @@ const isBirthDateMissingOfPatients = (
  *
  * - born on the same day (`Patient.areBornOnSameDay`): whatever they agree
  *   on (`Patient.nameAgreementBetween`);
- * - either states no birth date: `FamilyAndGiven` when they agree on both,
- *   whichever of the two states more given names, else `None`. Less than
- *   both names, with no birth date, is too common to offer;
- * - born on different days: `None`.
+ * - born on different days: `None`;
+ * - either states no birth date: `FamilyAndGivenUndated` when they agree on
+ *   both, whichever of the two states more given names, else `None`. Less
+ *   than both names, with no birth date, is too common to offer.
  */
 const nameAgreementOfPatients = (
   query: MatchQuery.ResourceOf<'Patient'>,
   stored: MatchQuery.ResourceOf<'Patient'>
 ): Option.Option<HumanNameAgreement.Type> => {
   if (Patient.areBornOnSameDay(query, stored)) return Patient.nameAgreementBetween(query, stored)
-  return isBirthDateMissingOfPatients(query, stored)
-    ? Option.firstSomeOf(
-        [
-          Patient.nameAgreementBetween(query, stored),
-          Patient.nameAgreementBetween(stored, query),
-        ].map(Option.filter(HumanNameAgreement.$is('FamilyAndGiven')))
-      )
-    : Option.none()
+  if (Patient.areBornOnDifferentDays(query, stored)) return Option.none()
+  const agreeOnBothNames = [
+    Patient.nameAgreementBetween(query, stored),
+    Patient.nameAgreementBetween(stored, query),
+  ].some(Option.exists(HumanNameAgreement.$is('FamilyAndGiven')))
+  return agreeOnBothNames ? Option.some(HumanNameAgreement.FamilyAndGivenUndated()) : Option.none()
 }
 
 /**
@@ -232,7 +206,7 @@ const rulesByType: {
     nameAgreement: nameAgreementOfPatients,
   }),
   Practitioner: makeRule('Practitioner', {
-    searchNameCandidates: searchPractitionersByFamily,
+    searchNameCandidates: (queryResources) => searchByFamily('Practitioner', queryResources),
     canCompareByName: ({ name }) => HumanName.hasComparable(name),
     nameAgreement: Practitioner.nameAgreementBetween,
   }),
@@ -272,12 +246,6 @@ const agreementBetween = (
 ): Option.Option<HumanNameAgreement.Type> =>
   Option.flatMap(ruleOf(queryResource), (rule) => rule.nameAgreement(queryResource, storedResource))
 
-/** Whether two resources are Patients of whom either states no birth date, so that nothing but their names was compared. */
-const isBirthDateMissing = (queryResource: FhirResource, storedResource: FhirResource): boolean =>
-  queryResource.resourceType === 'Patient' &&
-  storedResource.resourceType === 'Patient' &&
-  isBirthDateMissingOfPatients(queryResource, storedResource)
-
 /**
  * The name candidates of those of `queryResources` of `resourceType`, by its
  * rule ({@link Rule.searchNameCandidates}).
@@ -287,11 +255,5 @@ const searchCandidatesOfType = (
   queryResources: readonly FhirResource[]
 ): NameCandidateSearchEffect => rulesByType[resourceType].searchNameCandidates(queryResources)
 
-export {
-  agreementBetween,
-  canCompare,
-  isBirthDateMissing,
-  isMatchedResourceType,
-  searchCandidatesOfType,
-}
+export { agreementBetween, canCompare, isMatchedResourceType, searchCandidatesOfType }
 export type { MatchedResourceType }

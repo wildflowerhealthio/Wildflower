@@ -647,14 +647,15 @@ describe('comparablesOf', () => {
 })
 
 describe('familySearchWordsOf', () => {
-  it('should give the words of the family names, each once, without titles, credentials, suffixes and initials', () => {
+  it('should give the words of the family names, each once, without titles, credentials, suffixes and initials, one letter of a script without case being a name', () => {
     const names = [
       { family: 'Dr Brown-Smith Jr', given: ['Jonathan'] },
       { text: 'J. BRÖWN MD' },
       { family: 'O', given: ['Ann'] },
+      { family: '李', given: ['Min'] },
     ]
 
-    expect(HumanName.familySearchWordsOf(names)).toEqual(['brown-smith', 'brown'])
+    expect(HumanName.familySearchWordsOf(names)).toEqual(['brown-smith', 'brown', '李'])
   })
 })
 
@@ -1321,9 +1322,71 @@ describe('areNamesAtOdds', () => {
     ['a double family name', [{ family: 'Banks-Ashford', given: ['Tyra'] }]],
     ['her own name beside a former one', [{ use: 'old', family: 'Okafor', given: ['Tyra'] }, TYRA]],
     ['a name written only as text', [{ text: 'Banks Nadia' }]],
+    ['her name as text beside another', [{ family: 'Okafor' }, { text: 'Tyra Banks' }]],
     ['no name', []],
   ])('should not set Tyra Banks at odds with %s', (_, names) => {
     expect(atOddsEitherWay([TYRA], names)).toEqual({ asGiven: false, turnedRound: false })
+  })
+
+  it.each([
+    [
+      { family: 'Banks', given: ['Mary-Ann'] },
+      { family: 'Banks', given: ['Mary', 'Ann'] },
+    ],
+    [
+      { family: 'Banks', given: ['Maryann'] },
+      { family: 'Banks', given: ['Mary Ann'] },
+    ],
+    [
+      { family: 'Banks', given: ['Jean-Paul'] },
+      { family: 'Banks', given: ['Jean'] },
+    ],
+    [
+      { family: "O'Brien", given: ['Ann'] },
+      { family: 'O’Brien', given: ['Ann'] },
+    ],
+    [
+      { family: 'Banks', given: ['John', 'Robert'] },
+      { family: 'Banks', given: ['J.R.'] },
+    ],
+    [
+      { family: 'Banks Jr', given: ['John'] },
+      { family: 'BANKS,', given: ['John MD'] },
+    ],
+  ])('should take %o and %o for spellings of one name', (first, second) => {
+    expect(atOddsEitherWay([first], [second])).toEqual({ asGiven: false, turnedRound: false })
+  })
+
+  it('should not take one letter of a script without case for an initial', () => {
+    expect(
+      atOddsEitherWay([{ family: '李', given: ['明'] }], [{ family: '李', given: ['明华'] }])
+    ).toEqual({ asGiven: true, turnedRound: true })
+  })
+
+  test('property: two lists of names are at odds or not whichever comes first', () => {
+    const someNames = fc.array(
+      fc.record(
+        {
+          family: fc.constantFrom('Banks', 'Banks-Ashford', 'Ashford', 'B'),
+          given: fc.array(fc.constantFrom('Jane', 'J.', 'Marie', 'Jane-Marie', 'M'), {
+            maxLength: 3,
+          }),
+          text: fc.constantFrom('Jane Banks', 'Ashford, Marie'),
+        },
+        { requiredKeys: [] }
+      ),
+      { maxLength: 3 }
+    )
+    fc.assert(
+      fc.property(someNames, someNames, (first, second) => {
+        const [firstNames, secondNames] = [first.map(nameOf), second.map(nameOf)]
+
+        expect(HumanName.areNamesAtOdds(firstNames, secondNames)).toBe(
+          HumanName.areNamesAtOdds(secondNames, firstNames)
+        )
+      }),
+      { numRuns: numRunsFor({ base: 300 }) }
+    )
   })
 
   it('should tell a second given name apart, and not its initial', () => {

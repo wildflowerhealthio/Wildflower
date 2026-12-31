@@ -60,7 +60,6 @@ const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntr
           resource: withPhone,
           basis: MatchBasis.ByNameOnly({
             nameAgreement: HumanNameAgreement.FamilyAndGiven(),
-            isBirthDateMissing: false,
           }),
         },
       ],

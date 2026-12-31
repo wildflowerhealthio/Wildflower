@@ -71,7 +71,6 @@ describe('gradeCandidatesByIdentifier', () => {
         stored(P_7),
         MatchBasis.ByNameOnly({
           nameAgreement: HumanNameAgreement.FamilyAndGiven(),
-          isBirthDateMissing: false,
         }),
       ],
     ])
@@ -93,7 +92,6 @@ describe('gradeCandidatesByIdentifier', () => {
         stored(P_7),
         MatchBasis.ByNameOnly({
           nameAgreement: HumanNameAgreement.FamilyOnly(),
-          isBirthDateMissing: false,
         }),
       ],
     ])
@@ -321,9 +319,7 @@ describe('gradeCandidates', () => {
     nameAgreement: HumanNameAgreement.Type
   ): ResourceMatch.SearchResult =>
     ResourceMatch.FuzzyMatches({
-      matchesByNameOnly: [
-        { resource, basis: MatchBasis.ByNameOnly({ nameAgreement, isBirthDateMissing: false }) },
-      ],
+      matchesByNameOnly: [{ resource, basis: MatchBasis.ByNameOnly({ nameAgreement }) }],
     })
   const literalGradeAndBasisOf = (match: ResourceMatch.Type): string =>
     `${literalReferenceOf(match.resource)} ${ResourceMatch.gradeOf(match)} ${match.basis._tag}`

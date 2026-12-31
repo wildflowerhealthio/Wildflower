@@ -37,7 +37,6 @@ describe('PlanEntry.idIfSavedAsNew', () => {
         resource,
         basis: MatchBasis.ByNameOnly({
           nameAgreement: HumanNameAgreement.FamilyOnly(),
-          isBirthDateMissing: false,
         }),
       }))
     )
