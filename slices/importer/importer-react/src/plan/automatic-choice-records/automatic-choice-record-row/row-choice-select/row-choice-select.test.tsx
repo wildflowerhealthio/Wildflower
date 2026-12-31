@@ -404,6 +404,20 @@ describe('RowChoiceSelect, combining with another record', () => {
     }).toEqual({ openedMidSweep: 0, opened: [[key]], made: [], shown: SAVE_AS_NEW_LABEL })
   })
 
+  it('goes back to the record’s choice on a press once arrowed to, so picking it from the list opens the dialog', async () => {
+    const { select, key, openCombineDialog } = renderCombinable()
+
+    await pressMovingTo(select, 'ArrowDown', 2)
+    fireEvent.pointerDown(select)
+    const shownAsListOpens = select.selectedOptions[0]?.textContent
+    fireEvent.change(select, { target: { value: '2' } })
+
+    expect({ shownAsListOpens, opened: openCombineDialog.mock.calls }).toEqual({
+      shownAsListOpens: SAVE_AS_NEW_LABEL,
+      opened: [[key]],
+    })
+  })
+
   it('opens nothing and makes no choice when focus leaves with it arrowed to', async () => {
     const { select, openCombineDialog, makeChoice } = renderCombinable()
 

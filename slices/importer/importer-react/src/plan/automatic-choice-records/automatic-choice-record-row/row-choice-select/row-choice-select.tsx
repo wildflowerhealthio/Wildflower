@@ -17,7 +17,7 @@ import type * as AutomaticChoiceRecordRows from '../automatic-choice-record-rows
 import * as RowChoices from './row-choices.ts'
 import styles from './row-choice-select.module.css'
 
-/** The colour the choice wears: its shown choice's tone, or `warning` while none is shown. */
+/** The colour the choice wears: its shown choice's tone, `neutral` while the combine option is held, or `warning` while nothing is shown. */
 type SelectTone = RowChoices.Tone | 'warning'
 
 /** What {@link RowChoiceSelect} shows and does. */
@@ -65,12 +65,16 @@ const RowChoiceSelect = ({ row, openCombineDialog }: RowChoiceSelectProps): JSX.
   const choices = RowChoices.choicesOf(row)
   const selectedIndex = RowChoices.selectedIndexOf(row, choices)
   const shownIndex = Option.orElse(heldIndex, () => selectedIndex)
+  const combineIndex = choices.length
   const shownTone = shownIndex.pipe(
-    Option.flatMap((index) => Arr.get(choices, index)),
-    Option.map(({ tone }): SelectTone => tone),
+    Option.map((index) =>
+      Option.match(Arr.get(choices, index), {
+        onNone: (): SelectTone => 'neutral',
+        onSome: ({ tone }) => tone,
+      })
+    ),
     Option.getOrElse((): SelectTone => 'warning')
   )
-  const combineIndex = choices.length
   const makeChoiceAt = (index: number): void => {
     const picked = Arr.get(choices, index)
     if (Option.isSome(picked)) void makeChoice([RecordKeyed.keyOf(row)], picked.value.choice)
@@ -101,6 +105,9 @@ const RowChoiceSelect = ({ row, openCombineDialog }: RowChoiceSelectProps): JSX.
         onChange={handleChange}
         onPointerDown={() => {
           nextChangePicks.current = true
+          // Picking the option a select already shows fires no change, so
+          // the combine option held is dropped before the list opens.
+          if (Option.contains(heldIndex, combineIndex)) setHeldIndex(Option.none())
         }}
         onKeyDown={(event) => {
           nextChangePicks.current = event.key === 'Enter'
