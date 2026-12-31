@@ -45,6 +45,14 @@ const smartAppAt = (
 const wildflowerPublisherOf = (catalog: AppCatalog.Catalog): AppCatalog.Publisher | undefined =>
   smartAppAt(catalog, sectionUrl('medications'))?.publisher
 
+/** Where this package's `public/` folder is published. */
+const CATALOG_ORIGIN = 'https://app-catalog.wildflowerhealth.io'
+
+/** The URL each file under `public/images/screenshots/` is published at. */
+const PUBLISHED_SCREENSHOTS: readonly string[] = Object.keys(
+  import.meta.glob('../public/images/screenshots/**/*')
+).map((path) => path.replace('../public', CATALOG_ORIGIN))
+
 describe('public/apps.json', () => {
   it('should decode as a Catalog', () => {
     expect(decodeCatalog).not.toThrow()
@@ -119,5 +127,18 @@ describe('public/apps.json', () => {
     for (const { iconUrl } of wildflowerApps) {
       expect(new URL(iconUrl).origin).toBe(SITE_ORIGIN)
     }
+  })
+
+  it.each(decodeCatalog())(
+    'should show screenshots of $name, each a file this site publishes',
+    ({ screenshots = [] }) => {
+      expect(screenshots).not.toHaveLength(0)
+      expect(PUBLISHED_SCREENSHOTS).toEqual(expect.arrayContaining([...screenshots]))
+    }
+  )
+
+  it('should list every published screenshot once', () => {
+    const listed = decodeCatalog().flatMap(({ screenshots = [] }) => screenshots)
+    expect(listed.toSorted()).toEqual(PUBLISHED_SCREENSHOTS.toSorted())
   })
 })
