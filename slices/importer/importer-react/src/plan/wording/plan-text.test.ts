@@ -1017,12 +1017,12 @@ describe('the confirm before a choice change removes edits or takes records out 
     ]).toEqual([
       {
         title: 'Take this record out of the combination?',
-        line: "What it added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har, and records that reference it will reference it again.",
+        line: "What it added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har: they go with it where it is written, and records that reference it reference it there.",
         confirmLabel: 'Change and take out',
       },
       {
         title: 'Take 3 records out of their combinations?',
-        line: "What they added to Tyra Banks from a.har and Jo Park from c.har stays in those records' JSON: to take that out, edit Tyra Banks from a.har and Jo Park from c.har. Their identifiers no longer go with Tyra Banks from a.har and Jo Park from c.har, and records that reference them will reference them again.",
+        line: "What they added to Tyra Banks from a.har and Jo Park from c.har stays in those records' JSON: to take that out, edit Tyra Banks from a.har and Jo Park from c.har. Their identifiers no longer go with Tyra Banks from a.har and Jo Park from c.har: they go with them where they are written, and records that reference them reference them there.",
         confirmLabel: 'Change and take out',
       },
     ])
@@ -1054,9 +1054,50 @@ describe('the confirm before a choice change removes edits or takes records out 
         })
       ).line,
     ]).toEqual([
-      "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost. This change also takes 2 records out of their combinations with Tyra Banks from a.har. What they added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Their identifiers no longer go with Tyra Banks from a.har, and records that reference them will reference them again.",
-      "3 of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost, and so will 2 combined records' JSON, though the records stay combined.",
+      "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost. This change also takes 2 records out of their combinations with Tyra Banks from a.har. What they added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Their identifiers no longer go with Tyra Banks from a.har: they go with them where they are written, and records that reference them reference them there.",
+      "3 of these records have edits made for their current choice, so changing it removes them. What you typed in 1 of them will be lost, and so will the 2 combined records' JSON, though the records stay combined.",
       "Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost, and so will a combined record's JSON, though the records stay combined.",
+    ])
+  })
+
+  it('says where records taken out go with their identifiers and references, and nothing of what stays when the kept record’s JSON goes too', () => {
+    const takenOut = (
+      goTo: TakenOutOfCombination['goTo'],
+      count: number,
+      isAddedKept = false
+    ): TakenOutOfCombination => ({
+      takenOut: count,
+      keptRecords: ['Tyra Banks from a.har'],
+      isAddedKept,
+      goTo,
+    })
+    expect([
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.TakenOutOfCombination(takenOut('NotAdded', 1, true))
+      ).line,
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.TakenOutOfCombination(takenOut('NotAdded', 2, true))
+      ).line,
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.TakenOutOfCombination(takenOut('Undecided', 1, true))
+      ).line,
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.TakenOutOfCombination(takenOut('Several', 2, true))
+      ).line,
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.Records({
+          editsRemoved: 1,
+          combinedJsons: 1,
+          isEachCombinationKept: false,
+          takenOut: Option.some(takenOut('Written', 1)),
+        })
+      ).line,
+    ]).toEqual([
+      "What it added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har. It is not added, so neither are its identifiers, and records that reference it keep a reference by identifier only, or no reference to it.",
+      "What they added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Their identifiers no longer go with Tyra Banks from a.har. They are not added, so neither are their identifiers, and records that reference them keep a reference by identifier only, or no reference to them.",
+      "What it added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har: they and the references to it wait on its own decision.",
+      "What they added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Their identifiers no longer go with Tyra Banks from a.har: each record's identifiers, and the references to it, go where its own choice sends it.",
+      "1 of these records has edits made for its current choice, so changing it removes them. The combined record's JSON will be lost. This change also takes a record out of its combination with Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har: they go with it where it is written, and records that reference it reference it there.",
     ])
   })
 

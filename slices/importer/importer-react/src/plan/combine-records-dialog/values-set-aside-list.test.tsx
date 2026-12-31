@@ -181,6 +181,31 @@ describe('valuesSetAsideLinesOf', () => {
     ])
   })
 
+  it('numbers two values from one record that the line shows alike under Show values', () => {
+    const lines = linesOf([
+      tyraFrom('k.har', { name: [{ family: 'Banks', given: ['Tyra', 'Belle'] }] }),
+      tyraFrom('l.har', {
+        name: [
+          { family: 'Banks', given: ['Tyra'], text: 'T. Banks' },
+          { family: 'Banks', given: ['Tyra'], text: 'Tyra B.' },
+        ],
+      }),
+    ])
+
+    expect(
+      lines.flatMap(({ wholeValues }) =>
+        Option.match(wholeValues, {
+          onNone: () => [],
+          onSome: (values) => values.map(({ label }) => label),
+        })
+      )
+    ).toEqual([
+      'Used',
+      'From T. Banks from l.har: Tyra Banks (1)',
+      'From T. Banks from l.har: Tyra Banks (2)',
+    ])
+  })
+
   it('says an identifier of another record that has no system is not added', () => {
     const lines = linesOf([
       tyraFrom('a.har'),

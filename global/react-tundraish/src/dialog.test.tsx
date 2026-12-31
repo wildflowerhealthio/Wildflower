@@ -337,6 +337,113 @@ describe('Dialog', () => {
     }).toEqual({ open: [true, true], closed: [0, 0], shown: ['editor', 'sheet', 'editor'] })
   })
 
+  it('puts focus back where it was in it when it shows itself again, not on the × showing it focuses', () => {
+    // Arrange — showModal focuses the first control, as a browser's does
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (
+      this: HTMLDialogElement
+    ) {
+      this.setAttribute('open', '')
+      this.querySelector('button')?.focus()
+    })
+    render(
+      <Dialog
+        open={true}
+        title="Edit"
+        onClose={vi.fn()}
+        onCancel={(event) => {
+          event.preventDefault()
+        }}
+      >
+        <textarea aria-label="JSON" />
+      </Dialog>
+    )
+    const textarea = screen.getByRole('textbox', { name: 'JSON' })
+    act(() => {
+      textarea.focus()
+    })
+
+    // Act — the browser closes it without letting it be refused
+    act(() => {
+      editDialog().close()
+    })
+
+    // Assert
+    expect({ open: editDialog().hasAttribute('open'), focused: document.activeElement }).toEqual({
+      open: true,
+      focused: textarea,
+    })
+  })
+
+  it('shows itself again without asking when the close request closed a dialog shown over it first', () => {
+    // Arrange — an editor with something to lose, and a confirm shown over it
+    const asked = vi.fn()
+    const confirmClosed = vi.fn()
+    render(
+      <>
+        <Dialog
+          open={true}
+          title="Edit"
+          onClose={vi.fn()}
+          onCancel={(event) => {
+            asked()
+            event.preventDefault()
+          }}
+        >
+          Editor
+        </Dialog>
+        <Dialog open={true} title="Confirm" onClose={confirmClosed}>
+          Confirm
+        </Dialog>
+      </>
+    )
+    const confirm = screen.getByRole('dialog', { name: 'Confirm' })
+    if (!(confirm instanceof HTMLDialogElement)) throw new Error('expected a <dialog>')
+
+    // Act — Chromium closing both on one Escape, the confirm first
+    act(() => {
+      confirm.close()
+      editDialog().close()
+    })
+
+    // Assert — the Escape was the confirm's: it closes, and the editor shows again unasked
+    expect({
+      asked: asked.mock.calls.length,
+      confirmClosed: confirmClosed.mock.calls.length,
+      editorOpen: editDialog().hasAttribute('open'),
+    }).toEqual({ asked: 0, confirmClosed: 1, editorOpen: true })
+  })
+
+  it('counts no dialog that has left the page as over it', () => {
+    // Arrange — a dialog shown over this one, then unmounted while open
+    const onClose = vi.fn()
+    const Host = ({ isOverShown }: { readonly isOverShown: boolean }): JSX.Element => (
+      <>
+        <Dialog open={true} title="Edit" onClose={onClose}>
+          Editor
+        </Dialog>
+        {isOverShown ? (
+          <Dialog open={true} title="Over" onClose={vi.fn()}>
+            Over
+          </Dialog>
+        ) : null}
+      </>
+    )
+    const { rerender } = render(<Host isOverShown={true} />)
+    rerender(<Host isOverShown={false} />)
+    const editor = editDialog()
+
+    // Act — the browser closes it
+    act(() => {
+      editor.close()
+    })
+
+    // Assert — nothing is over it, and it has no onCancel: the close stands
+    expect({ closed: onClose.mock.calls.length, open: editor.hasAttribute('open') }).toEqual({
+      closed: 1,
+      open: false,
+    })
+  })
+
   it('names the × close button "Close" for assistive tech', () => {
     // Arrange + Act
     render(

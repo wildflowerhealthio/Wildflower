@@ -416,9 +416,9 @@ describe('ImportActionsProvider', () => {
         made: uneditedChanges.mock.calls.length,
       },
     }).toEqual({
-      one: "What it added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har, and records that reference it will reference it again.",
+      one: "What it added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har: they go with it where it is written, and records that reference it reference it there.",
       madeOnTakeOut: 1,
-      both: "What they added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Their identifiers no longer go with Tyra Banks from a.har, and records that reference them will reference them again.",
+      both: "What they added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Their identifiers no longer go with Tyra Banks from a.har: they go with them where they are written, and records that reference them reference them there.",
       unedited: { outcome: 'Changed', asked: false, made: 1 },
     })
   })
@@ -488,10 +488,53 @@ describe('ImportActionsProvider', () => {
     // Assert
     expect({ withTakenOut, withCombinedJson }).toEqual({
       withTakenOut:
-        "1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost. This change also takes a record out of its combination with Tyra Banks from a.har. What it added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har, and records that reference it will reference it again.",
+        "1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost. This change also takes a record out of its combination with Tyra Banks from a.har. What it added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har: they go with it where it is written, and records that reference it reference it there.",
       withCombinedJson:
-        "2 of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost, and so will a combined record's JSON, though the records stay combined.",
+        "2 of these records have edits made for their current choice, so changing it removes them. What you typed in 1 of them will be lost, and so will a combined record's JSON, though the records stay combined.",
     })
+  })
+
+  it('counts a kept record’s combined JSON once when a change removes it, and says the record the same change takes out of the combination goes where it is written', () => {
+    // Arrange — a.har's Tyra kept and edited, b.har's and c.har's combined into her
+    const { plan, kept, merged } = combinedTyrasPlan(true)
+    const { providedActions } = renderHost(plan, importActionsOf())
+
+    // Act — the kept record and b.har's Tyra both into the stored Tyra
+    act(() => {
+      void providedActions().makeChoice(
+        [RecordKeyed.keyOf(kept), RecordKeyed.keyOf(merged[0])],
+        RecordChoice.mergeTakingNoField(STORED_TYRA)
+      )
+    })
+
+    // Assert
+    expect(
+      within(screen.getByRole('dialog', { name: 'Remove your edits to 1 record?' })).getByText(
+        /^1 of these/u
+      ).textContent
+    ).toBe(
+      "1 of these records has edits made for its current choice, so changing it removes them. The combined record's JSON will be lost. This change also takes a record out of its combination with Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har: they go with it where it is written, and records that reference it reference it there."
+    )
+  })
+
+  it('says a record taken out of a combination as not added takes its identifiers with it, and its referrers keep no written record', () => {
+    // Arrange
+    const { plan, merged } = combinedTyrasPlan(true)
+    const { providedActions } = renderHost(plan, importActionsOf())
+
+    // Act
+    act(() => {
+      void providedActions().makeChoice([RecordKeyed.keyOf(merged[0])], RecordChoice.DontAdd())
+    })
+
+    // Assert
+    expect(
+      within(
+        screen.getByRole('dialog', { name: 'Take this record out of the combination?' })
+      ).getByText(/^What it added/u).textContent
+    ).toBe(
+      "What it added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har. It is not added, so neither are its identifiers, and records that reference it keep a reference by identifier only, or no reference to it."
+    )
   })
 
   it('provides one actions object while the screen’s stay the same, reading the plan as it is when called', () => {
