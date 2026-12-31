@@ -20,7 +20,9 @@ type RequestedRegistration = Data.TaggedEnum<{
    * The entry's credentials can't be sent: they list no redirect URI, which
    * the server requires, or a client id (`.`, `..`) that would rewrite the
    * path of its configuration endpoint; or one of its scopes holds
-   * whitespace, which the server would read as several scopes.
+   * whitespace, which the server would read as several scopes; or its
+   * `launchUrl` holds a fragment, which the server refuses as the page a
+   * launcher opens.
    */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Incomplete: Record<never, never>
@@ -42,6 +44,13 @@ const SERVER_SCOPE_SEPARATOR = /[\s\u0085]/u
 const holdsSeveralScopes = (scope: string): boolean => SERVER_SCOPE_SEPARATOR.test(scope)
 
 /**
+ * Whether `launchUrl` holds a fragment, an empty one included, which the
+ * server refuses in an `initiate_login_uri`. A `LaunchUrl` is written
+ * canonically, so a `#` in it can only start its fragment.
+ */
+const holdsFragment = (launchUrl: AppCatalog.LaunchUrl): boolean => launchUrl.includes('#')
+
+/**
  * The registration `app` asks for, from its `preassignedCredentials`: its
  * client id, redirect URIs, grant types and auth method, its name, its
  * scopes space-separated (absent when the entry lists none), its catalog `id`
@@ -53,7 +62,8 @@ const requestedRegistrationOf = (app: AppCatalog.App): RequestedRegistration =>
     Option.map(({ clientId, redirectUris, grantTypes, tokenEndpointAuthMethod }) =>
       redirectUris === undefined ||
       Array.contains(PATH_REWRITING_CLIENT_IDS, clientId) ||
-      Array.some(app.scopes ?? [], holdsSeveralScopes)
+      Array.some(app.scopes ?? [], holdsSeveralScopes) ||
+      Option.exists(Option.fromNullable(app.launchUrl), holdsFragment)
         ? RequestedRegistration.Incomplete()
         : RequestedRegistration.Requested({
             clientMetadata: {
