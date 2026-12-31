@@ -6,10 +6,11 @@ import {
   Load,
   type PlannedWorkout,
 } from '@wildflowerhealthio/strength-core'
-import { type FinishedWorkout, WorkoutSubmission } from '@wildflowerhealthio/watch-lifts-core-js'
-import { DateTime, Match, Option } from 'effect'
+import { WorkoutSubmission } from '@wildflowerhealthio/watch-lifts-core-js'
+import { Match, Option } from 'effect'
 import { Fragment, useEffect, useRef, useState, type JSX } from 'react'
 
+import { dayTextOf } from './day-text.ts'
 import { type ExerciseSets, exerciseSetsOf, notCleanTextOf } from './exercise-sets.ts'
 import { loadTextOf } from './load-text.ts'
 import { PageAction } from './page-action.tsx'
@@ -21,15 +22,6 @@ import {
   type WriteFailure,
 } from './write-waiting-workouts.ts'
 import styles from './waiting-workout-article.module.css'
-
-/** The day a workout started, where the phone is: `Thu, Dec 24`. */
-const dayTextOf = ({ startedAt }: FinishedWorkout.Type): string =>
-  DateTime.formatLocal(DateTime.unsafeMake(startedAt * 1000), {
-    locale: 'en-US',
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  })
 
 /** What to do about a workout the page can't write, after why. */
 const ENTER_IT_IN_STRENGTH =
@@ -347,4 +339,4 @@ const WaitingWorkoutArticle = ({
   )
 }
 
-export { WaitingWorkoutArticle, type WaitingWorkoutArticleProps }
+export { RepsTable, WaitingWorkoutArticle, type WaitingWorkoutArticleProps }
