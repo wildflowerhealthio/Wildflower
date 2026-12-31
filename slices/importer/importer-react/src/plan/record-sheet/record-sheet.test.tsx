@@ -1361,7 +1361,7 @@ describe('RecordSheet of merged records', () => {
     })
   })
 
-  it('follows a merged record’s one link, to its kept record, where to edit, and lists there the records combined into it', async () => {
+  it('follows a merged record’s one link, to its kept record, where to edit, and lists there the records combined into it and the files of them all', async () => {
     const { merged, plan } = combinedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
     renderSheetIn(plan, RecordKeyed.keyOf(merged))
     /** The sheet's links that name a record. */
@@ -1370,7 +1370,13 @@ describe('RecordSheet of merged records', () => {
         .queryAllByRole('button', { name: /Tyra Banks from/u })
         .map((link) => link.textContent)
 
+    /** The files the sheet's heading says its record is from. */
+    const filesInHeading = (): string | null | undefined =>
+      within(sheet()).getByRole('heading', { level: 3 }).parentElement?.nextElementSibling
+        ?.textContent
+
     const linksOfMerged = recordLinks()
+    const filesOfMerged = filesInHeading()
     await userEvent.click(within(sheet()).getByRole('button', { name: 'Tyra Banks from a.har' }))
     const recordsCombinedIntoIt = within(
       screen.getByRole('region', { name: 'Combined into this record' })
@@ -1378,14 +1384,18 @@ describe('RecordSheet of merged records', () => {
 
     expect({
       linksOfMerged,
+      filesOfMerged,
       linksOfKept: recordLinks(),
+      filesOfKept: filesInHeading(),
       mergedRecordsListed: recordsCombinedIntoIt
         .getAllByRole('listitem')
         .map((item) => item.textContent),
       keptHasEditLink: within(sheet()).queryAllByRole('button', { name: 'Edit JSON' }).length,
     }).toEqual({
       linksOfMerged: ['Tyra Banks from a.har'],
+      filesOfMerged: 'b.har',
       linksOfKept: [],
+      filesOfKept: 'a.har and b.har',
       mergedRecordsListed: ['Tyra Banks from b.har'],
       keptHasEditLink: 1,
     })

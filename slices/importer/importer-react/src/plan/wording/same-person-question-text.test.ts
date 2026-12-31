@@ -5,8 +5,11 @@ import { describe, expect, it } from 'vite-plus/test'
 import { WhereKeptRecordGoes } from './plan-text.ts'
 import {
   answeredTitle,
+  AnswerRefused,
+  answerRefusedText,
   answerText,
   differsFromText,
+  leftUnlinkedText,
   leftUntickedLine,
   LIKELY_ONES_TICKED_TEXT,
   noneTickedAsSeveralText,
@@ -209,6 +212,29 @@ describe('answerText', () => {
       '3 records are combined into one, which is saved as new. 1 record is saved separately.',
       '2 records go into the existing record Tyra Banks. 2 records are saved separately.',
       '2 records are combined into one, which needs a decision. 1 record is not added. 1 record needs a decision below.',
+    ])
+  })
+})
+
+describe('answerRefusedText', () => {
+  it('says which ticked record the answer is refused for, why, and what to do', () => {
+    const record = 'Tyra Banks from clinic.har'
+
+    expect([
+      answerRefusedText(AnswerRefused.GoesToAnotherExistingRecord({ record })),
+      answerRefusedText(AnswerRefused.CannotBeCombined({ record })),
+    ]).toEqual([
+      "Tyra Banks from clinic.har goes into a different existing record from another ticked record, so they can't be combined. Untick one of them, or change where it goes on its own card first.",
+      "Tyra Banks from clinic.har can't be combined with the other ticked records. Untick it and try again.",
+    ])
+  })
+})
+
+describe('leftUnlinkedText', () => {
+  it('says how many records are linked to no one, and why, without the number, of a person and of a practitioner', () => {
+    expect([leftUnlinkedText(1, 'Patient'), leftUnlinkedText(3, 'Practitioner')]).toEqual([
+      "1 record isn't linked to any person. Its file names the person only by a number that more than one of these records have. It is linked once all the records with that number are combined.",
+      "3 records aren't linked to any practitioner. Their files name the practitioner only by a number that more than one of these records have. They are linked once all the records with that number are combined.",
     ])
   })
 })

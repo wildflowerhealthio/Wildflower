@@ -8,15 +8,27 @@ import {
   type FhirResourceWithId,
   FhirResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { type ImportPlan, RecordReviewed } from '@wildflowerhealthio/importer-core/domain'
-import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
-import { Option, Schema } from 'effect'
+import {
+  ImportPlan,
+  RecordChoice,
+  RecordKeyed,
+  RecordReviewed,
+} from '@wildflowerhealthio/importer-core/domain'
+import {
+  applySamePersonAnswer,
+  editOfTerminalFrom,
+  recordsToCombineOf,
+  ReviewMachine,
+  synthesizedCombinationOf,
+} from '@wildflowerhealthio/importer-core/review'
+import { Either, Option, Schema } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { stubNativeDialogPerTest } from '../../../native-dialog.test-helpers.ts'
 import { choiceActionsOf, type ImportActions } from '../../../use-import-machine.ts'
 import { ImportActionsProvider } from '../../import-actions-provider.tsx'
+import { cardDomIdOfDecision } from '../../manual-inspection-record-card-ids.ts'
 import { OpenRecordActionContext } from '../../open-record-action-context.ts'
 import { importActionsOf } from '../../plan-contexts.test-helpers.tsx'
 import {
@@ -162,8 +174,31 @@ const Reviewed = ({
   )
 }
 
+const renderPlan = (plan: ImportPlan.Type, writeInFlight = false): void => {
+  render(<Reviewed plan={plan} writeInFlight={writeInFlight} />)
+}
+
 const renderQuestion = (found: readonly Found[], writeInFlight = false): void => {
-  render(<Reviewed plan={suggestedPlanOf(found)} writeInFlight={writeInFlight} />)
+  renderPlan(suggestedPlanOf(found), writeInFlight)
+}
+
+/** The key of the record `found` brings. */
+const keyOfFound = ([record]: Found): ReturnType<typeof RecordKeyed.keyOf> =>
+  RecordKeyed.keyOf(record)
+
+/** `plan` with the records `found` brings said to be one person, their combined record accepted as shown. */
+const saidToBeOne = (plan: ImportPlan.Type, found: readonly Found[]): ImportPlan.Type => {
+  const recordsToCombine = Option.getOrThrow(recordsToCombineOf(plan, found.map(keyOfFound)))
+  const combination = Either.getOrThrow(synthesizedCombinationOf(plan, recordsToCombine))
+  return Either.getOrThrow(
+    applySamePersonAnswer(plan, {
+      combination: Option.some({
+        ...recordsToCombine,
+        editOfTerminal: editOfTerminalFrom(combination, combination.synthesized),
+      }),
+      savedAsNew: [],
+    })
+  )
 }
 
 /** The card, whose title is the question until it is answered. */
@@ -272,7 +307,9 @@ describe('SamePersonQuestionCard', () => {
   it('announces with a checkbox its birth date and why it is listed, and names their group by the question', () => {
     renderQuestion(fourFiles)
 
-    const namesake = within(card()).getByRole('checkbox', { name: 'Tyra Banks from other-lab.pdf' })
+    const namesake = within(card()).getByRole('checkbox', {
+      name: 'Tyra Banks from other-lab.pdf',
+    })
     expect({
       group: within(card()).queryByRole('group', { name: 'Are these the same person?' }) !== null,
       described: (namesake.getAttribute('aria-describedby') ?? '')
@@ -730,6 +767,290 @@ describe('SamePersonQuestionCard', () => {
           'x T Banks | No birth date | Imported · dentist.har | Same identifier',
         ],
         line: '2 records are combined into one, which needs a decision.',
+      })
+    })
+  })
+
+  describe('with a record combined into one the server may hold', () => {
+    const storedTyra = storedOf({
+      resourceType: 'Patient',
+      id: 's-1',
+      name: [{ family: 'Banks', given: ['Tyra'] }],
+      birthDate: '1990-04-02',
+    })
+    const found: readonly Found[] = [
+      personIn('dentist.har', { given: ['T'], chart: 'C-9' }),
+      [
+        personIn('clinic.har', { birthDate: '1990-04-02', chart: 'C-9' })[0],
+        fuzzyMatches(probableMatch(storedTyra)),
+      ],
+    ]
+    /** The card of the kept record, the one the other is combined into. */
+    const keptCard = (): HTMLElement =>
+      screen.getByRole('region', {
+        name: /^Select a Patient record for T Banks from dentist\.har/u,
+      })
+    /** The kept record's option that sends it into that server record. */
+    const intoStoredTyra = (): HTMLInputElement =>
+      within(keptCard()).getByRole<HTMLInputElement>('radio', {
+        name: 'Use this existing record',
+        description: /Tyra Banks/u,
+      })
+
+    it('gives the kept record a card of its own that offers that server record, where the write bar goes to decide it', async () => {
+      renderQuestion(found)
+
+      await combineTicked()
+      const [keyToDecide] = ImportPlan.keysToDecide(planOnScreen ?? suggestedPlanOf(found))
+
+      expect({
+        cards: screen.getAllByRole('heading', { level: 3 }).map(({ textContent }) => textContent),
+        line: linesOf(card())[0],
+        offered: intoStoredTyra().checked,
+        goesTo:
+          keyToDecide === undefined || planOnScreen === undefined
+            ? null
+            : Option.getOrNull(cardDomIdOfDecision(planOnScreen, keyToDecide)),
+      }).toEqual({
+        cards: [
+          'Same person: Tyra Banks',
+          'Select a Patient record for T Banks from dentist.harCombined',
+          'Select a Patient record for Tyra Banks from clinic.har',
+        ],
+        line: '2 records are combined into one, which needs a decision.',
+        offered: false,
+        goesTo: keptCard().id,
+      })
+    })
+
+    it('sends both records into the server record picked on the kept record’s card, once the reviewer agrees to lose the combined record’s JSON', async () => {
+      renderQuestion(found)
+      await combineTicked()
+
+      await userEvent.click(intoStoredTyra())
+      const confirm = screen.getByRole('dialog', { name: "Remove the combined record's JSON?" })
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Change and remove JSON' }))
+
+      expect({
+        line: linesOf(card())[0],
+        decisions: ImportPlan.keysToDecide(planOnScreen ?? suggestedPlanOf(found)).length,
+      }).toEqual({
+        line: '2 records are combined into one, which goes into the existing record Tyra Banks.',
+        decisions: 0,
+      })
+    })
+  })
+
+  describe('asked again after the record the others were combined into is reset', () => {
+    const people = [
+      personIn('a.har', { birthDate: '1990-04-02', healthCard: '1234567890' }),
+      personIn('b.har', {
+        birthDate: '1990-04-02',
+        healthCard: '1234567890',
+        fields: { gender: 'female' },
+      }),
+    ]
+    const reopened = (): ImportPlan.Type => {
+      const plan = suggestedPlanOf(people)
+      return ImportPlan.reset(saidToBeOne(plan, people), [keyOfFound(people[0])])
+    }
+
+    it('asks about both again, the likely ones ticked as when first asked', () => {
+      renderPlan(reopened())
+
+      expect({
+        title: within(card()).getByRole('heading', { level: 3 }).textContent,
+        records: recordsToTick(),
+      }).toEqual({
+        title: 'Are these the same person?',
+        records: [
+          'x Tyra Banks | 1990-04-02 · female | Imported · a.har and b.har | Same health card number, name and birth date',
+          'x Tyra Banks | 1990-04-02 · female | Imported · b.har | Same health card number, name and birth date',
+        ],
+      })
+    })
+
+    it('checks the record its answer makes: each record as its own file states it, and the combined JSON it replaces', async () => {
+      renderPlan(reopened())
+
+      await userEvent.click(button(CHECK_COMBINED_RECORD_LABEL))
+      const dialog = screen.getByRole('dialog')
+
+      expect({
+        sources: within(dialog)
+          .getAllByRole<HTMLTextAreaElement>('textbox')
+          .filter(({ readOnly }) => readOnly)
+          .map(
+            ({ value }) =>
+              Schema.decodeUnknownSync(
+                Schema.parseJson(Schema.Struct({ gender: Schema.optional(Schema.String) }))
+              )(value).gender ?? null
+          ),
+        replaces: within(dialog).queryByText(/replaces/u)?.textContent ?? null,
+      }).toEqual({
+        sources: [null, 'female'],
+        replaces: 'Warning: This JSON replaces your edits to 1 of these records.',
+      })
+    })
+  })
+
+  describe('with results that name a person by a number two records have', () => {
+    const result = (fileName: string): Found => [
+      incomingRecordOf(
+        {
+          resourceType: 'Observation',
+          status: 'final',
+          code: { text: 'Hemoglobin A1c' },
+          identifier: [{ system: 'https://results.example/id', value: fileName }],
+          subject: {
+            type: 'Patient',
+            identifier: {
+              system: HealthCardIdentifier.HealthCardNumberSystem.ON,
+              value: '1234567890',
+            },
+          },
+        },
+        `result-${fileName}`,
+        fileName
+      ),
+      ResourceMatch.NothingFound(),
+    ]
+    const withResult = [...fourFiles, result('pharmacy-results.har')]
+    const unlinked = (): readonly string[] =>
+      within(card())
+        .queryAllByRole('status')
+        .filter(({ textContent }) => textContent.includes('linked'))
+        .map(({ textContent }) => textContent)
+
+    it('names the result left linked to no one once they are kept separate, never the number', async () => {
+      renderQuestion(withResult)
+      const whileAsked = unlinked()
+
+      await userEvent.click(button(KEEP_SEPARATE_LABEL))
+
+      expect({
+        whileAsked,
+        once: unlinked(),
+        number: card().textContent.includes('1234567890'),
+        aboveChange:
+          (within(card())
+            .getAllByRole('status')
+            .at(-1)
+            ?.compareDocumentPosition(button(CHANGE_ANSWER_LABEL)) ?? 0) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      }).toEqual({
+        whileAsked: [],
+        once: [
+          "!Warning: 1 record isn't linked to any person. Its file names the person only by a number that more than one of these records have. It is linked once all the records with that number are combined.Hemoglobin A1c from pharmacy-results.har",
+        ],
+        number: false,
+        aboveChange: Node.DOCUMENT_POSITION_FOLLOWING,
+      })
+    })
+
+    it('names none once every record with the number is in one record', async () => {
+      renderQuestion(withResult)
+
+      await combineTicked()
+      await userEvent.click(button(KEEP_SEPARATE_LABEL))
+
+      expect({ answered: recordsAnswered().length, unlinked: unlinked() }).toEqual({
+        answered: 4,
+        unlinked: [],
+      })
+    })
+  })
+
+  describe('with two records already sent to two existing records', () => {
+    const storedOfId = (id: string): FhirResourceWithId =>
+      storedOf({ resourceType: 'Patient', id, name: [{ family: 'Banks', given: ['Tyra'] }] })
+    const found: readonly Found[] = [
+      personIn('dentist.har', { given: ['T'], chart: 'C-9' }),
+      [personIn('clinic.har', { chart: 'C-9' })[0], fuzzyMatches(probableMatch(storedOfId('s-1')))],
+      [
+        personIn('hospital.har', { chart: 'C-9' })[0],
+        fuzzyMatches(probableMatch(storedOfId('s-2'))),
+      ],
+    ]
+    const sentApart = (): ImportPlan.Type =>
+      [storedOfId('s-1'), storedOfId('s-2')].reduce(
+        (plan, existing, index) =>
+          ImportPlan.choose(
+            plan,
+            [keyOfFound(found[index + 1] ?? found[0])],
+            RecordChoice.mergeTakingNoField(existing)
+          ),
+        suggestedPlanOf(found)
+      )
+
+    it('says over the buttons why they cannot be combined, and changes nothing', async () => {
+      renderPlan(sentApart())
+      const planBefore = planOnScreen
+      for (const fileName of ['dentist.har', 'clinic.har', 'hospital.har']) {
+        const checkbox = within(card()).getByRole<HTMLInputElement>('checkbox', {
+          name: new RegExp(`from ${fileName}$`, 'u'),
+        })
+        // oxlint-disable-next-line no-await-in-loop -- one tick after another
+        if (!checkbox.checked) await userEvent.click(checkbox)
+      }
+
+      await userEvent.click(button(CHECK_COMBINED_RECORD_LABEL))
+      const refusal = within(card()).getByRole('alert')
+
+      expect({
+        dialogShown: screen.queryByRole('dialog') !== null,
+        refusal: refusal.textContent,
+        aboveButtons:
+          refusal.compareDocumentPosition(button(KEEP_SEPARATE_LABEL)) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        planUnchanged: planOnScreen === planBefore,
+      }).toEqual({
+        dialogShown: false,
+        refusal:
+          "⚠Error: Tyra Banks from hospital.har goes into a different existing record from another ticked record, so they can't be combined. Untick one of them, or change where it goes on its own card first.",
+        aboveButtons: Node.DOCUMENT_POSITION_FOLLOWING,
+        planUnchanged: true,
+      })
+    })
+  })
+
+  describe('with two existing records of one name the person may be', () => {
+    const storedTyraOf = (id: string, birthDate: string, account: string): FhirResourceWithId =>
+      storedOf({
+        resourceType: 'Patient',
+        id,
+        name: [{ family: 'Banks', given: ['Tyra'] }],
+        birthDate,
+        identifier: [{ system: 'https://files.example/account', value: account }],
+      })
+
+    it('offers both, telling them apart, and ticks nothing by itself', () => {
+      renderQuestion([
+        personIn(
+          'clinic.har',
+          { birthDate: '1990-04-02' },
+          Option.some(storedTyraOf('s-1', '1990-04-02', 'clinic.har'))
+        ),
+        personIn(
+          'hospital.har',
+          { birthDate: '1962-11-30' },
+          Option.some(storedTyraOf('s-2', '1962-11-30', 'hospital.har'))
+        ),
+        personIn('pharmacy.har', {}),
+      ])
+
+      expect({
+        line: linesOf(card())[0],
+        ticked: recordsToTick().filter((record) => record.startsWith('x')),
+        answers: answers(),
+      }).toEqual({
+        line: '3 Patient records may be Tyra Banks. One already goes to an existing record: tick any other that is the same person.',
+        ticked: [],
+        answers: [
+          KEEP_SEPARATE_LABEL,
+          'Use the existing record Tyra Banks, 1990-04-02 (disabled)',
+          'Use the existing record Tyra Banks, 1962-11-30 (disabled)',
+        ],
       })
     })
   })
