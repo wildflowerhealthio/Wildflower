@@ -306,6 +306,70 @@ describe('rest_before_entered_set', () => {
   })
 })
 
+describe('a rest and a warm-up', () => {
+  /** Salk and Curie each lift their deadlift, then Salk warms up for the squat from 300 seconds to 360. */
+  const AFTER_SALKS_WARM_UP: ReadonlyArray<string> = [
+    `start ${STARTED_AT}`,
+    `start-set ${STARTED_AT + 20}`,
+    `enter 5 ${STARTED_AT + 60}`,
+    `start-set ${STARTED_AT + 80}`,
+    `enter 5 ${STARTED_AT + 120}`,
+    `start-warm-up-of 0 ${STARTED_AT + 300}`,
+  ]
+
+  it('should run from the set before until the warm-up starts, stop while it is under way, and run from its end', () => {
+    const results = runScenario(PAIR_AT_DEADLIFT_THEN_SQUAT, [
+      ...AFTER_SALKS_WARM_UP.slice(0, -1),
+      'rest-of 0',
+      AFTER_SALKS_WARM_UP.at(-1) ?? '',
+      'rest-of 0',
+      `enter-warm-up ${STARTED_AT + 360}`,
+      'rest-of 0',
+      'rest-before-warm-up 1 0',
+    ])
+
+    expect(results.slice(5)).toEqual([
+      restText(0, STARTED_AT + 60, 180),
+      'warm-up-started',
+      'none',
+      'entered',
+      `${restText(0, STARTED_AT + 360, 0)} after-warm-up`,
+      '240',
+    ])
+  })
+
+  it('should never be rested enough after a warm-up, nor vibrate for it', () => {
+    const results = runScenario(PAIR_AT_DEADLIFT_THEN_SQUAT, [
+      ...AFTER_SALKS_WARM_UP,
+      `enter-warm-up ${STARTED_AT + 360}`,
+      `start-warm-up-of 1 ${STARTED_AT + 370}`,
+      `enter-warm-up ${STARTED_AT + 380}`,
+      'rest',
+      `rested ${STARTED_AT + 360 + 3600}`,
+      'vibration-at',
+    ])
+
+    expect(results.slice(-3)).toEqual([
+      `${restText(0, STARTED_AT + 360, 0)} after-warm-up`,
+      '3600 not-enough',
+      'none',
+    ])
+  })
+
+  it('should end at the start of the first set after it, which is rested from the warm-up', () => {
+    const results = runScenario(PAIR_AT_DEADLIFT_THEN_SQUAT, [
+      ...AFTER_SALKS_WARM_UP,
+      `enter-warm-up ${STARTED_AT + 360}`,
+      `start-set-of 0 ${STARTED_AT + 400}`,
+      `enter 5 ${STARTED_AT + 430}`,
+      'rest-before 1 0 0',
+      'rest-of 0',
+    ])
+
+    expect(results.slice(-2)).toEqual(['40', restText(0, STARTED_AT + 430, 180)])
+  })
+})
+
 describe('rest_rested_enough', () => {
   it('should say enough from the second the rest has run its length, and count on', () => {
     const since = STARTED_AT + 60

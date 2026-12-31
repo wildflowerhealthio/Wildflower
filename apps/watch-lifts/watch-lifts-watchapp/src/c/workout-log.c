@@ -57,7 +57,7 @@ static LogEnd prv_end_of_underway(
   StartedSet started_set;
   uint8_t exercise;
   if (workouts_started_set(session, workouts, &started_set)) {
-    return EndHasSetUnderWay;
+    return started_set.is_warm_up ? EndHasWarmUpUnderWay : EndHasSetUnderWay;
   }
   if (asked == AskedToTakeNewPlan && has_waiting_session) {
     return EndAsksToTakeNewPlan;
@@ -108,8 +108,21 @@ static bool prv_some_lifter_has_sets_left(
   return false;
 }
 
-// What the workouts under way go on to: the set of whoever's turn it is, the
-// other lifter's, then every other exercise with sets left.
+// lifter's warm-up, when they can take one, then their next set.
+static void prv_add_choices_of_lifter(
+  const Session *session,
+  const Workouts *workouts,
+  uint8_t lifter,
+  WorkoutLog *log
+) {
+  if (workouts_can_warm_up(session, workouts, lifter)) {
+    prv_add_choice(log, (LogChoice){ .kind = ChoiceWarmUp, .lifter = lifter });
+  }
+  prv_add_choice(log, (LogChoice){ .kind = ChoiceSet, .lifter = lifter });
+}
+
+// What the workouts under way go on to: the warm-up and set of whoever's turn
+// it is, the other lifter's, then every other exercise with sets left.
 static void prv_add_choices_of_what_is_next(
   const Session *session,
   const Workouts *workouts,
@@ -121,13 +134,13 @@ static void prv_add_choices_of_what_is_next(
     workouts_exercise_under_way(session, workouts, &exercise_under_way) &&
     workouts_turn(session, workouts, &turn);
   if (offers_set) {
-    prv_add_choice(log, (LogChoice){ .kind = ChoiceSet, .lifter = turn.lifter });
+    prv_add_choices_of_lifter(session, workouts, turn.lifter, log);
     for (uint8_t lifter = 0; lifter < session->lifter_count; lifter++) {
       Turn turn_of_other;
       if (
         lifter != turn.lifter && workouts_turn_of_lifter(session, workouts, lifter, &turn_of_other)
       ) {
-        prv_add_choice(log, (LogChoice){ .kind = ChoiceSet, .lifter = lifter });
+        prv_add_choices_of_lifter(session, workouts, lifter, log);
         log->asks_who_goes_first = turn.set == 0 && turn_of_other.set == 0;
       }
     }
@@ -142,6 +155,24 @@ static void prv_add_choices_of_what_is_next(
   }
 }
 
+bool workout_log_offers_warm_up_again(
+  const Session *session,
+  const Workouts *workouts,
+  const Entry *entry
+) {
+  const WorkoutExercise *at_exercise =
+    &workouts->workouts[entry->lifter].exercises[entry->exercise];
+  if (at_exercise->entered_set_count > 0 || at_exercise->sat_out) {
+    return false;
+  }
+  Entry last_entry;
+  uint8_t exercise_under_way;
+  bool is_last_entry = workouts_last_entry(session, workouts, &last_entry) &&
+    last_entry.entered_after_seconds == entry->entered_after_seconds;
+  return is_last_entry || !workouts_exercise_under_way(session, workouts, &exercise_under_way) ||
+    exercise_under_way == entry->exercise;
+}
+
 // Whether the lifters have got as far as an exercise: before that there is
 // nothing to finish.
 static bool prv_has_begun(const WorkoutLog *log) {
@@ -153,6 +184,7 @@ static void prv_add_choices(const HeldWorkouts *held, WorkoutLog *log) {
   switch (log->end) {
     case EndWaitsForPlan:
     case EndHasSetUnderWay:
+    case EndHasWarmUpUnderWay:
     case EndIsOnPhone:
       return;
     case EndShowsPlan:

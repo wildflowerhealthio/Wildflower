@@ -23,10 +23,15 @@
 //              SESSION_MAX_SETS of FINISHED_WORKOUT_WIRE_SET_TIME_SIZE bytes
 //              for each exercise, a set's entered_after_seconds, low byte
 //              first, then its took_seconds, 0 when it is not known
-//   [216]      HEART_RATE_TRACE_PERIOD_SECONDS
-//   [217..218] how many heart rate samples follow, low byte first: 0 for a
+//   [216..239] the lifter's warm-up at each exercise, by index,
+//              FINISHED_WORKOUT_WIRE_WARM_UP_SIZE bytes: its
+//              entered_after_seconds, then its took_seconds, each low byte
+//              first; all 0 where they entered none, or its time is not known.
+//              One after the last set is sent too, and has no sample over it
+//   [240]      HEART_RATE_TRACE_PERIOD_SECONDS
+//   [241..242] how many heart rate samples follow, low byte first: 0 for a
 //              lifter who never had the watch on
-//   [219..]    those samples from the workouts' start, in beats per minute, 0
+//   [243..]    those samples from the workouts' start, in beats per minute, 0
 //              where there was no reading of this lifter's
 // The session's id and the lifter's index are the finished workout's id: the
 // phone kept the session, and finds the exercise ids and whose record it is
@@ -38,13 +43,15 @@
 // session's id then the lifter's index. Kept free of pebble.h so the host
 // tests build it.
 //
-// Version 1 ends at [71] and has no times, and version 2 at [215], with no
-// heart rate. The phone reads all three.
-#define FINISHED_WORKOUT_WIRE_VERSION 3
+// Version 1 ends at [71] and has no times, version 2 at [215], with no
+// heart rate, and version 3 has the heart rate from [216], with no warm-ups.
+// The phone reads all four.
+#define FINISHED_WORKOUT_WIRE_VERSION 4
 #define FINISHED_WORKOUT_WIRE_EXERCISE_SIZE (1 + SESSION_MAX_SETS)
 #define FINISHED_WORKOUT_WIRE_SET_TIME_SIZE 3
 #define FINISHED_WORKOUT_WIRE_EXERCISE_SET_TIMES_SIZE \
   (SESSION_MAX_SETS * FINISHED_WORKOUT_WIRE_SET_TIME_SIZE)
+#define FINISHED_WORKOUT_WIRE_WARM_UP_SIZE 4
 
 // Where each part of the layout above starts.
 enum {
@@ -56,8 +63,10 @@ enum {
   FinishedWorkoutWireOffsetExercises = FinishedWorkoutWireOffsetEndedAt + 4,
   FinishedWorkoutWireOffsetSetTimes = FinishedWorkoutWireOffsetExercises +
     SESSION_MAX_EXERCISES * FINISHED_WORKOUT_WIRE_EXERCISE_SIZE,
-  FinishedWorkoutWireOffsetHeartRate = FinishedWorkoutWireOffsetSetTimes +
+  FinishedWorkoutWireOffsetWarmUps = FinishedWorkoutWireOffsetSetTimes +
     SESSION_MAX_EXERCISES * FINISHED_WORKOUT_WIRE_EXERCISE_SET_TIMES_SIZE,
+  FinishedWorkoutWireOffsetHeartRate = FinishedWorkoutWireOffsetWarmUps +
+    SESSION_MAX_EXERCISES * FINISHED_WORKOUT_WIRE_WARM_UP_SIZE,
   FinishedWorkoutWireOffsetHeartRateSamples = FinishedWorkoutWireOffsetHeartRate + 3,
 };
 // With no heart rate sample, and with as many as there can be.

@@ -22,6 +22,14 @@ const setTimeArbitrary: fc.Arbitrary<FinishedWorkout.SetTime | null> = fc.option
   })
 )
 
+/** A warm-up's time, as the watch sends one, or none. */
+const warmUpTimeArbitrary: fc.Arbitrary<FinishedWorkout.WarmUpTime | null> = fc.option(
+  fc.record({
+    enteredAt: fc.nat({ max: 0xffffffff }),
+    tookSeconds: fc.integer({ min: 1, max: 0xffff }),
+  })
+)
+
 /** A heart rate the watch sent, some samples without a reading, or none. */
 const heartRateArbitrary: fc.Arbitrary<FinishedWorkout.HeartRate | null> = fc.option(
   fc.record({
@@ -102,6 +110,7 @@ const waitingArbitrary: fc.Arbitrary<FinishedWorkout.Waiting> = sessionArbitrary
         endedAt: fc.nat({ max: 0xffffffff }),
         setRepsByExerciseIndex: fc.constant([]),
         setTimesByExerciseIndex: fc.constant([]),
+        warmUpTimesByExerciseIndex: fc.constant([]),
         heartRate: heartRateArbitrary,
       }),
     })
@@ -109,26 +118,30 @@ const waitingArbitrary: fc.Arbitrary<FinishedWorkout.Waiting> = sessionArbitrary
   .chain((waiting) =>
     // The sets a lifter could have entered: at each exercise no more than asked
     // for, and none where their planned workout lacks it. A set's reps can be
-    // more than asked for.
+    // more than asked for. Beside them, a warm-up at any exercise.
     fc
       .tuple(
         ...waiting.session.exercises.map(({ planned }) => {
           const asked = planned[waiting.finishedWorkout.lifterIndex] ?? null
-          return asked === null
-            ? fc.constant<ReadonlyArray<readonly [number, FinishedWorkout.SetTime | null]>>([])
-            : fc.array(fc.tuple(fc.nat({ max: Session.MAX_REPS }), setTimeArbitrary), {
-                maxLength: asked.sets,
-              })
+          return fc.tuple(
+            asked === null
+              ? fc.constant<ReadonlyArray<readonly [number, FinishedWorkout.SetTime | null]>>([])
+              : fc.array(fc.tuple(fc.nat({ max: Session.MAX_REPS }), setTimeArbitrary), {
+                  maxLength: asked.sets,
+                }),
+            warmUpTimeArbitrary
+          )
         })
       )
-      .map((setsByExerciseIndex) => ({
+      .map((exercisesByIndex) => ({
         session: waiting.session,
         finishedWorkout: {
           ...waiting.finishedWorkout,
-          setRepsByExerciseIndex: setsByExerciseIndex.map((sets) => sets.map(([reps]) => reps)),
-          setTimesByExerciseIndex: setsByExerciseIndex.map((sets) =>
+          setRepsByExerciseIndex: exercisesByIndex.map(([sets]) => sets.map(([reps]) => reps)),
+          setTimesByExerciseIndex: exercisesByIndex.map(([sets]) =>
             sets.map(([, setTime]) => setTime)
           ),
+          warmUpTimesByExerciseIndex: exercisesByIndex.map(([, warmUpTime]) => warmUpTime),
         },
       }))
   )

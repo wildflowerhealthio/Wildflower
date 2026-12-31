@@ -18,6 +18,8 @@ typedef enum {
   EditReps,
   // Whether a sit-out stands: there is nothing else to change about it.
   EditSitOut,
+  // Whether a warm-up stands, the same way.
+  EditWarmUp,
   // Who has the watch on.
   EditWearer,
 } LogEdit;
@@ -81,8 +83,11 @@ typedef enum {
   ActChangeWearer,
   ActChooseExercise,
   ActStartSet,
+  ActStartWarmUp,
+  // Cancels the start of the set or warm-up under way.
   ActCancelSetStart,
   ActEnterSet,
+  ActEnterWarmUp,
   ActSitOut,
   ActChangeReps,
   ActTakeBackEntry,
@@ -100,7 +105,7 @@ typedef struct {
   uint8_t exercise;
   // For ActEnterSet and ActChangeReps.
   uint8_t reps;
-  // For ActStartSet and ActSitOut.
+  // For ActStartSet, ActStartWarmUp and ActSitOut.
   uint8_t lifter;
   // For ActChangeReps and ActTakeBackEntry.
   Entry entry;
@@ -132,7 +137,10 @@ LogSelect log_view_select(const LogView *view);
 // goes to the end of the log, then away from what is asked there, then to the
 // first choice, and from there leaves the app. While a set is under way or a
 // line is changed, Up and Down change the answer, Select gives it, and Back
-// cancels the start of the set or leaves the line as it was. Held in an answer
+// cancels the start of the set or leaves the line as it was. While a warm-up
+// is under way Up and Down do nothing, Select ends it, and Back cancels its
+// start; Select does nothing for the second after it starts, so the second
+// half of a double press does not enter it as it begins. Held in an answer
 // of reps, Down goes straight below 0, and Up from there back to the reps the
 // answer started at. Any other press held counts as one, so a slow press is not
 // lost.

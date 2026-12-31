@@ -22,7 +22,7 @@ import {
   play,
   pressesArbitrary,
   pressesWithNoChoiceArbitrary,
-  pressesWithSetsStartedArbitrary,
+  pressesWithWarmUpsArbitrary,
   setNumberOf,
   STARTED_AT,
   takeBackStep,
@@ -139,9 +139,13 @@ const lastEntryText = (entries: ReadonlyArray<ModelEntry>): string => {
   if (last === undefined) {
     return 'none'
   }
-  return last.kind === 'sit-out'
-    ? `sit-out ${last.exercise} ${last.lifter}`
-    : `set ${last.exercise} ${last.lifter} ${setNumberOf(entries, entries.length - 1)} ${last.reps}`
+  if (last.kind === 'sit-out') {
+    return `sit-out ${last.exercise} ${last.lifter}`
+  }
+  if (last.kind === 'warm-up') {
+    return `warm-up ${last.exercise} ${last.lifter} ${last.tookSeconds}`
+  }
+  return `set ${last.exercise} ${last.lifter} ${setNumberOf(entries, entries.length - 1)} ${last.reps}`
 }
 
 /** The persisted bytes of each lifter's workout, from what the driver's `workouts` step prints. */
@@ -293,9 +297,9 @@ describe('workouts_turn', () => {
     )
   })
 
-  it('should follow the turn rule through any presses, and never give a turn to a lifter with no set left', () => {
+  it('should follow the turn rule through any presses, warm-ups among them, and never give a turn to a lifter with no set left', () => {
     fc.assert(
-      fc.property(sessionArbitrary, pressesWithSetsStartedArbitrary, (session, presses) => {
+      fc.property(sessionArbitrary, pressesWithWarmUpsArbitrary, (session, presses) => {
         // Arrange
         const played = play(session, presses)
 
@@ -685,6 +689,186 @@ describe('workouts_start_set', () => {
   })
 })
 
+describe('a warm-up', () => {
+  /** Start, then a pair at Squat warm up in turn, each for a minute. */
+  const BOTH_WARMED_UP: ReadonlyArray<string> = [
+    `start ${STARTED_AT}`,
+    `start-warm-up-of 0 ${STARTED_AT + 10}`,
+    `enter-warm-up ${STARTED_AT + 70}`,
+    `start-warm-up-of 1 ${STARTED_AT + 80}`,
+    `enter-warm-up ${STARTED_AT + 140}`,
+  ]
+
+  it('should give the turn to the other lifter’s warm-up, then to whoever warmed up first', () => {
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        ...BOTH_WARMED_UP.slice(0, 3),
+        'turn',
+        'can-warm-up 0',
+        'can-warm-up 1',
+        ...BOTH_WARMED_UP.slice(3),
+        'turn',
+        'can-warm-up 1',
+        'last-entry',
+      ]).slice(2)
+    ).toEqual([
+      'entered',
+      '0 1 0',
+      'no',
+      'yes',
+      'warm-up-started',
+      'entered',
+      '0 0 0',
+      'no',
+      'warm-up 0 1 60',
+    ])
+  })
+
+  it('should give the first set on the tie to whoever warmed up first, the second lifter too', () => {
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        `start ${STARTED_AT}`,
+        `start-warm-up-of 1 ${STARTED_AT + 10}`,
+        `enter-warm-up ${STARTED_AT + 70}`,
+        'turn',
+        `start-warm-up-of 0 ${STARTED_AT + 80}`,
+        `enter-warm-up ${STARTED_AT + 140}`,
+        'turn',
+        `enter 5 ${STARTED_AT + 200}`,
+        'turn',
+        `enter 5 ${STARTED_AT + 260}`,
+        'turn',
+      ]).filter((_, index) => [3, 6, 8, 10].includes(index))
+    ).toEqual(['0 0 0', '0 1 0', '0 0 0', '0 1 1'])
+  })
+
+  it('should take turns as with sets when one lifter warms up and the other passes', () => {
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        `start ${STARTED_AT}`,
+        `start-warm-up-of 0 ${STARTED_AT + 10}`,
+        `enter-warm-up ${STARTED_AT + 70}`,
+        'turn',
+        'can-warm-up 1',
+        `start-set-of 1 ${STARTED_AT + 80}`,
+        `enter 5 ${STARTED_AT + 120}`,
+        'turn',
+        'can-warm-up 0',
+        `enter 5 ${STARTED_AT + 180}`,
+        'turn',
+        `enter 5 ${STARTED_AT + 240}`,
+        'turn',
+      ]).filter((_, index) => [3, 4, 7, 8, 10, 12].includes(index))
+    ).toEqual(['0 1 0', 'yes', '0 0 0', 'no', '0 1 1', '0 0 1'])
+  })
+
+  it('should be offered none to a lifter once they have entered a set at the exercise, nor a second', () => {
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        `start ${STARTED_AT}`,
+        `enter 5 ${STARTED_AT + 60}`,
+        'can-warm-up 0',
+        `start-warm-up-of 0 ${STARTED_AT + 70}`,
+        'can-warm-up 1',
+        `start-warm-up-of 1 ${STARTED_AT + 70}`,
+        `enter-warm-up ${STARTED_AT + 130}`,
+        `start-warm-up-of 1 ${STARTED_AT + 140}`,
+      ]).slice(2)
+    ).toEqual(['no', 'refused', 'yes', 'warm-up-started', 'entered', 'refused'])
+  })
+
+  it('should be under way as a set is, with no set entered or started meanwhile', () => {
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        `start ${STARTED_AT}`,
+        `start-warm-up-of 0 ${STARTED_AT + 10}`,
+        'started-set',
+        `enter 5 ${STARTED_AT + 20}`,
+        `start-set-of 1 ${STARTED_AT + 20}`,
+        `choose 0 ${STARTED_AT + 20}`,
+        'cancel-set-start',
+        'started-set',
+        'last-entry',
+      ]).slice(1)
+    ).toEqual([
+      'warm-up-started',
+      `0 0 0 ${STARTED_AT + 10} warm-up`,
+      'refused',
+      'refused',
+      'refused',
+      'cancelled',
+      'none',
+      'none',
+    ])
+  })
+
+  it('should leave a set, or another warm-up, started before a warm-up ended by a clock set back with its time not known', () => {
+    // A warm-up entered at 300 seconds; the clock set back 100, the first set
+    // started at 210 and ended at 320, after the warm-up's entry.
+    const afterWarmUp = [
+      `start ${STARTED_AT}`,
+      `start-warm-up-of 0 ${STARTED_AT + 10}`,
+      `enter-warm-up ${STARTED_AT + 300}`,
+    ]
+
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        ...afterWarmUp,
+        `start-set-of 0 ${STARTED_AT + 210}`,
+        `enter 5 ${STARTED_AT + 320}`,
+        'facts 0 0 0',
+      ]).at(-1)
+    ).toBe('0 its-lifter')
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        ...afterWarmUp,
+        `start-warm-up-of 1 ${STARTED_AT + 210}`,
+        `enter-warm-up ${STARTED_AT + 320}`,
+        'last-entry',
+      ]).at(-1)
+    ).toBe('warm-up 0 1 0')
+  })
+
+  it('should be kept with how long it took up to an hour, and as not known past it or under 5 seconds', () => {
+    const tookAfter = (seconds: number): string | undefined =>
+      runScenario(PAIR_AT_SQUAT, [
+        `start ${STARTED_AT}`,
+        `start-warm-up-of 0 ${STARTED_AT}`,
+        `enter-warm-up ${STARTED_AT + seconds}`,
+        'last-entry',
+      ]).at(-1)
+
+    expect([4, 5, 3600, 3601].map(tookAfter)).toEqual([
+      'warm-up 0 0 0',
+      'warm-up 0 0 5',
+      'warm-up 0 0 3600',
+      'warm-up 0 0 0',
+    ])
+  })
+
+  it('should be taken back, to be taken again, and leave no workout without a set', () => {
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        ...BOTH_WARMED_UP.slice(0, 3),
+        `take-back-warm-up 0 0 70 ${STARTED_AT + 80}`,
+        'can-warm-up 0',
+        'turn',
+        `change-reps-of-warm-up 0 0 70 5 ${STARTED_AT + 80}`,
+        ...BOTH_WARMED_UP.slice(1, 3),
+        'finish',
+      ]).slice(3)
+    ).toEqual([
+      'taken-back',
+      'yes',
+      '0 0 0',
+      'refused',
+      'warm-up-started',
+      'entered',
+      'not-started',
+    ])
+  })
+})
+
 describe('workouts_exercise_under_way', () => {
   it('should be the one chosen, or the one of the last entry, until it is done, and none between', () => {
     const session = sessionOf(['Salk', 'Curie'], [DEADLIFT, SQUAT])
@@ -1045,8 +1229,11 @@ const enteredArbitrary = fc
   })
   .filter(({ workouts }) => workouts.entries.length > 0)
 
-/** An exercise's bytes in a persisted workout: the counts and the wearers, then each of 8 sets. */
-const EXERCISE_BYTES = 6 + 4 * 8
+/** An exercise's bytes in a persisted workout: the counts and the wearers, then each of 8 sets, then the warm-up. */
+const EXERCISE_BYTES = 6 + 4 * 8 + 4
+
+/** The same in version 2, with no warm-up. */
+const VERSION_2_EXERCISE_BYTES = 6 + 4 * 8
 
 /** The workout bytes `entries` should be persisted as for `lifter`, written from workouts-persisted.h's layout. */
 const expectedWorkoutBytes = (entries: ReadonlyArray<ModelEntry>, lifter: number): string => {
@@ -1059,9 +1246,10 @@ const expectedWorkoutBytes = (entries: ReadonlyArray<ModelEntry>, lifter: number
     const bitsOfSetsWornBy = (wearer: 'its-lifter' | 'the-other'): number =>
       sets.reduce((bits, set, index) => bits + (set.wearer === wearer ? 2 ** index : 0), 0)
     const satOut = atExercise.find(({ kind }) => kind === 'sit-out')
+    const warmUp = atExercise.find((entry) => entry.kind === 'warm-up')
     const bytes = [
       sets.length,
-      satOut === undefined ? 0 : 1,
+      (satOut === undefined ? 0 : 1) + (warmUp === undefined ? 0 : 2),
       ...secondsBytes(satOut?.enteredAfterSeconds ?? 0),
       bitsOfSetsWornBy('its-lifter'),
       bitsOfSetsWornBy('the-other'),
@@ -1071,9 +1259,17 @@ const expectedWorkoutBytes = (entries: ReadonlyArray<ModelEntry>, lifter: number
         set.tookSeconds,
       ]),
     ]
-    return [...bytes, ...Array.from({ length: EXERCISE_BYTES - bytes.length }, () => 0)]
+    const warmUpBytes = [
+      ...secondsBytes(warmUp?.enteredAfterSeconds ?? 0),
+      ...secondsBytes(warmUp?.kind === 'warm-up' ? warmUp.tookSeconds : 0),
+    ]
+    return [
+      ...bytes,
+      ...Array.from({ length: EXERCISE_BYTES - bytes.length - warmUpBytes.length }, () => 0),
+      ...warmUpBytes,
+    ]
   })
-  return [2, ...exerciseBytes.flat()].join(' ')
+  return [3, ...exerciseBytes.flat()].join(' ')
 }
 
 describe('workouts_change_reps', () => {
@@ -1252,9 +1448,9 @@ describe('workouts_take_back_entry, of any entry', () => {
     ])
   })
 
-  it('should hold, after any presses, the entries standing and nothing else, each set with how long it took and who had the watch on', () => {
+  it('should hold, after any presses, the entries standing and nothing else, each set with how long it took and who had the watch on, each warm-up with how long it took', () => {
     fc.assert(
-      fc.property(sessionArbitrary, pressesWithSetsStartedArbitrary, (session, presses) => {
+      fc.property(sessionArbitrary, pressesWithWarmUpsArbitrary, (session, presses) => {
         const played = play(session, presses)
 
         const [workouts = ''] = runAfter(session, played, ['workouts'])
@@ -1448,16 +1644,33 @@ describe('the persisted workouts', () => {
     expect(workouts.split(' | ')).toEqual([
       `underway ${STARTED_AT}`,
       // One set at 60 seconds, the watch on its lifter: 5 reps, 40 seconds.
-      [2, 1, 0, 0, 0, 1, 0, 60, 0, 5, 40, ...restOfWorkout].join(' '),
+      [3, 1, 0, 0, 0, 1, 0, 60, 0, 5, 40, ...restOfWorkout].join(' '),
       // One set at 300 seconds, 44 + 256, the watch on the other lifter: 4
       // reps, too quick to time. Sat out at 301.
-      [2, 1, 1, 45, 1, 0, 1, 44, 1, 4, 0, ...restOfWorkout].join(' '),
+      [3, 1, 1, 45, 1, 0, 1, 44, 1, 4, 0, ...restOfWorkout].join(' '),
+    ])
+  })
+
+  it('should lay a warm-up out after the sets, its bit beside the sit-out’s', () => {
+    const [workouts = ''] = runScenario(PAIR_AT_SQUAT_THEN_BENCH, [
+      `start ${STARTED_AT}`,
+      `start-warm-up-of 0 ${STARTED_AT + 20}`,
+      `enter-warm-up ${STARTED_AT + 320}`,
+      'workouts',
+    ]).slice(-1)
+    const zeros = (count: number): ReadonlyArray<number> => Array.from({ length: count }, () => 0)
+
+    expect(workouts.split(' | ')).toEqual([
+      `underway ${STARTED_AT}`,
+      // Entered at 320 seconds, 64 + 256, having taken 300, 44 + 256.
+      [3, 0, 2, ...zeros(EXERCISE_BYTES - 6), 64, 1, 44, 1, ...zeros(5 * EXERCISE_BYTES)].join(' '),
+      [3, ...zeros(6 * EXERCISE_BYTES)].join(' '),
     ])
   })
 
   it('should come back from their bytes as they were, each within one persist value', () => {
     fc.assert(
-      fc.property(sessionArbitrary, pressesWithSetsStartedArbitrary, (session, presses) => {
+      fc.property(sessionArbitrary, pressesWithWarmUpsArbitrary, (session, presses) => {
         // Arrange: workouts under way after some presses, as their persisted bytes.
         const played = play(session, presses)
         const [workouts = '', progress = ''] = runScenario(session, [
@@ -1491,7 +1704,7 @@ describe('the persisted workouts', () => {
     )
   })
 
-  it('should say whose set is under way in the progress, in turn or out of it, in the bytes version 4 always had', () => {
+  it('should say whose set is under way in the progress, in turn or out of it, in the bytes version 4 had too', () => {
     const progressOf = (lifter: number): ReadonlyArray<number> =>
       runScenario(PAIR_AT_SQUAT, [
         `start ${STARTED_AT}`,
@@ -1503,17 +1716,22 @@ describe('the persisted workouts', () => {
         .map(Number) ?? []
     // 1,800,000,000, low byte first.
     const startedAt = [0, 0xd2, 0x49, 0x6b]
-    const version4 = (lifter: number): ReadonlyArray<number> => {
+    const progressIn = (version: number, lifter: number): ReadonlyArray<number> => {
       const sessionId = [0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef]
       const received = [0, 0]
       const chosenExerciseAndWearer = [0, 1]
-      return [4, ...sessionId, 1, ...startedAt, ...received, ...chosenExerciseAndWearer].concat(
-        [1, 0, lifter, 0],
-        startedAt
-      )
+      return [
+        version,
+        ...sessionId,
+        1,
+        ...startedAt,
+        ...received,
+        ...chosenExerciseAndWearer,
+      ].concat([1, 0, lifter, 0], startedAt)
     }
+    const version4 = (lifter: number): ReadonlyArray<number> => progressIn(4, lifter)
 
-    expect([progressOf(0), progressOf(1)]).toEqual([version4(0), version4(1)])
+    expect([progressOf(0), progressOf(1)]).toEqual([progressIn(5, 0), progressIn(5, 1)])
     expect(
       runScenario(PAIR_AT_SQUAT, [
         `decode-progress ${version4(1).join(' ')}`,
@@ -1521,6 +1739,26 @@ describe('the persisted workouts', () => {
         'turn',
       ])
     ).toEqual(['decoded', `0 1 0 ${STARTED_AT}`, '0 1 0'])
+  })
+
+  it('should say whose warm-up is under way in the progress, and read none from version 4', () => {
+    const [progress = ''] = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      `start-warm-up-of 1 ${STARTED_AT}`,
+      'progress',
+    ]).slice(-1)
+    const bytes = progress.split(' ').map(Number)
+
+    expect(bytes.slice(18, 22)).toEqual([2, 0, 1, 0])
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        `decode-progress ${progress}`,
+        'started-set',
+        `decode-progress ${[4, ...bytes.slice(1)].join(' ')}`,
+        // A warm-up before a lifter's second set.
+        `decode-progress ${bytes.with(21, 1).join(' ')}`,
+      ])
+    ).toEqual(['decoded', `0 1 0 ${STARTED_AT} warm-up`, 'rejected', 'rejected'])
   })
 
   it('should refuse a workout the session does not ask the lifter for, leaving the workout as it was', () => {
@@ -1533,6 +1771,8 @@ describe('the persisted workouts', () => {
     const bytes = (workoutBytesOf(workouts)[0] ?? '').split(' ').map(Number)
     const withBytes = (offset: number, ...values: ReadonlyArray<number>): string =>
       bytes.toSpliced(offset, values.length, ...values).join(' ')
+    /** Where the first exercise's warm-up is. */
+    const warmUpOffset = 1 + VERSION_2_EXERCISE_BYTES
 
     // Act
     const results = runScenario(PAIR_AT_SQUAT, [
@@ -1543,9 +1783,23 @@ describe('the persisted workouts', () => {
       `decode-workout 0 ${withBytes(1, 6)}`,
       // More reps than a set can be.
       `decode-workout 0 ${withBytes(9, 100)}`,
-      // A sat-out byte that is neither, and a time with no sit-out.
-      `decode-workout 0 ${withBytes(2, 2)}`,
+      // A bit of [1] that is neither the sit-out's nor the warm-up's, and a
+      // time with no sit-out.
+      `decode-workout 0 ${withBytes(2, 4)}`,
       `decode-workout 0 ${withBytes(3, 1)}`,
+      // A warm-up's time with no warm-up, one too short to be kept and one too
+      // long, an hour and a second, and one at an exercise the session lacks.
+      `decode-workout 0 ${withBytes(warmUpOffset, 1)}`,
+      `decode-workout 0 ${bytes
+        .with(2, 2)
+        .with(warmUpOffset + 2, 4)
+        .join(' ')}`,
+      `decode-workout 0 ${bytes
+        .with(2, 2)
+        .with(warmUpOffset + 2, 0x11)
+        .with(warmUpOffset + 3, 0x0e)
+        .join(' ')}`,
+      `decode-workout 0 ${withBytes(2 + EXERCISE_BYTES, 2)}`,
       // A sit-out after every set asked for.
       `decode-workout 0 ${withBytes(1, 5, 1)}`,
       // A set past the count, and a set at an exercise the session lacks.
@@ -1553,7 +1807,7 @@ describe('the persisted workouts', () => {
       `decode-workout 0 ${withBytes(1 + EXERCISE_BYTES, 1)}`,
       // Another version, a wearer of a set not entered, a set two lifters had
       // the watch on for, and one of fewer seconds than are kept.
-      `decode-workout 0 ${withBytes(0, 3)}`,
+      `decode-workout 0 ${withBytes(0, 4)}`,
       `decode-workout 0 ${withBytes(5, 2)}`,
       `decode-workout 0 ${withBytes(5, 1, 1)}`,
       `decode-workout 0 ${withBytes(10, 4)}`,
@@ -1563,7 +1817,7 @@ describe('the persisted workouts', () => {
     // Assert
     expect(results).toEqual([
       'decoded',
-      ...Array.from({ length: 13 }, () => 'rejected untouched'),
+      ...Array.from({ length: 17 }, () => 'rejected untouched'),
       `not-started 0 | ${bytes.join(' ')} | ${expectedWorkoutBytes([], 1)}`,
     ])
   })
@@ -1601,7 +1855,7 @@ describe('the persisted workouts', () => {
       `decode-progress ${withByte(15, 1)}`,
       `decode-progress ${withByte(16, 2)}`,
       `decode-progress ${withByte(17, 3)}`,
-      `decode-progress ${withByte(18, 2)}`,
+      `decode-progress ${withByte(18, 3)}`,
       `decode-progress ${withByte(25, 1)}`,
       `decode-progress ${[...bytes.slice(0, 18), 1, 1, ...bytes.slice(20)].join(' ')}`,
       `decode-progress ${[...bytes.slice(0, 18), 1, 0, 2, ...bytes.slice(21)].join(' ')}`,
@@ -1689,8 +1943,17 @@ describe('the progress of an earlier version', () => {
   )
 })
 
-// Version 1 has no version byte, no wearers, and sets of 3 bytes.
+// Version 1 has no version byte, no wearers, and sets of 3 bytes; version 2
+// has no warm-ups.
 describe('a workout as an earlier build persisted it', () => {
+  /** `bytes` of this version as version 2 lays the same entries out, which have no warm-up. */
+  const asVersion2 = (bytes: ReadonlyArray<number>): ReadonlyArray<number> => [
+    2,
+    ...Array.from({ length: 6 }, (_, exercise) =>
+      bytes.slice(1 + exercise * EXERCISE_BYTES).slice(0, VERSION_2_EXERCISE_BYTES)
+    ).flat(),
+  ]
+
   /** `bytes` of this version as version 1 lays the same entries out. */
   const asVersion1 = (bytes: ReadonlyArray<number>): ReadonlyArray<number> =>
     Array.from({ length: 6 }, (_, exercise) => {
@@ -1724,6 +1987,31 @@ describe('a workout as an earlier build persisted it', () => {
         )
         expect(results.slice(0, -1)).toEqual(earlier.map(() => 'decoded'))
         expect(workoutBytesOf(results.at(-1) ?? '')).toEqual(workoutBytesOf(workouts))
+      }),
+      { numRuns: numRunsFor({ base: 40 }) }
+    )
+  })
+
+  it('should decode version 2 with every entry as it was and no warm-up, and refuse one there', () => {
+    fc.assert(
+      fc.property(sessionArbitrary, pressesArbitrary, (session, presses) => {
+        // Arrange
+        const [workouts = ''] = runAfter(session, play(session, presses), ['workouts'])
+        const earlier = workoutBytesOf(workouts).map((bytes) =>
+          asVersion2(bytes.split(' ').map(Number))
+        )
+
+        // Act
+        const results = runScenario(session, [
+          ...earlier.map((bytes, lifter) => `decode-workout ${lifter} ${bytes.join(' ')}`),
+          'workouts',
+          `decode-workout 0 ${(earlier[0] ?? []).with(2, 2).join(' ')}`,
+        ])
+
+        // Assert
+        expect(results.slice(0, -2)).toEqual(earlier.map(() => 'decoded'))
+        expect(workoutBytesOf(results.at(-2) ?? '')).toEqual(workoutBytesOf(workouts))
+        expect(results.at(-1)).toBe('rejected untouched')
       }),
       { numRuns: numRunsFor({ base: 40 }) }
     )

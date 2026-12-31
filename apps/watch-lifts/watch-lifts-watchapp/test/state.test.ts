@@ -542,8 +542,33 @@ describe('the workouts', () => {
 
     expect(results.slice(4, 7)).toEqual([`0 1 0 ${STARTED_AT + 20}`, '0 1 0', 'none'])
     // The second lifter's one set, the watch on the other: at 80, 5 reps, took 60.
-    expect(results[9]).toMatch(/ \| 2 1 0 0 0 0 1 80 0 5 60 0 [0 ]*$/)
+    expect(results[9]).toMatch(/ \| 3 1 0 0 0 0 1 80 0 5 60 0 [0 ]*$/)
     expect(results.slice(10)).toEqual(['0 0 0', 'none'])
+  })
+
+  it('should persist a warm-up’s start in the progress, and its entry in its lifter’s workout before the progress', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(0),
+      'changed',
+      `start-warm-up-of 1 ${STARTED_AT + 20}`,
+      'changed',
+      'restart',
+      'started-set',
+      `enter-warm-up ${STARTED_AT + 80}`,
+      'changed',
+      'started-set',
+    ])
+
+    expect(results.slice(-7)).toEqual([
+      'warm-up-started',
+      String(PERSIST_KEY_WORKOUTS_PROGRESS),
+      expect.stringMatching(/^held /),
+      `0 1 0 ${STARTED_AT + 20} warm-up`,
+      'entered',
+      `${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} ${PERSIST_KEY_WORKOUTS_PROGRESS}`,
+      'none',
+    ])
   })
 
   it('should keep a set under way across a restart, its time running on', () => {
@@ -559,7 +584,7 @@ describe('the workouts', () => {
 
     expect(results[4]).toBe(`0 0 0 ${STARTED_AT + 20}`)
     // One set, the watch on its lifter: entered at 80, 5 reps, took 60.
-    expect(results[6]).toMatch(/ \| 2 1 0 0 0 1 0 80 0 5 60 0 /)
+    expect(results[6]).toMatch(/ \| 3 1 0 0 0 1 0 80 0 5 60 0 /)
   })
 
   it.each([
@@ -580,7 +605,7 @@ describe('the workouts', () => {
       ])
 
       const workouts = results[5]
-      expect(workouts).toMatch(new RegExp(`^finished ${STARTED_AT} \\| 2 1 0 `))
+      expect(workouts).toMatch(new RegExp(`^finished ${STARTED_AT} \\| 3 1 0 `))
       expect(results.slice(6)).toEqual([held(SESSION), workouts, 'none'])
     }
   )
