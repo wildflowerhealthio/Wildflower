@@ -46,7 +46,16 @@ expectations go unmet:
    says who the app is for, naming the resources it reads in parentheses rather
    than FHIR or Wildflower. Another publisher's app takes its fields from what
    its own project publishes.
-3. Add two or three screenshots, listed in `screenshots` right after
+3. Give it an icon, as `iconUrl`. A Wildflower app has its own, published at
+   `https://app-catalog.wildflowerhealth.io/images/icons/<app>.png`: a 512×512
+   PNG under 150 KB, on flat cream that fills the square, since the pages that
+   show it round the corners. It is drawn in
+   [`slices/branding/icons`](../../../slices/branding/icons/README.md), which
+   says how to draw one that belongs with the rest, and copied to
+   `public/images/icons/`, never edited here. Another publisher's app keeps the
+   icon its publisher hosts; where that icon doesn't load, the publisher's own
+   logo, unaltered, is a 512×512 PNG here.
+4. Add two or three screenshots, listed in `screenshots` right after
    `iconUrl`, the most telling first. Each is a file at
    `public/images/screenshots/<app>/<what-it-shows>.png`, published at
    `https://app-catalog.wildflowerhealth.io/images/screenshots/<app>/<what-it-shows>.png`.
@@ -63,11 +72,12 @@ expectations go unmet:
      people, a public sandbox's synthetic patients, or values invented for the
      picture, never a real person's record, even a de-identified one. No real
      account, address, token or server's name is in sight.
-4. List a Wildflower app's config in `src/catalog-registrations.test.ts`, then
+5. List a Wildflower app's config in `src/catalog-registrations.test.ts`, then
    run `vp test` here: that test checks the entry's client id and scopes
    against the config, and `src/catalog.test.ts` decodes the file, checks each
    Wildflower app against `branding-core`, and checks that every app's
-   screenshots are files here.
+   screenshots, and every icon served from here, are files here, with no two
+   Wildflower apps sharing an icon.
 
 ## The page
 
