@@ -81,9 +81,10 @@ interface PlacedSet {
 }
 
 /**
- * The time from the end of one set to the start of a later one; `None` when
- * they overlap or `workoutSpans` has another set under way between them, as
- * on a record of two lifts done in turns: the lifter was not resting.
+ * The time from `from` to `to`, as from the end of one set, or the start of a
+ * warm-up, to the start of a later set; `None` when `to` is earlier, or
+ * `workoutSpans` has a set under way between them, as on a record of two lifts
+ * done in turns: the lifter was not resting.
  */
 const uninterruptedTimeBetween = (
   workoutSpans: readonly ExerciseSetObservation.Span[],
@@ -333,5 +334,6 @@ export {
   restSpanBefore,
   TimeBefore,
   tookOf,
+  uninterruptedTimeBetween,
 }
 export type { Outcome, PerformedLift, PerformedSet, SetTiming, Type }

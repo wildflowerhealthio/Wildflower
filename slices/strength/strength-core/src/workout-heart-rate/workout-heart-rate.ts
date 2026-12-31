@@ -27,25 +27,24 @@ interface WorkoutHeartRate {
  * (`PerformedWorkout.PerformedLift.serviceRequestId`); a lift they did not
  * warm up for is absent.
  */
-type WarmUpSpans = EffectRecord.ReadonlyRecord<string, ExerciseSetObservation.Span>
+type WarmUpSpansByServiceRequestId = EffectRecord.ReadonlyRecord<
+  string,
+  ExerciseSetObservation.Span
+>
 
-/** A set of a workout, a rest in it or a warm-up, and when it was. */
-interface SetOrRest {
+/** What the heart rate is cut by: a set of a workout, a rest in it or a warm-up, and when it was. */
+interface MeasuredSpan {
   readonly during: HeartRateObservation.During
   readonly span: ExerciseSetObservation.Span
 }
 
-/** Whether `inner` lies within `outer`, ends included. */
-const isWithin = (
+/** Whether `inner` lies inside `outer`, ends included. */
+const liesInside = (
   inner: ExerciseSetObservation.Span,
   outer: ExerciseSetObservation.Span
 ): boolean =>
   DateTime.greaterThanOrEqualTo(inner.start, outer.start) &&
   DateTime.lessThanOrEqualTo(inner.end, outer.end)
-
-/** Whether two spans share any time, more than an instant where one ends as the other starts. */
-const overlap = (one: ExerciseSetObservation.Span, other: ExerciseSetObservation.Span): boolean =>
-  DateTime.lessThan(one.start, other.end) && DateTime.greaterThan(one.end, other.start)
 
 /**
  * The rest before a timed set of `exercise`, and the exercise it was after:
@@ -54,7 +53,7 @@ const overlap = (one: ExerciseSetObservation.Span, other: ExerciseSetObservation
 const restBefore = (
   setTiming: PerformedWorkout.SetTiming,
   exercise: ExerciseConcept.Type
-): Option.Option<SetOrRest> =>
+): Option.Option<MeasuredSpan> =>
   Option.zipWith(
     PerformedWorkout.restSpanBefore(setTiming),
     setTiming.timeBefore,
@@ -72,10 +71,10 @@ const restBefore = (
 const setsAndRestsOfLift = ({
   exercise,
   performedSets,
-}: PerformedWorkout.PerformedLift): readonly SetOrRest[] =>
+}: PerformedWorkout.PerformedLift): readonly MeasuredSpan[] =>
   performedSets.flatMap(({ timing }) =>
     Option.match(timing, {
-      onNone: (): readonly SetOrRest[] => [],
+      onNone: (): readonly MeasuredSpan[] => [],
       onSome: (setTiming) => [
         ...Option.toArray(restBefore(setTiming, exercise)),
         { during: { kind: 'set' as const, exercise }, span: setTiming.span },
@@ -84,87 +83,95 @@ const setsAndRestsOfLift = ({
   )
 
 /**
- * The lift's warm-up, when a set follows it: the lift has a set, and the
- * warm-up overlaps no timed set of the workout and ends before every timed set
- * of the lift starts. A warm-up no set follows is not stored.
+ * The lift's warm-up and the start of the lift's first set, when that set is
+ * timed and no timed set of the workout lies anywhere from the warm-up's start
+ * to it (`PerformedWorkout.uninterruptedTimeBetween`). So the warm-up overlaps
+ * no set, and the one stored rest it can lie in is the rest before that first
+ * set. Any other warm-up is not stored: one before an untimed first set may
+ * lie in another lift's rest, and none is known to be followed by a set.
  */
 const warmUpOf = ({
   warmUpSpans,
   workoutSpans,
   performedLift: { serviceRequestId, performedSets },
 }: {
-  readonly warmUpSpans: WarmUpSpans
+  readonly warmUpSpans: WarmUpSpansByServiceRequestId
   readonly workoutSpans: readonly ExerciseSetObservation.Span[]
   readonly performedLift: PerformedWorkout.PerformedLift
-}): Option.Option<ExerciseSetObservation.Span> =>
+}): Option.Option<{
+  readonly warmUp: ExerciseSetObservation.Span
+  readonly firstSetStart: DateTime.Utc
+}> =>
   pipe(
-    EffectRecord.get(warmUpSpans, serviceRequestId),
-    Option.filter(() => Arr.isNonEmptyReadonlyArray(performedSets)),
-    Option.filter((warmUp) => !workoutSpans.some((setSpan) => overlap(warmUp, setSpan))),
+    Option.Do,
+    Option.bind('warmUp', () => EffectRecord.get(warmUpSpans, serviceRequestId)),
+    Option.bind('firstSetTiming', () =>
+      Option.flatMap(Arr.head(performedSets), ({ timing }) => timing)
+    ),
     Option.filter(
-      (warmUp) =>
-        !performedSets.some(({ timing }) =>
-          Option.exists(timing, ({ span }) => DateTime.lessThan(span.start, warmUp.end))
+      ({ warmUp, firstSetTiming }) =>
+        DateTime.lessThanOrEqualTo(warmUp.end, firstSetTiming.span.start) &&
+        Option.isSome(
+          PerformedWorkout.uninterruptedTimeBetween(workoutSpans, {
+            from: warmUp.start,
+            to: firstSetTiming.span.start,
+          })
         )
-    )
+    ),
+    Option.map(({ warmUp, firstSetTiming }) => ({
+      warmUp,
+      firstSetStart: firstSetTiming.span.start,
+    }))
   )
 
 /**
- * The lift's sets and rests with its warm-up among them. The rest it lies in,
- * from the lift before, ends where it starts; and the rest after it runs to the
- * lift's first set, when that is timed and no other set is between the two.
+ * The lift's sets and rests with its warm-up among them: in place of the rest
+ * before the first set, when that is stored, the part of it before the
+ * warm-up, the warm-up, and the rest from its end to the first set.
  */
 const withWarmUp = ({
-  workoutSpans,
-  performedLift: { exercise, performedSets },
+  performedLift: { exercise },
   warmUp,
+  firstSetStart,
   setsAndRests,
 }: {
-  readonly workoutSpans: readonly ExerciseSetObservation.Span[]
   readonly performedLift: PerformedWorkout.PerformedLift
   readonly warmUp: ExerciseSetObservation.Span
-  readonly setsAndRests: readonly SetOrRest[]
-}): readonly SetOrRest[] => {
-  const restAfterWarmUp = pipe(
-    Arr.head(performedSets),
-    Option.flatMap(({ timing }) => timing),
-    Option.map(({ span }): ExerciseSetObservation.Span => ({ start: warmUp.end, end: span.start })),
-    Option.filter((rest) => !workoutSpans.some((setSpan) => overlap(rest, setSpan)))
-  )
-  const warmUpAndRestAfter: readonly SetOrRest[] = [
+  readonly firstSetStart: DateTime.Utc
+  readonly setsAndRests: readonly MeasuredSpan[]
+}): readonly MeasuredSpan[] => {
+  const warmUpAndRestAfter: readonly MeasuredSpan[] = [
     { during: { kind: 'warm-up', exercise }, span: warmUp },
-    ...Option.toArray(
-      Option.map(restAfterWarmUp, (span): SetOrRest => ({
-        during: { kind: 'rest-after-warm-up', exercise },
-        span,
-      }))
-    ),
+    {
+      during: { kind: 'rest-after-warm-up', exercise },
+      span: { start: warmUp.end, end: firstSetStart },
+    },
   ]
   return Option.match(
     Arr.findFirstIndex(
       setsAndRests,
-      ({ during, span }) => during.kind === 'rest' && isWithin(warmUp, span)
+      ({ during, span }) => during.kind === 'rest' && liesInside(warmUp, span)
     ),
     {
       onNone: () => [...warmUpAndRestAfter, ...setsAndRests],
       onSome: (restIndex) =>
-        setsAndRests.flatMap((setOrRest, index) =>
+        setsAndRests.flatMap((measuredSpan, index) =>
           index === restIndex
             ? [
-                { ...setOrRest, span: { start: setOrRest.span.start, end: warmUp.start } },
+                { ...measuredSpan, span: { start: measuredSpan.span.start, end: warmUp.start } },
                 ...warmUpAndRestAfter,
               ]
-            : [setOrRest]
+            : [measuredSpan]
         ),
     }
   )
 }
 
-/** Each timed set of the workout, each rest before one and each warm-up a set follows, lift by lift. */
-const setsAndRestsOf = (
+/** Each timed set of the workout, each rest before one and each warm-up stored, lift by lift. */
+const measuredSpansOf = (
   { performedLifts }: PerformedWorkout.Type,
-  warmUpSpans: WarmUpSpans
-): readonly SetOrRest[] => {
+  warmUpSpans: WarmUpSpansByServiceRequestId
+): readonly MeasuredSpan[] => {
   const workoutSpans = performedLifts.flatMap(({ performedSets }) =>
     Arr.filterMap(performedSets, ({ timing }) => Option.map(timing, ({ span }) => span))
   )
@@ -172,7 +179,8 @@ const setsAndRestsOf = (
     const setsAndRests = setsAndRestsOfLift(performedLift)
     return Option.match(warmUpOf({ warmUpSpans, workoutSpans, performedLift }), {
       onNone: () => setsAndRests,
-      onSome: (warmUp) => withWarmUp({ workoutSpans, performedLift, warmUp, setsAndRests }),
+      onSome: ({ warmUp, firstSetStart }) =>
+        withWarmUp({ performedLift, warmUp, firstSetStart, setsAndRests }),
     })
   })
 }
@@ -184,7 +192,8 @@ const setsAndRestsOf = (
  * of the warm-ups in `warmUpSpans`.
  *
  * @returns The observations; none for a set that isn't timed, for a rest that
- *   isn't known, for a warm-up no set follows, or where `trace` has no reading
+ *   isn't known, for a warm-up not stored (`warmUpOf`), or where `trace` has
+ *   no reading
  */
 const observationsOf = ({
   workoutHeartRate: { trace, mintId },
@@ -193,10 +202,10 @@ const observationsOf = ({
 }: {
   readonly workoutHeartRate: WorkoutHeartRate
   readonly performedWorkout: PerformedWorkout.Type
-  readonly warmUpSpans: WarmUpSpans
+  readonly warmUpSpans: WarmUpSpansByServiceRequestId
 }): Either.Either<readonly HeartRateObservation.Type[], ParseResult.ParseError> =>
   Either.all(
-    Arr.filterMap(setsAndRestsOf(performedWorkout, warmUpSpans), ({ during, span }) =>
+    Arr.filterMap(measuredSpansOf(performedWorkout, warmUpSpans), ({ during, span }) =>
       Option.map(HeartRateTrace.within(trace, span), (part) => ({ during, part, end: span.end }))
     ).map(({ during, part, end }, index) =>
       HeartRateObservation.make({
@@ -264,6 +273,7 @@ const forEachTimedSet = (
       Option.map(timing, ({ span }) => ({ id: exerciseSetObservation.id, span }))
     )
   )
+  // A warm-up another writer stored ending as a set does is not that set's.
   const overSets = ownObservations.filter(
     (heartRateObservation) =>
       !HeartRateObservation.isOverRest(heartRateObservation) &&
@@ -313,4 +323,4 @@ const lowestAfterOf = ({ restAfter }: SetHeartRate): Option.Option<number> =>
   })
 
 export { forEachTimedSet, highestOf, lowestAfterOf, observationsOf }
-export type { SetHeartRate, WarmUpSpans, WorkoutHeartRate as Type }
+export type { SetHeartRate, WarmUpSpansByServiceRequestId, WorkoutHeartRate as Type }
