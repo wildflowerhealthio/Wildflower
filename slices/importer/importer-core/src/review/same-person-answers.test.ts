@@ -37,7 +37,10 @@ import {
   recordsToCombineOf,
 } from './combine-incoming-records.ts'
 import { editOfTerminalFrom, synthesizedCombinationOf } from './synthesize-combined-resource.ts'
-import { takeBackSamePersonAnswer } from './take-back-same-person-answer.ts'
+import {
+  isTakenBackWithAnswersTo,
+  takeBackSamePersonAnswer,
+} from './take-back-same-person-answer.ts'
 
 /**
  * Covers what becomes of an import once the reviewer says who is one person:
@@ -521,6 +524,139 @@ describe('One person combined as new, with a record the question does not ask ab
   })
 })
 
+describe('SamePersonQuestion.existingRecordsStillOfferedOf', () => {
+  const storedTyra = stored({ resourceType: 'Patient', id: 'p-1' })
+  const storedTyraToo = stored({ resourceType: 'Patient', id: 'p-2' })
+  const clinicTyra = personIn('clinic.har', { birthDate: BORN, healthCard: '1234' })
+  const walkInTyra = personIn('walk-in.har', { birthDate: BORN, healthCard: '1234' })
+  const dentistTyra = personIn('dentist.har', { birthDate: BORN, healthCard: '1234' })
+  /** The import: the server may hold the clinic's Tyra as p-1 and the walk-in clinic's as p-2. */
+  const asked = planOf(
+    [clinicTyra, walkInTyra, dentistTyra],
+    serverHolding([
+      [keyOf(clinicTyra), fuzzyMatches([storedTyra, 'possible'])],
+      [keyOf(walkInTyra), fuzzyMatches([storedTyraToo, 'possible'])],
+    ])
+  )
+
+  it.each([
+    { decided: 'nothing decided', plan: () => asked, offered: ['p-1', 'p-2'] },
+    {
+      decided: 'the clinic’s Tyra saved as new on its own card',
+      plan: () => ImportPlan.choose(asked, [keyOf(clinicTyra)], RecordChoice.SaveAsNewRecord()),
+      offered: ['p-2'],
+    },
+    {
+      decided: 'both saved as new on their own cards',
+      plan: () =>
+        ImportPlan.choose(
+          asked,
+          [keyOf(clinicTyra), keyOf(walkInTyra)],
+          RecordChoice.SaveAsNewRecord()
+        ),
+      offered: [],
+    },
+    {
+      decided: 'the walk-in clinic’s Tyra sent to p-1 on its own card',
+      plan: () => Option.getOrThrow(chooseExisting(asked, keyOf(walkInTyra), storedTyra)),
+      offered: ['p-1'],
+    },
+    {
+      decided: 'the clinic’s Tyra sent to p-2 on its own card',
+      plan: () => Option.getOrThrow(chooseExisting(asked, keyOf(clinicTyra), storedTyraToo)),
+      offered: ['p-2'],
+    },
+  ])(
+    'should offer the server records a record still asked about may be, or one already goes into, in the question’s order, with $decided',
+    ({ plan, offered }) => {
+      // Arrange
+      const asChosen = plan()
+      const question = Option.getOrThrow(Arr.head(SamePersonQuestion.questionsOf(asChosen)))
+
+      // Act
+      const stillOffered = SamePersonQuestion.existingRecordsStillOfferedOf(asChosen, question)
+
+      // Assert
+      expect({
+        offeredAtFirst: question.existingRecordsOffered.map(({ id }) => id),
+        stillOffered: stillOffered.map(({ id }) => id),
+      }).toEqual({ offeredAtFirst: ['p-1', 'p-2'], stillOffered: offered })
+    }
+  )
+
+  it('should offer the server record a record goes into by its identifier', () => {
+    // Arrange — the server holds the dentist's Tyra under her card number
+    const plan = planOf(
+      [clinicTyra, walkInTyra, dentistTyra],
+      serverHolding([
+        [keyOf(clinicTyra), fuzzyMatches([storedTyra, 'possible'])],
+        [keyOf(dentistTyra), exactMatches(storedTyraToo)],
+      ])
+    )
+    const question = Option.getOrThrow(Arr.head(SamePersonQuestion.questionsOf(plan)))
+
+    // Act
+    const stillOffered = SamePersonQuestion.existingRecordsStillOfferedOf(plan, question)
+
+    // Assert
+    expect(stillOffered.map(({ id }) => id)).toEqual(['p-1', 'p-2'])
+  })
+})
+
+describe('One person combined as new, with a record of the question decided on its own card combined in by hand', () => {
+  const storedTyra = stored({ resourceType: 'Patient', id: 'p-1' })
+  const clinicTyra = personIn('clinic.har', { birthDate: BORN, healthCard: '1234' })
+  const walkInTyra = personIn('walk-in.har', { birthDate: BORN, healthCard: '1234' })
+  const labTyra = personIn('lab.pdf', { birthDate: BORN, healthCard: '1234' })
+
+  /** The import, the server holding `walkInMayBe` for the walk-in clinic's Tyra, with her combined by hand into the clinic's. */
+  const walkInCombinedByHand = (walkInMayBe: FhirResourceWithId): ImportPlan.Type =>
+    Either.getOrThrow(
+      combineIncomingRecords(
+        planOf(
+          [clinicTyra, walkInTyra, labTyra],
+          serverHolding([
+            [keyOf(clinicTyra), fuzzyMatches([storedTyra, 'possible'])],
+            [keyOf(walkInTyra), fuzzyMatches([walkInMayBe, 'possible'])],
+          ])
+        ),
+        {
+          terminal: keyOf(clinicTyra),
+          otherConstituents: [keyOf(walkInTyra)],
+          editOfTerminal: Option.none(),
+        }
+      )
+    )
+
+  it.each([
+    {
+      walkInMayBe: stored({ resourceType: 'Patient', id: 'p-2' }),
+      asked:
+        'be asked which server record they are, when it may be one the question no longer offered',
+      chosen: Option.none(),
+      keysToDecide: [keyOf(clinicTyra)],
+    },
+    {
+      walkInMayBe: storedTyra,
+      asked: 'be saved as new, when it may be only one the question offered',
+      chosen: Option.some(RecordChoice.SaveAsNewRecord()),
+      keysToDecide: [],
+    },
+  ])('should $asked', ({ walkInMayBe, chosen: expectedChoice, keysToDecide }) => {
+    // Arrange
+    const plan = walkInCombinedByHand(walkInMayBe)
+
+    // Act
+    const answered = saidToBeOne(plan, [clinicTyra, labTyra])
+
+    // Assert
+    expect({
+      chosen: Option.flatMap(ImportPlan.get(answered, keyOf(clinicTyra)), ({ chosen }) => chosen),
+      keysToDecide: ImportPlan.keysToDecide(answered),
+    }).toEqual({ chosen: expectedChoice, keysToDecide })
+  })
+})
+
 describe('One person, of whom one record was not to be added', () => {
   it.each([0, 1])('should be saved as new, whichever record it was (%i)', (index) => {
     // Arrange
@@ -957,6 +1093,40 @@ describe('An answer taken back', () => {
       chosen: [Option.none(), Option.none(), Option.none()],
     })
   })
+
+  it.each([
+    {
+      sent: 'the answer sent alone',
+      plan: () => saidToBeIn(asked, [clinicTyra], storedTyra),
+      takenBack: [false, true, true],
+    },
+    {
+      sent: 'its own card sent where the answer sent another',
+      plan: () =>
+        saidToBeIn(
+          Option.getOrThrow(chooseExisting(asked, keyOf(clinicTyra), storedTyra)),
+          [labTyra],
+          storedTyra
+        ),
+      takenBack: [true, true, true],
+    },
+  ])(
+    'should say which records taking back takes back, as it takes them back, for a record with a server match that $sent to the server record',
+    ({ plan, takenBack: expected }) => {
+      // Arrange
+      const answered = plan()
+      const question = Option.getOrThrow(Arr.head(SamePersonQuestion.questionsOf(answered)))
+
+      // Act
+      const isTakenBack = isTakenBackWithAnswersTo(answered, question)
+
+      // Assert
+      expect({
+        said: question.records.map(({ entry }) => isTakenBack(entry)),
+        takenBack: chosenIn(takenBack(answered)).map((chosen) => Option.isNone(chosen)),
+      }).toEqual({ said: expected, takenBack: expected })
+    }
+  )
 
   it('should take back a choice made by hand for a record the question decides, as an answer’s', () => {
     // Arrange — the lab's and the image's Tyra each saved as new on their own cards, no answer given
