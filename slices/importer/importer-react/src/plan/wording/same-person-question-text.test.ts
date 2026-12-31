@@ -5,19 +5,17 @@ import { describe, expect, it } from 'vite-plus/test'
 import { WhereKeptRecordGoes } from './plan-text.ts'
 import {
   answeredTitle,
-  AnswerRefused,
-  answerRefusedText,
   answerText,
   differsFromText,
   leftUnlinkedText,
   leftUntickedLine,
   LIKELY_ONES_TICKED_TEXT,
+  noneTickedAsNotClearText,
   noneTickedAsSeveralText,
-  NONE_TICKED_AS_NOT_CLEAR_TEXT,
   noneTickedAsTwoDifferText,
   recordsAskedAboutLine,
   samePersonQuestionTitle,
-  sharedNumberWarning,
+  sharedIdentifierWarning,
   tickToUseExistingText,
   WhoTheyAre,
   type WhyListed,
@@ -39,19 +37,22 @@ describe('the question', () => {
       count: 4,
       resourceType: 'Patient',
       whom: Option.some('Tyra Banks'),
-      whyTicked: LIKELY_ONES_TICKED_TEXT,
+      whyTicked: Option.some(LIKELY_ONES_TICKED_TEXT),
       isPartlyAnswered: false,
     }
+    const toPutWithExisting = tickToUseExistingText(1, 'Patient')
     expect([
       recordsAskedAboutLine(asked),
       recordsAskedAboutLine({ ...asked, count: 2, whom: Option.none(), isPartlyAnswered: true }),
       recordsAskedAboutLine({ ...asked, resourceType: 'Practitioner', whom: Option.none() }),
-      recordsAskedAboutLine({ ...asked, count: 1 }),
+      recordsAskedAboutLine({ ...asked, count: 1, whyTicked: Option.none() }),
+      recordsAskedAboutLine({ ...asked, count: 1, whyTicked: Option.some(toPutWithExisting) }),
     ]).toEqual([
       '4 Patient records may be Tyra Banks. The likely ones start ticked.',
       '2 more Patient records may be one person. The likely ones start ticked.',
       '4 Practitioner records may be one practitioner. The likely ones start ticked.',
       '1 Patient record still needs your answer.',
+      `1 Patient record still needs your answer. ${toPutWithExisting}`,
     ])
   })
 
@@ -63,20 +64,34 @@ describe('the question', () => {
         whatDiffers: 'birth date',
       }),
       noneTickedAsSeveralText(2, 'Patient'),
-      NONE_TICKED_AS_NOT_CLEAR_TEXT,
-      tickToUseExistingText('Practitioner'),
+      noneTickedAsNotClearText('Patient'),
+      tickToUseExistingText(1, 'Practitioner'),
+      tickToUseExistingText(2, 'Patient'),
     ]).toEqual([
       'None starts ticked, because a.har and b.har have different birth dates.',
       'They look like 2 different people, so none starts ticked.',
-      'None starts ticked: nothing makes it clear.',
-      'One already goes to an existing record: tick any other that is the same practitioner.',
+      'None starts ticked: nothing shows which are the same person.',
+      'One of these already goes to an existing record. Tick any others that are the same practitioner to put them there too.',
+      'Some of these already go to an existing record. Tick any others that are the same person to put them there too.',
     ])
   })
 
-  it('says what becomes of the records left unticked, and which are asked about next', () => {
-    expect([leftUntickedLine(0, 'Patient'), leftUntickedLine(2, 'Patient')]).toEqual([
-      'Records left unticked are saved separately.',
-      'Records left unticked are saved separately. 2 of them may be the same person, so you are asked about those next.',
+  it('says what becomes of the records left unticked, which are asked about next, and which are decided on their own cards', () => {
+    const leftUnticked = { resourceType: 'Patient', askedAboutNext: 0, decidedOnOwnCard: [] }
+    expect([
+      leftUntickedLine(leftUnticked),
+      leftUntickedLine({ ...leftUnticked, askedAboutNext: 2 }),
+      leftUntickedLine({ ...leftUnticked, decidedOnOwnCard: ['clinic.har'] }),
+      leftUntickedLine({
+        ...leftUnticked,
+        askedAboutNext: 2,
+        decidedOnOwnCard: ['clinic.har', 'hospital.har'],
+      }),
+    ]).toEqual([
+      'Records left unticked are saved as new.',
+      'Records left unticked are saved as new, apart from 2 that may be the same person, which you are asked about next.',
+      'Records left unticked are saved as new, apart from clinic.har, which is decided on its own card below.',
+      'Records left unticked are saved as new, apart from 2 that may be the same person, which you are asked about next, and clinic.har and hospital.har, which are decided on their own cards below.',
     ])
   })
 })
@@ -84,7 +99,7 @@ describe('the question', () => {
 describe('whyListedText', () => {
   const patients: WhyListed = {
     resourceType: 'Patient',
-    sharedNumber: Option.none(),
+    sharedIdentifier: Option.none(),
     nameAgreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
     whatDiffers: Option.none(),
     otherRecord: Option.some('lab.pdf'),
@@ -95,7 +110,7 @@ describe('whyListedText', () => {
     ['Same name and birth date', { otherRecord: Option.none() }],
     [
       'Same health card number, name and birth date as lab.pdf',
-      { sharedNumber: Option.some('health card number') },
+      { sharedIdentifier: Option.some('health card number') },
     ],
     [
       'Same name as lab.pdf, with no birth date to compare',
@@ -111,12 +126,12 @@ describe('whyListedText', () => {
     ],
     [
       'Same identifier as lab.pdf',
-      { sharedNumber: Option.some('number'), nameAgreement: Option.none() },
+      { sharedIdentifier: Option.some('identifier'), nameAgreement: Option.none() },
     ],
     [
       'Same identifier as lab.pdf, but a different birth date',
       {
-        sharedNumber: Option.some('number'),
+        sharedIdentifier: Option.some('identifier'),
         nameAgreement: Option.none(),
         whatDiffers: Option.some('birth date'),
       },
@@ -141,28 +156,33 @@ describe('whyListedText', () => {
   })
 })
 
-describe('sharedNumberWarning', () => {
-  it('names each two once, what number they share and what differs, then what to do once', () => {
+describe('sharedIdentifierWarning', () => {
+  it('names each two once, what identifier they share and what differs, then what to do once, and once answered nothing of combining', () => {
     const pair = {
       record: 'Tyra Banks from lab.pdf',
       otherRecord: 'Nadia Banks from clinic.har',
-      sharedNumber: 'health card number',
+      sharedIdentifier: 'health card number',
       whatDiffers: 'name',
     } as const
     expect([
-      sharedNumberWarning([pair]),
-      sharedNumberWarning([
-        { ...pair, whatDiffers: 'name and birth date' },
-        {
-          record: 'Jo Park from a.har',
-          otherRecord: 'Jo Park from b.har',
-          sharedNumber: 'number',
-          whatDiffers: 'birth date',
-        },
-      ]),
+      sharedIdentifierWarning({ pairs: [pair], isAnswered: false }),
+      sharedIdentifierWarning({ pairs: [pair], isAnswered: true }),
+      sharedIdentifierWarning({
+        pairs: [
+          { ...pair, whatDiffers: 'name and birth date' },
+          {
+            record: 'Jo Park from a.har',
+            otherRecord: 'Jo Park from b.har',
+            sharedIdentifier: 'identifier',
+            whatDiffers: 'birth date',
+          },
+        ],
+        isAnswered: false,
+      }),
     ]).toEqual([
-      'Tyra Banks from lab.pdf and Nadia Banks from clinic.har have the same health card number, but different names. One file may have the wrong number. Check before you combine or import them.',
-      'Tyra Banks from lab.pdf and Nadia Banks from clinic.har have the same health card number, but different names and birth dates. Jo Park from a.har and Jo Park from b.har have the same number, but different birth dates. One file may have the wrong number. Check before you combine or import them.',
+      'Tyra Banks from lab.pdf and Nadia Banks from clinic.har have the same health card number, but different names. One file may have the wrong health card number. Check before you combine or import them.',
+      'Tyra Banks from lab.pdf and Nadia Banks from clinic.har have the same health card number, but different names. One file may have the wrong health card number. Check before you import them.',
+      'Tyra Banks from lab.pdf and Nadia Banks from clinic.har have the same health card number, but different names and birth dates. Jo Park from a.har and Jo Park from b.har have the same identifier, but different birth dates. One file may have the wrong identifier. Check before you combine or import them.',
     ])
   })
 })
@@ -182,7 +202,7 @@ describe('answeredTitle', () => {
       'Several people',
       'Separate people',
       'Separate practitioners',
-      'Decided record by record',
+      'Each decided on its own',
     ])
   })
 })
@@ -209,32 +229,18 @@ describe('answerText', () => {
       ]),
     ]).toEqual([
       'Kept separate: each is saved as a new record.',
-      '3 records are combined into one, which is saved as new. 1 record is saved separately.',
-      '2 records go into the existing record Tyra Banks. 2 records are saved separately.',
+      '3 records are combined into one, which is saved as new. 1 record is saved as new.',
+      '2 records go into the existing record Tyra Banks. 2 records are saved as new.',
       '2 records are combined into one, which needs a decision. 1 record is not added. 1 record needs a decision below.',
     ])
   })
 })
 
-describe('answerRefusedText', () => {
-  it('says which ticked record the answer is refused for, why, and what to do', () => {
-    const record = 'Tyra Banks from clinic.har'
-
-    expect([
-      answerRefusedText(AnswerRefused.GoesToAnotherExistingRecord({ record })),
-      answerRefusedText(AnswerRefused.CannotBeCombined({ record })),
-    ]).toEqual([
-      "Tyra Banks from clinic.har goes into a different existing record from another ticked record, so they can't be combined. Untick one of them, or change where it goes on its own card first.",
-      "Tyra Banks from clinic.har can't be combined with the other ticked records. Untick it and try again.",
-    ])
-  })
-})
-
 describe('leftUnlinkedText', () => {
-  it('says how many records are linked to no one, and why, without the number, of a person and of a practitioner', () => {
+  it('says how many records are linked to no one, and why, without the identifier, of a person and of a practitioner', () => {
     expect([leftUnlinkedText(1, 'Patient'), leftUnlinkedText(3, 'Practitioner')]).toEqual([
-      "1 record isn't linked to any person. Its file names the person only by a number that more than one of these records have. It is linked once all the records with that number are combined.",
-      "3 records aren't linked to any practitioner. Their files name the practitioner only by a number that more than one of these records have. They are linked once all the records with that number are combined.",
+      "1 record isn't linked to any person. Its file names the person only by an identifier that more than one of these records has. It is linked once every record with that identifier is combined into one, or goes into one existing record.",
+      "3 records aren't linked to any practitioner. Their files name the practitioner only by an identifier that more than one of these records has. They are linked once every record with that identifier is combined into one, or goes into one existing record.",
     ])
   })
 })

@@ -3,17 +3,8 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { HealthCardIdentifier } from '@wildflowerhealthio/fhir-ca-infoway'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import {
-  type FhirResource,
-  type FhirResourceWithId,
-  FhirResourceSchema,
-} from '@wildflowerhealthio/fhir-r4/resources'
-import {
-  ImportPlan,
-  RecordChoice,
-  RecordKeyed,
-  RecordReviewed,
-} from '@wildflowerhealthio/importer-core/domain'
+import { type FhirResourceWithId, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import { ImportPlan, RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import {
   applySamePersonAnswer,
   editOfTerminalFrom,
@@ -21,14 +12,13 @@ import {
   ReviewMachine,
   synthesizedCombinationOf,
 } from '@wildflowerhealthio/importer-core/review'
-import { Either, Option, Schema } from 'effect'
+import { Array as Arr, Either, Option, Schema } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { stubNativeDialogPerTest } from '../../../native-dialog.test-helpers.ts'
 import { choiceActionsOf, type ImportActions } from '../../../use-import-machine.ts'
 import { ImportActionsProvider } from '../../import-actions-provider.tsx'
-import { cardDomIdOfDecision } from '../../manual-inspection-record-card-ids.ts'
 import { OpenRecordActionContext } from '../../open-record-action-context.ts'
 import { importActionsOf } from '../../plan-contexts.test-helpers.tsx'
 import {
@@ -48,12 +38,16 @@ import {
   combineRecordsLabel,
   COMBINED_RECORD_HEADING,
   COMBINED_RECORD_JSON_LABEL,
+  decisionsToMakeLabel,
+  SAVE_AS_NEW_LABEL,
   TICK_TWO_OR_MORE_LABEL,
 } from '../../wording/plan-text.ts'
 import {
   CHANGE_ANSWER_LABEL,
+  DECIDED_ON_ITS_OWN_CARD_LINE,
   KEEP_SEPARATE_LABEL,
 } from '../../wording/same-person-question-text.ts'
+import { GoToRecordButton } from '../../write-bar/go-to-record-button.tsx'
 import { WriteInFlightContext } from '../../write-in-flight-context.ts'
 import { ManualInspectionRecords } from '../manual-inspection-records.tsx'
 
@@ -126,10 +120,7 @@ const fourFiles = [
   personIn('other-lab.pdf', { birthDate: '1962-11-30', healthCard: '8870123456' }),
 ]
 
-/** What the last review rendered holds, for what a test asserts of the plan. */
-let planOnScreen: ImportPlan.Type | undefined
-
-/** Needs a decision over a Review machine that takes each event the page sends. */
+/** Needs a decision over a Review machine that takes each event the page sends, beside the write bar's way to the first decision to make. */
 const Reviewed = ({
   plan,
   writeInFlight,
@@ -162,12 +153,15 @@ const Reviewed = ({
       },
     })
   }, [])
-  planOnScreen = state.review.plan
+  const keysToDecide = ImportPlan.keysToDecide(state.review.plan)
   return (
     <WriteInFlightContext value={writeInFlight}>
       <OpenRecordActionContext value={() => undefined}>
         <ImportActionsProvider actions={actions} reviewMachineState={state}>
           <ManualInspectionRecords review={state.review} />
+          {Arr.isNonEmptyReadonlyArray(keysToDecide) ? (
+            <GoToRecordButton plan={state.review.plan} keysToDecide={keysToDecide} />
+          ) : null}
         </ImportActionsProvider>
       </OpenRecordActionContext>
     </WriteInFlightContext>
@@ -204,7 +198,7 @@ const saidToBeOne = (plan: ImportPlan.Type, found: readonly Found[]): ImportPlan
 /** The card, whose title is the question until it is answered. */
 const card = (): HTMLElement =>
   screen.getByRole('region', {
-    name: /^(?:Are these the same|Same person|Separate people|Several people|Decided)/u,
+    name: /^(?:Are these the same|Same person|Separate people|Several people|Each decided)/u,
   })
 
 /** Each paragraph of `element` and of what it holds, in order. */
@@ -249,15 +243,9 @@ const combineTicked = async (): Promise<void> => {
   await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
 }
 
-/** The birth date and phone the pharmacy's record states as reviewed. */
-const pharmacyAsReviewed = (): unknown => {
-  const entry = planOnScreen?.entries.find(({ record }) => record.designation === 'pharmacy.har')
-  if (entry === undefined) throw new Error('The pharmacy’s record is in the plan')
-  const resource: FhirResource = RecordReviewed.reviewedResourceOf(entry)
-  return Schema.decodeUnknownSync(
-    Schema.Struct({ birthDate: Schema.optional(Schema.NullOr(Schema.String)) })
-  )(Schema.encodeSync(FhirResourceSchema)(resource)).birthDate
-}
+/** The write bar's way to the first decision to make, while one is to be made. */
+const decisionsToMake = (): HTMLElement | null =>
+  screen.queryByRole('button', { name: /^\d+ decisions? to make$/u })
 
 const RECORDS_AT_FIRST = [
   'Tyra Banks | No birth date | Imported · pharmacy.har | Same name as lab.pdf, with no birth date to compare',
@@ -268,9 +256,18 @@ const RECORDS_AT_FIRST = [
 
 stubNativeDialogPerTest()
 
+/** The stubbed `scrollIntoView` (jsdom has none), re-armed each test. */
+let scrollIntoView = vi.fn()
+
+beforeEach(() => {
+  scrollIntoView = vi.fn()
+  Element.prototype.scrollIntoView = scrollIntoView
+})
+
 afterEach(() => {
   cleanup()
-  planOnScreen = undefined
+  // jsdom has no `scrollIntoView` of its own to put back.
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
 })
 
 describe('SamePersonQuestionCard', () => {
@@ -289,7 +286,7 @@ describe('SamePersonQuestionCard', () => {
       records: RECORDS_AT_FIRST,
       lines: [
         '4 Patient records may be Tyra Banks. The likely ones start ticked.',
-        'Records left unticked are saved separately. 2 of them may be the same person, so you are asked about those next.',
+        'Records left unticked are saved as new, apart from 2 that may be the same person, which you are asked about next.',
       ],
       answers: [KEEP_SEPARATE_LABEL, CHECK_COMBINED_RECORD_LABEL],
     })
@@ -399,9 +396,7 @@ describe('SamePersonQuestionCard', () => {
       toTick: recordsToTick(),
       focused: document.activeElement?.textContent,
     }).toEqual({
-      lines: [
-        '3 records are combined into one, which is saved as new. 1 record is saved separately.',
-      ],
+      lines: ['3 records are combined into one, which is saved as new. 1 record is saved as new.'],
       answered: [
         'Tyra BanksCombined | 1990-04-02 · female | Imported · pharmacy.har, lab.pdf, and clinic.har | Saved as new · 2 records combined into it',
         'TYRA BANKS | 1990-04-02 | Imported · lab.pdf | Combined into Tyra Banks from pharmacy.har, which is saved as new',
@@ -426,8 +421,8 @@ describe('SamePersonQuestionCard', () => {
     }).toEqual({
       lines: [
         '2 records are combined into one, which is saved as new.',
-        '2 more Patient records may be one person. None starts ticked: nothing makes it clear.',
-        'Records left unticked are saved separately.',
+        '2 more Patient records may be one person. None starts ticked: nothing shows which are the same person.',
+        'Records left unticked are saved as new.',
       ],
       answered: 2,
       group: true,
@@ -466,7 +461,7 @@ describe('SamePersonQuestionCard', () => {
     renderQuestion(fourFiles)
     await tick('pharmacy.har')
     await combineTicked()
-    const birthDateCombined = pharmacyAsReviewed()
+    const [combinedRecord] = recordsAnswered()
 
     // Act
     await userEvent.click(button(CHANGE_ANSWER_LABEL))
@@ -479,20 +474,19 @@ describe('SamePersonQuestionCard', () => {
 
     // Assert
     expect({
-      birthDateCombined,
+      combinedRecord,
       confirmLine,
       answeredAfterCancel,
       records: recordsToTick(),
-      birthDateAskedAgain: pharmacyAsReviewed() ?? null,
       focused: document.activeElement?.textContent,
     }).toEqual({
-      birthDateCombined: '1990-04-02',
+      combinedRecord:
+        'Tyra BanksCombined | 1990-04-02 · female | Imported · pharmacy.har, lab.pdf, and clinic.har | Saved as new · 2 records combined into it',
       confirmLine: [
         "You are asked about these records again. The combined record's JSON, and any change you made to it, will be lost.",
       ],
       answeredAfterCancel: 4,
       records: RECORDS_AT_FIRST,
-      birthDateAskedAgain: null,
       focused: 'Are these the same person?',
     })
   })
@@ -565,7 +559,7 @@ describe('SamePersonQuestionCard', () => {
     })
   })
 
-  describe('with two records that share a number but are evidently two people’s', () => {
+  describe('with two records that share an identifier but are evidently two people’s', () => {
     const tyra = personIn('blood-test.har', { birthDate: '1990-04-02', healthCard: '1234567890' })
     const nadia = { family: 'Okafor', given: ['Nadia'] } as const
     /** The card's warnings, the glyph and the screen reader's word left off. */
@@ -582,17 +576,17 @@ describe('SamePersonQuestionCard', () => {
           personIn('x-ray.har', { ...nadia, birthDate: '1990-04-02', healthCard: '1234567890' }),
         ],
         [
-          'Tyra Banks from blood-test.har and Nadia Okafor from x-ray.har have the same health card number, but different names. One file may have the wrong number. Check before you combine or import them.',
+          'Tyra Banks from blood-test.har and Nadia Okafor from x-ray.har have the same health card number, but different names. One file may have the wrong health card number. Check before you combine or import them.',
         ],
       ],
       [
-        'birth dates at odds, on another number',
+        'birth dates at odds, on another identifier',
         [
           personIn('a.har', { birthDate: '1990-04-02', chart: 'C-9' }),
           personIn('b.har', { birthDate: '1985-07-01', chart: 'C-9' }),
         ],
         [
-          'Tyra Banks from a.har and Tyra Banks from b.har have the same number, but different birth dates. One file may have the wrong number. Check before you combine or import them.',
+          'Tyra Banks from a.har and Tyra Banks from b.har have the same identifier, but different birth dates. One file may have the wrong identifier. Check before you combine or import them.',
         ],
       ],
       [
@@ -603,7 +597,7 @@ describe('SamePersonQuestionCard', () => {
           personIn('clinic.har', { birthDate: '1990-04-02', healthCard: '1234567890' }),
         ],
         [
-          'Tyra Banks from blood-test.har and Nadia Okafor from x-ray.har have the same health card number, but different names and birth dates. Nadia Okafor from x-ray.har and Tyra Banks from clinic.har have the same health card number, but different names and birth dates. One file may have the wrong number. Check before you combine or import them.',
+          'Tyra Banks from blood-test.har and Nadia Okafor from x-ray.har have the same health card number, but different names and birth dates. Nadia Okafor from x-ray.har and Tyra Banks from clinic.har have the same health card number, but different names and birth dates. One file may have the wrong health card number. Check before you combine or import them.',
         ],
       ],
       ['none at odds', fourFiles, []],
@@ -613,7 +607,7 @@ describe('SamePersonQuestionCard', () => {
       expect(warnings()).toEqual(expected)
     })
 
-    it('says it once when the two are ticked, keeps saying it once they are kept separate, and never shows the number', async () => {
+    it('says it once when the two are ticked, keeps saying it once they are kept separate, then of importing alone, and never shows the identifier', async () => {
       renderQuestion([
         tyra,
         personIn('x-ray.har', { ...nadia, birthDate: '1985-07-01', healthCard: '1234567890' }),
@@ -628,13 +622,18 @@ describe('SamePersonQuestionCard', () => {
       expect({
         warnedOfOne: before.length,
         sameWhileTicked: whileTicked,
-        sameOnceSeparate: warnings(),
-        number: card().textContent.includes('1234567890'),
+        onceSeparate: warnings(),
+        identifier: card().textContent.includes('1234567890'),
       }).toEqual({
         warnedOfOne: 1,
         sameWhileTicked: before,
-        sameOnceSeparate: before,
-        number: false,
+        onceSeparate: before.map((warning) =>
+          warning.replace(
+            'Check before you combine or import them.',
+            'Check before you import them.'
+          )
+        ),
+        identifier: false,
       })
     })
 
@@ -680,7 +679,7 @@ describe('SamePersonQuestionCard', () => {
           .map(({ disabled }) => !disabled),
         answers: answers(),
       }).toEqual({
-        line: '2 Patient records may be one person. One already goes to an existing record: tick any other that is the same person.',
+        line: '1 Patient record still needs your answer. One of these already goes to an existing record. Tick any others that are the same person to put them there too.',
         records: [
           "Tyra Banks | 1990-04-02 | Imported · clinic.har | Goes into the existing record Tyra Banks | Same identifier | Can't be ticked: an existing record has its identifier",
           'T Banks | No birth date | Imported · dentist.har | Same identifier',
@@ -721,7 +720,7 @@ describe('SamePersonQuestionCard', () => {
 
       expect({ joined, toTickAgain: recordsToTick().length }).toEqual({
         joined: {
-          line: '2 records go into the existing record Tyra Banks. 1 record is saved separately.',
+          line: '2 records go into the existing record Tyra Banks. 1 record is saved as new.',
           focused: 'Same person: Tyra Banks, apart from 1 record',
         },
         toTickAgain: 3,
@@ -769,6 +768,62 @@ describe('SamePersonQuestionCard', () => {
         line: '2 records are combined into one, which needs a decision.',
       })
     })
+
+    it('lists that record, once decided on its own card, as one that cannot be ticked, saying where it goes, and asks of the other alone', async () => {
+      // Arrange
+      renderQuestion(found)
+      const clinicCard = screen.getByRole('region', {
+        name: /^Select a Patient record for Tyra Banks from clinic\.har/u,
+      })
+
+      // Act
+      await userEvent.click(within(clinicCard).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
+
+      // Assert
+      expect({
+        lines: linesOf(card()),
+        records: recordsToTick(),
+        canTick: within(card())
+          .getAllByRole<HTMLInputElement>('checkbox')
+          .map(({ disabled }) => !disabled),
+        answers: answers(),
+      }).toEqual({
+        lines: [
+          '1 Patient record still needs your answer.',
+          'Records left unticked are saved as new.',
+        ],
+        records: [
+          `Tyra Banks | 1990-04-02 | Imported · clinic.har | Saved as new | Same identifier | ${DECIDED_ON_ITS_OWN_CARD_LINE}`,
+          'T Banks | No birth date | Imported · dentist.har | Same identifier',
+        ],
+        canTick: [false, true],
+        answers: [KEEP_SEPARATE_LABEL],
+      })
+    })
+
+    it('says that record is decided on its own card when it is left unticked, and once the other is kept separate says neither that they are separate people nor that it is saved', async () => {
+      // Arrange
+      renderQuestion(found)
+
+      // Act
+      await tick('clinic.har')
+      const leftUnticked = linesOf(card()).at(-1)
+      await userEvent.click(button(KEEP_SEPARATE_LABEL))
+
+      // Assert
+      expect({
+        leftUnticked,
+        title: within(card()).getByRole('heading', { level: 3 }).textContent,
+        lines: linesOf(card()),
+        where: recordsAnswered().map((line) => line.split(' | ').at(-1)),
+      }).toEqual({
+        leftUnticked:
+          'Records left unticked are saved as new, apart from clinic.har, which is decided on its own card below.',
+        title: 'Each decided on its own',
+        lines: ['1 record needs a decision below. 1 record is saved as new.'],
+        where: ['Needs a decision', 'Saved as new'],
+      })
+    })
   })
 
   describe('with a record combined into one the server may hold', () => {
@@ -798,28 +853,30 @@ describe('SamePersonQuestionCard', () => {
       })
 
     it('gives the kept record a card of its own that offers that server record, where the write bar goes to decide it', async () => {
+      // Arrange
       renderQuestion(found)
-
       await combineTicked()
-      const [keyToDecide] = ImportPlan.keysToDecide(planOnScreen ?? suggestedPlanOf(found))
 
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: decisionsToMakeLabel(1) }))
+
+      // Assert
       expect({
         cards: screen.getAllByRole('heading', { level: 3 }).map(({ textContent }) => textContent),
         line: linesOf(card())[0],
         offered: intoStoredTyra().checked,
-        goesTo:
-          keyToDecide === undefined || planOnScreen === undefined
-            ? null
-            : Option.getOrNull(cardDomIdOfDecision(planOnScreen, keyToDecide)),
+        scrolledTo: scrollIntoView.mock.contexts,
+        focused: document.activeElement,
       }).toEqual({
         cards: [
-          'Same person: Tyra Banks',
+          'Same person: T Banks',
           'Select a Patient record for T Banks from dentist.harCombined',
           'Select a Patient record for Tyra Banks from clinic.har',
         ],
         line: '2 records are combined into one, which needs a decision.',
         offered: false,
-        goesTo: keptCard().id,
+        scrolledTo: [keptCard()],
+        focused: within(keptCard()).getAllByRole('radio')[0],
       })
     })
 
@@ -831,12 +888,9 @@ describe('SamePersonQuestionCard', () => {
       const confirm = screen.getByRole('dialog', { name: "Remove the combined record's JSON?" })
       await userEvent.click(within(confirm).getByRole('button', { name: 'Change and remove JSON' }))
 
-      expect({
-        line: linesOf(card())[0],
-        decisions: ImportPlan.keysToDecide(planOnScreen ?? suggestedPlanOf(found)).length,
-      }).toEqual({
+      expect({ line: linesOf(card())[0], decisionsToMake: decisionsToMake() }).toEqual({
         line: '2 records are combined into one, which goes into the existing record Tyra Banks.',
-        decisions: 0,
+        decisionsToMake: null,
       })
     })
   })
@@ -894,7 +948,34 @@ describe('SamePersonQuestionCard', () => {
     })
   })
 
-  describe('with results that name a person by a number two records have', () => {
+  it('names the person its records are combined into by the combined record’s name, as the reviewer wrote it', () => {
+    // Arrange
+    const people = fourFiles.slice(1, 3)
+    const plan = suggestedPlanOf(people)
+    const recordsToCombine = Option.getOrThrow(recordsToCombineOf(plan, people.map(keyOfFound)))
+    const { synthesized } = Either.getOrThrow(synthesizedCombinationOf(plan, recordsToCombine))
+    const renamed = Schema.decodeUnknownSync(FhirResourceSchema)({
+      ...Schema.encodeSync(FhirResourceSchema)(synthesized),
+      name: [{ family: 'Banks', given: ['Tyra', 'Jane'] }],
+    })
+
+    // Act
+    renderPlan(
+      Either.getOrThrow(
+        applySamePersonAnswer(plan, {
+          combination: Option.some({ ...recordsToCombine, editOfTerminal: Option.some(renamed) }),
+          savedAsNew: [],
+        })
+      )
+    )
+
+    // Assert
+    expect(within(card()).getByRole('heading', { level: 3 }).textContent).toBe(
+      'Same person: Tyra Jane Banks'
+    )
+  })
+
+  describe('with results that name a person by an identifier two records have', () => {
     const result = (fileName: string): Found => [
       incomingRecordOf(
         {
@@ -922,7 +1003,7 @@ describe('SamePersonQuestionCard', () => {
         .filter(({ textContent }) => textContent.includes('linked'))
         .map(({ textContent }) => textContent)
 
-    it('names the result left linked to no one once they are kept separate, never the number', async () => {
+    it('names the result left linked to no one once they are kept separate, never the identifier', async () => {
       renderQuestion(withResult)
       const whileAsked = unlinked()
 
@@ -931,7 +1012,7 @@ describe('SamePersonQuestionCard', () => {
       expect({
         whileAsked,
         once: unlinked(),
-        number: card().textContent.includes('1234567890'),
+        identifier: card().textContent.includes('1234567890'),
         aboveChange:
           (within(card())
             .getAllByRole('status')
@@ -941,14 +1022,14 @@ describe('SamePersonQuestionCard', () => {
       }).toEqual({
         whileAsked: [],
         once: [
-          "!Warning: 1 record isn't linked to any person. Its file names the person only by a number that more than one of these records have. It is linked once all the records with that number are combined.Hemoglobin A1c from pharmacy-results.har",
+          "!Warning: 1 record isn't linked to any person. Its file names the person only by an identifier that more than one of these records has. It is linked once every record with that identifier is combined into one, or goes into one existing record.Hemoglobin A1c from pharmacy-results.har",
         ],
-        number: false,
+        identifier: false,
         aboveChange: Node.DOCUMENT_POSITION_FOLLOWING,
       })
     })
 
-    it('names none once every record with the number is in one record', async () => {
+    it('names none once every record with the identifier is in one record', async () => {
       renderQuestion(withResult)
 
       await combineTicked()
@@ -983,33 +1064,25 @@ describe('SamePersonQuestionCard', () => {
         suggestedPlanOf(found)
       )
 
-    it('says over the buttons why they cannot be combined, and changes nothing', async () => {
+    it('lists both as decided on their own cards, which cannot be ticked, each saying where it goes, and asks of the other alone', () => {
       renderPlan(sentApart())
-      const planBefore = planOnScreen
-      for (const fileName of ['dentist.har', 'clinic.har', 'hospital.har']) {
-        const checkbox = within(card()).getByRole<HTMLInputElement>('checkbox', {
-          name: new RegExp(`from ${fileName}$`, 'u'),
-        })
-        // oxlint-disable-next-line no-await-in-loop -- one tick after another
-        if (!checkbox.checked) await userEvent.click(checkbox)
-      }
-
-      await userEvent.click(button(CHECK_COMBINED_RECORD_LABEL))
-      const refusal = within(card()).getByRole('alert')
 
       expect({
-        dialogShown: screen.queryByRole('dialog') !== null,
-        refusal: refusal.textContent,
-        aboveButtons:
-          refusal.compareDocumentPosition(button(KEEP_SEPARATE_LABEL)) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-        planUnchanged: planOnScreen === planBefore,
+        line: linesOf(card())[0],
+        records: recordsToTick(),
+        canTick: within(card())
+          .getAllByRole<HTMLInputElement>('checkbox')
+          .map(({ disabled }) => !disabled),
+        answers: answers(),
       }).toEqual({
-        dialogShown: false,
-        refusal:
-          "⚠Error: Tyra Banks from hospital.har goes into a different existing record from another ticked record, so they can't be combined. Untick one of them, or change where it goes on its own card first.",
-        aboveButtons: Node.DOCUMENT_POSITION_FOLLOWING,
-        planUnchanged: true,
+        line: '1 Patient record still needs your answer.',
+        records: [
+          'T Banks | No birth date | Imported · dentist.har | Same identifier as clinic.har',
+          `Tyra Banks | No birth date | Imported · clinic.har | Goes into the existing record Tyra Banks | Same identifier as dentist.har | ${DECIDED_ON_ITS_OWN_CARD_LINE}`,
+          `Tyra Banks | No birth date | Imported · hospital.har | Goes into the existing record Tyra Banks | Same identifier as dentist.har | ${DECIDED_ON_ITS_OWN_CARD_LINE}`,
+        ],
+        canTick: [true, false, false],
+        answers: [KEEP_SEPARATE_LABEL],
       })
     })
   })
@@ -1044,7 +1117,7 @@ describe('SamePersonQuestionCard', () => {
         ticked: recordsToTick().filter((record) => record.startsWith('x')),
         answers: answers(),
       }).toEqual({
-        line: '3 Patient records may be Tyra Banks. One already goes to an existing record: tick any other that is the same person.',
+        line: '1 Patient record still needs your answer. Some of these already go to an existing record. Tick any others that are the same person to put them there too.',
         ticked: [],
         answers: [
           KEEP_SEPARATE_LABEL,
