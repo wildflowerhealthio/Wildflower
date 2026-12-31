@@ -81,10 +81,10 @@ the host runs, in
     `If-None-Exist`, failing with `HomeScreenChangedElsewhere` on a `412` or
     when a create finds one; a write whose answer holds no stored resource
     reads the home screen again. `setUpHomeScreen` is the first run, whenever
-    no home screen is found: it registers each of Wildflower Health's
-    launchable apps in the bundled copy (`AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID`)
-    with no confirmation, passing over refusals, then creates the default
-    home screen; the live catalog never comes into it. Any app holding a
+    no home screen is found: it creates the default home screen, Wildflower
+    Health's launchable apps in the bundled copy
+    (`AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID`), and adds no app to the
+    server; the live catalog never comes into it. Any app holding a
     wildcard scope can read and write this resource (#2039).
   - **Launching** (`launch/`): `launchCatalogApp` posts HALO's `$set-context`
     with the app's catalog `id` as `appID` and answers its `launchUrl` with
@@ -104,8 +104,8 @@ the host runs, in
     advertise what the launcher needs gets one state saying it needs an
     update, the same on Settings → Apps and Browse apps, and nothing is
     read of its apps or written. A first run (`home-screen/first-run.ts`,
-    wherever it starts) says "Adding Wildflower’s starting apps to your
-    server…" and forgets every app standing read before it. One rule,
+    wherever it starts) says "Setting up your home screen…"; a tile whose
+    app the server doesn't hold asks to add it. One rule,
     `homeScreenCanBeChanged`, decides whether any page offers to change the
     home screen: one a newer launcher saved shows only that, with a quiet
     "Check for a newer version"; a damaged one offers Start a new home

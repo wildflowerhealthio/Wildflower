@@ -163,10 +163,9 @@ const CheckForNewerVersionButton = (): JSX.Element => (
 )
 
 /**
- * The first run against a server that keeps no home screen: it adds
- * Wildflower's starting apps to the server and writes the default home
- * screen, once, saying so meanwhile. An app the server won't add shows on
- * its tile that it needs adding.
+ * The first run against a server that keeps no home screen: it writes the
+ * default home screen, once, saying so meanwhile. It adds no app to the
+ * server: each tile asks to be added when it is first opened.
  */
 const SettingUpHomeScreen = (): JSX.Element => {
   const runAuthed = useRunAuthed()
@@ -197,7 +196,7 @@ const SettingUpHomeScreen = (): JSX.Element => {
     </HomeScreenState>
   ) : (
     <p className="text-body-2" role="status">
-      Adding Wildflower’s starting apps to your server…
+      Setting up your home screen…
     </p>
   )
 }

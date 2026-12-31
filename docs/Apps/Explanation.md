@@ -84,11 +84,11 @@ and what a newer launcher wrote there that an older one doesn't understand is
 kept as it was. Any app holding a wildcard scope can read and write this
 resource (#2039).
 
-When the launcher finds no home screen on the server, it registers each of
-Wildflower Health's apps in the catalog copy it ships with at the server's
-client registration endpoint, with no confirmation, then writes those apps
-as the home screen. It does so whenever no home screen is found. Other
-publishers' apps are added from Browse apps, which asks first.
+When the launcher finds no home screen on the server, it writes Wildflower
+Health's apps in the catalog copy it ships with as the home screen. It does
+so whenever no home screen is found. It adds no app to the server: a tile
+whose app the server doesn't hold asks to add it, with the same confirmation
+as Browse apps.
 
 A catalog app's tile launches through HALO's `$set-context`: the launcher
 posts the app's catalog `id` as `appID`, the server mints a launch for the

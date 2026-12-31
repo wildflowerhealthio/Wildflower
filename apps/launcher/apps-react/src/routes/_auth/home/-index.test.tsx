@@ -11,7 +11,7 @@ import {
 } from '@wildflowerhealthio/apps-core-js'
 import { ErrorBodyRendererContext } from '@wildflowerhealthio/react-tundraish'
 import { Array, Option, Schema } from 'effect'
-import { type JSX, type ReactNode, useEffect, useState } from 'react'
+import { type JSX, type ReactNode, useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 // The root context the `useRouteContext` mock reads; its `runAuthed` is set
@@ -59,7 +59,6 @@ import {
   stubCatalogAndServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
-import { CatalogBrowser } from '../../settings/apps/-catalog-browser.tsx'
 import { LaunchProblem, rememberLaunchProblem } from './-launch-error.ts'
 import { makeHomeTile } from './-tiles.tsx'
 import { AppsHomeBody, AppsHomeError, dragAnnouncementsOf } from './index.tsx'
@@ -102,11 +101,6 @@ const clinic: HomeScreen.Bookmark = {
 
 /** A registration's body, read for the catalog id it is for. */
 const softwareIdSentIn = Schema.decodeUnknownOption(Schema.Struct({ software_id: Schema.String }))
-
-/** A registration's body, read for the client id it asks for and the catalog id it is for. */
-const registrationSentIn = Schema.decodeUnknownOption(
-  Schema.Struct({ client_id: Schema.String, software_id: Schema.String })
-)
 
 /** The catalog id the client id `clientId` is registered for, among the default apps. */
 const softwareIdOf = (clientId: string): Option.Option<string> =>
@@ -245,57 +239,21 @@ describe('<AppsHomeError>', () => {
 })
 
 describe('the first run', () => {
-  test('says what it is doing, adds Wildflower’s starting apps, then writes the default home screen once', async () => {
+  test('says what it is doing, then writes the default home screen once, adding no app to the server', async () => {
     const store = homeScreenStore(Option.none())
     const requests = stubCatalogAndServer([], server(store))
     renderWithQueryClient(<HomeUnderTest />)
 
-    expect((await screen.findByRole('status')).textContent).toBe(
-      'Adding Wildflower’s starting apps to your server…'
-    )
+    expect((await screen.findByRole('status')).textContent).toBe('Setting up your home screen…')
     await screen.findByRole('link', { name: 'Wildflower Medications' })
 
     expect(store.storedHomeScreen()).toEqual(Option.some(DEFAULT_HOME_SCREEN))
     expect(sent(requests).filter((request) => !request.startsWith('GET /authorization'))).toEqual([
       'GET /Basic',
-      ...defaultApps.map(() => 'POST /authorization/register'),
       'POST /Basic',
     ])
     expect(defaultApps.map(({ app }) => app.publisher.id)).toEqual(
       defaultApps.map(() => AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID)
-    )
-  })
-
-  test('registers what the copy this build carries asks for, whatever the live catalog lists now', async () => {
-    const changedLive = bundledApps.map((app) =>
-      app.id === medications.id && app.preassignedCredentials !== undefined
-        ? {
-            ...app,
-            preassignedCredentials: {
-              ...app.preassignedCredentials,
-              redirectUris: ['https://elsewhere.example/'] as const,
-            },
-          }
-        : app
-    )
-    const store = homeScreenStore(Option.none())
-    const requests = stubCatalogAndServer([], server(store))
-    renderWithQueryClient(
-      <HomeUnderTest
-        catalogReadings={[CatalogReading.Live({ baseUrl: catalogBaseUrl, apps: changedLive })]}
-      />
-    )
-
-    await screen.findByRole('link', { name: 'Wildflower Medications' })
-    expect(
-      requests
-        .filter(({ path, method }) => method === 'POST' && path === '/authorization/register')
-        .map(({ body }) => body)
-    ).toEqual(
-      defaultApps.map(({ clientMetadata }) => ({
-        ...clientMetadata,
-        scope: Option.getOrUndefined(clientMetadata.scope),
-      }))
     )
   })
 
@@ -308,16 +266,9 @@ describe('the first run', () => {
     expect(sent(requests).filter((request) => request.startsWith('POST'))).toEqual([])
   })
 
-  test('passes over an app the server won’t add: its tile says it needs adding', async () => {
+  test('leaves an app the server doesn’t hold not added: its tile asks to add it', async () => {
     const store = homeScreenStore(Option.none())
-    stubCatalogAndServer([], (request) =>
-      request.method === 'POST' &&
-      softwareIdSentIn(request.body).pipe(
-        Option.exists(({ software_id: softwareId }) => softwareId === medications.id)
-      )
-        ? Response.json({ error: 'invalid_client_metadata' }, { status: 400 })
-        : server(store, [medications])(request)
-    )
+    const requests = stubCatalogAndServer([], server(store, [medications]))
     renderWithQueryClient(<HomeUnderTest />)
 
     await screen.findByRole('link', { name: 'Wildflower Plots' })
@@ -328,61 +279,7 @@ describe('the first run', () => {
       })
     })
     expect(store.storedHomeScreen()).toEqual(Option.some(DEFAULT_HOME_SCREEN))
-  })
-})
-
-describe('Browse before the first run', () => {
-  test('leaves Home with every starting app launchable, and no note read before the first run', async () => {
-    const store = homeScreenStore(Option.none())
-    // A server that keeps what is registered: nothing, until the first run.
-    const registered = new Set<string>()
-    stubCatalogAndServer([], (request) =>
-      Option.getOrElse(store.answer(request), () => {
-        if (request.method === 'POST' && request.path === '/authorization/register') {
-          const { client_id: clientId, software_id: softwareId } = Option.getOrThrow(
-            registrationSentIn(request.body)
-          )
-          registered.add(clientId)
-          return Response.json({ software_id: softwareId })
-        }
-        const clientId = request.path.split('/').at(-1) ?? ''
-        return registered.has(clientId)
-          ? Response.json({ software_id: Option.getOrThrow(softwareIdOf(clientId)) })
-          : holdingNoClient(request)
-      })
-    )
-    const BrowseThenHome = (): JSX.Element => {
-      const [page, setPage] = useState<'browse' | 'home'>('browse')
-      return page === 'browse' ? (
-        <>
-          <button type="button" onClick={() => setPage('home')}>
-            Go home
-          </button>
-          <CatalogBrowser catalogReadings={liveBundled} isReading={false} readAgain={() => {}} />
-        </>
-      ) : (
-        <HomeUnderTest />
-      )
-    }
-    renderWithQueryClient(<BrowseThenHome />)
-
-    const addMedications = await screen.findByRole('button', { name: 'Add Wildflower Medications' })
-    fireEvent.click(addMedications)
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add' }))
-    await waitFor(() => {
-      expect(store.storedHomeScreen()).toEqual(Option.some(DEFAULT_HOME_SCREEN))
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Go home' }))
-
-    await waitFor(() => {
-      expect(defaultApps.map(({ app }) => shownTileOf(app.name))).toEqual(
-        defaultApps.map(({ app }) => ({
-          text: `${app.name}${app.descriptionShort}`,
-          opens: 'link',
-        }))
-      )
-    })
-    expect(defaultApps).toHaveLength(8)
+    expect(sent(requests)).not.toContain('POST /authorization/register')
   })
 })
 

@@ -30,13 +30,4 @@ const keepStanding = async (
   queryClient.setQueryData(queryKey, standing)
 }
 
-/**
- * Forgets every standing read so far, after a change to which apps the
- * server holds that answers no single standing (the first run registers
- * several): nothing renders from a standing read before it, and each is
- * read again where it is shown.
- */
-const forgetStandings = (queryClient: QueryClient): Promise<void> =>
-  queryClient.resetQueries({ queryKey: [CATALOG_APP_STANDINGS] })
-
-export { catalogAppStandingQueryKey, forgetStandings, keepStanding }
+export { catalogAppStandingQueryKey, keepStanding }

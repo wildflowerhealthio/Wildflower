@@ -157,11 +157,7 @@ describe('useHomeScreenChanges', () => {
       requests
         .filter(({ method }) => method !== 'GET')
         .map(({ method, path }) => `${method} ${path}`)
-    ).toEqual([
-      ...defaultApps.map(() => 'POST /authorization/register'),
-      'POST /Basic',
-      'PUT /Basic/home',
-    ])
+    ).toEqual(['POST /Basic', 'PUT /Basic/home'])
   })
 
   test('reads again after a write that failed but landed, so the next change carries the right version', async () => {
