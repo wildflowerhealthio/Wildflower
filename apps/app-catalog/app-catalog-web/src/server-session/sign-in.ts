@@ -23,7 +23,7 @@ import {
   type SignInWindow,
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import type { Either } from 'effect'
-import { Data, Effect, Option } from 'effect'
+import { Data, Duration, Effect, Option } from 'effect'
 
 import {
   APP_CATALOG_CLIENT_ID,
@@ -34,7 +34,7 @@ import {
 
 /** The page's session with the server it sets apps up on. */
 interface ServerSession {
-  /** The server's FHIR base, which `?iss=` names. */
+  /** The server's FHIR base. */
   readonly serverUrl: string
   /** The base of the authorization API the server advertises (`…/authorization/`). */
   readonly authorizationApiUrl: string
@@ -57,6 +57,11 @@ const NOT_A_WILDFLOWER_SERVER =
 
 const NO_AUTHORIZATION_API =
   'This server doesn’t say where apps are added, so they can’t be added to it from here. It may need an update.'
+
+/** How long a server gets to answer before the page goes on without it. */
+const SERVER_TIMEOUT = Duration.seconds(20)
+
+const TOOK_TOO_LONG = 'It took too long to answer.'
 
 /** The authorization API `discovered` advertises, which apps are added and removed through. */
 const authorizationApiOf = (
@@ -106,6 +111,7 @@ const startSignIn = (
     )
   }).pipe(
     Effect.mapError((error: SignInError | AppsCannotBeSetUp) => error.reason),
+    Effect.timeoutFail({ duration: SERVER_TIMEOUT, onTimeout: () => TOOK_TOO_LONG }),
     Effect.either,
     Effect.provide(BrowserSignIn.layerFromWindow(page, RETAINED_SIGN_IN_REQUEST_KEY)),
     Effect.runPromise
@@ -152,7 +158,11 @@ const finishSignIn = (
       Effect.mapError((error: SignInError | AppsCannotBeSetUp) => ({
         reason: error.reason,
         serverUrl,
-      }))
+      })),
+      Effect.timeoutFail({
+        duration: SERVER_TIMEOUT,
+        onTimeout: () => ({ reason: TOOK_TOO_LONG, serverUrl }),
+      })
     )
   }).pipe(
     Effect.either,

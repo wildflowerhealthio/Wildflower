@@ -4,7 +4,7 @@ import type { JSX } from 'react'
 
 import { useServerConnection } from '../server-session/server-connection.ts'
 import type { SignInProblem } from '../server-session/sign-in.ts'
-import { ConnectServerButton, SignInAgain } from './-connect-server.tsx'
+import { ConnectServerButton, EndedSignIn } from './-connect-server.tsx'
 import styles from './-server-line.module.css'
 
 /** The host of the server at `serverUrl`, as a reader knows it. */
@@ -43,8 +43,7 @@ function ServerLine(): JSX.Element {
     case 'Expired':
       return (
         <div className={styles['server-line']}>
-          <p>Your sign-in to {hostOf(connection.serverUrl)} has ended.</p>
-          <SignInAgain serverUrl={connection.serverUrl} />
+          <EndedSignIn serverUrl={connection.serverUrl} />
         </div>
       )
   }

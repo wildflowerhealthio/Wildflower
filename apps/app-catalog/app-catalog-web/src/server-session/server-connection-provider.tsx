@@ -5,8 +5,9 @@ import { type JSX, type ReactNode, useCallback, useMemo, useState } from 'react'
 import { routeOf, type SettledBoot } from './boot.ts'
 import { ServerConnection, ServerConnectionContext } from './server-connection.ts'
 import { startSignIn } from './sign-in.ts'
+import { forgetSignedInServer } from './signed-in-server.ts'
 
-/** The slice of `window` a connection leaves from and rewrites. A real `Window` satisfies it. */
+/** The slice of `window` a connection leaves from. A real `Window` satisfies it. */
 interface ConnectionPage extends SignInWindow {
   readonly location: SignInWindow['location'] & Pick<Location, 'pathname' | 'search' | 'assign'>
 }
@@ -18,8 +19,6 @@ interface ServerConnectionProviderProps {
   readonly page: ConnectionPage
   /** The directory the page is served from. */
   readonly basepath: string
-  /** Takes `?iss=` out of the address bar. */
-  readonly forgetServerInUrl: () => void
   readonly children: ReactNode
 }
 
@@ -28,7 +27,6 @@ function ServerConnectionProvider({
   boot,
   page,
   basepath,
-  forgetServerInUrl,
   children,
 }: ServerConnectionProviderProps): JSX.Element {
   const [connection, setConnection] = useState<ServerConnection>(() =>
@@ -43,6 +41,7 @@ function ServerConnectionProvider({
       return Either.match(started, {
         onLeft: (reason) => reason,
         onRight: (signInUrl) => {
+          forgetSignedInServer(page)
           page.location.assign(signInUrl)
           return undefined
         },
@@ -52,8 +51,8 @@ function ServerConnectionProvider({
   )
   const disconnect = useCallback((): void => {
     setConnection(ServerConnection.NotConnected({ signInProblem: Option.none() }))
-    forgetServerInUrl()
-  }, [forgetServerInUrl])
+    forgetSignedInServer(page)
+  }, [page])
   const expire = useCallback((): void => {
     setConnection((current) =>
       ServerConnection.$is('Connected')(current)

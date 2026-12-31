@@ -1,5 +1,5 @@
 import { Option } from 'effect'
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
 import {
   SERVER_URL,
@@ -8,7 +8,7 @@ import {
   stubServer,
   type StubServerOptions,
 } from '../stub-server.test-helpers.ts'
-import { Boot, bootPage } from './boot.ts'
+import { Boot, bootPage, waitsOnServer } from './boot.ts'
 import { APP_CATALOG_CLIENT_ID, APP_CATALOG_SCOPE } from './registration.ts'
 
 const ISS = encodeURIComponent(SERVER_URL)
@@ -51,7 +51,7 @@ describe('bootPage', () => {
     })
   })
 
-  it('should come back signed in where it was opened, with the server and no launch in the URL', async () => {
+  it('should come back signed in where it was opened, and again on a reload, naming no server in the URL', async () => {
     const { page, asked } = await launchAt(`/pr-7/app/some-id?q=x&iss=${ISS}&launch=nonce-1`)
     page.navigate(`/pr-7/?code=code-1&state=${asked.get('state')}&iss=${ISS}`)
     const boot = await bootPage(page, '/pr-7/')
@@ -64,8 +64,18 @@ describe('bootPage', () => {
         },
       })
     )
-    expect(page.url()).toBe(`/pr-7/app/some-id?q=x&iss=${ISS}`)
+    expect(page.url()).toBe('/pr-7/app/some-id?q=x')
     expect([...page.stored.values()].join('')).not.toContain('the-token')
+
+    // A reload signs in to the same server again, with no launch: that is spent.
+    expect(waitsOnServer(page)).toBe(true)
+    expect(await bootPage(page, '/pr-7/')).toEqual(Boot.Leaving())
+    const askedAgain = new URL(page.left.at(-1) ?? '').searchParams
+    expect([askedAgain.get('aud'), askedAgain.get('launch')]).toEqual([SERVER_URL, null])
+
+    // Coming Back from the server instead finds the public catalog.
+    expect(waitsOnServer(page)).toBe(false)
+    expect(page.url()).toBe('/pr-7/app/some-id?q=x')
   })
 
   it('should say why a sign-in failed, and not try again on a reload', async () => {
@@ -78,6 +88,23 @@ describe('bootPage', () => {
         : boot._tag
     ).toEqual(Option.some(Option.some(SERVER_URL)))
     expect(page.url()).toBe('/pr-7/')
+    expect(waitsOnServer(page)).toBe(false)
+  })
+
+  it('should go on without a server that never answers', async () => {
+    vi.useFakeTimers()
+    const page = stubPage(`/pr-7/?iss=${ISS}&launch=nonce-1`, stubServer())
+    const booting = bootPage({ ...page, fetch: () => new Promise(() => undefined) }, '/pr-7/')
+    await vi.advanceTimersByTimeAsync(20_000)
+    vi.useRealTimers()
+    expect(await booting).toEqual(
+      Boot.SignedOut({
+        signInProblem: Option.some({
+          reason: 'It took too long to answer.',
+          serverUrl: Option.some(SERVER_URL),
+        }),
+      })
+    )
   })
 
   it.each([
@@ -100,7 +127,7 @@ describe('bootPage', () => {
       }
       page.navigate(`/pr-7/?code=code-1&state=${asked.get('state')}`)
       await bootPage(page, '/pr-7/')
-      expect(page.url()).toBe(`/pr-7/?iss=${ISS}`)
+      expect(page.url()).toBe('/pr-7/')
     }
   )
 })

@@ -1,10 +1,13 @@
+import { QueryClient } from '@tanstack/react-query'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import catalogJson from '../../public/apps.json' with { type: 'json' }
 import { renderSiteAt } from '../render-site.test-helpers.tsx'
+import { waitsOnServer } from '../server-session/boot.ts'
 import { APP_CATALOG_CLIENT_ID } from '../server-session/registration.ts'
+import { rememberSignedInServer } from '../server-session/signed-in-server.ts'
 import { type AuthorizedRequest, SERVER_URL } from '../stub-server.test-helpers.ts'
 
 // jsdom has no modal `<dialog>`: opening and closing one is its `open` attribute.
@@ -111,12 +114,29 @@ describe('an app’s page, for the reader’s server', () => {
     ])
   })
 
+  it('should show a change the server confirmed even when reading again fails', async () => {
+    let changed = false
+    renderSiteAt(`/app/${medications.id}`, {
+      signedIn: true,
+      queryClient: new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } }),
+      answer: ({ method }) => {
+        if (method === 'POST') changed = true
+        return method === 'GET' && changed ? new Response(null, { status: 503 }) : undefined
+      },
+    })
+    await press(`Add to ${HOST}`)
+    expect((await (await onYourServer()).findByRole('status')).textContent).toBe(
+      `Wildflower Medications is set up on ${HOST}.`
+    )
+  })
+
   it('should not say an add failed when the server made it and only its answer was lost', async () => {
     renderSiteAt(`/app/${medications.id}`, { signedIn: true, losesAnswersToChanges: true })
     await press(`Add to ${HOST}`)
     expect((await (await onYourServer()).findByRole('status')).textContent).toBe(
-      `Set up on ${HOST}.`
+      `Wildflower Medications is set up on ${HOST}.`
     )
+    expect(document.activeElement).toBe((await onYourServer()).getByRole('status'))
     expect((await onYourServer()).queryByRole('alert')).toBeNull()
   })
 
@@ -152,7 +172,7 @@ describe('an app’s page, for the reader’s server', () => {
         { error: 'InsufficientScope', missingScopes: ['wildflower/Client.c'] },
         { status: 403 }
       ),
-      'Your sign-in isn’t allowed to add apps. Disconnect, then connect again and allow it.',
+      'Your sign-in isn’t allowed to add apps. Sign in again and allow it.',
     ],
     [
       'to try again, for anything else',
@@ -224,28 +244,39 @@ describe('the list, for the reader’s server', () => {
     ])
   })
 
-  it('should be the public catalog again once disconnected, with the server out of the URL', async () => {
-    const { router } = renderSiteAt(`/?q=wild&iss=${encodeURIComponent(SERVER_URL)}`, {
+  it('should be the public catalog again once disconnected, and stay so on a reload', async () => {
+    const { page } = renderSiteAt('/', {
       signedIn: true,
       clients: { [MEDICATIONS_CLIENT_ID]: medications.id },
     })
+    rememberSignedInServer(page, SERVER_URL)
     await screen.findByText('Set up')
-    await router.navigate({ to: '/', search: { q: 'medications' } })
-    expect(router.state.location.search).toEqual({ q: 'medications', iss: SERVER_URL })
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
     expect(await screen.findByRole('button', { name: 'connect your server' })).toBeTruthy()
     expect(screen.queryByText('Set up')).toBeNull()
     expect(screen.queryByText('From your server')).toBeNull()
-    await waitFor(() => {
-      expect(router.state.location.searchStr).toBe('?q=medications')
-    })
+    expect(waitsOnServer(page)).toBe(false)
   })
 
-  it.each(['/?iss=1', '/?iss=a&iss=b'])(
-    'should still open at %s, which names no server',
-    async (url) => {
-      renderSiteAt(url)
-      expect(await screen.findByRole('link', { name: medications.name })).toBeTruthy()
-    }
-  )
+  it('should say when the server’s own apps can’t be read, and try again', async () => {
+    let answers = false
+    renderSiteAt('/', {
+      signedIn: true,
+      queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+      serverCatalogAnswers: () => answers,
+    })
+    const unread = await screen.findByText(/Couldn’t read the apps that come with your server/)
+    answers = true
+    fireEvent.click(within(unread).getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('link', { name: 'Wildflower Server Docs' })).toBeTruthy()
+  })
+
+  it('should connect a server from a dialog outside the sentence that offers it', async () => {
+    renderSiteAt('/')
+    const offer = await screen.findByRole('button', { name: 'connect your server' })
+    fireEvent.click(offer)
+    const dialog = screen.getByRole('dialog', { name: 'Add apps to your server' })
+    expect(offer.closest('p')?.contains(dialog)).toBe(false)
+    expect(within(dialog).queryByText(/Demo Server/)).toBeNull()
+  })
 })

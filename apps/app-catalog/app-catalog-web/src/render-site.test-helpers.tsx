@@ -4,7 +4,7 @@ import { render } from '@testing-library/react'
 import { Option } from 'effect'
 import { type MockInstance, vi } from 'vite-plus/test'
 
-import { buildRouter, forgetServer } from './router.ts'
+import { buildRouter } from './router.ts'
 import { Boot } from './server-session/boot.ts'
 import { ServerConnectionProvider } from './server-session/server-connection-provider.tsx'
 import type { SignInProblem } from './server-session/sign-in.ts'
@@ -68,9 +68,6 @@ const renderSiteAt = (
         }
         page={page}
         basepath="/"
-        forgetServerInUrl={() => {
-          forgetServer(router)
-        }}
       >
         <RouterProvider router={router} />
       </ServerConnectionProvider>

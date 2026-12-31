@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { PageLoading } from '@wildflowerhealthio/react-tundraish'
 import { Array, Option } from 'effect'
 import type { JSX } from 'react'
@@ -7,6 +8,7 @@ import { useServerApps } from '../set-up-apps/set-up-apps.ts'
 import { AppDetails } from './-app-details.tsx'
 import { CatalogRead } from './-catalog-read.tsx'
 import { PageTitle } from './-page-title.tsx'
+import { ServerAppsUnread } from './-server-apps.tsx'
 
 /** That the catalog lists no app with the id in the URL, with the way to those it does. */
 const AppNotListed = (): JSX.Element => (
@@ -20,24 +22,35 @@ const AppNotListed = (): JSX.Element => (
   </>
 )
 
+/**
+ * An id the public catalog doesn't list: one of the connected server's own
+ * apps, once they are read, or no app at all.
+ */
+function AppFromServer({ id }: { readonly id: string }): JSX.Element {
+  const { data: serverApps, isLoading, isError, refetch } = useServerApps()
+  if (isLoading) return <PageLoading message="Asking your server…" />
+  return Array.findFirst(serverApps ?? [], (app) => app.id === id).pipe(
+    Option.map((app) => <ListedAppPage key={app.id} app={app} />),
+    Option.getOrElse(() => (isError ? <ServerAppsUnread retry={refetch} /> : <AppNotListed />))
+  )
+}
+
+const ListedAppPage = ({ app }: { readonly app: AppCatalog.App }): JSX.Element => (
+  <>
+    <title>{`${app.name} · Wildflower App Catalog`}</title>
+    <AppDetails app={app} />
+  </>
+)
+
 /** `/app/<id>`: the app the catalog, or the connected server's own, lists under that id. */
 function AppPage(): JSX.Element {
   const { id } = Route.useParams()
-  const { serverApps, isLoading } = useServerApps()
   return (
     <CatalogRead>
       {(catalog) =>
-        Array.findFirst([...catalog, ...serverApps], (app) => app.id === id).pipe(
-          Option.map((app) => (
-            <>
-              <title>{`${app.name} · Wildflower App Catalog`}</title>
-              <AppDetails app={app} />
-            </>
-          )),
-          // It may be one of the server's own, which are still on their way.
-          Option.getOrElse(() =>
-            isLoading ? <PageLoading message="Asking your server…" /> : <AppNotListed />
-          )
+        Array.findFirst(catalog, (app) => app.id === id).pipe(
+          Option.map((app) => <ListedAppPage key={app.id} app={app} />),
+          Option.getOrElse(() => <AppFromServer id={id} />)
         )
       }
     </CatalogRead>

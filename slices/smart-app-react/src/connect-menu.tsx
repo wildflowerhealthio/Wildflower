@@ -40,7 +40,7 @@ interface FhirR4ConnectMenuProps {
    * launch's callback.
    */
   readonly redirectUri: string
-  /** The one-click choices, grouped by server; defaults to {@link DEFAULT_SERVER_PRESET_GROUPS}. */
+  /** The one-click choices, grouped by server; defaults to `serverPresetGroupsFor('fhir-r4')`. */
   readonly presetGroups?: readonly ServerPresetGroup[]
   /**
    * Why the last launch failed, when the page was reached by failing one —
@@ -52,8 +52,8 @@ interface FhirR4ConnectMenuProps {
 
 /**
  * Props for a {@link ConnectMenu} that signs the Wildflower launcher in to a
- * server. The menu picks the server, from the wildflower target's
- * `serverPresetGroupsFor` groups and its entries; the caller runs the sign-in.
+ * server. The menu picks the server, from its preset groups and its entries;
+ * the caller runs the sign-in.
  */
 interface WildflowerConnectMenuProps {
   readonly target: 'wildflower'

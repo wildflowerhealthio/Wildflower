@@ -9,7 +9,7 @@ import type { AppChange } from './set-up-apps.ts'
 /** Why what is set up couldn't be read. */
 const readFailureNoteOf = (failure: unknown): string =>
   isInsufficientScopeBody(failure)
-    ? 'Your sign-in isn’t allowed to see which apps are set up. Disconnect, then connect again and allow it.'
+    ? 'Your sign-in isn’t allowed to see which apps are set up. Sign in again and allow it.'
     : 'Couldn’t check which apps are set up on your server.'
 
 const REFUSED_REGISTRATION: Readonly<
@@ -39,8 +39,7 @@ const changeFailureNoteOf = (appChange: AppChange, failure: unknown): string => 
     ),
     Match.when(
       isInsufficientScopeBody,
-      () =>
-        `Your sign-in isn’t allowed to ${verb} apps. Disconnect, then connect again and allow it.`
+      () => `Your sign-in isn’t allowed to ${verb} apps. Sign in again and allow it.`
     ),
     Match.orElse(() => `Couldn’t ${verb} it. Try again in a moment.`)
   )

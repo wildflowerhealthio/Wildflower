@@ -1,3 +1,4 @@
+import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Array } from 'effect'
 import type { JSX } from 'react'
 
@@ -6,9 +7,30 @@ import { CatalogListApp } from './-catalog-list.tsx'
 import listStyles from './-catalog-list.module.css'
 import styles from './-server-apps.module.css'
 
+/** Props for {@link ServerAppsUnread}. */
+interface ServerAppsUnreadProps {
+  /** Handed down rather than read here: mounting a second reader of a failed query starts it again. */
+  readonly retry: () => unknown
+}
+
+/** That the apps that come with the server couldn't be read, with another try. */
+const ServerAppsUnread = ({ retry }: ServerAppsUnreadProps): JSX.Element => (
+  <p role="alert">
+    Couldn’t read the apps that come with your server.{' '}
+    <LinkButton
+      onClick={() => {
+        void retry()
+      }}
+    >
+      Try again
+    </LinkButton>
+  </p>
+)
+
 /** The apps that come with the connected server, above the catalog's; nothing when there are none. */
 function ServerApps(): JSX.Element | null {
-  const { serverApps } = useServerApps()
+  const { data: serverApps, isError, refetch } = useServerApps()
+  if (serverApps === undefined) return isError ? <ServerAppsUnread retry={refetch} /> : null
   if (Array.isEmptyReadonlyArray(serverApps)) return null
   return (
     <section className={styles['server-apps']} aria-labelledby="server-apps-title">
@@ -24,4 +46,4 @@ function ServerApps(): JSX.Element | null {
   )
 }
 
-export { ServerApps }
+export { ServerApps, ServerAppsUnread }

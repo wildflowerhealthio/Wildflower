@@ -2,6 +2,7 @@ import { withLocalNetworkAccessHint } from '@wildflowerhealthio/fhir-r4-react/sm
 import { Dialog, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { ConnectMenu } from '@wildflowerhealthio/smart-app-react/connect-menu'
 import { type JSX, type ReactNode, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { useServerConnection } from '../server-session/server-connection.ts'
 
@@ -15,7 +16,11 @@ interface ConnectServerButtonProps {
   readonly children: ReactNode
 }
 
-/** Opens the choice of a server to connect, and leaves to sign in to the one picked. */
+/**
+ * Opens the choice of a server to connect, and leaves to sign in to the one
+ * picked. The dialog is put at the end of the page: the button may stand in a
+ * sentence, which can't hold one.
+ */
 function ConnectServerButton({ inline = false, children }: ConnectServerButtonProps): JSX.Element {
   const { connect } = useServerConnection()
   const [choosing, setChoosing] = useState(false)
@@ -31,16 +36,20 @@ function ConnectServerButton({ inline = false, children }: ConnectServerButtonPr
           {children}
         </button>
       )}
-      <Dialog
-        open={choosing}
-        onClose={() => {
-          setChoosing(false)
-        }}
-      >
-        {choosing ? (
-          <ConnectMenu target="wildflower" connect={connect} presetGroups={NO_DEMO_SERVERS} />
-        ) : null}
-      </Dialog>
+      {createPortal(
+        <Dialog
+          open={choosing}
+          title="Add apps to your server"
+          onClose={() => {
+            setChoosing(false)
+          }}
+        >
+          {choosing ? (
+            <ConnectMenu target="wildflower" connect={connect} presetGroups={NO_DEMO_SERVERS} />
+          ) : null}
+        </Dialog>,
+        document.body
+      )}
     </>
   )
 }
@@ -92,4 +101,18 @@ function SignInAgain({ serverUrl }: SignInAgainProps): JSX.Element {
   )
 }
 
-export { ConnectServerButton, SignInAgain }
+/** Says the sign-in to `serverUrl` has ended, with the way to sign in again or to stop. */
+function EndedSignIn({ serverUrl }: SignInAgainProps): JSX.Element {
+  const { disconnect } = useServerConnection()
+  return (
+    <>
+      <p>
+        Your sign-in to {new URL(serverUrl).host} has ended.{' '}
+        <LinkButton onClick={disconnect}>Disconnect</LinkButton>
+      </p>
+      <SignInAgain serverUrl={serverUrl} />
+    </>
+  )
+}
+
+export { ConnectServerButton, EndedSignIn, SignInAgain }

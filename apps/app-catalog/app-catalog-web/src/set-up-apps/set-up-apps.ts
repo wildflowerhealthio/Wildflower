@@ -14,7 +14,7 @@ import {
 } from '@wildflowerhealthio/app-catalog-core-js/registration'
 import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
 import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
-import { Data, Effect, Schema } from 'effect'
+import { Array, Data, Effect, Schema } from 'effect'
 
 import { ServerConnection, useServerConnection } from '../server-session/server-connection.ts'
 import type { ServerSession } from '../server-session/sign-in.ts'
@@ -74,15 +74,26 @@ type AppChange = Data.TaggedEnum<{
 }>
 const AppChange = Data.taggedEnum<AppChange>()
 
+/** `clients` once `appChange` is made: with the app's client registered for its entry, or without it. */
+const clientsAfter = (
+  clients: readonly ListedClient[],
+  appChange: AppChange
+): readonly ListedClient[] => {
+  const { client_id: clientId, software_id: softwareId } = appChange.clientMetadata
+  const others = Array.filter(clients, (client) => client.clientId !== clientId)
+  return AppChange.$is('Add')(appChange) ? [...others, { clientId, softwareId }] : others
+}
+
 /**
  * Adds an app to the connected server or removes it, then reads again what is
  * set up, whether or not it worked: a server can make a change and lose the
- * answer.
+ * answer. A change the server confirmed shows even if that read fails.
  */
 const useChangeApp = (): UseMutationResult<unknown, unknown, AppChange> => {
   const { expire } = useServerConnection()
   const session = useSession()
   const queryClient = useQueryClient()
+  const queryKey = setUpAppsQueryKey(session?.serverUrl ?? '')
   return useMutation<unknown, unknown, AppChange>({
     mutationFn: (appChange) => {
       if (session === null) throw new Error('no server is connected')
@@ -93,11 +104,16 @@ const useChangeApp = (): UseMutationResult<unknown, unknown, AppChange> => {
           runOnServer<unknown, unknown>(session, removeCatalogApp(clientMetadata)),
       })
     },
+    onSuccess: (_standing, appChange) => {
+      queryClient.setQueryData<readonly ListedClient[]>(
+        queryKey,
+        (clients) => clients && clientsAfter(clients, appChange)
+      )
+    },
     onError: (failure) => {
       if (isSignInRefused(failure)) expire()
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: setUpAppsQueryKey(session?.serverUrl ?? '') }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   })
 }
 
@@ -115,31 +131,22 @@ const fetchServerCatalog = async (
   return decodeCatalog(await response.json())
 }
 
-/** The apps that come with the connected server, and whether they are still being read. */
-interface ServerApps {
-  /** None while no server is connected, or when they can't be read: the public catalog is whole without them. */
-  readonly serverApps: AppCatalog.Catalog
-  readonly isLoading: boolean
-}
-
 /**
- * The apps that come with the connected server. Reading them needs no sign-in,
- * so they stay when the page's has expired.
+ * The apps that come with the connected server, read without its sign-in, so
+ * they stay when that has ended. No read while no server is connected.
  */
-const useServerApps = (): ServerApps => {
+const useServerApps = (): UseQueryResult<AppCatalog.Catalog> => {
   const { connection } = useServerConnection()
   const serverUrl = ServerConnection.$match(connection, {
     NotConnected: () => '',
     Connected: ({ session }) => session.serverUrl,
     Expired: ({ serverUrl: expiredServerUrl }) => expiredServerUrl,
   })
-  const { data, isLoading } = useQuery({
+  return useQuery({
     queryKey: ['server-catalog', serverUrl],
     enabled: serverUrl !== '',
     queryFn: ({ signal }) => fetchServerCatalog(serverUrl, signal),
-    retry: false,
   })
-  return { serverApps: data ?? [], isLoading }
 }
 
 export { AppChange, useChangeApp, useServerApps, useSetUpApps }

@@ -32,6 +32,8 @@ interface StubServerOptions {
   readonly clients?: Readonly<Record<string, string | null>>
   /** Answers a request at its authorization API in the server's place; `undefined` leaves it to the server. */
   readonly answer?: (request: AuthorizedRequest) => Response | undefined
+  /** Whether its own catalog can be read, asked at each read. */
+  readonly serverCatalogAnswers?: () => boolean
   /** Whether it makes each change but answers that it failed. */
   readonly losesAnswersToChanges?: boolean
   /** What its SMART configuration says beyond, or instead of, a Wildflower server's. */
@@ -69,6 +71,7 @@ const decodeMetadata = Schema.decodeUnknownSync(
 const stubServer = ({
   clients: startingClients = {},
   answer = () => undefined,
+  serverCatalogAnswers = () => true,
   losesAnswersToChanges = false,
   configuration = {},
   catalogText = JSON.stringify(catalogJson),
@@ -94,7 +97,11 @@ const stubServer = ({
       const url = urlOf(input)
       if (!url.startsWith(SERVER_URL)) return new Response(catalogText)
       const path = url.slice(SERVER_URL.length)
-      if (path === '/apps') return Response.json(serverCatalogJson)
+      if (path === '/apps') {
+        return serverCatalogAnswers()
+          ? Response.json(serverCatalogJson)
+          : new Response(null, { status: 503 })
+      }
       if (path === '/.well-known/smart-configuration') {
         return Response.json({
           authorization_endpoint: `${SERVER_URL}/oauth/authorize`,

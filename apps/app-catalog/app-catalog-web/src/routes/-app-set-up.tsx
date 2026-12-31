@@ -5,6 +5,7 @@ import {
   type ClientRegistration,
 } from '@wildflowerhealthio/app-catalog-core-js/registration'
 import { ConfirmDialog, ErrorBanner } from '@wildflowerhealthio/react-tundraish'
+import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Option } from 'effect'
 import { type JSX, useEffect, useRef, useState } from 'react'
 
@@ -13,7 +14,7 @@ import { useServerConnection } from '../server-session/server-connection.ts'
 import type { SignInProblem } from '../server-session/sign-in.ts'
 import { changeFailureNoteOf, readFailureNoteOf } from '../set-up-apps/failure-notes.ts'
 import { AppChange, useChangeApp, useSetUpApps } from '../set-up-apps/set-up-apps.ts'
-import { ConnectServerButton, SignInAgain } from './-connect-server.tsx'
+import { ConnectServerButton, EndedSignIn, SignInAgain } from './-connect-server.tsx'
 import { hostOf, problemTextOf } from './-server-line.tsx'
 import styles from './-app-set-up.module.css'
 
@@ -52,6 +53,7 @@ interface AppOnServerProps {
 /** Props for {@link ChangeFailure}. */
 interface ChangeFailureProps {
   readonly changeApp: AppOnServerProps['changeApp']
+  readonly serverUrl: string
   /** The change offered here: another's failure says nothing, since the app now stands as it asked. */
   readonly offered: AppChange['_tag']
 }
@@ -61,9 +63,12 @@ interface ChangeFailureProps {
  * was lost can have worked all the same, and then the app stands as asked and
  * the other change is the one offered.
  */
-const ChangeFailure = ({ changeApp, offered }: ChangeFailureProps): JSX.Element | null =>
+const ChangeFailure = ({ changeApp, serverUrl, offered }: ChangeFailureProps): JSX.Element | null =>
   changeApp.isError && changeApp.variables._tag === offered ? (
-    <p role="alert">{changeFailureNoteOf(changeApp.variables, changeApp.error)}</p>
+    <>
+      <p role="alert">{changeFailureNoteOf(changeApp.variables, changeApp.error)}</p>
+      {isInsufficientScopeBody(changeApp.error) ? <SignInAgain serverUrl={serverUrl} /> : null}
+    </>
   ) : null
 
 /** Props for {@link StandingLine}. */
@@ -106,7 +111,7 @@ function AddApp({
   const host = hostOf(serverUrl)
   return (
     <>
-      {changeApp.isSuccess && changeApp.variables._tag === 'Remove' ? (
+      {changeApp.variables?._tag === 'Remove' ? (
         <StandingLine justChanged>{`${app.name} was removed from ${host}.`}</StandingLine>
       ) : null}
       <p>
@@ -114,7 +119,7 @@ function AddApp({
           ? `You’ve signed in to ${app.name} on ${host} before. Add it so your launcher can open it.`
           : `Adding it lets ${app.name} ask for the access listed below. You still approve it the first time you sign in to it.`}
       </p>
-      <ChangeFailure changeApp={changeApp} offered="Add" />
+      <ChangeFailure changeApp={changeApp} serverUrl={serverUrl} offered="Add" />
       <button
         type="button"
         className="button-2 filled"
@@ -123,7 +128,7 @@ function AddApp({
           changeApp.mutate(AppChange.Add({ clientMetadata }))
         }}
       >
-        {changeApp.isPending ? 'Adding…' : `Add to ${host}`}
+        {changeApp.isPending && changeApp.variables._tag === 'Add' ? 'Adding…' : `Add to ${host}`}
       </button>
     </>
   )
@@ -133,7 +138,8 @@ function AddApp({
 function SetUpApp({ app, clientMetadata, serverUrl, changeApp }: AppOnServerProps): JSX.Element {
   const [confirming, setConfirming] = useState(false)
   const host = hostOf(serverUrl)
-  const justAdded = changeApp.isSuccess && changeApp.variables._tag === 'Add'
+  // Whether or not the answer to it was lost: the app stands as it asked.
+  const justAdded = changeApp.variables?._tag === 'Add'
   const stopConfirming = (): void => {
     setConfirming(false)
   }
@@ -146,7 +152,7 @@ function SetUpApp({ app, clientMetadata, serverUrl, changeApp }: AppOnServerProp
         <p>It’s the app you’re using now, so it can’t be removed from here.</p>
       ) : (
         <>
-          <ChangeFailure changeApp={changeApp} offered="Remove" />
+          <ChangeFailure changeApp={changeApp} serverUrl={serverUrl} offered="Remove" />
           <div className={styles['app-set-up__buttons']}>
             <a href={launcherUrlFor(serverUrl)}>Go to your launcher</a>
             <button
@@ -194,15 +200,19 @@ function OnConnectedServer({ app, serverUrl }: OnConnectedServerProps): JSX.Elem
     ) : (
       <>
         <p role="alert">{readFailureNoteOf(setUpApps.error)}</p>
-        <button
-          type="button"
-          className="button-2 outline"
-          onClick={() => {
-            void setUpApps.refetch()
-          }}
-        >
-          Try again
-        </button>
+        {isInsufficientScopeBody(setUpApps.error) ? (
+          <SignInAgain serverUrl={serverUrl} />
+        ) : (
+          <button
+            type="button"
+            className="button-2 outline"
+            onClick={() => {
+              void setUpApps.refetch()
+            }}
+          >
+            Try again
+          </button>
+        )}
       </>
     )
   }
@@ -270,12 +280,7 @@ function AppSetUp({ app }: { readonly app: AppCatalog.App }): JSX.Element {
         // Keyed by the app, so another app's page starts with no change made.
         <OnConnectedServer key={app.id} app={app} serverUrl={connection.session.serverUrl} />
       ) : null}
-      {connection._tag === 'Expired' ? (
-        <>
-          <p>Your sign-in to {hostOf(connection.serverUrl)} has ended.</p>
-          <SignInAgain serverUrl={connection.serverUrl} />
-        </>
-      ) : null}
+      {connection._tag === 'Expired' ? <EndedSignIn serverUrl={connection.serverUrl} /> : null}
     </section>
   )
 }

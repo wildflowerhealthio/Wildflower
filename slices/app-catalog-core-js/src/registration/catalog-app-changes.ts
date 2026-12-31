@@ -26,11 +26,9 @@ type FailureOf<Endpoint extends keyof RegistrationEndpoints> = Effect.Effect.Err
 const isClientNotFound = Schema.is(ClientRegistration.ClientNotFoundSchema)
 
 /**
- * The client the server holds under `clientId`, if any: the one read that
- * decides whether a catalog app is added. Per client, because the server's
- * client list (`GET /authorization/clients`) carries no `software_id`; once
- * it does, one list read can stand in for this, and nothing else here
- * changes.
+ * The client the server holds under `clientId`, if any, which decides where
+ * one catalog app stands. `catalogAppStandingAmong` answers the same for every
+ * app at once, from the server's list of clients.
  */
 const readStoredClient = (
   clientId: string

@@ -106,12 +106,13 @@ with a SMART launch (`?iss=` and `launch`), or the reader picks a server with
 "connect your server". Either way it signs in there
 (`src/server-session/`, over `authorization-core/smart-client`), refusing
 before it leaves a server that isn't a Wildflower one, and comes back to the
-page it was on. The access token stays in memory and lasts minutes; `?iss=`
-stays in the URL, so a reload signs in again. A request the server refuses as
-no longer signed in offers to sign in again, back to the same page. A failed
-sign-in is said on the list and on an app's page, and neither a reload nor
-coming Back from the server repeats it. Disconnect forgets
-the sign-in.
+page it was on. The access token stays in memory and lasts minutes. The tab
+remembers which server it is signed in to (`signed-in-server.ts`), so a reload
+signs in again, and the URL names none, so a copied link takes nobody to it. A
+request the server refuses as no longer signed in offers to sign in again, back
+to the same page. A failed sign-in is said on the list and on an app's page,
+and neither a reload nor coming Back from the server repeats it. A server that
+doesn't answer in 20 seconds is given up on. Disconnect forgets the sign-in.
 
 Signed in (`src/set-up-apps/`):
 
@@ -161,7 +162,5 @@ The page writes the router's default form, the last two as JSON arrays
 (`?tag=%5B%22fitness%22%5D`), and reads a hand-written link leniently:
 `?tag=fitness` or `?tag=fitness&tag=vitals` too, `?q=2024` as text, and a
 tag or publisher id it does not know dropped. Typing replaces the history
-entry; pressing a chip adds one, so Back undoes it. While a server is connected
-every page's URL also names it (`?iss=`), so a link copied then asks whoever
-opens it to sign in there; disconnect first for a link to share. The search field shows
+entry; pressing a chip adds one, so Back undoes it. The search field shows
 what was typed while the URL catches up.

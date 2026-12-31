@@ -21,7 +21,7 @@ interface ServerConnectionActions {
    * Resolves to why it can't, or to nothing once the page is leaving.
    */
   readonly connect: (serverUrl: string) => Promise<string | undefined>
-  /** Forgets the sign-in, and the server's name in the address bar. */
+  /** Forgets the sign-in, and which server it was to. */
   readonly disconnect: () => void
   /** Records that the server refused the sign-in as no longer valid. */
   readonly expire: () => void

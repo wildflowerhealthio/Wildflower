@@ -11,12 +11,17 @@ import {
   searchWithoutAuthorizationResponse,
   type SignInWindow,
 } from '@wildflowerhealthio/authorization-core/smart-client'
-import { Data, Either, Option, pipe } from 'effect'
+import { Data, Either, Option } from 'effect'
 
 import { finishSignIn, type ServerSession, type SignInProblem, startSignIn } from './sign-in.ts'
+import {
+  forgetSignedInServer,
+  readSignedInServer,
+  rememberSignedInServer,
+} from './signed-in-server.ts'
 
-/** The query parameter naming the server, as a SMART launch names it. */
-const ISS_PARAM = 'iss'
+/** The parameters a SMART launch arrives in, which are the server's rather than the route's. */
+const LAUNCH_PARAMS = ['iss', 'launch'] as const
 
 /** The slice of `window` a boot reads and rewrites. A real `Window` satisfies it. */
 interface BootPage extends SignInWindow {
@@ -38,18 +43,10 @@ const Boot = Data.taggedEnum<Boot>()
 /** What a load that stays on the page found. */
 type SettledBoot = Exclude<Boot, { readonly _tag: 'Leaving' }>
 
-/** `search` with `?iss=` naming `serverUrl` and no `launch`, which is spent once used. */
-const searchNamingServer = (search: string, serverUrl: string): string => {
-  const params = new URLSearchParams(search)
-  params.delete('launch')
-  params.set(ISS_PARAM, serverUrl)
-  return `?${params.toString()}`
-}
-
 /** The in-app route `pathname` and `search` name under `basepath`, without the server's own parameters. */
 const routeOf = (pathname: string, search: string, basepath: string): string => {
   const params = new URLSearchParams(search)
-  for (const name of [ISS_PARAM, 'launch']) params.delete(name)
+  for (const name of LAUNCH_PARAMS) params.delete(name)
   const query = params.toString()
   const path = pathname.startsWith(basepath) ? pathname.slice(basepath.length) : ''
   return `/${path}${query === '' ? '' : `?${query}`}`
@@ -67,78 +64,88 @@ const underBasepath = (basepath: string, returnTo: string | undefined): URL => {
   return target.origin === root.origin && target.pathname.startsWith(basepath) ? target : root
 }
 
-/**
- * Boots `page`, served from `basepath`.
- *
- * - Back from a sign-in that worked: signed in, at the route it was started
- *   from, with `?iss=` naming the server so a reload signs in again.
- * - Back from one that failed: signed out, with why. The answer leaves the
- *   URL, and so does `?iss=`, so a reload doesn't try again by itself.
- * - Opened with a launch (`?iss=`, and `launch` for one from a launcher):
- *   leaves to sign in to the server it names, with the public catalog in its
- *   place in the history, for a reader who comes Back instead.
- * - Otherwise: signed out.
- */
-const bootPage = async (page: BootPage, basepath: string): Promise<Boot> => {
-  const { pathname, search } = page.location
-  if (isAuthorizationResponse(search)) {
-    const finished = await finishSignIn(page, basepath, search)
-    return pipe(
-      finished,
-      Either.match({
-        onLeft: (signInProblem) => {
-          page.history.replaceState(
-            null,
-            '',
-            `${pathname}${searchWithoutAuthorizationResponse(search)}`
-          )
-          return Boot.SignedOut({ signInProblem: Option.some(signInProblem) })
-        },
-        onRight: Option.match({
-          onNone: () => Boot.SignedOut({ signInProblem: Option.none() }),
-          onSome: ({ session, returnTo }) => {
-            const settled = underBasepath(basepath, returnTo)
-            page.history.replaceState(
-              null,
-              '',
-              `${settled.pathname}${searchNamingServer(settled.search, session.serverUrl)}`
-            )
-            return Boot.SignedIn({ session })
-          },
-        }),
-      })
-    )
-  }
+/** The sign-in a load should start by itself: to which server, and with which launch, if any. */
+interface SignInToStart {
+  readonly serverUrl: string
+  readonly launch: string | undefined
+}
 
-  const arriving = arrivingSmartLaunchFrom(search).pipe(
+/**
+ * The sign-in `page` should start: the launch it was opened with, or else one
+ * to the server this tab was signed in to before a reload.
+ */
+const signInToStart = (page: BootPage): Option.Option<SignInToStart> =>
+  arrivingSmartLaunchFrom(page.location.search).pipe(
     Option.flatMap(({ iss, launch }) =>
       Option.map(Option.fromNullable(normalizeServerUrl(iss)), (serverUrl) => ({
         serverUrl,
         launch,
       }))
+    ),
+    Option.orElse(() =>
+      Option.map(readSignedInServer(page), (serverUrl) => ({ serverUrl, launch: undefined }))
     )
   )
-  if (Option.isNone(arriving)) return Boot.SignedOut({ signInProblem: Option.none() })
-  const { serverUrl, launch } = arriving.value
+
+/** Whether booting `page` waits on a server, so there is something to say meanwhile. */
+const waitsOnServer = (page: BootPage): boolean =>
+  isAuthorizationResponse(page.location.search) || Option.isSome(signInToStart(page))
+
+/**
+ * Boots `page`, served from `basepath`.
+ *
+ * - Back from a sign-in that worked: signed in, at the route it was started
+ *   from, and the tab remembers the server.
+ * - Back from one that failed: signed out, with why.
+ * - Opened with a launch (`?iss=`, and `launch` for one from a launcher), or
+ *   reloaded while signed in: leaves to sign in, with the public catalog in its
+ *   place in the history, for a reader who comes Back instead.
+ * - Otherwise: signed out.
+ *
+ * Whatever comes of it, the server's parameters leave the URL.
+ */
+const bootPage = async (page: BootPage, basepath: string): Promise<Boot> => {
+  const { pathname, search } = page.location
+  const settleAt = (returnTo: string | undefined): void => {
+    const settled = underBasepath(basepath, returnTo)
+    page.history.replaceState(null, '', `${settled.pathname}${settled.search}`)
+  }
+  if (isAuthorizationResponse(search)) {
+    const finished = await finishSignIn(page, basepath, search)
+    return Either.match(finished, {
+      onLeft: (signInProblem) => {
+        settleAt(routeOf(pathname, searchWithoutAuthorizationResponse(search), basepath))
+        return Boot.SignedOut({ signInProblem: Option.some(signInProblem) })
+      },
+      onRight: Option.match({
+        onNone: () => Boot.SignedOut({ signInProblem: Option.none() }),
+        onSome: ({ session, returnTo }) => {
+          settleAt(returnTo)
+          rememberSignedInServer(page, session.serverUrl)
+          return Boot.SignedIn({ session })
+        },
+      }),
+    })
+  }
+
+  const toStart = signInToStart(page)
+  if (Option.isNone(toStart)) return Boot.SignedOut({ signInProblem: Option.none() })
+  const { serverUrl, launch } = toStart.value
+  forgetSignedInServer(page)
   const returnTo = routeOf(pathname, search, basepath)
   const started = await startSignIn(page, basepath, serverUrl, { launch, returnTo })
+  settleAt(returnTo)
   return Either.match(started, {
-    onLeft: (reason) => {
-      const settled = underBasepath(basepath, returnTo)
-      page.history.replaceState(null, '', `${settled.pathname}${settled.search}`)
-      return Boot.SignedOut({
+    onLeft: (reason) =>
+      Boot.SignedOut({
         signInProblem: Option.some({ reason, serverUrl: Option.some(serverUrl) }),
-      })
-    },
+      }),
     onRight: (signInUrl) => {
-      // What Back returns to: the public catalog, not a second sign-in.
-      const settled = underBasepath(basepath, returnTo)
-      page.history.replaceState(null, '', `${settled.pathname}${settled.search}`)
       page.location.assign(signInUrl)
       return Boot.Leaving()
     },
   })
 }
 
-export { Boot, bootPage, ISS_PARAM, routeOf }
+export { Boot, bootPage, routeOf, waitsOnServer }
 export type { BootPage, SettledBoot }
