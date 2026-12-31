@@ -15,6 +15,7 @@ import {
 } from '../../testing/combined-records.test-helpers.ts'
 import {
   afterSteps,
+  detached,
   drBrown,
   earlierIntoSharedTyra,
   fileSetRecordOf,
@@ -72,20 +73,6 @@ describe('ImportPlan.get', () => {
       found: Option.map(found, ({ record }) => record.batchScopedKeys),
       missing: Option.isNone(missing),
     }).toEqual({ found: Option.some(['a.har/tyra', 'b.pdf/tyra']), missing: true })
-  })
-})
-
-describe('ImportPlan.has', () => {
-  it('should hold a record’s key, and not a key the plan has no entry for', () => {
-    // Arrange
-    const plan = samplePlan()
-
-    // Act
-    const held = ImportPlan.has(plan, RecordKeyed.keyOf(tyraA))
-    const notHeld = ImportPlan.has(plan, keyByBatchScopedKey('nowhere'))
-
-    // Assert
-    expect({ held, notHeld }).toEqual({ held: true, notHeld: false })
   })
 })
 
@@ -228,6 +215,9 @@ describe('ImportPlan.keysToDecide', () => {
       )
     )
 
+  /** Tyra from a hospital, keyed by `hospital-tyra`. */
+  const fromHospital = fileSetRecordOf(detached(tyraWire('hospital-tyra')), 'tyra', 'hospital.dcm')
+
   it('should give one key, that of the terminal record, for an undecided record with two other constituents', () => {
     // Arrange — the pharmacy's and the clinic's Tyra combined into the lab's, which is asked of the reviewer
     const plan = withCombination(
@@ -279,6 +269,21 @@ describe('ImportPlan.keysToDecide', () => {
 
     // Assert
     expect(keys).toEqual([RecordKeyed.keyOf(fromLab), RecordKeyed.keyOf(fromPharmacy)])
+  })
+
+  it('should give one key for the records one question asks about, the first of them still undecided, beside each other record asked about', () => {
+    // Arrange — the pharmacy's Tyra kept out, and the server holding a Patient the clinic's may be
+    const asked = planAsking([fromPharmacy, fromClinic, fromLab, fromHospital], [fromClinic])
+    const plan = ImportPlan.choose(asked, [RecordKeyed.keyOf(fromPharmacy)], RecordChoice.DontAdd())
+
+    // Act
+    const keys = [asked, plan].map(ImportPlan.keysToDecide)
+
+    // Assert
+    expect(keys).toEqual([
+      [fromPharmacy, fromClinic].map(RecordKeyed.keyOf),
+      [fromClinic, fromLab].map(RecordKeyed.keyOf),
+    ])
   })
 
   it('should give none when every record is decided, combined ones included', () => {

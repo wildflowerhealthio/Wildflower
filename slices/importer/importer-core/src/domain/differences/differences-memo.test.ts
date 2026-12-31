@@ -97,7 +97,11 @@ describe('DifferencesMemo.differencesOf, from a record of another patient', () =
   it('should have the patient among the differences, though the two references read alike, of the record itself and of it with fields changed', () => {
     // Arrange
     const memo = DifferencesMemo.make([
-      RecordWithMatches.make(weight, [matchWith(storedWeight, ofAnotherPatient)]),
+      RecordWithMatches.make({
+        record: weight,
+        matches: [matchWith(storedWeight, ofAnotherPatient)],
+        matchesWithIncomingRecords: [],
+      }),
     ])
     const storedWeightAmended = stored({ ...weightWire, id: 'o-1', status: 'amended' })
 
@@ -129,9 +133,11 @@ describe('DifferencesMemo.differencesOf, from a record of another patient', () =
     const differencesKnowing = (grade: MatchGrade.Type): readonly Difference.Type[] =>
       DifferencesMemo.differencesOf(
         DifferencesMemo.make([
-          RecordWithMatches.make(weight, [
-            matchWith(storedWeight, Option.none(), Option.some(grade)),
-          ]),
+          RecordWithMatches.make({
+            record: weight,
+            matches: [matchWith(storedWeight, Option.none(), Option.some(grade))],
+            matchesWithIncomingRecords: [],
+          }),
         ]),
         IncomingResource.resourceOf(weight),
         storedWeight
@@ -152,14 +158,22 @@ describe('DifferencesMemo.differencesOf, from a record of another patient', () =
     const differences = {
       noEvidence: DifferencesMemo.differencesOf(
         DifferencesMemo.make([
-          RecordWithMatches.make(weight, [matchWith(storedWeight, Option.none())]),
+          RecordWithMatches.make({
+            record: weight,
+            matches: [matchWith(storedWeight, Option.none())],
+            matchesWithIncomingRecords: [],
+          }),
         ]),
         IncomingResource.resourceOf(weight),
         storedWeight
       ),
       ...(() => {
         const memo = DifferencesMemo.make([
-          RecordWithMatches.make(weight, [matchWith(storedWeight, ofAnotherPatient)]),
+          RecordWithMatches.make({
+            record: weight,
+            matches: [matchWith(storedWeight, ofAnotherPatient)],
+            matchesWithIncomingRecords: [],
+          }),
         ])
         return {
           anotherServerRecord: DifferencesMemo.differencesOf(

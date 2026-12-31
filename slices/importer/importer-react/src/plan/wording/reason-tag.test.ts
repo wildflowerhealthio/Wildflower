@@ -12,6 +12,7 @@ import {
   RecordChoice,
   type RecordKey,
   RecordKeyed,
+  type RecordWithMatches,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
@@ -56,10 +57,19 @@ const tyraByName: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
   },
 ]
 
+/** A record's match with another of the import: Tyra from another file, by family name alone. */
+const tyraFromAnotherFile: Arr.NonEmptyReadonlyArray<RecordWithMatches.MatchWithIncomingRecord> = [
+  {
+    incomingRecord: RecordKeyed.keyOf(incomingRecordOf(tyraWire(), 'Tyra')),
+    basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+  },
+]
+
 /** Every reason a suggestion can give. */
 const REASONS: readonly Suggestion.Reason[] = [
   Suggestion.reasonForMatches(tyraByName, () => ({ differences: [], identifiersAdded: [] })),
   Suggestion.reasonForMatches(tyraByIdentifier, () => ({ differences: [], identifiersAdded: [] })),
+  Suggestion.MatchesIncomingRecords({ matchesWithIncomingRecords: tyraFromAnotherFile }),
   Suggestion.NamesNoPatient(),
   Suggestion.NoMatch(),
 ]
@@ -75,6 +85,7 @@ describe('ReasonTag.isDecided', () => {
     ).toEqual([
       ['MatchNotCertain', false, true],
       ['MatchCertain', true, false],
+      ['MatchesIncomingRecords', false, true],
       ['NamesNoPatient', false, true],
       ['NoMatch', true, false],
     ])
@@ -230,6 +241,25 @@ describe('ReasonTag.decisionReasonOf', () => {
         evidence: EvidenceOfDifferentEntities.BirthDatesAtOdds(),
         matchesByNameOnly: 1,
       })
+    )
+  })
+})
+
+describe('ReasonTag.decisionReasonOf a record that matches others of the import', () => {
+  it('counts them', () => {
+    // Arrange
+    const entry = PlanEntry.make(
+      incomingRecordOf(tyraWire(), 'Tyra'),
+      Suggestion.make(
+        Option.none(),
+        Suggestion.MatchesIncomingRecords({ matchesWithIncomingRecords: tyraFromAnotherFile })
+      )
+    )
+    if (!ReasonTag.isAskedEntry(entry)) throw new Error('Tyra needs a decision')
+
+    // Act & Assert
+    expect(ReasonTag.decisionReasonOf(entry, [])).toEqual(
+      DecisionReason.MatchesIncomingRecords({ count: 1 })
     )
   })
 })

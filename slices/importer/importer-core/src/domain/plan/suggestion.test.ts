@@ -4,7 +4,12 @@ import type { Array as Arr } from 'effect'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { storedBrown, storedTyra } from '../../testing/import-plan.test-helpers.ts'
+import {
+  keyByBatchScopedKey,
+  storedBrown,
+  storedTyra,
+} from '../../testing/import-plan.test-helpers.ts'
+import type * as RecordWithMatches from '../candidates/record-with-matches.ts'
 import * as Difference from '../differences/difference.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
@@ -34,6 +39,15 @@ const tyraByIdentifier: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
   },
 ]
 
+/** A record's matches with other records of the import: one by family name alone. */
+const anotherIncomingByName: Arr.NonEmptyReadonlyArray<RecordWithMatches.MatchWithIncomingRecord> =
+  [
+    {
+      incomingRecord: keyByBatchScopedKey('a.har/tyra'),
+      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+    },
+  ]
+
 /** A merge that changes nothing of the certain match. */
 const noChanges = (): Omit<Parameters<typeof Suggestion.MatchCertain>[0], 'matches'> => ({
   differences: [],
@@ -60,11 +74,12 @@ describe('Suggestion.make', () => {
 })
 
 describe('Suggestion.isAskedOfReviewer', () => {
-  it('should list a record under Needs a decision when it has matches and none certain, or it names no patient', () => {
+  it('should list a record under Needs a decision when it has matches and none certain, matches another record of the import, or names no patient', () => {
     // Arrange
     const reasons: readonly Suggestion.Reason[] = [
       Suggestion.reasonForMatches(brownByName, noChanges),
       Suggestion.reasonForMatches(tyraByIdentifier, noChanges),
+      Suggestion.MatchesIncomingRecords({ matchesWithIncomingRecords: anotherIncomingByName }),
       Suggestion.NamesNoPatient(),
       Suggestion.NoMatch(),
     ]
@@ -79,6 +94,7 @@ describe('Suggestion.isAskedOfReviewer', () => {
     expect(needsDecision).toEqual([
       ['MatchNotCertain', true],
       ['MatchCertain', false],
+      ['MatchesIncomingRecords', true],
       ['NamesNoPatient', true],
       ['NoMatch', false],
     ])
@@ -86,11 +102,12 @@ describe('Suggestion.isAskedOfReviewer', () => {
 })
 
 describe('Suggestion.blocksImportWithNoReviewer', () => {
-  it('should block on a record with matches and none certain, and on no other', () => {
+  it('should block on a record with matches and none certain and on one that matches another record of the import, and on no other', () => {
     // Arrange
     const reasons: readonly Suggestion.Reason[] = [
       Suggestion.reasonForMatches(brownByName, noChanges),
       Suggestion.reasonForMatches(tyraByIdentifier, noChanges),
+      Suggestion.MatchesIncomingRecords({ matchesWithIncomingRecords: anotherIncomingByName }),
       Suggestion.NamesNoPatient(),
       Suggestion.NoMatch(),
     ]
@@ -105,8 +122,33 @@ describe('Suggestion.blocksImportWithNoReviewer', () => {
     expect(blocks).toEqual([
       ['MatchNotCertain', true],
       ['MatchCertain', false],
+      ['MatchesIncomingRecords', true],
       ['NamesNoPatient', false],
       ['NoMatch', false],
+    ])
+  })
+})
+
+describe('Suggestion.matchesOf and matchesWithIncomingRecordsOf', () => {
+  it('should read the server records apart from the import’s own, each off the reason that holds them', () => {
+    // Arrange
+    const reasons = [
+      Suggestion.reasonForMatches(brownByName, noChanges),
+      Suggestion.MatchesIncomingRecords({ matchesWithIncomingRecords: anotherIncomingByName }),
+      Suggestion.NoMatch(),
+    ]
+
+    // Act
+    const matches = reasons.map((reason) => [
+      Suggestion.matchesOf(reason),
+      Suggestion.matchesWithIncomingRecordsOf(reason),
+    ])
+
+    // Assert
+    expect(matches).toEqual([
+      [brownByName, []],
+      [[], anotherIncomingByName],
+      [[], []],
     ])
   })
 })

@@ -2,6 +2,7 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { FileSet, fileSetRecordsOf } from '@wildflowerhealthio/importer-core/domain'
 import { formatRegistry } from '@wildflowerhealthio/importer-core/formats'
 import {
+  everyoneSeparate,
   importFileSetRecordsWithSuggestions,
   importWithSuggestions,
 } from '@wildflowerhealthio/importer-core/import-with-suggestions'
@@ -185,7 +186,7 @@ describe.each([
   )
 
   it('should write each fill on its own person after file sets are read again', async () => {
-    // Arrange — the split session beside a LifeLabs report
+    // Arrange — the split session beside a LifeLabs report, of whose person the account's holder shares the name and states no birth date
     const read = await run(
       Effect.flatMap(lifeLabsPick(), (report) =>
         readPickedFiles(formatRegistry, [customerAndStatuses, report, history])
@@ -215,7 +216,8 @@ describe.each([
       importFileSetRecordsWithSuggestions(
         fileSetRecordsOf({ fileSets }),
         FindCandidates.nothingFound,
-        FindExternalReferenceTargets.nothingFound
+        FindExternalReferenceTargets.nothingFound,
+        everyoneSeparate
       )
     )
 

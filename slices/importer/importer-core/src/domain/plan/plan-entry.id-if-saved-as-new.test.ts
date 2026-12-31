@@ -31,15 +31,16 @@ describe('PlanEntry.idIfSavedAsNew', () => {
    * any, and is no match when there are none.
    */
   const tyraEntryMatchedTo = (...matched: readonly FhirResourceWithId[]): PlanEntry.Type => {
-    const withMatches = RecordWithMatches.make(
-      tyraRecord,
-      matched.map((resource) => ({
+    const withMatches = RecordWithMatches.make({
+      record: tyraRecord,
+      matches: matched.map((resource) => ({
         resource,
         basis: MatchBasis.ByNameOnly({
           nameAgreement: HumanNameAgreement.FamilyOnly(),
         }),
-      }))
-    )
+      })),
+      matchesWithIncomingRecords: [],
+    })
     return PlanEntry.make(
       withMatches.record,
       Suggestion.make(

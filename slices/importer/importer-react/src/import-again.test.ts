@@ -6,7 +6,10 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart/in-process'
 import { persistTransactionBundle } from '@wildflowerhealthio/fhir-r4/clients'
 import { formatRegistry } from '@wildflowerhealthio/importer-core/formats'
-import { importWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import {
+  asTickedAtFirst,
+  importWithSuggestions,
+} from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import {
   FindCandidates,
   FindExternalReferenceTargets,
@@ -23,7 +26,7 @@ import { describe, expect, it } from 'vite-plus/test'
 /**
  * Covers that importing the same files again writes nothing: each import
  * golden's picks imported with every suggestion taken onto an empty server
- * inside the process, then imported the same way onto what that wrote.
+ * inside the process, the records presumed one person combined, then imported the same way onto what that wrote.
  */
 
 /** The golden whose `Binary`, a keyless record, is written again (#1888). */
@@ -40,7 +43,8 @@ const importOnto = async (
       formatRegistry,
       picks,
       FindCandidates.findCandidatesOnServer,
-      FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+      FindExternalReferenceTargets.findExternalReferenceTargetsOnServer,
+      asTickedAtFirst
     ).pipe(Effect.provide(extractorReadingPrintedText))
   )
   const outcomes = await runSmart(persistTransactionBundle(resources))

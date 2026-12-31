@@ -52,7 +52,7 @@ import {
   stored,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
+import { planOf, planWith, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
 import {
   combineCandidatesOfType,
   recordsToCombineOf,
@@ -151,6 +151,52 @@ describe('combineIncomingRecords, the terminal record saved as new', () => {
       labels: ['Create', 'CombinedIntoNewRecord'],
       outcome: { _tag: 'CombinedIntoNewRecord', id: fromLab.provisionalId.id },
     })
+  })
+})
+
+describe('combineIncomingRecords, a terminal record with no choice', () => {
+  it('should save it as new when it waited only on whether it is one person with others of the import', () => {
+    // Arrange
+    const asked = planOf([fromLab, fromPharmacy, fromClinic])
+
+    // Act
+    const plan = withCombination(asked, fromPharmacy, fromLab)
+
+    // Assert — the clinic's is still asked about
+    expect({
+      before: labelsOf(asked, [fromLab, fromPharmacy, fromClinic]),
+      after: labelsOf(plan, [fromLab, fromPharmacy, fromClinic]),
+      chosen: entryIn(plan, fromLab).chosen,
+    }).toEqual({
+      before: ['Open', 'Open', 'Open'],
+      after: ['Create', 'CombinedIntoNewRecord', 'Open'],
+      chosen: Option.some(RecordChoice.SaveAsNewRecord()),
+    })
+  })
+
+  it('should leave it undecided when the server holds a record it may be', () => {
+    // Arrange
+    const asked = planOf(
+      [fromLab, fromPharmacy],
+      serverHolding([[keyOf(fromLab), fuzzyMatches([storedTyra, 'probable'])]])
+    )
+
+    // Act
+    const plan = withCombination(asked, fromPharmacy, fromLab)
+
+    // Assert
+    expect(labelsOf(plan, [fromLab, fromPharmacy])).toEqual(['Open', 'CombinedIntoUndecidedRecord'])
+  })
+
+  it('should keep the choice the reviewer made for it', () => {
+    // Arrange
+    const notAdded = planWith([fromLab, fromPharmacy], [[fromLab, RecordChoice.DontAdd()]])
+
+    // Act
+    const plan = withCombination(notAdded, fromPharmacy, fromLab)
+
+    // Assert
+    expect(entryIn(plan, fromLab).chosen).toEqual(Option.some(RecordChoice.DontAdd()))
   })
 })
 
@@ -788,9 +834,12 @@ describe('combineIncomingRecords, an implied record that is terminal or on a cha
   })
 
   it('should leave out an implied record combined into another that no kept record names or is combined with', () => {
-    // Arrange — the implied ghost combined into the implied Tyra, beside the pharmacy's Tyra
+    // Arrange — the implied ghost combined into the implied Tyra, beside the pharmacy's Tyra kept separate
     const plan = withCombination(
-      planOf([impliedByLab, impliedGhost, fromPharmacy]),
+      planWith(
+        [impliedByLab, impliedGhost, fromPharmacy],
+        [[fromPharmacy, RecordChoice.SaveAsNewRecord()]]
+      ),
       impliedGhost,
       impliedByLab
     )
@@ -977,18 +1026,24 @@ describe('recordsToCombineOf', () => {
 
 describe('combineIncomingRecords, implied records', () => {
   it('should write an implied record nothing names once a decoded record is combined into it', () => {
-    // Arrange — the lab only implies Tyra, and no record of the import names her
+    // Arrange — the lab only implies Tyra, no record of the import names her, and she is kept separate at first
     const impliedByLab = fileSetRecordOf(fromLab.resource, 'tyra#placeholder', 'lifelabs.pdf', {
       isImplied: true,
     })
-    const suggested = planOf([impliedByLab, fromPharmacy])
+    const keptSeparate = planWith(
+      [impliedByLab, fromPharmacy],
+      [
+        [impliedByLab, RecordChoice.SaveAsNewRecord()],
+        [fromPharmacy, RecordChoice.SaveAsNewRecord()],
+      ]
+    )
 
     // Act
-    const plan = withCombination(suggested, fromPharmacy, impliedByLab)
+    const plan = withCombination(keptSeparate, fromPharmacy, impliedByLab)
 
     // Assert
     expect({
-      before: labelsOf(suggested, [impliedByLab, fromPharmacy]),
+      before: labelsOf(keptSeparate, [impliedByLab, fromPharmacy]),
       after: labelsOf(plan, [impliedByLab, fromPharmacy]),
     }).toEqual({
       before: ['Unneeded', 'Create'],
@@ -1104,13 +1159,19 @@ describe('combineIncomingRecords, implied records', () => {
       'tyra',
       'rexall.har'
     )
-    const suggested = planOf([fromLab, pharmacyNamingBrown, drBrown])
+    const keptSeparate = planWith(
+      [fromLab, pharmacyNamingBrown, drBrown],
+      [
+        [fromLab, RecordChoice.SaveAsNewRecord()],
+        [pharmacyNamingBrown, RecordChoice.SaveAsNewRecord()],
+      ]
+    )
 
     // Act
-    const plan = withCombination(suggested, pharmacyNamingBrown, fromLab)
+    const plan = withCombination(keptSeparate, pharmacyNamingBrown, fromLab)
 
     // Assert
-    expect([suggested, plan].map((asChosen) => labelsOf(asChosen, [drBrown]))).toEqual([
+    expect([keptSeparate, plan].map((asChosen) => labelsOf(asChosen, [drBrown]))).toEqual([
       ['Create'],
       ['Unneeded'],
     ])
@@ -1214,25 +1275,31 @@ const identifierTextsOf = (resources: readonly FhirResource[]): readonly string[
     .map(({ system, value }) => `${system.href}|${value}`)
 
 /**
- * The plan of `generated` after `steps`, and after them each record a
- * decision is waited on (`ImportPlan.keysToDecide`) saved as new or not
- * added by turns, so the records combined into it are decided with it.
+ * `plan` with the first record a decision is waited on
+ * (`ImportPlan.keysToDecide`) saved as new or not added by turns, so the
+ * records combined into it are decided with it, until none is waited on.
  */
+const withEveryRecordDecided = (plan: ImportPlan.Type, turn = 0): ImportPlan.Type => {
+  const [key] = ImportPlan.keysToDecide(plan)
+  return key === undefined
+    ? plan
+    : withEveryRecordDecided(
+        ImportPlan.choose(
+          plan,
+          [key],
+          turn % 2 === 0 ? RecordChoice.SaveAsNewRecord() : RecordChoice.DontAdd()
+        ),
+        turn + 1
+      )
+}
+
+/** The plan of `generated` after `steps`, and that plan with every record decided ({@link withEveryRecordDecided}). */
 const plansAfter = (
   generated: GeneratedImport,
   steps: readonly PlanStep[]
 ): { readonly plan: ImportPlan.Type; readonly decided: ImportPlan.Type } => {
   const plan = steps.reduce(afterPlanStep, generatedPlanOf(generated))
-  const decided = ImportPlan.keysToDecide(plan).reduce(
-    (decidedSoFar, key, index) =>
-      ImportPlan.choose(
-        decidedSoFar,
-        [key],
-        index % 2 === 0 ? RecordChoice.SaveAsNewRecord() : RecordChoice.DontAdd()
-      ),
-    plan
-  )
-  return { plan, decided }
+  return { plan, decided: withEveryRecordDecided(plan) }
 }
 
 /**

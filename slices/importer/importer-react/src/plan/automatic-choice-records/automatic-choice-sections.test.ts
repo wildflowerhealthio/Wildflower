@@ -105,6 +105,7 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc
     reason: fc.constantFrom<RecordShape['reason']>(
       'MatchNotCertain',
       'MatchCertain',
+      'MatchesIncomingRecords',
       'NamesNoPatient',
       'NoMatch'
     ),
@@ -156,6 +157,22 @@ const recordOf = (
   ])
 }
 
+/** The reason of a record that matches another of the import by name alone: one no plan here holds, since what a section lists reads the reason's tag. */
+const matchingTyraIncoming = Suggestion.MatchesIncomingRecords({
+  matchesWithIncomingRecords: [
+    {
+      incomingRecord: RecordKeyed.keyOf(
+        recordOf(wireOf('Patient', 'Tyra'), 'tyra', {
+          fileName: 'tyra.har',
+          alsoIn: Option.none(),
+          isImplied: false,
+        })
+      ),
+      basis: nameBasisGraded('possible'),
+    },
+  ],
+})
+
 /**
  * The record of `shape`, the `index`th of its plan: one server record of
  * its type it could merge into (two for several identity matches), the
@@ -191,6 +208,10 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
           Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
           reasonHoldingMatchesOf(found, { differences })
         ),
+    },
+    MatchesIncomingRecords: {
+      searchResult: ResourceMatch.NothingFound(),
+      suggest: () => Suggestion.make(Option.none(), matchingTyraIncoming),
     },
     NamesNoPatient: {
       searchResult: ResourceMatch.NothingFound(),

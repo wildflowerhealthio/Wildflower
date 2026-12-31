@@ -74,7 +74,7 @@ import {
   HIDE_LABEL,
   IMPORT_PLAN_KICKER,
   IMPORTING_PLAN_KICKER,
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   NO_RECORDS_READ_SENTENCE,
   NONE_NEW_OR_UPDATED_SENTENCE,
   NOT_RECOGNISED_LINE,
@@ -314,10 +314,10 @@ describe('the texts said in place of each other', () => {
     ])
   })
 
-  it('counts the records that need a decision, singular for one', () => {
-    expect([needsADecisionLabel(1), needsADecisionLabel(2)]).toEqual([
-      '1 record needs a decision',
-      '2 records need a decision',
+  it('counts the decisions to make, singular for one', () => {
+    expect([decisionsToMakeLabel(1), decisionsToMakeLabel(2)]).toEqual([
+      '1 decision to make',
+      '2 decisions to make',
     ])
   })
 })
@@ -340,6 +340,21 @@ describe('decisionMetaLine', () => {
         decisionMetaLine({ isOpen: false, reason: DecisionReason.NoPatientNamed(), referrers })
       )
     ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
+  })
+
+  it('says how many other imported records a record matches, before what references it', () => {
+    expect(
+      [1, 2].map((count) =>
+        decisionMetaLine({
+          isOpen: true,
+          reason: DecisionReason.MatchesIncomingRecords({ count }),
+          referrers: 3,
+        })
+      )
+    ).toEqual([
+      'Not selected · matches 1 other imported record · referenced by 3 records',
+      'Not selected · matches 2 other imported records · referenced by 3 records',
+    ])
   })
 
   it('says an identity match is about another patient, or has another birth date or name, by the evidence that it is another entity’s', () => {

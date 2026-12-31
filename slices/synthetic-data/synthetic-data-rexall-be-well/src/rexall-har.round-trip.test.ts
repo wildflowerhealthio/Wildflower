@@ -13,7 +13,10 @@ import {
 import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { fileSetRecordsOf, FileSet, notesOf } from '@wildflowerhealthio/importer-core/domain'
 import { formatRegistry, isSourceFileOf } from '@wildflowerhealthio/importer-core/formats'
-import { importFileSetRecordsWithSuggestions } from '@wildflowerhealthio/importer-core/import-with-suggestions'
+import {
+  everyoneSeparate,
+  importFileSetRecordsWithSuggestions,
+} from '@wildflowerhealthio/importer-core/import-with-suggestions'
 import {
   fileSetsOf,
   FindCandidates,
@@ -95,7 +98,8 @@ const importHar = async (har: string): Promise<Imported> => {
     importFileSetRecordsWithSuggestions(
       fileSetRecordsOf({ fileSets }),
       FindCandidates.nothingFound,
-      FindExternalReferenceTargets.nothingFound
+      FindExternalReferenceTargets.nothingFound,
+      everyoneSeparate
     )
   )
   const resources = written.filter((resource) => !isSourceFileOf('har', resource))

@@ -784,100 +784,94 @@ describe('carryChoicesOver, the plan read again', () => {
   })
 })
 
-describe('carryChoicesOver, a combination into an incoming record', () => {
-  it.each([
-    { read: 'as it was', onto: () => planOf([fromLab, fromPharmacy]), isCarriedOver: true },
-    {
-      read: 'with the other record now on the server',
-      onto: () =>
-        planOf(
-          [fromLab, fromPharmacy],
-          serverHolding([[RecordKeyed.keyOf(fromLab), exactMatches(storedLabTyra)]])
-        ),
-      isCarriedOver: true,
-    },
-    {
-      read: 'with its own record now on the server, where it goes',
-      onto: () =>
-        planOf(
-          [fromLab, fromPharmacy],
-          serverHolding([[RecordKeyed.keyOf(fromPharmacy), exactMatches(storedLabTyra)]])
-        ),
-      isCarriedOver: false,
-    },
-    {
-      read: 'with a match by name it was never offered',
-      onto: () =>
-        planOf(
-          [fromLab, fromPharmacy],
-          serverHolding([
-            [RecordKeyed.keyOf(fromPharmacy), fuzzyMatches([storedLabTyra, 'probable'])],
-          ])
-        ),
-      isCarriedOver: false,
-    },
-    { read: 'without the other record', onto: () => planOf([fromPharmacy]), isCarriedOver: false },
-  ])(
-    'should carry it over, or name it not carried over, for a batch read again $read',
-    ({ onto, isCarriedOver }) => {
-      // Arrange — the pharmacy's Tyra combined into the lab's
-      const from = withCombination(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
+describe('carryChoicesOver, records that may be one person', () => {
+  /** Whether each of the lab's and the pharmacy's Tyras has a choice in `plan`. */
+  const areChosen = (plan: ImportPlan.Type): readonly boolean[] =>
+    [fromLab, fromPharmacy].map((fileSetRecord) =>
+      Option.isSome(entryIn(plan, fileSetRecord).chosen)
+    )
 
+  it.each([
+    {
+      answer: 'combined',
+      answered: () => withCombination(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab),
+    },
+    {
+      answer: 'kept separate',
+      answered: () =>
+        ImportPlan.choose(
+          planOf([fromLab, fromPharmacy]),
+          [fromLab, fromPharmacy].map(RecordKeyed.keyOf),
+          RecordChoice.SaveAsNewRecord()
+        ),
+    },
+  ])(
+    'should ask about them afresh once read again, though they were $answer, and name the choices of both',
+    ({ answered }) => {
       // Act
-      const { plan, keysOfChoicesNotCarriedOver } = carryChoicesOver({ from, onto: onto() })
+      const { plan, keysOfChoicesNotCarriedOver } = carryChoicesOver({
+        from: answered(),
+        onto: planOf([fromLab, fromPharmacy]),
+      })
 
       // Assert
       expect({
-        chosen: entryIn(plan, fromPharmacy).chosen,
+        areChosen: areChosen(plan),
+        keysToDecide: ImportPlan.keysToDecide(plan),
         keysOfChoicesNotCarriedOver,
       }).toEqual({
-        chosen: isCarriedOver ? entryIn(from, fromPharmacy).chosen : Option.none(),
-        keysOfChoicesNotCarriedOver: isCarriedOver ? [] : [RecordKeyed.keyOf(fromPharmacy)],
+        areChosen: [false, false],
+        keysToDecide: [RecordKeyed.keyOf(fromLab)],
+        keysOfChoicesNotCarriedOver: [fromLab, fromPharmacy].map(RecordKeyed.keyOf),
       })
     }
   )
 
-  it('should not carry it over for a record whose identity match on the server, once evidently a stranger, may now be its own', () => {
-    // Arrange — the server held the pharmacy's number for a Patient born another day, and now holds it for one born on Tyra's
-    const strangerUnder = (birthDate: string): ReturnType<typeof stored> =>
-      stored({ ...tyraWire('rx-tyra', { birthDate }, OTHER_SOURCE), id: 'stranger' })
-    const holding = (birthDate: string): ImportPlan.Type =>
-      planOf(
-        [fromLab, fromPharmacy],
-        serverHolding([[RecordKeyed.keyOf(fromPharmacy), exactMatches(strangerUnder(birthDate))]])
-      )
-    const from = withCombination(holding('1950-01-01'), fromPharmacy, fromLab)
+  it('should carry over no combination of records read again as evidently two people, and keep the terminal one saved as new', () => {
+    // Arrange — read again, the pharmacy's Tyra is born on another day
+    const from = withCombination(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
+    const pharmacyBornAnotherDay = fileSetRecordOf(
+      detached(tyraWire('rx-tyra', { birthDate: '1962-11-30' }, OTHER_SOURCE)),
+      'tyra',
+      'rexall.har'
+    )
 
     // Act
     const { plan, keysOfChoicesNotCarriedOver } = carryChoicesOver({
       from,
-      onto: holding('1990-01-02'),
+      onto: planOf([fromLab, pharmacyBornAnotherDay]),
     })
 
     // Assert
-    expect({ chosen: entryIn(plan, fromPharmacy).chosen, keysOfChoicesNotCarriedOver }).toEqual({
-      chosen: Option.none(),
+    expect({ areChosen: areChosen(plan), keysOfChoicesNotCarriedOver }).toEqual({
+      areChosen: [true, false],
       keysOfChoicesNotCarriedOver: [RecordKeyed.keyOf(fromPharmacy)],
     })
   })
 
-  it('should send the record kept combined wherever the other record goes as read again', () => {
-    // Arrange — the pharmacy's Tyra combined into the lab's, and the server now holding the lab's
-    const from = withCombination(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
-    const onto = planOf(
-      [fromLab, fromPharmacy],
-      serverHolding([[RecordKeyed.keyOf(fromLab), exactMatches(storedLabTyra)]])
+  it('should carry over Don’t add, and a merge into a server record, for a record asked about', () => {
+    // Arrange
+    const from = ImportPlan.choose(
+      ImportPlan.choose(
+        planOf([fromLab, fromPharmacy]),
+        [RecordKeyed.keyOf(fromLab)],
+        RecordChoice.mergeTakingNoField(storedLabTyra)
+      ),
+      [RecordKeyed.keyOf(fromPharmacy)],
+      RecordChoice.DontAdd()
     )
 
     // Act
-    const { plan } = carryChoicesOver({ from, onto })
+    const { plan, keysOfChoicesNotCarriedOver } = carryChoicesOver({
+      from,
+      onto: planOf([fromLab, fromPharmacy]),
+    })
 
     // Assert
-    expect(
-      [fromLab, fromPharmacy].map((fileSetRecord) =>
-        PlanResolution.labelOf(resolvedOf(resolutionOf(plan), fileSetRecord))
-      )
-    ).toEqual(['Update', 'Update'])
+    expect({ areChosen: areChosen(plan), keysOfChoicesNotCarriedOver }).toEqual({
+      areChosen: [true, true],
+      keysOfChoicesNotCarriedOver: [],
+    })
   })
 })
 

@@ -38,7 +38,7 @@ describe('SummaryCard', () => {
         <SummaryCard
           totals={review.totals}
           batch={review}
-          recordsToDecide={ImportPlan.keysToDecide(review.plan).length}
+          decisionsToMake={ImportPlan.keysToDecide(review.plan).length}
         />
       )
       const read = {
@@ -62,7 +62,7 @@ describe('SummaryCard', () => {
       <SummaryCard
         totals={review.totals}
         batch={review}
-        recordsToDecide={ImportPlan.keysToDecide(review.plan).length}
+        decisionsToMake={ImportPlan.keysToDecide(review.plan).length}
       />
     )
 
@@ -78,7 +78,7 @@ describe('SummaryCard', () => {
 
     const kickers = [false, true].map((writeInFlight) => {
       renderInPlanContexts(
-        <SummaryCard totals={review.totals} batch={review} recordsToDecide={0} />,
+        <SummaryCard totals={review.totals} batch={review} decisionsToMake={0} />,
         { writeInFlight }
       )
       const kicker = screen.getByText(writeInFlight ? IMPORTING_PLAN_KICKER : IMPORT_PLAN_KICKER)

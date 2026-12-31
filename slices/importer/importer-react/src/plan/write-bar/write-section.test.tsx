@@ -40,7 +40,7 @@ import {
   READING_AGAIN_MESSAGE,
   READ_SERVER_AGAIN_LABEL,
   settingsNotAppliedMessage,
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   WOULD_REPLACE_STORED_RECORDS_MESSAGE,
   WRITE_BUTTON_LABEL,
   writeFailureMessage,
@@ -231,17 +231,17 @@ describe('WriteSection', () => {
     ]).toEqual([IMPORT_THESE_RECORDS_HEADING, true])
   })
 
-  it('says how many records need a decision while one has none, with a way to the first, beside Import waiting and described by it', () => {
+  it('says how many decisions are to be made while a record has none, with a way to the first, beside Import waiting and described by it', () => {
     renderSection(blocked)
 
     const status = screen.getByRole('status')
     expect({
       status: status.textContent,
-      goToRecord: screen.queryAllByRole('button', { name: needsADecisionLabel(1) }).length,
+      goToRecord: screen.queryAllByRole('button', { name: decisionsToMakeLabel(1) }).length,
       writeDisabled: writeButton().disabled,
       describedByStatus: descriptionOf(writeButton()) === status,
     }).toEqual({
-      status: needsADecisionLabel(1),
+      status: decisionsToMakeLabel(1),
       goToRecord: 1,
       writeDisabled: true,
       describedByStatus: true,
@@ -258,8 +258,8 @@ describe('WriteSection', () => {
       undecided: merged.write._tag === 'Blocked' ? merged.write.undecided.length : 0,
       keysToDecide: ImportPlan.keysToDecide(merged.plan).length,
       status: screen.getByRole('status').textContent,
-      goToRecord: screen.queryAllByRole('button', { name: needsADecisionLabel(1) }).length,
-    }).toEqual({ undecided: 2, keysToDecide: 1, status: needsADecisionLabel(1), goToRecord: 1 })
+      goToRecord: screen.queryAllByRole('button', { name: decisionsToMakeLabel(1) }).length,
+    }).toEqual({ undecided: 2, keysToDecide: 1, status: decisionsToMakeLabel(1), goToRecord: 1 })
   })
 
   it("announces each state from one status line, the card's, there in every state", () => {
@@ -275,10 +275,10 @@ describe('WriteSection', () => {
     })
 
     expect({ first: first.map((status) => status.textContent), states }).toEqual({
-      first: [needsADecisionLabel(1)],
+      first: [decisionsToMakeLabel(1)],
       states: [
         { sameLine: true, text: writeTally },
-        { sameLine: true, text: needsADecisionLabel(1) },
+        { sameLine: true, text: decisionsToMakeLabel(1) },
       ],
     })
   })
@@ -311,7 +311,7 @@ describe('WriteSection', () => {
         status: screen.getByRole('status').textContent,
         describedByStatus: descriptionOf(writeButton()) === screen.getByRole('status'),
         writeDisabled: writeButton().disabled,
-        goToRecord: screen.queryByRole('button', { name: needsADecisionLabel(1) }),
+        goToRecord: screen.queryByRole('button', { name: decisionsToMakeLabel(1) }),
       }
       cleanup()
       return shown
@@ -502,7 +502,7 @@ describe('WriteSection', () => {
     })
   })
 
-  it('docks how many records need a decision, going to the first, while one has none', () => {
+  it('docks how many decisions are to be made, going to the first, while a record has none', () => {
     stubLayout()
     renderSection(blocked)
 
@@ -512,9 +512,9 @@ describe('WriteSection', () => {
     expect({
       descriptions: descriptions.map((description) => description?.textContent),
       distinctDescriptions: new Set(descriptions).size,
-      goToRecord: screen.getAllByRole('button', { name: needsADecisionLabel(1) }).length,
+      goToRecord: screen.getAllByRole('button', { name: decisionsToMakeLabel(1) }).length,
     }).toEqual({
-      descriptions: Array(2).fill(needsADecisionLabel(1)),
+      descriptions: Array(2).fill(decisionsToMakeLabel(1)),
       distinctDescriptions: 2,
       goToRecord: 2,
     })

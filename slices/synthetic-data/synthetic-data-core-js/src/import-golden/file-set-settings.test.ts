@@ -4,6 +4,7 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { fileSetRecordsOf, FileSet } from '@wildflowerhealthio/importer-core/domain'
 import { formatRegistry, type FormatSettings } from '@wildflowerhealthio/importer-core/formats'
 import {
+  asTickedAtFirst,
   importFileSetRecordsWithSuggestions,
   importWithSuggestions,
 } from '@wildflowerhealthio/importer-core/import-with-suggestions'
@@ -138,7 +139,8 @@ describe('file sets of one format read under different settings', () => {
       importFileSetRecordsWithSuggestions(
         fileSetRecordsOf({ fileSets }),
         FindCandidates.nothingFound,
-        FindExternalReferenceTargets.nothingFound
+        FindExternalReferenceTargets.nothingFound,
+        asTickedAtFirst
       )
     )
     const [studyBAloneInTokyo] = await run(

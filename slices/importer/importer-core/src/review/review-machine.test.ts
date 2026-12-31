@@ -1,5 +1,5 @@
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { HashSet, Option } from 'effect'
+import { Either, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -42,8 +42,15 @@ import {
 import { prescribingImportOf } from '../testing/plan-at-scale.test-helpers.ts'
 import { BATCH_READ_AGAIN, plannedBatchOf, READ_AT } from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
+import {
+  clinicTyra,
+  labTyra,
+  namesakeTyra,
+  pharmacyTyra,
+} from '../testing/same-person.test-helpers.ts'
 import { carryChoicesOver } from './carry-choices-over.ts'
 import { chooseExisting } from './choose-existing.ts'
+import { combineIncomingRecords } from './combine-incoming-records.ts'
 import * as ReviewMachine from './review-machine.ts'
 import { reviewOf } from './review.ts'
 
@@ -412,6 +419,91 @@ describe('ReviewMachine.apply: incoming records combined', () => {
 
     // Assert
     expect(applied).toEqual(Machine.Outcome.Unchanged())
+  })
+})
+
+describe('ReviewMachine.apply: a same-person question answered', () => {
+  const people = [pharmacyTyra, labTyra, clinicTyra, namesakeTyra]
+
+  it('should combine the records said to be one, save the others as new and leave nothing to decide, in one step', () => {
+    // Arrange
+    const before = {
+      ...ReviewMachine.startReviewing(plannedBatchOf(planOf(people))),
+      choicesNotCarriedOver: [keyOf(labTyra)],
+    }
+    const edit = Option.some(clinicTyra.resource)
+    const combination = {
+      terminal: keyOf(pharmacyTyra),
+      otherConstituents: [keyOf(labTyra), keyOf(clinicTyra)],
+      editOfTerminal: edit,
+    }
+
+    // Act
+    const answered = ReviewMachine.apply({
+      state: before,
+      event: Event.SamePersonAnswered({
+        combination: Option.some(combination),
+        savedAsNew: [keyOf(namesakeTyra)],
+      }),
+    })
+
+    // Assert
+    const plan = ImportPlan.choose(
+      Either.getOrThrow(combineIncomingRecords(before.review.plan, combination)),
+      [keyOf(namesakeTyra)],
+      RecordChoice.SaveAsNewRecord()
+    )
+    expect(answered).toEqual(
+      continuesAt({
+        review: reviewOf({ ...before.review, plan }),
+        choicesNotCarriedOver: [],
+        editsNotCarriedOver: [],
+      })
+    )
+    expect(ImportPlan.keysToDecide(plan)).toEqual([])
+  })
+
+  it('should save every record as new when they are kept separate', () => {
+    // Arrange
+    const before = ReviewMachine.startReviewing(plannedBatchOf(planOf(people)))
+
+    // Act
+    const answered = ReviewMachine.apply({
+      state: before,
+      event: Event.SamePersonAnswered({
+        combination: Option.none(),
+        savedAsNew: people.map(keyOf),
+      }),
+    })
+
+    // Assert
+    expect(
+      answered._tag === 'Continues'
+        ? answered.destination.review.plan.entries.map(({ chosen }) => chosen)
+        : answered
+    ).toEqual(people.map(() => Option.some(RecordChoice.SaveAsNewRecord())))
+  })
+
+  it('should be unchanged, saving nothing as new, when the records cannot be combined', () => {
+    // Arrange — the clinic's Tyra already combined into the lab's
+    const plan = withCombination(planOf(people), clinicTyra, labTyra)
+    const before = ReviewMachine.startReviewing(plannedBatchOf(plan))
+
+    // Act
+    const answered = ReviewMachine.apply({
+      state: before,
+      event: Event.SamePersonAnswered({
+        combination: Option.some({
+          terminal: keyOf(pharmacyTyra),
+          otherConstituents: [keyOf(clinicTyra)],
+          editOfTerminal: Option.none(),
+        }),
+        savedAsNew: [keyOf(namesakeTyra)],
+      }),
+    })
+
+    // Assert
+    expect(answered).toEqual(Machine.Outcome.Unchanged())
   })
 })
 

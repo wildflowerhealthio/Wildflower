@@ -65,6 +65,9 @@ const personWire = (
   ...fields,
 })
 
+/** The birth dates U0, U1 and U2 state, U1 none: with one family name, two born on one day could be one person. */
+const BIRTH_DATES_OF_NAME_MATCHED = ['1980-01-01', undefined, '1982-03-03'] as const
+
 /**
  * The batch of one HAR, `a.har`, read at `READ_AT`:
  *
@@ -192,7 +195,9 @@ const generatedBatchOf = (
     ...[0, 1, 2].flatMap((index) => [
       {
         fileSetRecord: fileSetRecordOf(
-          personWire('Patient', `u-${index}`, `U${index}`, 'Other', { birthDate: '1980-01-01' }),
+          personWire('Patient', `u-${index}`, `U${index}`, 'Other', {
+            birthDate: BIRTH_DATES_OF_NAME_MATCHED[index],
+          }),
           `u-${index}`,
           `U${index}`
         ),
@@ -204,7 +209,7 @@ const generatedBatchOf = (
                 resourceType: 'Patient',
                 id: `s-u-${index}`,
                 name: [{ family: 'Other', given: [`U${index}`] }],
-                birthDate: '1980-01-01',
+                birthDate: BIRTH_DATES_OF_NAME_MATCHED[index] ?? '1981-02-02',
                 gender: 'male',
               })
             ),

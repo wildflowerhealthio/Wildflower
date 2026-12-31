@@ -26,10 +26,11 @@ describe('RecordWithMatches.unmatched', () => {
     const unmatched = RecordWithMatches.unmatched(tyraRecord)
 
     // Assert
-    expect({ record: unmatched.record, matches: unmatched.matches }).toEqual({
-      record: tyraRecord,
-      matches: [],
-    })
+    expect({
+      record: unmatched.record,
+      matches: unmatched.matches,
+      matchesWithIncomingRecords: unmatched.matchesWithIncomingRecords,
+    }).toEqual({ record: tyraRecord, matches: [], matchesWithIncomingRecords: [] })
   })
 })
 
@@ -54,7 +55,9 @@ describe('RecordWithMatches.certainMatchOf', () => {
   })
   const certainMatchLiteralOf = (matches: readonly ResourceMatch.Type[]): Option.Option<string> =>
     Option.map(
-      RecordWithMatches.certainMatchOf(RecordWithMatches.make(tyraRecord, matches)),
+      RecordWithMatches.certainMatchOf(
+        RecordWithMatches.make({ record: tyraRecord, matches, matchesWithIncomingRecords: [] })
+      ),
       literalReferenceOf
     )
 

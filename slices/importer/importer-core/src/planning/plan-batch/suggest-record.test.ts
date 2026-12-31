@@ -14,6 +14,7 @@ import {
   ContributionsMemo,
   Difference,
   DifferencesMemo,
+  RecordWithMatches,
   RecordChoice,
   Suggestion,
 } from '../../domain/index.ts'
@@ -24,6 +25,8 @@ import {
   fuzzyMatches,
   fileSetRecordOf,
   detached,
+  keyByBatchScopedKey,
+  nameBasisGraded,
   reasonHoldingMatchesOf,
   drBrownWire,
   SOURCE,
@@ -490,7 +493,47 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(reasonHoldingMatchesOf(facts.recordWithMatches))
   })
 
-  it('should give rule 3, a clinical record that names no patient, the reason NamesNoPatient', () => {
+  /** `facts`, their record matched to another of the import by name alone. */
+  const matchingAnotherIncomingRecord = (facts: SuggestionFacts): SuggestionFacts => ({
+    ...facts,
+    recordWithMatches: RecordWithMatches.make({
+      record: facts.recordWithMatches.record,
+      matches: facts.recordWithMatches.matches,
+      matchesWithIncomingRecords: [
+        { incomingRecord: keyByBatchScopedKey('b.har/tyra'), basis: nameBasisGraded('probable') },
+      ],
+    }),
+  })
+
+  it('should give rule 3, a record that matches another of the import and none of the server’s, the reason MatchesIncomingRecords holding those matches, and no choice', () => {
+    // Arrange
+    const facts = matchingAnotherIncomingRecord(factsFor(tyra, ResourceMatch.NothingFound()))
+    const { matchesWithIncomingRecords } = facts.recordWithMatches
+
+    // Act
+    const suggestion = suggestRecord(facts)
+
+    // Assert
+    expect(suggestion).toEqual({
+      choice: Option.none(),
+      reason: { _tag: 'MatchesIncomingRecords', matchesWithIncomingRecords },
+    })
+  })
+
+  it('should suggest a record with a server match as though it matched no other record of the import', () => {
+    // Arrange
+    const facts = [exactMatches(storedTyra), probableFuzzyMatch].map((searchResult) =>
+      factsFor(tyra, searchResult)
+    )
+
+    // Act
+    const suggestions = facts.map(matchingAnotherIncomingRecord).map(suggestRecord)
+
+    // Assert
+    expect(suggestions).toEqual(facts.map(suggestRecord))
+  })
+
+  it('should give rule 4, a clinical record that names no patient, the reason NamesNoPatient', () => {
     // Arrange
     const facts = factsFor(weightNamingNoPatient, ResourceMatch.NothingFound())
 
@@ -512,7 +555,7 @@ describe('suggestRecord, one reason per rule', () => {
     expect(reason).toEqual(reasonHoldingMatchesOf(facts.recordWithMatches))
   })
 
-  it('should give rule 4, a record nothing matches that names its patient or needs none, the reason NoMatch', () => {
+  it('should give rule 5, a record nothing matches that names its patient or needs none, the reason NoMatch', () => {
     // Arrange
     const facts = factsFor(tyra, ResourceMatch.NothingFound())
 

@@ -16,6 +16,7 @@ import {
   ExistingRecord,
   LogicalReferenceMap,
   FileSetRecord,
+  type RecordKey,
   RecordKeyed,
   type RecordWithCandidates,
   RecordWithMatches,
@@ -29,6 +30,7 @@ import {
   incomingRecordOfFileSetRecords,
   nameBasisGraded,
   noExternalReferenceTargets,
+  nothingFoundFor,
   OTHER_SOURCE,
   PATIENT_MATCHED_TO_NONE,
   recordWithMatches,
@@ -42,6 +44,14 @@ import {
   tyraWire,
   tyraWithCandidatesArbitrary,
 } from '../../testing/import-plan.test-helpers.ts'
+import {
+  clinicTyra,
+  labTyra,
+  nadia,
+  namesakeTyra,
+  personIn,
+  resultOfPersonIn,
+} from '../../testing/same-person.test-helpers.ts'
 import { gradeCandidatesOfImport } from './grade-candidates.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 
@@ -655,5 +665,72 @@ describe('gradeCandidatesOfRecord', () => {
       certain: Option.none(),
       all: ['Patient/p-1 probable', `${literalReferenceOf(storedBrown)} possible`],
     })
+  })
+})
+
+describe('gradeCandidatesOfImport, the import’s people against each other', () => {
+  /** Each of `fileSetRecords`' records, by the file it is from, beside those it matches in the import and how surely. */
+  const matchesWithIncomingRecordsIn = (
+    fileSetRecords: readonly FileSetRecord.Type[]
+  ): readonly (readonly [string, readonly (readonly [string, string])[]])[] => {
+    const { records, recordReferences } = groupFileSetRecords(fileSetRecords)
+    const { recordsWithMatches } = gradeCandidatesOfImport({
+      recordsWithCandidates: nothingFoundFor(records),
+      recordKeyIndex: recordReferences.recordKeyIndex,
+      externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),
+    })
+    const fileOf = (key: RecordKey.Type): string =>
+      Option.getOrThrow(Arr.findFirst(records, (record) => RecordKeyed.sameKey(record, key)))
+        .designation
+    return recordsWithMatches.map(({ record, matchesWithIncomingRecords }) => [
+      record.designation,
+      matchesWithIncomingRecords.map(
+        ({ incomingRecord, basis }) => [fileOf(incomingRecord), MatchBasis.gradeOf(basis)] as const
+      ),
+    ])
+  }
+
+  it('should give each Patient the others it matches, best grade first and then in merge order, and a record that names a patient none', () => {
+    // Arrange — the pharmacy only implies its Tyra, so hers comes last in merge order
+    const impliedByPharmacy = personIn('pharmacy.har', {}, { isImplied: true })
+
+    // Act
+    const matches = matchesWithIncomingRecordsIn([
+      impliedByPharmacy,
+      labTyra,
+      resultOfPersonIn('lab.pdf'),
+      namesakeTyra,
+      clinicTyra,
+      nadia,
+    ])
+
+    // Assert
+    expect(matches).toEqual([
+      [
+        'pharmacy.har',
+        [
+          ['lab.pdf', 'possible'],
+          ['other-lab.pdf', 'possible'],
+          ['clinic.har', 'possible'],
+        ],
+      ],
+      [
+        'lab.pdf',
+        [
+          ['clinic.har', 'certain'],
+          ['pharmacy.har', 'possible'],
+        ],
+      ],
+      ['result-in-lab.pdf', []],
+      ['other-lab.pdf', [['pharmacy.har', 'possible']]],
+      [
+        'clinic.har',
+        [
+          ['lab.pdf', 'certain'],
+          ['pharmacy.har', 'possible'],
+        ],
+      ],
+      ['nadia.har', []],
+    ])
   })
 })
