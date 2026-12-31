@@ -454,6 +454,45 @@ describe('RelayAdminScreen', () => {
     })
   })
 
+  it('reissues no other token while one is on screen, until Done', async () => {
+    // Arrange
+    const relay = relayWith(['alice', 'bob'])
+    renderScreen(await runtimeFor(relay, true))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Reissue token for alice' }))
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Reissue token' })
+    )
+    await screen.findByRole('heading', { name: 'New token for alice' })
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Reissue token for bob' }))
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Reissue token for alice' })).toHaveProperty(
+      'disabled',
+      true
+    )
+    expect(screen.getByRole('button', { name: 'Reissue token for bob' })).toHaveProperty(
+      'disabled',
+      true
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByLabelText('Token').textContent).toBe('new-token-for-alice')
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.click(screen.getByRole('button', { name: 'Reissue token for bob' }))
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Reissue token' })
+    )
+
+    // Assert
+    expect(await screen.findByRole('heading', { name: 'New token for bob' })).toBeDefined()
+    expect(screen.getByLabelText('Token').textContent).toBe('new-token-for-bob')
+    expect(relay.requests).toContain('POST /api/tunnels/bob/token')
+  })
+
   it('keeps a reissued token on screen, under the error, when the tunnels fail to be read again', async () => {
     // Arrange
     const relay = relayWith(['alice'])
@@ -533,6 +572,38 @@ describe('RelayAdminScreen', () => {
     await waitFor(() => {
       expect(queryClient.getMutationCache().getAll()).toEqual([])
     })
+  })
+
+  it('issues no other claim code while one is on screen, until Done', async () => {
+    // Arrange
+    const relay = relayWith(['alice', 'bob'])
+    renderScreen(await runtimeFor(relay, true))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Issue claim code for alice' }))
+    await screen.findByRole('heading', { name: 'Claim code for alice' })
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Issue claim code for bob' }))
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Issue claim code for alice' })).toHaveProperty(
+      'disabled',
+      true
+    )
+    expect(screen.getByRole('button', { name: 'Issue claim code for bob' })).toHaveProperty(
+      'disabled',
+      true
+    )
+    expect(screen.getByLabelText('Claim code').textContent).toBe('ABCD-EFGH')
+    expect(relay.requests).not.toContain('POST /api/tunnels/bob/claim-codes')
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.click(screen.getByRole('button', { name: 'Issue claim code for bob' }))
+
+    // Assert
+    expect(await screen.findByRole('heading', { name: 'Claim code for bob' })).toBeDefined()
+    expect(relay.requests).toContain('POST /api/tunnels/bob/claim-codes')
   })
 
   it('shows the relay’s reason when a claim code’s tunnel is gone', async () => {
