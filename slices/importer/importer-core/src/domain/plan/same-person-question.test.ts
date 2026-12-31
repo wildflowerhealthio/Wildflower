@@ -204,11 +204,16 @@ describe('SamePersonQuestion.questionsOf', () => {
     })
   })
 
-  it('should list and tick a record whose server match is by name only, and offer no server record for it', () => {
+  it('should list and tick a record whose server match is by name only, and offer each server record it may be', () => {
     // Arrange
     const plan = planOf(
       [labTyra, clinicTyra],
-      serverHolding([[keyOf(clinicTyra), fuzzyMatches([storedTyra, 'probable'])]])
+      serverHolding([
+        [
+          keyOf(clinicTyra),
+          fuzzyMatches([storedTyra, 'probable'], [{ ...storedTyra, id: 'p-2' }, 'possible']),
+        ],
+      ])
     )
 
     // Act
@@ -217,12 +222,50 @@ describe('SamePersonQuestion.questionsOf', () => {
     // Assert
     expect({
       ...filesAskedAbout(plan, question),
-      existingRecordsOffered: question.existingRecordsOffered,
+      existingRecordsOffered: question.existingRecordsOffered.map(literalReferenceOf),
     }).toEqual({
       records: ['lab.pdf', 'clinic.har'],
       tickedAtFirst: ['lab.pdf', 'clinic.har'],
-      existingRecordsOffered: [],
+      existingRecordsOffered: ['Patient/p-1', 'Patient/p-2'],
     })
+  })
+
+  it('should offer each server record once, whichever records of it may be that record', () => {
+    // Arrange — the clinic's Tyra is on the server by identifier, the pharmacy's may be, by name
+    const plan = planOf(
+      [labTyra, clinicTyra, pharmacyTyra],
+      serverHolding([
+        [keyOf(clinicTyra), exactMatches(storedTyra)],
+        [
+          keyOf(pharmacyTyra),
+          fuzzyMatches([storedTyra, 'possible'], [{ ...storedTyra, id: 'p-2' }, 'possible']),
+        ],
+      ])
+    )
+
+    // Act
+    const offered = SamePersonQuestion.questionsOf(plan).map(({ existingRecordsOffered }) =>
+      existingRecordsOffered.map(literalReferenceOf)
+    )
+
+    // Assert
+    expect(offered).toEqual([['Patient/p-1', 'Patient/p-2']])
+  })
+
+  it('should say a record a question suggests is decided by its answer, and one listed for a server match of its own is not', () => {
+    // Arrange
+    const plan = planOf(
+      [labTyra, clinicTyra],
+      serverHolding([[keyOf(clinicTyra), fuzzyMatches([storedTyra, 'possible'])]])
+    )
+
+    // Act
+    const decided = onlyQuestionOf(plan).records.map(({ entry }) =>
+      SamePersonQuestion.isDecidedByAnswer(entry)
+    )
+
+    // Assert
+    expect(decided).toEqual([true, false])
   })
 
   it('should ask nothing about records the server holds a match of each of', () => {

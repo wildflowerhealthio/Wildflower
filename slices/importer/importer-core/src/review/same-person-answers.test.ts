@@ -1,18 +1,21 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Either, Option } from 'effect'
+import { Array as Arr, Either, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
   type FileSetRecord,
   ImportPlan,
+  type PlanEntry,
   RecordChoice,
   RecordDesignation,
+  type RecordKey,
   RecordKeyed,
   SamePersonQuestion,
 } from '../domain/index.ts'
 import { labelsOf, writtenBy } from '../testing/combined-records.test-helpers.ts'
 import {
   detached,
+  exactMatches,
   fileSetRecordOf,
   fuzzyMatches,
   serverHolding,
@@ -26,15 +29,15 @@ import {
   resultByHealthCard,
   type WrittenPerson,
 } from '../testing/same-person.test-helpers.ts'
-import { applySamePersonAnswer } from './apply-same-person-answer.ts'
+import { answerRefusalOf, applySamePersonAnswer, OnePerson } from './apply-same-person-answer.ts'
 import { chooseExisting } from './choose-existing.ts'
 import {
   combineIncomingRecords,
   CombineRefusal,
   recordsToCombineOf,
 } from './combine-incoming-records.ts'
-import { possibleMergesOf, possibleMergesOfRecord } from './possible-merges.ts'
 import { editOfTerminalFrom, synthesizedCombinationOf } from './synthesize-combined-resource.ts'
+import { takeBackSamePersonAnswer } from './take-back-same-person-answer.ts'
 
 /**
  * Covers what becomes of an import once the reviewer says who is one person:
@@ -54,7 +57,7 @@ const keptSeparate = (
   people: readonly FileSetRecord.Type[]
 ): ImportPlan.Type =>
   Either.getOrThrow(
-    applySamePersonAnswer(plan, { combination: Option.none(), savedAsNew: people.map(keyOf) })
+    applySamePersonAnswer(plan, { onePerson: Option.none(), savedAsNew: people.map(keyOf) })
   )
 
 /** `plan` with `people` said to be one person, with what the reviewer is shown accepted as it is. */
@@ -66,17 +69,34 @@ const saidToBeOne = (
   const synthesizedCombination = Either.getOrThrow(synthesizedCombinationOf(plan, recordsToCombine))
   return Either.getOrThrow(
     applySamePersonAnswer(plan, {
-      combination: Option.some({
-        ...recordsToCombine,
-        editOfTerminal: editOfTerminalFrom(
-          synthesizedCombination,
-          synthesizedCombination.synthesized
-        ),
-      }),
+      onePerson: Option.some(
+        OnePerson.CombinedAsNew({
+          ...recordsToCombine,
+          editOfTerminal: editOfTerminalFrom(
+            synthesizedCombination,
+            synthesizedCombination.synthesized
+          ),
+        })
+      ),
       savedAsNew: [],
     })
   )
 }
+
+/** `plan` with `people` said to be one person, who goes into `existing`. */
+const saidToBeIn = (
+  plan: ImportPlan.Type,
+  people: readonly [FileSetRecord.Type, ...FileSetRecord.Type[]],
+  existing: FhirResourceWithId
+): ImportPlan.Type =>
+  Either.getOrThrow(
+    applySamePersonAnswer(plan, {
+      onePerson: Option.some(
+        OnePerson.IntoExistingRecord({ records: Arr.map(people, keyOf), existing })
+      ),
+      savedAsNew: [],
+    })
+  )
 
 /** The literal `fileSetRecord`'s record is saved as new under. */
 const literalOf = ({ resource, provisionalId }: FileSetRecord.Type): string =>
@@ -297,58 +317,68 @@ describe('One person, of whom one record has an uncertain server match', () => {
   it.each([
     { order: 'first', people: [uncertain, other] },
     { order: 'last', people: [other, uncertain] },
-  ])('should still be asked about when it is the $order record', ({ people }) => {
-    // Act
-    const plan = saidToBeOne(planOf(people, server), people)
-
-    // Assert
-    expect({
-      keysToDecide: ImportPlan.keysToDecide(plan),
-      stillAskedWhoTheyAre: SamePersonQuestion.questionsOf(plan).flatMap((question) =>
-        SamePersonQuestion.stillUndecidedOf(plan, question).map(RecordDesignation.designationOf)
-      ),
-    }).toEqual({ keysToDecide: people.slice(0, 1).map(keyOf), stillAskedWhoTheyAre: [] })
-  })
-
-  it.each([
-    { order: 'first', people: [uncertain, other] },
-    { order: 'last', people: [other, uncertain] },
   ])(
-    'should be offered that server record where they are asked about, when it is the $order record’s, and all go into it once picked',
+    'should be saved as new with nothing left to decide when combined, when it is the $order record',
     ({ people }) => {
-      // Arrange
-      const plan = saidToBeOne(planOf(people, server), people)
-      const [asked] = ImportPlan.keysToDecide(plan)
-      if (asked === undefined) throw new Error('They are still asked about')
-
       // Act
-      const offered = possibleMergesOfRecord(possibleMergesOf(plan), asked)
-      const picked = Option.getOrThrow(chooseExisting(plan, asked, storedTyra))
+      const plan = saidToBeOne(planOf(people, server), people)
 
       // Assert
       expect({
-        offered: offered.map(({ existing }) => existing.id),
-        labels: labelsOf(picked, people),
-      }).toEqual({ offered: ['p-1'], labels: ['Update', 'Update'] })
+        keysToDecide: ImportPlan.keysToDecide(plan),
+        labels: labelsOf(plan, people),
+      }).toEqual({ keysToDecide: [], labels: ['Create', 'CombinedIntoNewRecord'] })
     }
   )
 
   it.each([
     { order: 'first', people: [uncertain, other] },
     { order: 'last', people: [other, uncertain] },
-  ])('should all go where that record was sent, when it is the $order record', ({ people }) => {
-    // Arrange
-    const sent = Option.getOrThrow(
-      chooseExisting(planOf(people, server), keyOf(uncertain), storedTyra)
-    )
+  ])(
+    'should be offered that server record by the question, when it is the $order record’s, and all go into it when the answer says so',
+    ({ people }) => {
+      // Arrange
+      const plan = planOf(people, server)
+      const [first, ...rest] = people
+      if (first === undefined) throw new Error('Two people are asked about')
 
-    // Act & Assert
-    expect(labelsOf(saidToBeOne(sent, people), people)).toEqual(['Update', 'Update'])
-  })
+      // Act
+      const offered = SamePersonQuestion.questionsOf(plan).map(({ existingRecordsOffered }) =>
+        existingRecordsOffered.map(({ id }) => id)
+      )
+      const answered = saidToBeIn(plan, [first, ...rest], storedTyra)
 
-  it('should be refused when two of the records were sent to two server records', () => {
+      // Assert
+      expect({
+        offered,
+        labels: labelsOf(answered, people),
+        keysToDecide: ImportPlan.keysToDecide(answered),
+      }).toEqual({ offered: [['p-1']], labels: ['Update', 'Update'], keysToDecide: [] })
+    }
+  )
+
+  it.each([
+    { order: 'first', people: [uncertain, other] },
+    { order: 'last', people: [other, uncertain] },
+  ])(
+    'should be saved as new when combined, though that record was sent to the server record before, when it is the $order record',
+    ({ people }) => {
+      // Arrange
+      const sent = Option.getOrThrow(
+        chooseExisting(planOf(people, server), keyOf(uncertain), storedTyra)
+      )
+
+      // Act & Assert
+      expect(labelsOf(saidToBeOne(sent, people), people)).toEqual([
+        'Create',
+        'CombinedIntoNewRecord',
+      ])
+    }
+  )
+
+  it('should all go into the server record the answer names, whatever two of them were sent to before', () => {
     // Arrange
-    const people = [uncertain, other]
+    const people = [uncertain, other] as const
     const plan = [storedTyra, { ...storedTyra, id: 'p-2' }].reduce(
       (soFar, existing, index) =>
         ImportPlan.choose(
@@ -360,19 +390,16 @@ describe('One person, of whom one record has an uncertain server match', () => {
     )
 
     // Act
-    const answered = applySamePersonAnswer(plan, {
-      combination: Option.some({
-        terminal: keyOf(uncertain),
-        otherConstituents: [keyOf(other)],
-        editOfTerminal: Option.none(),
-      }),
-      savedAsNew: [],
-    })
+    const answered = saidToBeIn(plan, people, storedTyra)
 
     // Assert
-    expect(answered).toEqual(
-      Either.left(CombineRefusal.GoesToExistingRecord({ record: keyOf(other) }))
-    )
+    expect(
+      people.map((person) =>
+        Option.flatMap(ImportPlan.get(answered, keyOf(person)), (entry) =>
+          ImportPlan.idIfAdded(answered, entry)
+        )
+      )
+    ).toEqual([Option.some('p-1'), Option.some('p-1')])
   })
 })
 
@@ -391,7 +418,7 @@ describe('A record of an uncertain server match combined by hand into one alread
       })
     )
 
-  it('should ask which server record they are, as an answer does, when the kept record was saved as new', () => {
+  it('should ask which server record they are when the kept record was saved as new, where an answer saves them as new', () => {
     // Arrange
     const savedAsNew = ImportPlan.choose(
       planOf(people, server),
@@ -405,7 +432,7 @@ describe('A record of an uncertain server match combined by hand into one alread
     )
 
     // Assert
-    expect(asked).toEqual([[keyOf(decided)], [keyOf(decided)]])
+    expect(asked).toEqual([[keyOf(decided)], []])
   })
 
   it('should take them all to the server record the kept record was sent to', () => {
@@ -546,17 +573,251 @@ describe('An answer that says two things of one record', () => {
     const people = [
       personIn('a.har', { birthDate: BORN, healthCard: '1234' }),
       personIn('b.har', { birthDate: BORN, healthCard: '1234' }),
-    ]
+    ] as const
     const plan = planOf(people)
     const recordsToCombine = Option.getOrThrow(recordsToCombineOf(plan, people.map(keyOf)))
 
     // Act
     const answered = applySamePersonAnswer(plan, {
-      combination: Option.some({ ...recordsToCombine, editOfTerminal: Option.none() }),
+      onePerson: Option.some(
+        OnePerson.CombinedAsNew({ ...recordsToCombine, editOfTerminal: Option.none() })
+      ),
       savedAsNew: people.slice(1).map(keyOf),
     })
 
     // Assert
-    expect(Either.isLeft(answered)).toBe(true)
+    expect(answered).toEqual(
+      Either.left(CombineRefusal.UndefinedForConstituents({ record: keyOf(people[1]) }))
+    )
+  })
+})
+
+describe('An answer into an existing record', () => {
+  const storedTyra = stored({ resourceType: 'Patient', id: 'p-1' })
+  const clinicTyra = personIn('clinic.har', { birthDate: BORN, healthCard: '1234' })
+  const labTyra = personIn('lab.pdf', { birthDate: BORN, healthCard: '1234' })
+  const imageTyra = personIn('image.dcm', { birthDate: BORN, healthCard: '1234' })
+  const people = [clinicTyra, labTyra, imageTyra]
+
+  it('should put every record said to be one person into it in one step, and save those left out as new', () => {
+    // Arrange
+    const plan = planOf(
+      people,
+      serverHolding([[keyOf(clinicTyra), fuzzyMatches([storedTyra, 'possible'])]])
+    )
+
+    // Act
+    const answered = applySamePersonAnswer(plan, {
+      onePerson: Option.some(
+        OnePerson.IntoExistingRecord({
+          records: [keyOf(clinicTyra), keyOf(labTyra)],
+          existing: storedTyra,
+        })
+      ),
+      savedAsNew: [keyOf(imageTyra)],
+    })
+
+    // Assert
+    expect(
+      Either.map(answered, (answeredPlan) => ({
+        labels: labelsOf(answeredPlan, people),
+        keysToDecide: ImportPlan.keysToDecide(answeredPlan),
+      }))
+    ).toEqual(Either.right({ labels: ['Update', 'Update', 'Create'], keysToDecide: [] }))
+  })
+
+  it('should be refused, changing nothing, for a record that goes to its own server record by identifier', () => {
+    // Arrange — the server holds the clinic's Tyra by identifier
+    const plan = planOf(people, serverHolding([[keyOf(clinicTyra), exactMatches(storedTyra)]]))
+    const answer = {
+      onePerson: Option.some(
+        OnePerson.IntoExistingRecord({
+          records: [keyOf(clinicTyra), keyOf(labTyra)],
+          existing: storedTyra,
+        })
+      ),
+      savedAsNew: [],
+    }
+
+    // Act
+    const refusals = [
+      answerRefusalOf(plan, answer),
+      Either.getLeft(applySamePersonAnswer(plan, answer)),
+    ]
+
+    // Assert
+    expect(refusals).toEqual(
+      Arr.replicate(
+        Option.some(CombineRefusal.GoesToExistingRecord({ record: keyOf(clinicTyra) })),
+        2
+      )
+    )
+  })
+
+  it('should take the records already in it by identifier there with the others', () => {
+    // Arrange — the server holds the clinic's Tyra by identifier
+    const plan = planOf(people, serverHolding([[keyOf(clinicTyra), exactMatches(storedTyra)]]))
+    const [question] = SamePersonQuestion.questionsOf(plan)
+
+    // Act
+    const answered = saidToBeIn(plan, [labTyra, imageTyra], storedTyra)
+
+    // Assert
+    expect({
+      offered: question?.existingRecordsOffered.map(({ id }) => id),
+      labels: labelsOf(answered, people),
+    }).toEqual({ offered: ['p-1'], labels: ['Update', 'Update', 'Update'] })
+  })
+})
+
+describe('answerRefusalOf', () => {
+  const storedTyra = stored({ resourceType: 'Patient', id: 'p-1' })
+  const clinicTyra = personIn('clinic.har', { birthDate: BORN, healthCard: '1234' })
+  const labTyra = personIn('lab.pdf', { birthDate: BORN, healthCard: '1234' })
+  const imageTyra = personIn('image.dcm', { birthDate: BORN, healthCard: '1234' })
+  const plan = planOf(
+    [clinicTyra, labTyra, imageTyra],
+    serverHolding([[keyOf(clinicTyra), exactMatches(storedTyra)]])
+  )
+  const combining = (
+    terminal: FileSetRecord.Type,
+    other: FileSetRecord.Type
+  ): Option.Option<OnePerson> =>
+    Option.some(
+      OnePerson.CombinedAsNew({
+        terminal: keyOf(terminal),
+        otherConstituents: [keyOf(other)],
+        editOfTerminal: Option.none(),
+      })
+    )
+
+  it.each([
+    {
+      answer: 'combining a record that goes to its server record by identifier',
+      onePerson: combining(clinicTyra, labTyra),
+      savedAsNew: [],
+      refusal: Option.some(CombineRefusal.GoesToExistingRecord({ record: keyOf(clinicTyra) })),
+    },
+    {
+      answer: 'combining a record also saved as new',
+      onePerson: combining(labTyra, imageTyra),
+      savedAsNew: [keyOf(imageTyra)],
+      refusal: Option.some(CombineRefusal.UndefinedForConstituents({ record: keyOf(imageTyra) })),
+    },
+    {
+      answer: 'combining two records it asks about',
+      onePerson: combining(labTyra, imageTyra),
+      savedAsNew: [],
+      refusal: Option.none(),
+    },
+    {
+      answer: 'keeping them separate',
+      onePerson: Option.none(),
+      savedAsNew: [keyOf(labTyra), keyOf(imageTyra)],
+      refusal: Option.none(),
+    },
+  ])(
+    'should say why applying the answer refuses it, as it does, for $answer',
+    ({ onePerson, savedAsNew, refusal }) => {
+      // Act
+      const refusals = [
+        answerRefusalOf(plan, { onePerson, savedAsNew }),
+        Either.getLeft(applySamePersonAnswer(plan, { onePerson, savedAsNew })),
+      ]
+
+      // Assert
+      expect(refusals).toEqual([refusal, refusal])
+    }
+  )
+})
+
+describe('An answer taken back', () => {
+  const storedTyra = stored({ resourceType: 'Patient', id: 'p-1' })
+  const clinicTyra = personIn('clinic.har', { birthDate: BORN, healthCard: '1234' })
+  const labTyra = personIn('lab.pdf', { birthDate: BORN, healthCard: '1234' })
+  const imageTyra = personIn('image.dcm', { birthDate: BORN, healthCard: '1234' })
+  const people = [clinicTyra, labTyra, imageTyra] as const
+  /** The import: the server may hold the clinic's Tyra, by name. */
+  const asked = planOf(
+    people,
+    serverHolding([[keyOf(clinicTyra), fuzzyMatches([storedTyra, 'possible'])]])
+  )
+
+  /** What a plan asks of the question, and what each of `people` has. */
+  interface AskedOfQuestion {
+    readonly stillAsked: readonly string[]
+    readonly tickedAtFirst: readonly RecordKey.Type[]
+    readonly choicesAndEdits: readonly Option.Option<Pick<PlanEntry.Type, 'chosen' | 'edit'>>[]
+  }
+
+  /** What `plan` asks of the question, and what each of `people` has. */
+  const askedIn = (plan: ImportPlan.Type): AskedOfQuestion => {
+    const [question] = SamePersonQuestion.questionsOf(plan)
+    const stillAsked =
+      question === undefined ? [] : SamePersonQuestion.stillAskedAboutOf(plan, question)
+    return {
+      stillAsked: stillAsked.map(({ entry }) => RecordDesignation.designationOf(entry)),
+      tickedAtFirst: SamePersonQuestion.tickedAtFirstOf(stillAsked),
+      choicesAndEdits: people.map((person) =>
+        Option.map(ImportPlan.get(plan, keyOf(person)), ({ chosen, edit }) => ({ chosen, edit }))
+      ),
+    }
+  }
+
+  /** `plan` with its one question's answer taken back. */
+  const takenBack = (plan: ImportPlan.Type): ImportPlan.Type =>
+    takeBackSamePersonAnswer(
+      plan,
+      Option.getOrThrow(Arr.head(SamePersonQuestion.questionsOf(plan)))
+    )
+
+  it.each([
+    { answer: 'combined as new', answered: () => saidToBeOne(asked, people) },
+    {
+      answer: 'put into an existing record',
+      answered: () => saidToBeIn(asked, people, storedTyra),
+    },
+    { answer: 'kept separate', answered: () => keptSeparate(asked, [labTyra, imageTyra]) },
+  ])('should ask the question again as before it was $answer', ({ answered }) => {
+    // Arrange
+    const answeredPlan = answered()
+
+    // Act
+    const [before, afterAnswer, afterTakingBack] = [
+      asked,
+      answeredPlan,
+      takenBack(answeredPlan),
+    ].map(askedIn)
+
+    // Assert
+    expect({
+      isLabDecided: afterAnswer.choicesAndEdits[1]?.pipe(
+        Option.exists(({ chosen }) => Option.isSome(chosen))
+      ),
+      afterTakingBack,
+    }).toEqual({
+      isLabDecided: true,
+      afterTakingBack: before,
+    })
+  })
+
+  it('should leave a record decided on its own card and never ticked as it was decided', () => {
+    // Arrange — the clinic's Tyra saved as new on its own card, then the others combined
+    const decidedAlone = ImportPlan.choose(
+      asked,
+      [keyOf(clinicTyra)],
+      RecordChoice.SaveAsNewRecord()
+    )
+    const answered = saidToBeOne(decidedAlone, [labTyra, imageTyra])
+
+    // Act
+    const plan = takenBack(answered)
+
+    // Assert
+    expect(
+      people.map((person) =>
+        Option.flatMap(ImportPlan.get(plan, keyOf(person)), ({ chosen }) => chosen)
+      )
+    ).toEqual([Option.some(RecordChoice.SaveAsNewRecord()), Option.none(), Option.none()])
   })
 })

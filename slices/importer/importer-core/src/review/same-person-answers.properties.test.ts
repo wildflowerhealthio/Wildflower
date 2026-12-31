@@ -1,3 +1,4 @@
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
@@ -30,7 +31,13 @@ import {
   resultOfPersonIn,
   type WrittenPerson,
 } from '../testing/same-person.test-helpers.ts'
-import { applySamePersonAnswer, planToAnswerOn } from './apply-same-person-answer.ts'
+import {
+  answerRefusalOf,
+  applySamePersonAnswer,
+  OnePerson,
+  planToAnswerOn,
+  type SamePersonAnswer,
+} from './apply-same-person-answer.ts'
 import { chooseExisting } from './choose-existing.ts'
 import {
   combineCandidatesOfType,
@@ -131,30 +138,66 @@ const planOnServer = (
     )
   )
 
-/** `plan` with the records of `question` under `onePerson` said to be one, as the page answers it; all kept separate when there are none. */
-const answered = (
+/**
+ * The answer the page gives to `question` when its records under
+ * `onePerson` are said to be one person, who goes into the server record
+ * `into` holds, or is combined as new when it holds none; all kept separate
+ * when no record is said to be one, or one alone is combined as new.
+ */
+const answerOf = (
   plan: ImportPlan.Type,
   question: SamePersonQuestion.Type,
-  onePerson: readonly RecordKey.Type[]
-): Either.Either<ImportPlan.Type, unknown> => {
+  onePerson: readonly RecordKey.Type[],
+  into: Option.Option<FhirResourceWithId>
+): Either.Either<SamePersonAnswer, unknown> => {
+  const savedAsNew = SamePersonQuestion.savedAsNewBesideTicked(plan, question, onePerson)
+  if (Option.isSome(into) && Arr.isNonEmptyReadonlyArray(onePerson)) {
+    return Either.right({
+      onePerson: Option.some(
+        OnePerson.IntoExistingRecord({ records: onePerson, existing: into.value })
+      ),
+      savedAsNew,
+    })
+  }
   if (onePerson.length < 2) {
-    return applySamePersonAnswer(plan, {
-      combination: Option.none(),
+    return Either.right({
+      onePerson: Option.none(),
       savedAsNew: SamePersonQuestion.stillUndecidedOf(plan, question).map(keyOf),
     })
   }
   const answeredOn = planToAnswerOn(plan, question, onePerson)
   const recordsToCombine = Option.getOrThrow(recordsToCombineOf(answeredOn, onePerson))
-  return Either.flatMap(synthesizedCombinationOf(answeredOn, recordsToCombine), (combination) =>
-    applySamePersonAnswer(plan, {
-      combination: Option.some({
+  return Either.map(synthesizedCombinationOf(answeredOn, recordsToCombine), (combination) => ({
+    onePerson: Option.some(
+      OnePerson.CombinedAsNew({
         ...recordsToCombine,
         editOfTerminal: editOfTerminalFrom(combination, combination.synthesized),
-      }),
-      savedAsNew: SamePersonQuestion.savedAsNewBesideTicked(plan, question, onePerson),
-    })
-  )
+      })
+    ),
+    savedAsNew,
+  }))
 }
+
+/** `plan` with `question` answered as {@link answerOf} answers it. */
+const answered = (
+  plan: ImportPlan.Type,
+  question: SamePersonQuestion.Type,
+  onePerson: readonly RecordKey.Type[],
+  into: Option.Option<FhirResourceWithId>
+): Either.Either<ImportPlan.Type, unknown> =>
+  Either.flatMap(answerOf(plan, question, onePerson, into), (answer) =>
+    applySamePersonAnswer(plan, answer)
+  )
+
+/** The server record of `question` that `where` picks, by its position among `None`, for a combination saved as new, then those offered. */
+const intoOfferedAt = (
+  question: SamePersonQuestion.Type,
+  where: number
+): Option.Option<FhirResourceWithId> =>
+  Arr.get(
+    question.existingRecordsOffered,
+    (where % (question.existingRecordsOffered.length + 1)) - 1
+  )
 
 /** What tells one person's records from another's in `plan`: the files of each person written, and whose each result is, by those files. */
 const whoIsWhoIn = (
@@ -212,9 +255,10 @@ describe('Same-person answers, whatever the order of the files', () => {
             fileSetRecords: fc.constant(fileSetRecords),
             reordered: fc.shuffledSubarray(fileSetRecords, { minLength: fileSetRecords.length }),
             saidToBeOne: fc.subarray(generated.people.map(({ designation }) => designation)),
+            isIntoExisting: fc.boolean(),
           })
         }),
-        ({ generated, fileSetRecords, reordered, saidToBeOne }) => {
+        ({ generated, fileSetRecords, reordered, saidToBeOne, isIntoExisting }) => {
           // Act
           const [asPicked, asReordered] = [fileSetRecords, reordered].map((inOrder) => {
             const asked = planOnServer(inOrder, generated.heldByName)
@@ -226,7 +270,16 @@ describe('Same-person answers, whatever the order of the files', () => {
                   answered(
                     soFar,
                     question,
-                    pickedBy(question, (file) => saidToBeOne.includes(file))
+                    pickedBy(question, (file) => saidToBeOne.includes(file)),
+                    Option.filter(
+                      Arr.head(
+                        Arr.sort(
+                          question.existingRecordsOffered,
+                          Order.mapInput(Order.string, ({ id }: FhirResourceWithId) => id)
+                        )
+                      ),
+                      () => isIntoExisting
+                    )
                   )
                 )
             )
@@ -247,6 +300,7 @@ interface Step {
   readonly act: 'saveAsNew' | 'dontAdd' | 'reset' | 'pickExisting' | 'combine' | 'answer'
   readonly index: number
   readonly option: number
+  readonly where: number
 }
 
 const stepArbitrary: fc.Arbitrary<Step> = fc.record({
@@ -262,10 +316,11 @@ const stepArbitrary: fc.Arbitrary<Step> = fc.record({
   ),
   index: fc.nat({ max: 20 }),
   option: fc.nat({ max: 31 }),
+  where: fc.nat({ max: 3 }),
 })
 
 /** `plan` after `step`; `plan` itself when the machine would refuse it. */
-const afterStep = (plan: ImportPlan.Type, { act, index, option }: Step): ImportPlan.Type => {
+const afterStep = (plan: ImportPlan.Type, { act, index, option, where }: Step): ImportPlan.Type => {
   const entry = plan.entries[index % plan.entries.length]
   if (entry === undefined) return plan
   const key = keyOf(entry)
@@ -303,7 +358,10 @@ const afterStep = (plan: ImportPlan.Type, { act, index, option }: Step): ImportP
   const onePerson = question.records
     .filter((_, position) => isPickedByOption(position))
     .map(({ entry: asked }) => keyOf(asked))
-  return Either.getOrElse(answered(plan, question, onePerson), () => plan)
+  return Either.getOrElse(
+    answered(plan, question, onePerson, intoOfferedAt(question, where)),
+    () => plan
+  )
 }
 
 /** Whether the record at `position` is picked by `mask`, a number read as bits. */
@@ -370,7 +428,8 @@ describe('Same-person questions, whatever the reviewer did before', () => {
         fc.array(stepArbitrary, { maxLength: 8 }),
         fc.nat(),
         fc.oneof(fc.constant(ALL_TICKED), fc.nat({ max: ALL_TICKED })),
-        (generated, steps, questionIndex, tickMask) => {
+        fc.nat({ max: 3 }),
+        (generated, steps, questionIndex, tickMask, where) => {
           // Arrange — the last plan along the steps with a question open
           const plans = Arr.scan(
             steps,
@@ -386,9 +445,11 @@ describe('Same-person questions, whatever the reviewer did before', () => {
           const ticked = SamePersonQuestion.stillAskedAboutOf(plan, question)
             .filter((_, position) => isPickedByMask(tickMask, position))
             .map(({ entry }) => keyOf(entry))
+          const into = Option.filter(intoOfferedAt(question, where), () => ticked.length > 0)
+          const isKeptSeparate = Option.isNone(into) && ticked.length < 2
           const stillAsked = (inPlan: ImportPlan.Type): number =>
             SamePersonQuestion.questionsOf(inPlan).flatMap((asked) =>
-              SamePersonQuestion.stillUndecidedOf(inPlan, asked)
+              SamePersonQuestion.stillAskedAboutOf(inPlan, asked)
             ).length
           /** Where the record under `key` is written in `inPlan`, or which record it is one with, by its terminal record's designation. */
           const placeIn = (inPlan: ImportPlan.Type, key: RecordKey.Type): Option.Option<string> =>
@@ -413,17 +474,22 @@ describe('Same-person questions, whatever the reviewer did before', () => {
           ): boolean =>
             Option.isSome(first) && Option.getEquivalence(Equivalence.string)(first, second)
 
-          /** Whether the record under `key` is one of those said to be one: ticked, or one with a ticked record already. */
+          /** Whether the record under `key` is one of those said to be one: ticked, one with a ticked record already, or in the server record they go into already. */
           const isSaidToBeOne = (key: RecordKey.Type): boolean =>
-            ticked.length > 1 &&
-            ticked.some(
+            !isKeptSeparate &&
+            (ticked.some(
               (tickedKey) =>
                 RecordKeyed.sameKey(tickedKey, key) ||
                 isOnOneRecord(placeIn(plan, tickedKey), placeIn(plan, key))
-            )
+            ) ||
+              isOnOneRecord(
+                Option.map(into, ({ resourceType, id }) => `${resourceType}/${id}`),
+                placeIn(plan, key)
+              ))
 
           // Act
-          const after = answered(plan, question, ticked)
+          const answer = answerOf(plan, question, ticked, into)
+          const after = Either.flatMap(answer, (given) => applySamePersonAnswer(plan, given))
 
           // Assert
           const keys = question.records.map(({ entry }) => keyOf(entry))
@@ -434,8 +500,9 @@ describe('Same-person questions, whatever the reviewer did before', () => {
               isAnotherDecision:
                 ImportPlan.keysToDecide(answeredPlan).length > ImportPlan.keysToDecide(plan).length,
               isOpenWhenKeptSeparate:
-                ticked.length < 2 &&
+                isKeptSeparate &&
                 SamePersonQuestion.stillUndecidedOf(answeredPlan, question).length > 0,
+              refusal: Either.map(answer, (given) => answerRefusalOf(plan, given)),
               joinedUnticked: keys.flatMap((first, position) =>
                 keys
                   .slice(position + 1)
@@ -467,6 +534,7 @@ describe('Same-person questions, whatever the reviewer did before', () => {
               asksOfFewer: true,
               isAnotherDecision: false,
               isOpenWhenKeptSeparate: false,
+              refusal: Either.right(Option.none()),
               joinedUnticked: [],
               landings: generated.results.map(() => true),
             })

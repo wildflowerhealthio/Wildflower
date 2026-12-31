@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- applies every event of the machine, over plans and records from testing/'s helpers
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Either, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -48,6 +49,7 @@ import {
   namesakeTyra,
   pharmacyTyra,
 } from '../testing/same-person.test-helpers.ts'
+import { OnePerson } from './apply-same-person-answer.ts'
 import { carryChoicesOver } from './carry-choices-over.ts'
 import { chooseExisting } from './choose-existing.ts'
 import { combineIncomingRecords } from './combine-incoming-records.ts'
@@ -442,8 +444,10 @@ describe('ReviewMachine.apply: a same-person question answered', () => {
     const answered = ReviewMachine.apply({
       state: before,
       event: Event.SamePersonAnswered({
-        combination: Option.some(combination),
-        savedAsNew: [keyOf(namesakeTyra)],
+        answer: {
+          onePerson: Option.some(OnePerson.CombinedAsNew(combination)),
+          savedAsNew: [keyOf(namesakeTyra)],
+        },
       }),
     })
 
@@ -471,8 +475,7 @@ describe('ReviewMachine.apply: a same-person question answered', () => {
     const answered = ReviewMachine.apply({
       state: before,
       event: Event.SamePersonAnswered({
-        combination: Option.none(),
-        savedAsNew: people.map(keyOf),
+        answer: { onePerson: Option.none(), savedAsNew: people.map(keyOf) },
       }),
     })
 
@@ -496,17 +499,75 @@ describe('ReviewMachine.apply: a same-person question answered', () => {
     const answered = ReviewMachine.apply({
       state: before,
       event: Event.SamePersonAnswered({
-        combination: Option.some({
-          terminal: keyOf(pharmacyTyra),
-          otherConstituents: [keyOf(clinicTyra)],
-          editOfTerminal: Option.none(),
-        }),
-        savedAsNew: [keyOf(namesakeTyra)],
+        answer: {
+          onePerson: Option.some(
+            OnePerson.CombinedAsNew({
+              terminal: keyOf(pharmacyTyra),
+              otherConstituents: [keyOf(clinicTyra)],
+              editOfTerminal: Option.none(),
+            })
+          ),
+          savedAsNew: [keyOf(namesakeTyra)],
+        },
       }),
     })
 
     // Assert
     expect(answered).toEqual(Machine.Outcome.Unchanged())
+  })
+})
+
+describe('ReviewMachine.apply: a same-person answer taken back', () => {
+  const people = [pharmacyTyra, labTyra, clinicTyra, namesakeTyra]
+
+  it('should take back every choice the answer made and the combined record’s edit, in one step', () => {
+    // Arrange
+    const before = ReviewMachine.startReviewing(plannedBatchOf(planOf(people)))
+    const answered = ReviewMachine.apply({
+      state: before,
+      event: Event.SamePersonAnswered({
+        answer: {
+          onePerson: Option.some(
+            OnePerson.CombinedAsNew({
+              terminal: keyOf(pharmacyTyra),
+              otherConstituents: [keyOf(labTyra), keyOf(clinicTyra)],
+              editOfTerminal: Option.some(clinicTyra.resource),
+            })
+          ),
+          savedAsNew: [keyOf(namesakeTyra)],
+        },
+      }),
+    })
+    if (answered._tag !== 'Continues') throw new Error('The answer is applied')
+
+    // Act
+    const takenBack = ReviewMachine.apply({
+      state: answered.destination,
+      event: Event.SamePersonAnswerTakenBack({ key: keyOf(labTyra) }),
+    })
+
+    // Assert
+    const choicesAndEditsOf = (plan: ImportPlan.Type): readonly unknown[] =>
+      plan.entries.map(({ chosen, edit }) => ({ chosen, edit }))
+    expect(
+      takenBack._tag === 'Continues'
+        ? choicesAndEditsOf(takenBack.destination.review.plan)
+        : takenBack
+    ).toEqual(choicesAndEditsOf(before.review.plan))
+  })
+
+  it('should be unchanged by an answer taken back for a record no question asks about', () => {
+    // Arrange
+    const before = ReviewMachine.startReviewing(plannedBatchOf(planOf([tyraA])))
+
+    // Act
+    const takenBack = ReviewMachine.apply({
+      state: before,
+      event: Event.SamePersonAnswerTakenBack({ key: keyOf(tyraA) }),
+    })
+
+    // Assert
+    expect(takenBack).toEqual(Machine.Outcome.Unchanged())
   })
 })
 

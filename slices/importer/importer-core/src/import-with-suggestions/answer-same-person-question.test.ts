@@ -8,9 +8,11 @@ import {
 import { Array as Arr, Effect, Either, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type FileSetRecord, RecordKeyed } from '../domain/index.ts'
+import { type FileSetRecord, ImportPlan, RecordKeyed, SamePersonQuestion } from '../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets } from '../planning/index.ts'
+import { fuzzyMatches, serverHolding, stored } from '../testing/import-plan.test-helpers.ts'
 import { fakeRegistryOf } from '../testing/read-picked-files.test-helpers.ts'
+import { planOf } from '../testing/resolve-plan.test-helpers.ts'
 import {
   clinicTyra,
   labTyra,
@@ -25,6 +27,7 @@ import {
   type AnswerSamePersonQuestion,
   asTickedAtFirst,
   everyoneSeparate,
+  withQuestionsAnswered,
 } from './answer-same-person-question.ts'
 import {
   importFileSetRecordsWithSuggestions,
@@ -274,6 +277,34 @@ describe('asTickedAtFirst', () => {
         [labTyra, nadia].map(({ provisionalId }) => `Patient/${provisionalId.id}`)
       ),
       onlyPossible: Either.left(['nadia.har', 'nadia-clinic.har']),
+    })
+  })
+})
+
+describe('withQuestionsAnswered', () => {
+  it('should leave a question unanswered when the server may hold one of those it would combine', () => {
+    // Arrange — the server may hold the clinic's Tyra, by name
+    const plan = planOf(
+      [labTyra, clinicTyra],
+      serverHolding([
+        [
+          RecordKeyed.keyOf(clinicTyra),
+          fuzzyMatches([stored({ resourceType: 'Patient', id: 'p-1' }), 'probable']),
+        ],
+      ])
+    )
+    const [question] = SamePersonQuestion.questionsOf(plan)
+
+    // Act
+    const answered = withQuestionsAnswered(plan, asTickedAtFirst)
+
+    // Assert
+    expect({
+      tickedAtFirst: question?.tickedAtFirst,
+      keysToDecide: ImportPlan.keysToDecide(answered),
+    }).toEqual({
+      tickedAtFirst: [labTyra, clinicTyra].map(RecordKeyed.keyOf),
+      keysToDecide: ImportPlan.keysToDecide(plan),
     })
   })
 })
