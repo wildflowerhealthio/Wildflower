@@ -24,7 +24,9 @@ import * as MatchGrade from './match-grade.ts'
  *   identifiers, this one among them, so at least 1. An entity has one record
  *   in the store, so with several the identifier alone does not say which of
  *   them it is. One there is evidence against still counts: a number two
- *   entities' records share is one a person looks at.
+ *   entities' records share is one a person looks at. Between two resources
+ *   of one batch (`matchingPairsAmong`) it is 1, whatever others carry the
+ *   number: a third account of one person says nothing against the two.
  * - `nameAgreement`: what its names agree with the query's on; `None` when
  *   its type has no name-matching rule, the query carries no resource, or
  *   the names agree on nothing.
