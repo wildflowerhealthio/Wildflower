@@ -98,7 +98,7 @@ describe('ReferenceTable.resolve', () => {
     )
 
     // Act
-    const resolved = ReferenceTable.resolve(table, sourceFile.resource)
+    const resolved = ReferenceTable.resolve(table, Option.none(), sourceFile.resource)
 
     // Assert
     expect(resolved).toMatchObject({
@@ -131,7 +131,7 @@ describe('ReferenceTable.resolve', () => {
     })
 
     // Act
-    const resolved = ReferenceTable.resolve(table, naming)
+    const resolved = ReferenceTable.resolve(table, Option.none(), naming)
 
     // Assert
     expect(resolved).toMatchObject({
@@ -145,7 +145,7 @@ describe('ReferenceTable.resolve', () => {
     const table = tableOf(notAdding([tyra, binary, sourceFile]))
 
     // Act
-    const resolved = ReferenceTable.resolve(table, sourceFile.resource)
+    const resolved = ReferenceTable.resolve(table, Option.none(), sourceFile.resource)
 
     // Assert
     expect(resolved).toMatchObject({
@@ -174,7 +174,7 @@ describe('ReferenceTable.resolve', () => {
 
     // Act
     const displays = [named(null), named('T. Ashford')].map((resource) =>
-      ResourceReferences.collect(ReferenceTable.resolve(table, resource)).map(
+      ResourceReferences.collect(ReferenceTable.resolve(table, Option.none(), resource)).map(
         ({ reference }) => reference.display
       )
     )
@@ -196,10 +196,12 @@ describe('ReferenceTable.resolve', () => {
       naming({ type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } }),
       naming({ reference: 'Patient/stage-tyra' }),
     ].map((resource) =>
-      ResourceReferences.collect(ReferenceTable.resolve(table, resource)).map(({ reference }) => ({
-        reference: reference.reference,
-        display: reference.display,
-      }))
+      ResourceReferences.collect(ReferenceTable.resolve(table, Option.none(), resource)).map(
+        ({ reference }) => ({
+          reference: reference.reference,
+          display: reference.display,
+        })
+      )
     )
 
     // Assert

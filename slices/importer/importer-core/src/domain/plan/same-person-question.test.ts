@@ -345,6 +345,62 @@ describe('SamePersonQuestion.questionsOf, what is ticked at first', () => {
   })
 })
 
+describe('SamePersonQuestion.presumptionOf', () => {
+  it('should say why nobody is ticked: no two tied, one person two of whom are at odds, or several people', () => {
+    // Arrange
+    const BORN = '1990-04-02'
+    const born = (birthDate: string, healthCard: string, fileName: string): FileSetRecord.Type =>
+      personIn(fileName, { birthDate, healthCard })
+    const questions = {
+      onePerson: [labTyra, clinicTyra],
+      noTwo: [pharmacyTyra, labTyra],
+      atOdds: [
+        born(BORN, '1234', 'a.har'),
+        personIn('b.har', { healthCard: '1234' }),
+        born('1962-11-30', '1234', 'c.har'),
+      ],
+      several: [
+        born(BORN, '1234', 'a.har'),
+        born(BORN, '1234', 'b.har'),
+        personIn('c.har', { healthCard: '8870' }),
+        personIn('d.har', { healthCard: '8870' }),
+      ],
+    }
+    const fileOf = ({ entry }: SamePersonQuestion.RecordAskedAbout): string =>
+      RecordDesignation.designationOf(entry)
+
+    // Act
+    const presumptions = Object.values(questions).map((people) =>
+      SamePersonQuestion.Presumption.$match(
+        SamePersonQuestion.presumptionOf(onlyQuestionOf(planOf(people)).records),
+        {
+          NoTwoTheSame: () => 'no two the same',
+          OnePerson: ({ records }) => records.map(fileOf),
+          OnePersonButAtOdds: ({ records, atOdds: { record, other, evidence } }) => ({
+            records: records.map(fileOf),
+            atOdds: [fileOf(record), fileOf(other), evidence._tag],
+          }),
+          SeveralPeople: ({ groups }) => groups.map((group) => group.map(fileOf)),
+        }
+      )
+    )
+
+    // Assert
+    expect(presumptions).toEqual([
+      ['lab.pdf', 'clinic.har'],
+      'no two the same',
+      {
+        records: ['a.har', 'b.har', 'c.har'],
+        atOdds: ['a.har', 'c.har', 'BirthDatesAtOdds'],
+      },
+      [
+        ['a.har', 'b.har'],
+        ['c.har', 'd.har'],
+      ],
+    ])
+  })
+})
+
 describe('SamePersonQuestion.tickedAtFirstOf', () => {
   it('should tick, of the records still asked about, those presumed one of them alone', () => {
     // Arrange — twins, each in two files, so none is ticked while all four are asked about

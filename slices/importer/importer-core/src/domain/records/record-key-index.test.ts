@@ -30,11 +30,11 @@ const keyOf = RecordKeyed.keyOf
 
 /** The record key index of `plan`'s records and the records it names by identifier. */
 const indexOf = (plan: ImportPlan.Type): RecordKeyIndex.Type =>
-  RecordKeyIndex.make(
-    plan.entries.map(({ record }) => record),
-    plan.recordReferences.named,
-    plan.recordReferences.recordKeyIndex.ambiguousLogicalReferences
-  )
+  RecordKeyIndex.make({
+    records: plan.entries.map(({ record }) => record),
+    named: plan.recordReferences.named,
+    shared: plan.recordReferences.shared,
+  })
 
 /** A Practitioner keyed by the identifier Tyra's Patient is keyed by. */
 const practitionerKeyedLikeTyra = fileSetRecordOf(
@@ -79,7 +79,7 @@ const index = indexOf(planOf([tyra, practitionerKeyedLikeTyra, drBrown, binary, 
 
 /** The keys of the records a resource of the wire `fields` can reach in {@link index}. */
 const reachedBy = (fields: object): readonly RecordKey.Type[] =>
-  RecordKeyIndex.reachableFrom(index, detached(fields))
+  RecordKeyIndex.reachableFrom(index, Option.none(), detached(fields))
 
 /** A prescription's wire naming its requester by a name no record carries, with `fields` over it. */
 const prescriptionNaming = (fields: object): object => ({
@@ -224,9 +224,10 @@ const twinsSharing = [
 /** The key of the record each reference of a resource of the wire `fields` names in `recordKeyIndex`, by its path. */
 const namedBy = (
   fields: object,
-  recordKeyIndex: RecordKeyIndex.Type = index
+  recordKeyIndex: RecordKeyIndex.Type = index,
+  holder: RecordKeyIndex.Holder = Option.none()
 ): Readonly<Record<string, RecordKey.Type>> =>
-  Object.fromEntries(RecordKeyIndex.namedRecordKeysIn(recordKeyIndex, detached(fields)))
+  Object.fromEntries(RecordKeyIndex.namedRecordKeysIn(recordKeyIndex, holder, detached(fields)))
 
 describe('RecordKeyIndex.namedRecordKeysIn', () => {
   it('should name the record written under a provisional literal, and none its key identifier names', () => {
@@ -287,6 +288,46 @@ describe('RecordKeyIndex.namedRecordKeysIn', () => {
 
     // Assert
     expect(named).toEqual([{}, {}])
+  })
+
+  it('should name, by an identifier several records carry, the only one the holder’s own file set holds, and none when it holds several or none', () => {
+    // Arrange — the lab's Tyra is also in a second lab file, and one file holds two who share the number
+    const carrying = (value: string, fileName: string): FileSetRecord.Type =>
+      fileSetRecordOf(
+        detached(tyraWire(value, { identifier: [{ system: SOURCE, value }, SHARED] })),
+        value,
+        fileName
+      )
+    const lab = carrying('lab-tyra', 'lab.pdf')
+    const peopleIndex = indexOf(
+      planOf([
+        lab,
+        carrying('lab-tyra', 'lab-again.pdf'),
+        carrying('clinic-tyra', 'clinic.har'),
+        carrying('twin', 'family.har'),
+        carrying('other-twin', 'family.har'),
+      ])
+    )
+    const naming = prescriptionNaming({ subject: { type: 'Patient', identifier: SHARED } })
+    const heldIn = (fileName: string): RecordKeyIndex.Holder =>
+      Option.some(fileSetRecordOf(detached(naming), 'rx-9', fileName))
+
+    // Act
+    const read = [
+      heldIn('lab.pdf'),
+      heldIn('lab-again.pdf'),
+      heldIn('family.har'),
+      heldIn('pharmacy.har'),
+      Option.none(),
+    ].map((holder) => ({
+      named: namedBy(naming, peopleIndex, holder),
+      reached: RecordKeyIndex.reachableFrom(peopleIndex, holder, detached(naming)).length,
+    }))
+
+    // Assert
+    const labNamed = { named: { subject: keyOf(lab) }, reached: 1 }
+    const noneNamed = { named: {}, reached: 4 }
+    expect(read).toEqual([labNamed, labNamed, noneNamed, noneNamed, noneNamed])
   })
 
   it('should name by a literal before an identifier the reference also states', () => {

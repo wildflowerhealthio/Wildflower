@@ -93,6 +93,22 @@ const nadia: FileSetRecord.Type = personIn('nadia.har', {
   birthDate: '1985-07-01',
 })
 
+/** A result in `fileName`, keyed by `value`, of the Patient it names by the health card number `healthCard`. */
+const resultByHealthCard = (
+  value: string,
+  fileName: string,
+  healthCard = '1234'
+): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({
+      ...observationWire,
+      identifier: [{ system: SOURCE, value }],
+      subject: { type: 'Patient', identifier: { system: HEALTH_CARD, value: healthCard } },
+    }),
+    value,
+    fileName
+  )
+
 /** A result of the Patient of `fileName`, whom it names by their account number there. */
 const resultOfPersonIn = (fileName: string): FileSetRecord.Type =>
   fileSetRecordOf(
@@ -116,6 +132,7 @@ export {
   namesakeTyra,
   personIn,
   pharmacyTyra,
+  resultByHealthCard,
   resultOfPersonIn,
 }
 export type { WrittenPerson }

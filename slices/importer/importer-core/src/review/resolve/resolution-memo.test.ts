@@ -35,6 +35,7 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import { NOW, planWith, resolutionOf, resolvedOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { clinicTyra, labTyra, resultByHealthCard } from '../../testing/same-person.test-helpers.ts'
 import {
   afterPlanStep,
   BINARY_URL,
@@ -591,17 +592,20 @@ const targetTextOf = (plan: ImportPlan.Type, entry: PlanEntry.Type): string =>
   )
 
 /**
- * Where a reference to each record `resource` can reach lands in `plan`
+ * Where a reference to each record `resource`, held by `holder`'s, can reach lands in `plan`
  * (`ResolutionMemo.reachableRecordKeysOf`, {@link targetTextOf}).
  */
 const reachableTargetsIn = (
   memo: ResolutionMemo.Type,
   plan: ImportPlan.Type,
+  holder: Option.Option<PlanEntry.Type>,
   resource: FhirResource
 ): readonly string[] =>
-  ResolutionMemo.reachableRecordKeysOf(memo, resource).map((key) =>
-    targetTextOf(plan, Option.getOrThrow(ImportPlan.get(plan, key)))
-  )
+  ResolutionMemo.reachableRecordKeysOf(
+    memo,
+    Option.map(holder, ({ record }) => record),
+    resource
+  ).map((key) => targetTextOf(plan, Option.getOrThrow(ImportPlan.get(plan, key))))
 
 /**
  * The stored literal of the server record the choice that decides `entry`'s
@@ -652,7 +656,12 @@ const resolvedFromOf = (
   const fromEntry = (merging: PlanEntry.Type): readonly unknown[] => [
     merging,
     ...terminalEntryIfAnotherOf(plan, merging),
-    ...reachableTargetsIn(memo, plan, RecordReviewed.reviewedResourceOf(merging)),
+    ...reachableTargetsIn(
+      memo,
+      plan,
+      Option.some(merging),
+      RecordReviewed.reviewedResourceOf(merging)
+    ),
     LIST_END,
   ]
   const fromOtherConstituents = resolvedInPlanOrder
@@ -686,7 +695,7 @@ const resolvedFromOf = (
           onNone: () => [],
           onSome: (choice) =>
             choice._tag === 'MergeIntoExistingRecord'
-              ? reachableTargetsIn(memo, plan, choice.existing)
+              ? reachableTargetsIn(memo, plan, Option.none(), choice.existing)
               : [],
         }),
       ],
@@ -743,6 +752,22 @@ const THREE_TYRAS: GeneratedImport = {
   },
 }
 
+/** A result in the pharmacy's file, which holds no Patient, naming one by the health card number the lab's and the clinic's Tyras share. */
+const resultFromPharmacy = resultByHealthCard('pharmacy-a1c', 'pharmacy.har')
+
+/** A result in each of three files, naming its patient by the number the lab's and the clinic's Tyras share. */
+const SHARING_RESULTS = [
+  resultByHealthCard('lab-a1c', 'lab.pdf'),
+  resultByHealthCard('clinic-a1c', 'clinic.har'),
+  resultFromPharmacy,
+]
+
+/** The lab's and the clinic's Tyras, who share a health card number, and {@link SHARING_RESULTS}. */
+const SHARING_A_CARD: GeneratedImport = {
+  fileSetRecords: [labTyra, clinicTyra, ...SHARING_RESULTS],
+  server: THREE_TYRAS.server,
+}
+
 describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
   // Up to 12 steps: the longest sequence fast-check makes at its default
   // size, whatever higher maximum is asked for. With 8, a memo that leaves
@@ -790,6 +815,71 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
       ),
       { numRuns: numRunsFor({ base: 40, minimum: 10 }) }
     )
+  })
+
+  it('should resolve references by a number several records share as a new memo does, over any steps', () => {
+    fc.assert(
+      fc.property(
+        fc.array(combineHeavyPlanStepArbitrary, { minLength: 1, maxLength: 12 }),
+        (steps) => {
+          // Arrange
+          const plans = Arr.scan(steps, generatedPlanOf(SHARING_A_CARD), afterPlanStep)
+
+          // Act / Assert
+          expectSoundThroughOneMemo(plans)
+        }
+      ),
+      { numRuns: numRunsFor({ base: 40, minimum: 10 }) }
+    )
+  })
+
+  it('should land each result on its own file’s Patient, and one whose file holds none only while those who share the number are one record', () => {
+    // Arrange
+    const asked = generatedPlanOf(SHARING_A_CARD)
+    const combined = withCombination(asked, clinicTyra, labTyra)
+    const keptSeparate = ImportPlan.choose(
+      asked,
+      [keyOf(labTyra), keyOf(clinicTyra)],
+      RecordChoice.SaveAsNewRecord()
+    )
+    const plans = Arr.make(asked, combined, keptSeparate, combined, asked)
+
+    // Act
+    const subjects = plans.map((plan) => {
+      const resolution = resolutionOf(plan)
+      return SHARING_RESULTS.map((result) => {
+        const [subject] = resolvedOf(resolution, result).resolvedReferences
+        return subject?.reference.reference
+      })
+    })
+
+    // Assert
+    const [lab, clinic] = [labTyra, clinicTyra].map(
+      ({ provisionalId }) => `Patient/${provisionalId.id}`
+    )
+    expect(subjects).toEqual([
+      [null, null, null],
+      [lab, lab, lab],
+      [lab, clinic, null],
+      [lab, lab, lab],
+      [null, null, null],
+    ])
+    expectSoundThroughOneMemo(plans)
+  })
+
+  it('should land a reference by a shared number on the server record all who share it go to', () => {
+    // Arrange
+    const plan = ImportPlan.choose(
+      generatedPlanOf(SHARING_A_CARD),
+      [keyOf(labTyra), keyOf(clinicTyra)],
+      RecordChoice.mergeTakingNoField({ ...labTyra.resource, id: 'p-1' })
+    )
+
+    // Act
+    const [subject] = resolvedOf(resolutionOf(plan), resultFromPharmacy).resolvedReferences
+
+    // Assert
+    expect(subject?.reference.reference).toBe('Patient/p-1')
   })
 
   it('should resolve a chain of combinations as a new memo does as each link is made, changed and undone', () => {

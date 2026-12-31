@@ -50,6 +50,7 @@ const resolvedBy = <TResource extends FhirResourceWithoutId>(
 ): TResource =>
   ReferenceTable.resolve(
     landReferences(ResolutionMemo.of(NOW, plan), plan, OnePerRecord.fromValues(plan.entries)),
+    Option.none(),
     resource
   )
 

@@ -50,6 +50,7 @@ import {
   nadia,
   namesakeTyra,
   personIn,
+  resultByHealthCard,
   resultOfPersonIn,
 } from '../../testing/same-person.test-helpers.ts'
 import { gradeCandidatesOfImport } from './grade-candidates.ts'
@@ -369,6 +370,41 @@ describe('gradeCandidatesOfImport, a patient number two Patients of the import c
           Option.map(MatchBasis.evidenceOfDifferentEntitiesOf(match.basis), ({ _tag }) => _tag),
         ])
     ).toEqual([['Observation/o-1', 'possible', Option.none()]])
+  })
+})
+
+describe('gradeCandidatesOfImport, a patient number a Patient of another file carries too', () => {
+  it('should grade a record knowing the Patient of its own file, whom it names by the number', () => {
+    // Arrange — the server holds the lab's Tyra, and her result
+    const lab = personIn('lab.pdf', { birthDate: '1990-04-02', healthCard: '1234' })
+    const clinic = personIn('clinic.har', { birthDate: '1990-04-02', healthCard: '1234' })
+    const result = resultByHealthCard('a1c', 'lab.pdf')
+    const { records, recordReferences } = groupFileSetRecords([lab, clinic, result])
+
+    // Act
+    const { recordsWithMatches } = gradeCandidatesOfImport({
+      recordsWithCandidates: serverHolding([
+        [RecordKeyed.keyOf(lab), exactMatches({ ...lab.resource, id: 'p-1' })],
+        [
+          RecordKeyed.keyOf(result),
+          exactMatches(
+            stored({
+              resourceType: 'Observation',
+              id: 'o-1',
+              identifier: [{ system: SOURCE, value: 'a1c' }],
+              status: 'final',
+              code: { text: 'A1c' },
+              subject: { reference: 'Patient/p-1' },
+            })
+          ),
+        ],
+      ])(records),
+      recordKeyIndex: recordReferences.recordKeyIndex,
+      externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),
+    })
+
+    // Assert
+    expect(recordsWithMatches[2]?.matches.map(ResourceMatch.gradeOf)).toEqual(['certain'])
   })
 })
 

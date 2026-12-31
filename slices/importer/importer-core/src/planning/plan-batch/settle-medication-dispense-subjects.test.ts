@@ -517,6 +517,47 @@ describe('groupFileSetRecords, who a fill is for', () => {
     ).toEqual(Option.some('Patient/p-1'))
   })
 
+  it('should put a fill on the person its prescription’s own file means by a number a Patient of another file shares, whichever order the files come in', () => {
+    // Arrange — no file of a fill but the clinic's holds anyone
+    const card = { system: HEALTH_CARD, value: '1234' }
+    const byCard = { type: 'Patient', identifier: card }
+    const fileSetRecords = [
+      patient('tyra', 'status.har', [card]),
+      prescription('rx-1', byCard, 'status.har'),
+      patient('tyra-at-clinic', 'clinic.har', [card]),
+      fill('fill-1', null, [rx('rx-1')], 'history.har'),
+      fill('fill-2', byCard, [], 'clinic.har'),
+      fill('fill-3', byCard, [], 'history.har'),
+    ]
+
+    // Act
+    const subjects = [fileSetRecords, fileSetRecords.toReversed()].map(fillSubjectsOf)
+
+    // Assert — a literal where the number alone would not say it; the clinic's fill needs none, and nothing says it of the last
+    const expected = { 'fill-1': TYRA_LITERAL, 'fill-2': '1234', 'fill-3': '1234' }
+    expect(subjects).toEqual([expected, expected])
+  })
+
+  it('should keep the person of a fill several files hold naming them by one shared number, each file its own Patient’s', () => {
+    // Arrange
+    const card = { system: HEALTH_CARD, value: '1234' }
+    const byCard = { type: 'Patient', identifier: card }
+
+    // Act
+    const subjects = fillSubjectsOf([
+      patient('tyra', 'status.har', [card]),
+      fill('fill-1', byCard, [], 'status.har'),
+      patient('tyra-at-clinic', 'clinic.har', [card]),
+      fill('fill-1', byCard, [], 'clinic.har'),
+      fill('fill-1', byCard, [], 'history.har'),
+    ])
+
+    // Assert — on the last Patient a file says it means
+    expect(subjects).toEqual({
+      'fill-1': `Patient/${derivedId('Patient', 'tyra-at-clinic')}`,
+    })
+  })
+
   it('should count the fill among the referrers of the Patient it is filed on', () => {
     const { records, recordReferences } = groupFileSetRecords([
       patient('tyra', 'status.har'),
