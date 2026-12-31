@@ -287,7 +287,10 @@ describe('Browse apps rows', () => {
       ],
       [
         withoutRedirectUris.name,
-        { note: 'Can’t be added: its catalog entry is incomplete.', buttons: [] },
+        {
+          note: 'Can’t be added: its catalog entry isn’t one your server accepts. Its publisher can fix it.',
+          buttons: [],
+        },
       ],
     ])
     expect(
@@ -540,6 +543,12 @@ describe('Browse apps rows', () => {
       403,
       { error: 'ServerDefinedClient', clientId: 'any' },
       'This app can’t be added here: your server sets it up itself.',
+    ],
+    [
+      'a client the host ensures',
+      403,
+      { error: 'HostEnsuredClient', clientId: 'any' },
+      'This app can’t be added here: your server sets it up itself each time it starts.',
     ],
     [
       'a token without the scope',
@@ -812,6 +821,10 @@ describe('Browse apps rows', () => {
 
   test.each([
     ['ServerDefinedClient', 'This app can’t be removed here: your server sets it up itself.'],
+    [
+      'HostEnsuredClient',
+      'This app can’t be removed here: your server sets it up itself each time it starts.',
+    ],
     ['OwnClient', 'This app can’t be removed here: it’s the app you’re using now.'],
     ['InsufficientScope', 'Your sign-in here isn’t allowed to remove apps from your server.'],
   ])('Remove refused as %s says the app can’t be removed here, and why', async (error, note) => {

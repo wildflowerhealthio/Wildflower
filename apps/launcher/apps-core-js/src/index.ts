@@ -1,8 +1,9 @@
 /**
  * `apps-core-js` — the HALO app catalogs the launcher reads apps from, the
  * Owner's home screen as the server keeps it, and launching a catalog app.
- * Adding and removing one is `app-catalog-core-js/registration`. The `HttpApi`s and clients it calls are the `./http-api-definition`
- * and `./clients` subpaths.
+ * Adding and removing one is `app-catalog-core-js/registration`. The
+ * `HttpApi`s and clients it calls are the `./http-api-definition` and
+ * `./clients` subpaths.
  */
 
 export { CatalogReading, catalogTransport, readCatalogs } from './catalogs/catalog-reading.ts'
