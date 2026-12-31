@@ -542,6 +542,12 @@ describe('Browse apps rows', () => {
       'This app can’t be added here: your server sets it up itself.',
     ],
     [
+      'a client the host ensures',
+      403,
+      { error: 'HostEnsuredClient', clientId: 'any' },
+      'This app can’t be added here: your server sets it up itself each time it starts.',
+    ],
+    [
       'a token without the scope',
       403,
       { error: 'InsufficientScope', missingScopes: ['wildflower/Client.c'] },
@@ -812,6 +818,10 @@ describe('Browse apps rows', () => {
 
   test.each([
     ['ServerDefinedClient', 'This app can’t be removed here: your server sets it up itself.'],
+    [
+      'HostEnsuredClient',
+      'This app can’t be removed here: your server sets it up itself each time it starts.',
+    ],
     ['OwnClient', 'This app can’t be removed here: it’s the app you’re using now.'],
     ['InsufficientScope', 'Your sign-in here isn’t allowed to remove apps from your server.'],
   ])('Remove refused as %s says the app can’t be removed here, and why', async (error, note) => {
