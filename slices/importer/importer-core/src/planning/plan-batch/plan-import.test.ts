@@ -16,6 +16,7 @@ import {
   RecordReviewed,
   RecordKeyed,
   RecordReferences,
+  SamePersonQuestion,
   IncomingResource,
   OnePerRecord,
   PlanEntry,
@@ -288,7 +289,7 @@ describe('planImport', () => {
     ])
   })
 
-  it('should reference the EHR file’s Patient carrying a health card number, not the implied Patient the lab file’s reference to it names', async () => {
+  it('should reference the implied Patient the lab file’s reference names, not the EHR file’s Patient carrying the same health card number, and ask whether they are one', async () => {
     // Arrange
     const fileSetRecords = await Effect.runPromise(
       placedFileSetRecordsOf({ sourceFileFormat }, await ehrAndLabFile())
@@ -315,9 +316,10 @@ describe('planImport', () => {
           isReferenced: RecordReferences.isReferenced(references, RecordKeyed.keyOf(record)),
         }))
     ).toEqual([
-      { isImplied: false, isReferenced: true },
-      { isImplied: true, isReferenced: false },
+      { isImplied: false, isReferenced: false },
+      { isImplied: true, isReferenced: true },
     ])
+    expect(SamePersonQuestion.questionsOf(result)).toHaveLength(1)
   })
 
   it('should find everything a first import wrote the same as existing on a re-import, references and all', async () => {

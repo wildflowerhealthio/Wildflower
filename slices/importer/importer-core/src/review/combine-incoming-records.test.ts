@@ -935,8 +935,9 @@ describe('combineCandidatesOfType', () => {
       ...tyraWire('rx-tyra', { birthDate: '1950-01-01' }, OTHER_SOURCE),
       id: 'stranger',
     })
-    const plan = planOf(
+    const plan = planWith(
       [fromLab, fromPharmacy],
+      [[fromLab, RecordChoice.SaveAsNewRecord()]],
       serverHolding([[keyOf(fromPharmacy), exactMatches(storedStranger)]])
     )
 

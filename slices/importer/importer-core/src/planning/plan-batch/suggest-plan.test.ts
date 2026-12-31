@@ -125,7 +125,7 @@ describe('suggestPlan', () => {
     const { records, recordReferences } = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS)
     const { recordsWithMatches, externalReferenceTargetMatches } = gradeCandidatesOfImport({
       recordsWithCandidates: sampleServer()(records),
-      recordKeyIndex: recordReferences.recordKeyIndex,
+      recordReferences,
       externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),
     })
 
@@ -151,7 +151,7 @@ describe('suggestPlan', () => {
     const { records, recordReferences } = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS)
     const { recordsWithMatches, externalReferenceTargetMatches } = gradeCandidatesOfImport({
       recordsWithCandidates: sampleServer()(records),
-      recordKeyIndex: recordReferences.recordKeyIndex,
+      recordReferences,
       externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),
     })
     const plan = suggestPlan(recordsWithMatches, externalReferenceTargetMatches, recordReferences)

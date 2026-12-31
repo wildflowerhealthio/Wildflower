@@ -252,7 +252,7 @@ describe('ImportPlan.keysToDecide', () => {
     expect(keys).toEqual([RecordKeyed.keyOf(fromLab), RecordKeyed.keyOf(fromClinic)])
   })
 
-  it('should give a record on a chain that comes back on itself its own key', () => {
+  it('should count two records on a chain that comes back on itself as the question about them', () => {
     // Arrange — combinations made by choice alone, which the page never offers
     const plan = ImportPlan.choose(
       ImportPlan.choose(
@@ -268,7 +268,7 @@ describe('ImportPlan.keysToDecide', () => {
     const keys = ImportPlan.keysToDecide(plan)
 
     // Assert
-    expect(keys).toEqual([RecordKeyed.keyOf(fromLab), RecordKeyed.keyOf(fromPharmacy)])
+    expect(keys).toEqual([RecordKeyed.keyOf(fromLab)])
   })
 
   it('should give one key for the records one question asks about, the first of them still undecided, beside each other record asked about', () => {

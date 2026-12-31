@@ -158,6 +158,29 @@ describe('ExistingWrites.writeOfOneExisting, an unlinked reference of the existi
     )
   })
 
+  it('should link no reference a contribution brings, though another record of the import has its identifier', () => {
+    // Arrange — the general practitioner is what the incoming Tyra states, landed on nobody
+    const naming = storedWithUnlinked.resourceType === 'Patient' ? storedWithUnlinked : null
+    const storedNamingNobody = stored({ ...tyraWire('tyra'), id: 'p-1' })
+    const incoming = {
+      ...detached(tyraWire('tyra')),
+      generalPractitioner: naming?.generalPractitioner ?? [],
+    }
+    const table = tableChoosing(RecordChoice.SaveAsNewRecord())
+
+    // Act
+    const written = ExistingWrites.writeOfOneExisting(table, [
+      contributionTo(storedNamingNobody, incoming, HashSet.make('generalPractitioner')),
+    ])
+
+    // Assert
+    expect(
+      Option.map(written, ({ references }) =>
+        references.map(({ reference }) => reference.reference)
+      )
+    ).toEqual(Option.some([null]))
+  })
+
   it('should write nothing when the table lands the reference on a stub', () => {
     // Arrange
     const table = tableChoosing(RecordChoice.DontAdd())

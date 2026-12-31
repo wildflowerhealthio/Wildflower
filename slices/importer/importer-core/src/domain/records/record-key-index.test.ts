@@ -122,12 +122,12 @@ describe('RecordKeyIndex.reachableFrom', () => {
     expect(reached).toEqual([keyOf(sourceFile)])
   })
 
-  it('should reach, beside the record a provisional literal names, the records its key identifier names, whatever their type', () => {
+  it('should reach the record a provisional literal names, and none its key identifier names', () => {
     // Act
     const reached = reachedBy(prescriptionNaming({ subject: { reference: TYRA_LITERAL } }))
 
     // Assert
-    expect(reached).toEqual([keyOf(tyra), keyOf(practitionerKeyedLikeTyra)])
+    expect(reached).toEqual([keyOf(tyra)])
   })
 
   it('should reach the record a reference names by its source URL, however the URL is spelt', () => {
@@ -290,7 +290,7 @@ describe('RecordKeyIndex.namedRecordKeysIn', () => {
     expect(named).toEqual([{}, {}])
   })
 
-  it('should name, by an identifier several records carry, the only one the holder’s own file set holds, and none when it holds several or none', () => {
+  it('should name, by an identifier several records carry, the only one the holder’s own file set holds, and none when it holds several or none, or the holder’s own resource does not hold the reference', () => {
     // Arrange — the lab's Tyra is also in a second lab file, and one file holds two who share the number
     const carrying = (value: string, fileName: string): FileSetRecord.Type =>
       fileSetRecordOf(
@@ -309,8 +309,8 @@ describe('RecordKeyIndex.namedRecordKeysIn', () => {
       ])
     )
     const naming = prescriptionNaming({ subject: { type: 'Patient', identifier: SHARED } })
-    const heldIn = (fileName: string): RecordKeyIndex.Holder =>
-      Option.some(fileSetRecordOf(detached(naming), 'rx-9', fileName))
+    const heldIn = (fileName: string, resource: object = naming): RecordKeyIndex.Holder =>
+      Option.some(fileSetRecordOf(detached(resource), 'rx-9', fileName))
 
     // Act
     const read = [
@@ -318,6 +318,7 @@ describe('RecordKeyIndex.namedRecordKeysIn', () => {
       heldIn('lab-again.pdf'),
       heldIn('family.har'),
       heldIn('pharmacy.har'),
+      heldIn('lab.pdf', prescriptionNaming({})),
       Option.none(),
     ].map((holder) => ({
       named: namedBy(naming, peopleIndex, holder),
@@ -327,7 +328,7 @@ describe('RecordKeyIndex.namedRecordKeysIn', () => {
     // Assert
     const labNamed = { named: { subject: keyOf(lab) }, reached: 1 }
     const noneNamed = { named: {}, reached: 4 }
-    expect(read).toEqual([labNamed, labNamed, noneNamed, noneNamed, noneNamed])
+    expect(read).toEqual([labNamed, labNamed, noneNamed, noneNamed, noneNamed, noneNamed])
   })
 
   it('should name by a literal before an identifier the reference also states', () => {

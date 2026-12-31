@@ -99,7 +99,7 @@ const matchedTo = (
         Option.map(foundForTyra, (found) => [RecordKeyed.keyOf(incomingTyra), found] as const)
       ),
     ])(records),
-    recordKeyIndex: recordReferences.recordKeyIndex,
+    recordReferences,
     externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),
   })
   return Option.getOrThrow(
@@ -355,7 +355,7 @@ describe('gradeCandidatesOfImport, a patient number two Patients of the import c
           exactMatches(stored({ ...weightWire, id: 'o-1', subject: patientNamedBy('123') })),
         ],
       ])(records),
-      recordKeyIndex: recordReferences.recordKeyIndex,
+      recordReferences,
       externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),
     })
 
@@ -399,7 +399,7 @@ describe('gradeCandidatesOfImport, a patient number a Patient of another file ca
           ),
         ],
       ])(records),
-      recordKeyIndex: recordReferences.recordKeyIndex,
+      recordReferences,
       externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),
     })
 
@@ -528,7 +528,7 @@ describe('gradeCandidatesOfImport, the import’s external references', () => {
     ])
     const { externalReferenceTargetMatches } = gradeCandidatesOfImport({
       recordsWithCandidates: serverHolding([])(records),
-      recordKeyIndex: recordReferences.recordKeyIndex,
+      recordReferences,
       externalReferenceTargetCandidates: LogicalReferenceMap.fromEntries(
         recordReferences.external.map((externalReference) => [externalReference, storedPatients])
       ),
@@ -712,7 +712,7 @@ describe('gradeCandidatesOfImport, the import’s people against each other', ()
     const { records, recordReferences } = groupFileSetRecords(fileSetRecords)
     const { recordsWithMatches } = gradeCandidatesOfImport({
       recordsWithCandidates: nothingFoundFor(records),
-      recordKeyIndex: recordReferences.recordKeyIndex,
+      recordReferences,
       externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),
     })
     const fileOf = (key: RecordKey.Type): string =>
@@ -726,13 +726,16 @@ describe('gradeCandidatesOfImport, the import’s people against each other', ()
     ])
   }
 
-  it('should give each Patient the others it matches, best grade first and then in merge order, and a record that names a patient none', () => {
+  it('should give each Patient the others it matches, best grade first and then in merge order, and none to a record that names a patient or an implied one nothing names', () => {
     // Arrange — the pharmacy only implies its Tyra, so hers comes last in merge order
     const impliedByPharmacy = personIn('pharmacy.har', {}, { isImplied: true })
+    const impliedAndNamedByNothing = personIn('nobody.har', {}, { isImplied: true })
 
     // Act
     const matches = matchesWithIncomingRecordsIn([
       impliedByPharmacy,
+      resultOfPersonIn('pharmacy.har'),
+      impliedAndNamedByNothing,
       labTyra,
       resultOfPersonIn('lab.pdf'),
       namesakeTyra,
@@ -750,6 +753,8 @@ describe('gradeCandidatesOfImport, the import’s people against each other', ()
           ['clinic.har', 'possible'],
         ],
       ],
+      ['result-in-pharmacy.har', []],
+      ['nobody.har', []],
       [
         'lab.pdf',
         [

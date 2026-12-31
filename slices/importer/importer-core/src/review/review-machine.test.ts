@@ -485,8 +485,11 @@ describe('ReviewMachine.apply: a same-person question answered', () => {
   })
 
   it('should be unchanged, saving nothing as new, when the records cannot be combined', () => {
-    // Arrange — the clinic's Tyra already combined into the lab's
-    const plan = withCombination(planOf(people), clinicTyra, labTyra)
+    // Arrange — the server holds the clinic's Tyra
+    const plan = planOf(
+      people,
+      serverHolding([[keyOf(clinicTyra), exactMatches({ ...clinicTyra.resource, id: 'p-1' })]])
+    )
     const before = ReviewMachine.startReviewing(plannedBatchOf(plan))
 
     // Act
