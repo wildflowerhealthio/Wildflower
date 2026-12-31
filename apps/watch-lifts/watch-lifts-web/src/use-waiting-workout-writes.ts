@@ -70,9 +70,10 @@ interface Saved {
  * The checks are held as queries: the page's opening starts them, and a query
  * runs once however often its component mounts. Each is never stale and never
  * retried by itself. A save is held beside them for as long as the page is
- * open, and checks its lifter's workouts again once it has an outcome, saved
- * or refused, since the next one waits for it; a failed save leaves them
- * waiting.
+ * open, and checks its lifter's workouts again once it has an outcome, since
+ * the next one waits for it: saved, refused, or failed, which may yet have
+ * reached the record. A failed save gives way to a check since that finds the
+ * workout on the record.
  */
 const useWaitingWorkoutWrites = (
   waiting: ReadonlyArray<FinishedWorkout.Waiting>,
@@ -123,8 +124,6 @@ const useWaitingWorkoutWrites = (
         // The records read since may be from before this write, or one that
         // failed and may yet have reached the server.
         queryClient.removeQueries({ queryKey: TRAINING_RECORD_KEY })
-        // A failed save leaves the workout unsaved, and its later ones waiting.
-        if (workoutWrite._tag === 'Unsaved') return
         await queryClient.refetchQueries({ queryKey: checksKeyOf(recordKeyOf(waitingWorkout)) })
       })
       .catch((error: unknown) => {
@@ -155,6 +154,9 @@ const useWaitingWorkoutWrites = (
   const withSaved = (checkedWrite: WaitingWorkoutWrite): WaitingWorkoutWrite =>
     pipe(
       savedOf(FinishedWorkout.idOf(checkedWrite.waiting.finishedWorkout)),
+      Option.filter(
+        (saved) => !(saved._tag === 'Unsaved' && isOnRecord(checkedWrite.workoutWrite))
+      ),
       Option.map((workoutWrite) => ({ waiting: checkedWrite.waiting, workoutWrite })),
       Option.getOrElse(() => checkedWrite)
     )
