@@ -260,6 +260,21 @@ const answerRefusedText: (refused: AnswerRefused) => string = AnswerRefused.$mat
     `${record} can't be combined with the other ticked records. Untick it and try again.`,
 })
 
+/**
+ * Once the card is answered, what it says of the records linked to no one by
+ * the answer: each names its person only by a number that several of the
+ * card's records have, and those are not all one record. The number itself
+ * is never in it. "2 records aren't linked to any person. Their files name
+ * the person only by a number that more than one of these records have.
+ * They are linked once all the records with that number are combined."
+ */
+const leftUnlinkedText = (count: number, resourceType: string): string => {
+  const noun = entityNounOf(resourceType)
+  return count === 1
+    ? `1 record isn't linked to any ${noun}. Its file names the ${noun} only by a number that more than one of these records have. It is linked once all the records with that number are combined.`
+    : `${count} records aren't linked to any ${noun}. Their files name the ${noun} only by a number that more than one of these records have. They are linked once all the records with that number are combined.`
+}
+
 /** The button that saves each record of the card as a new record. */
 const KEEP_SEPARATE_LABEL = 'Keep separate'
 
@@ -324,6 +339,7 @@ export {
   CHANGE_ANSWER_LABEL,
   differsFromText,
   KEEP_SEPARATE_LABEL,
+  leftUnlinkedText,
   leftUntickedLine,
   LIKELY_ONES_TICKED_TEXT,
   noneTickedAsSeveralText,

@@ -10,9 +10,11 @@ import { Array as Arr, Option } from 'effect'
 import { type JSX, useId, useMemo, useRef } from 'react'
 
 import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
+import * as CombinedRecordText from '../../wording/combined-record-text.ts'
 import {
   answeredTitle,
   answerText,
+  leftUnlinkedText,
   recordsAskedAboutLine,
   samePersonQuestionTitle,
   sharedNumberWarning,
@@ -53,7 +55,10 @@ interface SamePersonQuestionCardProps {
  * (`SamePersonQuestion.stillAskedAboutOf`), however often it is asked; those
  * answered are listed with where they go and **Change** (`AnsweredRecords`).
  * When an answer leaves some that may still be one, both are here: the
- * answer first, then those left under a heading of their own.
+ * answer first, then those left under a heading of their own. Once all are
+ * answered, a warning names the records the answer leaves linked to no one
+ * (`SamePersonQuestion.referrersLeftUnlinkedOf`): they name their person by
+ * a number several of the records have, never shown.
  *
  * @remarks
  * Nothing of the card is in the plan before the answer: the ticks are
@@ -86,6 +91,9 @@ const SamePersonQuestionCard = ({
   )
   const resourceType = IncomingResource.resourceTypeOf(question.records[0].entry)
   const isOpen = asked.length > 0
+  const leftUnlinked = isOpen
+    ? []
+    : SamePersonQuestion.referrersLeftUnlinkedOf(review.plan, question)
   const isPartlyAnswered = isOpen && answered.length > 0
   const askedLine = recordsAskedAboutLine({
     count: asked.length,
@@ -123,6 +131,22 @@ const SamePersonQuestionCard = ({
           {sharedNumberWarning(
             Arr.map(sharedNumbers, (pair) => sharedNumberOfTwoTextOf(review, pair))
           )}
+        </Notice>
+      ) : null}
+      {Arr.isNonEmptyReadonlyArray(leftUnlinked) ? (
+        <Notice
+          tone="warning"
+          details={
+            <ul className={styles['same-person-question-card__unlinked']}>
+              {leftUnlinked.map((entry) => (
+                <li key={recordKeyText(RecordKeyed.keyOf(entry))}>
+                  {CombinedRecordText.recordFromFileOf(review.readAt, review, entry)}
+                </li>
+              ))}
+            </ul>
+          }
+        >
+          {leftUnlinkedText(leftUnlinked.length, resourceType)}
         </Notice>
       ) : null}
       {answered.length === 0 ? null : (

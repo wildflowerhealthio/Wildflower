@@ -94,7 +94,7 @@ const RecordSheet = ({
             ref={recordSheetTitleRef}
             title={recordSheetTitle}
             record={resolved}
-            fileTitle={RecordText.fileTitleOf(review, resolved)}
+            fileTitles={RecordText.fileTitlesOf(review, [resolved, ...otherConstituents])}
             recordsCombinedIntoIt={otherConstituents.length}
           />
           <RecordChoiceSection

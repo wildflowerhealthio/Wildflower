@@ -3,10 +3,10 @@ import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import type { JSX, ReactNode } from 'react'
 
+import { FileTitles } from '../file-titles.tsx'
 import { IMPORTED_KICKER, KICKER_SEPARATOR } from '../wording/plan-text.ts'
 import * as RecordText from '../wording/record-text.ts'
 import { rowTitleOf } from '../wording/row-text.ts'
-import { FileTitles } from './file-titles.tsx'
 import styles from './record-lines.module.css'
 
 /** What {@link RecordLines} shows of one imported record. */
