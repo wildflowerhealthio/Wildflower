@@ -118,6 +118,33 @@ const textOf = (
     : valuesSetAsideLine({ field, reason, standing, setAside })
 }
 
+/** A value set aside as a line shows it, and the record that states it as a sentence names it. */
+interface SetAsideShown {
+  readonly shown: ShownValue
+  readonly record: string
+}
+
+/**
+ * The label over `valueSetAside`, at `index` of `setAside`, a line's, as
+ * JSON: the record that states it ({@link fromRecordLabel}); for one of
+ * several values one record states, also the value as the line shows it
+ * ({@link fromRecordValueLabel}); and for one of several that show alike,
+ * also its place among them, "(2)".
+ */
+const setAsideLabelOf = (
+  setAside: readonly SetAsideShown[],
+  { shown, record }: SetAsideShown,
+  index: number
+): string => {
+  const ofRecord = setAside.filter((other) => other.record === record)
+  if (ofRecord.length === 1) return fromRecordLabel(record)
+  const alike = setAside
+    .slice(0, index + 1)
+    .filter((other) => other.record === record && other.shown.text === shown.text).length
+  const isShownAlike = ofRecord.filter((other) => other.shown.text === shown.text).length > 1
+  return fromRecordValueLabel(record, isShownAlike ? `${shown.text} (${alike})` : shown.text)
+}
+
 /** The review a list of values set aside reads its records from. */
 type ReviewForValuesSetAside = Pick<Review, 'readAt' | 'fileSets' | 'plan'>
 
@@ -206,14 +233,10 @@ const valuesSetAsideLinesOf = (
                     { key: 'used', label: USED_VALUE_LABEL, json: JSON.stringify(value, null, 2) },
                   ],
                 }),
-                Arr.map(setAside, ({ value, shown, record }, index): WholeValue => ({
+                Arr.map(setAside, (valueSetAside, index): WholeValue => ({
                   key: `set-aside-${index}`,
-                  // A record that states two values of the line names each by what it shows.
-                  label:
-                    setAside.filter((other) => other.record === record).length === 1
-                      ? fromRecordLabel(record)
-                      : fromRecordValueLabel(record, shown.text),
-                  json: JSON.stringify(value, null, 2),
+                  label: setAsideLabelOf(setAside, valueSetAside, index),
+                  json: JSON.stringify(valueSetAside.value, null, 2),
                 }))
               )
             ),

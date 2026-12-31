@@ -127,14 +127,14 @@ const combinedRecordOf = (
     Either.getRight(
       Either.all({
         synthesizedCombination: synthesizedCombinationOf(plan, recordsToCombine),
-        mergedPlan: combineIncomingRecordsInPlan(plan, {
+        combinedPlan: combineIncomingRecordsInPlan(plan, {
           ...recordsToCombine,
           editOfTerminal: Option.none(),
         }),
       })
     ).pipe(
       Option.bind('keptEntry', () => ImportPlan.get(plan, recordsToCombine.terminal)),
-      Option.map(({ synthesizedCombination, mergedPlan, keptEntry }): CombinedRecord => {
+      Option.map(({ synthesizedCombination, combinedPlan, keptEntry }): CombinedRecord => {
         const tickedEntries = [
           keptEntry,
           ...Arr.filterMap(recordsToCombine.otherConstituents, (key) => ImportPlan.get(plan, key)),
@@ -148,7 +148,7 @@ const combinedRecordOf = (
           editedRecords: tickedEntries.filter(RecordReviewed.isEdited).length,
           otherEditsRemoved: ImportPlan.keysWithEditRemoved({
             before: plan,
-            after: mergedPlan,
+            after: combinedPlan,
           }).filter((key) => !tickedEntries.some((entry) => RecordKeyed.sameKey(entry, key)))
             .length,
         }

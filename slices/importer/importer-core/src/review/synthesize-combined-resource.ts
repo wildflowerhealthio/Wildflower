@@ -447,7 +447,6 @@ const fieldValuesSetAside = (
 
 const decodeIdentifier = Schema.decodeUnknownOption(IdentifierAndReference.IdentifierSchema)
 
-/** The entries of `entries`, an other constituent's identifiers as written, that are not qualified, which the combination drops. */
 /** A constituent beside the resource it states: its own, or for the terminal record what the synthesis started from. */
 interface ConstituentStating {
   readonly record: RecordKey.Type
