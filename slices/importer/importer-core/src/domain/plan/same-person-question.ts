@@ -11,7 +11,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, HashMap, HashSet, MutableHashMap, Option, pipe } from 'effect'
+import { Array as Arr, Data, HashMap, HashSet, MutableHashMap, Option } from 'effect'
 
 import type * as RecordWithMatches from '../candidates/record-with-matches.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
@@ -191,48 +191,96 @@ const presumedMatchesOf = ({
     ? matches
     : matches.filter((match) => MatchGrade.isPresumedMatch(gradeOfMatch(match)))
 
-/** Whether any two of `records` are evidently different entities, by what their files say of them (`EvidenceOfDifferentEntities.betweenResources`). */
-const areAnyTwoAtOdds = (records: RecordsAskedAbout): boolean => {
-  const resources = records.map(({ entry }) => IncomingResource.resourceOf(entry))
-  return resources.some((resource, index) =>
-    resources
-      .slice(index + 1)
-      .some((other) => Option.isSome(EvidenceOfDifferentEntities.betweenResources(resource, other)))
+/** Two records that are evidently different entities, in merge order, and what says so. */
+interface TwoAtOdds {
+  readonly record: RecordAskedAbout
+  readonly other: RecordAskedAbout
+  readonly evidence: EvidenceOfDifferentEntities.Type
+}
+
+/** The first two of `records` that are evidently different entities, by what their files say of them (`EvidenceOfDifferentEntities.betweenResources`); `None` when no two are. */
+const firstTwoAtOdds = (records: RecordsAskedAbout): Option.Option<TwoAtOdds> =>
+  Arr.findFirst(records, (record, index) =>
+    Arr.findFirst(records.slice(index + 1), (other) =>
+      Option.map(
+        EvidenceOfDifferentEntities.betweenResources(
+          IncomingResource.resourceOf(record.entry),
+          IncomingResource.resourceOf(other.entry)
+        ),
+        (evidence): TwoAtOdds => ({ record, other, evidence })
+      )
+    )
   )
+
+/**
+ * Who the records of a question are presumed to be, before anyone says:
+ * which of them presumed matches tie to each other
+ * ({@link presumedMatchesOf}), straight or through others, each group in
+ * merge order.
+ *
+ * - `NoTwoTheSame`: no two are tied.
+ * - `OnePerson`: one group is, `records`, which are ticked at first.
+ * - `OnePersonButAtOdds`: one group is, but two of it are evidently
+ *   different entities, whatever number they share: `atOdds` are the first
+ *   two that are.
+ * - `SeveralPeople`: several `groups` are, each a person that may be
+ *   another's. Which of them the question is about is the reviewer's to say,
+ *   and no order of the files says it.
+ */
+type Presumption = Data.TaggedEnum<{
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NoTwoTheSame: Record<never, never>
+  OnePerson: { readonly records: RecordsAskedAbout }
+  OnePersonButAtOdds: { readonly records: RecordsAskedAbout; readonly atOdds: TwoAtOdds }
+  SeveralPeople: { readonly groups: Arr.NonEmptyReadonlyArray<RecordsAskedAbout> }
+}>
+
+const Presumption = Data.taggedEnum<Presumption>()
+
+/**
+ * Who `records` are presumed to be ({@link Presumption}): why those ticked
+ * at first are, and when none is, why not.
+ *
+ * @param records - As {@link tickedAtFirstOf} takes them
+ *
+ * @remarks
+ * A record that goes to a server record
+ * (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`) can be in no combination, so
+ * it is in no group and ties no others.
+ */
+const presumptionOf = (records: readonly RecordAskedAbout[]): Presumption => {
+  const groups = linkedGroupsOf(
+    records.filter(({ entry }) => !PlanEntry.hasIdentityMatchThatMayBeItsOwn(entry)),
+    presumedMatchesOf
+  ).filter((group) => group.length > 1)
+  if (!Arr.isNonEmptyReadonlyArray(groups)) return Presumption.NoTwoTheSame()
+
+  return Option.match(onlyElement(groups), {
+    onNone: () => Presumption.SeveralPeople({ groups }),
+    onSome: (onlyGroup) =>
+      Option.match(firstTwoAtOdds(onlyGroup), {
+        onNone: () => Presumption.OnePerson({ records: onlyGroup }),
+        onSome: (atOdds) => Presumption.OnePersonButAtOdds({ records: onlyGroup, atOdds }),
+      }),
+  })
 }
 
 /**
  * The records of `records` ticked when they are first asked about: those
- * tied to each other by presumed matches ({@link presumedMatchesOf}),
- * straight or through others, in merge order.
- *
- * None are:
- *
- * - when any two of those are evidently different entities, whatever number
- *   they share ({@link areAnyTwoAtOdds});
- * - when presumed matches tie them in several groups, each a person that may
- *   be another's: which of them the question is about is the reviewer's to
- *   say, and no order of the files says it;
- * - when no two are tied so.
- *
- * A record that goes to a server record
- * (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`) can be in no combination, so
- * it is not ticked and ties no others.
+ * presumed to be one person ({@link presumptionOf}, `OnePerson`), in merge
+ * order. None otherwise.
  *
  * @param records - Records of one question: all of them, or those of them
  *   that are still asked about, whose matches with the rest then count for
  *   nothing
  */
 const tickedAtFirstOf = (records: readonly RecordAskedAbout[]): readonly RecordKey.Type[] =>
-  pipe(
-    linkedGroupsOf(
-      records.filter(({ entry }) => !PlanEntry.hasIdentityMatchThatMayBeItsOwn(entry)),
-      presumedMatchesOf
-    ).filter((group) => group.length > 1),
-    onlyElement,
-    Option.filter((presumedToBeOne) => !areAnyTwoAtOdds(presumedToBeOne)),
-    Option.match({ onNone: () => [], onSome: Arr.map(keyOfAsked) })
-  )
+  Presumption.$match(presumptionOf(records), {
+    NoTwoTheSame: () => [],
+    OnePerson: ({ records: onePerson }) => onePerson.map(keyOfAsked),
+    OnePersonButAtOdds: () => [],
+    SeveralPeople: () => [],
+  })
 
 /** The server records those of `records` with an identity match that may be their own go to, each once (`sameStoredResource`), in merge order. */
 const existingRecordsOfferedFor = (records: RecordsAskedAbout): readonly FhirResourceWithId[] =>
@@ -328,10 +376,12 @@ const firstStillUndecidedByKey = (
 export {
   firstStillUndecidedByKey,
   isStillUndecided,
+  Presumption,
+  presumptionOf,
   questionAskingAbout,
   questionsOf,
   savedAsNewBesideTicked,
   stillUndecidedOf,
   tickedAtFirstOf,
 }
-export type { RecordAskedAbout, Type }
+export type { RecordAskedAbout, TwoAtOdds, Type }
