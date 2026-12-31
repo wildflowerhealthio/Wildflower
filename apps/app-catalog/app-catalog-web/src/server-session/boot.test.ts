@@ -91,6 +91,17 @@ describe('bootPage', () => {
     expect(waitsOnServer(page)).toBe(false)
   })
 
+  it.each(['/pr-7/?q=x&iss=garbage&launch=l', '/pr-7/?q=x&state=stray'])(
+    'should clear the URL of %s, which leads nowhere, so a reload just opens the catalog',
+    async (url) => {
+      const page = stubPage(url, stubServer())
+      const boot = await bootPage(page, '/pr-7/')
+      expect(boot).toEqual(Boot.SignedOut({ signInProblem: Option.none() }))
+      expect(page.url()).toBe('/pr-7/?q=x')
+      expect(waitsOnServer(page)).toBe(false)
+    }
+  )
+
   it('should go on without a server that never answers', async () => {
     vi.useFakeTimers()
     const page = stubPage(`/pr-7/?iss=${ISS}&launch=nonce-1`, stubServer())

@@ -1,10 +1,12 @@
 import { withLocalNetworkAccessHint } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { Dialog, LinkButton } from '@wildflowerhealthio/react-tundraish'
+import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { ConnectMenu } from '@wildflowerhealthio/smart-app-react/connect-menu'
 import { type JSX, type ReactNode, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useServerConnection } from '../server-session/server-connection.ts'
+import { readFailureNoteOf } from '../set-up-apps/failure-notes.ts'
 
 /** The menu's demo servers aren't Wildflower servers, so no app can be added to one. */
 const NO_DEMO_SERVERS = [] as const
@@ -22,7 +24,7 @@ interface ConnectServerButtonProps {
  * sentence, which can't hold one.
  */
 function ConnectServerButton({ inline = false, children }: ConnectServerButtonProps): JSX.Element {
-  const { connect } = useServerConnection()
+  const { connect, stopConnecting } = useServerConnection()
   const [choosing, setChoosing] = useState(false)
   const choose = (): void => {
     setChoosing(true)
@@ -41,6 +43,7 @@ function ConnectServerButton({ inline = false, children }: ConnectServerButtonPr
           open={choosing}
           title="Add apps to your server"
           onClose={() => {
+            stopConnecting()
             setChoosing(false)
           }}
         >
@@ -101,6 +104,34 @@ function SignInAgain({ serverUrl }: SignInAgainProps): JSX.Element {
   )
 }
 
+/** Props for {@link SetUpAppsUnread}. */
+interface SetUpAppsUnreadProps {
+  readonly serverUrl: string
+  /** Why what is set up couldn't be read. */
+  readonly failure: unknown
+  readonly retry: () => unknown
+}
+
+/** That what is set up on `serverUrl` couldn't be read, and what to do about it. */
+const SetUpAppsUnread = ({ serverUrl, failure, retry }: SetUpAppsUnreadProps): JSX.Element => (
+  <>
+    <p role="alert">{readFailureNoteOf(failure)}</p>
+    {isInsufficientScopeBody(failure) ? (
+      <SignInAgain serverUrl={serverUrl} />
+    ) : (
+      <button
+        type="button"
+        className="button-2 outline"
+        onClick={() => {
+          void retry()
+        }}
+      >
+        Try again
+      </button>
+    )}
+  </>
+)
+
 /** Says the sign-in to `serverUrl` has ended, with the way to sign in again or to stop. */
 function EndedSignIn({ serverUrl }: SignInAgainProps): JSX.Element {
   const { disconnect } = useServerConnection()
@@ -115,4 +146,4 @@ function EndedSignIn({ serverUrl }: SignInAgainProps): JSX.Element {
   )
 }
 
-export { ConnectServerButton, EndedSignIn, SignInAgain }
+export { ConnectServerButton, EndedSignIn, SetUpAppsUnread, SignInAgain }

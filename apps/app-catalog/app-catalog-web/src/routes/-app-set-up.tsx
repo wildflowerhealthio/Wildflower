@@ -4,6 +4,7 @@ import {
   catalogAppStandingAmong,
   type ClientRegistration,
 } from '@wildflowerhealthio/app-catalog-core-js/registration'
+import { sectionUrl } from '@wildflowerhealthio/branding-core'
 import { ConfirmDialog, ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Option } from 'effect'
@@ -12,15 +13,20 @@ import { type JSX, useEffect, useRef, useState } from 'react'
 import { APP_CATALOG_CLIENT_ID } from '../server-session/registration.ts'
 import { useServerConnection } from '../server-session/server-connection.ts'
 import type { SignInProblem } from '../server-session/sign-in.ts'
-import { changeFailureNoteOf, readFailureNoteOf } from '../set-up-apps/failure-notes.ts'
+import { changeFailureNoteOf } from '../set-up-apps/failure-notes.ts'
 import { AppChange, useChangeApp, useSetUpApps } from '../set-up-apps/set-up-apps.ts'
-import { ConnectServerButton, EndedSignIn, SignInAgain } from './-connect-server.tsx'
+import {
+  ConnectServerButton,
+  EndedSignIn,
+  SetUpAppsUnread,
+  SignInAgain,
+} from './-connect-server.tsx'
 import { hostOf, problemTextOf } from './-server-line.tsx'
 import styles from './-app-set-up.module.css'
 
 /** The launcher, opened on the server at `serverUrl`. */
 const launcherUrlFor = (serverUrl: string): string => {
-  const url = new URL('https://launcher.wildflowerhealth.io/')
+  const url = new URL(sectionUrl('launcher'))
   url.searchParams.set('iss', serverUrl)
   return url.href
 }
@@ -140,6 +146,8 @@ function SetUpApp({ app, clientMetadata, serverUrl, changeApp }: AppOnServerProp
   const host = hostOf(serverUrl)
   // Whether or not the answer to it was lost: the app stands as it asked.
   const justAdded = changeApp.variables?._tag === 'Add'
+  // Pending is also an Add still reading back what is set up.
+  const removing = changeApp.isPending && changeApp.variables._tag === 'Remove'
   const stopConfirming = (): void => {
     setConfirming(false)
   }
@@ -168,7 +176,7 @@ function SetUpApp({ app, clientMetadata, serverUrl, changeApp }: AppOnServerProp
           <ConfirmDialog
             open={confirming}
             title={`Remove ${app.name}?`}
-            confirmLabel={changeApp.isPending ? 'Removing…' : 'Remove'}
+            confirmLabel={removing ? 'Removing…' : 'Remove'}
             destructive
             pending={changeApp.isPending}
             onConfirm={() => {
@@ -198,22 +206,7 @@ function OnConnectedServer({ app, serverUrl }: OnConnectedServerProps): JSX.Elem
     return setUpApps.isPending ? (
       <p>Checking {hostOf(serverUrl)}…</p>
     ) : (
-      <>
-        <p role="alert">{readFailureNoteOf(setUpApps.error)}</p>
-        {isInsufficientScopeBody(setUpApps.error) ? (
-          <SignInAgain serverUrl={serverUrl} />
-        ) : (
-          <button
-            type="button"
-            className="button-2 outline"
-            onClick={() => {
-              void setUpApps.refetch()
-            }}
-          >
-            Try again
-          </button>
-        )}
-      </>
+      <SetUpAppsUnread serverUrl={serverUrl} failure={setUpApps.error} retry={setUpApps.refetch} />
     )
   }
   const standing = catalogAppStandingAmong(setUpApps.data, app)

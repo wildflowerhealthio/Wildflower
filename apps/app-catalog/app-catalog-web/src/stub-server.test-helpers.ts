@@ -32,6 +32,8 @@ interface StubServerOptions {
   readonly clients?: Readonly<Record<string, string | null>>
   /** Answers a request at its authorization API in the server's place; `undefined` leaves it to the server. */
   readonly answer?: (request: AuthorizedRequest) => Response | undefined
+  /** What its SMART configuration waits for before it answers. */
+  readonly beforeDiscovery?: () => Promise<unknown>
   /** Whether its own catalog can be read, asked at each read. */
   readonly serverCatalogAnswers?: () => boolean
   /** Whether it makes each change but answers that it failed. */
@@ -71,6 +73,7 @@ const decodeMetadata = Schema.decodeUnknownSync(
 const stubServer = ({
   clients: startingClients = {},
   answer = () => undefined,
+  beforeDiscovery = () => Promise.resolve(),
   serverCatalogAnswers = () => true,
   losesAnswersToChanges = false,
   configuration = {},
@@ -103,6 +106,7 @@ const stubServer = ({
           : new Response(null, { status: 503 })
       }
       if (path === '/.well-known/smart-configuration') {
+        await beforeDiscovery()
         return Response.json({
           authorization_endpoint: `${SERVER_URL}/oauth/authorize`,
           token_endpoint: `${SERVER_URL}/oauth/token`,

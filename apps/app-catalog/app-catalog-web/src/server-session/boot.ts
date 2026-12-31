@@ -10,6 +10,7 @@ import {
   normalizeServerUrl,
   searchWithoutAuthorizationResponse,
   type SignInWindow,
+  SMART_LAUNCH_PARAMS,
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import { Data, Either, Option } from 'effect'
 
@@ -19,9 +20,6 @@ import {
   readSignedInServer,
   rememberSignedInServer,
 } from './signed-in-server.ts'
-
-/** The parameters a SMART launch arrives in, which are the server's rather than the route's. */
-const LAUNCH_PARAMS = ['iss', 'launch'] as const
 
 /** The slice of `window` a boot reads and rewrites. A real `Window` satisfies it. */
 interface BootPage extends SignInWindow {
@@ -46,7 +44,7 @@ type SettledBoot = Exclude<Boot, { readonly _tag: 'Leaving' }>
 /** The in-app route `pathname` and `search` name under `basepath`, without the server's own parameters. */
 const routeOf = (pathname: string, search: string, basepath: string): string => {
   const params = new URLSearchParams(search)
-  for (const name of LAUNCH_PARAMS) params.delete(name)
+  for (const name of SMART_LAUNCH_PARAMS) params.delete(name)
   const query = params.toString()
   const path = pathname.startsWith(basepath) ? pathname.slice(basepath.length) : ''
   return `/${path}${query === '' ? '' : `?${query}`}`
@@ -111,14 +109,18 @@ const bootPage = async (page: BootPage, basepath: string): Promise<Boot> => {
     page.history.replaceState(null, '', `${settled.pathname}${settled.search}`)
   }
   if (isAuthorizationResponse(search)) {
+    const answeredRoute = routeOf(pathname, searchWithoutAuthorizationResponse(search), basepath)
     const finished = await finishSignIn(page, basepath, search)
     return Either.match(finished, {
       onLeft: (signInProblem) => {
-        settleAt(routeOf(pathname, searchWithoutAuthorizationResponse(search), basepath))
+        settleAt(answeredRoute)
         return Boot.SignedOut({ signInProblem: Option.some(signInProblem) })
       },
       onRight: Option.match({
-        onNone: () => Boot.SignedOut({ signInProblem: Option.none() }),
+        onNone: () => {
+          settleAt(answeredRoute)
+          return Boot.SignedOut({ signInProblem: Option.none() })
+        },
         onSome: ({ session, returnTo }) => {
           settleAt(returnTo)
           rememberSignedInServer(page, session.serverUrl)
@@ -128,11 +130,14 @@ const bootPage = async (page: BootPage, basepath: string): Promise<Boot> => {
     })
   }
 
+  const returnTo = routeOf(pathname, search, basepath)
   const toStart = signInToStart(page)
-  if (Option.isNone(toStart)) return Boot.SignedOut({ signInProblem: Option.none() })
+  if (Option.isNone(toStart)) {
+    settleAt(returnTo)
+    return Boot.SignedOut({ signInProblem: Option.none() })
+  }
   const { serverUrl, launch } = toStart.value
   forgetSignedInServer(page)
-  const returnTo = routeOf(pathname, search, basepath)
   const started = await startSignIn(page, basepath, serverUrl, { launch, returnTo })
   settleAt(returnTo)
   return Either.match(started, {

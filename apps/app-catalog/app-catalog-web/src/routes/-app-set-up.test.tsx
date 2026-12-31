@@ -17,6 +17,7 @@ beforeEach(() => {
   }
   HTMLDialogElement.prototype.close = function close(): void {
     this.open = false
+    this.dispatchEvent(new Event('close'))
   }
 })
 
@@ -46,6 +47,26 @@ const onYourServer = async (): Promise<ReturnType<typeof within>> =>
 const press = async (name: string): Promise<void> => {
   fireEvent.click(await (await onYourServer()).findByRole('button', { name }))
 }
+
+/** An answer the server gives only once `answer` is called. */
+const slowAnswer = (): { readonly answered: Promise<void>; readonly answer: () => void } => {
+  let answer = (): void => undefined
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  return {
+    answered,
+    answer: () => {
+      answer()
+    },
+  }
+}
+
+/** Lets a sign-in that is no longer wanted run to where it would have left. */
+const settled = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 50)
+  })
 
 /** The question asked before the app is removed. */
 const inRemovalQuestion = (): ReturnType<typeof within> =>
@@ -206,6 +227,35 @@ describe('an app’s page, for the reader’s server', () => {
     }
   )
 
+  it('should not leave for a server the reader has since disconnected from', async () => {
+    const discovery = slowAnswer()
+    const { page } = renderSiteAt(`/app/${medications.id}`, {
+      signedIn: true,
+      answer: () => new Response(null, { status: 401 }),
+      beforeDiscovery: () => discovery.answered,
+    })
+    await press('Sign in again')
+    fireEvent.click((await onYourServer()).getByRole('button', { name: 'Disconnect' }))
+    discovery.answer()
+    await settled()
+    expect(page.left).toEqual([])
+  })
+
+  it('should not leave for a server whose choice was closed again', async () => {
+    const discovery = slowAnswer()
+    const { page } = renderSiteAt('/', { beforeDiscovery: () => discovery.answered })
+    fireEvent.click(await screen.findByRole('button', { name: 'connect your server' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Add apps to your server' }))
+    const anotherServer = within(dialog.getByRole('form', { name: 'Another Wildflower server' }))
+    fireEvent.change(anotherServer.getByLabelText('Server URL'), { target: { value: SERVER_URL } })
+    fireEvent.click(anotherServer.getByRole('button', { name: 'Connect' }))
+    await settled()
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
+    discovery.answer()
+    await settled()
+    expect(page.left).toEqual([])
+  })
+
   it('should keep the page of an app that came with the server once the sign-in has ended', async () => {
     renderSiteAt(`/app/${SERVER_DOCS_ID}`, {
       signedIn: true,
@@ -256,6 +306,21 @@ describe('the list, for the reader’s server', () => {
     expect(screen.queryByText('Set up')).toBeNull()
     expect(screen.queryByText('From your server')).toBeNull()
     expect(waitsOnServer(page)).toBe(false)
+  })
+
+  it('should say when what is set up can’t be read, rather than mark nothing', async () => {
+    renderSiteAt('/', {
+      signedIn: true,
+      answer: () =>
+        Response.json(
+          { error: 'InsufficientScope', missingScopes: ['wildflower/Client.r'] },
+          { status: 403 }
+        ),
+    })
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Your sign-in isn’t allowed to see which apps are set up. Sign in again and allow it.'
+    )
+    expect(screen.getByRole('button', { name: 'Sign in again' })).toBeTruthy()
   })
 
   it('should say when the server’s own apps can’t be read, and try again', async () => {

@@ -1,6 +1,6 @@
 import type { SignInWindow } from '@wildflowerhealthio/authorization-core/smart-client'
 import { Either, Option } from 'effect'
-import { type JSX, type ReactNode, useCallback, useMemo, useState } from 'react'
+import { type JSX, type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 
 import { routeOf, type SettledBoot } from './boot.ts'
 import { ServerConnection, ServerConnectionContext } from './server-connection.ts'
@@ -34,10 +34,16 @@ function ServerConnectionProvider({
       ? ServerConnection.Connected({ session: boot.session })
       : ServerConnection.NotConnected({ signInProblem: boot.signInProblem })
   )
+  // The sign-in being started, if it hasn't been called off: a server can take
+  // a while to answer, and the reader may have thought better of it by then.
+  const attemptUnderWay = useRef<object>(null)
   const connect = useCallback(
     async (serverUrl: string): Promise<string | undefined> => {
+      const attempt = {}
+      attemptUnderWay.current = attempt
       const returnTo = routeOf(page.location.pathname, page.location.search, basepath)
       const started = await startSignIn(page, basepath, serverUrl, { returnTo })
+      if (attemptUnderWay.current !== attempt) return undefined
       return Either.match(started, {
         onLeft: (reason) => reason,
         onRight: (signInUrl) => {
@@ -49,10 +55,14 @@ function ServerConnectionProvider({
     },
     [page, basepath]
   )
+  const stopConnecting = useCallback((): void => {
+    attemptUnderWay.current = null
+  }, [])
   const disconnect = useCallback((): void => {
+    stopConnecting()
     setConnection(ServerConnection.NotConnected({ signInProblem: Option.none() }))
     forgetSignedInServer(page)
-  }, [page])
+  }, [page, stopConnecting])
   const expire = useCallback((): void => {
     setConnection((current) =>
       ServerConnection.$is('Connected')(current)
@@ -61,8 +71,8 @@ function ServerConnectionProvider({
     )
   }, [])
   const actions = useMemo(
-    () => ({ connection, connect, disconnect, expire }),
-    [connection, connect, disconnect, expire]
+    () => ({ connection, connect, stopConnecting, disconnect, expire }),
+    [connection, connect, stopConnecting, disconnect, expire]
   )
   return <ServerConnectionContext value={actions}>{children}</ServerConnectionContext>
 }
