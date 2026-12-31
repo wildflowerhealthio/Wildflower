@@ -155,24 +155,24 @@ The importer has no HTTP wire union to derive, so there is no separate
     `ImportMachine.Event.ReviewMachine`, and are taken only at Reviewing:
     `makeChoice(keys, choice)` `ChoiceMade`, `resetChoices(keys)`
     `ChoicesReset`, `pickExistingRecord(key, existing)`
-    `ExistingRecordPicked`, `setRecordEdit(key, edit)` `RecordEditSet` (an
-    edit, or `None` to take the record's edit away) and `askToWrite()`
-    `WriteAsked`. The three choice actions are `choiceActionsOf`'s, the
-    one place their arguments become an event (`ChoiceChangeEvent`): each
+    `ExistingRecordPicked`, `takeBackSamePersonAnswer(key)`
+    `SamePersonAnswerTakenBack` (the answer of the same-person question
+    asking about the record under `key` taken back in one step, the
+    combined record's JSON it made included), `setRecordEdit(key, edit)`
+    `RecordEditSet` (an edit, or `None` to take the record's edit away) and
+    `askToWrite()` `WriteAsked`. The four choice actions are
+    `choiceActionsOf`'s, the one place their arguments become an event
+    (`ChoiceChangeEvent`): each
     builds its event and delivers it through `changeChoices(change)`,
     which the actions also expose so the provider can deliver the event it
     asked about. They return a
     `Promise<ChoiceChangeOutcome>`: `Changed` once the change is
     delivered, or `Cancelled` when the reviewer cancelled the page's
     confirm. A control the change takes away moves focus on `Changed`;
-    every other caller ignores it with `void`. Two more answer a
+    every other caller ignores it with `void`. One more answers a
     same-person question: `answerSamePersonQuestion(answer)`
-    `SamePersonAnswered`, and `takeBackSamePersonAnswer({ decided,
-    combinedJsons })`, `ChoicesReset` for the records the answer decided and
-    then `RecordEditSet` with `None` for each combined record's JSON it made,
-    which a reset alone leaves on the kept record (core's
-    `PlanEntry.keepsEdit`), so that record would be asked about again stating
-    what the others added. The rest
+    `SamePersonAnswered`, every choice of the answer, where the one person
+    goes included (core's `OnePerson`), in one step. The rest
     deliver the import's own: `pickFiles(picks)` `FilesPicked`,
     `changeSettings(format, fileSetIds, formatSettings)` `SettingsChanged`
     (the settings of the file sets of `fileSetIds`, each of `format`; a
@@ -777,16 +777,22 @@ The importer has no HTTP wire union to derive, so there is no separate
     card of its own), one `SamePersonQuestionCard` per question of the
     plan (importer-core's `SamePersonQuestion.questionsOf`), and one
     `ManualInspectionRecordCard` per other record in plan
-    order. A record suggested by a question
-    (`who-is-asked-about.ts`' `isDecidedByQuestion`) has no card and no row of
-    its own; one a question lists for its uncertain match on the server
-    keeps its card, and the record others are combined into gets one when
-    it has possible merges (`hasCardOfItsOwn`): those of the records
-    combined into it, which the server may hold. Which server record they
-    all are is asked there, once who they are is answered (importer-core's
-    `SamePersonQuestion.isAskedAboutOnServer`), and the write bar goes
-    there (`cardDomIdOfDecision`: a question's card only for a record in
-    its `stillUndecidedOf`). Each record's card is rendered inline, given what the review says of its record
+    order. Each person has one card. A record decided by a question's
+    answer (importer-core's `SamePersonQuestion.isDecidedByAnswer`) has no
+    card and no row of its own; one a question lists for its uncertain
+    match on the server keeps its card until the answer sends it somewhere
+    with the others: a record of a question combined into another has
+    none, nor has one that goes into the server record a record decided by
+    the answer goes into (`who-is-asked-about.ts`' `hasCardOfItsOwn`).
+    The record others of a question are combined into has a card while the
+    server may hold one of them and it is not saved as new, which only
+    combining by hand leaves: which server record they all are is asked
+    there (importer-core's `SamePersonQuestion.isAskedAboutOnServer`), and
+    the write bar goes there (`cardDomIdOfDecision`: a question's card only
+    for a record in its `stillUndecidedOf`). An answer says where they go,
+    so it leaves no such card. Where the plan cannot tell an answer's choice
+    from one made on a record's own card it reads as the answer's, as
+    importer-core's `takeBackSamePersonAnswer` does. Each record's card is rendered inline, given what the review says of its record
     (importer-core's `recordReviewOf`: its entry, how many records
     reference it, its possible merges), narrowed to one that needs a
     decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
@@ -795,14 +801,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     as text).
   - `manual-inspection-records/who-is-asked-about.ts` — who is asked
     about, read by the section and the question's card, pure: whether a
-    record is decided by a question and whether it has a card of its own
-    (above), and a question's records by what is left to do
-    (`recordsOnCardOf`). While any record waits for the answer
+    record has a card of its own (above), and a question's records by what
+    is left to do (`recordsOnCardOf`). While any record waits for the answer
     (`SamePersonQuestion.stillUndecidedOf`) the card asks about those
     importer-core's `SamePersonQuestion.stillAskedAboutOf` gives, the only
     ones that can be ticked, and lists beside them each record decided
-    elsewhere and in no combination: one that goes to an existing record by
-    its identifier, and one decided on its own card. The rest are answered;
+    elsewhere, in no combination and not where the answer sent others: one
+    that goes to an existing record by its identifier, and one decided on
+    its own card. The rest are answered;
     once none waits, all are. Read off the records' choices, so a choice
     made on a record's own card or in its sheet reads right here.
   - `manual-inspection-records/same-person-question-card/` — "Are these the
@@ -817,7 +823,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       it, announced as it changes, how many records are asked about and whom
       they may be, or that the one left still needs an answer, and why some
       start ticked or none (`SamePersonQuestion.presumptionOf` of those
-      asked about) or what ticking puts with an existing record, or, once
+      asked about) or, when records listed beside them go to an existing
+      record, what ticking puts with it, or, once
       any is answered, the answer in words (`answerText`); a warning for
       each two that share an identifier though they are evidently two
       people's (`sharedIdentifierWarning`), whatever is ticked, and after
@@ -843,30 +850,49 @@ The importer has no HTTP wire union to derive, so there is no separate
       Then the dialog's different-people warning for what is ticked, less
       the pairs the card already warns of; what becomes of those left
       unticked (`leftUntickedLine`): saved as new, apart from those asked
-      about next and those decided on their own cards; then **Keep
-      separate**, **Use the existing record …** for each existing record a
-      record of the question goes to, and **Check the combined record**
-      ("Tick two or more records", disabled, before two are), absent when
-      fewer than two can be ticked. The last two also save as new what
-      `savedAsNewBesideTicked` gives. Check the combined record opens the
-      combine dialog on the plan the answer is made on
-      (`planToAnswerOn`); its Combine sends the answer on the plan itself
-      (`answerSamePersonQuestion`). Nothing goes into the plan before one
-      of them is pressed. Only records the plan still asks about can be
-      ticked, so the plan takes every answer the card can send, and the
-      card holds no refusal.
+      about next and those decided on their own cards; why an answer into
+      an existing record is refused, when one is; then the answers, each
+      one `SamePersonAnswered` (`answerSamePersonQuestion`): **Keep
+      separate**; **Use the existing record …** for each server record the
+      question offers (importer-core's `existingRecordsOffered`, named with
+      what tells people of one name apart when it offers several), which
+      puts every ticked record into it (`OnePerson.IntoExistingRecord`);
+      and **Check the combined record** ("Tick two or more records",
+      disabled, before two are), absent when fewer than two can be ticked,
+      which opens the combine dialog as the answer (`asAnswer`) on the plan
+      the answer is made on (`planToAnswerOn`), and its Combine sends the
+      records combined and saved as new (`OnePerson.CombinedAsNew`). The
+      last two also save as new what `savedAsNewBesideTicked` gives. Use the
+      existing record needs a ticked record with no card of its own: a
+      record with a card ticked alone is said to be no one else's, which
+      Keep separate says, and where it goes is said on its card. Nothing
+      goes into the plan before one of them is pressed. A ticked record
+      goes to no existing record by its identifier and is combined into no
+      other, so of these answers only one into an existing record can be
+      refused: when another record of the import is the one that existing
+      record is the server's record of (`ExistingRecordTakenByAnother`).
+      The card reads that refusal off the plan and the ticks as it renders
+      (`answerRefusalOf`), never holding it, says it above the buttons
+      (`answerRefusedText`: "Tyra Banks is the server's record of T Banks
+      from lab.pdf, which this import also brings, so the ticked records
+      can't go into it. To put them there, choose the files again.") and
+      disables that button.
     - `answered-records.tsx` — `AnsweredRecords`: each record decided, a
       button that opens its sheet, with its files, those of the records
       combined into it among them, and where it goes
       (`CombinedRecordText.whereDecidedRecordGoes`), and **Change**
-      (`takeBackSamePersonAnswer`), which asks first when a combined
-      record's JSON goes with the answer
-      (`ChoiceChangeConfirmScope.SamePersonAnswer`).
+      (`takeBackSamePersonAnswer`), one event that asks the question again
+      as it was first asked, which asks first when an edit goes with the
+      answer, the combined record's JSON among them
+      (`ChoiceChangeConfirmScope.SamePersonAnswer`); Cancel leaves the
+      answer as it is.
     - The card's readings, pure, a file for each decision:
       `why-listed.ts` — why each record is listed (`whyListedOf`, from its
       best match's basis, naming the other record's file unless only two
       are listed), why some start ticked or none (`whyTickedOf`) and what a
-      record is at odds with (`differencesOf`); `names-on-card.ts` — how a
+      record is at odds with (`differencesOf`), reading the records listed
+      beside those asked about that go to an existing record;
+      `names-on-card.ts` — how a
       line names another record (`namedInCard`) and the one person several
       records may be (`whomOf`, `nameOfOnePersonOf`: their names combined
       as a combined record's are, by fhir-r4's `HumanName.combinedNamesOf`,
@@ -893,7 +919,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     another name" for one whose one identity match is, "identifier match, but its patient is not a certain match" for
     one whose one identity match is a record of a patient who is not
     certainly its own, "matches 2 other imported records" for one that may
-    be one person with them, "names no Patient record" for a clinical
+    be one person with them, "Tyra Banks from clinic.har, combined into
+    it, may already be on the server" for the record others are combined
+    into by hand while the server may hold one of them
+    (`ReasonTag.combinedMayBeOnServerOf`), "names no Patient record" for a clinical
     record that names no patient, else "N name
     matches" and the identity fields no match differs on; "N name matches"
     too after an identity match's part when existing records also match the
@@ -1277,8 +1306,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     the record's own resource, keeps it. One that changes what a record
     contributes to an existing record also removes the edit of every record
     after it into that record (importer-core's `ImportPlan.choose`). The provider provides the import's
-    actions (`ImportActionsContext`), its `makeChoice`, `resetChoices`
-    and `pickExistingRecord` each built, when called, by `choiceActionsOf`
+    actions (`ImportActionsContext`), its `makeChoice`, `resetChoices`,
+    `pickExistingRecord` and `takeBackSamePersonAnswer` each built, when
+    called, by `choiceActionsOf`
     over its own `changeChoices` (built during render, they would hand the
     ref's reader to `choiceActionsOf` there). That builds no event: it takes the one the action
     built, asks the Review machine which edits it removes
@@ -1328,6 +1358,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     JSON will be lost." or "What you typed in 1 of them will be lost, and
     so will a combined record's JSON", adding "though the records stay
     combined" only when every one of those combinations keeps its records.
+    Taking back a same-person answer that removes edits asks once for all of
+    them, naming each record: "Change your answer?", "You are asked about
+    these records again. The combined record's JSON, kept as an edit to
+    Tyra Banks from a.har, will be lost, with any change you made to it.",
+    then "So will your edits to …" (or "Your edits to … will be lost." when
+    no combined record's JSON goes), **Change answer**. An answer to a
+    same-person question asks as any choice does, but one that combines the
+    records as new, which the combine dialog has already said the edits of,
+    and is delivered at once.
     The change is made only on its yes, once
     the confirm has closed, and the action then resolves as the screen's
     does (`Changed`), so its caller can move focus; Cancel changes nothing
@@ -1344,7 +1383,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     not, Cancel and yes with the outcome each resolves,
     the wording for one record and several, a reset and a pick, a record
     taken out of an edited combination and of one not edited, a kept record's
-    change, and the one actions object; and, for a change that lands many records'
+    change, an answer that keeps records separate and one that combines them
+    as new, which asks nothing, an answer taken back in one event once the
+    reviewer agrees, the confirm naming the combined record's JSON lost, and
+    the one actions object; and, for a change that lands many records'
     references elsewhere, the status shown before the change is delivered
     and, with the action unresolved, until the review is another, none below the threshold, none on
     Cancel and shown on the yes before the change is delivered, and the
@@ -1357,7 +1399,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     of the several it names (`Records`), or of records after them into the
     same existing record too (`RecordsAndLaterRecords`); else the records
     it takes out of combinations whose kept records are edited
-    (`TakenOutOfCombination`, those kept records named).
+    (`TakenOutOfCombination`, those kept records named); for an answer
+    taken back (`SamePersonAnswerTakenBack`), the edits it removes
+    (`SamePersonAnswer`: the records whose combined record's JSON goes, and
+    the others, each named).
   - `use-applying-choice-status.ts` — `useApplyingChoiceStatus`, which
     delivers a choice change that is slow to apply behind its status. Its
     `deliverBehindStatusIfSlow` delivers a change at once unless it lands
@@ -1464,13 +1509,18 @@ The importer has no HTTP wire union to derive, so there is no separate
       A record's line is `record-to-tick.tsx`'s `RecordToTick` over
       `record-lines.tsx`'s `RecordLines`, and the warning
       `different-entities-notice.tsx`'s, which a same-person question's card
-      shows too. That card opens the dialog at the second step for its own
-      ticks (`startsAtCombinedRecord`), with no Back: Cancel goes back to
-      the card. It shows the record the card's answer would make: the
-      records combined in the plan its answer is made on
-      (`planToCombineIn`, importer-core's `planToAnswerOn`), with what was
-      said of who they are taken back, while the edits the combination
-      replaces or removes are counted from the review's plan.
+      shows too. That card opens the dialog as its answer (`asAnswer`, a
+      `CombinationAsAnswer`), at the second step for its own ticks, with no
+      Back: Cancel goes back to the card. It shows the record the card's
+      answer would make: the records combined in the plan its answer is made
+      on (importer-core's `planToAnswerOn`), with what was said of who they
+      are taken back, while the edits the combination replaces or removes
+      are counted from the review's plan; the combined record is saved as
+      new, and above its buttons the step says so and names the existing
+      records the card offered that it is not
+      (`savedAsNewNotAsText`: "This is saved as a new record, not as Tyra
+      Banks, already on the server.", "This is saved as a new record." when
+      none was offered).
       Second, "Check the combined record": where the records go once
       combined (`combinedRecordJsonLine`, naming the existing record, or the
       kept record when nothing is added, and saying the JSON shows the
@@ -1708,9 +1758,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     `QueriableResourceType`, and the picker's text by type (`SEARCH_PLACEHOLDERS`,
     `GRADED_ON_LINES`) is keyed by it.
   - `wording/reason-tag.ts` — why a record is suggested what it is: what a card's
-    meta line says (`decisionReasonOf`), either kind of record's reason in
-    one line, as its sheet says it (`suggestionReasonOf`, from the record's
-    `RecordReview`), and a row's tag,
+    meta line says (`decisionReasonOf`, which names the records combined
+    into a record that the server may hold, `combinedMayBeOnServerOf`),
+    either kind of record's reason in one line, as its sheet says it
+    (`suggestionReasonOf`, from the record's `RecordReview`, naming records
+    by the batch's file sets), and a row's tag,
     the suggestion's whatever the reviewer
     chose or edited since (`reasonTagOf`, of the reason alone, which holds
     what the suggested merge changes as the plan was made): "Identifier
@@ -2421,18 +2473,25 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/manual-inspection-records/same-person-question-card/same-person-question-card.test.tsx`
   drives the card over the real Review machine and the page's confirm, with
   the write bar's way to the first decision beside it: what it lists, ticks
-  and says in each state, each answer, a partial answer, Change, an existing
+  and says in each state, each answer, each in one event, a partial
+  answer, Change in one event after each kind of answer with its first
+  ticks back, Cancel on its confirm leaving the card as it was, an existing
   record offered, two existing records of one name offered with nothing
   ticked, a shared identifier of two people, the records an answer leaves
-  linked to no one, a record with its own card decided there listed as one
+  linked to no one, a record the server may hold answered with another
+  into its server record or combined as new, the check step saying it is
+  not that record, with one card left and nothing to decide, that record
+  ticked alone not put into it from the card, an answer into it refused
+  above the buttons when another record of the import is the server's
+  record of it, a record with its own card decided there listed as one
   that cannot be ticked, records sent to two server records on their own
   cards, a record with its own card left unticked and the others kept
   separate, a question asked again after a reset with its ticks and the
   record its answer makes, the person named by the combined record's name,
-  a kept record whose other the server may hold asked about on a card of
-  its own, where the write bar's "1 decision to make" moves focus, and sent
-  there into a server record, and everything disabled while the write is
-  in flight;
+  records combined by hand with one the server may hold, the kept record's
+  card naming it on its meta line and no card for it, where the write
+  bar's "1 decision to make" moves focus, and sent there into a server
+  record, and everything disabled while the write is in flight;
   `plan/wording/same-person-question-text.test.ts` its sentences, and
   `importer-screen.test.tsx` four files of a person and her namesake
   written as two Patients;
