@@ -781,9 +781,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     a row's text does (`useOpenRecordAction`, `OpenRecordChevron` at its
     end), a meta line ("Not
     selected" while nothing is chosen; "N identifier matches" for a record
-    with several identity matches, "identifier match, but another patient"
-    or "identifier match, but another birth date" for one whose one identity
-    match is, "identifier match, but its patient is not a certain match" for
+    with several identity matches, "identifier match, but another patient",
+    "identifier match, but another birth date" or "identifier match, but
+    another name" for one whose one identity match is, "identifier match, but its patient is not a certain match" for
     one whose one identity match is a record of a patient who is not
     certainly its own, "names no Patient record" for a clinical
     record that names no patient, else "N name
@@ -1341,7 +1341,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       different people (`different-entities-ticked.ts`'
       `differentEntitiesTickedOf`, every pair compared, fhir-r4's
       `EvidenceOfDifferentEntities.betweenResources`: for Patients, birth
-      dates on different days), a warning over the actions says so, "Tyra
+      dates on different days; for them and Practitioners, names at odds), a warning over the actions says so, "Tyra
       Banks from a.har and Tyra Banks from d.har have different birth
       dates. Combine them only if they are the same person."
       (`differentEntitiesWarning`), each pair named once, the pairs with

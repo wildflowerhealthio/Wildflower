@@ -1292,3 +1292,49 @@ describe('combinedNamesOf, casing', () => {
     )
   })
 })
+
+describe('areNamesAtOdds', () => {
+  const TYRA = { family: 'Banks', given: ['Tyra'] }
+
+  /** Whether `first` and `second` are at odds, read each way round. */
+  const atOddsEitherWay = (first: readonly object[], second: readonly object[]): object => ({
+    asGiven: HumanName.areNamesAtOdds(first.map(nameOf), second.map(nameOf)),
+    turnedRound: HumanName.areNamesAtOdds(second.map(nameOf), first.map(nameOf)),
+  })
+
+  it.each([
+    ['another given name in one family', [{ family: 'Banks', given: ['Nadia'] }]],
+    ['another family name', [{ family: 'Okafor', given: ['Tyra'] }]],
+    [
+      'two names, neither of them hers',
+      [{ family: 'Okafor' }, { family: 'Banks', given: ['Ann'] }],
+    ],
+  ])('should set Tyra Banks at odds with %s', (_, names) => {
+    expect(atOddsEitherWay([TYRA], names)).toEqual({ asGiven: true, turnedRound: true })
+  })
+
+  it.each([
+    ['the same name in capitals', [{ family: 'BANKS', given: ['TYRA'] }]],
+    ['a fuller name', [{ family: 'Banks', given: ['Tyra', 'Belle'] }]],
+    ['an initial', [{ family: 'Banks', given: ['T.'] }]],
+    ['a family name alone', [{ family: 'Banks' }]],
+    ['a double family name', [{ family: 'Banks-Ashford', given: ['Tyra'] }]],
+    ['her own name beside a former one', [{ use: 'old', family: 'Okafor', given: ['Tyra'] }, TYRA]],
+    ['a name written only as text', [{ text: 'Banks Nadia' }]],
+    ['no name', []],
+  ])('should not set Tyra Banks at odds with %s', (_, names) => {
+    expect(atOddsEitherWay([TYRA], names)).toEqual({ asGiven: false, turnedRound: false })
+  })
+
+  it('should tell a second given name apart, and not its initial', () => {
+    const tyraBelle = { family: 'Banks', given: ['Tyra', 'Belle'] }
+
+    expect([
+      atOddsEitherWay([tyraBelle], [{ family: 'Banks', given: ['Tyra', 'Ann'] }]),
+      atOddsEitherWay([tyraBelle], [{ family: 'Banks', given: ['Tyra', 'B'] }]),
+    ]).toEqual([
+      { asGiven: true, turnedRound: true },
+      { asGiven: false, turnedRound: false },
+    ])
+  })
+})

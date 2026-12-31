@@ -255,12 +255,14 @@ const DecisionReason = Data.taggedEnum<DecisionReason>()
  * What a card says of a record's one identity match there is evidence is
  * another entity's: "identifier match, but another patient" for a record of
  * another patient, "identifier match, but another birth date" for a Patient
- * born on another day.
+ * born on another day, "identifier match, but another name" for a person
+ * whose names are at odds with the record's.
  */
 const identityMatchOfDifferentEntityText: (evidence: EvidenceOfDifferentEntities.Type) => string =
   EvidenceOfDifferentEntities.$match({
     PatientsAtOdds: () => 'identifier match, but another patient',
     BirthDatesAtOdds: () => 'identifier match, but another birth date',
+    NamesAtOdds: () => 'identifier match, but another name',
   })
 
 /** What a card says of a record's one identity match whose patient is not certainly the record's own. */
@@ -1569,6 +1571,10 @@ const differentEntitiesSentence = (
       isOne
         ? `${record} and ${other} have different birth dates.`
         : `${record} has a different birth date from ${recordList.format(others)}.`,
+    NamesAtOdds: () =>
+      isOne
+        ? `${record} and ${other} have different names.`
+        : `${record} has a different name from ${recordList.format(others)}.`,
     PatientsAtOdds: () =>
       isOne
         ? `${record} and ${other} are records of different patients.`

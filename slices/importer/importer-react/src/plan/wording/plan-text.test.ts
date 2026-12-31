@@ -342,11 +342,12 @@ describe('decisionMetaLine', () => {
     ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
   })
 
-  it('says an identity match is about another patient, or has another birth date, by the evidence that it is another entity’s', () => {
+  it('says an identity match is about another patient, or has another birth date or name, by the evidence that it is another entity’s', () => {
     expect(
       [
         EvidenceOfDifferentEntities.PatientsAtOdds(),
         EvidenceOfDifferentEntities.BirthDatesAtOdds(),
+        EvidenceOfDifferentEntities.NamesAtOdds(),
       ].map((evidence) =>
         decisionMetaLine({
           isOpen: true,
@@ -357,6 +358,7 @@ describe('decisionMetaLine', () => {
     ).toEqual([
       'Not selected · identifier match, but another patient · referenced by 1 record',
       'Not selected · identifier match, but another birth date · referenced by 1 record',
+      'Not selected · identifier match, but another name · referenced by 1 record',
     ])
   })
 
@@ -1378,6 +1380,8 @@ describe('combined records', () => {
   it('warns that pairs of ticked records are different people, naming each pair once, a sentence for each record and kind of evidence, singular for one', () => {
     const born = EvidenceOfDifferentEntities.BirthDatesAtOdds()
     const ofOthers = EvidenceOfDifferentEntities.PatientsAtOdds()
+    const named = EvidenceOfDifferentEntities.NamesAtOdds()
+    const nadia = 'Nadia Banks from e.har'
     const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((file) => `Tyra Banks from ${file}.har`)
     expect([
       differentEntitiesWarning([{ record: a, other: b, evidence: born }]),
@@ -1388,10 +1392,12 @@ describe('combined records', () => {
         { record: b, other: c, evidence: born },
       ]),
       differentEntitiesWarning([{ record: b, other: c, evidence: born }]),
+      differentEntitiesWarning([{ record: a, other: nadia, evidence: named }]),
     ]).toEqual([
       'Tyra Banks from a.har and Tyra Banks from b.har have different birth dates. Combine them only if they are the same person.',
       'Tyra Banks from a.har has a different birth date from Tyra Banks from b.har and Tyra Banks from c.har. Tyra Banks from a.har and Tyra Banks from d.har are records of different patients. Tyra Banks from b.har and Tyra Banks from c.har have different birth dates. Combine them only if they are all the same person.',
       'Tyra Banks from b.har and Tyra Banks from c.har have different birth dates. Combine them only if they are the same person.',
+      'Tyra Banks from a.har and Nadia Banks from e.har have different names. Combine them only if they are the same person.',
     ])
   })
 

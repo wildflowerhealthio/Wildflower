@@ -250,6 +250,7 @@ describe('gradeCandidatesByIdentifier', () => {
         byIdentifier({
           recordsWithIdentifier: 3,
           nameAgreement: Option.some(HumanNameAgreement.FamilyOnly()),
+          evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.NamesAtOdds()),
         }),
         'possible',
       ],
@@ -257,7 +258,7 @@ describe('gradeCandidatesByIdentifier', () => {
     ])
   })
 
-  it('should grade the only Patient carrying the number certain though its name agrees with the query on nothing', () => {
+  it("should grade the only Patient carrying the number possible when its name is at odds with the query's, and certain when it states none", () => {
     // Arrange
     const query = stored({
       ...P_7,
@@ -265,24 +266,32 @@ describe('gradeCandidatesByIdentifier', () => {
       name: [{ family: 'Brown', given: ['Ann'] }],
       birthDate: '1980-02-03',
     })
-    const renamed = stored({
-      ...P_7,
-      name: [{ family: 'Green', given: ['Zoe'] }],
-      birthDate: '1980-02-03',
-    })
+    const gradedAgainst = (name: readonly object[]): unknown =>
+      gradeCandidatesByIdentifier({
+        query: MatchQuery.fromResource(query),
+        candidatesCarryingIdentifier: [stored({ ...P_7, name, birthDate: '1980-02-03' })],
+        storedUnderDerivedId: Option.none(),
+        patientOfQuery: PatientOfQuery.NotCompared(),
+      }).map(({ basis }) => [basis, MatchBasis.gradeOf(basis)])
 
     // Act
-    const graded = gradeCandidatesByIdentifier({
-      query: MatchQuery.fromResource(query),
-      candidatesCarryingIdentifier: [renamed],
-      storedUnderDerivedId: Option.none(),
-      patientOfQuery: PatientOfQuery.NotCompared(),
-    })
+    const graded = {
+      atOdds: gradedAgainst([{ family: 'Green', given: ['Zoe'] }]),
+      unnamed: gradedAgainst([]),
+    }
 
     // Assert
-    expect(graded.map(({ basis }) => [basis, MatchBasis.gradeOf(basis)])).toEqual([
-      [byIdentifier({}), 'certain'],
-    ])
+    expect(graded).toEqual({
+      atOdds: [
+        [
+          byIdentifier({
+            evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.NamesAtOdds()),
+          }),
+          'possible',
+        ],
+      ],
+      unnamed: [[byIdentifier({}), 'certain']],
+    })
   })
 })
 
