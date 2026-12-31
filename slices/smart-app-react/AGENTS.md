@@ -33,8 +33,8 @@ offers the same choices; this package re-exports its preset groups.
   base with `redirectToSignIn`; `target: 'wildflower'` hands the Wildflower
   launcher's own sign-in (`connect`) the picked URL (a Wildflower server's
   API base, or the demo server's FHIR base), and also runs the
-  page's "Sign in to …" row (`chosenServer`) and, for a page that asks for it,
-  the sign-in on arrival (`autoConnect`). Either target shows the problem the page arrived with
+  page's "Sign in to …" row (`chosenServer`) and sign-in on arrival
+  (`autoConnect`). Either target shows the problem the page arrived with
   (`arrivalProblem`).
 - `openSmartAppPage(import.meta.url)`, its `SmartAppPage` (`history`,
   `basepath`), `SmartHandshakeGate({ connecting, children })`,
@@ -323,7 +323,7 @@ package, in an order that is load-bearing:
   back idle rather than disabled; why an `Unreachable` probe must never degrade
   to `Open` is the picked-server sign-in guardrail in
   [slices/fhir/AGENTS.md](../fhir/AGENTS.md).
-- **`ConnectMenu` runs every sign-in on it, through one state.** A pick,
+- **`ConnectMenu` runs every sign-in on its page, through one state.** A pick,
   the `wildflower` target's "Sign in to {url}" row for the server the page is
   already pointed at (`chosenServer`, with its `blockedReason` shown and the
   button disabled when the page cannot reach it), and the sign-in on arrival
@@ -332,15 +332,11 @@ package, in an order that is load-bearing:
   through the same `connect` and the same `launching` state. There is one busy
   flag, one problem at a time, and one `pageshow` reset, so Back from the
   authorization server leaves nothing disabled. The page's `arrivalProblem`
-  (the arrival's launch failure, or a sign-in of the launcher's that failed
-  before the menu was drawn) shows
+  (the arrival's launch failure, or the launcher's boot redemption failure) shows
   at the top until any connect starts; a connect's own problem shows beside
   where it started, at the top for the chosen server and at the bottom for a
   pick. A page keeps only the policy (which server, whether to sign in on
-  arrival, what `connect` means). The launcher runs its sign-in on arrival
-  itself, before it draws the menu, under its loading screen
-  (`SigningInOnArrival` in `launcher-web`'s `routes/index.tsx`), with the same
-  once-only guard and `pageshow` reset; a change to either belongs in both.
+  arrival, what `connect` means) and holds no sign-in state of its own.
 
 ## The patient choice
 

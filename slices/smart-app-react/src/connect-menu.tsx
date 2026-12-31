@@ -70,8 +70,8 @@ interface WildflowerConnectMenuProps {
    */
   readonly connect: (url: string) => Promise<string | undefined>
   /**
-   * Why a sign-in failed before the menu was drawn: the redemption the page
-   * ran at boot, or a sign-in on arrival the page ran itself. Shown at the top of the menu until the reader starts another
+   * Why a sign-in failed before the page loaded (the redemption the page ran
+   * at boot). Shown at the top of the menu until the reader starts another
    * connect.
    */
   readonly arrivalProblem?: string
