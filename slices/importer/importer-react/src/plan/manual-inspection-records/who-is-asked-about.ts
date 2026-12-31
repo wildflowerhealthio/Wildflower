@@ -5,13 +5,15 @@
  *
  * @packageDocumentation
  */
+import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  ImportPlan,
   PlanEntry,
+  RecordChoice,
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
   SamePersonQuestion,
-  Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   CombinedRecords,
@@ -25,10 +27,6 @@ type RecordAskedAbout = SamePersonQuestion.RecordAskedAbout
 
 /** The review a question's card is read off: the instant a name in use is judged at, the file sets that say which files a record is from, the plan, and its combinations. */
 type ReviewOfQuestion = Pick<Review, 'readAt' | 'fileSets' | 'plan' | 'combinedRecords'>
-
-/** Whether the record of `entry` waits, or waited, for a question's answer: it has no card and no row of its own. */
-const isDecidedByQuestion = (entry: PlanEntry.Type): boolean =>
-  Suggestion.matchesWithIncomingRecordsOf(entry.suggestion.reason).length > 0
 
 /** Whether the record of `entry` is in a combination: combined into another record, or with others combined into it. */
 const isInCombination = ({ combinedRecords }: ReviewOfQuestion, entry: PlanEntry.Type): boolean =>
@@ -50,9 +48,9 @@ const recordUnder = (
  *   (`SamePersonQuestion.stillAskedAboutOf`), the only ones that can be
  *   ticked.
  * - `listed`: those the card lists to tick while it is open: `askedAbout`,
- *   and beside them each record decided elsewhere, not by the question and
- *   in no combination: one that goes to an existing record by its
- *   identifier, and one decided on its own card.
+ *   and beside them each record decided elsewhere, not by the question, in
+ *   no combination and not where the answer sent others: one that goes to
+ *   an existing record by its identifier, and one decided on its own card.
  * - `answered`: the rest, which the card says the answer of. Once none waits
  *   for the answer (`SamePersonQuestion.stillUndecidedOf`), every record.
  */
@@ -74,42 +72,90 @@ const recordsOnCardOf = (review: ReviewOfQuestion, question: Question): RecordsO
     question.records,
     (record) =>
       isAskedAbout(record) ||
-      (!isDecidedByQuestion(record.entry) && !isInCombination(review, record.entry))
+      (!SamePersonQuestion.isDecidedByAnswer(record.entry) &&
+        !isInCombination(review, record.entry) &&
+        !goesWhereItsAnswerSends(review.plan, question, record.entry))
   )
   return { askedAbout: listed.filter(isAskedAbout), listed, answered }
 }
 
 /**
- * Whether the record `recordReview` is of has a card of its own: one not
- * decided by a question, and one that is but has server records it may be
- * (its `possibleMerges`), which only a record others are combined into has,
- * from those of them the server may hold. Which of those it is is asked
- * there, once who it is has been answered.
+ * Whether the record `recordReview` is of, in `plan`, has a card of its own.
+ *
+ * - A record of a same-person question combined into another has none: that
+ *   question's card says where it goes.
+ * - The record others of a question are combined into has one only while
+ *   the server may hold one of them (`SamePersonQuestion.hasUncertainServerMatch`)
+ *   and it is not saved as new: combining by hand leaves which server record
+ *   they all are to ask there, where an answer says it.
+ * - One that goes into the server record a record decided by its question's
+ *   answer goes into has none: the answer sent them there together.
+ * - Any other has one when it is not decided by its question's answer
+ *   (`SamePersonQuestion.isDecidedByAnswer`).
+ *
+ * @remarks
+ * Where the plan cannot tell an answer's choice from one made on a record's
+ * own card, it reads as the answer's, as taking the answer back does
+ * (`takeBackSamePersonAnswer`): a kept record saved as new on its own card,
+ * and a record sent on its own card into the server record an answer sent
+ * others into. That card goes, and the question's card says where they go.
  */
-const hasCardOfItsOwn = ({ entry, possibleMerges }: RecordReview): boolean =>
-  !isDecidedByQuestion(entry) || possibleMerges.length > 0
+const hasCardOfItsOwn = (
+  plan: ImportPlan.Type,
+  { entry, otherConstituents }: RecordReview
+): boolean =>
+  SamePersonQuestion.questionAskingAbout(plan, RecordKeyed.keyOf(entry)).pipe(
+    Option.map((question) => {
+      if (RecordReviewed.isCombinedIntoIncoming(entry)) return false
+      if (otherConstituents.length > 0) {
+        return (
+          [entry, ...otherConstituents].some(SamePersonQuestion.hasUncertainServerMatch) &&
+          !isSavedAsNew(entry)
+        )
+      }
+      return (
+        !SamePersonQuestion.isDecidedByAnswer(entry) &&
+        !goesWhereItsAnswerSends(plan, question, entry)
+      )
+    }),
+    Option.getOrElse(() => true)
+  )
+
+/** Whether the record of `entry` is saved as new, by its own choice. */
+const isSavedAsNew = (entry: PlanEntry.Type): boolean =>
+  Option.exists(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.is('SaveAsNewRecord'))
+
+/** Whether the record of `entry`, one of `question`'s, goes into the server record a record decided by the question's answer goes into in `plan`. */
+const goesWhereItsAnswerSends = (
+  plan: ImportPlan.Type,
+  question: Question,
+  entry: PlanEntry.Type
+): boolean =>
+  Option.exists(existingGoneInto(plan, entry), (existing) =>
+    question.records.some(
+      ({ entry: other }) =>
+        SamePersonQuestion.isDecidedByAnswer(other) &&
+        Option.exists(existingGoneInto(plan, other), (otherExisting) =>
+          sameStoredResource(existing, otherExisting)
+        )
+    )
+  )
+
+/** The server record the record of `entry` goes into in `plan`, alone or with the records combined into its own (`ImportPlan.terminalChoiceOf`). */
+const existingGoneInto = (
+  plan: ImportPlan.Type,
+  entry: PlanEntry.Type
+): Option.Option<FhirResourceWithId> =>
+  Option.flatMap(ImportPlan.terminalChoiceOf(plan, entry), RecordChoice.existingRecordOf)
 
 /** Whether the record of `entry` goes to an existing record by its identifier, and so is in no combination (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`). */
 const goesToExistingByIdentifier = ({ entry }: RecordAskedAbout): boolean =>
   PlanEntry.hasIdentityMatchThatMayBeItsOwn(entry)
 
-/**
- * The keys of the records whose choices are the question's answer, which
- * taking it back clears: each decided by the question, and each other
- * combined into another record.
- */
-const keysDecidedByAnswer = (answered: readonly RecordAskedAbout[]): readonly RecordKey.Type[] =>
-  answered
-    .map(({ entry }) => entry)
-    .filter((entry) => isDecidedByQuestion(entry) || RecordReviewed.isCombinedIntoIncoming(entry))
-    .map(RecordKeyed.keyOf)
-
 export {
   goesToExistingByIdentifier,
   hasCardOfItsOwn,
-  isDecidedByQuestion,
   isInCombination,
-  keysDecidedByAnswer,
   recordsOnCardOf,
   recordUnder,
 }

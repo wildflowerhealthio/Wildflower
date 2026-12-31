@@ -6,9 +6,9 @@
  *
  * @packageDocumentation
  */
-import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { OnePerson, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import { useLatestAsRef } from '@wildflowerhealthio/react-kitchen-sink'
-import { Array as Arr, Option } from 'effect'
+import { Option } from 'effect'
 import { type JSX, type ReactNode, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -20,7 +20,7 @@ import {
 } from '../use-import-machine.ts'
 import { ApplyingChoiceStatusOverlay } from './applying-choice-status-overlay.tsx'
 import { ChoiceChangeConfirmDialog } from './choice-change-confirm-dialog.tsx'
-import { ChoiceChangeConfirmScope, makeConfirmScope } from './choice-change-confirm-scope.ts'
+import { type ChoiceChangeConfirmScope, makeConfirmScope } from './choice-change-confirm-scope.ts'
 import { ImportActionsContext } from './import-actions-context.ts'
 import { useApplyingChoiceStatus } from './use-applying-choice-status.ts'
 import { type ChoiceChangeConfirmWording, choiceChangeConfirmWording } from './wording/plan-text.ts'
@@ -53,9 +53,9 @@ interface ImportActionsProviderProps {
  * @remarks
  * An edit is made over where it starts, so a choice change that moves that
  * start removes it: the record's own (`PlanEntry.withChoice`), or a later
- * record's into the same existing record (`ImportPlan.choose`). `makeChoice`, `resetChoices`
- * and `pickExistingRecord` each build their Review machine event
- * (`choiceActionsOf`) and hand it to `changeChoices`, which asks the
+ * record's into the same existing record (`ImportPlan.choose`). `makeChoice`, `resetChoices`,
+ * `pickExistingRecord` and `takeBackSamePersonAnswer` each build their
+ * Review machine event (`choiceActionsOf`) and hand it to `changeChoices`, which asks the
  * Review machine which edits that event removes
  * (`ReviewMachine.editsRemovedBy`) and delivers that same event. One that
  * removes some opens the confirm, worded for one record or several by how
@@ -73,10 +73,11 @@ interface ImportActionsProviderProps {
  * `combineIncomingRecords` does not ask: the combine dialog
  * (`CombineRecordsDialog`) says which edits the combination removes before it is
  * confirmed, so its event is delivered at once. Nor does
- * `answerSamePersonQuestion`: its combination goes through that dialog, and
- * keeping records separate removes no edit. `takeBackSamePersonAnswer` asks
- * when a combined record's JSON goes with the answer
- * (`ChoiceChangeConfirmScope.SamePersonAnswer`), else as `resetChoices` does.
+ * `answerSamePersonQuestion` with an answer that combines the records as
+ * new, which goes through that dialog; any other answer asks as a choice
+ * does. Taking an answer back asks once for every edit it removes, the
+ * combined record's JSON among them
+ * (`ChoiceChangeConfirmScope.SamePersonAnswer`).
  *
  * A change that is slow to apply is delivered behind its status
  * (`useApplyingChoiceStatus`, `ApplyingChoiceStatusOverlay`), once the reviewer
@@ -133,40 +134,18 @@ const ImportActionsProvider = ({
         onSome: (asked) => deliverOnYes(asked, () => deliverBehindStatusIfSlow(change)),
       })
     }
-    const takeBackSamePersonAnswer: ImportActions['takeBackSamePersonAnswer'] = ({
-      decided,
-      combinedJsons,
-    }) => {
-      const reset = ReviewMachine.Event.ChoicesReset({ keys: decided })
-      if (combinedJsons.length === 0) return changeChoices(reset)
-      const editsRemoved = Arr.dedupe([
-        ...ReviewMachine.editsRemovedBy({
-          state: latestReviewMachineState.current,
-          event: reset,
-        }),
-        ...combinedJsons,
-      ])
-      return deliverOnYes(
-        ChoiceChangeConfirmScope.SamePersonAnswer({
-          editsRemoved: editsRemoved.length,
-          combinedJsons: combinedJsons.length,
-        }),
-        async () => {
-          const outcome = await deliverBehindStatusIfSlow(reset)
-          for (const key of combinedJsons) actions.setRecordEdit(key, Option.none())
-          return outcome
-        }
-      )
-    }
     return {
       ...actions,
       ...choiceActionsOf(changeChoices),
       changeChoices,
       combineIncomingRecords: (combination) =>
         deliverBehindStatusIfSlow(ReviewMachine.Event.IncomingRecordsCombined(combination)),
-      answerSamePersonQuestion: (answer) =>
-        deliverBehindStatusIfSlow(ReviewMachine.Event.SamePersonAnswered(answer)),
-      takeBackSamePersonAnswer,
+      answerSamePersonQuestion: (answer) => {
+        const answered = ReviewMachine.Event.SamePersonAnswered({ answer })
+        return Option.exists(answer.onePerson, OnePerson.$is('CombinedAsNew'))
+          ? deliverBehindStatusIfSlow(answered)
+          : changeChoices(answered)
+      },
     }
   }, [actions, latestReviewMachineState, deliverBehindStatusIfSlow])
   return (

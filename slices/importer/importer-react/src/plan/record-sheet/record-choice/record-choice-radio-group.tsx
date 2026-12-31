@@ -1,4 +1,5 @@
 import {
+  type BatchAsRead,
   RecordChoice,
   RecordReviewed,
   type RecordKey,
@@ -30,6 +31,8 @@ import styles from './record-choice-radio-group.module.css'
 interface RecordChoiceRadioGroupProps {
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.Zoned
+  /** The file sets of the batch, whose titles say which file each other record the choice names is from. */
+  readonly fileSets: BatchAsRead['fileSets']
   /** What the review says of the record chosen for (`recordReviewOf`). */
   readonly recordReview: RecordReview
   /** Called with the record's own key: opens the record picker the sheet shows. */
@@ -67,13 +70,14 @@ type ChoiceTag = RecordChoice.Type['_tag']
  */
 const RecordChoiceRadioGroup = ({
   now,
+  fileSets,
   recordReview,
   openExistingRecordPicker,
   combinedInto,
 }: RecordChoiceRadioGroupProps): JSX.Element => {
   const { referrers, possibleMerges } = recordReview
   const isUnneeded = recordReview.label === 'Unneeded'
-  const suggestionReason = ReasonTag.suggestionReasonOf(recordReview)
+  const suggestionReason = ReasonTag.suggestionReasonOf(now, { fileSets }, recordReview)
   const writeInFlight = useWriteInFlight()
   const { makeChoice } = useImportActions()
   const radioName = useId()

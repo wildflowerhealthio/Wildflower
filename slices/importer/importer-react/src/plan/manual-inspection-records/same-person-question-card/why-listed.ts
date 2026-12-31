@@ -6,7 +6,9 @@
  */
 import { MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import {
+  ImportPlan,
   IncomingResource,
+  RecordChoice,
   type RecordKey,
   RecordKeyed,
   SamePersonQuestion,
@@ -24,7 +26,6 @@ import {
   whyListedText,
 } from '../../wording/same-person-question-text.ts'
 import {
-  goesToExistingByIdentifier,
   type Question,
   type RecordAskedAbout,
   type RecordsOnCard,
@@ -50,16 +51,27 @@ const bestMatchAmong = (
  * Why some of `askedAbout` start ticked, or none, by who they are presumed to
  * be (`SamePersonQuestion.presumptionOf`), as they are ticked
  * (`SamePersonQuestion.tickedAtFirstOf`). When no two are presumed one and
- * records of `listed` go to an existing record, what ticking another does.
+ * records of `listed` not asked about go to an existing record, by an
+ * identifier or as decided on their own cards, what ticking another does.
  * `None` for one record asked about and no existing record to put it with:
  * there is nothing to say of its tick.
  */
 const whyTickedOf = (
   review: ReviewOfQuestion,
-  { records, existingRecordsOffered }: Question,
+  { records }: Question,
   { askedAbout, listed }: Pick<RecordsOnCard, 'askedAbout' | 'listed'>
 ): Option.Option<string> => {
   const resourceType = IncomingResource.resourceTypeOf(records[0].entry)
+  const goingToExisting = listed.filter(
+    (record) =>
+      !askedAbout.includes(record) &&
+      Option.isSome(
+        Option.flatMap(
+          ImportPlan.terminalChoiceOf(review.plan, record.entry),
+          RecordChoice.existingRecordOf
+        )
+      )
+  ).length
   return Match.value(SamePersonQuestion.presumptionOf(askedAbout)).pipe(
     Match.tagsExhaustive({
       OnePerson: () => Option.some(LIKELY_ONES_TICKED_TEXT),
@@ -74,10 +86,8 @@ const whyTickedOf = (
       SeveralPeople: ({ groups }) =>
         Option.some(noneTickedAsSeveralText(groups.length, resourceType)),
       NoTwoTheSame: () =>
-        existingRecordsOffered.length > 0
-          ? Option.some(
-              tickToUseExistingText(listed.filter(goesToExistingByIdentifier).length, resourceType)
-            )
+        goingToExisting > 0
+          ? Option.some(tickToUseExistingText(goingToExisting, resourceType))
           : Option.some(noneTickedAsNotClearText(resourceType)).pipe(
               Option.filter(() => askedAbout.length > 1)
             ),

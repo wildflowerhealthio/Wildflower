@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
+import { CombineRefusal } from '@wildflowerhealthio/importer-core/review'
 import { type Array as Arr, Data, Option } from 'effect'
 
 import { countOf, recordList, WhereKeptRecordGoes, whereItGoesText } from './plan-text.ts'
@@ -308,9 +309,53 @@ const leftUnlinkedText = (count: number, resourceType: string): string => {
 /** The button that saves each record of the card as a new record. */
 const KEEP_SEPARATE_LABEL = 'Keep separate'
 
-/** The button that puts the ticked records with an existing record another of the card goes to: "Use the existing record Tyra Banks". */
+/** The button that puts the ticked records into an existing record one of the card's records may be: "Use the existing record Tyra Banks". */
 const existingRecordToUseLabel = (existingRecord: string): string =>
   `Use the existing record ${existingRecord}`
+
+/** Existing records named as one of them: "Tyra Banks or T Banks". */
+const existingRecordChoices = new Intl.ListFormat('en', { style: 'long', type: 'disjunction' })
+
+/**
+ * Over the buttons of the step that checks the combined record, when the
+ * card opened it: the combined record is saved as new, and so is none of
+ * `existingRecordsOffered`, the existing records the card offered, each
+ * named as its button names it. "This is saved as a new record, not as
+ * Tyra Banks, already on the server."
+ */
+const savedAsNewNotAsText = (existingRecordsOffered: readonly string[]): string =>
+  existingRecordsOffered.length === 0
+    ? 'This is saved as a new record.'
+    : `This is saved as a new record, not as ${existingRecordChoices.format(existingRecordsOffered)}, already on the server.`
+
+/** The records an answer into an existing record is refused for, each as a sentence names it. */
+interface AnswerRefusedNames {
+  /** The record the refusal names. */
+  readonly record: string
+  /** The existing record the ticked records would go into, as its button names it. */
+  readonly existingRecord: string
+}
+
+/**
+ * Over the card's buttons, when the ticked records cannot go into an
+ * existing record it offers: why, and what to do. "Tyra Banks is the
+ * server's record of T Banks from lab.pdf, which this import also brings, so
+ * the ticked records can't go into it. To put them there, choose the files
+ * again."
+ */
+const answerRefusedText = (
+  refusal: CombineRefusal,
+  { record, existingRecord }: AnswerRefusedNames
+): string =>
+  CombineRefusal.$match(refusal, {
+    ExistingRecordTakenByAnother: () =>
+      `${existingRecord} is the server's record of ${record}, which this import also brings, so the ticked records can't go into it. To put them there, choose the files again.`,
+    GoesToExistingRecord: () =>
+      `${record} goes to another existing record by its identifier, so it can't go into ${existingRecord}. Untick it.`,
+    RecordIsNotTerminal: () =>
+      `${record} is combined into another record, so it can't go into ${existingRecord} on its own. Untick it.`,
+    UndefinedForConstituents: () => `${record} can't go into ${existingRecord}. Untick it.`,
+  })
 
 /** The heading over the records of the card that still wait, once others of it were answered. */
 const STILL_TO_ANSWER_HEADING = 'Still to answer'
@@ -362,6 +407,7 @@ const answerText = (decided: readonly DecidedTogetherText[]): string => {
 export {
   ALSO_ASKED_ON_ITS_OWN_LINE,
   answeredTitle,
+  answerRefusedText,
   answerText,
   CANNOT_BE_TICKED_LINE,
   CHANGE_ANSWER_LABEL,
@@ -377,6 +423,7 @@ export {
   noneTickedAsTwoDifferText,
   recordsAskedAboutLine,
   samePersonQuestionTitle,
+  savedAsNewNotAsText,
   sharedIdentifierWarning,
   STILL_TO_ANSWER_HEADING,
   tickToUseExistingText,
@@ -384,6 +431,7 @@ export {
   whyListedText,
 }
 export type {
+  AnswerRefusedNames,
   DecidedTogetherText,
   LeftUntickedText,
   RecordsAskedAboutText,

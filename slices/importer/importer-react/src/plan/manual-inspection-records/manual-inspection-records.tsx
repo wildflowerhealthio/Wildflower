@@ -42,9 +42,10 @@ interface ManualInspectionRecordsProps {
  * The records that need a decision, under the heading and why they are asked
  * about: first a card for each question of several that may be one person
  * (`SamePersonQuestionCard`), then a card each, in plan order, for the
- * others. A record that waits for a question has no card of its own; one a
- * question lists for its match on the server does, and so does the record
- * others are combined into when the server may hold one of them
+ * others. A record that waits for a question has no card of its own, nor
+ * one of a question combined into another; one a question lists for its
+ * match on the server does, and so does the record others are combined into
+ * by hand when the server may hold one of them, until it is saved as new
  * (`hasCardOfItsOwn`). After the cards comes, for a Patient or a
  * Practitioner among them, the link that combines imported records of that
  * type (`CombineRecordsButton`); nothing when no record needs one.
@@ -69,7 +70,7 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
   const questions = useMemo(() => SamePersonQuestion.questionsOf(review.plan), [review.plan])
   const cardsOfTheirOwn = OnePerRecord.inOrder(review.resolution).flatMap((resolved, index) => {
     const recordReview = recordReviewOf(review, resolved)
-    return ReasonTag.isAskedRecordReview(recordReview) && hasCardOfItsOwn(recordReview)
+    return ReasonTag.isAskedRecordReview(recordReview) && hasCardOfItsOwn(review.plan, recordReview)
       ? [{ recordReview, index }]
       : []
   })

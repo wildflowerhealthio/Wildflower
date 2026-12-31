@@ -39,6 +39,7 @@ const RecordChoiceSection = ({
     <RecordSheetSection heading={ON_IMPORT_HEADING}>
       <RecordChoiceRadioGroup
         now={review.readAt}
+        fileSets={review.fileSets}
         recordReview={recordReview}
         openExistingRecordPicker={openExistingRecordPicker}
         combinedInto={Option.map(recordReview.terminalEntryIfCombined, (kept) =>

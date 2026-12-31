@@ -9,13 +9,17 @@ import {
   SamePersonQuestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
+  answerRefusalOf,
   CombinedRecords,
+  type CombineRefusal,
+  OnePerson,
   planToAnswerOn,
   type Review,
   recordsToCombineOf,
+  type SamePersonAnswer,
 } from '@wildflowerhealthio/importer-core/review'
 import { cn, useFallbackFocusOnUnmount } from '@wildflowerhealthio/react-kitchen-sink'
-import { widestLabel } from '@wildflowerhealthio/react-tundraish'
+import { Notice, widestLabel } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Option } from 'effect'
 import { type JSX, type RefObject, useMemo, useRef, useState } from 'react'
 
@@ -38,6 +42,7 @@ import {
 import { existingRecordSubtitleIfAny, existingRecordTitleOf } from '../../wording/row-text.ts'
 import {
   ALSO_ASKED_ON_ITS_OWN_LINE,
+  answerRefusedText,
   CANNOT_BE_TICKED_LINE,
   DECIDED_ON_ITS_OWN_CARD_LINE,
   existingRecordToUseLabel,
@@ -47,7 +52,6 @@ import {
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import {
   goesToExistingByIdentifier,
-  isDecidedByQuestion,
   type Question,
   type RecordAskedAbout,
   type RecordsOnCard,
@@ -71,8 +75,8 @@ interface AskedRecordsProps extends Pick<RecordsOnCard, 'askedAbout' | 'listed'>
   readonly fallbackFocus: RefObject<HTMLElement | null>
 }
 
-/** The label of the button that uses `existing`, one of `offered`: what tells people of one name apart is in it when several are offered. */
-const labelOfExistingOffered = (
+/** How the card names `existing`, one of `offered`, on its button and in what is said of it: what tells people of one name apart is in it when several are offered. */
+const nameOfExistingOffered = (
   { readAt }: Pick<Review, 'readAt'>,
   existing: FhirResourceWithId,
   offered: readonly FhirResourceWithId[]
@@ -80,7 +84,16 @@ const labelOfExistingOffered = (
   const title = existingRecordTitleOf(readAt, existing)
   const detail =
     offered.length > 1 ? existingRecordSubtitleIfAny(readAt, existing) : Option.none<string>()
-  return existingRecordToUseLabel([title, ...Option.toArray(detail)].join(', '))
+  return [title, ...Option.toArray(detail)].join(', ')
+}
+
+/** An existing record the card offers: how it is named, and the answer that puts the ticked records into it, when there is one, with why it is refused, when it is, and that in words. */
+interface ExistingOffered {
+  readonly existing: FhirResourceWithId
+  readonly name: string
+  readonly answer: Option.Option<SamePersonAnswer>
+  readonly refusal: Option.Option<CombineRefusal>
+  readonly refusalText: Option.Option<string>
 }
 
 /**
@@ -90,21 +103,38 @@ const labelOfExistingOffered = (
  * goes to an existing record by its identifier; one decided elsewhere, by
  * its identifier or on its own card, says where it goes and cannot be
  * ticked. Then the warning that ticked records say they are different
- * people; what becomes of those left unticked; then the ways to answer:
+ * people; what becomes of those left unticked; why an answer into an
+ * existing record is refused, when one is; then the ways to answer, each
+ * one `SamePersonAnswered`:
  *
  * - **Keep separate** saves each record still waiting as a new record.
- * - **Use the existing record …**, for each existing record another of the
- *   question goes to, picks it for each ticked record.
+ * - **Use the existing record …**, for each existing record the question
+ *   offers (`existingRecordsOffered`), puts every ticked record into it
+ *   (`OnePerson.IntoExistingRecord`). It needs a ticked record with no card
+ *   of its own (`SamePersonQuestion.isDecidedByAnswer`): one that has a card
+ *   says where it goes there, and ticked alone it is said to be no one else,
+ *   which Keep separate says. It is disabled while the answer is refused
+ *   (`answerRefusalOf`).
  * - **Check the combined record**, once two are ticked, opens the combine
- *   dialog at its second step (`startsAtCombinedRecord`) on the plan the
+ *   dialog at its second step as the answer (`asAnswer`), on the plan the
  *   answer is made on (`planToAnswerOn`), with what was said of the ticked
- *   records taken back; its Combine answers the question, and Cancel comes
- *   back here with nothing changed. It is not there when fewer than two of
- *   the records can be ticked.
+ *   records taken back, which says the combined record is saved as new and
+ *   is none of the existing records offered; its Combine answers the
+ *   question (`OnePerson.CombinedAsNew`), and Cancel comes back here with
+ *   nothing changed. It is not there when fewer than two of the records can
+ *   be ticked.
  *
  * The last two also save as new the records left unticked that the answer
  * covers (`SamePersonQuestion.savedAsNewBesideTicked`). Everything is
  * disabled while the write is in flight.
+ *
+ * @remarks
+ * Of the answers it can send, only one into an existing record can be
+ * refused: a record ticked goes to no existing record by its identifier and
+ * none is combined into another, but another record of the import may be
+ * the one that existing record is the server's record of
+ * (`ExistingRecordTakenByAnother`). The refusal is read off the plan and the
+ * ticks as the card renders, never held.
  */
 const AskedRecords = ({
   review,
@@ -117,7 +147,7 @@ const AskedRecords = ({
   fallbackFocus,
 }: AskedRecordsProps): JSX.Element => {
   const { plan } = review
-  const { answerSamePersonQuestion, pickExistingRecord } = useImportActions()
+  const { answerSamePersonQuestion } = useImportActions()
   const writeInFlight = useWriteInFlight()
   const [tickedKeys, setTickedKeys] = useState(tickedAtFirst)
   const [isChecking, setChecking] = useState(false)
@@ -132,7 +162,10 @@ const AskedRecords = ({
   const waiting = SamePersonQuestion.stillUndecidedOf(plan, question)
   const isWaiting = ({ entry }: RecordAskedAbout): boolean =>
     waiting.some((waits) => RecordKeyed.sameKey(waits, entry))
-  const savedAsNew = SamePersonQuestion.savedAsNewBesideTicked(plan, question, tickedKeys)
+  const savedAsNew = useMemo(
+    () => SamePersonQuestion.savedAsNewBesideTicked(plan, question, tickedKeys),
+    [plan, question, tickedKeys]
+  )
   const askedAboutNext =
     tickedKeys.length === 0
       ? 0
@@ -155,6 +188,33 @@ const AskedRecords = ({
     () => planToAnswerOn(plan, question, tickedKeys),
     [plan, question, tickedKeys]
   )
+  const isAnyTickedDecidedByAnswer = listed.some(
+    (record) => isTicked(record) && SamePersonQuestion.isDecidedByAnswer(record.entry)
+  )
+  const offered = useMemo(
+    (): readonly ExistingOffered[] =>
+      existingRecordsOffered.map((existing) => {
+        const name = nameOfExistingOffered(review, existing, existingRecordsOffered)
+        const answer = Option.liftPredicate(tickedKeys, Arr.isNonEmptyReadonlyArray).pipe(
+          Option.filter(() => isAnyTickedDecidedByAnswer),
+          Option.map((records): SamePersonAnswer => ({
+            onePerson: Option.some(OnePerson.IntoExistingRecord({ records, existing })),
+            savedAsNew,
+          }))
+        )
+        const refusal = Option.flatMap(answer, (answered) => answerRefusalOf(plan, answered))
+        const refusalText = Option.flatMap(refusal, (refused) =>
+          Option.map(ImportPlan.get(plan, refused.record), (entry) =>
+            answerRefusedText(refused, {
+              record: CombinedRecordText.recordFromFileOf(review.readAt, review, entry),
+              existingRecord: name,
+            })
+          )
+        )
+        return { existing, name, answer, refusal, refusalText }
+      }),
+    [review, plan, existingRecordsOffered, tickedKeys, isAnyTickedDecidedByAnswer, savedAsNew]
+  )
   const differentEntities = recordsToCombineOf(planAnsweredOn, tickedKeys).pipe(
     Option.flatMap((ticked) => differentEntitiesTickedOf(planAnsweredOn, ticked)),
     Option.map((pairs) => pairs.filter((pair) => !isWarnedOfAlready(pair))),
@@ -165,7 +225,8 @@ const AskedRecords = ({
   const notesOf = (record: RecordAskedAbout): readonly string[] => {
     if (goesToExistingByIdentifier(record)) return [CANNOT_BE_TICKED_LINE]
     if (!isAskedAbout(record)) return [DECIDED_ON_ITS_OWN_CARD_LINE]
-    return !isDecidedByQuestion(record.entry) && RecordReviewed.isAskedOfReviewer(record.entry)
+    return !SamePersonQuestion.isDecidedByAnswer(record.entry) &&
+      RecordReviewed.isAskedOfReviewer(record.entry)
       ? [ALSO_ASKED_ON_ITS_OWN_LINE]
       : []
   }
@@ -179,21 +240,15 @@ const AskedRecords = ({
   }
   const handleKeepSeparate = (): void => {
     void answerSamePersonQuestion({
-      combination: Option.none(),
+      onePerson: Option.none(),
       savedAsNew: waiting.map(RecordKeyed.keyOf),
     })
   }
   const handleCombine = (combination: IncomingRecordsCombination): void => {
-    void answerSamePersonQuestion({ combination: Option.some(combination), savedAsNew })
-  }
-  const handleUseExisting = async (existing: FhirResourceWithId): Promise<void> => {
-    for (const key of tickedKeys) {
-      // oxlint-disable-next-line no-await-in-loop -- one after another: each may ask first, and a Cancel stops the rest
-      if ((await pickExistingRecord(key, existing)) === 'Cancelled') return
-    }
-    if (savedAsNew.length > 0) {
-      void answerSamePersonQuestion({ combination: Option.none(), savedAsNew })
-    }
+    void answerSamePersonQuestion({
+      onePerson: Option.some(OnePerson.CombinedAsNew(combination)),
+      savedAsNew,
+    })
   }
 
   return (
@@ -255,6 +310,13 @@ const AskedRecords = ({
           {leftUntickedLine({ resourceType, askedAboutNext, decidedOnOwnCard })}
         </p>
       ) : null}
+      {offered.flatMap(({ existing, refusalText }) =>
+        Option.toArray(refusalText).map((refused) => (
+          <Notice key={literalReferenceOf(existing)} tone="warning">
+            {refused}
+          </Notice>
+        ))
+      )}
       <div className={styles['asked-records__buttons']}>
         <button
           type="button"
@@ -264,17 +326,17 @@ const AskedRecords = ({
         >
           {KEEP_SEPARATE_LABEL}
         </button>
-        {existingRecordsOffered.map((existing) => (
+        {offered.map(({ existing, name, answer, refusal }) => (
           <button
             key={literalReferenceOf(existing)}
             type="button"
             className={cn('button-3', canCombine ? 'outline' : 'filled')}
-            disabled={writeInFlight || tickedKeys.length === 0}
+            disabled={writeInFlight || Option.isNone(answer) || Option.isSome(refusal)}
             onClick={() => {
-              void handleUseExisting(existing)
+              if (Option.isSome(answer)) void answerSamePersonQuestion(answer.value)
             }}
           >
-            {labelOfExistingOffered(review, existing, existingRecordsOffered)}
+            {existingRecordToUseLabel(name)}
           </button>
         ))}
         {canCombine ? (
@@ -296,8 +358,10 @@ const AskedRecords = ({
           review={review}
           resourceType={resourceType}
           initiallyTickedKeys={tickedKeys}
-          startsAtCombinedRecord
-          planToCombineIn={planAnsweredOn}
+          asAnswer={{
+            planToAnswerOn: planAnsweredOn,
+            existingRecordsOffered: offered.map(({ name }) => name),
+          }}
           combineIncomingRecords={handleCombine}
           onClosed={() => {
             setChecking(false)

@@ -60,9 +60,10 @@ import {
   TICK_CHANGE_REPLACES_TYPED_LINE,
   TICK_TWO_OR_MORE_LABEL,
   tickRecordsHeading,
-  type WhereKeptRecordGoes,
+  WhereKeptRecordGoes,
   whereRecordGoesNowText,
 } from '../wording/plan-text.ts'
+import { savedAsNewNotAsText } from '../wording/same-person-question-text.ts'
 import { DifferentEntitiesNotice } from './different-entities-notice.tsx'
 import {
   type DifferentEntitiesTicked,
@@ -76,6 +77,22 @@ import styles from './combine-records-dialog.module.css'
 /** The review the dialog reads its records off: the instant a name in use is judged at, the file sets that say which files a record is from, and the plan the combination is tried in. */
 type ReviewForCombination = Pick<Review, 'readAt' | 'fileSets' | 'plan'>
 
+/**
+ * A combination a same-person question's card checks as its answer: the
+ * combined record is saved as new, so it is none of the existing records
+ * the card offered.
+ */
+interface CombinationAsAnswer {
+  /**
+   * The plan the records are combined in: the question's, with what was said
+   * of who its records are taken back (`planToAnswerOn`). The edits the
+   * combination replaces or removes are still counted from the review's plan.
+   */
+  readonly planToAnswerOn: ImportPlan.Type
+  /** The existing records the card offered, each as its button names it, which the combined record does not go into. */
+  readonly existingRecordsOffered: readonly string[]
+}
+
 /** What {@link CombineRecordsDialog} lists and does. */
 interface CombineRecordsDialogProps {
   readonly review: ReviewForCombination
@@ -84,19 +101,13 @@ interface CombineRecordsDialogProps {
   /** The records ticked when it opens: the one whose row opened it, or none. */
   readonly initiallyTickedKeys: readonly RecordKey.Type[]
   /**
-   * Open at the second step for the records ticked, with no way back to the
-   * list: what opened it listed the records to tick, and Cancel goes back
-   * there. False when not given.
+   * The combination as a same-person question's answer: the dialog opens at
+   * the second step for the records ticked, with no way back to the list,
+   * since the card listed the records to tick and Cancel goes back there,
+   * and the combined record is saved as new. Not given when the records are
+   * combined in the review's plan, where they go as the kept record does.
    */
-  readonly startsAtCombinedRecord?: boolean
-  /**
-   * The plan the records are combined in, when it is not the review's: a
-   * same-person question's, with what was said of who its records are taken
-   * back (`planToAnswerOn`). The edits the combination replaces or removes
-   * are still counted from the review's plan. The review's plan when not
-   * given.
-   */
-  readonly planToCombineIn?: ImportPlan.Type
+  readonly asAnswer?: CombinationAsAnswer
   /** Combine the ticked records into the first of them in the import, with the combined record's JSON as its edit when that is one. */
   readonly combineIncomingRecords: (combination: IncomingRecordsCombination) => void
   /**
@@ -111,9 +122,10 @@ interface CombinedRecord extends SynthesizedCombination, RecordsToCombine {
   /** The entry of the kept record, the one the others are combined into. */
   readonly keptEntry: PlanEntry.Type
   /**
-   * Where the combined record goes: where the kept one goes once the others
-   * are combined into it. One that only waited to hear who it is is saved
-   * as new from then on (`combineIncomingRecords`).
+   * Where the combined record goes: as an answer, saved as new; else where
+   * the kept one goes once the others are combined into it. One that only
+   * waited to hear who it is is saved as new from then on
+   * (`combineIncomingRecords`).
    */
   readonly whereItGoes: WhereKeptRecordGoes
   /** The entries of the records ticked, the kept one first, then the others in the order their content is taken. */
@@ -127,19 +139,23 @@ interface CombinedRecord extends SynthesizedCombination, RecordsToCombine {
 }
 
 /**
- * The combined record of the records of `planToCombineIn` under `tickedKeys`
- * ({@link CombinedRecord}): which is kept (`recordsToCombineOf`), the JSON its
- * edit starts from (`synthesizedCombinationOf`), and the edits of the
- * review's plan the combination replaces and removes. `None` for fewer than
- * two records, and when the combination is refused, which the list lets no
- * selection be.
+ * The combined record of the records under `tickedKeys` ({@link CombinedRecord}),
+ * in the plan of `asAnswer`, else the review's: which is kept
+ * (`recordsToCombineOf`), the JSON its edit starts from
+ * (`synthesizedCombinationOf`), and the edits of the review's plan the
+ * combination replaces and removes. `None` for fewer than two records, and
+ * when the combination is refused, which the list lets no selection be.
  */
 const combinedRecordOf = (
   { readAt, plan }: ReviewForCombination,
-  planToCombineIn: ImportPlan.Type,
+  asAnswer: Option.Option<CombinationAsAnswer>,
   tickedKeys: readonly RecordKey.Type[]
-): Option.Option<CombinedRecord> =>
-  Option.flatMap(recordsToCombineOf(planToCombineIn, tickedKeys), (recordsToCombine) =>
+): Option.Option<CombinedRecord> => {
+  const planToCombineIn = Option.match(asAnswer, {
+    onNone: () => plan,
+    onSome: ({ planToAnswerOn }) => planToAnswerOn,
+  })
+  return Option.flatMap(recordsToCombineOf(planToCombineIn, tickedKeys), (recordsToCombine) =>
     Either.getRight(
       Either.all({
         synthesizedCombination: synthesizedCombinationOf(planToCombineIn, recordsToCombine),
@@ -163,13 +179,15 @@ const combinedRecordOf = (
           ...recordsToCombine,
           ...synthesizedCombination,
           keptEntry,
-          whereItGoes: CombinedRecordText.whereKeptRecordGoesBy(
-            readAt,
-            Option.flatMap(
-              ImportPlan.get(combinedPlan, recordsToCombine.terminal),
-              (keptOnceCombined) => ImportPlan.terminalChoiceOf(combinedPlan, keptOnceCombined)
-            )
-          ),
+          whereItGoes: Option.isSome(asAnswer)
+            ? WhereKeptRecordGoes.SavedAsNew()
+            : CombinedRecordText.whereKeptRecordGoesBy(
+                readAt,
+                Option.flatMap(
+                  ImportPlan.get(combinedPlan, recordsToCombine.terminal),
+                  (keptOnceCombined) => ImportPlan.terminalChoiceOf(combinedPlan, keptOnceCombined)
+                )
+              ),
           tickedEntries,
           differentEntities: differentEntitiesTickedOf(planToCombineIn, recordsToCombine),
           editedRecords: tickedEntries.filter(isEditedInReview).length,
@@ -182,6 +200,7 @@ const combinedRecordOf = (
       })
     )
   )
+}
 
 /** What the list says of where the record of `entry` goes as its choice stands, and how many records are combined into it: "Saved as new · 1 record combined into it". */
 const whereRecordGoesNow = (
@@ -285,11 +304,14 @@ const RecordsToTick = ({
  * as the kept record's edit with its own identifiers alone, the others'
  * it shows left to the combination (`editOfTerminalFrom`); when that is
  * what the record writes with no edit, none is sent, which clears an edit
- * the record had.
+ * the record had. As a same-person answer it says, over its actions, that
+ * the combined record is saved as new and is none of the existing records
+ * the card offered (`savedAsNewNotAsText`).
  */
 const CombinedRecordStep = ({
   review,
   combinedRecord,
+  asAnswer,
   isShown,
   onTypedChange,
   onBack,
@@ -298,6 +320,7 @@ const CombinedRecordStep = ({
 }: {
   readonly review: ReviewForCombination
   readonly combinedRecord: CombinedRecord
+  readonly asAnswer: Option.Option<CombinationAsAnswer>
   /** Whether the step is the one on screen; while the reviewer is back at the list it stays, hidden, with what they typed. */
   readonly isShown: boolean
   /** Whether the JSON is other than the combined record it was seeded from: the reviewer typed something that is still there. Called as the JSON changes. */
@@ -456,6 +479,14 @@ const CombinedRecordStep = ({
         )),
         Option.getOrNull
       )}
+      {asAnswer.pipe(
+        Option.map(({ existingRecordsOffered }) => (
+          <p key="saved-as-new" className={styles['combine-records-dialog__line']}>
+            {savedAsNewNotAsText(existingRecordsOffered)}
+          </p>
+        )),
+        Option.getOrNull
+      )}
       <div className={styles['combine-records-dialog__buttons']}>
         {onBack.pipe(
           Option.map((goBack) => (
@@ -496,9 +527,8 @@ const CombinedRecordStep = ({
  * outside change nothing, and ask first ({@link LOSE_TYPED_JSON_QUESTION})
  * while the JSON holds what the reviewer typed; Back goes to the list with
  * the ticks as they were. Opened by a same-person question's card, which
- * has its own list, it starts at the second step and has no Back
- * (`startsAtCombinedRecord`), and shows the record its answer would make
- * (`planToCombineIn`).
+ * has its own list, it starts at the second step and has no Back, and shows
+ * the record its answer would make, saved as new (`asAnswer`).
  *
  * @remarks
  * The combined record is read off the plan once, when the second step opens
@@ -515,18 +545,18 @@ const CombineRecordsDialog = ({
   review,
   resourceType,
   initiallyTickedKeys,
-  startsAtCombinedRecord = false,
-  planToCombineIn = review.plan,
+  asAnswer: asAnswerIfGiven,
   combineIncomingRecords,
   onClosed,
 }: CombineRecordsDialogProps): JSX.Element => {
   const { plan } = review
+  const asAnswer = Option.fromNullable(asAnswerIfGiven)
   const [open, setOpen] = useState(true)
   const [tickedKeys, setTickedKeys] = useState<readonly RecordKey.Type[]>(initiallyTickedKeys)
   const [combinedRecordIfMade, setCombinedRecordIfMade] = useState<Option.Option<CombinedRecord>>(
     () =>
-      startsAtCombinedRecord
-        ? combinedRecordOf(review, planToCombineIn, initiallyTickedKeys)
+      Option.isSome(asAnswer)
+        ? combinedRecordOf(review, asAnswer, initiallyTickedKeys)
         : Option.none()
   )
   const [isChecking, setChecking] = useState(() => Option.isSome(combinedRecordIfMade))
@@ -578,10 +608,11 @@ const CombineRecordsDialog = ({
               key="combined-record"
               review={review}
               combinedRecord={combinedRecord}
+              asAnswer={asAnswer}
               isShown={isChecking}
               onTypedChange={setTyped}
               onBack={
-                startsAtCombinedRecord
+                Option.isSome(asAnswer)
                   ? Option.none()
                   : Option.some(() => {
                       setChecking(false)
@@ -641,7 +672,7 @@ const CombineRecordsDialog = ({
               disabled={!canGoOn}
               onClick={() => {
                 if (Option.isNone(combinedRecordIfMade)) {
-                  setCombinedRecordIfMade(combinedRecordOf(review, planToCombineIn, tickedKeys))
+                  setCombinedRecordIfMade(combinedRecordOf(review, asAnswer, tickedKeys))
                 }
                 setChecking(true)
               }}
@@ -676,4 +707,4 @@ const CombineRecordsDialog = ({
 }
 
 export { CombineRecordsDialog }
-export type { CombineRecordsDialogProps }
+export type { CombinationAsAnswer, CombineRecordsDialogProps }

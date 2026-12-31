@@ -48,8 +48,7 @@ const actionsOf = (show: (state: ReviewMachine.State) => void): ImportActions =>
     combineIncomingRecords: (combination) =>
       changeChoices(ReviewMachine.Event.IncomingRecordsCombined(combination)),
     answerSamePersonQuestion: (answer) =>
-      changeChoices(ReviewMachine.Event.SamePersonAnswered(answer)),
-    takeBackSamePersonAnswer: notInHarness('takeBackSamePersonAnswer'),
+      changeChoices(ReviewMachine.Event.SamePersonAnswered({ answer })),
     setRecordEdit: (key, edit) => step(ReviewMachine.Event.RecordEditSet({ key, edit })),
     changeSettings: notInHarness('changeSettings'),
     askToReadAgain: notInHarness('askToReadAgain'),

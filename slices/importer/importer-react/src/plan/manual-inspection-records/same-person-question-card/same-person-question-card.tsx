@@ -146,14 +146,14 @@ const SamePersonQuestionCard = ({
           {leftUnlinkedText(leftUnlinked.length, resourceType)}
         </Notice>
       ) : null}
-      {answered.length === 0 ? null : (
+      {Arr.isNonEmptyReadonlyArray(answered) ? (
         <AnsweredRecords
           review={review}
           answered={answered}
           labelledBy={titleDomId}
           fallbackFocus={titleRef}
         />
-      )}
+      ) : null}
       {isPartlyAnswered ? (
         <div className={styles['same-person-question-card__heading']}>
           <h4 id={stillAskedDomId} className={styles['same-person-question-card__still-asked']}>

@@ -46,7 +46,7 @@ import { formatRegistry } from './registry.ts'
  */
 type ChoiceChangeOutcome = 'Changed' | 'Cancelled'
 
-/** A Review machine event that changes choices: a choice made, choices reset, an existing record picked, several incoming records combined, or a same-person question answered. */
+/** A Review machine event that changes choices: a choice made, choices reset, an existing record picked, several incoming records combined, or a same-person question answered or its answer taken back. */
 type ChoiceChangeEvent = Data.TaggedEnum.Value<
   ReviewMachine.Event,
   | 'ChoiceMade'
@@ -54,6 +54,7 @@ type ChoiceChangeEvent = Data.TaggedEnum.Value<
   | 'ExistingRecordPicked'
   | 'IncomingRecordsCombined'
   | 'SamePersonAnswered'
+  | 'SamePersonAnswerTakenBack'
 >
 
 /** Two incoming records said to be one, as the Review machine's `IncomingRecordsCombined` holds it. */
@@ -63,8 +64,8 @@ type IncomingRecordsCombination = Omit<
 >
 
 /**
- * The screen's actions. Each delivers one event to the import; the three
- * choice actions deliver theirs through `changeChoices`.
+ * The screen's actions. Each delivers one event to the import; the choice
+ * actions deliver theirs through `changeChoices`.
  */
 interface ImportActions {
   /**
@@ -106,23 +107,18 @@ interface ImportActions {
   ) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `SamePersonAnswered`: every choice the
-   * answer of a same-person question makes, in one step. As for
-   * `combineIncomingRecords`, the edits a combination replaces are removed
-   * without asking. Taken only at Reviewing.
+   * answer of a same-person question makes, where the one person goes
+   * included, in one step. Taken only at Reviewing, and only when the answer
+   * is not refused.
    */
   readonly answerSamePersonQuestion: (answer: SamePersonAnswer) => Promise<ChoiceChangeOutcome>
   /**
-   * Take back the answer of a same-person question: `ChoicesReset` for the
-   * records it decided, under `decided`, then `RecordEditSet` with `None`
-   * for each record under `combinedJsons`, whose edit is a combined
-   * record's JSON that answer made. A reset alone leaves that JSON on its
-   * record, which would be asked about again stating what the others added.
-   * The page asks first when it removes an edit.
+   * Deliver the Review machine's `SamePersonAnswerTakenBack`: take back the
+   * answer of the same-person question asking about the record under `key`,
+   * in one step, the combined record's JSON it made included, so the
+   * question is asked again as before it. Taken only at Reviewing.
    */
-  readonly takeBackSamePersonAnswer: (answered: {
-    readonly decided: readonly RecordKey.Type[]
-    readonly combinedJsons: readonly RecordKey.Type[]
-  }) => Promise<ChoiceChangeOutcome>
+  readonly takeBackSamePersonAnswer: (key: RecordKey.Type) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `RecordEditSet`: make `edit` the resource
    * of the record under `key`, in place of the one decoded, or take its
@@ -139,9 +135,9 @@ interface ImportActions {
   readonly resetChoices: (keys: Iterable<RecordKey.Type>) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver `change`, one of the Review machine's choice events:
-   * `makeChoice`, `pickExistingRecord` and `resetChoices` each build theirs
-   * ({@link choiceActionsOf}) and deliver it through this one. Taken only
-   * at Reviewing.
+   * `makeChoice`, `pickExistingRecord`, `resetChoices` and
+   * `takeBackSamePersonAnswer` each build theirs ({@link choiceActionsOf})
+   * and deliver it through this one. Taken only at Reviewing.
    */
   readonly changeChoices: (change: ChoiceChangeEvent) => Promise<ChoiceChangeOutcome>
   /**
@@ -286,13 +282,18 @@ const handleSideEffectThroughAuthedRunner = (
  */
 const choiceActionsOf = (
   changeChoices: ImportActions['changeChoices']
-): Pick<ImportActions, 'makeChoice' | 'pickExistingRecord' | 'resetChoices'> => ({
+): Pick<
+  ImportActions,
+  'makeChoice' | 'pickExistingRecord' | 'resetChoices' | 'takeBackSamePersonAnswer'
+> => ({
   makeChoice: (keys, choice) =>
     changeChoices(ReviewMachine.Event.ChoiceMade({ keys: Arr.fromIterable(keys), choice })),
   pickExistingRecord: (key, existing) =>
     changeChoices(ReviewMachine.Event.ExistingRecordPicked({ key, existing })),
   resetChoices: (keys) =>
     changeChoices(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) })),
+  takeBackSamePersonAnswer: (key) =>
+    changeChoices(ReviewMachine.Event.SamePersonAnswerTakenBack({ key })),
 })
 
 /** A choice action's outcome once its event is delivered: the screen asks nothing, so every choice change is made. */
@@ -346,12 +347,7 @@ const actionsOf = (
     combineIncomingRecords: (combination) =>
       changeChoices(ReviewMachine.Event.IncomingRecordsCombined(combination)),
     answerSamePersonQuestion: (answer) =>
-      changeChoices(ReviewMachine.Event.SamePersonAnswered(answer)),
-    takeBackSamePersonAnswer: ({ decided, combinedJsons }) => {
-      const outcome = changeChoices(ReviewMachine.Event.ChoicesReset({ keys: decided }))
-      for (const key of combinedJsons) setRecordEdit(key, Option.none())
-      return outcome
-    },
+      changeChoices(ReviewMachine.Event.SamePersonAnswered({ answer })),
     setRecordEdit,
     changeSettings: (format, fileSetIds, formatSettings) => {
       deliver(ImportMachine.Event.SettingsChanged({ format, fileSetIds, formatSettings }))

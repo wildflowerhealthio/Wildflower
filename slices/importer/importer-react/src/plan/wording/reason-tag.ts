@@ -8,15 +8,18 @@
  */
 import { MatchBasis, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
+  type BatchAsRead,
   type PlanEntry,
-  Suggestion,
   RecordReviewed,
+  SamePersonQuestion,
+  Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PossibleMerge, type RecordReview } from '@wildflowerhealthio/importer-core/review'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Match, Option } from 'effect'
+import { Array as Arr, type DateTime, Match, Option } from 'effect'
 
 import * as MergeDifferences from '../merge-differences.ts'
+import { recordFromFileOf } from './combined-record-text.ts'
 import {
   DecisionReason,
   decisionMetaLine,
@@ -159,19 +162,41 @@ const matchNotCertainReasonOf = (
 }
 
 /**
+ * The records combined into the one `recordReview` is of that the server may
+ * hold (`SamePersonQuestion.hasUncertainServerMatch`), each as a sentence
+ * names it, read at `now` off `batch`'s file sets: why which server record
+ * they all are is asked of the record they are combined into.
+ */
+const combinedMayBeOnServerOf = (
+  now: DateTime.Zoned,
+  batch: Pick<BatchAsRead, 'fileSets'>,
+  { otherConstituents }: Pick<RecordReview, 'otherConstituents'>
+): readonly string[] =>
+  otherConstituents
+    .filter(SamePersonQuestion.hasUncertainServerMatch)
+    .map((entry) => recordFromFileOf(now, batch, entry))
+
+/**
  * Why `entry` needs a decision, for its card's meta line: what its matches
  * say ({@link matchNotCertainReasonOf}), how many other imported records it
- * may be one person with, or that it names no patient.
+ * may be one person with, or, once records are combined into it, that the
+ * server may hold `combinedMayBeOnServer` of them
+ * ({@link combinedMayBeOnServerOf}); or that it names no patient.
  */
 const decisionReasonOf = (
   entry: AskedEntry,
-  possibleMerges: readonly PossibleMerge[]
+  possibleMerges: readonly PossibleMerge[],
+  combinedMayBeOnServer: readonly string[]
 ): DecisionReason =>
   Match.value(entry.suggestion.reason).pipe(
     Match.tagsExhaustive({
       MatchNotCertain: ({ matches }) => matchNotCertainReasonOf(entry, matches, possibleMerges),
       MatchesIncomingRecords: ({ matchesWithIncomingRecords }) =>
-        DecisionReason.MatchesIncomingRecords({ count: matchesWithIncomingRecords.length }),
+        Arr.match(combinedMayBeOnServer, {
+          onEmpty: () =>
+            DecisionReason.MatchesIncomingRecords({ count: matchesWithIncomingRecords.length }),
+          onNonEmpty: (records) => DecisionReason.CombinedMayBeOnServer({ records }),
+        }),
       NamesNoPatient: () => DecisionReason.NoPatientNamed(),
     })
   )
@@ -180,22 +205,32 @@ const decisionReasonOf = (
  * Why a record is suggested what it is, in one line, from what the review
  * says of it (`recordReviewOf`): its row's tag ({@link reasonTagOf}) for a
  * record decided automatically, and what its card's meta line says
- * (`decisionMetaLine`, never "Not selected") for one that needs a decision.
+ * (`decisionMetaLine`, never "Not selected") for one that needs a decision,
+ * the records it names read at `now` off `batch`'s file sets.
  */
-const suggestionReasonOf = ({ entry, possibleMerges, referrers }: RecordReview): string =>
-  Match.value(entry).pipe(
+const suggestionReasonOf = (
+  now: DateTime.Zoned,
+  batch: Pick<BatchAsRead, 'fileSets'>,
+  recordReview: RecordReview
+): string =>
+  Match.value(recordReview.entry).pipe(
     Match.when(isDecidedEntry, (decided) => reasonTagOf(decided.suggestion.reason)),
     Match.when(isAskedEntry, (asked) =>
       decisionMetaLine({
         isOpen: false,
-        reason: decisionReasonOf(asked, possibleMerges),
-        referrers,
+        reason: decisionReasonOf(
+          asked,
+          recordReview.possibleMerges,
+          combinedMayBeOnServerOf(now, batch, recordReview)
+        ),
+        referrers: recordReview.referrers,
       })
     ),
     Match.orElseAbsurd
   )
 
 export {
+  combinedMayBeOnServerOf,
   decisionReasonOf,
   isAskedEntry,
   isAskedRecordReview,

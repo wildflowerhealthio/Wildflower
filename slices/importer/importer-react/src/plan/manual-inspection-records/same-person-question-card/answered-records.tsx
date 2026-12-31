@@ -3,9 +3,9 @@ import { RecordKeyed, RecordReviewed } from '@wildflowerhealthio/importer-core/d
 import { CombinedRecords, type Review } from '@wildflowerhealthio/importer-core/review'
 import { cn, useFallbackFocusOnUnmount } from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip } from '@wildflowerhealthio/react-tundraish'
+import type { Array as Arr } from 'effect'
 import { type JSX, type RefObject, useRef } from 'react'
 
-import { combinedJsonsOfAnswer } from '../../choice-change-confirm-scope.ts'
 import { RecordLine, RecordLines } from '../../combine-records-dialog/record-lines.tsx'
 import { useImportActions } from '../../import-actions-context.ts'
 import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
@@ -16,14 +16,14 @@ import { editChipOf } from '../../wording/plan-text.ts'
 import { personDetailIfAny } from '../../wording/row-text.ts'
 import { CHANGE_ANSWER_LABEL } from '../../wording/same-person-question-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
-import { keysDecidedByAnswer, type RecordAskedAbout } from '../who-is-asked-about.ts'
+import type { RecordAskedAbout } from '../who-is-asked-about.ts'
 import styles from './answered-records.module.css'
 
 /** What {@link AnsweredRecords} lists and takes back. */
 interface AnsweredRecordsProps {
   readonly review: Review
   /** The question's records already decided, one at least. */
-  readonly answered: readonly RecordAskedAbout[]
+  readonly answered: Arr.NonEmptyReadonlyArray<RecordAskedAbout>
   /** The DOM id of the card's title, which names the list and describes Change. */
   readonly labelledBy: string
   /** Where focus goes when Change takes these records away: the card's title. */
@@ -34,9 +34,9 @@ interface AnsweredRecordsProps {
  * The records of a same-person question already decided, each a button that
  * opens its sheet, with where it goes and, for one others are combined into,
  * the files of them all, since it states what they do, then **Change**, which takes the
- * answer back, so that they are asked about again
+ * answer back in one step, so that they are asked about again
  * (`takeBackSamePersonAnswer`). The page asks first when that removes the
- * combined record's JSON or another edit.
+ * combined record's JSON or another edit; Cancel leaves the answer as it is.
  */
 const AnsweredRecords = ({
   review,
@@ -50,11 +50,7 @@ const AnsweredRecords = ({
   const changeRef = useRef<HTMLButtonElement>(null)
   useFallbackFocusOnUnmount({ element: changeRef, fallbackFocus })
   const handleChange = (): void => {
-    const decided = keysDecidedByAnswer(answered)
-    void takeBackSamePersonAnswer({
-      decided,
-      combinedJsons: combinedJsonsOfAnswer(review, decided),
-    })
+    void takeBackSamePersonAnswer(RecordKeyed.keyOf(answered[0].entry))
   }
   return (
     <div className={styles['answered-records']}>

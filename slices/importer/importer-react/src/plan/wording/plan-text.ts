@@ -234,7 +234,9 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  * holding that evidence), its one identity match is a record of a patient
  * who is not certainly its own (`IdentityMatchOfPatientNotCertain`), no
  * existing record matches it and other imported records do, so they may be one
- * person (`MatchesIncomingRecords`), it is a
+ * person (`MatchesIncomingRecords`), it is the record others are combined
+ * into and the server may hold some of those (`CombinedMayBeOnServer`,
+ * each as a sentence names it), it is a
  * clinical record that names no patient (`NoPatientNamed`), or existing
  * records match it by name only (`NameMatches`,
  * with the identity fields the incoming record states that no match
@@ -255,6 +257,7 @@ type DecisionReason = Data.TaggedEnum<{
   NoPatientNamed: Record<never, never>
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
   MatchesIncomingRecords: { readonly count: number }
+  CombinedMayBeOnServer: { readonly records: Arr.NonEmptyReadonlyArray<string> }
 }>
 
 const DecisionReason = Data.taggedEnum<DecisionReason>()
@@ -285,8 +288,10 @@ const IDENTITY_MATCH_OF_PATIENT_NOT_CERTAIN =
  * match, but another birth date" for one there is evidence is another
  * entity's, "identifier match, but its patient is not a certain match" for
  * one whose patient is not certainly the record's own, "matches 2 other
- * imported records" for one that may be one person with them, "names no Patient
- * record" for one that names no patient,
+ * imported records" for one that may be one person with them, "Tyra Banks
+ * from clinic.har, combined into it, may already be on the server" for the
+ * record others are combined into, "names no Patient record" for one that
+ * names no patient,
  * "N name matches" and the fields they agree on, when any, for a record
  * matched by name only; "N name matches" too after an identity match's
  * part, when existing records also match the record by name only; the
@@ -322,6 +327,10 @@ const decisionMetaLine = ({
       NoPatientNamed: () => [NAMES_NO_PATIENT, referredText(referrers)],
       MatchesIncomingRecords: ({ count }) => [
         `matches ${countOf(count, 'other imported record')}`,
+        referredText(referrers),
+      ],
+      CombinedMayBeOnServer: ({ records }) => [
+        `${recordList.format(records)}, combined into it, may already be on the server`,
         referredText(referrers),
       ],
       NameMatches: ({ count, sameFields }) => [
@@ -1424,9 +1433,11 @@ const editsLostLine = ({
  * and **Change and take out**; for several, "Take 2 records out of their
  * combinations?"
  *
- * Before one that takes back the answer of a same-person question whose
- * records were combined: "Change your answer?", that the records are asked
- * about again and which edits are lost, and **Change answer**.
+ * Before one that takes back the answer of a same-person question and
+ * removes edits with it: "Change your answer?", that the records are asked
+ * about again and whose edits are lost, a combined record's JSON first ("The
+ * combined record's JSON, kept as an edit to Tyra Banks from lab.pdf, will be
+ * lost, with any change you made to it."), and **Change answer**.
  */
 const choiceChangeConfirmWording: (scope: ChoiceChangeConfirmScope) => ChoiceChangeConfirmWording =
   Match.valueTags({
@@ -1486,22 +1497,29 @@ const choiceChangeConfirmWording: (scope: ChoiceChangeConfirmScope) => ChoiceCha
             line: takenOutLine(takenOut),
             confirmLabel: TAKE_OUT_LABEL,
           },
-    SamePersonAnswer: ({ editsRemoved, combinedJsons }) => {
-      const otherEdits = editsRemoved - combinedJsons
-      return {
-        title: 'Change your answer?',
-        line: [
-          'You are asked about these records again.',
-          combinedJsons === 1
-            ? "The combined record's JSON, and any change you made to it, will be lost."
-            : `The JSON of ${combinedJsons} combined records, and any change you made to it, will be lost.`,
-          ...(otherEdits === 0
-            ? []
-            : [`So will your edits to ${countOf(otherEdits, 'other record')}.`]),
-        ].join(' '),
-        confirmLabel: 'Change answer',
-      }
-    },
+    SamePersonAnswer: ({ combinedJsonsOf, editedRecords }) => ({
+      title: 'Change your answer?',
+      line: [
+        'You are asked about these records again.',
+        ...Arr.match(combinedJsonsOf, {
+          onEmpty: () => [],
+          onNonEmpty: (keptRecords) => [
+            keptRecords.length === 1
+              ? `The combined record's JSON, kept as an edit to ${keptRecords[0]}, will be lost, with any change you made to it.`
+              : `The combined records' JSON, kept as edits to ${recordList.format(keptRecords)}, will be lost, with any change you made to them.`,
+          ],
+        }),
+        ...Arr.match(editedRecords, {
+          onEmpty: () => [],
+          onNonEmpty: (edited) => [
+            combinedJsonsOf.length === 0
+              ? `Your edits to ${recordList.format(edited)} will be lost.`
+              : `So will your edits to ${recordList.format(edited)}.`,
+          ],
+        }),
+      ].join(' '),
+      confirmLabel: 'Change answer',
+    }),
   })
 
 /** The title of the editor's dialog. */
