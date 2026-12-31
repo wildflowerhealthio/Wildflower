@@ -44,6 +44,11 @@ interface WorkoutSubmission {
   /** Each set entered, by exercise id; an exercise with none is absent. */
   readonly setsByExerciseId: PlannedWorkout.SetsByExerciseId
   /**
+   * When the lifter warmed up for each exercise, as `PlannedWorkout.submit`
+   * takes it: what the heart rate over a warm-up is cut by.
+   */
+  readonly warmUpSpansByExerciseId: PlannedWorkout.WarmUpSpansByExerciseId
+  /**
    * The lifter's heart rate while they had the watch on, `None` when it read
    * none. Each part of it is stored under {@link procedureId} with
    * `-hr-<index, three digits>` after it.
@@ -108,32 +113,32 @@ const dateTimeOfEpochSeconds = (seconds: number): DateTime.Utc =>
   DateTime.unsafeMake(seconds * 1000)
 
 /**
- * When a set of `finishedWorkout` started and ended, from its `setTime`: up to
- * its entry, for as long as it took.
+ * When a set or warm-up of `finishedWorkout` started and ended, from its
+ * time: up to its entry, for as long as it took.
  *
  * @returns `None` when either isn't known, or the two put it outside its
  *   workout. The watch keeps no such time, but one updated in the middle of a
  *   workout can hold sets an earlier build kept with its clock set back, and
  *   when those were isn't known either
  */
-const spanOfSet = (
+const spanOf = (
   { startedAt, endedAt }: FinishedWorkout.Type,
-  setTime: Option.Option<FinishedWorkout.SetTime>
+  time: Option.Option<FinishedWorkout.SetTime>
 ): PlannedWorkout.PerformedSet['span'] =>
   pipe(
-    setTime,
+    time,
     Option.flatMap(({ enteredAt, tookSeconds }) =>
       Option.map(Option.fromNullable(tookSeconds), (seconds) => ({
-        setStartedAt: enteredAt - seconds,
-        setEndedAt: enteredAt,
+        spanStartedAt: enteredAt - seconds,
+        spanEndedAt: enteredAt,
       }))
     ),
     Option.filter(
-      ({ setStartedAt, setEndedAt }) => setStartedAt >= startedAt && setEndedAt <= endedAt
+      ({ spanStartedAt, spanEndedAt }) => spanStartedAt >= startedAt && spanEndedAt <= endedAt
     ),
-    Option.map(({ setStartedAt, setEndedAt }) => ({
-      start: dateTimeOfEpochSeconds(setStartedAt),
-      end: dateTimeOfEpochSeconds(setEndedAt),
+    Option.map(({ spanStartedAt, spanEndedAt }) => ({
+      start: dateTimeOfEpochSeconds(spanStartedAt),
+      end: dateTimeOfEpochSeconds(spanEndedAt),
     }))
   )
 
@@ -147,7 +152,7 @@ const performedSetsAt = (
   return setReps.map((reps, setIndex) => ({
     reps,
     isClean: true,
-    span: spanOfSet(finishedWorkout, Option.fromNullable(setTimes[setIndex])),
+    span: spanOf(finishedWorkout, Option.fromNullable(setTimes[setIndex])),
   }))
 }
 
@@ -200,6 +205,10 @@ const fromWaiting = ({
         exerciseId,
         exerciseRequestId: exerciseRequestIdOf(plannedExercise),
         performedSets: performedSetsAt(finishedWorkout, exerciseIndex),
+        warmUpSpan: spanOf(
+          finishedWorkout,
+          Option.fromNullable(finishedWorkout.warmUpTimesByExerciseIndex[exerciseIndex])
+        ),
       })),
       Option.toArray
     )
@@ -224,6 +233,11 @@ const fromWaiting = ({
         plannedExercises
           .filter(({ performedSets }) => performedSets.length > 0)
           .map(({ exerciseId, performedSets }) => [exerciseId, performedSets] as const)
+      ),
+      warmUpSpansByExerciseId: EffectRecord.fromEntries(
+        Arr.filterMap(plannedExercises, ({ exerciseId, warmUpSpan }) =>
+          Option.map(warmUpSpan, (span) => [exerciseId, span] as const)
+        )
       ),
       heartRate: workoutHeartRateOf(finishedWorkout, procedureId),
       mintId: idMinterFor(session, procedureId),
@@ -339,6 +353,7 @@ const submit = ({
           end: submission.end,
           setsByExerciseId: submission.setsByExerciseId,
           heartRate: submission.heartRate,
+          warmUpSpansByExerciseId: submission.warmUpSpansByExerciseId,
           mintId: submission.mintId,
         }),
         ({ message }) => Refusal.NotSubmittable({ reason: message })

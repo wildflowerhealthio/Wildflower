@@ -171,9 +171,10 @@ generic over the settings.
 - **A heart rate never costs a set.** What can't be read of one is no heart
   rate (`heartRate` is `null`), and the reps beside it stand. It is kept as one
   text of hex, two digits a sample, since the page is handed it in its URL.
-- **The heart rate goes on the record cut into sets and rests,** an Observation
-  for each, by `strength-core`'s `WorkoutHeartRate`: the phone and the page pass
-  the whole trace on and decide nothing about it.
+- **The heart rate goes on the record cut into sets, rests and warm-ups,** an
+  Observation for each, by `strength-core`'s `WorkoutHeartRate`: the phone and
+  the page pass the whole trace and the warm-ups' spans on and decide nothing
+  about them.
 - **The heart rate is sampled more often than it is kept.** The app asks for a
   reading every 3 seconds and keeps the latest in each 5 (`heart-rate-trace.c`),
   so one that comes late leaves no gap. Each sample says whose it is, and only
