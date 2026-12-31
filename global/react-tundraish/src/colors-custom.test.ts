@@ -29,6 +29,8 @@ const STATUS_TOKENS = [
 
 const LIGHT_SELECTOR = ':root'
 const DARK_SELECTOR = ":root[data-color-scheme='dark']"
+/** A page whose script has not written the scheme yet, under a dark OS. */
+const DARK_BEFORE_SCRIPT_SELECTOR = ':root:not([data-color-scheme])'
 
 /**
  * The stylesheet's own text, read off disk rather than imported: under Vitest,
@@ -309,6 +311,19 @@ describe('colors-custom.css success tint', () => {
         /^color-mix\(in oklab, var\(--color-success\) \d+%, var\(--color-background\)\)$/
       )
     }
+  })
+})
+
+describe('colors-custom.css canvas before the script runs', () => {
+  it('should already be the dark canvas under a dark OS', () => {
+    // Arrange
+    const beforeScript = customPropertiesOf(DARK_BEFORE_SCRIPT_SELECTOR)
+    const dark = customPropertiesOf(DARK_SELECTOR)
+
+    // Assert — the same colour on both sides of the script, so a load in dark
+    // mode never changes canvas.
+    expect(beforeScript.get('--color-canvas')).toMatch(/^#[0-9a-f]{6}$/)
+    expect(beforeScript.get('--color-canvas')).toBe(dark.get('--color-canvas'))
   })
 })
 
