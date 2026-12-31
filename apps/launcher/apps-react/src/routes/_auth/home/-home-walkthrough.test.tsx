@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
+import { CatalogAppStanding } from '@wildflowerhealthio/app-catalog-core-js/registration'
 import {
-  CatalogAppStanding,
   CatalogReading,
   defaultAppsOf,
   makeDefaultHomeScreen,

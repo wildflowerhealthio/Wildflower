@@ -19,9 +19,8 @@ the host runs, in
   mounts the settings and route fragments of the packages it composes
   (`routes.config.ts`).
 - [`apps-core-js`](./apps-core-js) and [`apps-react`](./apps-react) — the
-  launcher's apps: the HALO catalogs it offers them from, adding and removing
-  one at the server, the Owner's home screen as the server keeps it, and
-  launching.
+  launcher's apps: the HALO catalogs it offers them from, the Owner's home
+  screen as the server keeps it, and launching.
   - **Catalogs** (`catalogs/`): `readCatalogs` takes the list of catalogs as a
     value, each a `CatalogSource` (its base URL and, if it has one, the
     undecoded copy of it this build carries), and reads each `GET [base]apps`
@@ -36,24 +35,10 @@ the host runs, in
     App Catalog; the build inlines
     `apps/app-catalog/app-catalog-web/public/apps.json`, imported by path, as
     committed when the launcher was built.
-  - **Adding and removing** (`catalog-app-registration/`), at the
-    authorization server's client registration endpoint over the session's
-    transport with its bearer: `requestedRegistrationOf` is the RFC 7591
-    metadata an entry's `preassignedCredentials` ask for (`software_id` its
-    catalog `id`), or that the entry asks for none in advance or can't be sent;
-    `readCatalogAppStanding` answers where the app stands
-    (`CatalogAppStanding`), read by `GET /authorization/register/{clientId}`
-    (`readStoredClient`, the one place that decides it), and `addCatalogApp`
-    and `removeCatalogApp` take the metadata a standing carries and answer
-    where it then stands. `whatAddingTrustsOf` reads, from that same
-    metadata, what Add's confirmation shows. An app whose scopes lack `launch`
-    starts from its own app and is not read. The registration calls use the
-    fixed path `/authorization/register` on the session's server, not the
-    advertised URL: the transport sends the bearer only with server-relative
-    requests. The endpoint's `HttpApi`
-    (`http-api-definition/client-registration.ts`) is defined here, under no
-    drift test; it belongs in `authorization-core`, under that package's
-    drift test.
+  - **Adding and removing** an app at the server's client registration
+    endpoint is
+    [`app-catalog-core-js/registration`](../../slices/app-catalog-core-js/AGENTS.md),
+    called over the session's transport with its bearer.
   - **The home screen** (`home-screen/`) is one `Basic` the launcher owns on
     the signed-in server, kept as SMART App State: `code`
     `https://launcher.wildflowerhealth.io|home-screen` (the published

@@ -1,4 +1,4 @@
-import { launchUrlOf, whatAddingTrustsOf } from '@wildflowerhealthio/apps-core-js'
+import { whatAddingTrustsOf } from '@wildflowerhealthio/app-catalog-core-js/registration'
 import { Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Array, Option } from 'effect'
 import type { JSX } from 'react'
@@ -65,11 +65,8 @@ interface AddAppQuestionProps {
 
 /** What adding `change`'s app trusts it with, over Add and Cancel. */
 function AddAppQuestion({ change, confirmAdding, cancelAdding }: AddAppQuestionProps): JSX.Element {
-  const { app, clientMetadata } = change
-  const { returnHosts, launchHostIfElsewhere, scopePhrases } = whatAddingTrustsOf(
-    launchUrlOf(app),
-    clientMetadata
-  )
+  const { clientMetadata } = change
+  const { returnHosts, launchHostIfElsewhere, scopePhrases } = whatAddingTrustsOf(clientMetadata)
   return (
     <>
       <div className={styles['add-app-dialog__body']}>

@@ -1,16 +1,16 @@
 /**
- * Where a catalog app stands with the server the launcher is signed in to:
- * whether it is added, and so whether Browse apps offers to add or remove it.
+ * Where a catalog app stands with a server: whether it is added there, and so
+ * whether to offer to add or remove it.
  *
- * Until the home screen is kept on the server, the server's clients are the
- * only record of what is added: an app is added when a client holds its
- * client id and was registered for its catalog entry, or for none.
+ * The server's clients are the record of what is added: an app is added when
+ * a client holds its client id and was registered for its catalog entry, or
+ * for none.
  */
 
-import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Array, Data, Option } from 'effect'
+import type * as AppCatalog from '../app-catalog.ts'
 
-import type { ClientRegistration } from '../http-api-definition/index.ts'
+import type * as ClientRegistration from './client-registration.ts'
 
 /**
  * Where one catalog app stands with the server. A standing that offers Add

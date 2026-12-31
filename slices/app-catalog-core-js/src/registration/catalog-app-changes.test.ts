@@ -1,10 +1,10 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
-import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Effect, Either, Layer, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
+import { AppCatalog } from '../index.ts'
 
-import { ClientRegistrationHttpApiClient } from '../clients/index.ts'
-import type { ClientRegistration } from '../http-api-definition/index.ts'
+import { ClientRegistrationHttpApiClient } from './client-registration-http-api-client.ts'
+import type * as ClientRegistration from './client-registration.ts'
 import {
   addCatalogApp,
   CatalogAppStanding,
@@ -14,12 +14,12 @@ import {
   startsFromItsOwnApp,
   RequestedRegistration,
   requestedRegistrationOf,
-  WILDFLOWER_CATALOG_SOURCE,
-} from '../index.ts'
+} from './index.ts'
 
-const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
-  Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
-)
+// Wildflower's own catalog, as published.
+import publishedCatalogJson from '../../../../apps/app-catalog/app-catalog-web/public/apps.json' with { type: 'json' }
+
+const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(publishedCatalogJson)
 
 const appNamed = (name: string): AppCatalog.App => {
   const app = bundledApps.find((bundledApp) => bundledApp.name === name)
@@ -291,6 +291,8 @@ describe('addCatalogApp', () => {
           scope:
             'launch openid fhirUser system/MedicationRequest.rs system/Medication.rs system/Patient.rs',
           software_id: medications.id,
+          initiate_login_uri: medications.launchUrl,
+          logo_uri: medications.iconUrl,
         },
       },
     ])

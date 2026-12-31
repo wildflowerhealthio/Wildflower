@@ -4,16 +4,16 @@
  * A refusal fails with the server's body, decoded; nothing is retried.
  */
 
-import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Effect, Option, Schema } from 'effect'
+import type * as AppCatalog from '../app-catalog.ts'
 
-import { ClientRegistrationHttpApiClient } from '../clients/index.ts'
-import { ClientRegistration } from '../http-api-definition/index.ts'
 import {
   CatalogAppStanding,
   standingOfStoredClient,
   startsFromItsOwnApp,
 } from './catalog-app-standing.ts'
+import { ClientRegistrationHttpApiClient } from './client-registration-http-api-client.ts'
+import * as ClientRegistration from './client-registration.ts'
 import { RequestedRegistration, requestedRegistrationOf } from './requested-registration.ts'
 
 type RegistrationEndpoints = (typeof ClientRegistrationHttpApiClient.Service)['client-registration']

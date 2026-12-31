@@ -1,12 +1,12 @@
 /**
  * The registration a HALO catalog app asks the server for, as RFC 7591
- * client metadata, or why it asks for none the launcher can send.
+ * client metadata, or why it asks for none that can be sent.
  */
 
-import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Array, Data, Option } from 'effect'
+import type * as AppCatalog from '../app-catalog.ts'
 
-import type { ClientRegistration } from '../http-api-definition/index.ts'
+import type * as ClientRegistration from './client-registration.ts'
 
 /** What registration a catalog app's entry asks for. */
 type RequestedRegistration = Data.TaggedEnum<{
@@ -44,8 +44,9 @@ const holdsSeveralScopes = (scope: string): boolean => SERVER_SCOPE_SEPARATOR.te
 /**
  * The registration `app` asks for, from its `preassignedCredentials`: its
  * client id, redirect URIs, grant types and auth method, its name, its
- * scopes space-separated (absent when the entry lists none), and its catalog
- * `id` as the `software_id`.
+ * scopes space-separated (absent when the entry lists none), its catalog `id`
+ * as the `software_id`, and its launch page and icon, which the server keeps
+ * so that a launcher can show and open the app without the catalog.
  */
 const requestedRegistrationOf = (app: AppCatalog.App): RequestedRegistration =>
   Option.fromNullable(app.preassignedCredentials).pipe(
@@ -63,6 +64,8 @@ const requestedRegistrationOf = (app: AppCatalog.App): RequestedRegistration =>
               client_name: app.name,
               scope: Option.fromNullable(app.scopes).pipe(Option.map(Array.join(' '))),
               software_id: app.id,
+              initiate_login_uri: Option.fromNullable(app.launchUrl),
+              logo_uri: app.iconUrl,
             },
           })
     ),

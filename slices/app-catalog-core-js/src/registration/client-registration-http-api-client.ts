@@ -1,6 +1,6 @@
 import { defineSliceHttpClient } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 
-import { ClientRegistrationApi } from '../http-api-definition/index.ts'
+import { ClientRegistrationApi } from './client-registration-api.ts'
 
 const registrationHc = defineSliceHttpClient({
   name: 'ClientRegistrationHttpApiClient',

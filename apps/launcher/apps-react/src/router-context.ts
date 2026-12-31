@@ -1,8 +1,8 @@
 import { type QueryClient } from '@tanstack/react-query'
 import { useRouteContext } from '@tanstack/react-router'
+import { ClientRegistrationHttpApiClient } from '@wildflowerhealthio/app-catalog-core-js/registration'
 import type { SignedInFhirBase } from '@wildflowerhealthio/apps-core-js'
 import {
-  ClientRegistrationHttpApiClient,
   HomeScreenHttpApiClient,
   ServerSupportHttpApiClient,
   SetContextHttpApiClient,

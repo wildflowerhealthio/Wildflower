@@ -1,6 +1,9 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { CatalogAppStanding, HomeScreenChangedElsewhere } from '@wildflowerhealthio/apps-core-js'
-import { ClientRegistration } from '@wildflowerhealthio/apps-core-js/http-api-definition'
+import {
+  CatalogAppStanding,
+  ClientRegistration,
+} from '@wildflowerhealthio/app-catalog-core-js/registration'
+import { HomeScreenChangedElsewhere } from '@wildflowerhealthio/apps-core-js'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Match, Option, Schema } from 'effect'

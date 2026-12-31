@@ -1,14 +1,10 @@
-// oxlint-disable import/max-dependencies -- a tile composes its entry, its app's icon and standing, launching and the walkthrough's anchor
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import {
-  type CatalogAppStanding,
-  type CatalogReading,
-  findListedApp,
-  HomeScreen,
-} from '@wildflowerhealthio/apps-core-js'
+// oxlint-disable import/max-dependencies -- a tile composes its entry, its app's icon and standing, launching and the walkthrough's anchor
+import type { CatalogAppStanding } from '@wildflowerhealthio/app-catalog-core-js/registration'
+import { type CatalogReading, findListedApp, HomeScreen } from '@wildflowerhealthio/apps-core-js'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Data, Match, Option } from 'effect'

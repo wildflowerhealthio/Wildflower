@@ -1,17 +1,19 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import {
+  RequestedRegistration,
   addCatalogApp,
+  readCatalogAppStanding,
+  removeCatalogApp,
+  requestedRegistrationOf,
+} from '@wildflowerhealthio/app-catalog-core-js/registration'
+import {
   HomeScreen,
   HomeScreenText,
   launchCatalogApp,
-  readCatalogAppStanding,
   readHomeScreen,
   readServerSupport,
   saveHomeScreen,
-  removeCatalogApp,
-  RequestedRegistration,
-  requestedRegistrationOf,
   SignedInFhirBase,
   WILDFLOWER_CATALOG_SOURCE,
 } from '@wildflowerhealthio/apps-core-js'
