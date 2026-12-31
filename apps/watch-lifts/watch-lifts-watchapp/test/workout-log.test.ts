@@ -296,6 +296,102 @@ describe('workout_log_make', () => {
     )
   })
 
+  it('should offer a warm-up taken back again only where its exercise is the one under way after', () => {
+    const salkWarmedUp = [
+      START,
+      `start-warm-up-of 0 ${STARTED_AT}`,
+      `enter-warm-up ${STARTED_AT + 60}`,
+    ]
+    const againAfter = (steps: ReadonlyArray<string>): ReadonlyArray<string> =>
+      driver
+        .run(
+          [
+            `arrive ${wireText(PAIR)}`,
+            ...salkWarmedUp,
+            ...steps,
+            'offers-warm-up-again 0 0 60',
+            `take-back-warm-up 0 0 60 ${STARTED_AT + 200}`,
+            'open',
+            'log',
+          ].join('; ')
+        )
+        .split('; ')
+        .slice(-4)
+
+    // Still at Squat, the warm-up the last entry or not; then on at Bench
+    // Press, where Curie has since lifted, Squat left with sets to come.
+    expect(againAfter([])[0]).toBe('yes')
+    expect(
+      againAfter([`start-set-of 1 ${STARTED_AT + 70}`, `enter 5 ${STARTED_AT + 120}`])[0]
+    ).toBe('yes')
+    expect(
+      againAfter([
+        `choose 1 ${STARTED_AT + 70}`,
+        `start-set-of 1 ${STARTED_AT + 80}`,
+        `enter 5 ${STARTED_AT + 120}`,
+      ])
+    ).toEqual([
+      'no',
+      'taken-back',
+      'opened',
+      expect.stringMatching(
+        /, exercise 1, set 1 1 0 5 \| offers-set \| warm-up-of 0, set-of 0, set-of 1, exercise 0,/
+      ),
+    ])
+  })
+
+  it('should offer a warm-up taken back again just as it says it will, after any presses', () => {
+    fc.assert(
+      fc.property(
+        sessionArbitrary,
+        pressesWithWarmUpsArbitrary,
+        fc.nat(),
+        (session, presses, seed) => {
+          const played = play(session, presses)
+          const workouts = lastWorkoutsOf(played)
+          const warmUps = workouts.entries.flatMap((entry) =>
+            entry.kind === 'warm-up' ? [entry] : []
+          )
+          const warmUp = warmUps[seed % Math.max(1, warmUps.length)]
+          fc.pre(workouts.startedSet === null && warmUp !== undefined)
+          if (warmUp === undefined) return
+          const named = `${warmUp.exercise} ${warmUp.lifter} ${warmUp.enteredAfterSeconds}`
+
+          const [offers, , , log = ''] = driver
+            .run(
+              [
+                `arrive ${wireText(session)}`,
+                START,
+                ...played
+                  .filter(({ answer }) => answer !== 'refused')
+                  .map(({ step }) =>
+                    step === 'take-back' || step === 'cancel-set-start'
+                      ? `${step} ${STARTED_AT}`
+                      : step
+                  ),
+                `offers-warm-up-again ${named}`,
+                `take-back-warm-up ${named} ${STARTED_AT}`,
+                'open',
+                'log',
+              ].join('; ')
+            )
+            .split('; ')
+            .slice(-4)
+
+          // Offered at its own exercise: the one whose heading is last.
+          const [lines, end = '', choices] = log.split(' | ')
+          const lastHeading = listOf(lines).findLast((line) => line.startsWith('exercise '))
+          const isOffered =
+            end.startsWith('offers-set') &&
+            lastHeading === `exercise ${warmUp.exercise}` &&
+            listOf(choices).includes(`warm-up-of ${warmUp.lifter}`)
+          expect(offers).toBe(isOffered ? 'yes' : 'no')
+        }
+      ),
+      { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+
   it('should start from nothing entered as the model does', () => {
     expect(expectedChoices(PAIR, NOTHING_ENTERED)).toEqual(logAfter(PAIR, [START]).choices)
   })

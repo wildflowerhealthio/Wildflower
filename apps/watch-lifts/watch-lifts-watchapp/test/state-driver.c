@@ -95,6 +95,9 @@
 //                          or "refused"
 //   take-back-warm-up <exercise> <lifter> <entered_after_seconds> <now>  ->
 //                          the same, of that warm-up
+//   offers-warm-up-again <exercise> <lifter> <entered_after_seconds>  ->
+//                          workout_log_offers_warm_up_again of that warm-up:
+//                          "yes" or "no"
 //   take-back-sit-out <exercise> <lifter> <entered_after_seconds> <now>  ->
 //                          the same, of that sit-out
 //   change-reps <exercise> <lifter> <set> <entered_after_seconds> <reps> <now>  ->
@@ -831,6 +834,14 @@ static void prv_step(char *step) {
     prv_sit_out(step + 8);
   } else if (strncmp(step, "take-back ", 10) == 0) {
     prv_take_back_last_entry((uint32_t)strtoul(step + 10, NULL, 10));
+  } else if (strncmp(step, "offers-warm-up-again ", 21) == 0) {
+    char *args = step + 21;
+    Entry entry = { .kind = EntryWarmUp };
+    entry.exercise = (uint8_t)prv_take_number(&args);
+    entry.lifter = (uint8_t)prv_take_number(&args);
+    entry.entered_after_seconds = (uint16_t)prv_take_number(&args);
+    bool offers = workout_log_offers_warm_up_again(&s_session, &s_workouts, &entry);
+    printf(offers ? "yes" : "no");
   } else if (strncmp(step, "take-back-warm-up ", 18) == 0) {
     prv_take_back_entry_of_kind(EntryWarmUp, step + 18);
   } else if (strncmp(step, "take-back-sit-out ", 18) == 0) {

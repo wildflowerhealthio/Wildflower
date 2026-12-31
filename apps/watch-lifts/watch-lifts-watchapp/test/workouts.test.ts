@@ -724,6 +724,44 @@ describe('a warm-up', () => {
     ])
   })
 
+  it('should give the first set on the tie to whoever warmed up first, the second lifter too', () => {
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        `start ${STARTED_AT}`,
+        `start-warm-up-of 1 ${STARTED_AT + 10}`,
+        `enter-warm-up ${STARTED_AT + 70}`,
+        'turn',
+        `start-warm-up-of 0 ${STARTED_AT + 80}`,
+        `enter-warm-up ${STARTED_AT + 140}`,
+        'turn',
+        `enter 5 ${STARTED_AT + 200}`,
+        'turn',
+        `enter 5 ${STARTED_AT + 260}`,
+        'turn',
+      ]).filter((_, index) => [3, 6, 8, 10].includes(index))
+    ).toEqual(['0 0 0', '0 1 0', '0 0 0', '0 1 1'])
+  })
+
+  it('should take turns as with sets when one lifter warms up and the other passes', () => {
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        `start ${STARTED_AT}`,
+        `start-warm-up-of 0 ${STARTED_AT + 10}`,
+        `enter-warm-up ${STARTED_AT + 70}`,
+        'turn',
+        'can-warm-up 1',
+        `start-set-of 1 ${STARTED_AT + 80}`,
+        `enter 5 ${STARTED_AT + 120}`,
+        'turn',
+        'can-warm-up 0',
+        `enter 5 ${STARTED_AT + 180}`,
+        'turn',
+        `enter 5 ${STARTED_AT + 240}`,
+        'turn',
+      ]).filter((_, index) => [3, 4, 7, 8, 10, 12].includes(index))
+    ).toEqual(['0 1 0', 'yes', '0 0 0', 'no', '0 1 1', '0 0 1'])
+  })
+
   it('should be offered none to a lifter once they have entered a set at the exercise, nor a second', () => {
     expect(
       runScenario(PAIR_AT_SQUAT, [
