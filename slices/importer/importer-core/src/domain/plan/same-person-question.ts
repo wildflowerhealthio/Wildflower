@@ -72,11 +72,12 @@ type RecordsAskedAbout = Arr.NonEmptyReadonlyArray<RecordAskedAbout>
  *   (`Suggestion.MatchesIncomingRecords`: it has no server match). A record
  *   with a server match is listed when it matches one that has none.
  * - `tickedAtFirst`: those presumed to be one ({@link tickedAtFirstOf}).
- * - `existingRecordsOffered`: the server records that records of the
- *   question go to because they carry the same identifier
- *   (`PlanEntry.identityMatchesThatMayBeItsOwnOf`), each once. Such a record
- *   is in no combination, so another record of the question that is the same
- *   person joins it in its server record.
+ * - `existingRecordsOffered`: every server record a record of the question
+ *   may be, each once, in merge order: each match of one whose server match
+ *   is uncertain, and the server record one with the same identifier goes
+ *   to (`PlanEntry.identityMatchesThatMayBeItsOwnOf`). The records said to
+ *   be one person go into one of them, or are saved as new, which says they
+ *   are none of them.
  *
  * @remarks
  * Which records it holds and why is read off the plan's suggestions, which
@@ -137,6 +138,15 @@ const matchesWaitedOnBy = (
   Suggestion.matchesWithIncomingRecordsOf(entry.suggestion.reason)
 
 /**
+ * Whether what becomes of `entry`'s record is its question's answer to say:
+ * it is suggested by the question (`Suggestion.MatchesIncomingRecords`), so
+ * it has no choice of its own until the question is answered, and no card
+ * of its own to change it on. A record listed in a question for a server
+ * match of its own is not: its choice is made beside the question.
+ */
+const isDecidedByAnswer = (entry: PlanEntry.Type): boolean => matchesWaitedOnBy(entry).length > 0
+
+/**
  * Under the key of each record of `entries` that waits on no question but
  * matches one that does, its matches with those that do, on the same bases,
  * best grade first, then in the order of `entries`.
@@ -147,9 +157,7 @@ const matchesOfRecordsNotWaiting = (
   RecordKey.Type,
   Arr.NonEmptyReadonlyArray<RecordWithMatches.MatchWithIncomingRecord>
 > => {
-  const waiting = HashSet.fromIterable(
-    entries.filter((entry) => matchesWaitedOnBy(entry).length > 0).map(RecordKeyed.keyOf)
-  )
+  const waiting = HashSet.fromIterable(entries.filter(isDecidedByAnswer).map(RecordKeyed.keyOf))
   const matchesReadFromTheOtherSide = entries.flatMap((entry) =>
     matchesWaitedOnBy(entry)
       .filter(({ incomingRecord }) => !HashSet.has(waiting, incomingRecord))
@@ -304,12 +312,27 @@ const tickedAtFirstOf = (records: readonly RecordAskedAbout[]): readonly RecordK
     SeveralPeople: () => [],
   })
 
-/** The server records those of `records` with an identity match that may be their own go to, each once (`sameStoredResource`), in merge order. */
+/** Whether the server may hold `entry`'s record, and which of what it holds is not certain (`Suggestion.MatchNotCertain`). */
+const hasUncertainServerMatch = ({ suggestion }: PlanEntry.Type): boolean =>
+  suggestion.reason._tag === 'MatchNotCertain'
+
+/**
+ * The server records `entry`'s record may be, as a question offers them:
+ * every match of one whose server match is uncertain
+ * ({@link hasUncertainServerMatch}), else those of its identity matches
+ * that may be its own (`PlanEntry.identityMatchesThatMayBeItsOwnOf`), where
+ * it goes. Best grade first, as its suggestion holds them.
+ */
+const existingRecordsItMayBe = (entry: PlanEntry.Type): readonly FhirResourceWithId[] =>
+  (hasUncertainServerMatch(entry)
+    ? PlanEntry.matchesOf(entry)
+    : PlanEntry.identityMatchesThatMayBeItsOwnOf(entry)
+  ).map(({ resource }) => resource)
+
+/** The server records any of `records` may be ({@link existingRecordsItMayBe}), each once (`sameStoredResource`), in merge order. */
 const existingRecordsOfferedFor = (records: RecordsAskedAbout): readonly FhirResourceWithId[] =>
   Arr.dedupeWith(
-    records.flatMap(({ entry }) =>
-      PlanEntry.identityMatchesThatMayBeItsOwnOf(entry).map(({ resource }) => resource)
-    ),
+    records.flatMap(({ entry }) => existingRecordsItMayBe(entry)),
     sameStoredResource
   )
 
@@ -374,13 +397,9 @@ const questionAskingAbout = (plan: ImportPlan.Type, key: RecordKey.Type): Option
     records.some(({ entry }) => RecordKeyed.sameKey(entry, key))
   )
 
-/** Whether `entry`'s record is suggested by a question (`Suggestion.MatchesIncomingRecords`) and has no choice of its own yet. */
+/** Whether `entry`'s record is decided by its question's answer ({@link isDecidedByAnswer}) and has no choice yet. */
 const isStillUndecided = (entry: PlanEntry.Type): boolean =>
-  matchesWaitedOnBy(entry).length > 0 && RecordReviewed.isUndecided(entry)
-
-/** Whether the server may hold `entry`'s record, and which of what it holds is not certain (`Suggestion.MatchNotCertain`). */
-const hasUncertainServerMatch = ({ suggestion }: PlanEntry.Type): boolean =>
-  suggestion.reason._tag === 'MatchNotCertain'
+  isDecidedByAnswer(entry) && RecordReviewed.isUndecided(entry)
 
 /** The keys of the terminal records of `plan` of which some constituent the server may hold ({@link hasUncertainServerMatch}). */
 const terminalKeysTheServerMayHold = (plan: ImportPlan.Type): HashSet.HashSet<RecordKey.Type> =>
@@ -418,7 +437,7 @@ const isAskedAboutOnServer = (plan: ImportPlan.Type, entry: PlanEntry.Type): boo
 const waitsForAnswerIn = (plan: ImportPlan.Type): ((entry: PlanEntry.Type) => boolean) => {
   const theServerMayHold = terminalKeysTheServerMayHold(plan)
   return (entry) =>
-    matchesWaitedOnBy(entry).length > 0 &&
+    isDecidedByAnswer(entry) &&
     isUndecided(plan, entry) &&
     !Option.exists(terminalKeyOf(plan, entry), (key) => HashSet.has(theServerMayHold, key))
 }
@@ -552,7 +571,9 @@ const referrersLeftUnlinkedOf = (
 export {
   firstStillUndecidedByKey,
   groupsAmong,
+  hasUncertainServerMatch,
   isAskedAboutOnServer,
+  isDecidedByAnswer,
   isOfResourceTypeAskedAbout,
   isStillUndecided,
   Presumption,
