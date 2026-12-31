@@ -430,8 +430,11 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   (`RecordKeyIndex.namedRecordKeysIn`), in plan order, each once, never
   the record itself; `named`,
   each logical reference by a qualified identifier a record carries that
-  names a record of the import, beside its key (**`NamedRecord`**), one per
-  identifier in the order the identifiers are first carried;
+  could name one record of the import alone, beside its key (**`NamedRecord`**), one per
+  identifier in the order the identifiers are first carried; `shared`,
+  each that could name several (**`SharedReference`**
+  `{ logicalReference, keys, keyByFileSet }`: those records, and the one
+  each file set that holds only one of them means by it);
   `external`, the distinct external references in record order: the
   unlinked references a record's resource holds that point outside the
   import, since no record of it carries their identifier, which the server
@@ -444,18 +447,17 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   records by everything a resource can name one by, which records a
   resource can reach, and which record each of its references names.
   **`Type`** holds the key of the one record Place wrote under each
-  provisional literal, the keys by identifier and by source URL, each a
+  provisional literal, the keys by source URL and the logical references by
+  identifier, each a
   kitchen-sink `TextKeyedMap` of lists, the key of the record each logical reference
-  names (`byLogicalReference`, the record references' `named`), the
-  logical references that name one of several records and so none
-  (`ambiguousLogicalReferences`), and
+  could name alone (`byLogicalReference`, the record references' `named`), the
+  logical references several records share (`bySharedReference`, their
+  `shared`), and
   each record's key identifier by its key (`keyIdentifiers`). A caller
   hands one an index key (a literal, an identifier, a `URL`) and never the
   text it is held under, and an index key that names no record gives no
-  keys. **`make(records, named, ambiguousLogicalReferences)`** makes one from the records in plan
-  order, the record references' `named` and the logical references by an
-  identifier several records carry and none owns
-  (`ambiguousIdentifiersAmong`), and throws when two records
+  keys. **`make({ records, named, shared })`** makes one from the records in plan
+  order and the record references' `named` and `shared`, and throws when two records
   share a provisional literal: a provisional literal is derived from what
   its record is keyed by or from a source file's bytes, or minted, and
   `claimPicks` sets a file picked twice aside, so that is a defect. The
@@ -465,11 +467,19 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `locateReferences` read it, the record references hold it (`RecordReferences.Type`'s
   `recordKeyIndex`), and the resolution memo reads it off its plan.
 
-  **`recordKeyNamedBy(recordKeyIndex, heldReference)`** is the one record a
+  Every read of a reference takes its **`Holder`**: the record that holds
+  it, or `None` for a server record's. A file means its own record by a
+  number it writes on both, so a logical reference several records share
+  names the only one of them the holder's own file set
+  (`FileSetMember.takenFrom`) holds (`FileSetMember.heldBy`). A file set
+  that holds none of them, or several, or only implies the person, does not
+  say which.
+
+  **`recordKeyNamedBy(recordKeyIndex, holder, heldReference)`** is the one record a
   reference names, by its literal, else by its logical reference.
-  **`namesOneOfSeveralRecords(recordKeyIndex, heldReference)`** is whether
-  it names none because several records carry its identifier and none
-  owns it: the one reading of an ambiguous reference, which Group reads
+  **`namesOneOfSeveralRecords(recordKeyIndex, holder, heldReference)`** is whether
+  it names none because several records share it and the holder's file set
+  does not say which: the one reading of an ambiguous reference, which Group reads
   for a fill's prescriptions and Grade for a record's patient. Three
   reads give what a reference names, and both `namedRecordKeysIn`
   below and the reference table (`ReferenceTable`) read them:
@@ -477,9 +487,12 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   the record Place wrote under it; **`recordKeysUnderSourceUrl(recordKeyIndex,
   url)`**, the records read from a literal or an `Attachment.url` as
   their source URL, none when it is not an absolute URL; and **`recordKeyNamedByLogicalReference(recordKeyIndex,
-  unlinkedReference)`**, the one record the import names by it.
+  holder, unlinkedReference)`**, the one record it names.
+  **`recordKeysSharing(recordKeyIndex, holder, unlinkedReference)`** are the
+  records it is one of when it names none, which it lands with once they are
+  one.
 
-  **`reachableFrom(recordKeyIndex, resource)`** is the keys of the
+  **`reachableFrom(recordKeyIndex, holder, resource)`** is the keys of the
   records `resource` can reach. A resource can reach a record when
   resolving the resource can read where a reference to that record lands.
   Its references can reach records, by their literal or their identifier,
@@ -489,16 +502,16 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   resource can reach more records than it names (`RecordReferences.Type`'s
   `named`).
 
-  **`namedRecordKeysIn(recordKeyIndex, resource)`** is the key of the
+  **`namedRecordKeysIn(recordKeyIndex, holder, resource)`** is the key of the
   record of the import each reference of `resource` names, by the
   reference's path (**`NamedRecordKeys`**), read off the reference as the
   record holds it, before it is resolved. By its literal, a reference
   names the record written under that provisional literal, else the
   first record read from that source URL; else, by its logical reference,
-  the one record the import names by it, so where several records carry
-  one identifier `identifierOwnersOf` decides. It reads the index as the
+  the one record it names there. It reads the index as the
   reference table does when it lands a reference, so a reference names
-  the record it lands on. A reference that names none of them is absent. A record's
+  the record it lands on. A reference that names none of them is absent, one
+  that lands because all who share it are one record among them. A record's
   referrers (`RecordReferences`) and each resolved reference's
   `namedRecordKey` (`PlanResolution`) are read by it.
 
@@ -921,6 +934,10 @@ gives candidates, grading turns them into matches
   to a server record is not ticked. It takes the records of a question, or
   those still asked about, whose matches with the rest then count for
   nothing.
+  **`presumptionOf(records)`** says why: a **`Presumption`**, `OnePerson`
+  with the `records` ticked, `OnePersonButAtOdds` with those that would have
+  been and the first two `atOdds`, with the evidence (**`TwoAtOdds`**),
+  `SeveralPeople` with the `groups`, or `NoTwoTheSame`.
   **`stillUndecidedOf(plan, question)`** are the entries that wait for the
   answer (**`isStillUndecided(entry)`**: suggested by the question, with no
   choice yet). **`savedAsNewBesideTicked(plan, question, ticked)`** are the
@@ -1442,8 +1459,8 @@ each candidate graded once. Suggest gives each record its plan entry.
   (`IncomingRecord.incomingRecordsOf`), each fill on the person the import
   says it is for (`settleMedicationDispenseSubjects`), and the references between them
   (`locateReferences`). It makes the import's only record key index
-  (`RecordKeyIndex.make` of the records and of the identifiers they carry
-  that have an owner), which the plan is handed in its record references.
+  (`RecordKeyIndex.make` of the records and of what the references by the
+  identifiers they carry name), which the plan is handed in its record references.
   It is made before the fills' subjects are settled, which reads it, and
   still holds after: no record is named by its `subject`.
 - **`settleMedicationDispenseSubjects(recordKeyIndex, fileSetRecords, records)`**
@@ -1455,28 +1472,33 @@ each candidate graded once. Suggest gives each record its plan entry.
   the prescriptions they name agree on, as the prescription spells it: every
   `authorizingPrescription` of any of them that names a `MedicationRequest` of the import
   has a file-set record naming someone, and all that do name the same
-  Patient. A prescription reference by an identifier several records carry
-  and none owns (`RecordKeyIndex.namesOneOfSeveralRecords`) could be any of theirs, so it
+  Patient. A prescription reference that is one of several records'
+  (`RecordKeyIndex.namesOneOfSeveralRecords`) could be any of theirs, so it
   counts as no agreement. With none, the fill keeps the `subject` the
   most prevailing file-set record to state one gives (`IncomingRecord.leastToMostPrevailing`), else has none. References are compared by who they name
   (`PersonNamed`): `InImport`, the record of the import
   `RecordKeyIndex.recordKeyNamedBy` gives, or `OutsideImport`, by the text of
-  the reference, its logical reference key or its literal. A `display`
+  the reference, its logical reference key or its literal. Each is read as
+  the copy that holds it means it. One reference several records share,
+  stated in two files, is no disagreement, though each file means its own
+  record. When the fill, read from its own file set, would not name who was
+  meant, the `subject` gains the literal Place wrote that person's record
+  under. A `display`
   alone and a contained reference name no one, and are never a
   disagreement. A fill that names a contained resource and no one else is
   left as it is, never put on its prescription's person: the contained
   resource may be someone else. Its tests
   run every case in both orders, and a property pins that the order the
   files are picked in never decides who a fill is for.
-- **`locateReferences(identifierOwners, recordKeyIndex, records)`** (`locate-references.ts`) —
+- **`locateReferences(namedAndShared, recordKeyIndex, records)`** (`locate-references.ts`) —
   the `RecordReferences` of an import, in one pass, from its records;
-  only `groupFileSetRecords` calls it. **`identifierOwnersOf(records)`** decides once per
+  only `groupFileSetRecords` calls it. **`identifiersCarriedAmong(records)`** decides once per
   identifier, across the identifiers each record's resource carries, which
-  record carrying it owns it, the one a reference by it names (a decoded
-  record beats an implied record; then the one left is the owner, and
-  several left leave it with none, even when one of them is keyed by that
-  identifier). **`ownedIdentifiersAmong(identifierOwners)`** are those with
-  an owner, which gives `named`. Which
+  records a reference by it could name (a decoded
+  record beats an implied record; several left are all contenders, even when
+  one of them is keyed by that
+  identifier). **`namedAndSharedOf(carriedIdentifiers)`** parts those with
+  one contender, `named`, from those with several, `shared`. Which
   identifiers of its file-set records a record carries is settled once,
   where its resource is (`IncomingRecord.incomingRecordsOf`): an
   identifier only an implied file-set record that does not prevail
@@ -1495,9 +1517,8 @@ each candidate graded once. Suggest gives each record its plan entry.
   that index (`recordKeyIndex`), so Resolve reads the same one. A logical reference is **not
   in the import** when no record carries its identifier: it is external,
   each distinct one once at its first-seen value (`kitchen-sink`'s
-  `groupInOrder`), and the server is asked about it. One whose identifier
-  several records carry and none owns is **ambiguous in the
-  import**: linked to none, and the server not asked (see Known gaps).
+  `groupInOrder`), and the server is asked about it. One several records
+  share is never external: the server is not asked about it.
 
 Find on server (`find-on-server/`) is two finders with one shape: each
 builds its queries, has its `Type` answer them, and assigns each answer to
@@ -1643,8 +1664,8 @@ Suggest:
   that the two records' patients are one, which the record is graded no
   better than. So a record whose Patient is only a `probable` match is
   `probable` at best, and is asked about beside her. A record that names
-  one of several Patients of the import, by a number they share and none
-  owns (`RecordKeyIndex.namesOneOfSeveralRecords`), is handed over as
+  one of several Patients of the import, by a number they share and its own
+  file set holds none or several of (`RecordKeyIndex.namesOneOfSeveralRecords`), is handed over as
   such (`OneOfSeveral`): whose it is is not known, so every
   match of it is `possible` at best and it is asked about.
   Which record of the import a reference names is known here and nowhere in
@@ -2247,9 +2268,9 @@ read through the import's record key index (`RecordKeyIndex`,
 
   **`Type`** holds nine kitchen-sink `WeakTupleMap`s, each named for what
   it holds:
-  - `reachableRecordKeysFound`: by a resource, the keys of the records it
+  - `reachableRecordKeysFound`: by a resource, then the record that holds it, when one does, the keys of the records it
     can reach (**`reachableRecordKeysOf(memo, resource)`**).
-  - `namedRecordKeysFound`: by a resource, the key of the record each of
+  - `namedRecordKeysFound`: by a resource and the record that holds it, the key of the record each of
     its references names, by its path (`namedRecordKeysOf`, read by
     `landedRecordOf`).
   - `canonicalTargetsByRecord`: by an incoming record, its canonical
@@ -2390,10 +2411,12 @@ read through the import's record key index (`RecordKeyIndex`,
   the one server record found for each external reference, by
   `LogicalReference.key`. `landReferences` builds one. Landing a reference
   is a read of the index, then of `targets`.
-  **`literalReferenceFor(table, logicalReference)`** is the literal a
-  logical reference lands on: the literal target of the record it names,
+  **`literalReferenceFor(table, holder, logicalReference)`** is the literal a
+  logical reference lands on: the literal target of the record it names;
+  for one of several records', the one literal they all land on, as they do
+  once all go into one record;
   else its external link; `None` for a stub or a reference left as it is.
-  **`resolve(table, resource)`**, a plain function, in four passes: a
+  **`resolve(table, holder, resource)`**, a plain function, in four passes: a
   reference by a provisional literal lands on the target of the last
   record written under it whose target changes a reference, its literal, or a stub by the
   record's type and key identifier (by its type and display alone when it
@@ -2597,8 +2620,7 @@ read through the import's record key index (`RecordKeyIndex`,
   canonical target in the plan (`ResolutionMemo.canonicalTargetOf`), a map of the
   entries, and each external reference's link. Each
   record's target is reached by a logical reference that names it
-  (the plan's record references' `named`; an ambiguous one
-  lands nowhere), by the provisional literal of each of its file-set records, and by the
+  (`RecordKeyIndex.recordKeyNamedByLogicalReference`), by the provisional literal of each of its file-set records, and by the
   URL a source served it at, so a `Binary` not added goes back to its
   source URL. An external reference lands on its certain match, the only
   server record that carries its identifier, read off the plan's
@@ -3227,12 +3249,14 @@ Planning's and Review's steps and names no machine.
 
 ## Known gaps
 
-- **A logical reference several incoming records match and none is named
-  by stays logical.** When the records left by `identifierOwnersOf`'s rule are
-  several decoded records carrying the identifier, whether or not one is
-  keyed by it, the reference names none of them, links to nothing and asks
-  the server for nothing. Combining those records into one
-  (`RecordChoice.CombineIntoIncomingRecord`) does not land it yet (#1470).
+- **A reference by a number several people kept separate share, in a file
+  that holds none of them, stays logical,** and nobody is asked which of
+  them it means.
+- **A referrer is counted by the record its reference names, not by where it
+  lands.** A reference that lands only because the records that share it are
+  one record is none's in `RecordReferences`' `referrers`, and has no
+  `namedRecordKey` (`PlanResolution`), so the page counts and titles it by
+  neither.
 - **Server-record matching across imports has three gaps.** A
   DICOM source file's `gridfsFileId` extension does not follow the source
   file to another id; a `Binary`, which has no key identifier, is minted new
