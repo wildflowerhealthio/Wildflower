@@ -233,6 +233,33 @@ const leftUntickedLine = (askedAboutNext: number, resourceType: string): string 
     ? 'Records left unticked are saved separately.'
     : `Records left unticked are saved separately. ${askedAboutNext} of them may be the same ${entityNounOf(resourceType)}, so you are asked about those next.`
 
+/**
+ * Why an answer the card was about to send is refused, of `record`, the
+ * ticked record it is refused for, as its line names it: it goes into
+ * another existing record than another ticked one
+ * (`GoesToAnotherExistingRecord`), or it cannot be combined with them as
+ * they stand (`CannotBeCombined`).
+ */
+type AnswerRefused = Data.TaggedEnum<{
+  GoesToAnotherExistingRecord: { readonly record: string }
+  CannotBeCombined: { readonly record: string }
+}>
+
+const AnswerRefused = Data.taggedEnum<AnswerRefused>()
+
+/**
+ * Over the card's buttons, once an answer is refused: why, and what to do.
+ * "Tyra Banks from clinic.har goes into a different existing record from
+ * another ticked record, so they can't be combined. Untick one of them, or
+ * change where it goes on its own card first."
+ */
+const answerRefusedText: (refused: AnswerRefused) => string = AnswerRefused.$match({
+  GoesToAnotherExistingRecord: ({ record }) =>
+    `${record} goes into a different existing record from another ticked record, so they can't be combined. Untick one of them, or change where it goes on its own card first.`,
+  CannotBeCombined: ({ record }) =>
+    `${record} can't be combined with the other ticked records. Untick it and try again.`,
+})
+
 /** The button that saves each record of the card as a new record. */
 const KEEP_SEPARATE_LABEL = 'Keep separate'
 
@@ -290,6 +317,8 @@ const answerText = (decided: readonly DecidedTogetherText[]): string => {
 export {
   answeredTitle,
   ALSO_ASKED_ON_ITS_OWN_LINE,
+  AnswerRefused,
+  answerRefusedText,
   answerText,
   CANNOT_BE_TICKED_LINE,
   CHANGE_ANSWER_LABEL,

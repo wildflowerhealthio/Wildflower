@@ -9,14 +9,17 @@ import {
   SamePersonQuestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
+  applySamePersonAnswer,
   CombinedRecords,
+  planToAnswerOn,
   type Review,
   recordsToCombineOf,
+  type SamePersonAnswer,
 } from '@wildflowerhealthio/importer-core/review'
 import { cn, useFallbackFocusOnUnmount } from '@wildflowerhealthio/react-kitchen-sink'
-import { widestLabel } from '@wildflowerhealthio/react-tundraish'
-import { Array as Arr, Option } from 'effect'
-import { type JSX, type RefObject, useRef, useState } from 'react'
+import { Notice, widestLabel } from '@wildflowerhealthio/react-tundraish'
+import { Array as Arr, Either, Option } from 'effect'
+import { type JSX, type RefObject, useMemo, useRef, useState } from 'react'
 
 import type { IncomingRecordsCombination } from '../../../use-import-machine.ts'
 import { CombineRecordsDialog } from '../../combine-records-dialog/combine-records-dialog.tsx'
@@ -37,6 +40,8 @@ import {
 import { existingRecordSubtitleIfAny, existingRecordTitleOf } from '../../wording/row-text.ts'
 import {
   ALSO_ASKED_ON_ITS_OWN_LINE,
+  type AnswerRefused,
+  answerRefusedText,
   CANNOT_BE_TICKED_LINE,
   KEEP_SEPARATE_LABEL,
   leftUntickedLine,
@@ -44,6 +49,7 @@ import {
 } from '../../wording/same-person-question-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import {
+  answerRefusedOf,
   canBeTicked,
   differencesOf,
   isDecidedByQuestion,
@@ -92,13 +98,17 @@ const labelOfExistingOffered = (
  * - **Use the existing record …**, for each existing record another of the
  *   question goes to, picks it for each ticked record.
  * - **Check the combined record**, once two are ticked, opens the combine
- *   dialog at its second step (`startsAtCombinedRecord`); its Combine
- *   answers the question, and Cancel comes back here with nothing changed.
- *   It is not there when fewer than two of the records can be ticked.
+ *   dialog at its second step (`startsAtCombinedRecord`) on the plan the
+ *   answer is made on (`planToAnswerOn`), with what was said of the ticked
+ *   records taken back; its Combine answers the question, and Cancel comes
+ *   back here with nothing changed. It is not there when fewer than two of
+ *   the records can be ticked.
  *
  * The last two also save as new the records left unticked that the answer
- * covers (`SamePersonQuestion.savedAsNewBesideTicked`). Everything is
- * disabled while the write is in flight.
+ * covers (`SamePersonQuestion.savedAsNewBesideTicked`). An answer the plan
+ * refuses (`applySamePersonAnswer`) is not sent: why is said over the
+ * buttons until the ticks change. Everything is disabled while the write is
+ * in flight.
  */
 const AskedRecords = ({
   review,
@@ -114,6 +124,7 @@ const AskedRecords = ({
   const writeInFlight = useWriteInFlight()
   const [tickedKeys, setTickedKeys] = useState(tickedAtFirst)
   const [isChecking, setChecking] = useState(false)
+  const [refused, setRefused] = useState<Option.Option<AnswerRefused>>(Option.none())
   const rootRef = useRef<HTMLDivElement>(null)
   useFallbackFocusOnUnmount({ element: rootRef, fallbackFocus })
   const resourceType = IncomingResource.resourceTypeOf(question.records[0].entry)
@@ -130,11 +141,27 @@ const AskedRecords = ({
         pair.some((warnedOf) => RecordKeyed.sameKey(warnedOf.entry, entry))
       )
     )
-  const differentEntities = recordsToCombineOf(plan, tickedKeys).pipe(
-    Option.flatMap((recordsToCombine) => differentEntitiesTickedOf(plan, recordsToCombine)),
+  const planAnsweredOn = useMemo(
+    () => planToAnswerOn(plan, question, tickedKeys),
+    [plan, question, tickedKeys]
+  )
+  const recordsToCombine = recordsToCombineOf(planAnsweredOn, tickedKeys)
+  const differentEntities = recordsToCombine.pipe(
+    Option.flatMap((ticked) => differentEntitiesTickedOf(planAnsweredOn, ticked)),
     Option.map((pairs) => pairs.filter((pair) => !isWarnedOfAlready(pair))),
     Option.filter(Arr.isNonEmptyArray)
   )
+
+  /** Why the plan refuses `answer`, as the card says it; `None` when it takes it. */
+  const refusalOf = (answer: SamePersonAnswer): Option.Option<AnswerRefused> =>
+    Either.getLeft(applySamePersonAnswer(plan, answer)).pipe(
+      Option.map((refusal) => answerRefusedOf(review, refusal))
+    )
+  const answerUnlessRefused = (answer: SamePersonAnswer): void => {
+    const refusal = refusalOf(answer)
+    setRefused(refusal)
+    if (Option.isNone(refusal)) void answerSamePersonQuestion(answer)
+  }
 
   const handleToggle = (key: RecordKey.Type): void => {
     setTickedKeys((ticked) =>
@@ -142,15 +169,26 @@ const AskedRecords = ({
         ? ticked.filter((tickedKey) => !RecordKeyed.sameKey(tickedKey, key))
         : [...ticked, key]
     )
+    setRefused(Option.none())
   }
   const handleKeepSeparate = (): void => {
-    void answerSamePersonQuestion({
+    answerUnlessRefused({
       combination: Option.none(),
       savedAsNew: SamePersonQuestion.stillUndecidedOf(plan, question).map(RecordKeyed.keyOf),
     })
   }
+  const handleCheck = (): void => {
+    const refusal = Option.flatMap(recordsToCombine, (ticked) =>
+      refusalOf({
+        combination: Option.some({ ...ticked, editOfTerminal: Option.none() }),
+        savedAsNew,
+      })
+    )
+    setRefused(refusal)
+    setChecking(Option.isNone(refusal))
+  }
   const handleCombine = (combination: IncomingRecordsCombination): void => {
-    void answerSamePersonQuestion({ combination: Option.some(combination), savedAsNew })
+    answerUnlessRefused({ combination: Option.some(combination), savedAsNew })
   }
   const handleUseExisting = async (existing: FhirResourceWithId): Promise<void> => {
     for (const key of tickedKeys) {
@@ -158,7 +196,7 @@ const AskedRecords = ({
       if ((await pickExistingRecord(key, existing)) === 'Cancelled') return
     }
     if (savedAsNew.length > 0) {
-      await answerSamePersonQuestion({ combination: Option.none(), savedAsNew })
+      answerUnlessRefused({ combination: Option.none(), savedAsNew })
     }
   }
 
@@ -224,6 +262,14 @@ const AskedRecords = ({
           {leftUntickedLine(tickedKeys.length === 0 ? 0 : leftWaiting, resourceType)}
         </p>
       ) : null}
+      {refused.pipe(
+        Option.map((refusal) => (
+          <Notice key="answer-refused" tone="danger">
+            {answerRefusedText(refusal)}
+          </Notice>
+        )),
+        Option.getOrNull
+      )}
       <div className={styles['asked-records__buttons']}>
         <button
           type="button"
@@ -251,9 +297,7 @@ const AskedRecords = ({
             type="button"
             className="button-3 filled"
             disabled={writeInFlight || tickedKeys.length < 2}
-            onClick={() => {
-              setChecking(true)
-            }}
+            onClick={handleCheck}
             {...widestLabel({ labels: [CHECK_COMBINED_RECORD_LABEL, TICK_TWO_OR_MORE_LABEL] })}
           >
             {tickedKeys.length < 2 ? TICK_TWO_OR_MORE_LABEL : CHECK_COMBINED_RECORD_LABEL}
@@ -266,6 +310,7 @@ const AskedRecords = ({
           resourceType={resourceType}
           initiallyTickedKeys={tickedKeys}
           startsAtCombinedRecord
+          planToCombineIn={planAnsweredOn}
           combineIncomingRecords={handleCombine}
           onClosed={() => {
             setChecking(false)

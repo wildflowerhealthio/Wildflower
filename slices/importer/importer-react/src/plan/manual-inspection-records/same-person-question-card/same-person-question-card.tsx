@@ -49,10 +49,11 @@ interface SamePersonQuestionCardProps {
  * share a number though they are evidently two people's
  * (`sharedNumberWarning`), whatever is ticked and once they are kept
  * separate too. While records wait for an answer it asks about those
- * (`AskedRecords`); those answered are listed with where they go and
- * **Change** (`AnsweredRecords`). When an answer leaves some that may still
- * be one, both are here: the answer first, then those left under a heading
- * of their own.
+ * (`AskedRecords`), the likely ones of those it still asks about ticked
+ * (`SamePersonQuestion.stillAskedAboutOf`), however often it is asked; those
+ * answered are listed with where they go and **Change** (`AnsweredRecords`).
+ * When an answer leaves some that may still be one, both are here: the
+ * answer first, then those left under a heading of their own.
  *
  * @remarks
  * Nothing of the card is in the plan before the answer: the ticks are
@@ -72,7 +73,13 @@ const SamePersonQuestionCard = ({
   const stillAskedDomId = useId()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const { asked, answered } = useMemo(() => recordsByAnswerOf(review, question), [review, question])
-  const tickedAtFirst = useMemo(() => SamePersonQuestion.tickedAtFirstOf(asked), [asked])
+  const tickedAtFirst = useMemo(
+    () =>
+      SamePersonQuestion.tickedAtFirstOf(
+        SamePersonQuestion.stillAskedAboutOf(review.plan, question)
+      ),
+    [review.plan, question]
+  )
   const sharedNumbers = useMemo(
     () => sharedNumbersOfTwoPeople(review, question),
     [review, question]

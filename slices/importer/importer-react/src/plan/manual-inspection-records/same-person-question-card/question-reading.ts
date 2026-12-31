@@ -18,7 +18,11 @@ import {
   SamePersonQuestion,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
-import { CombinedRecords, type Review } from '@wildflowerhealthio/importer-core/review'
+import {
+  CombinedRecords,
+  CombineRefusal,
+  type Review,
+} from '@wildflowerhealthio/importer-core/review'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Match, Option } from 'effect'
 
@@ -26,6 +30,7 @@ import * as CombinedRecordText from '../../wording/combined-record-text.ts'
 import * as RecordText from '../../wording/record-text.ts'
 import { rowTitleOf } from '../../wording/row-text.ts'
 import {
+  AnswerRefused,
   type DecidedTogetherText,
   differsFromText,
   LIKELY_ONES_TICKED_TEXT,
@@ -69,12 +74,11 @@ interface RecordsByAnswer {
  * person as one that waits. Once none waits, every record is answered.
  */
 const recordsByAnswerOf = (review: ReviewOfQuestion, question: Question): RecordsByAnswer => {
-  if (SamePersonQuestion.stillUndecidedOf(review.plan, question).length === 0) {
-    return { asked: [], answered: question.records }
-  }
+  const waiting = SamePersonQuestion.stillUndecidedOf(review.plan, question)
+  if (waiting.length === 0) return { asked: [], answered: question.records }
   const [answered, asked] = Arr.partition(question.records, ({ entry }) =>
     isDecidedByQuestion(entry)
-      ? SamePersonQuestion.isStillUndecided(entry)
+      ? waiting.some((waits) => RecordKeyed.sameKey(waits, entry))
       : !isInCombination(review, entry)
   )
   return { asked, answered }
@@ -420,11 +424,29 @@ const keysDecidedByAnswer = (answered: readonly RecordAskedAbout[]): readonly Re
     .filter((entry) => isDecidedByQuestion(entry) || RecordReviewed.isCombinedIntoIncoming(entry))
     .map(RecordKeyed.keyOf)
 
+/**
+ * Why an answer is refused (`applySamePersonAnswer`'s `refusal`), as the
+ * card says it, naming the ticked record it is refused for as its line does.
+ *
+ * @throws When the plan holds no record under the refusal's key, a defect:
+ *   the card answers with its records' keys alone.
+ */
+const answerRefusedOf = (review: ReviewOfQuestion, refusal: CombineRefusal): AnswerRefused => {
+  const record = ImportPlan.get(review.plan, refusal.record).pipe(
+    Option.map((entry) => CombinedRecordText.recordFromFileOf(review.readAt, review, entry)),
+    Option.getOrThrowWith(() => new Error('An answer is refused for a record of the plan'))
+  )
+  return CombineRefusal.$is('GoesToExistingRecord')(refusal)
+    ? AnswerRefused.GoesToAnotherExistingRecord({ record })
+    : AnswerRefused.CannotBeCombined({ record })
+}
+
 /** Whether the record of `entry` can be ticked: not when it goes to an existing record (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`). */
 const canBeTicked = ({ entry }: RecordAskedAbout): boolean =>
   !PlanEntry.hasIdentityMatchThatMayBeItsOwn(entry)
 
 export {
+  answerRefusedOf,
   canBeTicked,
   decidedTogetherOf,
   differencesOf,
