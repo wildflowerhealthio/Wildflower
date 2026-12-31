@@ -1,5 +1,4 @@
-import { PageLoading } from '@wildflowerhealthio/react-tundraish'
-import { SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
+import { LoadingLine, SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
 import type { JSX } from 'react'
 
 import { SessionPage, type PageServices } from './session-page.tsx'
@@ -29,7 +28,7 @@ const App = ({
   readonly onSaveUnderWayChange: (isSaveUnderWay: boolean) => void
 }): JSX.Element => (
   <main className={styles['app']}>
-    <SmartHandshakeGate connecting={<PageLoading message="Connecting…" />}>
+    <SmartHandshakeGate connecting={<LoadingLine />}>
       {() => <SessionPage {...page} onSaveUnderWayChange={onSaveUnderWayChange} />}
     </SmartHandshakeGate>
   </main>

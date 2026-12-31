@@ -1,9 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import {
-  APP_DESCRIPTIONS,
-  TELEMETRY_CONSENT_COPY,
-  type AppSectionId,
-} from '@wildflowerhealthio/branding-core'
+import { TELEMETRY_CONSENT_COPY, type AppSectionId } from '@wildflowerhealthio/branding-core'
 import { AppLandingPage, BrandBar } from '@wildflowerhealthio/branding-react'
 import {
   CrashReportingBoundary,
@@ -81,7 +77,7 @@ const launchFailureOf = (arrival: RootArrival): Option.Option<Error> =>
 interface SmartAppRootProps {
   /**
    * Which app this is: picks the `AppLanding` introduction on the standalone
-   * page, and names the app on the launch page.
+   * page.
    */
   readonly app: AppSectionId
   /**
@@ -139,12 +135,11 @@ function ConsentStatusControl(): JSX.Element {
  * itself with the bare app root: a plain visit, with the connect menu.
  */
 function LaunchingApp({
-  app,
   registration,
   launchRequest,
   basepath,
   replaceLocation,
-}: Pick<SmartAppRootProps, 'app' | 'registration' | 'basepath'> & {
+}: Pick<SmartAppRootProps, 'registration' | 'basepath'> & {
   readonly launchRequest: Data.TaggedEnum.Value<RootArrival, 'LaunchRequest'>
   readonly replaceLocation: (url: string) => void
 }): JSX.Element {
@@ -169,7 +164,7 @@ function LaunchingApp({
     }
   }, [basepath, replaceLocation])
 
-  return <LaunchPage message={`Launching ${APP_DESCRIPTIONS[app].name}…`} />
+  return <LaunchPage />
 }
 
 /**
@@ -406,7 +401,6 @@ function SmartAppRoot({
         Match.tag('LaunchRequest', (launchRequest) => (
           <CrashReportingBoundary extraContext={{ app: telemetry.app }}>
             <LaunchingApp
-              app={app}
               registration={registration}
               launchRequest={launchRequest}
               basepath={basepath}

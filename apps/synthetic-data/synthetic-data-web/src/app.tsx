@@ -8,8 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { type FhirR4ResourcesRouterContext } from '@wildflowerhealthio/fhir-r4-react'
 import { buildSmartRouterContext, type SmartRuntime } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { PageLoading } from '@wildflowerhealthio/react-tundraish'
-import { SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
+import { LoadingLine, SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
 import { SyntheticDataScreen } from '@wildflowerhealthio/synthetic-data-react'
 import { type JSX, useMemo } from 'react'
 
@@ -98,7 +97,7 @@ const SyntheticDataApp = ({ context, serverUrl }: SyntheticDataAppProps): JSX.El
  */
 const App = (): JSX.Element => (
   <main className={styles.app}>
-    <SmartHandshakeGate connecting={<PageLoading message="Connecting…" />}>
+    <SmartHandshakeGate connecting={<LoadingLine />}>
       {(runtime) => <ConnectedSyntheticDataApp runtime={runtime} />}
     </SmartHandshakeGate>
   </main>

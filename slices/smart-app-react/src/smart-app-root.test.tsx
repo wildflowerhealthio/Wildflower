@@ -506,7 +506,7 @@ describe('SmartAppRoot on a launch', () => {
       )
     })
 
-    it('should show the launch page, naming the app, with no dialog', async () => {
+    it('should show the launch page, with no dialog', async () => {
       // Arrange
       setUrl(`/${EHR_LAUNCH}`)
 
@@ -514,7 +514,7 @@ describe('SmartAppRoot on a launch', () => {
       renderShell({ app: 'importer' })
 
       // Assert — the launch page alone: no dialog, no app, no connect menu
-      expect(screen.getByText(`Launching ${APP_DESCRIPTIONS.importer.name}…`)).toBeDefined()
+      expect(screen.getByText('Loading…')).toBeDefined()
       expect(screen.getByRole('link', { name: 'Wildflower, home' })).toBeDefined()
       expect(openDialog()).toBeNull()
       expect(screen.queryByTestId('app')).toBeNull()
@@ -673,7 +673,7 @@ describe('SmartAppRoot on a launch', () => {
 
     // Assert — the dialog alone, and the launch not yet spent
     expect(openDialog()).not.toBeNull()
-    expect(screen.queryByText(`Launching ${APP_DESCRIPTIONS.importer.name}…`)).toBeNull()
+    expect(screen.queryByText('Loading…')).toBeNull()
     expect(redirectForLaunchRequestSpy).not.toHaveBeenCalled()
 
     // Act
@@ -684,7 +684,7 @@ describe('SmartAppRoot on a launch', () => {
       expect(discoveryRequests()).toHaveLength(1)
     })
     expect(redirectForLaunchRequestSpy).toHaveBeenCalledTimes(1)
-    expect(screen.getByText(`Launching ${APP_DESCRIPTIONS.importer.name}…`)).toBeDefined()
+    expect(screen.getByText('Loading…')).toBeDefined()
     expect(initConsentedTelemetryMock.mock.calls[0]?.[0].tags).toStrictEqual({
       app: TELEMETRY.app,
       launch: 'launching',

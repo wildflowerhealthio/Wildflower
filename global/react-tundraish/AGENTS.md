@@ -6,8 +6,8 @@ selectors: `:root` for light and `:root[data-color-scheme='dark']` for dark.
 Each is written across more than one rule (the light tokens follow an `:root`
 block of `--app-accent` aliases; the dark ones follow a `color-scheme` rule and
 precede the dark button overrides), and every rule on a selector cascades onto
-the same target — so a token can be read from any of them. Both runtimes resolve the scheme in JS
-and write the attribute (see `src/color-scheme.ts`). The one
+the same target — so a token can be read from any of them. Both runtimes resolve
+the scheme in JS and write the attribute (see `src/color-scheme.ts`). The one
 `prefers-color-scheme` rule covers the time before that script runs: it sets
 `--color-canvas` alone, so a page load in dark mode stays on the dark canvas.
 
