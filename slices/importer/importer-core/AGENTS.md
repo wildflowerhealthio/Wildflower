@@ -929,9 +929,17 @@ gives candidates, grading turns them into matches
   may be, each once, in merge order: each match of one whose server match is
   uncertain (**`hasUncertainServerMatch(entry)`**), and the server record one
   with an identity match that may be its own goes to, which is in no
-  combination, so another record joins it there. An answer puts the one
-  person into one of them, or saves them as new, which says they are none of
-  them.
+  combination, so another record joins it there.
+  **`existingRecordsStillOfferedOf(plan, question)`** are those the
+  question offers as the choices stand, in the same order: each a record
+  still asked about may be, and each a record of the question already goes
+  into, by an identity match or a choice on its own card, each once. A
+  server record only a record decided on its own card may be is not
+  offered: that record said it is not that one. An answer puts the one
+  person into one of those, or saves them as new, which says they are none
+  of those. Its tests pin it as records are saved as new or sent to a
+  server record on their own cards, and with a record that goes to one by
+  its identifier.
   **`tickedAtFirstOf(records)`** are the records presumed one: tied by
   matches graded `certain` or `probable`, or by any match of a Practitioner,
   since a family name in common among one person's doctors is most likely one
@@ -1738,7 +1746,7 @@ and Resolve. It imports `domain/` and `merging/`.
 Exports `ReviewMachine`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `ReferenceTarget`, `PossibleMerge`, `possibleMergesOfRecord`,
 `possibleMergeIntoPicked`, `possibleMergesOf`, `otherRecordCollidingWith`, `combineCandidatesOfType`,
-`recordsToCombineOf`, `combineIncomingRecords`, `CombineRefusal`, `applySamePersonAnswer`, `answerRefusalOf`, `OnePerson`, `planToAnswerOn`, `SamePersonAnswer`, `takeBackSamePersonAnswer`, `synthesizedCombinationOf`, `synthesizedResourceOf`,
+`recordsToCombineOf`, `combineIncomingRecords`, `CombineRefusal`, `applySamePersonAnswer`, `answerRefusalOf`, `OnePerson`, `planToAnswerOn`, `SamePersonAnswer`, `isTakenBackWithAnswersTo`, `takeBackSamePersonAnswer`, `synthesizedCombinationOf`, `synthesizedResourceOf`,
 `SetAsideReason`, `ValueSetAside`, `editOfTerminalFrom`, `CombinedRecords`,
 `resourceEditStartsFrom`, `RecordReview` and `recordReviewOf`. A page reads its review off the Review machine's state.
 The page builds the reviewer's events with `ReviewMachine`, and asks it
@@ -1936,11 +1944,15 @@ Beside it:
   `CombinedAsNew { terminal, otherConstituents, editOfTerminal }`, combined
   (`combineIncomingRecords`) with the terminal record saved as new, though
   one of them has an uncertain server match: the question offered those
-  server records, so combining says it is none of them. A record combined
-  by hand into one of them, which no question about them asks about, was
-  offered no server record, so while the server may hold it
+  server records as the choices stood
+  (`SamePersonQuestion.existingRecordsStillOfferedOf`), so combining says it
+  is none of them. A record combined by hand into one of them, from outside
+  the question or decided on its own card, may be a server record the
+  question did not offer, so while the server may hold it as one
   (`SamePersonQuestion.isAskedAboutOnServer`) the terminal record is left
-  undecided, and which server record they all are is asked at it; or
+  undecided, and which server record they all are is asked at it (tests
+  pin both, and a record decided on its own card whose server record the
+  question still offers, which is saved as new with the rest); or
   `IntoExistingRecord { records, existing }`, each record merged into the
   server record (`chooseExisting`), in merge order. It is all or nothing:
   the first `CombineRefusal`, and nothing saved as new, when it is refused.
@@ -1976,7 +1988,8 @@ Beside it:
   and a later one answered them, both are taken back.
   Nothing holds which choices an answer made, so they are read off the plan:
   a record of the question is taken back, to its suggestion
-  (`ImportPlan.reset`), when the answer decides it
+  (`ImportPlan.reset`), when **`isTakenBackWithAnswersTo(plan, question)`**
+  says so, which a page reads to tell an answer's choices from a card's: when the answer decides it
   (`SamePersonQuestion.isDecidedByAnswer`), when it is in one combination
   with another record of the question, or when it goes into the server
   record such a record goes into; each record one of them was combined into
@@ -1996,7 +2009,8 @@ Beside it:
   the same first ticks; that a record decided on its own card and never
   ticked keeps its choice; that two answers to one question are both taken
   back; that the kept record's earlier edit is cleared and named among the
-  edits removed; and each of the three cases the plan cannot tell apart.
+  edits removed; each of the three cases the plan cannot tell apart; and
+  that `isTakenBackWithAnswersTo` says of each record what taking back does.
 - **`synthesizedResourceOf(startsFrom, others)`**
   (`synthesize-combined-resource.ts`) — one resource made from several, for
   the reviewer to start an edit from: `startsFrom` with, from each of
