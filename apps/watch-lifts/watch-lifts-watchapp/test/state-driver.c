@@ -46,6 +46,9 @@
 //                          "set-started" or "refused"
 //   start-set-of <lifter> <now>  ->  state_start_set by that lifter, the same
 //                          way
+//   start-warm-up-of <lifter> <now>  ->  state_start_warm_up by that lifter:
+//                          "warm-up-started" or "refused"
+//   enter-warm-up <now>  ->  state_enter_warm_up: "entered" or "refused"
 //   cancel-set-start <now>  ->  state_cancel_set_start: "cancelled" or
 //                          "refused"
 //   confirm-cancel <now>  ->  state_confirm_set_start_cancelled: "confirmed"
@@ -53,7 +56,8 @@
 //                          "refused"
 //   wearer-to-offer    ->  state_wearer_to_offer: a lifter, or "nobody"
 //   started-set        ->  workouts_started_set: "<exercise> <lifter> <set>
-//                          <started_at>", or "none"
+//                          <started_at>", with " warm-up" after it for a
+//                          warm-up, or "none"
 //   open               ->  log_view_open, as the window does when it is pushed,
 //                          after every act and for a session taken: "opened"
 //   refresh            ->  log_view_refresh, as the window does for what changes
@@ -89,6 +93,8 @@
 //   take-back-set <exercise> <lifter> <set> <entered_after_seconds> <now>  ->
 //                          state_take_back_entry of that set: "taken-back"
 //                          or "refused"
+//   take-back-warm-up <exercise> <lifter> <entered_after_seconds> <now>  ->
+//                          the same, of that warm-up
 //   take-back-sit-out <exercise> <lifter> <entered_after_seconds> <now>  ->
 //                          the same, of that sit-out
 //   change-reps <exercise> <lifter> <set> <entered_after_seconds> <reps> <now>  ->
@@ -424,8 +430,9 @@ static void prv_take_back_set(char *args) {
   printf(state_take_back_entry(&entry, prv_take_number(&args)) ? "taken-back" : "refused");
 }
 
-static void prv_take_back_sit_out(char *args) {
-  Entry entry = { .kind = EntrySitOut };
+// Takes back the sit-out or warm-up, of kind, the numbers that start args name.
+static void prv_take_back_entry_of_kind(EntryKind kind, char *args) {
+  Entry entry = { .kind = kind };
   entry.exercise = (uint8_t)prv_take_number(&args);
   entry.lifter = (uint8_t)prv_take_number(&args);
   entry.entered_after_seconds = (uint16_t)prv_take_number(&args);
@@ -451,6 +458,9 @@ static void prv_print_started_set(void) {
     const Turn *turn = &started_set.turn;
     printf("%u %u %u ", turn->exercise, turn->lifter, turn->set);
     printf("%lu", (unsigned long)started_set.started_at);
+    if (started_set.is_warm_up) {
+      printf(" warm-up");
+    }
   } else {
     printf("none");
   }
@@ -539,6 +549,8 @@ static void prv_print_line(const LogLine *line) {
     case LineEntry:
       if (entry->kind == EntrySitOut) {
         printf("sit-out %u %u", entry->exercise, entry->lifter);
+      } else if (entry->kind == EntryWarmUp) {
+        printf("warm-up %u %u", entry->exercise, entry->lifter);
       } else {
         printf("set %u %u %u %u", entry->exercise, entry->lifter, entry->set, entry->reps);
       }
@@ -551,11 +563,12 @@ static void prv_print_line(const LogLine *line) {
 
 static void prv_print_choice(const LogChoice *choice) {
   static const char *const kinds[] = {
-    "start",    "wearer",       "exercise",      "set-of",  "finish-early",  "finish",
-    "new-plan", "keep-lifting", "take-new-plan", "discard", "keep-workouts", "discard-for-good",
+    "start",        "wearer",        "exercise",         "set-of",       "warm-up-of",
+    "finish-early", "finish",        "new-plan",         "keep-lifting", "take-new-plan",
+    "discard",      "keep-workouts", "discard-for-good",
   };
   printf("%s", kinds[choice->kind]);
-  if (choice->kind == ChoiceWearer || choice->kind == ChoiceSet) {
+  if (choice->kind == ChoiceWearer || choice->kind == ChoiceSet || choice->kind == ChoiceWarmUp) {
     printf(" %u", choice->lifter);
   } else if (choice->kind == ChoiceExercise) {
     printf(" %u", choice->exercise);
@@ -564,9 +577,9 @@ static void prv_print_choice(const LogChoice *choice) {
 
 static void prv_print_end(void) {
   static const char *const ends[] = {
-    "waits-for-plan",  "shows-plan", "asks-wearer",    "asks-exercise",         "offers-set",
-    "set-under-way",   "all-done",   "asks-to-finish", "asks-to-take-new-plan", "sending",
-    "asks-to-discard", "on-phone",
+    "waits-for-plan", "shows-plan",        "asks-wearer", "asks-exercise",  "offers-set",
+    "set-under-way",  "warm-up-under-way", "all-done",    "asks-to-finish", "asks-to-take-new-plan",
+    "sending",        "asks-to-discard",   "on-phone",
   };
   printf("%s", ends[s_view.log.end]);
 }
@@ -590,7 +603,7 @@ static void prv_print_changed(void) {
     printf("wearer ");
     prv_print_wearer(s_view.wearer);
   } else {
-    printf(s_view.edit == EditSitOut ? "take-back" : "nothing");
+    printf(s_view.edit == EditSitOut || s_view.edit == EditWarmUp ? "take-back" : "nothing");
   }
 }
 
@@ -766,6 +779,13 @@ static void prv_step(char *step) {
     char *args = step + 13;
     uint8_t lifter = (uint8_t)prv_take_number(&args);
     prv_start_set(lifter, prv_take_number(&args));
+  } else if (strncmp(step, "start-warm-up-of ", 17) == 0) {
+    char *args = step + 17;
+    uint8_t lifter = (uint8_t)prv_take_number(&args);
+    printf(state_start_warm_up(lifter, prv_take_number(&args)) ? "warm-up-started" : "refused");
+  } else if (strncmp(step, "enter-warm-up ", 14) == 0) {
+    uint32_t now = (uint32_t)strtoul(step + 14, NULL, 10);
+    printf(state_enter_warm_up(now) ? "entered" : "refused");
   } else if (strncmp(step, "cancel-set-start ", 17) == 0) {
     uint32_t now = (uint32_t)strtoul(step + 17, NULL, 10);
     printf(state_cancel_set_start(now) ? "cancelled" : "refused");
@@ -811,8 +831,10 @@ static void prv_step(char *step) {
     prv_sit_out(step + 8);
   } else if (strncmp(step, "take-back ", 10) == 0) {
     prv_take_back_last_entry((uint32_t)strtoul(step + 10, NULL, 10));
+  } else if (strncmp(step, "take-back-warm-up ", 18) == 0) {
+    prv_take_back_entry_of_kind(EntryWarmUp, step + 18);
   } else if (strncmp(step, "take-back-sit-out ", 18) == 0) {
-    prv_take_back_sit_out(step + 18);
+    prv_take_back_entry_of_kind(EntrySitOut, step + 18);
   } else if (strncmp(step, "take-back-set ", 14) == 0) {
     prv_take_back_set(step + 14);
   } else if (strncmp(step, "change-reps ", 12) == 0) {

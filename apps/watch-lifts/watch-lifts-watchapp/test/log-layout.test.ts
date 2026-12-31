@@ -3,6 +3,8 @@ import * as fc from 'fast-check'
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import {
+  aFirstSet,
+  arrived,
   aSet,
   buildLogDriver,
   type Button,
@@ -93,7 +95,11 @@ describe('log_layout_make', () => {
   })
 
   it("should have the next set's card under the exercise's heading and the last set", () => {
-    const { highlightTop, highlightHeight, pinned } = layoutAfter([...started, ...aSet, ...aSet])
+    const { highlightTop, highlightHeight, pinned } = layoutAfter([
+      ...started,
+      ...aSet,
+      ...aFirstSet,
+    ])
 
     expect({ highlightTop, highlightHeight, pinned }).toEqual({
       highlightTop: 77,
@@ -103,10 +109,20 @@ describe('log_layout_make', () => {
   })
 
   it('should open the set the cursor is on, and more for its reps being changed', () => {
-    const upTwo: ReadonlyArray<Button> = [...started, ...aSet, ...aSet, 'up', 'up']
+    const upTwo: ReadonlyArray<Button> = [...started, ...aSet, ...aFirstSet, 'up', 'up']
 
     expect(layoutAfter(upTwo).heights.slice(0, 5)).toEqual([25, 25, 25, 78, 25])
     expect(layoutAfter([...upTwo, 'select']).heights.slice(0, 5)).toEqual([25, 25, 25, 92, 25])
+  })
+
+  it("should have a warm-up's card where the lifters arrive, its line opened shorter than a set's, and as tall as one changed", () => {
+    const arrival = layoutAfter(arrived)
+    const warmedUp: ReadonlyArray<Button> = [...arrived, 'select', 'wait', 'select']
+
+    expect(arrival.highlightHeight).toBe(74)
+    expect(layoutAfter([...arrived, 'select']).heights.at(-1)).toBe(116 + 28)
+    expect(layoutAfter([...warmedUp, 'up']).heights.slice(0, 4)).toEqual([25, 25, 25, 56])
+    expect(layoutAfter([...warmedUp, 'up', 'select']).heights.slice(0, 4)).toEqual([25, 25, 25, 92])
   })
 
   it('should have what the cursor is on in sight under the top line, after any presses', () => {
@@ -184,7 +200,7 @@ describe('log_layout_on_the_way', () => {
       .map(layoutOf)
 
   it('should start where it was, be there at 115 ms, up to 4 px past it, and still at 231', () => {
-    const steps = pressedSteps(PAIR, [...started, ...aSet, ...aSet])
+    const steps = pressedSteps(PAIR, [...started, ...aSet, ...aFirstSet])
     const [start, there, still, later, to] = wayOf(
       steps,
       `press down ${FIRST_PRESS_AT + 600}`,

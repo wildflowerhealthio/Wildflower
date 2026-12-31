@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import { ALONE, buildLogDriver, NEW_SESSION, PAIR, twoSets } from './log-driver.ts'
 import { sessionArbitrary, wireText } from './session-arbitrary.ts'
 import {
+  canWarmUp,
   exerciseUnderWay,
   hasSetsLeft,
   lastWorkoutsOf,
@@ -15,6 +16,7 @@ import {
   NOTHING_ENTERED,
   play,
   pressesArbitrary,
+  pressesWithWarmUpsArbitrary,
   setNumberOf,
   STARTED_AT,
 } from './workouts-model.ts'
@@ -70,33 +72,66 @@ describe('workout_log_make', () => {
     expect(logAfter(ALONE, [START]).lines).toEqual(['plan'])
   })
 
-  it("should ask who goes first at an exercise chosen, then offer the set of whoever's turn it is before the other's", () => {
+  it("should ask who goes first at an exercise chosen, then offer the warm-up and set of whoever's turn it is before the other's", () => {
     const chosen = [START, `choose 1 ${STARTED_AT}`]
 
     expect(logAfter(PAIR, chosen)).toEqual({
       lines: ['plan', 'wearer', 'exercise 1'],
       end: 'offers-set who-goes-first',
-      choices: ['set-of 0', 'set-of 1', 'exercise 0', 'exercise 2', 'finish-early'],
+      choices: [
+        'warm-up-of 0',
+        'set-of 0',
+        'warm-up-of 1',
+        'set-of 1',
+        'exercise 0',
+        'exercise 2',
+        'finish-early',
+      ],
     })
     expect(logAfter(PAIR, [...chosen, `enter 5 ${STARTED_AT + 60}`])).toEqual({
       lines: ['plan', 'wearer', 'exercise 1', 'set 1 0 0 5'],
       end: 'offers-set',
-      choices: ['set-of 1', 'set-of 0', 'exercise 0', 'exercise 2', 'finish-early'],
+      choices: ['warm-up-of 1', 'set-of 1', 'set-of 0', 'exercise 0', 'exercise 2', 'finish-early'],
     })
+  })
+
+  it("should offer the other lifter's warm-up after one lifter's, and no warm-up to a lifter who has entered a set", () => {
+    const salkWarmedUp = [
+      START,
+      `choose 1 ${STARTED_AT}`,
+      `start-warm-up-of 0 ${STARTED_AT + 10}`,
+      `enter-warm-up ${STARTED_AT + 70}`,
+    ]
+
+    expect(logAfter(PAIR, salkWarmedUp)).toEqual({
+      lines: ['plan', 'wearer', 'exercise 1', 'warm-up 1 0'],
+      end: 'offers-set who-goes-first',
+      choices: ['warm-up-of 1', 'set-of 1', 'set-of 0', 'exercise 0', 'exercise 2', 'finish-early'],
+    })
+    expect(
+      logAfter(PAIR, [
+        ...salkWarmedUp,
+        `start-set-of 1 ${STARTED_AT + 80}`,
+        `enter 5 ${STARTED_AT + 120}`,
+      ]).choices
+    ).toEqual(['set-of 0', 'set-of 1', 'exercise 0', 'exercise 2', 'finish-early'])
   })
 
   it('should offer only the lifter with sets left, and not ask who goes first of one', () => {
     expect(logAfter(PAIR, [START, `choose 2 ${STARTED_AT}`])).toEqual({
       lines: ['plan', 'wearer', 'exercise 2'],
       end: 'offers-set',
-      choices: ['set-of 1', 'exercise 0', 'exercise 1', 'finish-early'],
+      choices: ['warm-up-of 1', 'set-of 1', 'exercise 0', 'exercise 1', 'finish-early'],
     })
   })
 
-  it('should offer nothing while a set is under way', () => {
+  it('should offer nothing while a set or a warm-up is under way', () => {
     expect(
       logAfter(PAIR, [START, `choose 0 ${STARTED_AT}`, `start-set-of 1 ${STARTED_AT + 5}`])
     ).toEqual({ lines: ['plan', 'wearer', 'exercise 0'], end: 'set-under-way', choices: [] })
+    expect(
+      logAfter(PAIR, [START, `choose 0 ${STARTED_AT}`, `start-warm-up-of 1 ${STARTED_AT + 5}`])
+    ).toEqual({ lines: ['plan', 'wearer', 'exercise 0'], end: 'warm-up-under-way', choices: [] })
   })
 
   it('should ask for the next exercise once one is done, of those with sets left', () => {
@@ -158,10 +193,15 @@ describe('workout_log_make', () => {
 
   /** The lines the README's words give `workouts` under way. */
   const expectedLines = (session: Session.Type, workouts: ModelWorkouts): ReadonlyArray<string> => {
-    const lineOf = (entry: ModelEntry, index: number): string =>
-      entry.kind === 'sit-out'
-        ? `sit-out ${entry.exercise} ${entry.lifter}`
-        : `set ${entry.exercise} ${entry.lifter} ${setNumberOf(workouts.entries, index)} ${entry.reps}`
+    const lineOf = (entry: ModelEntry, index: number): string => {
+      if (entry.kind === 'sit-out') {
+        return `sit-out ${entry.exercise} ${entry.lifter}`
+      }
+      if (entry.kind === 'warm-up') {
+        return `warm-up ${entry.exercise} ${entry.lifter}`
+      }
+      return `set ${entry.exercise} ${entry.lifter} ${setNumberOf(workouts.entries, index)} ${entry.reps}`
+    }
     const underWay = exerciseUnderWay(session, workouts)
     return [
       'plan',
@@ -202,23 +242,29 @@ describe('workout_log_make', () => {
     )
     const hasBegun = entries.length > 0 || underWay !== null
     return [
-      ...sets.map((lifter) => `set-of ${lifter}`),
+      ...sets.flatMap((lifter) => [
+        ...(canWarmUp(session, workouts, lifter) ? [`warm-up-of ${lifter}`] : []),
+        `set-of ${lifter}`,
+      ]),
       ...others.map((exercise) => `exercise ${exercise}`),
       ...(hasBegun ? ['finish-early'] : []),
     ]
   }
 
-  it('should have, after any presses, every entry as made under its heading, and then only what can be done', () => {
+  it('should have, after any presses, every entry as made under its heading, warm-ups among them, and then only what can be done', () => {
     fc.assert(
-      fc.property(sessionArbitrary, pressesArbitrary, (session, presses) => {
+      fc.property(sessionArbitrary, pressesWithWarmUpsArbitrary, (session, presses) => {
         const played = play(session, presses)
         const workouts = lastWorkoutsOf(played)
+        fc.pre(workouts.startedSet === null)
 
         const { lines, choices } = logAfter(session, [
           START,
           ...played
             .filter(({ answer }) => answer !== 'refused')
-            .map(({ step }) => (step === 'take-back' ? `take-back ${STARTED_AT}` : step)),
+            .map(({ step }) =>
+              step === 'take-back' || step === 'cancel-set-start' ? `${step} ${STARTED_AT}` : step
+            ),
         ])
 
         expect({ lines, choices }).toEqual({

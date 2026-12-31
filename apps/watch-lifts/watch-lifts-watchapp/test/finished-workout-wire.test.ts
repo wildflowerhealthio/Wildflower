@@ -14,6 +14,7 @@ import {
   lastWorkoutsOf,
   play,
   pressesWithSetsStartedArbitrary,
+  pressesWithWarmUpsArbitrary,
   STARTED_AT,
 } from './workouts-model.ts'
 
@@ -42,6 +43,8 @@ let sizes: {
   readonly exerciseSetTimesSize: number
   readonly heartRatePeriodSeconds: number
   readonly maxHeartRateSamples: number
+  readonly offsetOfWarmUps: number
+  readonly warmUpSize: number
 }
 
 beforeAll(() => {
@@ -75,6 +78,8 @@ beforeAll(() => {
     exerciseSetTimesSize = 0,
     heartRatePeriodSeconds = 0,
     maxHeartRateSamples = 0,
+    offsetOfWarmUps = 0,
+    warmUpSize = 0,
   ] = runScenario(SESSION, ['wire-sizes'])[0]?.split(' ').map(Number) ?? []
   sizes = {
     wireSize,
@@ -91,6 +96,8 @@ beforeAll(() => {
     exerciseSetTimesSize,
     heartRatePeriodSeconds,
     maxHeartRateSamples,
+    offsetOfWarmUps,
+    warmUpSize,
   }
 })
 
@@ -198,6 +205,7 @@ describe('finished_workout_wire_encode', () => {
           [],
           [],
         ],
+        warmUpTimesByExerciseIndex: [null, null, null, null, null, null],
         heartRate: null,
       },
       {
@@ -217,6 +225,7 @@ describe('finished_workout_wire_encode', () => {
           [],
           [],
         ],
+        warmUpTimesByExerciseIndex: [null, null, null, null, null, null],
         heartRate: null,
       },
     ])
@@ -249,7 +258,11 @@ describe('finished_workout_wire_encode', () => {
       squatTimes: bytes.slice(squatTimes, deadliftTimes),
       deadliftTimes: bytes.slice(deadliftTimes, deadliftTimes + sizes.exerciseSetTimesSize),
       timesPastTheSession: bytes
-        .slice(deadliftTimes + sizes.exerciseSetTimesSize, -3)
+        .slice(deadliftTimes + sizes.exerciseSetTimesSize, sizes.offsetOfWarmUps)
+        .every((byte) => byte === 0),
+      // Nobody warmed up.
+      warmUps: bytes
+        .slice(sizes.offsetOfWarmUps, sizes.offsetOfWarmUps + 6 * sizes.warmUpSize)
         .every((byte) => byte === 0),
       // The seconds between samples, then how many: nothing was read.
       heartRate: bytes.slice(-3),
@@ -266,6 +279,7 @@ describe('finished_workout_wire_encode', () => {
       squatTimes: [60, 0, 40, 0x7c, 0x01, 0, ...Array.from({ length: 18 }, () => 0)],
       deadliftTimes: [0xf4, 0x01, 0, ...Array.from({ length: 21 }, () => 0)],
       timesPastTheSession: true,
+      warmUps: true,
       heartRate: [sizes.heartRatePeriodSeconds, 0, 0],
     })
   })
@@ -362,6 +376,7 @@ describe('finished_workout_wire_encode, of exercises done in any order and entri
           [],
           [],
         ],
+        warmUpTimesByExerciseIndex: [null, null, null, null, null, null],
         heartRate: null,
       },
       {
@@ -375,18 +390,20 @@ describe('finished_workout_wire_encode, of exercises done in any order and entri
           [],
           [],
         ],
+        warmUpTimesByExerciseIndex: [null, null, null, null, null, null],
         heartRate: null,
       },
     ])
   })
 
-  it('should write, after any presses, the sets standing in the order each lifter made them, each with its own time', () => {
+  it('should write, after any presses, the sets standing in the order each lifter made them, each with its own time, and each timed warm-up', () => {
     fc.assert(
-      fc.property(sessionArbitrary, pressesWithSetsStartedArbitrary, (session, presses) => {
+      fc.property(sessionArbitrary, pressesWithWarmUpsArbitrary, (session, presses) => {
         // Arrange
         const played = play(session, presses)
         const { entries } = lastWorkoutsOf(played)
         const sets = entries.filter((entry) => entry.kind === 'set')
+        const warmUps = entries.flatMap((entry) => (entry.kind === 'warm-up' ? [entry] : []))
         fc.pre(sets.length > 0)
 
         // Act
@@ -421,12 +438,62 @@ describe('finished_workout_wire_encode, of exercises done in any order and entri
                   tookSeconds: tookSeconds === 0 ? null : tookSeconds,
                 }))
             ),
+            warmUpTimesByExerciseIndex: Array.from(
+              { length: Session.MAX_EXERCISES },
+              (__, exercise) => {
+                const warmUp = warmUps.find(
+                  (entry) =>
+                    entry.exercise === exercise &&
+                    entry.lifter === lifterIndex &&
+                    entry.tookSeconds > 0
+                )
+                return warmUp === undefined
+                  ? null
+                  : {
+                      enteredAt: STARTED_AT + warmUp.enteredAfterSeconds,
+                      tookSeconds: warmUp.tookSeconds,
+                    }
+              }
+            ),
             heartRate: null,
           }))
         )
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )
+  })
+})
+
+describe('finished_workout_wire_encode, of a warm-up', () => {
+  it('should write a timed warm-up by its exercise, after the times of the sets, and none not timed', () => {
+    const [salk = '', curie = ''] = runScenario(SESSION, [
+      `start ${STARTED_AT}`,
+      `start-warm-up-of 0 ${STARTED_AT}`,
+      `enter-warm-up ${STARTED_AT + 300}`,
+      `start-warm-up-of 1 ${STARTED_AT + 300}`,
+      `enter-warm-up ${STARTED_AT + 302}`,
+      `enter 5 ${STARTED_AT + 360}`,
+      'finish',
+      'finished-workout 0',
+      'finished-workout 1',
+    ]).slice(-2)
+
+    const salkBytes = bytesOfText(salk)
+    expect(
+      salkBytes.slice(sizes.offsetOfWarmUps, sizes.offsetOfWarmUps + sizes.warmUpSize)
+    ).toEqual(
+      // Entered 300 seconds in, 44 + 256, after 300 seconds.
+      [44, 1, 44, 1]
+    )
+    expect(
+      [salk, curie].map(
+        (bytes) =>
+          FinishedWorkout.decodeWatchMessage(bytesOfText(bytes))?.warmUpTimesByExerciseIndex
+      )
+    ).toEqual([
+      [{ enteredAt: STARTED_AT + 300, tookSeconds: 300 }, null, null, null, null, null],
+      [null, null, null, null, null, null],
+    ])
   })
 })
 
