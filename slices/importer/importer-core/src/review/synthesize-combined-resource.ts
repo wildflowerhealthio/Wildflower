@@ -18,7 +18,13 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Data, Either, Option, pipe, Schema, String as Str } from 'effect'
 
-import { ImportPlan, IncomingRecord, type RecordKey, RecordReviewed } from '../domain/index.ts'
+import {
+  ImportPlan,
+  IncomingRecord,
+  type RecordKey,
+  RecordKeyed,
+  RecordReviewed,
+} from '../domain/index.ts'
 import {
   combineIncomingRecords,
   CombineRefusal,
@@ -442,53 +448,59 @@ const fieldValuesSetAside = (
 const decodeIdentifier = Schema.decodeUnknownOption(IdentifierAndReference.IdentifierSchema)
 
 /** The entries of `entries`, an other constituent's identifiers as written, that are not qualified, which the combination drops. */
-const identifiersSetAside = (
-  entries: readonly unknown[]
-): readonly (readonly [unknown, SetAsideReason])[] =>
-  Arr.filterMap(entries, (entry) =>
-    pipe(
-      decodeIdentifier(entry),
-      Option.filter((identifier) => !IdentifierAndReference.isQualifiedIdentifier(identifier)),
-      Option.map(() => [entry, SetAsideReason.IdentifierWithoutSystemOrValue()] as const)
-    )
+/** A constituent beside the resource it states: its own, or for the terminal record what the synthesis started from. */
+interface ConstituentStating {
+  readonly record: RecordKey.Type
+  readonly stated: FhirResource
+}
+
+/**
+ * Each identifier `stated`, another constituent's resource, carries that
+ * the write's union drops, not being qualified ({@link ValueSetAside}).
+ */
+const identifiersSetAside = ({ record, stated }: ConstituentStating): readonly ValueSetAside[] =>
+  pipe(
+    Option.fromNullable(encodedFieldsOf(stated)['identifier']),
+    Option.filter(Array.isArray),
+    Option.map((entries: readonly unknown[]) =>
+      Arr.filterMap(entries, (entry) =>
+        pipe(
+          decodeIdentifier(entry),
+          Option.filter((identifier) => !IdentifierAndReference.isQualifiedIdentifier(identifier)),
+          Option.map((): ValueSetAside => ({
+            record,
+            field: 'identifier',
+            value: fhirJsonOf(entry),
+            reason: SetAsideReason.IdentifierWithoutSystemOrValue(),
+          }))
+        )
+      )
+    ),
+    Option.getOrElse((): readonly ValueSetAside[] => [])
   )
 
 /**
  * Each value `stated`, a constituent's resource, holds that the
  * synthesis's `fields` do not ({@link ValueSetAside}), in the order of its
  * fields; nothing of the fields never compared (`resourceType`, `id`,
- * `meta`, `identifier`, `text`) but, for an other constituent
- * (`isOtherConstituent`), each identifier the combination drops.
+ * `meta`, `identifier`, `text`).
  */
 const recordValuesSetAside = (
   choiceGroups: readonly (readonly string[])[],
   fields: Readonly<Record<string, unknown>>,
-  {
-    record,
-    stated,
-    isOtherConstituent,
-  }: {
-    readonly record: RecordKey.Type
-    readonly stated: FhirResource
-    readonly isOtherConstituent: boolean
-  }
+  { record, stated }: ConstituentStating
 ): readonly ValueSetAside[] =>
   Object.entries(encodedFieldsOf(stated))
-    .filter(
-      ([field, value]) =>
-        hasValue(value) &&
-        (!FIELDS_NEVER_COMPARED.includes(field) || (field === 'identifier' && isOtherConstituent))
-    )
+    .filter(([field, value]) => hasValue(value) && !FIELDS_NEVER_COMPARED.includes(field))
     .flatMap(([field, value]) =>
-      (field === 'identifier' && Array.isArray(value)
-        ? identifiersSetAside(value)
-        : fieldValuesSetAside(choiceGroups, fields, [field, value])
-      ).map(([valueSetAside, reason]): ValueSetAside => ({
-        record,
-        field,
-        value: fhirJsonOf(valueSetAside),
-        reason,
-      }))
+      fieldValuesSetAside(choiceGroups, fields, [field, value]).map(
+        ([valueSetAside, reason]): ValueSetAside => ({
+          record,
+          field,
+          value: fhirJsonOf(valueSetAside),
+          reason,
+        })
+      )
     )
 
 /** What a combination of several incoming records writes for the terminal one, before and after the others' content is taken. */
@@ -526,12 +538,15 @@ interface SynthesizedCombination {
   readonly isCombined: boolean
   /**
    * Each value a constituent states that `synthesized` does not
-   * hold ({@link ValueSetAside}): the terminal record's first, then each
-   * other constituent's in the order its content is taken, each record's in
-   * the order of its fields. A value equal to what stands is not one. The
-   * list is empty when `isCombined` is false: the records make no resource
-   * together, so nothing is read against one, which does not mean nothing
-   * was set aside.
+   * hold ({@link ValueSetAside}): first the content values, the terminal
+   * record's, then each other constituent's in the order its content is
+   * taken, each record's in the order of its fields; then each identifier
+   * the write does not add, of every other constituent, those combined
+   * into it earlier included, in merge order. A value equal to what stands
+   * is not one. When `isCombined` is false the records make no resource
+   * together, so the list holds no content value, which does not mean
+   * nothing was set aside; the identifiers the write does not add are
+   * still listed.
    */
   readonly valuesSetAside: readonly ValueSetAside[]
 }
@@ -570,12 +585,16 @@ const synthesizedCombinationOf = (
       ImportPlan.get(combinedPlan, recordsToCombine.terminal),
       notInPlan
     )
-    const otherConstituentResources = IncomingRecord.inMergeOrder(
+    const otherConstituentsInMergeOrder = IncomingRecord.inMergeOrder(
       CombinedRecords.otherConstituentsOf(
         CombinedRecords.groupedByTerminalEntry(combinedPlan),
         recordsToCombine.terminal
       )
-    ).map(RecordReviewed.reviewedResourceOf)
+    ).map((entry): ConstituentStating => ({
+      record: RecordKeyed.keyOf(entry),
+      stated: RecordReviewed.reviewedResourceOf(entry),
+    }))
+    const otherConstituentResources = otherConstituentsInMergeOrder.map(({ stated }) => stated)
     const possibleMerges = possibleMergesOf(combinedPlan)
     const withoutEdit = resourceEditStartsFrom(possibleMerges, terminalWithoutEdit)
     const startsFrom = Option.getOrElse(RecordReviewed.editIfAny(terminal), () => withoutEdit)
@@ -605,18 +624,18 @@ const synthesizedCombinationOf = (
         identifiersOf(synthesized)
       ),
       isCombined: Option.isSome(synthesis),
-      valuesSetAside: synthesis.pipe(
-        Option.map(({ fields }) =>
-          [
-            { record: recordsToCombine.terminal, stated: startsFrom, isOtherConstituent: false },
-            ...otherConstituents.map((constituent) => ({
-              ...constituent,
-              isOtherConstituent: true,
-            })),
-          ].flatMap((recordStating) => recordValuesSetAside(choiceGroups, fields, recordStating))
+      valuesSetAside: [
+        ...synthesis.pipe(
+          Option.map(({ fields }) =>
+            [
+              { record: recordsToCombine.terminal, stated: startsFrom },
+              ...otherConstituents,
+            ].flatMap((constituent) => recordValuesSetAside(choiceGroups, fields, constituent))
+          ),
+          Option.getOrElse((): readonly ValueSetAside[] => [])
         ),
-        Option.getOrElse((): readonly ValueSetAside[] => [])
-      ),
+        ...otherConstituentsInMergeOrder.flatMap(identifiersSetAside),
+      ],
     }
   })
 
