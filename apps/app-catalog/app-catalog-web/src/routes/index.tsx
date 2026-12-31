@@ -8,13 +8,12 @@ import {
   tagsOf,
 } from '@wildflowerhealthio/app-catalog-core-js'
 import { CATALOG_JSON_PATH } from '@wildflowerhealthio/app-catalog-core-js/location'
-import { PageLoading } from '@wildflowerhealthio/react-tundraish'
 import { Array, pipe, Schema } from 'effect'
 import type { JSX } from 'react'
 
-import { useCatalog } from '../catalog-query.ts'
 import { CatalogList } from './-catalog-list.tsx'
-import { CatalogReadError } from './-catalog-read-error.tsx'
+import { CatalogRead } from './-catalog-read.tsx'
+import { PageTitle } from './-page-title.tsx'
 import { SearchControls } from './-search-controls.tsx'
 
 /**
@@ -128,37 +127,18 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
   )
 }
 
-/**
- * The catalog once it has loaded, searchable; until then, that it is
- * loading, or why it could not be read.
- */
-function CatalogRead(): JSX.Element {
-  const catalogQuery = useCatalog()
-  if (catalogQuery.isPending) return <PageLoading message="Loading the catalog…" />
-  if (catalogQuery.isError) {
-    return (
-      <CatalogReadError
-        error={catalogQuery.error}
-        retry={() => {
-          void catalogQuery.refetch()
-        }}
-      />
-    )
-  }
-  return <SearchableCatalog catalog={catalogQuery.data} />
-}
-
 /** The catalog's home: every app in the catalog, found by searching or filtering. */
 function CatalogHome(): JSX.Element {
   const { basepath } = useRouter()
   return (
     <>
       <title>Wildflower App Catalog</title>
+      <PageTitle>Wildflower App Catalog</PageTitle>
       <p>
         The SMART on FHIR apps worth trying with a Wildflower server, also published as a HALO App
         Catalog: <a href={`${basepath}${CATALOG_JSON_PATH}`}>{CATALOG_JSON_PATH}</a>.
       </p>
-      <CatalogRead />
+      <CatalogRead>{(catalog) => <SearchableCatalog catalog={catalog} />}</CatalogRead>
     </>
   )
 }

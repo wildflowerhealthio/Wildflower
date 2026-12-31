@@ -21,6 +21,8 @@ which offers apps from the catalogs it reads
   and `tagsOf` and `publishersOf`, the choices with their app counts.
 - **An app's scopes in words.** `scopePhraseOf`: what a scope lets the app do
   and whose records it covers, in the words `scopes-core` gives it.
+  `requestedAccessOf`: what the app asks for as a whole, what it can access
+  apart from what its sign-in needs.
 
 The catalog itself, `apps.json`, is not here: it is
 `apps/app-catalog/app-catalog-web/public/apps.json`.

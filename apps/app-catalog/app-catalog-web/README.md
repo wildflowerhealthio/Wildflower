@@ -79,12 +79,19 @@ The site is a React app with TanStack Router's file routes under
 `src/routes/`. `src/main.tsx` restores a GitHub Pages 404 redirect before
 anything else reads the URL, then starts the router at the directory the
 build is served from. Every page has the shared site header and footer
-(`branding-react`) around the catalog's title.
+(`branding-react`) around its own title.
 
 `/` is the catalog list: a search field, a chip per tag and per publisher
-with how many apps each holds, and the apps found, each with its icon, name,
+with how many apps each holds (behind a Filter button on a phone), and the apps
+found, each with its icon, name,
 one-line description, tags and publisher, linking to `app/<id>`. When nothing
 is found it says so and offers to clear the search and filters.
+
+`/app/<id>` is one app's page: its icon, name and publisher, its short
+description, its screenshots, what it does, who it is for, what it asks to
+access in words (`app-catalog-core-js`'s `requestedAccessOf`, with what its
+sign-in needs folded beneath), and its policies and contacts. An id
+the catalog doesn't list says so and links back to the list.
 
 ### Reading the catalog
 
