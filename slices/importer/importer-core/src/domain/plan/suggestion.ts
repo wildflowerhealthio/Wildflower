@@ -41,12 +41,23 @@ interface MergeChanges {
  * - `MatchCertain` also: what the merge changes of the server record
  *   ({@link MergeChanges}).
  * - `NamesNoPatient` and `NoMatch`: nothing.
+ * - SKETCH (#1470). `MatchesIncomingRecords`, the one new case: the server
+ *   holds no match of the record, and at least one other record of the
+ *   import is a match of it, of any grade. It holds those matches as Grade
+ *   gave them. The record is asked about with its group, in one question
+ *   (`SamePersonQuestion`), and has no choice until that is answered. A
+ *   certain match is asked about too: no record is combined with another
+ *   unless a reviewer says so.
  */
 type Reason = Data.TaggedEnum<{
   MatchCertain: MergeChanges & {
     readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>
   }
   MatchNotCertain: { readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> }
+  // SKETCH (#1470)
+  MatchesIncomingRecords: {
+    readonly matchesWithIncomingRecords: Arr.NonEmptyReadonlyArray<RecordWithMatches.MatchWithIncomingRecord>
+  }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NamesNoPatient: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -85,6 +96,10 @@ const matchesOf: (reason: Reason) => readonly ResourceMatch.Type[] = $match({
   NamesNoPatient: () => [],
   NoMatch: () => [],
 })
+
+// SKETCH (#1470). For `MatchesIncomingRecords`: `matchesOf` gives none (it
+// stays the server records alone), `isAskedOfReviewer` is true, and so is
+// `blocksImportWithNoReviewer`.
 
 /** The choice a record defaults to, `None` when it is left undecided, and why. */
 interface Type {

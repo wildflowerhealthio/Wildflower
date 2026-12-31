@@ -79,6 +79,28 @@ const undecidedRecordsOf = (
   )
 
 /**
+ * SKETCH (#1470). Who is one person, for an import with no reviewer: the
+ * records of `question` to combine, or none of them to keep them separate;
+ * `None` when the caller cannot say.
+ *
+ * Both functions below take one. The default says `None` to every question,
+ * so an import that meets one fails with {@link UndecidedRecords} naming
+ * its records and writes nothing. For an answer that names records, they
+ * are combined with what the check step would show unedited
+ * (`synthesizedCombinationOf`), so the content comes over there too.
+ *
+ * The Synthetic Data Loader and the golden imports, the only imports that
+ * run so, pass {@link asTickedAtFirst}: we expect it to tell their
+ * people apart, which running them will show.
+ */
+type AnswerSamePersonQuestion = (
+  question: SamePersonQuestion.Type
+) => Option.Option<readonly RecordKey.Type[]>
+
+/** SKETCH (#1470). Says that the records ticked at first are one; `None` for a question with none ticked. */
+declare const asTickedAtFirst: AnswerSamePersonQuestion
+
+/**
  * Import file-set records already read with every suggestion taken: the file-set records are
  * given their candidates by `findCandidates`, their external references'
  * targets by `findExternalReferenceTargets`, and planned (`planImport`), resolved

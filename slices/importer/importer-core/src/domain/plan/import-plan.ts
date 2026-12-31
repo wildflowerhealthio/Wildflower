@@ -202,6 +202,11 @@ const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
  * @remarks
  * So the constituents of one record are one decision, however many of them
  * are undecided.
+ *
+ * SKETCH (#1470). And the records of one `SamePersonQuestion` are one
+ * decision: the key of the first of them still undecided stands for them
+ * all. So "3 records need a decision" becomes a count of questions, and its
+ * label says "3 decisions".
  */
 const keysToDecide = (plan: Type): readonly RecordKey.Type[] =>
   pipe(

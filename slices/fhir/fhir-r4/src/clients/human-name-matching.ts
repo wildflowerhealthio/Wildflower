@@ -60,6 +60,34 @@ interface Rule {
     queryResource: FhirResource,
     storedResource: FhirResource
   ) => Option.Option<HumanNameAgreement.Type>
+  /**
+   * SKETCH (#1470). Whether the two each state a name that can be compared
+   * and have none in common, which is evidence that they are different
+   * entities (`EvidenceOfDifferentEntities.NoNameInCommon`). `false` when
+   * either states no such name, or is of another type.
+   *
+   * - Patients: no name of one has the family name of a name of the other
+   *   and given names that one of the two covers the other's with. An
+   *   initial covers nothing: twins can share one.
+   * - Practitioners: their names agree on nothing ({@link Rule.nameAgreement}).
+   *   A family name with an initial, or alone, is a name in common: doctors
+   *   are often printed so.
+   *
+   * @remarks
+   * Not read off `nameAgreement`: that is `None` also when there was
+   * nothing to compare, and `FamilyOnly` for Tyra and Nadia Banks.
+   */
+  readonly haveNoNameInCommon: (first: FhirResource, second: FhirResource) => boolean
+  /**
+   * SKETCH (#1470). The keys `resource` is compared by name under: two
+   * resources of the type that share none agree on nothing, so a batch
+   * compares only those that share one (`gradeResourcesAgainstEachOther`).
+   * What {@link Rule.searchNameCandidates} is to the store, this is to a
+   * batch. For a Patient: its whole birth date, and each folded family name
+   * word (`HumanName.familySearchWordsOf`). For a Practitioner: each folded
+   * family name word.
+   */
+  readonly nameComparisonKeysOf: (resource: FhirResource) => readonly string[]
 }
 
 /** The parts of a {@link Rule} as written for resources of `TResourceType` alone. */
@@ -188,6 +216,22 @@ const nameAgreementOfPatientsBornOnSameDay = (
   Patient.areBornOnSameDay(query, stored)
     ? Patient.nameAgreementBetween(query, stored)
     : Option.none()
+
+// SKETCH (#1470, #1567). The Patient row, in the three parts above:
+//
+// - Two Patients are compared by name unless they are born on different
+//   days: also when either states no whole birth date. A partial birth date
+//   is kept as written and reads as none here (`Patient.wholeBirthDateOf`,
+//   which is the birth date when there is one until #2072).
+// - With no whole birth date on one side they match only on
+//   `FamilyAndGiven`, and the match says so
+//   (`MatchBasis.ByNameOnly.onePatientStatesNoWholeBirthDate`), which grades
+//   it `possible`. A family name alone, with no birth date, is no match.
+// - A Patient is searched for by family name as well as by birth date, so a
+//   stored Patient with no birth date, and a query with none, are found.
+//
+// The Practitioner row keeps its three parts as they are. Both rows gain
+// `haveNoNameInCommon` and `nameComparisonKeysOf`.
 
 /**
  * Every {@link MatchedResourceType}'s {@link Rule}. A type

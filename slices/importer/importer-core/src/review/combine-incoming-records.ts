@@ -151,6 +151,11 @@ const entryInCombination = (entry: PlanEntry.Type): Either.Either<PlanEntry.Type
  *    goes into does, by a merge or a combination. The terminal record keeps
  *    the choice it has, and the other constituents of each of
  *    `otherConstituents` come along as they are.
+ *    SKETCH (#1470). A terminal record with no choice, asked about only
+ *    because of its matches in the import
+ *    (`Suggestion.MatchesIncomingRecords`), is saved as new: with who it is
+ *    settled, nothing else is open. One with an uncertain server match
+ *    stays undecided, and its own card asks.
  * 2. The terminal record's edit is `editOfTerminal` from then on
  *    (`ImportPlan.setEdit`): `Some` sets it, and `None` clears the one it
  *    had.

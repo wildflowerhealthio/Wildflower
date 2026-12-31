@@ -17,6 +17,23 @@ import * as IncomingResource from '../records/incoming-resource.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 
+/**
+ * SKETCH (#1470). A match with another incoming record: what a
+ * `ResourceMatch.Type` is, of a record of the import in place of a server
+ * record. `incomingRecord` is that record's key, and `basis` what the two
+ * are a match on, as the matcher graded them
+ * (`gradeResourcesAgainstEachOther`), which gives its grade
+ * (`MatchBasis.gradeOf`).
+ *
+ * @remarks
+ * It holds a key and no resource: what the other record is, and where it
+ * goes, is read from its plan entry as it is reviewed now.
+ */
+interface MatchWithIncomingRecord {
+  readonly incomingRecord: RecordKey.Type
+  readonly basis: MatchBasis.Type
+}
+
 /** What a record with matches is made of: every field of {@link RecordWithMatches}. */
 interface Parts {
   readonly record: IncomingRecord.Type
@@ -35,6 +52,13 @@ interface Parts {
    * and this holds what that step gave.
    */
   readonly matches: readonly ResourceMatch.Type[]
+  /**
+   * SKETCH (#1470). Every other record of the import matched to the record,
+   * each once, best grade first, then in merge order
+   * (`gradeIncomingRecordsAgainstEachOther`). Each of two that match holds
+   * the other. None for a record that is no Patient or Practitioner.
+   */
+  readonly matchesWithIncomingRecords: readonly MatchWithIncomingRecord[]
 }
 
 /**
@@ -92,4 +116,4 @@ const certainMatchOf = ({ matches }: Type): Option.Option<FhirResourceWithId> =>
   ResourceMatch.onlyCertainMatchAmong(matches)
 
 export { certainMatchOf, make, unmatched }
-export type { Parts, Type }
+export type { MatchWithIncomingRecord, Parts, Type }

@@ -111,6 +111,20 @@ const choiceSuggestedFor = (
  *      is never one patient's record is never missing one, and neither is
  *      a source file.
  *   4. No: save as new.
+ *
+ * SKETCH (#1470). One rule is added, between 2 and 3, and the others are as
+ * they are:
+ *
+ * - It has no server match, and other records of the import match it
+ *   (`RecordWithMatches.Parts.matchesWithIncomingRecords`): Needs a
+ *   decision, nothing pre-selected (`Suggestion.MatchesIncomingRecords`).
+ *
+ * @remarks
+ * It reads the record's own matches and nothing of the records ahead of
+ * it, so no order of the files changes which records are asked about. A
+ * record with a server match follows rules 1 and 2 whatever it matches in
+ * the import; the question of a record it matches lists it
+ * (`SamePersonQuestion`).
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   const { recordWithMatches } = facts

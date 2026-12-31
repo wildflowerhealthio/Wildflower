@@ -200,4 +200,48 @@ const gradeCandidates = ({
     Array.sortWith(ResourceMatch.gradeOf, MatchGrade.bestFirst)
   )
 
-export { gradeCandidatesByIdentifier, gradeCandidates }
+/**
+ * SKETCH (#1470). The matches of each of `resources` among the others: the
+ * resources of one batch graded against each other as each is graded
+ * against the store. A match is an ordinary one (`ResourceMatch.Type`), on
+ * an ordinary basis, and its grade is `MatchBasis.gradeOf`'s to say.
+ *
+ * For each resource of a type matched by name
+ * (`HumanNameMatching.isMatchedResourceType`), every other one of its type
+ * that:
+ *
+ * - carries one of its qualified identifiers: a match by identifier
+ *   (`MatchBasis.ByIdentifier`), with what their names agree on, what the
+ *   two say of themselves that makes them different entities
+ *   (`EvidenceOfDifferentEntities.betweenResources`), no patient compared,
+ *   and `recordsWithIdentifier` 1 (see `MatchBasis.Type`). Every qualified
+ *   identifier counts alike, a health card number among them;
+ * - else has names that agree with its own by the type's rule
+ *   (`HumanNameMatching.agreementBetween`): a match by name only
+ *   (`MatchBasis.ByNameOnly`).
+ *
+ * None for a resource of any other type: only people are compared.
+ *
+ * @param resources - The batch's resources, each under the id it would be
+ *   stored under, which is how a match names the other resource
+ * @returns One list per resource, in the order of `resources`, each best
+ *   grade first, then in the order of `resources`
+ *
+ * @remarks
+ * The two of a pair match each other on the same basis, so a match read
+ * from either side says the same.
+ *
+ * Nothing here knows which resource comes first, what the store holds of
+ * any of them, or what is done with a match: those are the caller's.
+ *
+ * Each resource is looked up under the key of each identifier it carries
+ * (`LogicalReference.key`) and under its type's name comparison keys
+ * (`HumanNameMatching.nameComparisonKeysOf`), and compared only with those
+ * it shares a key with. So the work is one pass to build the two indexes,
+ * and one comparison for each pair that shares a key.
+ */
+declare const gradeResourcesAgainstEachOther: (
+  resources: readonly FhirResourceWithId[]
+) => readonly (readonly ResourceMatch.Type[])[]
+
+export { gradeCandidatesByIdentifier, gradeCandidates, gradeResourcesAgainstEachOther }

@@ -105,6 +105,21 @@ const existingRecordIn = (
  *   server that may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`),
  *   which is where it goes.
  * - Don't add is carried over as it is.
+ *
+ * SKETCH (#1470). Two things change:
+ * - A match `fromEntry` lacked ({@link hasNewMatch}) is one on the server or
+ *   one with another record of the import. So "Keep separate" is carried
+ *   over, and a record that gains a match nobody was asked about is asked
+ *   about again.
+ * - A combination is not carried over when its terminal record has gained
+ *   an identity match on the server that may be its own: each of the
+ *   others is asked about again, with that server record offered
+ *   (`SamePersonQuestion.existingRecordsOffered`).
+ *
+ * To decide (question 1 of the PR): a combination carried over loses the
+ * JSON the reviewer checked, as every edit is lost on a read again. We
+ * propose that a combination whose terminal record was edited is not
+ * carried over, and its question is asked again.
  */
 const choiceCarriedOverOf = ({
   choice,

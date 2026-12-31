@@ -218,5 +218,28 @@ const gradeCandidatesOfImport = ({
   }
 }
 
+/**
+ * SKETCH (#1470). The matches of each of `records` among the others, by the
+ * record's key: the matcher's own comparison of a batch's resources
+ * (`gradeResourcesAgainstEachOther`), handed each record's incoming
+ * resource under its provisional id (`IncomingRecord.provisionalLiteralOf`),
+ * each match then named by the key of the record that literal is of.
+ *
+ * `gradeCandidatesOfImport` runs it over the records that name no patient,
+ * after grading them against the server, and each record with matches holds
+ * what it gave. Nothing else of that function changes: a reference by a
+ * number several of the import's Patients carry is still
+ * `PatientOfQuery.OneOfSeveral`, since nobody has said yet that they are
+ * one.
+ *
+ * @remarks
+ * Every Patient and Practitioner is compared, one the server holds a match
+ * of too. It is a function of the records alone, so no order of the files
+ * changes who matches whom or how surely.
+ */
+declare const gradeIncomingRecordsAgainstEachOther: (
+  records: readonly IncomingRecord.Type[]
+) => HashMap.HashMap<RecordKey.Type, readonly RecordWithMatches.MatchWithIncomingRecord[]>
+
 export { gradeCandidatesOfRecord, gradeCandidatesOfImport }
 export type { ImportAsGraded }

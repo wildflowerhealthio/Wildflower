@@ -42,6 +42,11 @@ import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf }
  *   records under `otherConstituents` go into the one under `terminal`, and
  *   `editOfTerminal` is that one's edit from then on, made in the same
  *   step: `None` is no edit, and clears one it had.
+ * - SKETCH (#1470). `SamePersonAnswered`: a `SamePersonQuestion` answered.
+ *   `combination` is what `IncomingRecordsCombined` holds, from the check
+ *   step, or `None` for "Keep separate"; `savedAsNew` are the question's
+ *   other records the answer covers. One event, so a card is never left
+ *   half answered.
  * - `RecordEditSet`: the record under `key` edited to `edit`, which
  *   replaces its resource as decoded, or its edit removed by `None`.
  * - `WriteAsked`: Write asked.
@@ -54,6 +59,13 @@ type Event = Data.TaggedEnum<{
     readonly terminal: RecordKey.Type
     readonly otherConstituents: readonly RecordKey.Type[]
     readonly editOfTerminal: Option.Option<FhirResource>
+  }
+  // SKETCH (#1470)
+  SamePersonAnswered: {
+    readonly combination: Option.Option<
+      RecordsToCombine & { readonly editOfTerminal: Option.Option<FhirResource> }
+    >
+    readonly savedAsNew: readonly RecordKey.Type[]
   }
   RecordEditSet: { readonly key: RecordKey.Type; readonly edit: Option.Option<FhirResource> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -186,6 +198,9 @@ const applyPlanChanged = ({
  * - `IncomingRecordsCombined`: the plan with the other constituents combined
  *   into the terminal one, and that one's edit set or cleared
  *   (`combineIncomingRecords`).
+ * - SKETCH (#1470). `SamePersonAnswered`: the combination made
+ *   (`combineIncomingRecords`), then Save as new chosen for `savedAsNew`
+ *   (`ImportPlan.choose`).
  * - `RecordEditSet`: the plan with the record edited, or its edit removed
  *   (`ImportPlan.setEdit`).
  *
