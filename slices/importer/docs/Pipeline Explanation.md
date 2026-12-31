@@ -445,7 +445,7 @@ Carrying choices over has four rules:
 
 - Only a reviewer's choice is carried over, never a suggestion. A reviewer's edit is not carried over: it was made over the record as read under the settings before. The key of each record edited is among the edits not carried over, and the page says how many there are.
 - Don't add is carried over as it is, and so is Save as new, with two exceptions. A record read again with a match it lacked, whatever its grade: the reviewer chose Save as new with that server record never offered, and it may be the record itself, landed by a write that got no answer. A record only the reviewer's edit names a patient of (`onlyEditNamesPatient`): the edit is not carried over, so saving it as new would write it on no patient. Either choice is not carried over, the entry has the new plan's suggestion, and its key is among the choices not carried over.
-- A merge carried over goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ.
+- A merge carried over goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ. It is not carried over when another record would now be saved as new under that server record's id, as when the server no longer holds it.
 - A choice whose record is no longer in the plan is not carried over. Its key is among the choices not carried over, and the page says how many there are. A setting that changes a record's key makes it another record.
 
 A settings change at Writing sets the named file sets' settings for the review a failed write goes back to, and reads nothing again. At any other phase there is no file set to set, and it changes nothing.

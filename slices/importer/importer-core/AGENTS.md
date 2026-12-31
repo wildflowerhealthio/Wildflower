@@ -1895,7 +1895,11 @@ Beside it:
   own, which stays a `ChosenByReviewer` existing record. Of its fields
   taken, it keeps only those that still differ from that server record in
   the plan returned (`possibleMergeOf`). So a field that is the same in both
-  never turns a link into an update. A record's differences depend on what
+  never turns a link into an update. A merge is not carried over when another
+  record of `onto` would be saved as new under its server record's id
+  (`otherRecordCollidingWith`), as once the server no longer holds it: the two
+  would be written under one literal reference, which `ImportWrite.of` throws
+  on. A record's differences depend on what
   has accumulated into existing when its turn comes, so the choices are
   carried over in merge order: `carryOverNext` decides each entry (`decideEntriesInMergeOrder`). Each
   record's differences are then those of the plan returned, whose ids if

@@ -25,6 +25,7 @@ import {
   RecordReviewed,
 } from '../domain/index.ts'
 import { type MergeSequencesByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
+import { otherRecordCollidingWith } from './choose-existing.ts'
 import { possibleMergeOf } from './possible-merges.ts'
 
 /**
@@ -89,7 +90,10 @@ const existingRecordIn = (
  * - A merge is carried over, adjusted. It goes into its server record as
  *   `toEntry` knows it ({@link existingRecordIn}). Of its fields taken, it
  *   keeps only those that differ from that record with what has
- *   accumulated into it applied (`possibleMergeOf`).
+ *   accumulated into it applied (`possibleMergeOf`). It is `None` when
+ *   another record of `toPlan` would be saved as new under that server
+ *   record's id (`otherRecordCollidingWith`), as once the server no longer
+ *   holds it: a pick of it is refused too.
  * - Save as new is carried over as it is, unless `toEntry` has a match
  *   `fromEntry` lacked ({@link hasNewMatch}): the reviewer chose with that
  *   server record never offered, so they decide again and it is `None`. It
@@ -118,6 +122,11 @@ const choiceCarriedOverOf = ({
   Match.value(choice).pipe(
     Match.tag('MergeIntoExistingRecord', ({ existing, fieldsTaken }) => {
       const existingInToPlan = existingRecordIn(toEntry, existing)
+      const collidesWithAnotherRecord = Option.isSome(
+        otherRecordCollidingWith(toPlan, RecordKeyed.keyOf(toEntry), existingInToPlan.resource)
+      )
+      if (collidesWithAnotherRecord) return Option.none()
+
       const { differences } = possibleMergeOf(
         toPlan.differencesMemo,
         toPlan.contributionsMemo,
@@ -229,7 +238,9 @@ const onlyEditNamesPatient = ({
  * server record for the record; else into the server record the reviewer
  * chose. It keeps only the fields taken that still differ from that server
  * record in the plan returned. So a field that is the same in both never
- * turns a link into an update.
+ * turns a link into an update. It is not carried over when another record
+ * would now be saved as new under that server record's id, as once the
+ * server no longer holds it: the two would be written over each other.
  *
  * A record's differences depend on what has accumulated into existing when
  * its turn comes (`possibleMergeOf`). So the choices are carried over in
