@@ -90,6 +90,12 @@ const signInRegistration = (href: string, basepath: string): ClientRegistration 
 /** What one sign-in carries: the launch the page was opened with, if any, and the route to come back to. */
 interface SignInStart {
   readonly launch?: string | undefined
+  /**
+   * `consent` asks the server to show again what this browser may not do,
+   * with the way to ask for it: without it, a server that has shown that
+   * once signs the page in as before, without asking.
+   */
+  readonly prompt?: 'consent' | undefined
   readonly returnTo: string
 }
 

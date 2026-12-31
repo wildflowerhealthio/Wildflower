@@ -8,7 +8,7 @@ import { renderSiteAt } from '../render-site.test-helpers.tsx'
 import { waitsOnServer } from '../server-session/boot.ts'
 import { APP_CATALOG_CLIENT_ID } from '../server-session/registration.ts'
 import { rememberSignedInServer } from '../server-session/signed-in-server.ts'
-import { type AuthorizedRequest, SERVER_URL } from '../stub-server.test-helpers.ts'
+import { type AuthorizedRequest, SERVER_URL, type StubPage } from '../stub-server.test-helpers.ts'
 
 // jsdom has no modal `<dialog>`: opening and closing one is its `open` attribute.
 beforeEach(() => {
@@ -48,16 +48,30 @@ const press = async (name: string): Promise<void> => {
   fireEvent.click(await (await onYourServer()).findByRole('button', { name }))
 }
 
-/** An answer the server gives only once `answer` is called. */
-const slowAnswer = (): { readonly answered: Promise<void>; readonly answer: () => void } => {
-  let answer = (): void => undefined
-  const answered = new Promise<void>((resolve) => {
-    answer = resolve
-  })
+/** The discoveries of a server whose first answers only when told to, and whose later ones answer at once. */
+interface FirstDiscoverySlow {
+  readonly beforeDiscovery: () => Promise<void>
+  /** How many times its discovery was asked for. */
+  readonly timesAsked: () => number
+  readonly answerFirst: () => void
+}
+
+const firstDiscoverySlow = (): FirstDiscoverySlow => {
+  let answerFirst = (): void => undefined
+  const waits = [
+    new Promise<void>((resolve) => {
+      answerFirst = resolve
+    }),
+  ]
+  let timesAsked = 0
   return {
-    answered,
-    answer: () => {
-      answer()
+    beforeDiscovery: () => {
+      timesAsked += 1
+      return waits.shift() ?? Promise.resolve()
+    },
+    timesAsked: () => timesAsked,
+    answerFirst: () => {
+      answerFirst()
     },
   }
 }
@@ -75,16 +89,21 @@ const connectStubServer = (): void => {
   fireEvent.click(anotherServer.getByRole('button', { name: 'Connect' }))
 }
 
-/** Closes the open choice of a server. */
-const closeServerChoice = (): void => {
-  fireEvent.click(within(serverChoice()).getByRole('button', { name: 'Close' }))
-}
-
-/** Lets a sign-in that is no longer wanted run to where it would have left. */
-const settled = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 50)
+/**
+ * Checks that a sign-in called off did nothing more once its server answered.
+ * A second sign-in must have been started after that answer: it runs behind
+ * the first, so once the page has left for it, the first has done whatever it
+ * was going to do.
+ */
+const expectOnlyTheSecondSignIn = async (page: StubPage): Promise<void> => {
+  await waitFor(() => {
+    expect(page.left).toHaveLength(1)
   })
+  expect({ left: page.left.length, timesStored: page.timesStored() }).toEqual({
+    left: 1,
+    timesStored: 1,
+  })
+}
 
 /** The question asked before the app is removed. */
 const inRemovalQuestion = (): ReturnType<typeof within> =>
@@ -245,67 +264,80 @@ describe('an app’s page, for the reader’s server', () => {
     }
   )
 
-  it('should not leave for a server the reader has since disconnected from', async () => {
-    const discovery = slowAnswer()
+  it('should ask the server to allow more when signing in again after it refused a change', async () => {
+    const { page } = renderSiteAt(`/app/${medications.id}`, {
+      signedIn: true,
+      answer: ({ method }) =>
+        method === 'POST'
+          ? Response.json(
+              { error: 'InsufficientScope', missingScopes: ['wildflower/Client.c'] },
+              { status: 403 }
+            )
+          : undefined,
+    })
+    await press(`Add to ${HOST}`)
+    await press('Sign in again')
+    await waitFor(() => {
+      expect(page.left).toHaveLength(1)
+    })
+    expect(new URL(page.left[0] ?? '').searchParams.get('prompt')).toBe('consent')
+  })
+
+  it('should sign in again as before once the sign-in has only ended', async () => {
     const { page } = renderSiteAt(`/app/${medications.id}`, {
       signedIn: true,
       answer: () => new Response(null, { status: 401 }),
-      beforeDiscovery: () => discovery.answered,
+    })
+    await press('Sign in again')
+    await waitFor(() => {
+      expect(page.left).toHaveLength(1)
+    })
+    expect(new URL(page.left[0] ?? '').searchParams.has('prompt')).toBe(false)
+  })
+
+  it('should drop a sign-in to a server the reader has since disconnected from', async () => {
+    const discovery = firstDiscoverySlow()
+    const { page } = renderSiteAt(`/app/${medications.id}`, {
+      signedIn: true,
+      answer: () => new Response(null, { status: 401 }),
+      beforeDiscovery: discovery.beforeDiscovery,
     })
     await press('Sign in again')
     fireEvent.click((await onYourServer()).getByRole('button', { name: 'Disconnect' }))
-    discovery.answer()
-    await settled()
-    expect({ left: page.left, stored: [...page.stored.keys()] }).toEqual({ left: [], stored: [] })
+    discovery.answerFirst()
+    await press('Connect your server to add it')
+    connectStubServer()
+    await expectOnlyTheSecondSignIn(page)
   })
 
-  it('should not leave for a sign-in once the reader has gone to another page', async () => {
-    const discovery = slowAnswer()
+  it('should drop a sign-in once the reader has gone to another page', async () => {
+    const discovery = firstDiscoverySlow()
     const { page } = renderSiteAt(`/app/${medications.id}`, {
       signedIn: true,
       answer: () => new Response(null, { status: 401 }),
-      beforeDiscovery: () => discovery.answered,
+      beforeDiscovery: discovery.beforeDiscovery,
     })
     await press('Sign in again')
     fireEvent.click(screen.getByRole('link', { name: 'All apps' }))
     await screen.findByRole('heading', { level: 1, name: 'Wildflower App Catalog' })
-    discovery.answer()
-    await settled()
-    expect({ left: page.left, stored: [...page.stored.keys()] }).toEqual({ left: [], stored: [] })
+    discovery.answerFirst()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }))
+    await expectOnlyTheSecondSignIn(page)
   })
 
-  it('should not leave for a server whose choice was closed again', async () => {
-    const discovery = slowAnswer()
-    const { page } = renderSiteAt('/', { beforeDiscovery: () => discovery.answered })
+  it('should drop a sign-in to a server whose choice was closed again', async () => {
+    const discovery = firstDiscoverySlow()
+    const { page } = renderSiteAt('/', { beforeDiscovery: discovery.beforeDiscovery })
     fireEvent.click(await screen.findByRole('button', { name: 'connect your server' }))
-    connectStubServer()
-    await settled()
-    closeServerChoice()
-    discovery.answer()
-    await settled()
-    expect({ left: page.left, stored: [...page.stored.keys()] }).toEqual({ left: [], stored: [] })
-  })
-
-  it('should keep the later sign-in’s request when one called off before it is answered late', async () => {
-    const calledOffDiscovery = slowAnswer()
-    const discoveries = [calledOffDiscovery.answered]
-    const { page } = renderSiteAt('/', {
-      beforeDiscovery: () => discoveries.shift() ?? Promise.resolve(),
-    })
-    fireEvent.click(await screen.findByRole('button', { name: 'connect your server' }))
-    connectStubServer()
-    await settled()
-    closeServerChoice()
-    fireEvent.click(screen.getByRole('button', { name: 'connect your server' }))
     connectStubServer()
     await waitFor(() => {
-      expect(page.left).toHaveLength(1)
+      expect(discovery.timesAsked()).toBe(1)
     })
-    calledOffDiscovery.answer()
-    await settled()
-    const askedState = new URL(page.left[0] ?? '').searchParams.get('state')
-    expect(page.left).toHaveLength(1)
-    expect([...page.stored.values()].join('')).toContain(`"${askedState}"`)
+    fireEvent.click(within(serverChoice()).getByRole('button', { name: 'Close' }))
+    discovery.answerFirst()
+    fireEvent.click(screen.getByRole('button', { name: 'connect your server' }))
+    connectStubServer()
+    await expectOnlyTheSecondSignIn(page)
   })
 
   it('should keep the page of an app that came with the server once the sign-in has ended', async () => {

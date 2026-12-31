@@ -63,10 +63,15 @@ function ConnectServerButton({ inline = false, children }: ConnectServerButtonPr
 /** Props for {@link SignInAgain}. */
 interface SignInAgainProps {
   readonly serverUrl: string
+  /**
+   * Whether the sign-in is to ask for something the server refused the last
+   * one, so the server asks again rather than sign in as before.
+   */
+  readonly toAllowMore?: boolean
 }
 
-/** Leaves to sign in to `serverUrl` again, saying why under the button if it can't. */
-function SignInAgain({ serverUrl }: SignInAgainProps): JSX.Element {
+/** Leaves to sign in to `serverUrl` again, saying why above the button if it can't. */
+function SignInAgain({ serverUrl, toAllowMore = false }: SignInAgainProps): JSX.Element {
   const { connect, stopConnecting } = useServerConnection()
   const [problem, setProblem] = useState<string>()
   const [leaving, setLeaving] = useState(false)
@@ -93,7 +98,7 @@ function SignInAgain({ serverUrl }: SignInAgainProps): JSX.Element {
         onClick={() => {
           setLeaving(true)
           setProblem(undefined)
-          void connect(serverUrl).then((reason) => {
+          void connect(serverUrl, toAllowMore ? 'consent' : undefined).then((reason) => {
             if (reason === undefined) return
             setLeaving(false)
             setProblem(
@@ -123,7 +128,7 @@ const SetUpAppsUnread = ({ serverUrl, failure, retry }: SetUpAppsUnreadProps): J
   <>
     <p role="alert">{readFailureNoteOf(failure)}</p>
     {isInsufficientScopeBody(failure) ? (
-      <SignInAgain serverUrl={serverUrl} />
+      <SignInAgain serverUrl={serverUrl} toAllowMore />
     ) : (
       <button
         type="button"
@@ -139,7 +144,7 @@ const SetUpAppsUnread = ({ serverUrl, failure, retry }: SetUpAppsUnreadProps): J
 )
 
 /** Says the sign-in to `serverUrl` has ended, with the way to sign in again or to stop. */
-function EndedSignIn({ serverUrl }: SignInAgainProps): JSX.Element {
+function EndedSignIn({ serverUrl }: Pick<SignInAgainProps, 'serverUrl'>): JSX.Element {
   const { disconnect } = useServerConnection()
   return (
     <>

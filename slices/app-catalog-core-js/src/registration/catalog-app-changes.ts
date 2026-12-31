@@ -4,17 +4,16 @@
  * A refusal fails with the server's body, decoded; nothing is retried.
  */
 
-import { Effect, Option, Schema } from 'effect'
+import { Effect, Either, Option, Schema } from 'effect'
 import type * as AppCatalog from '../app-catalog.ts'
 
 import {
   CatalogAppStanding,
+  standingBeforeAskingOf,
   standingOfStoredClient,
-  startsFromItsOwnApp,
 } from './catalog-app-standing.ts'
 import { ClientRegistrationHttpApiClient } from './client-registration-http-api-client.ts'
 import * as ClientRegistration from './client-registration.ts'
-import { RequestedRegistration, requestedRegistrationOf } from './requested-registration.ts'
 
 type RegistrationEndpoints = (typeof ClientRegistrationHttpApiClient.Service)['client-registration']
 
@@ -57,16 +56,13 @@ const readCatalogAppStanding = (
   Exclude<FailureOf<'GetClient'>, ClientRegistration.ClientNotFound>,
   ClientRegistrationHttpApiClient
 > =>
-  startsFromItsOwnApp(app)
-    ? Effect.succeed(CatalogAppStanding.StartsFromItsOwnApp())
-    : RequestedRegistration.$match(requestedRegistrationOf(app), {
-        NoneInAdvance: () => Effect.succeed(CatalogAppStanding.ConfirmedAtFirstSignIn()),
-        Incomplete: () => Effect.succeed(CatalogAppStanding.IncompleteEntry()),
-        Requested: ({ clientMetadata }) =>
-          readStoredClient(clientMetadata.client_id).pipe(
-            Effect.map((storedClient) => standingOfStoredClient(clientMetadata, storedClient))
-          ),
-      })
+  Either.match(standingBeforeAskingOf(app), {
+    onLeft: (standing) => Effect.succeed(standing),
+    onRight: (clientMetadata) =>
+      readStoredClient(clientMetadata.client_id).pipe(
+        Effect.map((storedClient) => standingOfStoredClient(clientMetadata, storedClient))
+      ),
+  })
 
 /**
  * Registers the client `clientMetadata` describes (`201` new, `200` already

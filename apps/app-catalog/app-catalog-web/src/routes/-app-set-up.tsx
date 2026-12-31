@@ -73,7 +73,9 @@ const ChangeFailure = ({ changeApp, serverUrl, offered }: ChangeFailureProps): J
   changeApp.isError && changeApp.variables._tag === offered ? (
     <>
       <p role="alert">{changeFailureNoteOf(changeApp.variables, changeApp.error)}</p>
-      {isInsufficientScopeBody(changeApp.error) ? <SignInAgain serverUrl={serverUrl} /> : null}
+      {isInsufficientScopeBody(changeApp.error) ? (
+        <SignInAgain serverUrl={serverUrl} toAllowMore />
+      ) : null}
     </>
   ) : null
 

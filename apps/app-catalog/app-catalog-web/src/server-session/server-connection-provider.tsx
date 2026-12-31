@@ -41,7 +41,7 @@ function ServerConnectionProvider({
     attemptUnderWay.current?.abort()
   }, [])
   const connect = useCallback(
-    async (serverUrl: string): Promise<string | undefined> => {
+    async (serverUrl: string, prompt?: 'consent'): Promise<string | undefined> => {
       stopConnecting()
       const attempt = new AbortController()
       attemptUnderWay.current = attempt
@@ -50,7 +50,7 @@ function ServerConnectionProvider({
         page,
         basepath,
         serverUrl,
-        { returnTo },
+        { prompt, returnTo },
         attempt.signal
       ).catch((failure: unknown) => {
         // A start that was called off rejects; anything else is a defect.

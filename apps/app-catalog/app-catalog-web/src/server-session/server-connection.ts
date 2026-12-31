@@ -18,10 +18,11 @@ interface ServerConnectionActions {
   readonly connection: ServerConnection
   /**
    * Leaves to sign in to `serverUrl`, to come back to the page being read.
-   * Resolves to why it can't, or to nothing once the page is leaving or the
-   * reader has called it off.
+   * `prompt` is `consent` to ask for what the server refused the last sign-in
+   * (see `SignInStart`). Resolves to why it can't, or to nothing once the page
+   * is leaving or the reader has called it off.
    */
-  readonly connect: (serverUrl: string) => Promise<string | undefined>
+  readonly connect: (serverUrl: string, prompt?: 'consent') => Promise<string | undefined>
   /** Calls off a sign-in still being started, so the page doesn't leave for it. */
   readonly stopConnecting: () => void
   /** Forgets the sign-in, and which server it was to. */

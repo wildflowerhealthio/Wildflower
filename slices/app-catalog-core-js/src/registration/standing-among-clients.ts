@@ -3,15 +3,14 @@
  * clients: the one read that answers for every app at once.
  */
 
-import { Array, Option } from 'effect'
+import { Array, Either, Option } from 'effect'
 
 import type * as AppCatalog from '../app-catalog.ts'
 import {
-  CatalogAppStanding,
+  type CatalogAppStanding,
+  standingBeforeAskingOf,
   standingOfStoredClient,
-  startsFromItsOwnApp,
 } from './catalog-app-standing.ts'
-import { RequestedRegistration, requestedRegistrationOf } from './requested-registration.ts'
 
 /** What `GET /authorization/clients` says of a client that decides an app's standing. */
 interface ListedClient {
@@ -25,19 +24,16 @@ const catalogAppStandingAmong = (
   clients: readonly ListedClient[],
   app: AppCatalog.App
 ): CatalogAppStanding =>
-  startsFromItsOwnApp(app)
-    ? CatalogAppStanding.StartsFromItsOwnApp()
-    : RequestedRegistration.$match(requestedRegistrationOf(app), {
-        NoneInAdvance: () => CatalogAppStanding.ConfirmedAtFirstSignIn(),
-        Incomplete: () => CatalogAppStanding.IncompleteEntry(),
-        Requested: ({ clientMetadata }) =>
-          standingOfStoredClient(
-            clientMetadata,
-            Array.findFirst(clients, ({ clientId }) => clientId === clientMetadata.client_id).pipe(
-              Option.map(({ softwareId }) => ({ software_id: Option.fromNullable(softwareId) }))
-            )
-          ),
-      })
+  Either.match(standingBeforeAskingOf(app), {
+    onLeft: (standing) => standing,
+    onRight: (clientMetadata) =>
+      standingOfStoredClient(
+        clientMetadata,
+        Array.findFirst(clients, ({ clientId }) => clientId === clientMetadata.client_id).pipe(
+          Option.map(({ softwareId }) => ({ software_id: Option.fromNullable(softwareId) }))
+        )
+      ),
+  })
 
 export { catalogAppStandingAmong }
 export type { ListedClient }

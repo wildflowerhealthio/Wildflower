@@ -141,15 +141,19 @@ interface StubPage extends BootPage {
   /** Every address the page left for. */
   readonly left: readonly string[]
   readonly stored: Map<string, string>
+  /** How many times something was stored, whatever became of it. */
+  readonly timesStored: () => number
 }
 
 const stubPage = (path: string, server: StubServer): StubPage => {
   let current = new URL(path, 'https://app-catalog.wildflowerhealth.io')
   const left: string[] = []
   const stored = new Map<string, string>()
+  let timesStored = 0
   return {
     left,
     stored,
+    timesStored: () => timesStored,
     navigate: (next) => {
       current = new URL(next, current)
     },
@@ -159,6 +163,7 @@ const stubPage = (path: string, server: StubServer): StubPage => {
     sessionStorage: {
       getItem: (key) => stored.get(key) ?? null,
       setItem: (key, value) => {
+        timesStored += 1
         stored.set(key, value)
       },
       removeItem: (key) => {

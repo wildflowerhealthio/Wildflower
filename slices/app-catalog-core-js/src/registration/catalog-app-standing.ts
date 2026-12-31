@@ -7,10 +7,11 @@
  * for none.
  */
 
-import { Array, Data, Option } from 'effect'
+import { Array, Data, Either, Option } from 'effect'
 import type * as AppCatalog from '../app-catalog.ts'
 
 import type * as ClientRegistration from './client-registration.ts'
+import { RequestedRegistration, requestedRegistrationOf } from './requested-registration.ts'
 
 /**
  * Where one catalog app stands with the server. A standing that offers Add
@@ -49,6 +50,22 @@ const startsFromItsOwnApp = (app: AppCatalog.App): boolean =>
   !Array.contains(app.scopes ?? [], 'launch')
 
 /**
+ * Where `app` stands, for an app whose standing no server decides (`Left`);
+ * for any other, the metadata its entry asks to be registered with, whose
+ * client id the server's client decides it by (`Right`).
+ */
+const standingBeforeAskingOf = (
+  app: AppCatalog.App
+): Either.Either<ClientRegistration.ClientMetadata, CatalogAppStanding> =>
+  startsFromItsOwnApp(app)
+    ? Either.left(CatalogAppStanding.StartsFromItsOwnApp())
+    : RequestedRegistration.$match(requestedRegistrationOf(app), {
+        NoneInAdvance: () => Either.left(CatalogAppStanding.ConfirmedAtFirstSignIn()),
+        Incomplete: () => Either.left(CatalogAppStanding.IncompleteEntry()),
+        Requested: ({ clientMetadata }) => Either.right(clientMetadata),
+      })
+
+/**
  * Where the app asking to be registered with `clientMetadata` stands, given
  * the client the server holds under its client id, if any.
  */
@@ -70,4 +87,4 @@ const standingOfStoredClient = (
     Option.getOrElse(() => CatalogAppStanding.NotAdded({ clientMetadata }))
   )
 
-export { CatalogAppStanding, standingOfStoredClient, startsFromItsOwnApp }
+export { CatalogAppStanding, standingBeforeAskingOf, standingOfStoredClient, startsFromItsOwnApp }
