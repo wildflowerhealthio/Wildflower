@@ -1425,7 +1425,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       option to take this record out of the combination.",
       `combinedIntoTextWithWayOutOf`), with the kept record its first option, selected
       (`combined-into-kept-option-card.tsx`), and is not open: the page asks
-      at the kept record. Its sheet has "Combine with this imported record",
+      at the kept record. Its sheet has "Combine into this imported record",
       selected, over the same two sentences (`record-choice/combined-into-kept-option.tsx`),
       no links into the JSON editor (`RecordEditLinks` shows nothing), and
       `record-edit/edit-kept-record-note.tsx` in their place: only
@@ -1446,7 +1446,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       record its button goes to, and the summary card's "N open" read
       `ImportPlan.keysToDecide`. A line of counts says "combined" for
       `CombinedIntoNewRecord`, and for `CombinedIntoUndecidedRecord`, a
-      record combined with one that still needs a decision; labels that
+      record combined into one that still needs a decision; labels that
       share a count word are one part (`labelPartsOf`), so a group's line,
       a file's line and the summary card agree on what is open. The summary
       card and the written counts leave the combined records out.

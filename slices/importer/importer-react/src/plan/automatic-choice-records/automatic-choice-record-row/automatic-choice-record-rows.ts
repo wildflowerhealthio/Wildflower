@@ -53,7 +53,7 @@ interface RowParts extends DecidedRecordReview {
   readonly detail: RowText.RowDetail
   /** Its last line: its reason tag or where it goes with its kept record, for a person its file and how many records reference it, how many are combined into it, and whether it is not needed ({@link reasonLineOf}). */
   readonly reasonLine: string
-  /** How many records are combined with it, which its edit chip reads (`editChipOf`). */
+  /** How many records are combined into it, which its edit chip reads (`editChipOf`). */
   readonly recordsCombinedIntoIt: number
   /** The kept record it is combined into, as a sentence names it (`CombinedRecordText.recordFromFileOf`), which its choice names; `None` for a record combined into no imported record. */
   readonly keptRecordNameIfCombined: Option.Option<string>

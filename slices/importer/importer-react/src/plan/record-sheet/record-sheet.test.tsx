@@ -1342,7 +1342,7 @@ describe('RecordSheet of merged records', () => {
       saysWhereToEdit: sheet().textContent.includes(EDIT_KEPT_RECORD_LINE),
     }).toEqual({
       firstOption: {
-        name: 'Combine with this imported record',
+        name: 'Combine into this imported record',
         checked: true,
         disabled: false,
         description: [

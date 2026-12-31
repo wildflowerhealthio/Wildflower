@@ -144,7 +144,7 @@ describe('ManualInspectionRecords', () => {
       })
 
       const combinedIntoKept = {
-        selected: ['Combine with this imported record'],
+        selected: ['Combine into this imported record'],
         saysNotSelected: false,
       }
       expect(cards).toEqual([

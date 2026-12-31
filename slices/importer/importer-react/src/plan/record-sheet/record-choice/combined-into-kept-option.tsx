@@ -1,11 +1,11 @@
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { COMBINE_WITH_IMPORTED_LABEL } from '../../wording/plan-text.ts'
+import { COMBINE_INTO_IMPORTED_LABEL } from '../../wording/plan-text.ts'
 import { ChoiceOption } from './choice-option.tsx'
 
 /**
- * "Combine with this imported record", selected, over where the record goes
+ * "Combine into this imported record", selected, over where the record goes
  * with its kept record, which names that record
  * (`CombinedRecordText.combinedIntoTextWithWayOutOf`). It is shown only while that is the
  * record's choice, which the combine dialog makes, so selecting it changes
@@ -23,7 +23,7 @@ const CombinedIntoKeptOption = ({
   <ChoiceOption
     name={name}
     value="CombineIntoIncomingRecord"
-    label={COMBINE_WITH_IMPORTED_LABEL}
+    label={COMBINE_INTO_IMPORTED_LABEL}
     consequence={whereItGoes}
     checked
     suggestionReason={Option.none()}

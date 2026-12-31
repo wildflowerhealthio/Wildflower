@@ -13,7 +13,7 @@ import { fileSetLine, recordGroupLine } from '../../wording/plan-text.ts'
 import * as ResourceTypeRows from './resource-type-rows.ts'
 
 describe('ResourceTypeRows.fromRows', () => {
-  it('counts a record combined with one nothing is decided for as combined, not open, as the plan’s totals do', () => {
+  it('counts a record combined into one nothing is decided for as combined, not open, as the plan’s totals do', () => {
     // Arrange — b.har's Tyra decided automatically, combined into a.har's, which needs a decision
     const { plan } = combinedPairOf(Option.none())
     const review = reviewedPlanOf(plan)

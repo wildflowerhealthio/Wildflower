@@ -132,7 +132,7 @@ const labelPartOf = (counts: PlanTotals.Counts, label: PlanResolution.Label): st
  * What `counts` says of each count word of its labels: "12 new", "2
  * updated", "55 linked", then what is not added, not needed, combined
  * and open, each part only when it counts a record. Labels that share a count
- * word are one part, so records combined with a record saved as new and
+ * word are one part, so records combined into a record saved as new and
  * with one that needs a decision are counted together.
  */
 const labelPartsOf = (counts: PlanTotals.Counts): readonly string[] => {
@@ -373,7 +373,7 @@ const SAVE_AS_NEW_LABEL = 'Save as a new record'
 const USE_EXISTING_LABEL = 'Use this existing record'
 
 /** The radio label of the option of the kept record, on the card and in the sheet of a record combined into it. */
-const COMBINE_WITH_IMPORTED_LABEL = 'Combine with this imported record'
+const COMBINE_INTO_IMPORTED_LABEL = 'Combine into this imported record'
 
 /** An imported record as a sentence names it: "Tyra Ashford from lifelabs.pdf". */
 const recordFromFileText = ({ title, fileTitle }: Omit<RecordToSelect, 'resourceType'>): string =>
@@ -2028,7 +2028,7 @@ export {
   chooseExistingForLine,
   chooseExistingHeading,
   EDIT_KEPT_RECORD_LINE,
-  COMBINE_WITH_IMPORTED_LABEL,
+  COMBINE_INTO_IMPORTED_LABEL,
   COMBINE_RECORDS_LABEL,
   COMBINE_RECORDS_TITLE,
   combineRecordsLabel,

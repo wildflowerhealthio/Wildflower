@@ -61,7 +61,7 @@ type ChoiceTag = RecordChoice.Type['_tag']
  * the one existing record and cannot change it; the row's select can.
  *
  * A record combined into another imported record has that kept record as its
- * first option, "Combine with this imported record", selected
+ * first option, "Combine into this imported record", selected
  * (`CombinedIntoKeptOption`): where it goes with the kept record. Any other
  * option takes it out of the combination.
  */

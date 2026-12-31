@@ -55,7 +55,7 @@ describe('SummaryCard', () => {
     ])
   })
 
-  it('says one open for a record combined with a record that needs a decision, which the plan counts apart', () => {
+  it('says one open for a record combined into a record that needs a decision, which the plan counts apart', () => {
     const review = reviewedPlanOf(combinedPairOf(Option.none()).plan)
 
     renderInPlanContexts(

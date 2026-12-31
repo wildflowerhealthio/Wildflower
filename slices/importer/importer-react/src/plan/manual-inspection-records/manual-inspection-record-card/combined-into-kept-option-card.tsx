@@ -4,7 +4,7 @@ import type { DateTime } from 'effect'
 import type { JSX } from 'react'
 
 import { Code } from '../../code.tsx'
-import { IMPORTED_KICKER, COMBINE_WITH_IMPORTED_LABEL } from '../../wording/plan-text.ts'
+import { IMPORTED_KICKER, COMBINE_INTO_IMPORTED_LABEL } from '../../wording/plan-text.ts'
 import * as RecordText from '../../wording/record-text.ts'
 import { rowTitleOf } from '../../wording/row-text.ts'
 import { OptionBody } from './option-body.tsx'
@@ -33,7 +33,7 @@ const CombinedIntoKeptOptionCard = ({
     value="combine-with-imported"
     checked
     onSelect={() => {}}
-    label={COMBINE_WITH_IMPORTED_LABEL}
+    label={COMBINE_INTO_IMPORTED_LABEL}
   >
     <OptionBody
       kicker={[

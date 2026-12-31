@@ -128,7 +128,7 @@ import {
   takeFieldLabel,
   WhereKeptRecordGoes,
   combinedIntoText,
-  COMBINE_WITH_IMPORTED_LABEL,
+  COMBINE_INTO_IMPORTED_LABEL,
   combineIntoImportedOptionLabel,
   COMBINE_RECORDS_TITLE,
   COMBINE_RECORDS_LABEL,
@@ -1450,7 +1450,7 @@ describe('combined records', () => {
 
   it('names the combine dialog, its two steps and what each says, in words true wherever the combined record goes', () => {
     expect([
-      COMBINE_WITH_IMPORTED_LABEL,
+      COMBINE_INTO_IMPORTED_LABEL,
       combineIntoImportedOptionLabel('Tyra Banks from a.har'),
       combineRecordsLabel('Patient'),
       COMBINE_RECORDS_TITLE,
@@ -1484,7 +1484,7 @@ describe('combined records', () => {
       KEPT_RECORD_TAG,
       TAKE_OUT_OF_COMBINATION_LINE,
     ]).toEqual([
-      'Combine with this imported record',
+      'Combine into this imported record',
       'Combine into Tyra Banks from a.har',
       'Combine Patient records…',
       'Combine imported records',
