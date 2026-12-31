@@ -11,8 +11,7 @@ import {
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Effect, Option } from 'effect'
 
-import { catalogReadingsQueryOptions } from '../catalog-apps/catalog-readings-query.ts'
-import { LAUNCHER_CATALOG_SOURCES } from '../catalog-apps/catalog-sources.ts'
+import { CATALOG_READINGS_QUERY_KEY } from '../catalog-apps/catalog-readings-query.ts'
 import { useRunAuthed } from '../router-context.ts'
 import { runFirstRun } from './first-run.ts'
 import { HOME_SCREEN_QUERY_KEY, homeScreenQueryOptions } from './home-screen-query.ts'
@@ -100,9 +99,7 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
   const queryClient = useQueryClient()
   const nameOf = (catalogApp: HomeScreen.CatalogApp): Option.Option<string> =>
     Option.fromNullable(
-      queryClient.getQueryData<readonly CatalogReading[]>(
-        catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES).queryKey
-      )
+      queryClient.getQueryData<readonly CatalogReading[]>(CATALOG_READINGS_QUERY_KEY)
     ).pipe(
       Option.flatMap((catalogReadings) => findListedApp(catalogReadings, catalogApp)),
       Option.map(({ name }) => name)

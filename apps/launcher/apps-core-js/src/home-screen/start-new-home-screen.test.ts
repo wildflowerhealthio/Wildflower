@@ -38,14 +38,17 @@ describe('startNewHomeScreen', () => {
   it('replaces the unreadable home screen with the default one, over the version read, registering nothing', async () => {
     const { outcome, requests } = await runAgainstServer(
       startNewHomeScreen(unreadable, WILDFLOWER_CATALOG_SOURCE),
-      () => ({
-        status: 200,
-        body: {
-          ...makeHomeScreenResource(SERVER_ORIGIN, defaultHomeScreen),
-          id: 'home',
-          meta: { versionId: '7' },
-        },
-      })
+      ({ method }) =>
+        method === 'PUT'
+          ? {
+              status: 200,
+              body: {
+                ...makeHomeScreenResource(SERVER_ORIGIN, defaultHomeScreen),
+                id: 'home',
+                meta: { versionId: '7' },
+              },
+            }
+          : { status: 404 }
     )
     expect(Either.map(outcome, ({ versionId, text }) => ({ versionId, text }))).toEqual(
       Either.right({
@@ -54,6 +57,7 @@ describe('startNewHomeScreen', () => {
       })
     )
     expect(requests.map(({ method, url, headers }) => [method, url, headers['if-match']])).toEqual([
+      ['GET', `${SERVER_ORIGIN}/apps`, undefined],
       ['PUT', `${SERVER_ORIGIN}/Basic/home`, 'W/"6"'],
     ])
   })
@@ -61,7 +65,7 @@ describe('startNewHomeScreen', () => {
   it('replaces nothing changed elsewhere since it was read', async () => {
     const { outcome } = await runAgainstServer(
       startNewHomeScreen(unreadable, WILDFLOWER_CATALOG_SOURCE),
-      () => ({ status: 412 })
+      ({ method }) => ({ status: method === 'PUT' ? 412 : 404 })
     )
     expect(outcome).toEqual(Either.left(new HomeScreenChangedElsewhere()))
   })

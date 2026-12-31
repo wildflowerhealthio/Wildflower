@@ -147,18 +147,25 @@ describe('startsFromItsOwnApp', () => {
 
 describe('standingOfStoredClient', () => {
   const stored = (
-    softwareId: Option.Option<string>
-  ): Option.Option<ClientRegistration.ClientInformation> => Option.some({ software_id: softwareId })
+    softwareId: Option.Option<string>,
+    whyServerKeepsIt: ClientRegistration.ClientInformation['wildflower_kept'] = Option.none()
+  ): Option.Option<ClientRegistration.ClientInformation> =>
+    Option.some({ software_id: softwareId, wildflower_kept: whyServerKeepsIt })
 
   it('reads each client the server may hold under the app’s client id', () => {
     expect([
       standingOfStoredClient(medicationsMetadata, Option.none()),
       standingOfStoredClient(medicationsMetadata, stored(Option.some(medications.id))),
+      standingOfStoredClient(
+        medicationsMetadata,
+        stored(Option.some(medications.id), Option.some('server_defined'))
+      ),
       standingOfStoredClient(medicationsMetadata, stored(Option.none())),
       standingOfStoredClient(medicationsMetadata, stored(Option.some(pebble.id))),
     ]).toEqual([
       CatalogAppStanding.NotAdded({ clientMetadata: medicationsMetadata }),
       CatalogAppStanding.Added({ clientMetadata: medicationsMetadata }),
+      CatalogAppStanding.ComesWithServer(),
       CatalogAppStanding.AddedOutsideCatalog({ clientMetadata: medicationsMetadata }),
       CatalogAppStanding.HeldByAnotherApp({ softwareId: pebble.id }),
     ])
@@ -166,6 +173,14 @@ describe('standingOfStoredClient', () => {
 })
 
 describe('readCatalogAppStanding', () => {
+  it('reads an app the server keeps a client for as coming with the server', async () => {
+    const { outcome } = await runAgainst(readCatalogAppStanding(medications), {
+      status: 200,
+      body: { ...clientInformation(medications.id), wildflower_kept: 'server_defined' },
+    })
+    expect(outcome).toEqual(Either.right(CatalogAppStanding.ComesWithServer()))
+  })
+
   it('reads the client under the app’s client id', async () => {
     const { outcome, requests } = await runAgainst(readCatalogAppStanding(medications), {
       status: 200,

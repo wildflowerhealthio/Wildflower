@@ -8,7 +8,7 @@ import {
   type CatalogSource,
   WILDFLOWER_CATALOG_SOURCE,
   catalogTransport,
-  readCatalogs,
+  readCatalog,
 } from '../index.ts'
 
 /** The apps of the catalog this build carries, split to stand for two catalogs. */
@@ -54,7 +54,7 @@ const readAgainst = (
   catalogSources: readonly CatalogSource[],
   transport: Layer.Layer<HttpClient.HttpClient>
 ): Promise<readonly CatalogReading[]> =>
-  Effect.runPromise(readCatalogs(catalogSources).pipe(Effect.provide(transport)))
+  Effect.runPromise(Effect.forEach(catalogSources, readCatalog).pipe(Effect.provide(transport)))
 
 /** What the page shows of a reading: which kind it is, of which catalog, and its apps. */
 interface ShownReading {
@@ -74,8 +74,8 @@ const shownOf = (readings: readonly CatalogReading[]): readonly ShownReading[] =
     }),
   }))
 
-describe('readCatalogs', () => {
-  it('should read every catalog live, in the order given, from GET [base]apps', async () => {
+describe('readCatalog', () => {
+  it('should read a catalog live, from GET [base]apps', async () => {
     const readings = await readAgainst(
       [serverCatalog, publicCatalog],
       answering({
@@ -89,7 +89,7 @@ describe('readCatalogs', () => {
     ])
   })
 
-  it('should keep reading the others when one catalog cannot be reached', async () => {
+  it('should read a catalog with no bundled copy as unreadable when it cannot be reached', async () => {
     const readings = await readAgainst(
       [serverCatalog, publicCatalog],
       answering({ 'https://catalog.example/apps': () => jsonResponse(secondApps) })

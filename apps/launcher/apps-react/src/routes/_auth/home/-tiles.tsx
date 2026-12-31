@@ -283,7 +283,7 @@ const CatalogAppTileFace = ({
   return Option.fromNullable(standing.data).pipe(
     Option.map((knownStanding) =>
       Match.value(knownStanding).pipe(
-        Match.tag('Added', launchFace),
+        Match.tag('Added', 'ComesWithServer', launchFace),
         Match.tag('NotAdded', ({ clientMetadata }) =>
           addFace(clientMetadata, 'Not added to your server yet. Tap to add it.')
         ),

@@ -44,14 +44,22 @@ type ClientMetadata = typeof ClientMetadataSchema.Type
 
 /**
  * RFC 7591 §3.2.1 client information response: the client as the server
- * stores it, which every route here answers with. Read only for its
- * `software_id`, the one field the launcher uses; the server also sends the
- * client id, name, redirect URIs, grant types, scope, auth method,
+ * stores it, which every route here answers with. Read only for the two
+ * fields the launcher uses; the server also sends the client id, name, redirect URIs, grant types, scope, auth method,
  * `client_id_issued_at` and `registration_client_uri`.
  */
 const ClientInformationSchema = Schema.Struct({
   /** The catalog entry the client was registered for; none when it was registered any other way. */
   software_id: Schema.optionalWith(Schema.String, { as: 'Option', nullable: true }),
+  /**
+   * Why a Wildflower server keeps the client, which can then be neither
+   * registered over nor deleted; none for a client that can be, and from a
+   * server that has no such field.
+   */
+  wildflower_kept: Schema.optionalWith(Schema.Literal('server_defined', 'host_ensured'), {
+    as: 'Option',
+    nullable: true,
+  }),
 })
 type ClientInformation = typeof ClientInformationSchema.Type
 

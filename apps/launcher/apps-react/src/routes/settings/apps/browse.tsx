@@ -4,7 +4,6 @@ import { Match } from 'effect'
 import type { JSX } from 'react'
 
 import { useCatalogReadings } from '../../../catalog-apps/catalog-readings-query.ts'
-import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
 import { ServerNeedsUpdate } from '../../../home-screen/server-needs-update.tsx'
 import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.ts'
 import { CatalogBrowser } from './-catalog-browser.tsx'
@@ -16,7 +15,7 @@ import { CatalogBrowser } from './-catalog-browser.tsx'
  */
 function CatalogsOnServer(): JSX.Element {
   const serverSupport = useServerHasWhatTheLauncherNeeds()
-  const catalogReadingsQuery = useCatalogReadings(LAUNCHER_CATALOG_SOURCES)
+  const catalogReadingsQuery = useCatalogReadings()
   return Match.value(serverSupport).pipe(
     Match.when({ status: 'pending' }, () => <PageLoading message="Checking your server…" />),
     Match.when({ status: 'error' }, ({ error }) => <AsyncErrorView error={error} />),

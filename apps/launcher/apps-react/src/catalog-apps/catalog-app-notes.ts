@@ -43,6 +43,7 @@ const standingMessageOf = (standing: CatalogAppStanding): Option.Option<string> 
     IncompleteEntry: () => Option.some('Can’t be added: its catalog entry is incomplete.'),
     NotAdded: () => Option.none(),
     Added: () => Option.some('Added.'),
+    ComesWithServer: () => Option.some('Comes with your server.'),
     AddedOutsideCatalog: () => Option.some('On your server already, added outside this catalog.'),
     HeldByAnotherApp: () =>
       Option.some('Can’t be added: another app on your server already uses this app’s ID.'),
@@ -69,16 +70,21 @@ const readingMessageOf = (standing: UseQueryResult<CatalogAppStanding>): Option.
 
 /**
  * What a Browse apps row says about its app, as read so far: where it
- * stands, and, for an added app the home screen doesn't show, that too.
+ * stands, and, for an app that is ready to open but that the home screen
+ * doesn't show, that too.
  */
 const noteForBrowseRow = (
   standing: UseQueryResult<CatalogAppStanding>,
   onHomeScreen: Option.Option<boolean>
 ): Option.Option<string> =>
-  standing.status === 'success' &&
-  CatalogAppStanding.$is('Added')(standing.data) &&
-  Option.contains(onHomeScreen, false)
-    ? Option.some('Added, but not on your home screen.')
+  standing.status === 'success' && Option.contains(onHomeScreen, false)
+    ? Match.value(standing.data).pipe(
+        Match.tag('Added', () => Option.some('Added, but not on your home screen.')),
+        Match.tag('ComesWithServer', () =>
+          Option.some('Comes with your server, but not on your home screen.')
+        ),
+        Match.orElse(standingMessageOf)
+      )
     : readingMessageOf(standing)
 
 const noDetail = (message: string): ChangeFailureNote => ({ message, serverSaid: Option.none() })

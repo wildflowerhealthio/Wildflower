@@ -65,7 +65,8 @@ interface CatalogAppActionsProps {
 /**
  * What a row offers for its app, by where it stands: Add for an app not
  * added, or added outside the catalog; Remove for one on the server, and Add
- * to home screen besides when the home screen doesn't show it; Try again for
+ * to home screen besides when the home screen doesn't show it; Add to home
+ * screen alone for one that comes with the server; Try again for
  * a read that failed other than for permission; nothing otherwise. Each
  * button's accessible name carries the app's name. Every button waits while
  * any change is in flight.
@@ -112,6 +113,21 @@ function CatalogAppActions({
       {isBeingRemoved ? 'Removing…' : 'Remove'}
     </button>
   )
+  const addToHomeScreenButton = Option.contains(onHomeScreen, false) ? (
+    <button
+      key="home-screen"
+      type="button"
+      className="button-3 outline"
+      data-action="home-screen"
+      aria-label={`Add ${app.name} to home screen`}
+      disabled={isChanging}
+      onClick={() => {
+        putOnHomeScreen({ catalogBaseUrl, app })
+      }}
+    >
+      Add to home screen
+    </button>
+  ) : null
   return Match.value(standing).pipe(
     Match.when({ status: 'pending' }, () => (
       <span className={styles['catalog-browser__checking']}>Checking…</span>
@@ -144,24 +160,11 @@ function CatalogAppActions({
         )),
         Match.tag('Added', ({ clientMetadata }) => (
           <>
-            {Option.contains(onHomeScreen, false) ? (
-              <button
-                key="home-screen"
-                type="button"
-                className="button-3 outline"
-                data-action="home-screen"
-                aria-label={`Add ${app.name} to home screen`}
-                disabled={isChanging}
-                onClick={() => {
-                  putOnHomeScreen({ catalogBaseUrl, app })
-                }}
-              >
-                Add to home screen
-              </button>
-            ) : null}
+            {addToHomeScreenButton}
             {removeButtonFor({ catalogBaseUrl, app, clientMetadata })}
           </>
         )),
+        Match.tag('ComesWithServer', () => addToHomeScreenButton),
         Match.orElse(() => null)
       )
     ),
@@ -542,8 +545,9 @@ function CatalogBrowser({
   return (
     <div className={styles['catalog-browser']}>
       <p className="text-body-3">
-        Apps that can work with your server. Catalogs are lists of apps that other people publish.
-        Adding an app here lets it sign in to your server and puts it on your home screen.
+        Apps that can work with your server. Catalogs are lists of apps, published by other people
+        or by your server itself. Adding an app here lets it sign in to your server and puts it on
+        your home screen.
       </p>
       <HomeScreenSaveNotice saveFailure={catalogAppChanges.homeScreenSaveFailure} />
       <HomeScreenFollowUpNote followUp={catalogAppChanges.homeScreenFollowUp} />

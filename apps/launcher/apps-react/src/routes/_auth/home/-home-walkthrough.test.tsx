@@ -19,8 +19,7 @@ import {
 import { DateTime, Layer, Option, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
-import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
+import { CATALOG_READINGS_QUERY_KEY } from '../../../catalog-apps/catalog-readings-query.ts'
 import { catalogAppStandingQueryKey } from '../../../catalog-apps/standing-cache.ts'
 import { HOME_SCREEN_QUERY_KEY } from '../../../home-screen/home-screen-query.ts'
 import type { RunAuthed } from '../../../router-context.ts'
@@ -93,7 +92,7 @@ const renderHomeAt = (
     })
   )
   queryClient.setQueryData(['server-support'], true)
-  queryClient.setQueryData(catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES).queryKey, [
+  queryClient.setQueryData(CATALOG_READINGS_QUERY_KEY, [
     CatalogReading.Live({ baseUrl: catalogBaseUrl, apps: bundledApps }),
   ])
   for (const { app, clientMetadata } of defaultApps) {

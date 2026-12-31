@@ -2,7 +2,11 @@ import { HttpClientError, HttpClientRequest } from '@effect/platform'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { AppCatalog, search } from '@wildflowerhealthio/app-catalog-core-js'
-import { CatalogReading, WILDFLOWER_CATALOG_SOURCE } from '@wildflowerhealthio/apps-core-js'
+import {
+  CatalogReading,
+  HomeScreen,
+  WILDFLOWER_CATALOG_SOURCE,
+} from '@wildflowerhealthio/apps-core-js'
 import { Array, Match, Option, Schema } from 'effect'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
@@ -28,8 +32,10 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 import { serverSupportQueryOptions } from '../../../server-support-query.ts'
 import {
   holdingNoClient,
+  homeScreenStore,
   renderWithQueryClient,
   requestedUrlOf,
+  SERVER_CATALOG_URL,
   stubCatalogAndServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
@@ -68,6 +74,14 @@ const listedLinks = (): readonly (string | null)[] =>
 const helpUrlsOf = (apps: AppCatalog.Catalog): readonly (string | undefined)[] =>
   apps.map(({ helpUrl }) => helpUrl)
 
+/** `fetch` answering as `answer`, but for the server's own catalog, of which there is none. */
+const besideNoServerCatalog =
+  (answer: () => Promise<Response>): typeof fetch =>
+  (input) =>
+    requestedUrlOf(input).href === SERVER_CATALOG_URL
+      ? Promise.resolve(new Response(null, { status: 404 }))
+      : answer()
+
 const unreachable = (): Promise<Response> => Promise.reject(new TypeError('Failed to fetch'))
 
 describe('<BrowseAppsScreen>', () => {
@@ -79,7 +93,7 @@ describe('<BrowseAppsScreen>', () => {
   test('lists the catalog Wildflower’s catalog answers, and says it is the current list', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve(Response.json(liveApps)))
+      vi.fn(besideNoServerCatalog(() => Promise.resolve(Response.json(liveApps))))
     )
     renderScreen()
 
@@ -91,7 +105,7 @@ describe('<BrowseAppsScreen>', () => {
   })
 
   test('reads the catalog as a CORS simple request: a GET with no credentials and no headers', async () => {
-    const fetchSpy = vi.fn<typeof fetch>(() => Promise.resolve(Response.json(liveApps)))
+    const fetchSpy = vi.fn(besideNoServerCatalog(() => Promise.resolve(Response.json(liveApps))))
     vi.stubGlobal('fetch', fetchSpy)
     renderScreen()
     await screen.findByText(`The current list from ${WILDFLOWER_CATALOG_NAME}.`)
@@ -116,7 +130,7 @@ describe('<BrowseAppsScreen>', () => {
   })
 
   test('falls back to the bundled list when the catalog cannot be read, and says so', async () => {
-    vi.stubGlobal('fetch', vi.fn(unreachable))
+    vi.stubGlobal('fetch', vi.fn(besideNoServerCatalog(unreachable)))
     renderScreen()
 
     expect((await screen.findByRole('status')).textContent).toContain(
@@ -157,7 +171,7 @@ describe('<BrowseAppsScreen>', () => {
     const hostileApps = [{ ...firstApp, name: 'Hostile app', helpUrl: 'javascript:alert(1)' }]
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve(Response.json(hostileApps)))
+      vi.fn(besideNoServerCatalog(() => Promise.resolve(Response.json(hostileApps))))
     )
     renderScreen()
 
@@ -170,7 +184,7 @@ describe('<BrowseAppsScreen>', () => {
   test('narrows the list to the apps the search finds, and says when none match', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve(Response.json(bundledApps)))
+      vi.fn(besideNoServerCatalog(() => Promise.resolve(Response.json(bundledApps))))
     )
     renderScreen()
     const searchField = await screen.findByLabelText('Search apps')
@@ -184,6 +198,32 @@ describe('<BrowseAppsScreen>', () => {
     fireEvent.change(searchField, { target: { value: 'no such app anywhere' } })
     expect(screen.queryByRole('list')).toBeNull()
     expect(screen.getByText('No apps match your search.')).toBeTruthy()
+  })
+
+  test('lists the server’s own apps beside the catalog’s, each under where it comes from, and offers no Remove for one that comes with the server', async () => {
+    const [serverApp] = bundledApps
+    if (serverApp === undefined) throw new Error('the bundled catalog is empty')
+    const store = homeScreenStore(Option.some(HomeScreen.make([])))
+    stubCatalogAndServer(
+      [],
+      (request) =>
+        Option.getOrElse(store.answer(request), () =>
+          Response.json({ software_id: serverApp.id, wildflower_kept: 'server_defined' })
+        ),
+      Option.some([serverApp])
+    )
+    renderScreen()
+
+    const serverSection = within(await screen.findByRole('region', { name: 'server.example' }))
+    expect(serverSection.getByRole('heading', { name: 'server.example' })).toBeTruthy()
+    expect(
+      await serverSection.findByRole('button', { name: `Add ${serverApp.name} to home screen` })
+    ).toBeTruthy()
+    expect(
+      serverSection.getByText('Comes with your server, but not on your home screen.')
+    ).toBeTruthy()
+    expect(serverSection.queryByRole('button', { name: `Remove ${serverApp.name}` })).toBeNull()
+    expect(screen.getByRole('region', { name: WILDFLOWER_CATALOG_NAME })).toBeTruthy()
   })
 
   test('over a server without what the launcher needs, says it needs an update and reads no app’s standing', async () => {

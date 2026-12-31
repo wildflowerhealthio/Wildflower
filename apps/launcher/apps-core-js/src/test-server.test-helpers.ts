@@ -39,6 +39,7 @@ interface StubAnswer {
 type StubServices =
   | ClientRegistrationHttpApiClient
   | HomeScreenHttpApiClient
+  | HttpClient.HttpClient
   | ServerSupportHttpApiClient
   | SetContextHttpApiClient
   | SignedInFhirBase
@@ -70,22 +71,23 @@ const runAgainstServer = async <A, E>(
   readonly requests: readonly SeenRequest[]
 }> => {
   const requests: SeenRequest[] = []
+  const recordingClient = HttpClient.make((request) => {
+    const seen: SeenRequest = {
+      method: request.method,
+      url: urlWithParamsOf(request),
+      headers: request.headers,
+      contentType: request.body._tag === 'Uint8Array' ? request.body.contentType : undefined,
+      body:
+        request.body._tag === 'Uint8Array'
+          ? JSON.parse(new TextDecoder().decode(request.body.body))
+          : undefined,
+    }
+    requests.push(seen)
+    return Effect.succeed(HttpClientResponse.fromWeb(request, responseOf(answerOf(seen))))
+  })
   const server = Layer.succeed(
     HttpClient.HttpClient,
-    HttpClient.make((request) => {
-      const seen: SeenRequest = {
-        method: request.method,
-        url: urlWithParamsOf(request),
-        headers: request.headers,
-        contentType: request.body._tag === 'Uint8Array' ? request.body.contentType : undefined,
-        body:
-          request.body._tag === 'Uint8Array'
-            ? JSON.parse(new TextDecoder().decode(request.body.body))
-            : undefined,
-      }
-      requests.push(seen)
-      return Effect.succeed(HttpClientResponse.fromWeb(request, responseOf(answerOf(seen))))
-    }).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl(SERVER_ORIGIN)))
+    recordingClient.pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl(SERVER_ORIGIN)))
   )
   const outcome = await Effect.runPromise(
     effect.pipe(
@@ -98,6 +100,8 @@ const runAgainstServer = async <A, E>(
           SetContextHttpApiClient.layer
         ).pipe(Layer.provide(server))
       ),
+      // What reads catalogs, by their whole URLs, as `catalogTransport` does.
+      Effect.provideService(HttpClient.HttpClient, recordingClient),
       Effect.provide(SignedInFhirBase.layerOf(() => `${SERVER_ORIGIN}/`))
     )
   )

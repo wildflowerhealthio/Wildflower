@@ -2,13 +2,13 @@
  * Where a catalog app stands with the server the launcher is signed in to:
  * whether it is added, and so whether Browse apps offers to add or remove it.
  *
- * Until the home screen is kept on the server, the server's clients are the
- * only record of what is added: an app is added when a client holds its
- * client id and was registered for its catalog entry, or for none.
+ * The server's clients are the record of what is added: an app is added when
+ * a client holds its client id and was registered for its catalog entry, or
+ * for none.
  */
 
 import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import { Array, Data, Option } from 'effect'
+import { Array, Data, Match, Option } from 'effect'
 
 import type { ClientRegistration } from '../http-api-definition/index.ts'
 
@@ -35,8 +35,15 @@ type CatalogAppStanding = Data.TaggedEnum<{
   /** A client holds its client id, registered for this catalog entry. */
   Added: { readonly clientMetadata: ClientRegistration.ClientMetadata }
   /**
-   * A client holds its client id, registered for no catalog entry: seeded,
-   * or approved at a first sign-in. Adding it fills in the entry.
+   * A client holds its client id, registered for this catalog entry by the
+   * server itself, which keeps it: ready to launch, with nothing to add or
+   * remove.
+   */
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  ComesWithServer: Record<never, never>
+  /**
+   * A client holds its client id, registered for no catalog entry: approved
+   * at a first sign-in. Adding it fills in the entry.
    */
   AddedOutsideCatalog: { readonly clientMetadata: ClientRegistration.ClientMetadata }
   /** A client holds its client id, registered for another catalog entry. */
@@ -57,12 +64,20 @@ const standingOfStoredClient = (
   storedClient: Option.Option<ClientRegistration.ClientInformation>
 ): CatalogAppStanding =>
   storedClient.pipe(
-    Option.map(({ software_id: registeredSoftwareId }) =>
+    Option.map(({ software_id: registeredSoftwareId, wildflower_kept: whyServerKeepsIt }) =>
       registeredSoftwareId.pipe(
         Option.map((softwareId) =>
-          softwareId === clientMetadata.software_id
-            ? CatalogAppStanding.Added({ clientMetadata })
-            : CatalogAppStanding.HeldByAnotherApp({ softwareId })
+          Match.value(softwareId).pipe(
+            Match.when(
+              (id) => id !== clientMetadata.software_id,
+              () => CatalogAppStanding.HeldByAnotherApp({ softwareId })
+            ),
+            Match.orElse(() =>
+              Option.isSome(whyServerKeepsIt)
+                ? CatalogAppStanding.ComesWithServer()
+                : CatalogAppStanding.Added({ clientMetadata })
+            )
+          )
         ),
         Option.getOrElse(() => CatalogAppStanding.AddedOutsideCatalog({ clientMetadata }))
       )

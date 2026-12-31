@@ -26,6 +26,9 @@ import { type RunAuthed, sliceRuntimeLayer } from './router-context.ts'
 /** Where the page's authed requests go, and the FHIR base it is signed in to. */
 const SERVER_ORIGIN = 'https://server.example'
 
+/** Where the server's own catalog is read, if it publishes one. */
+const SERVER_CATALOG_URL = `${SERVER_ORIGIN}/apps`
+
 /** Every authed request goes to {@link SERVER_ORIGIN}, over the global `fetch`. */
 const serverTransport: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
   HttpClient.HttpClient,
@@ -64,12 +67,14 @@ type ServerAnswer = (request: ServerRequest) => Response | Promise<Response>
 
 /**
  * Stubs the global `fetch`: the catalog answers `catalogApps`; the server
- * answers each request with `answerServer`. Gives every request the server
- * was sent, in order.
+ * answers each request with `answerServer`, and its own catalog with
+ * `serverCatalogApps`, or `404` when it publishes none. Gives every request
+ * the server was sent, in order, but those for its catalog.
  */
 const stubCatalogAndServer = (
   catalogApps: AppCatalog.Catalog,
-  answerServer: ServerAnswer
+  answerServer: ServerAnswer,
+  serverCatalogApps: Option.Option<AppCatalog.Catalog> = Option.none()
 ): ServerRequest[] => {
   const serverRequests: ServerRequest[] = []
   vi.stubGlobal(
@@ -77,6 +82,14 @@ const stubCatalogAndServer = (
     vi.fn<typeof fetch>((input, init) => {
       const url = requestedUrlOf(input)
       if (url.href === AppCatalog.CATALOG_URL) return Promise.resolve(Response.json(catalogApps))
+      if (url.href === SERVER_CATALOG_URL) {
+        return Promise.resolve(
+          Option.match(serverCatalogApps, {
+            onNone: () => new Response(null, { status: 404 }),
+            onSome: (apps) => Response.json(apps),
+          })
+        )
+      }
       if (url.origin !== SERVER_ORIGIN) return Promise.reject(new TypeError('Failed to fetch'))
       const sentBody = init?.body
       const request: ServerRequest = {
@@ -304,6 +317,7 @@ export {
   homeScreenStore,
   renderWithQueryClient,
   requestedUrlOf,
+  SERVER_CATALOG_URL,
   SERVER_ORIGIN,
   storedHomeScreenResource,
   stubCatalogAndServer,

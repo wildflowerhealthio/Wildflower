@@ -10,7 +10,6 @@ import { Either, Match, Option } from 'effect'
 import { useEffect, useRef, type JSX } from 'react'
 
 import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
-import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
 import {
   homeScreenQueryOptions,
   useStoredHomeScreen,
@@ -98,9 +97,7 @@ function LaunchRoute(): JSX.Element {
   const queryClient = useQueryClient()
   const runAuthed = useRunAuthed()
   const { data: storedHomeScreen } = useStoredHomeScreen()
-  const { data: catalogReadings } = useSuspenseQuery(
-    catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES)
-  )
+  const { data: catalogReadings } = useSuspenseQuery(catalogReadingsQueryOptions(runAuthed))
   const context: LaunchContext = {
     runAuthed,
     // Replace, so Back from the app skips this transient page.
@@ -131,7 +128,7 @@ const Route = createFileRoute('/_auth/home/launch/$id')({
         staleTime: 'static',
       }),
       context.queryClient.query({
-        ...catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES),
+        ...catalogReadingsQueryOptions(context.runAuthed),
         staleTime: 'static',
       }),
     ]),

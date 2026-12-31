@@ -22,14 +22,16 @@ export {
 } from './catalog-app-registration/requested-registration.ts'
 export { launchUrlOf, whatAddingTrustsOf } from './catalog-app-registration/what-adding-trusts.ts'
 export type { WhatAddingTrusts } from './catalog-app-registration/what-adding-trusts.ts'
-export { CatalogReading, catalogTransport, readCatalogs } from './catalogs/catalog-reading.ts'
+export { CatalogReading, catalogTransport, readCatalog } from './catalogs/catalog-reading.ts'
 export type { CatalogReadFailure, CatalogSource } from './catalogs/catalog-reading.ts'
+export { readLauncherCatalogs } from './catalogs/launcher-catalogs.ts'
+export { readServerCatalog } from './catalogs/server-catalog.ts'
 export { WILDFLOWER_CATALOG_SOURCE } from './catalogs/wildflower-catalog.ts'
 export { createHomeScreen, HomeScreenCreation } from './home-screen/create-home-screen.ts'
 export {
-  bundledDefaultAppsOf,
   defaultAppsOf,
   makeDefaultHomeScreen,
+  readDefaultHomeScreen,
 } from './home-screen/default-home-screen.ts'
 export type { DefaultApp } from './home-screen/default-home-screen.ts'
 export * as HomeScreen from './home-screen/home-screen.ts'

@@ -1,10 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query'
 import {
+  catalogTransport,
   setUpHomeScreen,
   type StoredHomeScreen,
   WILDFLOWER_CATALOG_SOURCE,
 } from '@wildflowerhealthio/apps-core-js'
-import { Option } from 'effect'
+import { Effect, Option } from 'effect'
 
 import type { RunAuthed } from '../router-context.ts'
 import { HOME_SCREEN_QUERY_KEY } from './home-screen-query.ts'
@@ -19,7 +20,9 @@ const runFirstRun = async (
   runAuthed: RunAuthed,
   queryClient: QueryClient
 ): Promise<StoredHomeScreen> => {
-  const { storedHomeScreen } = await runAuthed(setUpHomeScreen(WILDFLOWER_CATALOG_SOURCE))
+  const { storedHomeScreen } = await runAuthed(
+    setUpHomeScreen(WILDFLOWER_CATALOG_SOURCE).pipe(Effect.provide(catalogTransport))
+  )
   queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(storedHomeScreen))
   return storedHomeScreen
 }

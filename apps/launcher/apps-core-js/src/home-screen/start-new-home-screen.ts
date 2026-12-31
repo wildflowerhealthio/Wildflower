@@ -4,19 +4,20 @@
  * stored.
  */
 
+import type { HttpClient } from '@effect/platform'
 import { Effect, Option, type ParseResult } from 'effect'
 
 import type { CatalogSource } from '../catalogs/catalog-reading.ts'
 import type { HomeScreenHttpApiClient } from '../clients/index.ts'
 import type { SignedInFhirBase } from '../signed-in-fhir-base.ts'
-import { bundledDefaultAppsOf, makeDefaultHomeScreen } from './default-home-screen.ts'
+import { readDefaultHomeScreen } from './default-home-screen.ts'
 import type { StoredHomeScreen } from './home-screen-resource.ts'
 import { saveHomeScreen } from './save-home-screen.ts'
 
 /**
- * Replaces `storedHomeScreen` with the default home screen of the copy of
- * `catalogSource` this build carries, over the version read, and answers it
- * as stored. Like a first run it registers nothing: a tile whose app isn't
+ * Replaces `storedHomeScreen` with the default home screen for
+ * `catalogSource` (`readDefaultHomeScreen`), over the version read, and
+ * answers it as stored. Like a first run it registers nothing: a tile whose app isn't
  * added says so. Fails with `HomeScreenChangedElsewhere` when the server
  * holds a later version.
  */
@@ -26,13 +27,10 @@ const startNewHomeScreen = (
 ): Effect.Effect<
   StoredHomeScreen,
   Effect.Effect.Error<ReturnType<typeof saveHomeScreen>> | ParseResult.ParseError,
-  HomeScreenHttpApiClient | SignedInFhirBase
+  HomeScreenHttpApiClient | HttpClient.HttpClient | SignedInFhirBase
 > =>
-  Effect.flatMap(bundledDefaultAppsOf(catalogSource), (defaultApps) =>
-    saveHomeScreen(
-      Option.some(storedHomeScreen),
-      makeDefaultHomeScreen(catalogSource.baseUrl, defaultApps)
-    )
+  Effect.flatMap(readDefaultHomeScreen(catalogSource), (defaultHomeScreen) =>
+    saveHomeScreen(Option.some(storedHomeScreen), defaultHomeScreen)
   )
 
 export { startNewHomeScreen }

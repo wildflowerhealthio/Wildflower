@@ -25,6 +25,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import {
   type CatalogAppStanding,
   type CatalogReading,
+  catalogTransport,
   HomeScreen,
   HomeScreenText,
   startNewHomeScreen,
@@ -41,7 +42,7 @@ import {
 } from '@wildflowerhealthio/react-tundraish'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Walkthrough } from '@wildflowerhealthio/walkthrough-react'
-import { Array, Either, Match, Option, Schema } from 'effect'
+import { Array, Effect, Either, Match, Option, Schema } from 'effect'
 import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { AddAppDialog } from '../../../catalog-apps/add-app-dialog.tsx'
@@ -54,7 +55,6 @@ import {
 } from '../../../catalog-apps/catalog-app-changes.ts'
 import { changeFailureNoteOf, tookEffect } from '../../../catalog-apps/catalog-app-notes.ts'
 import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
-import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
 import { HomeScreenFollowUpNote } from '../../../catalog-apps/home-screen-follow-up-note.tsx'
 import { catalogAppStandingQueryKey } from '../../../catalog-apps/standing-cache.ts'
 import { runFirstRun } from '../../../home-screen/first-run.ts'
@@ -215,7 +215,12 @@ const DamagedHomeScreen = ({
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const startNew = useMutation({
-    mutationFn: () => runAuthed(startNewHomeScreen(storedHomeScreen, WILDFLOWER_CATALOG_SOURCE)),
+    mutationFn: () =>
+      runAuthed(
+        startNewHomeScreen(storedHomeScreen, WILDFLOWER_CATALOG_SOURCE).pipe(
+          Effect.provide(catalogTransport)
+        )
+      ),
     onSuccess: (started) => {
       queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(started))
     },
@@ -835,9 +840,7 @@ const AppsHomeBody = ({
  */
 const AppsHomeScreen = (): JSX.Element => {
   const { data: storedHomeScreen } = useStoredHomeScreen()
-  const { data: catalogReadings } = useSuspenseQuery(
-    catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES)
-  )
+  const { data: catalogReadings } = useSuspenseQuery(catalogReadingsQueryOptions(useRunAuthed()))
   const serverSupport = useServerHasWhatTheLauncherNeeds()
   const { launchError, edit } = Route.useSearch()
   const navigate = Route.useNavigate()
@@ -902,7 +905,7 @@ const Route = createFileRoute('/_auth/home/')({
         staleTime: 'static',
       }),
       context.queryClient.query({
-        ...catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES),
+        ...catalogReadingsQueryOptions(context.runAuthed),
         staleTime: 'static',
       }),
     ]),

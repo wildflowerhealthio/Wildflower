@@ -114,15 +114,5 @@ const readCatalog = ({
     Effect.catchAll((readFailure) => fallbackReadingOf(baseUrl, bundledCatalogJson, readFailure))
   )
 
-/**
- * Reads every catalog of `catalogSources` at once, each on its own: one that
- * cannot be read gives its bundled copy, or says it is unreadable, and the
- * others are read as usual. In `catalogSources`' order.
- */
-const readCatalogs = (
-  catalogSources: readonly CatalogSource[]
-): Effect.Effect<readonly CatalogReading[], never, HttpClient.HttpClient> =>
-  Effect.forEach(catalogSources, readCatalog, { concurrency: 'unbounded' })
-
-export { CatalogReading, catalogTransport, readCatalogs }
+export { CatalogReading, catalogTransport, readCatalog }
 export type { CatalogReadFailure, CatalogSource }

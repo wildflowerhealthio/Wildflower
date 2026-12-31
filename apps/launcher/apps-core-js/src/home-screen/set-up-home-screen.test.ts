@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   defaultAppsOf,
+  HomeScreen,
   makeDefaultHomeScreen,
   HomeScreenText,
   makeHomeScreenResource,
@@ -16,6 +17,9 @@ import {
   SERVER_ORIGIN,
   type StubAnswer,
 } from '../test-server.test-helpers.ts'
+
+// The catalog a Wildflower server answers, which the server embeds.
+import serverCatalogJson from '../../../../host/wildflower-server/wildflower-server-rust/catalog/apps.json' with { type: 'json' }
 
 const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
   Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
@@ -30,8 +34,9 @@ const storedDefault = {
   meta: { versionId: '1' },
 }
 
-/** A server that creates the home screen. */
-const creatingTheHomeScreen = (): StubAnswer => ({ status: 201, body: storedDefault })
+/** A server with no catalog of its own that creates the home screen. */
+const creatingTheHomeScreen = ({ method }: SeenRequest): StubAnswer =>
+  method === 'POST' ? { status: 201, body: storedDefault } : { status: 404 }
 
 /** What each request was, in order. */
 const sent = (requests: readonly SeenRequest[]): readonly string[] =>
@@ -58,14 +63,44 @@ describe('setUpHomeScreen', () => {
         text: HomeScreenText.Readable({ homeScreen: defaultHomeScreen }),
       })
     )
-    expect(sent(requests)).toEqual(['POST /Basic'])
+    expect(sent(requests)).toEqual(['GET /apps', 'POST /Basic'])
+  })
+
+  it('puts the server’s own apps after Wildflower’s, each under the server’s catalog', async () => {
+    const { requests } = await runAgainstServer(
+      setUpHomeScreen(WILDFLOWER_CATALOG_SOURCE),
+      (request) =>
+        request.method === 'GET'
+          ? { status: 200, body: serverCatalogJson }
+          : creatingTheHomeScreen(request)
+    )
+    expect(requests.at(-1)?.body).toEqual(
+      makeHomeScreenResource(
+        SERVER_ORIGIN,
+        HomeScreen.make([
+          ...defaultHomeScreen.entries,
+          HomeScreen.makeCatalogApp(
+            { catalog: `${SERVER_ORIGIN}/`, id: serverCatalogJson[0]?.id ?? '' },
+            Option.some('Wildflower Server Docs')
+          ),
+        ])
+      )
+    )
+  })
+
+  it('starts without the server’s own apps when its catalog can’t be read', async () => {
+    const { outcome } = await runAgainstServer(
+      setUpHomeScreen(WILDFLOWER_CATALOG_SOURCE),
+      (request) => (request.method === 'GET' ? { status: 503 } : creatingTheHomeScreen(request))
+    )
+    expect(Either.map(outcome, ({ _tag }) => _tag)).toEqual(Either.right('Created'))
   })
 
   it('answers the home screen another tab made first, written by neither', async () => {
-    const { outcome } = await runAgainstServer(setUpHomeScreen(WILDFLOWER_CATALOG_SOURCE), () => ({
-      status: 200,
-      body: storedDefault,
-    }))
+    const { outcome } = await runAgainstServer(
+      setUpHomeScreen(WILDFLOWER_CATALOG_SOURCE),
+      ({ method }) => (method === 'POST' ? { status: 200, body: storedDefault } : { status: 404 })
+    )
     expect(Either.map(outcome, ({ _tag }) => _tag)).toEqual(Either.right('Found'))
   })
 

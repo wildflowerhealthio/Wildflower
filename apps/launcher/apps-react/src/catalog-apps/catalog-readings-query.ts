@@ -6,34 +6,39 @@ import {
 } from '@tanstack/react-query'
 import {
   type CatalogReading,
-  type CatalogSource,
   catalogTransport,
-  readCatalogs,
+  readLauncherCatalogs,
 } from '@wildflowerhealthio/apps-core-js'
 import { Effect } from 'effect'
 
+import { type RunAuthed, useRunAuthed } from '../router-context.ts'
+
+/** The launcher's catalogs' query key: every page that shows an app reads one cache entry. */
+const CATALOG_READINGS_QUERY_KEY = ['catalogs'] as const
+
 /**
- * Each catalog of `catalogSources`, read live or from its bundled copy, over
- * `catalogTransport`, never the session's server transport. The read never
- * fails: a catalog that cannot be read says so in its reading, so there is
- * nothing to retry. Shared by a route loader that reads them ahead and the
- * pages that show them.
+ * Each of the launcher's catalogs (`readLauncherCatalogs`), read over
+ * `catalogTransport`, never the session's server transport: `runAuthed`
+ * gives only which server's own catalog to read. The read never fails: a
+ * catalog that cannot be read says so in its reading, so there is nothing to
+ * retry. Shared by the route loaders that read them ahead and the pages that
+ * show them.
  */
 const catalogReadingsQueryOptions = (
-  catalogSources: readonly CatalogSource[]
-): UseSuspenseQueryOptions<readonly CatalogReading[], Error, readonly CatalogReading[], string[]> =>
+  runAuthed: RunAuthed
+): UseSuspenseQueryOptions<
+  readonly CatalogReading[],
+  Error,
+  readonly CatalogReading[],
+  typeof CATALOG_READINGS_QUERY_KEY
+> =>
   queryOptions({
-    queryKey: ['catalogs', ...catalogSources.map(({ baseUrl }) => baseUrl.href)],
-    queryFn: ({ signal }): Promise<readonly CatalogReading[]> =>
-      Effect.runPromise(readCatalogs(catalogSources).pipe(Effect.provide(catalogTransport)), {
-        signal,
-      }),
+    queryKey: CATALOG_READINGS_QUERY_KEY,
+    queryFn: () => runAuthed(readLauncherCatalogs.pipe(Effect.provide(catalogTransport))),
   })
 
-/** Each catalog of `catalogSources`, as {@link catalogReadingsQueryOptions} reads them. */
-const useCatalogReadings = (
-  catalogSources: readonly CatalogSource[]
-): UseQueryResult<readonly CatalogReading[]> =>
-  useQuery(catalogReadingsQueryOptions(catalogSources))
+/** Each of the launcher's catalogs, as {@link catalogReadingsQueryOptions} reads them. */
+const useCatalogReadings = (): UseQueryResult<readonly CatalogReading[]> =>
+  useQuery(catalogReadingsQueryOptions(useRunAuthed()))
 
-export { catalogReadingsQueryOptions, useCatalogReadings }
+export { CATALOG_READINGS_QUERY_KEY, catalogReadingsQueryOptions, useCatalogReadings }

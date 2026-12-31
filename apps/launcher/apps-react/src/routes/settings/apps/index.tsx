@@ -17,7 +17,6 @@ import { Array, Match, Option } from 'effect'
 import { type JSX, useEffect, useRef } from 'react'
 
 import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
-import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
 import {
   homeScreenCanBeChanged,
   homeScreenQueryOptions,
@@ -27,6 +26,7 @@ import { HomeScreenUnchangeableNotice } from '../../../home-screen/home-screen-s
 import { ServerNeedsUpdate } from '../../../home-screen/server-needs-update.tsx'
 import { unavailableAppNameOf } from '../../../home-screen/unavailable-app-name.ts'
 import { UnknownEntriesNote } from '../../../home-screen/unknown-entries-note.tsx'
+import { useRunAuthed } from '../../../router-context.ts'
 import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.ts'
 
 /** The row of one home-screen entry: a bookmark links to its page; a catalog app shows its name. */
@@ -199,9 +199,7 @@ const AppsListBody = ({
 
 const AppsListScreen = (): JSX.Element => {
   const { data: storedHomeScreen } = useStoredHomeScreen()
-  const { data: catalogReadings } = useSuspenseQuery(
-    catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES)
-  )
+  const { data: catalogReadings } = useSuspenseQuery(catalogReadingsQueryOptions(useRunAuthed()))
   const serverSupport = useServerHasWhatTheLauncherNeeds()
   const { focus } = Route.useSearch()
   const navigate = Route.useNavigate()
@@ -244,7 +242,7 @@ const Route = createFileRoute('/settings/apps/')({
         staleTime: 'static',
       }),
       context.queryClient.query({
-        ...catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES),
+        ...catalogReadingsQueryOptions(context.runAuthed),
         staleTime: 'static',
       }),
     ]),
