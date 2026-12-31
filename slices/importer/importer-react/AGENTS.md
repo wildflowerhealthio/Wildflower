@@ -782,17 +782,27 @@ The importer has no HTTP wire union to derive, so there is no separate
     card and no row of its own; one a question lists for its uncertain
     match on the server keeps its card until the answer sends it somewhere
     with the others: a record of a question combined into another has
-    none, nor has one that goes into the server record a record decided by
-    the answer goes into (`who-is-asked-about.ts`' `hasCardOfItsOwn`).
+    none, nor has one that taking back the question's answers would take
+    back (importer-core's `isTakenBackWithAnswersTo`), as one that goes into
+    the server record a record decided by the answer goes into
+    (`who-is-asked-about.ts`' `hasCardOfItsOwn`).
     The record others of a question are combined into has a card while the
     server may hold one of them and it is not saved as new, which only
     combining by hand leaves: which server record they all are is asked
     there (importer-core's `SamePersonQuestion.isAskedAboutOnServer`), and
     the write bar goes there (`cardDomIdOfDecision`: a question's card only
     for a record in its `stillUndecidedOf`). An answer says where they go,
-    so it leaves no such card. Where the plan cannot tell an answer's choice
-    from one made on a record's own card it reads as the answer's, as
-    importer-core's `takeBackSamePersonAnswer` does. Each record's card is rendered inline, given what the review says of its record
+    so it leaves no such card, but for an answer combined as new when a
+    record combined into one of them by hand may be a server record the
+    question did not offer: the kept record is then left undecided, and
+    keeps its card. Where the plan cannot tell an answer's choice
+    from one made on a record's own card it reads as the answer's, by the
+    same statement importer-core's `takeBackSamePersonAnswer` reads
+    (`isTakenBackWithAnswersTo`). A record's card taken away while it holds
+    focus, as Save as new on the kept record's card takes that card away,
+    hands focus to the title of the question that asks about its record,
+    which then says where it goes, else to the section's heading
+    (`fallbackFocus`). Each record's card is rendered inline, given what the review says of its record
     (importer-core's `recordReviewOf`: its entry, how many records
     reference it, its possible merges), narrowed to one that needs a
     decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
@@ -806,9 +816,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`SamePersonQuestion.stillUndecidedOf`) the card asks about those
     importer-core's `SamePersonQuestion.stillAskedAboutOf` gives, the only
     ones that can be ticked, and lists beside them each record decided
-    elsewhere, in no combination and not where the answer sent others: one
-    that goes to an existing record by its identifier, and one decided on
-    its own card. The rest are answered;
+    elsewhere, in no combination and none that taking back the answers
+    would take back (`isTakenBackWithAnswersTo`): one that goes to an
+    existing record by its identifier, and one decided on its own card. The rest are answered;
     once none waits, all are. Read off the records' choices, so a choice
     made on a record's own card or in its sheet reads right here.
   - `manual-inspection-records/same-person-question-card/` — "Are these the
@@ -854,14 +864,20 @@ The importer has no HTTP wire union to derive, so there is no separate
       an existing record is refused, when one is; then the answers, each
       one `SamePersonAnswered` (`answerSamePersonQuestion`): **Keep
       separate**; **Use the existing record …** for each server record the
-      question offers (importer-core's `existingRecordsOffered`, named with
-      what tells people of one name apart when it offers several), which
+      question offers as the choices stand (importer-core's
+      `SamePersonQuestion.existingRecordsStillOfferedOf`, so none that the
+      only record that may be it, decided on its own card, said it is not;
+      named with what tells people of one name apart when it offers
+      several), which
       puts every ticked record into it (`OnePerson.IntoExistingRecord`);
       and **Check the combined record** ("Tick two or more records",
       disabled, before two are), absent when fewer than two can be ticked,
       which opens the combine dialog as the answer (`asAnswer`) on the plan
       the answer is made on (`planToAnswerOn`), and its Combine sends the
-      records combined and saved as new (`OnePerson.CombinedAsNew`). The
+      records combined and saved as new (`OnePerson.CombinedAsNew`), or
+      left to decide on the kept record's card when a record combined into
+      one of them by hand may be a server record not offered, which the
+      card reads by applying that answer (`applySamePersonAnswer`). The
       last two also save as new what `savedAsNewBesideTicked` gives. Use the
       existing record needs a ticked record with no card of its own: a
       record with a card ticked alone is said to be no one else's, which
@@ -1520,7 +1536,13 @@ The importer has no HTTP wire union to derive, so there is no separate
       records the card offered that it is not
       (`savedAsNewNotAsText`: "This is saved as a new record, not as Tyra
       Banks, already on the server.", "This is saved as a new record." when
-      none was offered).
+      none was offered). When the card's answer leaves the combined record
+      to decide (`CombinationAsAnswer`'s `isLeftToDecide`), the JSON's line
+      says nothing is decided for it yet, and above the buttons the step
+      says which server records it is not and that it needs a decision on
+      its own card (`leftToDecideNotAsText`: "This is not Tyra Banks,
+      already on the server, but a record combined into it may be another:
+      it needs a decision on its own card.").
       Second, "Check the combined record": where the records go once
       combined (`combinedRecordJsonLine`, naming the existing record, or the
       kept record when nothing is added, and saying the JSON shows the
@@ -2484,14 +2506,18 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   ticked alone not put into it from the card, an answer into it refused
   above the buttons when another record of the import is the server's
   record of it, a record with its own card decided there listed as one
-  that cannot be ticked, records sent to two server records on their own
+  that cannot be ticked and its server record no longer offered, records sent to two server records on their own
   cards, a record with its own card left unticked and the others kept
   separate, a question asked again after a reset with its ticks and the
   record its answer makes, the person named by the combined record's name,
   records combined by hand with one the server may hold, the kept record's
   card naming it on its meta line and no card for it, where the write
-  bar's "1 decision to make" moves focus, and sent there into a server
-  record, and everything disabled while the write is in flight;
+  bar's "1 decision to make" moves focus, sent there into a server
+  record, and saved as new there, focus going to the question's title as
+  that card goes, a record from outside the question combined by hand into
+  one it asks about, which the server may hold as another, the check step
+  and the answered card saying the combined record needs a decision, never
+  that it is saved as new, and everything disabled while the write is in flight;
   `plan/wording/same-person-question-text.test.ts` its sentences, and
   `importer-screen.test.tsx` four files of a person and her namesake
   written as two Patients;
