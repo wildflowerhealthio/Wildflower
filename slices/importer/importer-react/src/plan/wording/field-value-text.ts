@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { normalizedFieldsOf } from '@wildflowerhealthio/fhir-r4/clients'
+import { hasValue, normalizedFieldsOf } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   Address,
   CodeableConcept,
@@ -35,10 +35,6 @@ const MONOSPACED_FIELDS: ReadonlySet<string> = new Set(['identifier'])
 
 /** Whether `field`'s value is shown in mono. */
 const isMonospaced = (field: string): boolean => MONOSPACED_FIELDS.has(field)
-
-/** Whether a wire value says something: neither absent nor an empty list, as a difference reads it. */
-const hasValue = (value: unknown): boolean =>
-  value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)
 
 /**
  * `resource`'s wire value of `field`, as `normalizedEncode` writes it; `None`
