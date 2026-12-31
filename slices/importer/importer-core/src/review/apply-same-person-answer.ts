@@ -4,7 +4,11 @@
  *
  * @packageDocumentation
  */
-import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResource,
+  type FhirResourceWithId,
+  sameStoredResource,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Data, Either, Option, pipe } from 'effect'
 
 import {
@@ -34,13 +38,14 @@ import * as CombinedRecords from './combined-records.ts'
  * - `CombinedAsNew`: the records are combined and the terminal one is saved
  *   as new, its edit `editOfTerminal`, made of what they all say
  *   (`synthesizedCombinationOf`, `editOfTerminalFrom`). That says the person
- *   is none of the server records the question offers
- *   (`SamePersonQuestion.Type`'s `existingRecordsOffered`), so the terminal
- *   one is saved as new though one of them has an uncertain server match.
- *   A record combined into one of them by hand, which the question does not
- *   ask about, was offered no server record: while the server may hold it,
- *   the terminal one is left undecided, and which server record they all
- *   are is asked at it.
+ *   is none of the server records the question offers as the choices
+ *   stand (`SamePersonQuestion.existingRecordsStillOfferedOf`), so the
+ *   terminal one is saved as new though one of them has an uncertain server
+ *   match. A record combined into one of them by hand, from outside the
+ *   question or decided on its own card, may be a server record the
+ *   question did not offer: while the server may hold it as one, the
+ *   terminal one is left undecided, and which server record they all are is
+ *   asked at it.
  * - `IntoExistingRecord`: each of `records`, one or more, goes into
  *   `existing`, a server record, as a pick of it does for one
  *   (`chooseExisting`). None is combined into another.
@@ -222,39 +227,46 @@ const withEachGoneInto = (
 
 /**
  * Whether the server may hold a constituent of the record under `terminal`
- * in `combined` that no question about the records under `onePerson` asks
- * about, with nothing decided for it (`SamePersonQuestion.isAskedAboutOnServer`):
- * one combined by hand into one of them. No question offered its server
- * records, so none is ruled out for it.
+ * in `combined`, with nothing decided for it
+ * (`SamePersonQuestion.isAskedAboutOnServer`), as one of its uncertain
+ * matches that is none of `offered`, the server records the question
+ * offered: one combined by hand into a record said to be one person, from
+ * outside the question or decided on its own card. Saving them as new would
+ * rule that server record out though no one was asked about it.
  */
 const isServerMatchNotOfferedOpen = (
   combined: ImportPlan.Type,
   terminal: RecordKey.Type,
-  onePerson: readonly RecordKey.Type[]
-): boolean => {
-  const keysAskedAbout = questionsAskingAboutAnyOf(combined, onePerson).flatMap(({ records }) =>
-    records.map(({ entry }) => RecordKeyed.keyOf(entry))
-  )
-  return CombinedRecords.otherConstituentsOf(
+  offered: readonly FhirResourceWithId[]
+): boolean =>
+  CombinedRecords.otherConstituentsOf(
     CombinedRecords.groupedByTerminalEntry(combined),
     terminal
   ).some(
     (entry) =>
-      !keysAskedAbout.some((key) => RecordKeyed.sameKey(entry, key)) &&
-      SamePersonQuestion.isAskedAboutOnServer(combined, entry)
+      SamePersonQuestion.isAskedAboutOnServer(combined, entry) &&
+      SamePersonQuestion.hasUncertainServerMatch(entry) &&
+      PlanEntry.matchesOf(entry).some(
+        ({ resource }) => !offered.some((existing) => sameStoredResource(existing, resource))
+      )
   )
-}
 
 /**
  * `answeredOn` with the records under `combination` combined
  * (`combineIncomingRecords`) and the terminal one saved as new, its edit
  * `editOfTerminal`. The terminal one is left undecided, to be asked which
- * server record they all are, when the server may hold a constituent the
- * question does not ask about ({@link isServerMatchNotOfferedOpen}).
+ * server record they all are, when the server may hold a constituent as a
+ * server record that is none of `offered`, those the question offered
+ * ({@link isServerMatchNotOfferedOpen}).
  */
 const withCombinedAsNew = (
   answeredOn: ImportPlan.Type,
-  { terminal, otherConstituents, editOfTerminal }: Data.TaggedEnum.Value<OnePerson, 'CombinedAsNew'>
+  {
+    terminal,
+    otherConstituents,
+    editOfTerminal,
+  }: Data.TaggedEnum.Value<OnePerson, 'CombinedAsNew'>,
+  offered: readonly FhirResourceWithId[]
 ): Either.Either<ImportPlan.Type, CombineRefusal> =>
   Either.map(
     combineIncomingRecords(answeredOn, {
@@ -264,12 +276,25 @@ const withCombinedAsNew = (
     }),
     (combined) =>
       ImportPlan.setEdit(
-        isServerMatchNotOfferedOpen(combined, terminal, [terminal, ...otherConstituents])
+        isServerMatchNotOfferedOpen(combined, terminal, offered)
           ? combined
           : ImportPlan.choose(combined, [terminal], RecordChoice.SaveAsNewRecord()),
         terminal,
         editOfTerminal
       )
+  )
+
+/**
+ * The server records the questions asking about the records `onePerson`
+ * names offer in `plan`, as the choices stand
+ * (`SamePersonQuestion.existingRecordsStillOfferedOf`), before the answer.
+ */
+const existingRecordsOfferedFor = (
+  plan: ImportPlan.Type,
+  onePerson: OnePerson
+): readonly FhirResourceWithId[] =>
+  questionsAskingAboutAnyOf(plan, keysOfOnePerson(onePerson)).flatMap((question) =>
+    SamePersonQuestion.existingRecordsStillOfferedOf(plan, question)
   )
 
 /**
@@ -293,7 +318,8 @@ const applySamePersonAnswer = (
     const withOnePerson = yield* Option.match(answer.onePerson, {
       onNone: () => Either.right(answeredOn),
       onSome: OnePerson.$match({
-        CombinedAsNew: (combination) => withCombinedAsNew(answeredOn, combination),
+        CombinedAsNew: (combination) =>
+          withCombinedAsNew(answeredOn, combination, existingRecordsOfferedFor(plan, combination)),
         IntoExistingRecord: (intoExisting) => withEachGoneInto(answeredOn, intoExisting),
       }),
     })

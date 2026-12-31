@@ -24,6 +24,7 @@ import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import type * as ImportPlan from './import-plan.ts'
 import * as PlanEntry from './plan-entry.ts'
+import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 import * as Suggestion from './suggestion.ts'
 import { get, isUndecided, terminalEntryOf } from './terminal-entry.ts'
@@ -75,9 +76,11 @@ type RecordsAskedAbout = Arr.NonEmptyReadonlyArray<RecordAskedAbout>
  * - `existingRecordsOffered`: every server record a record of the question
  *   may be, each once, in merge order: each match of one whose server match
  *   is uncertain, and the server record one with the same identifier goes
- *   to (`PlanEntry.identityMatchesThatMayBeItsOwnOf`). The records said to
- *   be one person go into one of them, or are saved as new, which says they
- *   are none of them.
+ *   to (`PlanEntry.identityMatchesThatMayBeItsOwnOf`). Those the card
+ *   offers as the choices stand are fewer once a record is decided on its
+ *   own card ({@link existingRecordsStillOfferedOf}). The records said to
+ *   be one person go into one of those, or are saved as new, which says
+ *   they are none of those.
  *
  * @remarks
  * Which records it holds and why is read off the plan's suggestions, which
@@ -482,6 +485,40 @@ const stillAskedAboutOf = (plan: ImportPlan.Type, question: Type): readonly Reco
 }
 
 /**
+ * The server records `question` offers in `plan` as the choices stand, each
+ * once (`sameStoredResource`), in the order of its `existingRecordsOffered`:
+ * each a record it still asks about may be ({@link stillAskedAboutOf},
+ * {@link existingRecordsItMayBe}), and each a record of it already goes
+ * into, by an identity match that may be its own or by a choice made on
+ * its own card. A server record goes last when it is none of
+ * `existingRecordsOffered`.
+ *
+ * @remarks
+ * A server record only a record decided on its own card may be is not
+ * offered: that record was saved as new, or sent elsewhere, so it said it
+ * is not that one, and no record still asked about may be it.
+ */
+const existingRecordsStillOfferedOf = (
+  plan: ImportPlan.Type,
+  question: Type
+): readonly FhirResourceWithId[] => {
+  const mayBeStillAsked = stillAskedAboutOf(plan, question).flatMap(({ entry }) =>
+    existingRecordsItMayBe(entry)
+  )
+  const goneInto = Arr.filterMap(question.records, ({ entry }) =>
+    terminalEntryOf(plan, entry).pipe(
+      Option.flatMap(RecordReviewed.effectiveChoiceOf),
+      Option.flatMap(RecordChoice.existingRecordOf)
+    )
+  )
+  const offered = [...mayBeStillAsked, ...goneInto]
+  return Arr.dedupeWith(
+    [...question.existingRecordsOffered, ...offered],
+    sameStoredResource
+  ).filter((existing) => offered.some((other) => sameStoredResource(existing, other)))
+}
+
+/**
  * The keys of the records of `question` that combining those under `ticked`
  * also answers for, as saved as new: each one still undecided
  * ({@link stillUndecidedOf}) that was left unticked and matches no other left
@@ -569,6 +606,7 @@ const referrersLeftUnlinkedOf = (
 }
 
 export {
+  existingRecordsStillOfferedOf,
   firstStillUndecidedByKey,
   groupsAmong,
   hasUncertainServerMatch,

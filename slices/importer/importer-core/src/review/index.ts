@@ -26,7 +26,10 @@ export {
   planToAnswerOn,
   type SamePersonAnswer,
 } from './apply-same-person-answer.ts'
-export { takeBackSamePersonAnswer } from './take-back-same-person-answer.ts'
+export {
+  isTakenBackWithAnswersTo,
+  takeBackSamePersonAnswer,
+} from './take-back-same-person-answer.ts'
 export {
   editOfTerminalFrom,
   SetAsideReason,
