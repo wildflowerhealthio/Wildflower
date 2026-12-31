@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the properties read a whole import: its plan, its choices, its write and what an edit keeps
 import { isDeepStrictEqual } from 'node:util'
 
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
@@ -7,6 +8,7 @@ import {
   literalReferenceOf,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Either, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -1264,17 +1266,19 @@ const ADDED_LABELS: readonly PlanResolution.Label[] = [
 
 /**
  * The top-level fields `edit` changes from `resource`, the record's own,
- * beside their values as edited: each that holds no reference, but the id
- * and the identifiers, which Resolve rewrites.
+ * beside their values as edited. Left out is what Resolve rewrites: the
+ * id, the identifiers, each field that holds a reference, and `meta` when
+ * it names the source file (`MetaSource.sourceOf`).
  */
 const fieldsEditChanges = (
   resource: FhirResource,
   edit: FhirResource
 ): Readonly<Record<string, unknown>> => {
   const withReferences = new Set(
-    [resource, edit].flatMap((held) =>
-      ResourceReferences.collect(held).map(({ path }) => path.split(/[.[]/)[0])
-    )
+    [resource, edit].flatMap((held) => [
+      ...ResourceReferences.collect(held).map(({ path }) => path.split(/[.[]/)[0]),
+      ...(Option.isSome(MetaSource.sourceOf(held)) ? ['meta'] : []),
+    ])
   )
   const own = new Map<string, unknown>(Object.entries(resource))
   return Object.fromEntries(
