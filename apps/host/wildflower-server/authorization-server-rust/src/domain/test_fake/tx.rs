@@ -61,15 +61,14 @@ impl ClientsTx for FakeGrantTx<'_> {
 
     fn upsert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError> {
         let mut clients = self.store.clients.borrow_mut();
-        let (refresh_policy, software_id) = clients.get(&client.client_id).map_or_else(
-            || (client.refresh_policy, client.software_id.clone()),
-            |existing| (existing.refresh_policy, existing.software_id.clone()),
-        );
+        let kept = clients.get(&client.client_id).unwrap_or(client).clone();
         clients.insert(
             client.client_id.clone(),
             Client {
-                refresh_policy,
-                software_id,
+                refresh_policy: kept.refresh_policy,
+                software_id: kept.software_id,
+                initiate_login_uri: kept.initiate_login_uri,
+                logo_uri: kept.logo_uri,
                 ..client.clone()
             },
         );
@@ -88,20 +87,22 @@ impl ClientsTx for FakeGrantTx<'_> {
         Ok(())
     }
 
-    fn set_client_name_and_software_id(
+    fn set_client_description(
         &mut self,
-        client_id: &str,
-        name: &str,
-        software_id: Option<&str>,
+        client: &Client,
     ) -> Result<bool, AuthorizationServerError> {
         Ok(self
             .store
             .clients
             .borrow_mut()
-            .get_mut(client_id)
-            .map(|client| {
-                name.clone_into(&mut client.name);
-                client.software_id = software_id.map(str::to_owned);
+            .get_mut(&client.client_id)
+            .map(|stored| {
+                stored.name.clone_from(&client.name);
+                stored.software_id.clone_from(&client.software_id);
+                stored
+                    .initiate_login_uri
+                    .clone_from(&client.initiate_login_uri);
+                stored.logo_uri.clone_from(&client.logo_uri);
             })
             .is_some())
     }

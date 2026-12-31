@@ -63,6 +63,13 @@ pub(crate) struct ClientMetadata {
     /// The HALO catalog entry the client is registered for, at most 255
     /// characters with no control characters.
     software_id: Option<String>,
+    /// The page that starts the client's sign-in when opened with `iss` and
+    /// `launch`, a SMART app's launch URL (OpenID Connect Dynamic Client
+    /// Registration §2): an absolute URL without a fragment, `https`, or
+    /// `http` to `localhost`, `127.0.0.0/8` or `[::1]`.
+    initiate_login_uri: Option<String>,
+    /// The client's logo: an absolute `https` URL.
+    logo_uri: Option<String>,
 }
 
 impl TryFrom<ClientMetadata> for ClientRegistration {
@@ -80,7 +87,8 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
     /// other than `none`, a `client_id`, `software_id` or `client_name` that
     /// is blank, too long or holds a control character, a `client_id` or
     /// `client_name` with a bidirectional formatting character, a `client_id`
-    /// that is a dot segment, a `scope` too long, a grant type `/oauth/token`
+    /// that is a dot segment, an `initiate_login_uri` or `logo_uri` outside
+    /// what its field says, a `scope` too long, a grant type `/oauth/token`
     /// doesn't take, or fields that contradict each other
     /// ([`ensure_consistent`]).
     fn try_from(metadata: ClientMetadata) -> Result<Self, Self::Error> {
@@ -93,6 +101,8 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
             client_name,
             scope,
             software_id,
+            initiate_login_uri,
+            logo_uri,
         } = metadata;
         if token_endpoint_auth_method.as_deref() != Some("none") {
             return Err(AuthorizationServerError::InvalidClientMetadata {
@@ -154,6 +164,11 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
             allowed_scopes,
             allowed_grant_types,
             software_id,
+            initiate_login_uri: initiate_login_uri
+                .as_deref()
+                .map(initiate_login_uri_of)
+                .transpose()?,
+            logo_uri: logo_uri.as_deref().map(logo_uri_of).transpose()?,
         })
     }
 }
@@ -235,6 +250,30 @@ fn redirect_uris_of(sent: &[String]) -> Result<Vec<Url>, AuthorizationServerErro
                 })
         })
         .collect()
+}
+
+/// The sent `initiate_login_uri`, held to what a redirect URI is
+/// ([`redirect_uris_of`]): a launcher sends the browser there with a launch
+/// for the client.
+fn initiate_login_uri_of(sent: &str) -> Result<Url, AuthorizationServerError> {
+    Url::parse(sent)
+        .ok()
+        .filter(|url| url.fragment().is_none() && is_https_or_loopback(url))
+        .ok_or(AuthorizationServerError::InvalidClientMetadata {
+            description: "initiate_login_uri must be an absolute https URL, or http to \
+                          localhost, 127.0.0.0/8 or [::1], without a fragment",
+        })
+}
+
+/// The sent `logo_uri`, an absolute `https` URL: a launcher shows it as an
+/// image on a page of its own.
+fn logo_uri_of(sent: &str) -> Result<Url, AuthorizationServerError> {
+    Url::parse(sent)
+        .ok()
+        .filter(|url| url.scheme() == "https")
+        .ok_or(AuthorizationServerError::InvalidClientMetadata {
+            description: "logo_uri must be an absolute https URL",
+        })
 }
 
 /// The sent `grant_types`, each read by its wire name, or
@@ -339,6 +378,15 @@ pub(crate) struct ClientInformationResponse {
     /// was registered any other way.
     #[serde(skip_serializing_if = "Option::is_none")]
     software_id: Option<String>,
+    /// The page that starts the client's sign-in when opened with `iss` and
+    /// `launch`; absent when no registration gave one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    initiate_login_uri: Option<Url>,
+    /// The client's logo; absent when no registration gave one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    logo_uri: Option<Url>,
     /// The client's configuration endpoint, where it is read and deleted.
     registration_client_uri: String,
 }
@@ -362,6 +410,8 @@ impl ClientInformationResponse {
             grant_types: client.allowed_grant_types,
             client_name: client.name,
             software_id: client.software_id,
+            initiate_login_uri: client.initiate_login_uri,
+            logo_uri: client.logo_uri,
         }
     }
 }
@@ -373,8 +423,9 @@ impl ClientInformationResponse {
 ///   so a later request outside its registration still reaches the Owner
 ///   with a warning. `201`.
 /// - A client holds it and the metadata is within its registration: only
-///   its blanks are filled, a `software_id` where it has none and the name
-///   where it is still the `client_id`. `200`.
+///   its blanks are filled, a `software_id`, `initiate_login_uri` or
+///   `logo_uri` where it has none and the name where it is still the
+///   `client_id`. `200`.
 /// - A client holds it and the metadata steps outside its registration, or
 ///   names another `software_id`: `400 invalid_client_metadata`, and nothing
 ///   changes. A registration is never widened here.

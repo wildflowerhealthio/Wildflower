@@ -318,6 +318,57 @@ mod tests {
         );
     }
 
+    /// `0059` gives an existing server the App Catalog's client and makes
+    /// Server Docs' launchable, keeping the Owner's disable; a server whose
+    /// Owner removed Server Docs doesn't get it back.
+    #[test]
+    fn an_install_already_at_0058_is_given_the_app_catalog_and_keeps_its_choices() {
+        use diesel::connection::SimpleConnection as _;
+
+        use crate::db::clients::clients;
+        use crate::domain::client::Client;
+
+        const APP_CATALOG: &str = "bd9c825b55b0b3e30e798f0831c8596b";
+        const SERVER_DOCS: &str = "664a01e8614050cd82ffe90350b81413";
+        for (owner_did, expected) in [
+            (
+                format!("UPDATE clients SET disabled_at = registered_at WHERE client_id = '{SERVER_DOCS}'"),
+                vec![(SERVER_DOCS, true), (APP_CATALOG, false)],
+            ),
+            (
+                format!("DELETE FROM clients WHERE client_id = '{SERVER_DOCS}'"),
+                vec![(APP_CATALOG, false)],
+            ),
+        ] {
+            let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+            wildflowerhealthio_persistence::run_diesel_migrations(
+                &mut conn,
+                MIGRATION_NAMESPACE,
+                MigrationsThrough("0058"),
+            )
+            .expect("migrate to 0058");
+            conn.batch_execute(&owner_did).expect("what the Owner did");
+            wildflowerhealthio_persistence::run_diesel_migrations(
+                &mut conn,
+                MIGRATION_NAMESPACE,
+                MigrationsThrough("0059"),
+            )
+            .expect("upgrade through 0059");
+
+            let launchable: Vec<Client> = clients::table
+                .filter(clients::initiate_login_uri.is_not_null())
+                .order(clients::client_id)
+                .select(Client::as_select())
+                .load(&mut conn)
+                .expect("the rows read back");
+            let launchable: Vec<(&str, bool)> = launchable
+                .iter()
+                .map(|client| (client.client_id.as_str(), client.disabled_at.is_some()))
+                .collect();
+            assert_eq!(launchable, expected, "{owner_did}");
+        }
+    }
+
     /// [`MIGRATIONS`] through `0009`, keeping only the one `0009` directory named
     /// `.0` — an install that opened while that was the only `0009`. Two
     /// directories share that version and the runner keys applied migrations by
@@ -2785,7 +2836,7 @@ mod tests {
                 "7277e898bee8ac81ea44788236e619a5",
                 policy(Some(Duration::minutes(30)), None, true),
             ),
-            // The Launcher and the Server API Console.
+            // The Launcher and Server Docs.
             ("03a513940b52f8c2649a5366d1a26d19", session_bound_two_hours),
             ("664a01e8614050cd82ffe90350b81413", session_bound_two_hours),
             // Medications, Plots, Strength, Importer, Synthetic Data, OHIF.

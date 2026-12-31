@@ -27,6 +27,10 @@ pub(crate) struct ClientRegistration {
     pub(crate) allowed_grant_types: Vec<AllowedGrantType>,
     /// The presented `software_id`, if any.
     pub(crate) software_id: Option<String>,
+    /// The presented `initiate_login_uri`, if any.
+    pub(crate) initiate_login_uri: Option<Url>,
+    /// The presented `logo_uri`, if any.
+    pub(crate) logo_uri: Option<Url>,
 }
 
 impl ClientRegistration {
@@ -41,6 +45,8 @@ impl ClientRegistration {
             allowed_scopes,
             allowed_grant_types,
             software_id,
+            initiate_login_uri,
+            logo_uri,
         } = self;
         Client {
             name: name.unwrap_or_else(|| client_id.clone()),
@@ -55,14 +61,16 @@ impl ClientRegistration {
             disabled_at: None,
             registration_source: RegistrationSource::TrustedOnFirstUse,
             software_id,
+            initiate_login_uri,
+            logo_uri,
         }
     }
 
     /// Whether this registration is within `client`'s: a public client whose
     /// redirect URIs include every presented one, whose allowed scopes cover
     /// every presented scope ([`Client::allows_scopes`]), and whose grant
-    /// types include every presented one. The name and `software_id` don't
-    /// count.
+    /// types include every presented one. The name, `software_id`, launch
+    /// address and logo don't count.
     pub(crate) fn is_within(&self, client: &Client) -> bool {
         client.kind == ClientKind::Public
             && self
@@ -77,9 +85,10 @@ impl ClientRegistration {
     }
 
     /// `client` with the blanks this registration may fill filled in, and
-    /// everything else as stored: the presented `software_id` where `client`
-    /// has none, and the presented name where `client`'s is still its
-    /// `client_id`, the name trust on first use gives.
+    /// everything else as stored: the presented `software_id`,
+    /// `initiate_login_uri` and `logo_uri` where `client` has none, and the
+    /// presented name where `client`'s is still its `client_id`, the name
+    /// trust on first use gives.
     ///
     /// # Errors
     ///
@@ -101,6 +110,8 @@ impl ClientRegistration {
         Ok(Client {
             name,
             software_id,
+            initiate_login_uri: client.initiate_login_uri.or(self.initiate_login_uri),
+            logo_uri: client.logo_uri.or(self.logo_uri),
             ..client
         })
     }
@@ -127,6 +138,8 @@ mod tests {
             allowed_scopes: scopes.iter().map(|scope| (*scope).to_owned()).collect(),
             allowed_grant_types: AllowedGrantType::ALL.to_vec(),
             software_id: Some("catalog-entry".to_owned()),
+            initiate_login_uri: Some(Url::parse("https://example.com/launch").expect("a URL")),
+            logo_uri: Some(Url::parse("https://example.com/logo.png").expect("a URL")),
         }
     }
 
@@ -156,6 +169,8 @@ mod tests {
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
                 software_id: Some("catalog-entry".to_owned()),
+                initiate_login_uri: registration.initiate_login_uri,
+                logo_uri: registration.logo_uri,
             }
         );
     }
@@ -203,8 +218,8 @@ mod tests {
     }
 
     /// A presented name replaces only a placeholder name (the `client_id`)
-    /// and a presented `software_id` fills only an empty one; the same
-    /// `software_id` again is accepted, another one is refused.
+    /// and a presented `software_id`, launch address or logo fills only an empty
+    /// one; the same `software_id` again is accepted, another one is refused.
     #[test]
     fn only_blanks_are_filled() {
         let named = client("app", &["openid"]);
@@ -212,14 +227,18 @@ mod tests {
             registration_of(&["openid"]).fill_blanks_of(named.clone()),
             Ok(Client {
                 software_id: Some("catalog-entry".to_owned()),
+                initiate_login_uri: registration_of(&["openid"]).initiate_login_uri,
+                logo_uri: registration_of(&["openid"]).logo_uri,
                 ..named.clone()
             }),
-            "a real name stands; an empty software_id is filled"
+            "a real name stands; an empty software_id, launch address and logo are filled"
         );
 
         let placeholder_named = Client {
             name: "app".to_owned(),
             software_id: Some("catalog-entry".to_owned()),
+            initiate_login_uri: Some(Url::parse("https://example.com/first").expect("a URL")),
+            logo_uri: Some(Url::parse("https://example.com/first.png").expect("a URL")),
             ..named.clone()
         };
         assert_eq!(
@@ -228,7 +247,7 @@ mod tests {
                 name: "App".to_owned(),
                 ..placeholder_named.clone()
             }),
-            "the placeholder name is replaced; the same software_id stands"
+            "the placeholder name is replaced; what the client already says stands"
         );
 
         let presenting_neither = ClientRegistration {

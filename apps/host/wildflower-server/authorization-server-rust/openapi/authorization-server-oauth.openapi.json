@@ -803,7 +803,7 @@
           "Access management"
         ],
         "summary": "`POST /authorization/register` — register a public client from its RFC\n7591 metadata and answer with it as stored.",
-        "description": "- No client holds the `client_id`: one is created, trusted on first use,\n  so a later request outside its registration still reaches the Owner\n  with a warning. `201`.\n- A client holds it and the metadata is within its registration: only\n  its blanks are filled, a `software_id` where it has none and the name\n  where it is still the `client_id`. `200`.\n- A client holds it and the metadata steps outside its registration, or\n  names another `software_id`: `400 invalid_client_metadata`, and nothing\n  changes. A registration is never widened here.\n- Another client holds the `software_id`: `400 invalid_client_metadata`,\n  and nothing changes. `$set-context` launches the one client registered\n  under a `software_id`.\n- The client is server-defined: `403 ServerDefinedClient`.\n- The client is one the host ensures, the Launcher's or the Authorization\n  app's: `403 HostEnsuredClient`, whether or not a row holds it.\n- The body isn't the JSON object described: `400 invalid_client_metadata`.\n\nAcquired through [`LiveClientsRegistrar`] (scope `wildflower/Client.c`).",
+        "description": "- No client holds the `client_id`: one is created, trusted on first use,\n  so a later request outside its registration still reaches the Owner\n  with a warning. `201`.\n- A client holds it and the metadata is within its registration: only\n  its blanks are filled, a `software_id`, `initiate_login_uri` or\n  `logo_uri` where it has none and the name where it is still the\n  `client_id`. `200`.\n- A client holds it and the metadata steps outside its registration, or\n  names another `software_id`: `400 invalid_client_metadata`, and nothing\n  changes. A registration is never widened here.\n- Another client holds the `software_id`: `400 invalid_client_metadata`,\n  and nothing changes. `$set-context` launches the one client registered\n  under a `software_id`.\n- The client is server-defined: `403 ServerDefinedClient`.\n- The client is one the host ensures, the Launcher's or the Authorization\n  app's: `403 HostEnsuredClient`, whether or not a row holds it.\n- The body isn't the JSON object described: `400 invalid_client_metadata`.\n\nAcquired through [`LiveClientsRegistrar`] (scope `wildflower/Client.c`).",
         "operationId": "handle_register_client",
         "requestBody": {
           "content": {
@@ -2400,6 +2400,20 @@
             ],
             "description": "The HALO catalog entry the app was registered for (RFC 7591\n`software_id`); `null` when no registration named one."
           },
+          "initiateLoginUri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The page a launcher opens to launch the app (`initiate_login_uri`);\nabsent when no registration gave one, so the app can't be launched."
+          },
+          "logoUri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The app's logo (RFC 7591 `logo_uri`); absent when no registration gave\none."
+          },
           "essential": {
             "type": "boolean",
             "description": "Whether the Owner needs this app to get in (the host app's client, the\nbrowser-session client, the Launcher's or the Authorization app's);\ndisabling it is refused."
@@ -2485,6 +2499,20 @@
             ],
             "description": "The HALO catalog entry the client was registered for; absent when it\nwas registered any other way."
           },
+          "initiate_login_uri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The page that starts the client's sign-in when opened with `iss` and\n`launch`; absent when no registration gave one."
+          },
+          "logo_uri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's logo; absent when no registration gave one."
+          },
           "registration_client_uri": {
             "type": "string",
             "description": "The client's configuration endpoint, where it is read and deleted."
@@ -2556,6 +2584,20 @@
               "null"
             ],
             "description": "The HALO catalog entry the client is registered for, at most 255\ncharacters with no control characters."
+          },
+          "initiate_login_uri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The page that starts the client's sign-in when opened with `iss` and\n`launch`, a SMART app's launch URL (OpenID Connect Dynamic Client\nRegistration §2): an absolute URL without a fragment, `https`, or\n`http` to `localhost`, `127.0.0.0/8` or `[::1]`."
+          },
+          "logo_uri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's logo: an absolute `https` URL."
           }
         }
       },

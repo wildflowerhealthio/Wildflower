@@ -32,7 +32,7 @@ use crate::http::middleware::session_cookie_bearer::present_session_cookie_beare
 use crate::http::middleware::tunnel_front::refuse_misdirected_requests;
 use crate::http::tunnel_listener::tls::TunnelTlsAcceptor;
 use crate::http::tunnel_listener::{TunnelListener, TunnelVisitor};
-use crate::http::{not_found, root_fallback};
+use crate::http::{not_found, root_fallback, server_catalog};
 use crate::retired_tables::drop_retired_tables;
 use crate::{ServerObservers, WildflowerServerConfig};
 
@@ -471,6 +471,8 @@ pub async fn set_up(
             )),
         )
         .merge(gated_databases)
+        // `/apps`: the server's own app catalog, ungated as HALO's is.
+        .merge(server_catalog::router())
         // No slice claimed the route: the FHIR API when the request is FHIR's,
         // else `404`, pointing a browser at the hosted launcher (the server
         // serves no UI of its own). See `root_fallback.rs` and `not_found.rs`.

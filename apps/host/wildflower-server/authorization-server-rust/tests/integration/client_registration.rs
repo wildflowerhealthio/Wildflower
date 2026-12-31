@@ -26,6 +26,8 @@ fn catalog_metadata(client_id: &str) -> Value {
         "client_name": "Catalog App",
         "scope": "openid patient/*.rs",
         "software_id": "catalog-entry-1",
+        "initiate_login_uri": "https://app.example/launch",
+        "logo_uri": "https://app.example/logo.png",
     })
 }
 
@@ -134,6 +136,8 @@ async fn a_preassigned_client_id_is_registered_and_reads_back() {
             "client_name": "Catalog App",
             "scope": "openid patient/*.rs",
             "software_id": "catalog-entry-1",
+            "initiate_login_uri": "https://app.example/launch",
+            "logo_uri": "https://app.example/logo.png",
             "registration_client_uri":
                 format!("{SERVER_ORIGIN}/authorization/register/{CATALOG_CLIENT_ID}"),
         }),
@@ -378,7 +382,9 @@ async fn re_registering_other_metadata_is_refused_and_changes_nothing() {
 /// is `400 invalid_client_metadata`, as is a `client_id`, `software_id` or
 /// `client_name` too long or holding a control character, a `client_id` or
 /// `client_name` holding a bidirectional formatting character, a `client_id`
-/// that is a dot segment, a `scope` too long, or a field of the wrong type; a
+/// that is a dot segment, an `initiate_login_uri` that isn't `https` or loopback
+/// `http` without a fragment, a `logo_uri` that isn't `https`, a `scope` too
+/// long, or a field of the wrong type; a
 /// missing or malformed redirect URI, one in an app's own scheme, one with a
 /// fragment, plain `http` to a host that isn't loopback, or more than 20 is
 /// `400 invalid_redirect_uri`. Nothing is stored either way.
@@ -422,6 +428,31 @@ async fn metadata_the_server_cannot_register_is_refused_with_the_rfc_codes() {
             "redirect_uris",
             Some(serde_json::json!(["/cb"])),
             "invalid_redirect_uri",
+        ),
+        (
+            "initiate_login_uri",
+            Some(serde_json::json!("http://app.example/launch")),
+            "invalid_client_metadata",
+        ),
+        (
+            "initiate_login_uri",
+            Some(serde_json::json!("https://app.example/launch#top")),
+            "invalid_client_metadata",
+        ),
+        (
+            "initiate_login_uri",
+            Some(serde_json::json!("javascript:alert(1)")),
+            "invalid_client_metadata",
+        ),
+        (
+            "logo_uri",
+            Some(serde_json::json!("http://localhost/logo.png")),
+            "invalid_client_metadata",
+        ),
+        (
+            "logo_uri",
+            Some(serde_json::json!("data:image/svg+xml,<svg/>")),
+            "invalid_client_metadata",
         ),
         (
             "client_id",
@@ -661,14 +692,14 @@ async fn response_types_are_the_ones_the_grant_types_imply() {
 async fn unknown_metadata_is_ignored() {
     let (g, owner_token, _db) = spin_up();
     let metadata = catalog_metadata_with(&serde_json::json!({
-        "logo_uri": "https://app.example/logo.png",
+        "policy_uri": "https://app.example/privacy",
         "contacts": ["support@app.example"],
         "example_extension": { "nested": true },
     }));
     let res = register(&g, &owner_token, &metadata).await;
     assert_eq!(res.status(), StatusCode::CREATED);
     let registered = body_json(res.into_body()).await;
-    for unknown in ["logo_uri", "contacts", "example_extension"] {
+    for unknown in ["policy_uri", "contacts", "example_extension"] {
         assert!(registered.get(unknown).is_none(), "{unknown}");
     }
 }
@@ -1175,8 +1206,8 @@ async fn a_disabled_host_ensured_client_is_enabled_at_boot() {
     );
 }
 
-/// The Owner's list carries the catalog entry a client was registered for,
-/// and why the server keeps each client the registration endpoint refuses,
+/// The Owner's list carries the catalog entry, launch address and logo a
+/// client was registered with, and why the server keeps each client the registration endpoint refuses,
 /// named as the refusal names it, whether or not the client is essential (the
 /// FHIR server UI's is kept but not essential). A client with neither, such as
 /// a SMART app the migrations seed, carries both as `null`.
@@ -1203,6 +1234,8 @@ async fn the_list_names_each_client_s_software_id_and_why_the_server_keeps_it() 
             "registeredAt": registered["registeredAt"],
             "disabledAt": null,
             "softwareId": "catalog-entry-1",
+            "initiateLoginUri": "https://app.example/launch",
+            "logoUri": "https://app.example/logo.png",
             "essential": false,
             "kept": null,
             "refreshPolicy": registered["refreshPolicy"],

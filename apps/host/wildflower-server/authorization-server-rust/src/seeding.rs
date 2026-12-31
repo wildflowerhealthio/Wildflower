@@ -10,9 +10,10 @@
 //! between boots. Each client is inserted with its refresh policy, which the
 //! upsert leaves as the Owner set it.
 //!
-//! Any other app's client is created when the Owner adds the app from the
-//! launcher or approves its first sign-in. Server Docs and WatchLifts' settings
-//! page, which the App Catalog doesn't list, are seeded in SQL.
+//! Any other app's client is created when the Owner adds the app or approves
+//! its first sign-in. The App Catalog and Server Docs, which the Owner may
+//! remove, are set up once, by migration `0059`, and WatchLifts' settings page,
+//! which no catalog lists, by `0052`.
 
 use anyhow::Context;
 use chrono::{Duration, Utc};
@@ -211,6 +212,8 @@ impl HostEnsuredRegistration<'_> {
             disabled_at: None,
             registration_source: RegistrationSource::TrustedOnFirstUse,
             software_id: None,
+            initiate_login_uri: None,
+            logo_uri: None,
             refresh_policy: self.refresh_policy,
         }
     }
@@ -242,11 +245,11 @@ fn app_root_of(app_page: &Url) -> Url {
 /// What the Owner approved for the row since the last boot (a preview's
 /// redirect) or any other launcher the host was configured with is
 /// dropped. The row is enabled again if it was disabled. Its name,
-/// registration time and `software_id` are kept, and so is its refresh
-/// policy, which only the Owner changes, except that a row given its first
-/// `wildflower/` scope here is tightened as an approval's widening would be
-/// ([`RefreshPolicy::after_widening`]). Nothing is written when the row
-/// already matches.
+/// registration time, `software_id`, launch address and logo are kept, and so
+/// is its refresh policy, which only the Owner changes, except that a row
+/// given its first `wildflower/` scope here is tightened as an approval's
+/// widening would be ([`RefreshPolicy::after_widening`]). Nothing is written
+/// when the row already matches.
 fn define_host_ensured_client(
     tx: &mut impl ClientsTx,
     registration: &HostEnsuredRegistration<'_>,
@@ -263,6 +266,8 @@ fn define_host_ensured_client(
         registered_at: stored.registered_at,
         disabled_at: None,
         software_id: stored.software_id.clone(),
+        initiate_login_uri: stored.initiate_login_uri.clone(),
+        logo_uri: stored.logo_uri.clone(),
         refresh_policy: stored
             .refresh_policy
             .after_widening(&stored.allowed_scopes, &defined.allowed_scopes),
@@ -310,6 +315,8 @@ fn ensure_fhir_ui_client(
         disabled_at: None,
         registration_source: RegistrationSource::ServerDefined,
         software_id: None,
+        initiate_login_uri: None,
+        logo_uri: None,
         refresh_policy: FHIR_UI_REFRESH_POLICY,
     };
     tx.upsert_client(&client)
@@ -366,6 +373,8 @@ fn ensure_essential_clients(
         disabled_at: None,
         registration_source: RegistrationSource::ServerDefined,
         software_id: None,
+        initiate_login_uri: None,
+        logo_uri: None,
         refresh_policy: HOST_APP_REFRESH_POLICY,
     };
     tx.upsert_client(&wildflower_host_app_client)
@@ -382,6 +391,8 @@ fn ensure_essential_clients(
         disabled_at: None,
         registration_source: RegistrationSource::ServerDefined,
         software_id: None,
+        initiate_login_uri: None,
+        logo_uri: None,
         refresh_policy: BROWSER_SESSION_CLIENT_REFRESH_POLICY,
     };
     tx.upsert_client(&browser_session_client)
@@ -656,6 +667,8 @@ mod tests {
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
                 software_id: None,
+                initiate_login_uri: None,
+                logo_uri: None,
                 refresh_policy: LAUNCHER_REFRESH_POLICY,
             }
         );
@@ -734,6 +747,7 @@ mod tests {
         let first = seed_and_read(&launcher_at("https://apps.example/launcher/?theme=dark"));
         assert_eq!(first, defined_for("https://apps.example/launcher/"));
 
+        let logo_uri = Url::parse("https://apps.example/logo.png").expect("url");
         let store = SqliteGrantStore::new(pool.clone()).expect("open grant store");
         store
             .write(|tx| {
@@ -748,17 +762,18 @@ mod tests {
                     ..first.clone()
                 })?;
                 tx.set_client_disabled(crate::LAUNCHER_CLIENT_ID, Some(Utc::now()))?;
-                tx.set_client_name_and_software_id(
-                    crate::LAUNCHER_CLIENT_ID,
-                    "Wildflower Launcher",
-                    Some("launcher-entry"),
-                )
+                tx.set_client_description(&Client {
+                    software_id: Some("launcher-entry".to_owned()),
+                    logo_uri: Some(logo_uri.clone()),
+                    ..first.clone()
+                })
             })
             .expect("the Owner approves a preview, and the row is disabled");
         assert_eq!(
             seed_and_read(&launcher_at("https://apps.example/launcher/")),
             Client {
                 software_id: Some("launcher-entry".to_owned()),
+                logo_uri: Some(logo_uri.clone()),
                 ..defined_for("https://apps.example/launcher/")
             },
             "a later boot drops the preview and the scope, and enables the row"
@@ -768,6 +783,7 @@ mod tests {
             seed_and_read(&launcher_at("https://other.example/")),
             Client {
                 software_id: Some("launcher-entry".to_owned()),
+                logo_uri: Some(logo_uri.clone()),
                 ..defined_for("https://other.example/")
             },
             "another launcher replaces the first"

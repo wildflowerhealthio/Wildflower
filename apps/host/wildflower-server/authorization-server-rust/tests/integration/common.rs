@@ -381,6 +381,8 @@ pub fn seed_client_with_redirect(
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
                 software_id: None,
+                initiate_login_uri: None,
+                logo_uri: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })
@@ -413,6 +415,8 @@ pub fn seed_test_client(db: &TestDb) {
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
                 software_id: None,
+                initiate_login_uri: None,
+                logo_uri: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })
@@ -945,6 +949,8 @@ pub fn seed_confidential_client(
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
                 software_id: None,
+                initiate_login_uri: None,
+                logo_uri: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })

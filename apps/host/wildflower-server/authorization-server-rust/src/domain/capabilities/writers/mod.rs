@@ -74,7 +74,7 @@ mod tests {
     /// define them.
     const CLIENT_REGISTRATION_CALLS: &[&str] = &[
         ".insert_client(",
-        ".set_client_name_and_software_id(",
+        ".set_client_description(",
         ".delete_client(",
     ];
 

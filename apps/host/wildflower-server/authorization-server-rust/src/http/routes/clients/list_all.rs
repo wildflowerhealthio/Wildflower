@@ -48,6 +48,16 @@ pub(crate) struct ClientBody {
     /// `software_id`); `null` when no registration named one.
     #[schema(required = true)]
     software_id: Option<String>,
+    /// The page a launcher opens to launch the app (`initiate_login_uri`);
+    /// absent when no registration gave one, so the app can't be launched.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    initiate_login_uri: Option<Url>,
+    /// The app's logo (RFC 7591 `logo_uri`); absent when no registration gave
+    /// one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    logo_uri: Option<Url>,
     /// Whether the Owner needs this app to get in (the host app's client, the
     /// browser-session client, the Launcher's or the Authorization app's);
     /// disabling it is refused.
@@ -108,6 +118,8 @@ impl From<ClientView> for ClientBody {
             registered_at: client.registered_at,
             disabled_at: client.disabled_at,
             software_id: client.software_id,
+            initiate_login_uri: client.initiate_login_uri,
+            logo_uri: client.logo_uri,
             essential,
             kept,
             refresh_policy: client.refresh_policy.into(),

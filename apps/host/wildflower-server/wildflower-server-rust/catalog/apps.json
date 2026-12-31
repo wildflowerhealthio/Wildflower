@@ -1,0 +1,89 @@
+[
+  {
+    "id": "06aca74c-62ff-491a-a66f-400c23e5e945",
+    "name": "Wildflower App Catalog",
+    "description": "Browse apps that work with this server, read what each one asks for, and add the ones you want. An app you add is set up on this server, ready for you to put on your home screen; one you remove is signed out and can no longer use your data.",
+    "descriptionShort": "Find apps that work with this server, and add or remove them.",
+    "type": "smart-app",
+    "contentLanguage": "en-CA",
+    "helpUrl": "https://app-catalog.wildflowerhealth.io/",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/app-catalog.png",
+    "privacyPolicyUrl": "https://wildflowerhealth.io/privacy-policy/",
+    "termsOfServiceUrl": "https://wildflowerhealth.io/terms/",
+    "launchUrl": "https://app-catalog.wildflowerhealth.io/",
+    "eligibilityCriteria": "Anyone who runs a Wildflower server.",
+    "contacts": [
+      {
+        "title": "Ruth Marks",
+        "email": "ruthmarks151@gmail.com"
+      },
+      {
+        "title": "Issues and questions",
+        "url": "https://github.com/wildflowerhealthio/Wildflower/issues"
+      }
+    ],
+    "publisher": {
+      "id": "5a3385ad-9a2b-4dc6-85a0-5b874da0b019",
+      "name": "Wildflower Health",
+      "url": "https://wildflowerhealth.io/"
+    },
+    "isEnrolling": true,
+    "registrationModes": ["preassigned"],
+    "preassignedCredentials": {
+      "clientId": "bd9c825b55b0b3e30e798f0831c8596b",
+      "redirectUris": ["https://app-catalog.wildflowerhealth.io/"],
+      "grantTypes": ["authorization_code", "refresh_token"],
+      "tokenEndpointAuthMethod": "none"
+    },
+    "scopes": ["openid", "launch", "wildflower/Client.crd"]
+  },
+  {
+    "id": "36a8d5fb-cb9e-4353-b0b8-42d98632216a",
+    "name": "Wildflower Server Docs",
+    "description": "The reference for this server's own API: every request it answers, what each one takes and what it sends back. Sign in to try any of them against this server from the page.",
+    "descriptionShort": "Read about this server's API, and try its requests from the page.",
+    "type": "smart-app",
+    "contentLanguage": "en-CA",
+    "tags": ["developer"],
+    "helpUrl": "https://server-docs.wildflowerhealth.io/",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/server-docs.png",
+    "privacyPolicyUrl": "https://wildflowerhealth.io/privacy-policy/",
+    "termsOfServiceUrl": "https://wildflowerhealth.io/terms/",
+    "launchUrl": "https://server-docs.wildflowerhealth.io/",
+    "eligibilityCriteria": "Anyone who runs a Wildflower server or builds an app for one.",
+    "contacts": [
+      {
+        "title": "Ruth Marks",
+        "email": "ruthmarks151@gmail.com"
+      },
+      {
+        "title": "Issues and questions",
+        "url": "https://github.com/wildflowerhealthio/Wildflower/issues"
+      }
+    ],
+    "publisher": {
+      "id": "5a3385ad-9a2b-4dc6-85a0-5b874da0b019",
+      "name": "Wildflower Health",
+      "url": "https://wildflowerhealth.io/"
+    },
+    "isEnrolling": true,
+    "registrationModes": ["preassigned"],
+    "preassignedCredentials": {
+      "clientId": "664a01e8614050cd82ffe90350b81413",
+      "redirectUris": ["https://server-docs.wildflowerhealth.io/"],
+      "grantTypes": ["authorization_code", "refresh_token"],
+      "tokenEndpointAuthMethod": "none"
+    },
+    "scopes": [
+      "openid",
+      "profile",
+      "fhirUser",
+      "launch",
+      "launch/patient",
+      "offline_access",
+      "wildflower/launch",
+      "system/*.cruds",
+      "wildflower/*.cruds"
+    ]
+  }
+]

@@ -9,6 +9,7 @@ import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Array, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import serverCatalogJson from '../../../host/wildflower-server/wildflower-server-rust/catalog/apps.json' with { type: 'json' }
 import catalogJson from '../public/apps.json' with { type: 'json' }
 
 // Static `?raw` imports, so CI runs this test when any of these files changes.
@@ -57,4 +58,16 @@ describe('the registration of each Wildflower app', () => {
       expect(config).toContain(`'${scopes?.join(' ')}'`)
     }
   )
+})
+
+describe('the catalog a Wildflower server publishes of its own apps', () => {
+  it('should be a HALO catalog with nothing the schema doesn’t know', () => {
+    const serverCatalog = Schema.decodeUnknownSync(AppCatalog.Catalog, {
+      onExcessProperty: 'error',
+    })(serverCatalogJson)
+    expect(serverCatalog.map(({ name }) => name)).toEqual([
+      'Wildflower App Catalog',
+      'Wildflower Server Docs',
+    ])
+  })
 })

@@ -119,6 +119,8 @@ async fn authorize_disabled_client_is_still_rejected() {
                 disabled_at: Some(Utc::now()),
                 registration_source: RegistrationSource::TrustedOnFirstUse,
                 software_id: None,
+                initiate_login_uri: None,
+                logo_uri: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })

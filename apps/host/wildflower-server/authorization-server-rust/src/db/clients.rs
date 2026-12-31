@@ -4,11 +4,12 @@
 use chrono::{DateTime, Duration, Utc};
 use diesel::expression::AsExpression;
 use diesel::prelude::*;
-use diesel::sql_types::{BigInt, Nullable};
+use diesel::sql_types::{BigInt, Nullable, Text};
 use diesel::sqlite::Sqlite;
+use url::Url;
 
 use crate::db::grant_store::SqliteGrantTx;
-use crate::db::shared::{json_text_column, text_enum_column};
+use crate::db::shared::{json_text_column, text_enum_column, UrlText};
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::client::{
     AllowedGrantType, Client, ClientKind, RefreshPolicy, RegistrationSource,
@@ -31,6 +32,8 @@ diesel::table! {
         refresh_max_ttl_seconds -> Nullable<BigInt>,
         refresh_ends_with_browser_session -> Bool,
         software_id -> Nullable<Text>,
+        initiate_login_uri -> Nullable<Text>,
+        logo_uri -> Nullable<Text>,
     }
 }
 
@@ -38,7 +41,7 @@ json_text_column!(
     /// A client's `redirect_uris` allowlist as a JSON TEXT column — an array of
     /// absolute URL strings.
     JsonUrls,
-    Vec<url::Url>
+    Vec<Url>
 );
 json_text_column!(
     /// A client's `allowed_grant_types` as a JSON TEXT column (the wire
@@ -92,6 +95,39 @@ impl Queryable<Nullable<BigInt>, Sqlite> for OptionalSeconds {
             })
             .transpose()
             .map(Self)
+    }
+}
+
+/// A URL a client may leave out as a nullable TEXT column, `NULL` for none. A
+/// stored text that isn't a URL is a read error, not a panic.
+#[derive(Debug)]
+pub struct OptionalUrl(Option<Url>);
+
+impl From<Option<Url>> for OptionalUrl {
+    fn from(url: Option<Url>) -> Self {
+        Self(url)
+    }
+}
+
+impl From<OptionalUrl> for Option<Url> {
+    fn from(column: OptionalUrl) -> Self {
+        column.0
+    }
+}
+
+impl AsExpression<Nullable<Text>> for OptionalUrl {
+    type Expression = <Option<UrlText> as AsExpression<Nullable<Text>>>::Expression;
+
+    fn as_expression(self) -> Self::Expression {
+        AsExpression::<Nullable<Text>>::as_expression(self.0.map(UrlText))
+    }
+}
+
+impl Queryable<Nullable<Text>, Sqlite> for OptionalUrl {
+    type Row = Option<UrlText>;
+
+    fn build(url: Option<UrlText>) -> diesel::deserialize::Result<Self> {
+        Ok(Self(url.map(Url::from)))
     }
 }
 
@@ -198,9 +234,9 @@ impl ClientsTx for SqliteGrantTx<'_> {
     /// so a seeded client's definition always matches the code, and by the
     /// grant recorder's trust-on-first-use registration. Uses `ON CONFLICT …
     /// DO UPDATE`, so it never deletes the row and preserves `registered_at`,
-    /// `disabled_at`, `software_id` and the refresh policy — the original
-    /// registration time, any admin disable, the catalog entry it was
-    /// registered for and the Owner's refresh limits survive rather than
+    /// `disabled_at`, `software_id`, the launch address, the logo and the
+    /// refresh policy — the original registration time, any admin disable,
+    /// what it was registered with and the Owner's refresh limits survive rather than
     /// being reset.
     fn upsert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError> {
         let conn = &mut *self.conn;
@@ -234,23 +270,25 @@ impl ClientsTx for SqliteGrantTx<'_> {
         Ok(())
     }
 
-    /// Write a client's `name` and `software_id`, returning whether a row
-    /// matched. Only those columns are written.
-    fn set_client_name_and_software_id(
+    /// Write `client`'s `name`, `software_id`, `initiate_login_uri` and
+    /// `logo_uri`, returning whether a row matched. Only those columns are
+    /// written.
+    fn set_client_description(
         &mut self,
-        client_id: &str,
-        name: &str,
-        software_id: Option<&str>,
+        client: &Client,
     ) -> Result<bool, AuthorizationServerError> {
         let conn = &mut *self.conn;
-        let updated = diesel::update(clients::table.find(client_id))
-            .set((clients::name.eq(name), clients::software_id.eq(software_id)))
+        let updated = diesel::update(clients::table.find(&client.client_id))
+            .set((
+                clients::name.eq(&client.name),
+                clients::software_id.eq(&client.software_id),
+                clients::initiate_login_uri
+                    .eq(OptionalUrl::from(client.initiate_login_uri.clone())),
+                clients::logo_uri.eq(OptionalUrl::from(client.logo_uri.clone())),
+            ))
             .execute(conn)
             .map_err(|e| {
-                AuthorizationServerError::infrastructure(
-                    "set_client_name_and_software_id failed",
-                    e,
-                )
+                AuthorizationServerError::infrastructure("set_client_description failed", e)
             })?;
         Ok(updated > 0)
     }
@@ -276,8 +314,8 @@ mod tests {
     use proptest::prelude::*;
 
     /// A client with every field drawn independently: public or confidential,
-    /// server-defined or trusted on first use, disabled or not, with a
-    /// `software_id` or without.
+    /// server-defined or trusted on first use, disabled or not, with or
+    /// without a `software_id`, a launch address and a logo.
     fn arb_client() -> impl Strategy<Value = Client> {
         (
             "[a-zA-Z0-9_-]{1,32}",
@@ -293,7 +331,13 @@ mod tests {
                 Just(RegistrationSource::TrustedOnFirstUse)
             ],
             arb_refresh_policy(),
-            prop::option::of("[a-z0-9-]{1,36}"),
+            // What the app says of itself, together: a strategy tuple holds
+            // twelve at most.
+            (
+                prop::option::of("[a-z0-9-]{1,36}"),
+                prop::option::of(arb_url()),
+                prop::option::of(arb_url()),
+            ),
         )
             .prop_map(
                 |(
@@ -307,7 +351,7 @@ mod tests {
                     disabled_at,
                     registration_source,
                     refresh_policy,
-                    software_id,
+                    (software_id, initiate_login_uri, logo_uri),
                 )| Client {
                     client_id,
                     name,
@@ -320,6 +364,8 @@ mod tests {
                     disabled_at,
                     registration_source,
                     software_id,
+                    initiate_login_uri,
+                    logo_uri,
                     refresh_policy,
                 },
             )
@@ -454,30 +500,34 @@ mod tests {
             prop_assert_eq!(fetched, Some(client));
         }
 
-        /// Setting a client's name and `software_id` writes only those two
-        /// columns, clearing the `software_id` with `None`; deleting it
-        /// removes the row. Each reports a miss for an id with no row.
+        /// Setting what a client says of itself writes its name,
+        /// `software_id`, launch address and logo and no other column,
+        /// clearing one with `None`; deleting it removes the row. Each
+        /// reports a miss for an id with no row.
         #[test]
-        fn set_name_and_software_id_then_delete(
-            client in arb_client(),
-            name in "[ -~]{0,48}",
-            software_id in prop::option::of("[a-z0-9-]{1,36}"),
-        ) {
+        fn set_description_then_delete(client in arb_client(), other in arb_client()) {
             let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
             prop_assume!(!seeded_client_ids(&store).contains(&client.client_id));
             store.write(|tx| tx.insert_client(&client)).expect("insert");
 
+            let described = Client { client_id: client.client_id.clone(), ..other.clone() };
             prop_assert!(store
-                .write(|tx| tx.set_client_name_and_software_id(&client.client_id, &name, software_id.as_deref()))
+                .write(|tx| tx.set_client_description(&described))
                 .expect("update"));
             let fetched = store.read(|tx| tx.client_by_id(&client.client_id)).expect("query");
-            prop_assert_eq!(fetched, Some(Client { name, software_id, ..client.clone() }));
+            prop_assert_eq!(fetched, Some(Client {
+                name: other.name,
+                software_id: other.software_id,
+                initiate_login_uri: other.initiate_login_uri,
+                logo_uri: other.logo_uri,
+                ..client.clone()
+            }));
 
             prop_assert!(store.write(|tx| tx.delete_client(&client.client_id)).expect("delete"));
             prop_assert_eq!(store.read(|tx| tx.client_by_id(&client.client_id)).expect("query"), None);
             prop_assert!(!store.write(|tx| tx.delete_client(&client.client_id)).expect("delete"));
             prop_assert!(!store
-                .write(|tx| tx.set_client_name_and_software_id(&client.client_id, "ghost", None))
+                .write(|tx| tx.set_client_description(&client))
                 .expect("update"));
         }
     }
@@ -523,7 +573,7 @@ mod tests {
 
     /// Upserting an existing client updates its name and registration in
     /// place but keeps its first `registered_at`, the Owner's disable, its
-    /// `software_id` and its refresh policy.
+    /// `software_id`, launch address and logo, and its refresh policy.
     #[test]
     fn upsert_updates_registration_but_preserves_registered_at_disable_and_refresh_policy() {
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
@@ -541,6 +591,8 @@ mod tests {
             disabled_at: Some(disabled_at),
             registration_source: RegistrationSource::TrustedOnFirstUse,
             software_id: Some("catalog-entry".to_string()),
+            initiate_login_uri: Some(Url::parse("https://app.example/launch").unwrap()),
+            logo_uri: Some(Url::parse("https://app.example/logo.png").unwrap()),
             refresh_policy: RefreshPolicy {
                 idle_ttl: Some(Duration::minutes(30)),
                 max_ttl: None,
@@ -559,6 +611,8 @@ mod tests {
         client.disabled_at = None;
         client.registration_source = RegistrationSource::ServerDefined;
         client.software_id = None;
+        client.initiate_login_uri = None;
+        client.logo_uri = None;
         client.refresh_policy = RefreshPolicy {
             idle_ttl: None,
             max_ttl: Some(Duration::days(1)),
@@ -580,6 +634,13 @@ mod tests {
             "seeding marks the rows it owns server-defined"
         );
         assert_eq!(fetched.software_id, Some("catalog-entry".to_string()));
+        assert_eq!(
+            [fetched.initiate_login_uri, fetched.logo_uri],
+            [
+                Url::parse("https://app.example/launch").ok(),
+                Url::parse("https://app.example/logo.png").ok()
+            ]
+        );
         assert_eq!(
             fetched.refresh_policy, first_refresh_policy,
             "only the Owner changes a refresh policy"
@@ -626,14 +687,15 @@ mod tests {
 
     /// The clients a fresh database holds before boot-time seeding: the
     /// launcher's (`0012`), Wildflower Authorization's (`0031`), Server Docs'
-    /// (`0007`) and WatchLifts' settings page's (`0052`), each as later
+    /// (`0007`), WatchLifts' settings page's (`0052`) and the App Catalog's
+    /// (`0059`), each as later
     /// migrations leave it. An app the App Catalog lists has none (`0057`
     /// removes the rows earlier migrations seeded): its client is created when
     /// the Owner adds it or approves its first sign-in. Every hand-written row
     /// decodes back to a valid `Client`, the guard that the SQL seeds' JSON
     /// columns and `registered_at` text stay in the shape the read path parses.
     #[test]
-    fn migrations_seed_only_the_clients_no_catalog_entry_registers() {
+    fn migrations_seed_only_the_clients_no_public_catalog_lists() {
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
         let clients = store
             .read(|tx| tx.list_clients())
@@ -646,6 +708,7 @@ mod tests {
                 "41525769337d543d1206bfcca47f2e99",
                 "664a01e8614050cd82ffe90350b81413",
                 "7277e898bee8ac81ea44788236e619a5",
+                "bd9c825b55b0b3e30e798f0831c8596b",
             ]
         );
         for client in clients {
