@@ -472,9 +472,12 @@ interface ConstituentStating {
  * @remarks
  * Two files can give two doctors one number. So a reference by it copied
  * from one file's record into the other's says whom its own file meant. One
- * its own file leaves unclear stays as it is, and unlinked: nothing an edit
- * adds is read as the terminal record's file means it
- * (`RecordKeyIndex.recordKeyNamedByLogicalReference`).
+ * its own file leaves unclear stays as it is, and unlinked: the terminal
+ * record's file is read only for the very references it holds
+ * (`RecordKeyIndex.recordKeyNamedByLogicalReference`), so a copy is not read
+ * as that file means it, though the file holds another by the same number.
+ * A copy equal to one the terminal record holds is that one, and the
+ * synthesis keeps the terminal record's.
  */
 const asHeldByTerminal = (
   plan: ImportPlan.Type,

@@ -122,8 +122,9 @@ const literalReferenceOfAll = (
   )
 
 /**
- * The literal reference `table` lands `logicalReference`, held by `holder`,
- * on. `None` when it lands on a stub or nowhere.
+ * The literal reference `table` lands `heldReference`, a logical reference
+ * held by `holder`, on. `None` when it lands on a stub or nowhere, and for
+ * any other reference.
  *
  * - It names a record: that record's literal target.
  * - It is one of several records': the one literal they all land on, as they
@@ -134,23 +135,25 @@ const literalReferenceOfAll = (
 const literalReferenceFor = (
   table: Type,
   holder: RecordKeyIndex.Holder,
-  logicalReference: LogicalReference.Type
+  heldReference: ReferenceType
 ): Option.Option<string> => {
   const recordKeyNamed = RecordKeyIndex.recordKeyNamedByLogicalReference(
     table.recordKeyIndex,
     holder,
-    logicalReference
+    heldReference
   )
   if (Option.isSome(recordKeyNamed)) return literalReferenceOfRecord(table, recordKeyNamed.value)
 
   const recordKeysSharing = RecordKeyIndex.recordKeysSharing(
     table.recordKeyIndex,
     holder,
-    logicalReference
+    heldReference
   )
   return Arr.isNonEmptyReadonlyArray(recordKeysSharing)
     ? literalReferenceOfAll(table, recordKeysSharing)
-    : HashMap.get(table.externalLinks, LogicalReference.key(logicalReference))
+    : Option.flatMap(LogicalReference.tryFromReference(heldReference), (logicalReference) =>
+        HashMap.get(table.externalLinks, LogicalReference.key(logicalReference))
+      )
 }
 
 /**
@@ -165,9 +168,7 @@ const literalReferenceIfLanded = (
   heldReference: ReferenceType
 ): Option.Option<string> =>
   heldReference.reference === null
-    ? Option.flatMap(LogicalReference.tryFromReference(heldReference), (unlinkedReference) =>
-        literalReferenceFor(table, holder, unlinkedReference)
-      )
+    ? literalReferenceFor(table, holder, heldReference)
     : literalReferenceForSourceUrl(table, heldReference.reference)
 
 /** What the stub `heldReference`, a logical reference with no `display` of its own, lands on shows; `None` when it lands on none, or has one. */
@@ -178,12 +179,11 @@ const stubDisplayFor = (
 ): Option.Option<string> =>
   pipe(
     Option.liftPredicate(heldReference, ({ display }) => display === null),
-    Option.flatMap(LogicalReference.tryFromReference),
-    Option.flatMap((unlinkedReference) =>
+    Option.flatMap((logicalReference) =>
       RecordKeyIndex.recordKeyNamedByLogicalReference(
         table.recordKeyIndex,
         holder,
-        unlinkedReference
+        logicalReference
       )
     ),
     Option.flatMap((key) => OnePerRecord.get(table.targets, key)),

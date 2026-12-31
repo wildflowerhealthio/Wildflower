@@ -6,11 +6,7 @@
  * @packageDocumentation
  */
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
-import {
-  type FhirResourceWithId,
-  LogicalReference,
-  ResourceReferences,
-} from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResourceWithId, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { HashSet, Option, pipe } from 'effect'
 
@@ -44,9 +40,7 @@ type Type = TextKeyedMap.Type<FhirResourceWithId, Write>
  * record is in no file set, so nothing but the import says what it names.
  */
 const linkFor = (table: ReferenceTable.Type, heldReference: ReferenceType): Option.Option<string> =>
-  Option.flatMap(LogicalReference.tryFromReference(heldReference), (unlinkedReference) =>
-    ReferenceTable.literalReferenceFor(table, Option.none(), unlinkedReference)
-  )
+  ReferenceTable.literalReferenceFor(table, Option.none(), heldReference)
 
 /** Whether `table` links a reference of `resource`: one of its unlinked references gains a link ({@link linkFor}). */
 const gainsLink = (table: ReferenceTable.Type, resource: FhirResourceWithId): boolean =>

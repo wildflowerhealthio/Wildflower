@@ -142,10 +142,10 @@ const unclearReferralsBy = (
   recordKeyIndex: RecordKeyIndex.Type,
   record: IncomingRecord.Type
 ): readonly RecordReferences.UnclearReferral[] =>
-  Arr.filterMap(unlinkedReferencesOf(record), (unlinkedReference) =>
+  Arr.filterMap(ResourceReferences.collect(IncomingResource.resourceOf(record)), ({ reference }) =>
     Option.map(
       Option.liftPredicate(
-        RecordKeyIndex.recordKeysSharing(recordKeyIndex, Option.some(record), unlinkedReference),
+        RecordKeyIndex.recordKeysSharing(recordKeyIndex, Option.some(record), reference),
         Arr.isNonEmptyReadonlyArray
       ),
       (keys) => ({ referrer: RecordKeyed.keyOf(record), keys })

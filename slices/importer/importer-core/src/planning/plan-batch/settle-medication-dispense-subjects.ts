@@ -88,9 +88,9 @@ const sharedReferenceIn = (
   reference: ReferenceType
 ): Option.Option<LogicalReference.Key> =>
   LogicalReference.tryFromReference(reference).pipe(
-    Option.filter((logicalReference) =>
+    Option.filter(() =>
       Arr.isNonEmptyReadonlyArray(
-        RecordKeyIndex.recordKeysSharing(recordKeyIndex, Option.none(), logicalReference)
+        RecordKeyIndex.recordKeysSharing(recordKeyIndex, Option.none(), reference)
       )
     ),
     Option.map(LogicalReference.key)

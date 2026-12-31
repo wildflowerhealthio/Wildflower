@@ -20,7 +20,7 @@ import {
   onlyElement,
   TextKeyedMap,
 } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Function, HashMap, Option } from 'effect'
+import { Array as Arr, Function, HashMap, Option, Schema } from 'effect'
 
 import * as FileSetMember from './file-set-member.ts'
 import * as IncomingRecord from './incoming-record.ts'
@@ -42,8 +42,8 @@ type RecordKeysBy<IndexKey> = TextKeyedMap.Type<IndexKey, Arr.NonEmptyReadonlyAr
 /**
  * Who holds a reference, as a reference is read from there: a record of the
  * import, or `None` for one of none, as a server record is. A logical
- * reference the record's own resource holds is read as its file set means it
- * (`FileSetMember.takenFrom`).
+ * reference the record's own resource holds, that very reference, is read as
+ * its file set means it (`FileSetMember.takenFrom`).
  */
 type Holder = Option.Option<FileSetMember.Type & IncomingResource.Type>
 
@@ -217,32 +217,76 @@ const sharedReferenceOf = (
 ): Option.Option<RecordReferences.SharedReference> =>
   HashMap.get(bySharedReference, LogicalReference.key(unlinkedReference))
 
-/** Whether `record`'s own resource, as its file brought it, holds `unlinkedReference`. */
-const holdsAsRead = (
-  record: IncomingResource.Type,
+const isSameReference = Schema.equivalence(IdentifierAndReference.ReferenceSchema)
+
+/**
+ * The references each record's own resource holds, as its file brought it,
+ * by that resource: collected once per resource, however many of its
+ * references are read.
+ *
+ * @remarks
+ * Keyed weakly by the resource object, which a record holds and never
+ * changes, so an entry lives as long as its record and is never stale.
+ */
+const referencesHeldAsReadByResource = new WeakMap<FhirResource, readonly ReferenceType[]>()
+
+/** The references `record`'s own resource holds, as its file brought it ({@link referencesHeldAsReadByResource}). */
+const referencesHeldAsReadOf = (record: IncomingResource.Type): readonly ReferenceType[] => {
+  const resource = IncomingResource.resourceOf(record)
+  const known = referencesHeldAsReadByResource.get(resource)
+  if (known !== undefined) return known
+  const references = ResourceReferences.collect(resource).map(({ reference }) => reference)
+  referencesHeldAsReadByResource.set(resource, references)
+  return references
+}
+
+/**
+ * Whether `record`'s own resource, as its file brought it, holds
+ * `heldReference` itself: a reference equal to it, `display` and all. One
+ * that only shares its logical reference is another statement, perhaps
+ * another file's.
+ */
+const holdsAsRead = (record: IncomingResource.Type, heldReference: ReferenceType): boolean =>
+  referencesHeldAsReadOf(record).some((reference) => isSameReference(reference, heldReference))
+
+/**
+ * {@link recordKeyNamedByLogicalReference}, for `unlinkedReference`, a
+ * logical reference `heldReference` can name a record by.
+ */
+const recordKeyNamedAs = (
+  recordKeyIndex: Type,
+  holder: Holder,
+  heldReference: ReferenceType,
   unlinkedReference: LogicalReference.Type
-): boolean =>
-  ResourceReferences.collect(IncomingResource.resourceOf(record)).some(({ reference }) =>
-    Option.exists(
-      LogicalReference.tryFromReference(reference),
-      (held) => LogicalReference.key(held) === LogicalReference.key(unlinkedReference)
+): Option.Option<RecordKey.Type> =>
+  HashMap.get(recordKeyIndex.byLogicalReference, LogicalReference.key(unlinkedReference)).pipe(
+    Option.orElse(() =>
+      Option.flatMap(sharedReferenceOf(recordKeyIndex, unlinkedReference), ({ keyByFileSet }) =>
+        holder.pipe(
+          Option.filter((record) => holdsAsRead(record, heldReference)),
+          Option.flatMap((recordHolding) =>
+            HashMap.get(keyByFileSet, FileSetMember.takenFrom(recordHolding))
+          )
+        )
+      )
     )
   )
 
 /**
- * The key of the record `unlinkedReference` names, held by `holder`: the one
- * record of the import it could name (`RecordReferences.Type`'s `named`),
- * and, when several share it, the only one of them the holder's own file set
- * has: holds, or only names. `None` when the import holds no such record, and
- * when several share it and the holder's file set has none of them, or more
- * than one.
+ * The key of the record `heldReference`, a logical reference held by
+ * `holder`, names: the one record of the import it could name
+ * (`RecordReferences.Type`'s `named`), and, when several share it, the only
+ * one of them the holder's own file set has: holds, or only names. `None`
+ * when it is no logical reference, when the import holds no such record,
+ * and when several share it and the holder's file set has none of them, or
+ * more than one.
  *
  * @remarks
- * Only a reference the holder's own resource holds is read as its file means
- * it. One an edit added, copied from another record or typed, is none of the
- * file's saying, so it names none of several.
+ * Only a reference the holder's own resource holds, that very reference,
+ * is read as its file means it ({@link holdsAsRead}). One an edit added,
+ * copied from another record or typed, is none of the file's saying, so it
+ * names none of several, though the file holds another by the same number.
  *
-
  * A file means its own record by a number it writes on both. So four labs'
  * results that name their patient by one health card number are each on
  * that lab's own Patient, and go where it goes. A file that names a person
@@ -251,37 +295,42 @@ const holdsAsRead = (
 const recordKeyNamedByLogicalReference = (
   recordKeyIndex: Type,
   holder: Holder,
-  unlinkedReference: LogicalReference.Type
+  heldReference: ReferenceType
 ): Option.Option<RecordKey.Type> =>
-  HashMap.get(recordKeyIndex.byLogicalReference, LogicalReference.key(unlinkedReference)).pipe(
-    Option.orElse(() =>
-      Option.flatMap(
-        Option.all([
-          sharedReferenceOf(recordKeyIndex, unlinkedReference),
-          Option.filter(holder, (record) => holdsAsRead(record, unlinkedReference)),
-        ]),
-        ([{ keyByFileSet }, recordHolding]) =>
-          HashMap.get(keyByFileSet, FileSetMember.takenFrom(recordHolding))
-      )
-    )
+  Option.flatMap(LogicalReference.tryFromReference(heldReference), (unlinkedReference) =>
+    recordKeyNamedAs(recordKeyIndex, holder, heldReference, unlinkedReference)
   )
 
-/**
- * The keys of the records `unlinkedReference`, held by `holder`, is one of:
- * when it names none ({@link recordKeyNamedByLogicalReference}) and several
- * share it, those, at least two. None otherwise.
- */
-const recordKeysSharing = (
+/** {@link recordKeysSharing}, for `unlinkedReference`, a logical reference `heldReference` can name a record by. */
+const recordKeysSharingAs = (
   recordKeyIndex: Type,
   holder: Holder,
+  heldReference: ReferenceType,
   unlinkedReference: LogicalReference.Type
 ): readonly RecordKey.Type[] =>
-  Option.isSome(recordKeyNamedByLogicalReference(recordKeyIndex, holder, unlinkedReference))
+  Option.isSome(recordKeyNamedAs(recordKeyIndex, holder, heldReference, unlinkedReference))
     ? []
     : Option.match(sharedReferenceOf(recordKeyIndex, unlinkedReference), {
         onNone: () => [],
         onSome: ({ keys }) => keys,
       })
+
+/**
+ * The keys of the records `heldReference`, a logical reference held by
+ * `holder`, is one of: when it names none
+ * ({@link recordKeyNamedByLogicalReference}) and several share it, those,
+ * at least two. None otherwise.
+ */
+const recordKeysSharing = (
+  recordKeyIndex: Type,
+  holder: Holder,
+  heldReference: ReferenceType
+): readonly RecordKey.Type[] =>
+  Option.match(LogicalReference.tryFromReference(heldReference), {
+    onNone: () => [],
+    onSome: (unlinkedReference) =>
+      recordKeysSharingAs(recordKeyIndex, holder, heldReference, unlinkedReference),
+  })
 
 /**
  * The keys of the records `resource`, held by `holder`, can reach, each once. Its references
@@ -314,9 +363,6 @@ const reachableFrom = (
   const referenceLiterals = Arr.filterMap(references, ({ reference: literal }) =>
     Option.fromNullable(literal)
   )
-  const referenceIdentifiers = Arr.filterMap(references, ({ identifier }) =>
-    Option.filter(Option.fromNullable(identifier), IdentifierAndReference.isQualifiedIdentifier)
-  )
   const possibleProvisionalLiterals = [
     ...referenceLiterals,
     ...Option.toArray(MetaSource.sourceOf(resource)),
@@ -325,24 +371,26 @@ const reachableFrom = (
     [...referenceLiterals, ...ResourceAttachments.collectUrls(resource)],
     (text) => Option.fromNullable(URL.parse(text))
   )
-  /** The keys of the records a reference by one of `identifiers` could land on, whatever its type. */
-  const recordKeysByEach = (
-    identifiers: readonly IdentifierAndReference.QualifiedIdentifierType[]
-  ): readonly RecordKey.Type[] =>
-    identifiers
-      .flatMap((identifier) => TextKeyedMap.listAt(byIdentifier, identifier))
-      .flatMap((logicalReference) => [
-        ...Option.toArray(
-          recordKeyNamedByLogicalReference(recordKeyIndex, holder, logicalReference)
-        ),
-        ...recordKeysSharing(recordKeyIndex, holder, logicalReference),
-      ])
+  /** The keys of the records `heldReference` could land on by its identifier, when qualified, whatever its type. */
+  const recordKeysByIdentifierOf = (heldReference: ReferenceType): readonly RecordKey.Type[] =>
+    Option.fromNullable(heldReference.identifier).pipe(
+      Option.filter(IdentifierAndReference.isQualifiedIdentifier),
+      Option.map((identifier) =>
+        TextKeyedMap.listAt(byIdentifier, identifier).flatMap((unlinkedReference) => [
+          ...Option.toArray(
+            recordKeyNamedAs(recordKeyIndex, holder, heldReference, unlinkedReference)
+          ),
+          ...recordKeysSharingAs(recordKeyIndex, holder, heldReference, unlinkedReference),
+        ])
+      ),
+      Option.getOrElse((): readonly RecordKey.Type[] => [])
+    )
   return dedupeInOrderBy(
     [
       ...Arr.filterMap(possibleProvisionalLiterals, (provisionalLiteral) =>
         HashMap.get(byProvisionalLiteral, provisionalLiteral)
       ),
-      ...recordKeysByEach(referenceIdentifiers),
+      ...references.flatMap(recordKeysByIdentifierOf),
       ...possibleSourceUrls.flatMap((sourceUrl) => TextKeyedMap.listAt(bySourceUrl, sourceUrl)),
     ],
     Function.identity
@@ -381,13 +429,7 @@ const recordKeyNamedBy = (
 ): Option.Option<RecordKey.Type> =>
   Option.fromNullable(heldReference.reference).pipe(
     Option.flatMap((literal) => recordKeyUnderLiteral(recordKeyIndex, literal)),
-    Option.orElse(() =>
-      LogicalReference.tryFromReference(heldReference).pipe(
-        Option.flatMap((unlinkedReference) =>
-          recordKeyNamedByLogicalReference(recordKeyIndex, holder, unlinkedReference)
-        )
-      )
-    )
+    Option.orElse(() => recordKeyNamedByLogicalReference(recordKeyIndex, holder, heldReference))
   )
 
 /**
@@ -402,10 +444,7 @@ const namesOneOfSeveralRecords = (
   heldReference: ReferenceType
 ): boolean =>
   Option.isNone(recordKeyNamedBy(recordKeyIndex, holder, heldReference)) &&
-  Option.exists(
-    LogicalReference.tryFromReference(heldReference),
-    (unlinkedReference) => recordKeysSharing(recordKeyIndex, holder, unlinkedReference).length > 0
-  )
+  recordKeysSharing(recordKeyIndex, holder, heldReference).length > 0
 
 /** The key of the record of the import named by each reference of a resource that names one, by the reference's path. */
 type NamedRecordKeys = HashMap.HashMap<string, RecordKey.Type>
