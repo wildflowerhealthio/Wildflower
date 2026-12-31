@@ -20,7 +20,7 @@ import {
 import { CatalogAppIcon } from '../../../catalog-apps/catalog-app-icon.tsx'
 import {
   noteForBrowseRow,
-  changeFailureNoteOf,
+  changeFailureReasonOf,
   readIsForbidden,
   tookEffect,
 } from '../../../catalog-apps/catalog-app-notes.ts'
@@ -187,7 +187,7 @@ function CatalogAppNote({
 }: CatalogAppNoteProps): JSX.Element | null {
   return catalogAppChanges.failureOf(entryKey).pipe(
     Option.filter((failure) => !tookEffect(failure, standing)),
-    Option.map(changeFailureNoteOf),
+    Option.map(changeFailureReasonOf),
     Option.match({
       onSome: ({ message, serverSaid }) => (
         <span

@@ -52,7 +52,7 @@ import {
   useCatalogAppChanges,
   useCatalogAppStandings,
 } from '../../../catalog-apps/catalog-app-changes.ts'
-import { changeFailureNoteOf, tookEffect } from '../../../catalog-apps/catalog-app-notes.ts'
+import { changeFailureReasonOf, tookEffect } from '../../../catalog-apps/catalog-app-notes.ts'
 import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
 import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
 import { HomeScreenFollowUpNote } from '../../../catalog-apps/home-screen-follow-up-note.tsx'
@@ -602,7 +602,7 @@ const HomeTiles = ({
             )
           )
         ),
-        Option.map(changeFailureNoteOf),
+        Option.map(changeFailureReasonOf),
         Option.map(({ message, serverSaid }) => (
           <RefusalNotice key="add" message={message} serverSaid={serverSaid} />
         )),

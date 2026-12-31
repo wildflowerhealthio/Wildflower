@@ -287,7 +287,10 @@ describe('Browse apps rows', () => {
       ],
       [
         withoutRedirectUris.name,
-        { note: 'Can’t be added: its catalog entry is incomplete.', buttons: [] },
+        {
+          note: 'Can’t be added: its catalog entry isn’t one your server accepts. Its publisher can fix it.',
+          buttons: [],
+        },
       ],
     ])
     expect(

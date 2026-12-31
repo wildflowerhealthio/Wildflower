@@ -17,12 +17,12 @@ type RequestedRegistration = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoneInAdvance: Record<never, never>
   /**
-   * The entry's credentials can't be sent: they list no redirect URI, which
-   * the server requires, or a client id (`.`, `..`) that would rewrite the
-   * path of its configuration endpoint; or one of its scopes holds
-   * whitespace, which the server would read as several scopes; or its
-   * `launchUrl` holds a fragment, which the server refuses as the page a
-   * launcher opens.
+   * The entry asks for a registration the server would refuse, or one that
+   * can't be sent: its credentials list no redirect URI, which the server
+   * requires, or a client id (`.`, `..`) that would rewrite the path of its
+   * configuration endpoint; or one of its scopes holds whitespace, which the
+   * server would read as several scopes; or its `launchUrl` holds a fragment,
+   * which the server refuses as the page a launcher opens.
    */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Incomplete: Record<never, never>

@@ -28,7 +28,10 @@ type CatalogAppStanding = Data.TaggedEnum<{
    */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   ConfirmedAtFirstSignIn: Record<never, never>
-  /** Its entry's credentials can't be sent (see `RequestedRegistration.Incomplete`). */
+  /**
+   * Its entry asks for a registration the server would refuse, or one that
+   * can't be sent (see `RequestedRegistration.Incomplete`).
+   */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   IncompleteEntry: Record<never, never>
   /** No client holds its client id. */

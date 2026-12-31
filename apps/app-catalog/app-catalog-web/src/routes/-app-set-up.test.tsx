@@ -123,6 +123,24 @@ describe('an app’s page, for the reader’s server', () => {
     expect((await onYourServer()).queryByRole('button')).toBeNull()
   })
 
+  it('should say an entry the server wouldn’t accept can’t be added, and offer no Add', async () => {
+    const withFragment = { ...medications, launchUrl: `${medications.launchUrl}#/start` }
+    renderSiteAt(`/app/${medications.id}`, {
+      signedIn: true,
+      catalogText: JSON.stringify(
+        catalogJson.map((entry) => (entry.id === medications.id ? withFragment : entry))
+      ),
+    })
+    expect(
+      await (
+        await onYourServer()
+      ).findByText(
+        'This app can’t be added: its catalog entry isn’t one your server accepts. Its publisher can fix it.'
+      )
+    ).toBeTruthy()
+    expect((await onYourServer()).queryByRole('button', { name: `Add to ${HOST}` })).toBeNull()
+  })
+
   it('should add the app with its registration, launch page and icon, and say it is set up', async () => {
     const { server } = renderSiteAt(`/app/${medications.id}`, { signedIn: true })
     await press(`Add to ${HOST}`)

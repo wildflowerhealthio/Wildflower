@@ -20,7 +20,10 @@ const standingMessageOf = (standing: CatalogAppStanding): Option.Option<string> 
       Option.some(
         'Nothing to add in advance: the first time it signs in, your server will ask you to confirm it.'
       ),
-    IncompleteEntry: () => Option.some('Can’t be added: its catalog entry is incomplete.'),
+    IncompleteEntry: () =>
+      Option.some(
+        'Can’t be added: its catalog entry isn’t one your server accepts. Its publisher can fix it.'
+      ),
     NotAdded: () => Option.none(),
     Added: () => Option.some('Added.'),
     AddedOutsideCatalog: () => Option.some('On your server already, added outside this catalog.'),
@@ -61,22 +64,22 @@ const noteForBrowseRow = (
     ? Option.some('Added, but not on your home screen.')
     : readingMessageOf(standing)
 
-/** Why a remove failed with `failure`, for the Owner. */
-const removeFailureNoteOf = (failure: unknown): ChangeFailureReason =>
-  Match.value(unwrapFiberFailure(failure)).pipe(
-    Match.when(Match.instanceOf(HomeScreenChangedElsewhere), () => ({
-      message:
-        'Couldn’t remove it: your home screen was changed in another tab or on another device. Try again.',
-      serverSaid: Option.none(),
-    })),
-    Match.orElse(removeFailureReasonOf)
-  )
-
-/** Why an add or remove failed, for the Owner. */
-const changeFailureNoteOf: (failure: CatalogAppChangeFailure) => ChangeFailureReason =
+/**
+ * Why an add or remove failed, for the Owner: the registration slice's reason,
+ * or, for a remove, that the home screen changed elsewhere meanwhile.
+ */
+const changeFailureReasonOf: (failure: CatalogAppChangeFailure) => ChangeFailureReason =
   CatalogAppChangeFailure.$match({
     AddFailed: ({ failure }) => addFailureReasonOf(unwrapFiberFailure(failure)),
-    RemoveFailed: ({ failure }) => removeFailureNoteOf(failure),
+    RemoveFailed: ({ failure }) =>
+      Match.value(unwrapFiberFailure(failure)).pipe(
+        Match.when(Match.instanceOf(HomeScreenChangedElsewhere), () => ({
+          message:
+            'Couldn’t remove it: your home screen was changed in another tab or on another device. Try again.',
+          serverSaid: Option.none(),
+        })),
+        Match.orElse(removeFailureReasonOf)
+      ),
   })
 
 /**
@@ -90,4 +93,4 @@ const tookEffect = (
   standing.data !== undefined &&
   CatalogAppStanding.$is(failure._tag === 'AddFailed' ? 'Added' : 'NotAdded')(standing.data)
 
-export { noteForBrowseRow, changeFailureNoteOf, readIsForbidden, readingMessageOf, tookEffect }
+export { noteForBrowseRow, changeFailureReasonOf, readIsForbidden, readingMessageOf, tookEffect }
