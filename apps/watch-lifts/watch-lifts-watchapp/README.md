@@ -236,9 +236,9 @@ can change. A set is kept with how many seconds it took, or that it isn't
 known: under 5 seconds is a set entered after the fact, and over 255 one whose
 end was forgotten. Nor is it known for a set whose entry had to be moved
 (below), because another entry was made in the same second or the watch's clock
-was set back, or for one a clock set back leaves starting before the last set's
-entry or the workouts' start: its seconds would lie over time it was not done
-in. No time is ever made up for any of them, and changing the reps later leaves
+was set back, or for one a clock set back leaves starting before the last set
+or warm-up was entered, or before the workouts' start: its seconds would lie
+over time it was not done in, and over another's. No time is ever made up for any of them, and changing the reps later leaves
 it as it is. A clock set forward, or a little back, during a set can't be told
 from a longer or shorter one: the watch has no other clock, so it keeps what
 that one says, up to 255 seconds. It is kept too whether its lifter had the
@@ -250,7 +250,7 @@ a lifter before their first set at the exercise under way, one each there
 (`workouts_can_warm_up`). It is under way as a set is (`StartedSet`'s
 `is_warm_up`), and nothing else changes until it is ended or cancelled. It is
 kept with how long it took, up to an hour, or that it isn't known, as a set's
-is; never with reps or a load. A warm-up alone is no workout: Finish with no
+is, a clock set back around it included; never with reps or a load. A warm-up alone is no workout: Finish with no
 set entered keeps nothing.
 
 **The wearer** (`workouts_wearer`). Whoever the lifters last said, and never
@@ -353,8 +353,10 @@ start. When the phone sends the session held again, none is waiting any more.
 
 **The heart rate goes with the finished workout,** in the same message
 (`finished-workout-wire.h`, version 4), so the phone's one answer covers both,
-and so does each timed warm-up, the span the heart rate over it is cut by.
-Each lifter is sent only what was read while they had the watch on. The message
+and so does each timed warm-up, the span of the heart rate over it.
+Each lifter is sent only what was read while they had the watch on, up to the
+last set's entry: a warm-up after it, before Finish, is sent with no heart rate
+over it. The message
 is then up to 1,779 bytes, past the 636 AppMessage guarantees: the app opens the
 largest outbox there is up to that, and leaves the heart rate out of a message
 it does not fit rather than hold the sets back.
