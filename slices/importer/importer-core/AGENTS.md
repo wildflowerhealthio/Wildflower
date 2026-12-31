@@ -434,7 +434,9 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   identifier in the order the identifiers are first carried; `shared`,
   each that could name several (**`SharedReference`**
   `{ logicalReference, keys, keyByFileSet }`: those records, and the one
-  each file set that holds only one of them means by it);
+  each file set that has only one of them means by it); `unclearReferrals`,
+  each record that holds a reference that is one of several records' and
+  names none of them, beside those records' keys;
   `external`, the distinct external references in record order: the
   unlinked references a record's resource holds that point outside the
   import, since no record of it carries their identifier, which the server
@@ -452,8 +454,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   kitchen-sink `TextKeyedMap` of lists, the key of the record each logical reference
   could name alone (`byLogicalReference`, the record references' `named`), the
   logical references several records share (`bySharedReference`, their
-  `shared`), and
-  each record's key identifier by its key (`keyIdentifiers`). A caller
+  `shared`). A caller
   hands one an index key (a literal, an identifier, a `URL`) and never the
   text it is held under, and an index key that names no record gives no
   keys. **`make({ records, named, shared })`** makes one from the records in plan
@@ -471,9 +472,10 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   it, or `None` for a server record's. A file means its own record by a
   number it writes on both, so a logical reference several records share
   names the only one of them the holder's own file set
-  (`FileSetMember.takenFrom`) holds (`FileSetMember.heldBy`). A file set
-  that holds none of them, or several, or only implies the person, does not
-  say which.
+  (`FileSetMember.takenFrom`) holds, or, when it holds none, the only one it
+  names. A file set that has none of them, or several, does not say which.
+  Only a reference the holder's own resource holds is read so: one an edit
+  added is none of its file's saying, and names none of several.
 
   **`recordKeyNamedBy(recordKeyIndex, holder, heldReference)`** is the one record a
   reference names, by its literal, else by its logical reference.
@@ -496,8 +498,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   records `resource` can reach. A resource can reach a record when
   resolving the resource can read where a reference to that record lands.
   Its references can reach records, by their literal or their identifier,
-  and a provisional literal also reaches the records its record's key
-  identifier names, whatever their type. Its attachments' URLs can
+  and its attachments' URLs can
   (`ResourceAttachments.collectUrls`), and so can its `meta.source`. A
   resource can reach more records than it names (`RecordReferences.Type`'s
   `named`).
@@ -938,9 +939,25 @@ gives candidates, grading turns them into matches
   with the `records` ticked, `OnePersonButAtOdds` with those that would have
   been and the first two `atOdds`, with the evidence (**`TwoAtOdds`**),
   `SeveralPeople` with the `groups`, or `NoTwoTheSame`.
+  The records, the ticks and the server records offered are read off the
+  suggestions, so a plan finds them once, when it is made
+  (`ImportPlan.Type`'s `samePersonGroups`, **`Group`**s of keys), and
+  `questionsOf` gives them with the entries as they stand.
   **`stillUndecidedOf(plan, question)`** are the entries that wait for the
-  answer (**`isStillUndecided(entry)`**: suggested by the question, with no
-  choice yet). **`savedAsNewBesideTicked(plan, question, ticked)`** are the
+  answer: suggested by the question, with nothing decided for their record,
+  those combined into an undecided one included, as after its reset. Not
+  those said to be one with a record of an uncertain server match: which
+  server record they all are is asked then, at the terminal one
+  (**`isAskedAboutOnServer(plan, entry)`**), and who they are is answered.
+  **`stillAskedAboutOf(plan, question)`** are those and the records listed
+  beside them with an uncertain server match and no choice: what
+  `tickedAtFirstOf` takes to tick a question asked again.
+  **`isStillUndecided(entry)`** reads one entry alone.
+  **`referrersLeftUnlinkedOf(plan, question)`** are the entries that name one
+  of its records by a number several of them carry, in a file that does not
+  say which, and are linked to none as the choices stand: who a settled
+  question leaves on nobody.
+  **`savedAsNewBesideTicked(plan, question, ticked)`** are the
   keys a combination of `ticked` also answers for as Save as new: each still
   undecided, unticked, and matching no other left so. Two left unticked that
   match each other stay undecided. **`questionAskingAbout(plan, key)`** is
@@ -1022,7 +1039,8 @@ gives candidates, grading turns them into matches
   `planning/`, `merging/` and `review/`.
 - **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ entries,
   recordReferences, differencesMemo, contributionsMemo,
-  externalReferenceTargetMatches }`.
+  externalReferenceTargetMatches, samePersonGroups }`. **`make`** finds the
+  last from the entries (`SamePersonQuestion.groupsAmong`).
   `entries` are in plan order, one per incoming record. `recordReferences`
   are the references between their records, the `RecordReferences` they
   were suggested with. They
@@ -1495,7 +1513,9 @@ each candidate graded once. Suggest gives each record its plan entry.
   only `groupFileSetRecords` calls it. **`identifiersCarriedAmong(records)`** decides once per
   identifier, across the identifiers each record's resource carries, which
   records a reference by it could name (a decoded
-  record beats an implied record; several left are all contenders, even when
+  record beats an implied record, but not for a Patient or a Practitioner:
+  whether someone a file only names is the one another file holds is a
+  same-person question; several left are all contenders, even when
   one of them is keyed by that
   identifier). **`namedAndSharedOf(carriedIdentifiers)`** parts those with
   one contender, `named`, from those with several, `shared`. Which
@@ -1640,7 +1660,7 @@ Suggest:
   the same file. Suggest does not ask about one that names no patient: most
   formats name no subject on it, and it is kept all the same. Grade and
   Suggest both read a record's patient through it.
-- **`gradeCandidatesOfImport({ recordsWithCandidates, recordKeyIndex, externalReferenceTargetCandidates })`** (`grade-candidates.ts`)
+- **`gradeCandidatesOfImport({ recordsWithCandidates, recordReferences, externalReferenceTargetCandidates })`** (`grade-candidates.ts`)
   grades every candidate of an import, once, a function of what Find gave
   alone, and gives an
   **`ImportAsGraded`** `{ recordsWithMatches, externalReferenceTargetMatches }`:
@@ -1648,7 +1668,7 @@ Suggest:
   order; and the external reference target matches
   (`LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>`), the resources found for each external reference's
   target graded with no resource and no patient to compare. It reads what Find
-  candidates found for each record (`recordsWithCandidates`), the record key index
+  candidates found for each record (`recordsWithCandidates`), the record references
   and the external reference target candidates. It is the Grade step,
   between Find on server and Suggest, in `planImport`. The records are graded in the order one
   depends on another. A record planning reads no patient of
@@ -1671,7 +1691,7 @@ Suggest:
   Which record of the import a reference names is known here and nowhere in
   the matcher; the rule itself is `fhir-r4`'s. It reads what Find gave the
   record's patient, never a suggestion, so no order of the records changes
-  it. The records that name no patient are graded against each other too:
+  it. The records that name no patient, but for an implied one nothing names, are graded against each other too:
   each pair `fhir-r4`'s matcher finds among them (`matchingPairsAmong`) is
   written on both its records (`matchesWithIncomingRecords`).
   **`gradeCandidatesOfRecord(recordWithCandidates, patientOfRecord)`** is one record's matches,
@@ -1703,7 +1723,7 @@ and Resolve. It imports `domain/` and `merging/`.
 Exports `ReviewMachine`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `ReferenceTarget`, `PossibleMerge`, `possibleMergesOfRecord`,
 `possibleMergeIntoPicked`, `possibleMergesOf`, `otherRecordCollidingWith`, `combineCandidatesOfType`,
-`recordsToCombineOf`, `combineIncomingRecords`, `CombineRefusal`, `applySamePersonAnswer`, `SamePersonAnswer`, `synthesizedCombinationOf`, `synthesizedResourceOf`,
+`recordsToCombineOf`, `combineIncomingRecords`, `CombineRefusal`, `applySamePersonAnswer`, `planToAnswerOn`, `SamePersonAnswer`, `synthesizedCombinationOf`, `synthesizedResourceOf`,
 `SetAsideReason`, `ValueSetAside`, `editOfTerminalFrom`, `CombinedRecords`,
 `resourceEditStartsFrom`, `RecordReview` and `recordReviewOf`. A page reads its review off the Review machine's state.
 The page builds the reviewer's events with `ReviewMachine`, and asks it
@@ -1847,9 +1867,10 @@ Beside it:
   `CombineIntoIncomingRecord` (`ImportPlan.choose`), which removes their own
   edits; the other
   constituents of each of `otherConstituents` come along as they are. A
-  terminal record that waited only on a same-person question
-  (`SamePersonQuestion.isStillUndecided`) is saved as new, since nothing else
-  of it is open; any other keeps the choice it has, or none. Then
+  terminal record with a choice keeps it. One with none gets what was
+  decided for all the constituents, whichever is the terminal one: into the
+  one server record any went into, else none while one of them has an
+  uncertain server match, else Save as new. Then
   `editOfTerminal` is the edit of the terminal record (`ImportPlan.setEdit`):
   `Some` sets it, and `None` clears the one it had.
   Nothing is copied from the other constituents by this: what is wanted of
@@ -1881,9 +1902,21 @@ Beside it:
   order.
 - **`applySamePersonAnswer(plan, { combination, savedAsNew })`**
   (`apply-same-person-answer.ts`) — a same-person question's answer
-  (**`SamePersonAnswer`**) on the plan: `combination` made
+  (**`SamePersonAnswer`**) on the plan: what was said of who the question's
+  records are taken back, `combination` made
   (`combineIncomingRecords`), then Save as new chosen for `savedAsNew`; the
-  first `CombineRefusal`, and nothing saved as new, when it is refused. The
+  first `CombineRefusal`, and nothing saved as new, when it is refused, as
+  when a record is both combined and saved as new, or two of the
+  combination go into two server records.
+  **`planToAnswerOn(plan, question, onePerson)`** is the plan with that taken
+  back: each record that waits for the answer, and each of `onePerson`, out
+  of the record it is combined into, whose edit is cleared, and Save as new
+  or Don't add cleared for `onePerson`. What a combination is shown as is
+  made from it (`recordsToCombineOf`, `synthesizedCombinationOf`). Two
+  properties over generated people pin that no order of the files changes
+  who is written or whose each result is after an answer, and that whatever
+  the reviewer did before, an open question accepts what it ticks, and an
+  answer leaves fewer records asked about and no more decisions. The
   Review machine and the import with no reviewer both answer through it.
 - **`synthesizedResourceOf(startsFrom, others)`**
   (`synthesize-combined-resource.ts`) — one resource made from several, for
@@ -1928,7 +1961,10 @@ Beside it:
   records are combined and the terminal record has no edit: `synthesized`
   starts from the terminal record's edit when it has one, else from what
   it then writes (`resourceEditStartsFrom`), and takes each other
-  constituent's resource as reviewed in order. It carries every identifier
+  constituent's resource as reviewed in order, each reference in it that
+  names a record of the import there and would not name that one in the
+  terminal record's file with the literal Place wrote that record under
+  (`valuesSetAside` shows a value as its record states it). It carries every identifier
   the combination writes: its own, then those of each other constituent,
   combined with it straight or through another, in merge order, by the
   write's own rule (`NewRecordWrites.withIdentifiersOf`), so the reviewer
@@ -2140,7 +2176,8 @@ Beside it:
   does not export it; `carryChoicesOver` calls it too.
   **`possibleMergesOf(plan)`** pairs each entry with what has accumulated
   into existing at its turn (`accumulatedIntoExistingOfEach`). It maps each entry's
-  existing records (`PlanEntry.existingRecordsToMergeInto`) through
+  existing records (`PlanEntry.existingRecordsToMergeInto`), and for a
+  terminal record those of the records combined into it after its own, through
   `possibleMergeOf`. They are **`PossibleMerges`**, by record key, in the
   order of the entry's existing records. An entry with none is absent. The
   page holds them. **`possibleMergesOfRecord(possibleMerges, key)`** reads
@@ -2416,18 +2453,18 @@ read through the import's record key index (`RecordKeyIndex`,
   for one of several records', the one literal they all land on, as they do
   once all go into one record;
   else its external link; `None` for a stub or a reference left as it is.
-  **`resolve(table, holder, resource)`**, a plain function, in four passes: a
+  **`resolve(table, holder, resource)`**, a plain function: a
   reference by a provisional literal lands on the target of the last
   record written under it whose target changes a reference, its literal, or a stub by the
   record's type and key identifier (by its type and display alone when it
   has none, so no literal to a record not written survives), the
-  reference's own `type`, `identifier` and `display` kept; a logical
+  reference's own `type`, `identifier` and `display` kept, and nowhere
+  else, though its identifier is another record's too; a logical
   reference to a stub gets the stub's display, when there is one, if it
   has none of its own; a logical reference, an `Attachment.url` or a
   literal that is a source URL is made literal where it lands on one
-  (`ReferenceRewrite`, `ResourceAttachments.mapUrls`; a source URL whose
-  records land on several literals stays), so a reference the first pass
-  made a stub is looked up again by its identifier; `meta.source`, read
+  (`ResourceAttachments.mapUrls`; a source URL whose
+  records land on several literals stays); `meta.source`, read
   and stamped through `MetaSource` (`sourceOf`, `stamp`), follows its
   source file to a literal. Every other reference stays.
 - **`ExistingWrites`** (`existing-writes.ts`) — what is written for the
@@ -2438,7 +2475,8 @@ read through the import's record key index (`RecordKeyIndex`,
   **`writeOfOneExisting(table, mergeSequence)`** is what is written for
   one existing record, a **`Write`** `{ written, references }`: the record
   rebuilt with its contributions applied
-  (`MergeSequence.rebuiltIfChanged`), its unlinked references given their
+  (`MergeSequence.rebuiltIfChanged`), the unlinked references of its own,
+  and none a contribution brings, given their
   links, beside the references it holds.
   An unlinked reference names its target by a type and a qualified
   identifier, with no literal. Its link is the literal the table lands it
@@ -3251,7 +3289,8 @@ Planning's and Review's steps and names no machine.
 
 - **A reference by a number several people kept separate share, in a file
   that holds none of them, stays logical,** and nobody is asked which of
-  them it means.
+  them it means. `SamePersonQuestion.referrersLeftUnlinkedOf` gives the
+  records that hold one.
 - **A referrer is counted by the record its reference names, not by where it
   lands.** A reference that lands only because the records that share it are
   one record is none's in `RecordReferences`' `referrers`, and has no
