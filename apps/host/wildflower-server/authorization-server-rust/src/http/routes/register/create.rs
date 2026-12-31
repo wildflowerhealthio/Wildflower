@@ -14,7 +14,10 @@ use wildflowerhealthio_scopes::KnownScope;
 
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::capabilities::{RegistrationOutcome, Scoped};
-use crate::domain::client::registration::{mint_client_id, ClientRegistration};
+use crate::domain::client::registration::{
+    holds_bidirectional_formatting, is_presentable_text, is_registrable_client_id, mint_client_id,
+    ClientRegistration, MAX_CLIENT_ID_CHARS,
+};
 use crate::domain::client::{AllowedGrantType, Client, ClientKind};
 use crate::domain::client_redirect::{is_https_or_loopback, parse_redirect_uri};
 use crate::http::errors::ServerDefinedClientBody;
@@ -158,9 +161,6 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
     }
 }
 
-/// The most characters a presented `client_id` may hold.
-const MAX_CLIENT_ID_CHARS: usize = 255;
-
 /// The most characters a presented `client_name` may hold.
 const MAX_CLIENT_NAME_CHARS: usize = 100;
 
@@ -173,45 +173,11 @@ const MAX_SCOPE_CHARS: usize = 4096;
 /// The most `redirect_uris` a registration may list.
 const MAX_REDIRECT_URIS: usize = 20;
 
-/// The Unicode bidirectional formatting characters: marks, embeddings,
-/// overrides and isolates (U+200E, U+200F, U+202A–U+202E, U+2066–U+2069,
-/// U+061C). In a name they can make it render as another.
-const BIDIRECTIONAL_FORMATTING: [char; 12] = [
-    '\u{061C}', '\u{200E}', '\u{200F}', '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}', '\u{202E}',
-    '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}',
-];
-
-/// Whether `text` is fit to store and show: not blank, at most `max_chars`
-/// characters, and no control characters.
-fn is_presentable_text(text: &str, max_chars: usize) -> bool {
-    !text.trim().is_empty()
-        && text.chars().count() <= max_chars
-        && !text.chars().any(char::is_control)
-}
-
-/// Whether `text` holds a bidirectional formatting character, which can make
-/// it render as another text.
-fn holds_bidirectional_formatting(text: &str) -> bool {
-    text.chars().any(|c| BIDIRECTIONAL_FORMATTING.contains(&c))
-}
-
 /// Whether `name` is fit to show the Owner as an app's name: presentable
 /// text of at most [`MAX_CLIENT_NAME_CHARS`] characters, with no
 /// bidirectional formatting character.
 fn is_displayable_name(name: &str) -> bool {
     is_presentable_text(name, MAX_CLIENT_NAME_CHARS) && !holds_bidirectional_formatting(name)
-}
-
-/// Whether a client can be registered under `client_id`: presentable text of
-/// at most [`MAX_CLIENT_ID_CHARS`] characters, with no bidirectional
-/// formatting character, since it names a client registered without a name.
-/// `.` and `..` are refused because a URL parser resolves them away as dot
-/// segments, percent-encoded or not, so no `registration_client_uri` could
-/// reach the client.
-fn is_registrable_client_id(client_id: &str) -> bool {
-    is_presentable_text(client_id, MAX_CLIENT_ID_CHARS)
-        && !holds_bidirectional_formatting(client_id)
-        && !matches!(client_id, "." | "..")
 }
 
 /// The sent `redirect_uris`, each parsed by the rule `/oauth/authorize` holds a
@@ -426,6 +392,7 @@ pub(super) async fn handle_register_client(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::client::registration::BIDIRECTIONAL_FORMATTING;
 
     /// A plain or accented name is displayable; a blank one, one too long,
     /// one with a control character and one with any bidirectional formatting
