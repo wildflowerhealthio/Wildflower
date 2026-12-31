@@ -135,8 +135,10 @@ begins. A lifter's first set with no warm-up is then Down, Select, Select.
   sat the exercise out.
 - **A sit-out** can only be taken back: "undo sit-out?".
 - **A warm-up** ("Salk warm-up") has how long it took ("took 1:01") and the
-  rest before it, and can only be taken back: "undo warm-up?". It is then
-  offered again until its lifter's first set there.
+  rest before it, and can only be taken back: "undo warm-up?". Where taking it
+  back offers it again, its lifter having no set there and its exercise then
+  being the one under way (`workout_log_offers_warm_up_again`), the question
+  says "to do it again".
 - **Who wears the watch** is asked again by Select, with the wearer chosen, or
   nobody where that is not known, for the sets started from then on.
 - **The plan** is all of it again.
@@ -147,14 +149,14 @@ Nothing in the log changes once the workouts are finished.
 asks "Discard for good?" and a new plan "Drop this workout?". Each starts on the
 answer that keeps the workouts.
 
-**No run of Selects, however long, finishes, drops or discards anything.** Select
-does nothing until a second has passed without it: when Finish becomes the choice
-with every set done, when anything is asked, when the lifter offered as the
-wearer becomes the choice, when a sit-out or a warm-up is asked about, when a
-question closes without a press, when a warm-up starts or is under way as the
-app opens, and when the answer becomes "sit out", "undo this set?",
-"undo sit-out?" or "undo warm-up?". Each press ignored starts the second again (`LogView`'s `ignores_select`). Up or Down to
-another answer ends it.
+**No run of Selects, however long, finishes, drops or discards anything.**
+Select does nothing until a second has passed without it: when Finish becomes
+the choice with every set done, when anything is asked, when the lifter offered
+as the wearer becomes the choice, when a sit-out or a warm-up is asked about,
+when a question closes without a press, when a warm-up starts or is under way as
+the app opens, and when the answer becomes "sit out", "undo this set?", "undo
+sit-out?" or "undo warm-up?". Each press ignored starts the second again
+(`LogView`'s `ignores_select`). Up or Down to another answer ends it.
 
 **While finished workouts wait for the phone,** "Discard them" is under "Kept here
 until the phone has them", for a phone that is never coming back; the watch is
@@ -203,11 +205,12 @@ the session's bar and the lifter's load; the phone sends none. It is
 **The turn** (`workouts_turn`). The exercise under way is the one chosen, while
 some lifter has a set left there, and otherwise the first, in the session's
 order, at which some lifter has. At it, the turn is the lifter with sets left
-who has entered the fewest, a warm-up before any set counting as half of one.
-On a tie it is whoever entered the first set there, and before that set whoever
+who has entered the fewest, a warm-up before any set counting as half of one. On
+a tie it is whoever entered the first set there, and before that set whoever
 entered the first warm-up there; before either, whoever went first at the
-exercise the lifters did last; and before any set, the first lifter. That order is read from the entries like the
-rest, so it is the lifters' to choose by who starts. Everything else follows:
+exercise the lifters did last; and before any set, the first lifter. That order
+is read from the entries like the rest, so it is the lifters' to choose by who
+starts. Everything else follows:
 
 - Two lifters alternate from set 1, in the order they began.
 - After one lifter's warm-up the turn is the other's, at their warm-up; once
@@ -260,17 +263,18 @@ time not known: what was measured during it is theirs only where both are known.
 **The rest** (`rest.c`). A lifter's rest runs from the end of their own last
 set, or of a warm-up since, at whichever exercise, to the start of their next
 set or warm-up; the other lifter's set is part of it. A rest after a warm-up is
-never long enough: it reads "rest", never "rested". Rested enough is 3 minutes after a set that reached its reps or
-went past them and 5 minutes after one that fell short, compiled in: the watch
-can't tell StrongLifts' easy set, 90 seconds, from a hard one, so it has no
-shorter signal than the count. Resting is not a state: every button does what it
-does without it. The rest before a set or warm-up already entered is shown only when it was
-timed, since otherwise its start is not known.
+never long enough: it reads "rest", never "rested". Rested enough is 3 minutes
+after a set that reached its reps or went past them and 5 minutes after one that
+fell short, compiled in: the watch can't tell StrongLifts' easy set, 90 seconds,
+from a hard one, so it has no shorter signal than the count. Resting is not a
+state: every button does what it does without it. The rest before a set or
+warm-up already entered is shown only when it was timed, since otherwise its
+start is not known.
 
 **The vibration** (`rest-vibration.c`). The watch vibrates once, three long
-pulses, at the moment the lifter whose turn it is has rested enough. A turn
-that arrives with the rest already over gets none: someone has just pressed
-Select. Nothing vibrates while a set or warm-up is under way, after a warm-up or before
+pulses, at the moment the lifter whose turn it is has rested enough. A turn that
+arrives with the rest already over gets none: someone has just pressed Select.
+Nothing vibrates while a set or warm-up is under way, after a warm-up or before
 a lifter's first set, and there is no setting to turn it off.
 
 - While the app is open the vibration comes from a timer.
@@ -586,19 +590,20 @@ the last set was entered (seconds since the epoch, low byte first), then for
 each of the 6 exercises a count of sets and each one's reps, then in the same
 places each set's time: the seconds from the start to its entry, two bytes, low
 byte first, and the seconds it took, 0 when the watch doesn't know. Then the
-lifter's warm-up at each exercise: the seconds from the start to its end and
-the seconds it took, two bytes each, low byte first, all 0 where they took none
-or its time isn't known. Last the heart rate: the seconds from one sample to the next, how many samples there are,
-two bytes, low byte first, and each one's beats per minute, 0 where there was no
-reading of this lifter. The session's id and the lifter's index are the finished
-workout's id: the phone kept the session, and finds the exercise ids there.
-`FinishedWorkout.decodeWatchMessage` refuses another length or version and a
-lifter, count or reps past its cap. It reads versions 1 to 3 as well, which a
-watch not updated yet sends: version 1 is the same without the times, the
-warm-ups or the heart rate, 72 bytes, version 2 without the warm-ups or the
-heart rate, 216, and version 3 without the warm-ups, 219 and the samples. The
-watch asks for an outbox of `FINISHED_WORKOUT_WIRE_OUTBOX_SIZE` of the longest
-message, 1,787 bytes, and takes the largest there is up to that.
+lifter's warm-up at each exercise: the seconds from the start to its end and the
+seconds it took, two bytes each, low byte first, all 0 where they took none or
+its time isn't known. Last the heart rate: the seconds from one sample to the
+next, how many samples there are, two bytes, low byte first, and each one's
+beats per minute, 0 where there was no reading of this lifter. The session's id
+and the lifter's index are the finished workout's id: the phone kept the
+session, and finds the exercise ids there. `FinishedWorkout.decodeWatchMessage`
+refuses another length or version and a lifter, count or reps past its cap. It
+reads versions 1 to 3 as well, which a watch not updated yet sends: version 1 is
+the same without the times, the warm-ups or the heart rate, 72 bytes, version 2
+without the warm-ups or the heart rate, 216, and version 3 without the warm-ups,
+219 and the samples. The watch asks for an outbox of
+`FINISHED_WORKOUT_WIRE_OUTBOX_SIZE` of the longest message, 1,787 bytes, and
+takes the largest there is up to that.
 
 `FinishedWorkoutReceived`, phone to watch: 9 bytes, the session's id then the
 lifter's index, sent once the workout is in the phone's `localStorage` or was
@@ -685,19 +690,19 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
 - `session-text.test.ts` drives the session's words (`session-text.c`) through
   `session-text-driver.c`.
 - `workouts.test.ts` drives `workouts.c` and `workouts-persisted.c` through
-  `workouts-driver.c`, one scenario (a session, then presses) per command
-  line: an example for each line of the turn rule, starting a set and
-  cancelling it, a warm-up, who has the watch on, choosing an exercise,
-  sitting out, changing reps, taking back, finishing and the time-out; and
-  properties over generated sessions and presses, warm-ups among them,
-  against the rule written again in TypeScript (`workouts-model.ts`, which the
-  log's, the rest's and the finished workout's tests share). The turn is the rule's after any
-  presses, the session order's while no exercise is chosen, and never a
-  lifter's with no set left; what is held is the entries standing and nothing
-  else; taking each entry back from the latest restores exactly the workouts
-  and the turn before it, whatever the clock said; and the persisted workouts
-  come back from their bytes as they were, each within one persist value, the
-  progress and workouts of earlier versions among them.
+  `workouts-driver.c`, one scenario (a session, then presses) per command line:
+  an example for each line of the turn rule, starting a set and cancelling it, a
+  warm-up, who has the watch on, choosing an exercise, sitting out, changing
+  reps, taking back, finishing and the time-out; and properties over generated
+  sessions and presses, warm-ups among them, against the rule written again in
+  TypeScript (`workouts-model.ts`, which the log's, the rest's and the finished
+  workout's tests share). The turn is the rule's after any presses, the session
+  order's while no exercise is chosen, and never a lifter's with no set left;
+  what is held is the entries standing and nothing else; taking each entry back
+  from the latest restores exactly the workouts and the turn before it, whatever
+  the clock said; and the persisted workouts come back from their bytes as they
+  were, each within one persist value, the progress and workouts of earlier
+  versions among them.
 - `workout-log.test.ts` drives `workout-log.c` through `state-driver.c`: what is at
   the end of the log at each point of a workout; over generated sessions and
   presses, every entry as made under its heading and then only what can be done;
