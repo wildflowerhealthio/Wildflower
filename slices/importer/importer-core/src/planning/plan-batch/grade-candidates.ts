@@ -220,10 +220,8 @@ const gradeCandidatesOfImport = ({
 
 /**
  * SKETCH (#1470). The matches of each of `records` among the others, by the
- * record's key: the matcher's own comparison of a batch's resources
- * (`gradeResourcesAgainstEachOther`), handed each record's incoming
- * resource under its provisional id (`IncomingRecord.provisionalLiteralOf`),
- * each match then named by the key of the record that literal is of.
+ * record's key: the pairs the matcher finds among them
+ * (`matchingPairsAmong`), each written on both its records.
  *
  * `gradeCandidatesOfImport` runs it over the records that name no patient,
  * after grading them against the server, and each record with matches holds

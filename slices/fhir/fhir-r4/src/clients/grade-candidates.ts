@@ -201,49 +201,46 @@ const gradeCandidates = ({
   )
 
 /**
- * SKETCH (#1470). The matches of each of `resources` among the others: the
- * resources of one batch graded against each other as each is graded
- * against the store. A match is an ordinary one (`ResourceMatch.Type`), on
- * an ordinary basis, and its grade is `MatchBasis.gradeOf`'s to say.
+ * SKETCH (#1470). Two of a list of items whose resources are a match of each
+ * other, and the basis they are one on: the same read from either side. Its
+ * grade is `MatchBasis.gradeOf`'s to say.
+ */
+interface MatchingPair<T> {
+  readonly pair: readonly [T, T]
+  readonly basis: MatchBasis.Type
+}
+
+/**
+ * SKETCH (#1470). Each two of `items` whose resources match, once: the
+ * resources of one batch compared with each other as each is with the
+ * store's. In the order of `items`, an item with no match in no pair.
  *
- * For each resource of a type matched by name
- * (`HumanNameMatching.isMatchedResourceType`), every other one of its type
- * that:
+ * Two resources of a type matched by name
+ * (`HumanNameMatching.isMatchedResourceType`) match when:
  *
- * - carries one of its qualified identifiers: a match by identifier
- *   (`MatchBasis.ByIdentifier`), with what their names agree on, what the
- *   two say of themselves that makes them different entities
+ * - they share a qualified identifier (`MatchBasis.ByIdentifier`), with what
+ *   their names agree on, what says they are different entities
  *   (`EvidenceOfDifferentEntities.betweenResources`), no patient compared,
- *   and `recordsWithIdentifier` 1 (see `MatchBasis.Type`). Every qualified
- *   identifier counts alike, a health card number among them;
- * - else has names that agree with its own by the type's rule
- *   (`HumanNameMatching.agreementBetween`): a match by name only
- *   (`MatchBasis.ByNameOnly`).
+ *   and `recordsWithIdentifier` 1. Every qualified identifier counts alike,
+ *   a health card number among them;
+ * - else their names agree by the type's rule (`MatchBasis.ByNameOnly`). A
+ *   rule can read one way only, so it is asked both ways and the most
+ *   agreement stands.
  *
- * None for a resource of any other type: only people are compared.
+ * No other type is compared.
  *
- * @param resources - The batch's resources, each under the id it would be
- *   stored under, which is how a match names the other resource
- * @returns One list per resource, in the order of `resources`, each best
- *   grade first, then in the order of `resources`
+ * @param resourceOf - An item's resource. The items themselves come back in
+ *   the pairs, so a caller looks nothing up and needs no ids
  *
  * @remarks
- * The two of a pair match each other on the same basis, so a match read
- * from either side says the same. A type's name rule can read one way only
- * (a Practitioner's asks whether the query's given names are the stored
- * one's), so a pair is compared both ways and the most agreement stands.
- *
- * Nothing here knows which resource comes first, what the store holds of
- * any of them, or what is done with a match: those are the caller's.
- *
- * Each resource is looked up under the key of each identifier it carries
- * (`LogicalReference.key`) and under its type's name comparison keys
- * (`HumanNameMatching.nameComparisonKeysOf`), and compared only with those
- * it shares a key with. So the work is one pass to build the two indexes,
- * and one comparison for each pair that shares a key.
+ * Items are looked up by identifier and by name comparison key
+ * (`HumanNameMatching.nameComparisonKeysOf`), so only those that share one
+ * are compared.
  */
-declare const gradeResourcesAgainstEachOther: (
-  resources: readonly FhirResourceWithId[]
-) => readonly (readonly ResourceMatch.Type[])[]
+declare const matchingPairsAmong: <T>(
+  items: readonly T[],
+  resourceOf: (item: T) => FhirResource
+) => readonly MatchingPair<T>[]
 
-export { gradeCandidatesByIdentifier, gradeCandidates, gradeResourcesAgainstEachOther }
+export { gradeCandidatesByIdentifier, gradeCandidates, matchingPairsAmong }
+export type { MatchingPair }

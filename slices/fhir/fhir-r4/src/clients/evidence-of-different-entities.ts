@@ -19,24 +19,30 @@ import * as Patient from '../resources/patient/patient.ts'
  *   and the dates differ (`Patient.areBornOnDifferentDays`).
  * - `OfDifferentPatients`: they are records of different patients
  *   (`MatchBasis.evidenceOfDifferentEntitiesOf`).
- * - SKETCH (#1470). `NoNameInCommon`: they are of a type matched by name,
- *   each states a name that can be compared, and their type's rule finds
- *   none in common (`HumanNameMatching.haveNoNameInCommon`). Found by
- *   {@link betweenResources}, as `BornOnDifferentDays` is, so everything
- *   that reads evidence reads it with no line of its own: such a match is
- *   graded `possible` (`MatchBasis.gradeOf`, rule 1), the query goes on to
- *   the name stage (`goesToNameStage`), the record may be in a combination
- *   (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`), and the combine dialog
- *   warns of it.
+ *
+ * SKETCH (#1470). The three cases, each named for what the two records say
+ * that cannot both be true of one entity. A fact one of them leaves out is
+ * never at odds.
+ * - `BirthDatesAtOdds` (was `BornOnDifferentDays`): as it is.
+ * - `NamesAtOdds`, new: no name of one could be the other's
+ *   (`HumanNameMatching.areNamesAtOdds`). Found by {@link betweenResources},
+ *   so the grade, the name stage and the combine dialog's warning read it
+ *   with no line of their own.
+ * - `PatientsAtOdds` (was `OfDifferentPatients`): the patients the two name
+ *   are evidently two people. Not when it is only not known whose record it
+ *   is, which is no evidence: the grade is `possible` all the same, and the
+ *   page says its patient is not a certain match, as it already does for a
+ *   `probable` one. `MatchBasis` then derives no evidence from a grade, and
+ *   `evidenceOfDifferentPatientsIn` goes.
  */
 type Type = Data.TaggedEnum<{
   // SKETCH (#1470)
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  NoNameInCommon: Record<never, never>
+  NamesAtOdds: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  BornOnDifferentDays: Record<never, never>
+  BirthDatesAtOdds: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  OfDifferentPatients: Record<never, never>
+  PatientsAtOdds: Record<never, never>
 }>
 
 const { BornOnDifferentDays, OfDifferentPatients, $is, $match } = Data.taggedEnum<Type>()

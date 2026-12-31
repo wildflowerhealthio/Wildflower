@@ -27,7 +27,7 @@ import * as MatchGrade from './match-grade.ts'
  *   entities' records share is one a person looks at.
  *
  *   SKETCH (#1470). Between two resources of one batch
- *   (`gradeResourcesAgainstEachOther`) it is 1: a pair is graded alone.
+ *   (`matchingPairsAmong`) it is 1: a pair is graded alone.
  *   Several accounts of one person are expected there, and a third record
  *   with the number says nothing against the two.
  * - `nameAgreement`: what its names agree with the query's on; `None` when
@@ -75,7 +75,7 @@ const { ByIdentifier, ByNameOnly, $is, $match } = Data.taggedEnum<Type>()
 // SKETCH (#1470). No other line of this file changes. A match by identifier
 // between two with no name in common is `possible` by rule 1 of
 // `gradeBeforePatientIsCompared`, since that is evidence
-// (`EvidenceOfDifferentEntities.NoNameInCommon`). A match by name only is
+// (`EvidenceOfDifferentEntities.NamesAtOdds`). A match by name only is
 // `possible` when `onePatientStatesNoWholeBirthDate`, else what
 // `gradeOfNameAgreement` gives, as today.
 

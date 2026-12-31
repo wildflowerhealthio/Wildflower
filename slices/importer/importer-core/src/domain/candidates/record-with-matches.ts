@@ -22,7 +22,7 @@ import * as RecordKeyed from '../records/record-keyed.ts'
  * `ResourceMatch.Type` is, of a record of the import in place of a server
  * record. `incomingRecord` is that record's key, and `basis` what the two
  * are a match on, as the matcher graded them
- * (`gradeResourcesAgainstEachOther`), which gives its grade
+ * (`matchingPairsAmong`), which gives its grade
  * (`MatchBasis.gradeOf`).
  *
  * @remarks

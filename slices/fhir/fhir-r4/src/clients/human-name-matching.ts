@@ -62,8 +62,9 @@ interface Rule {
   ) => Option.Option<HumanNameAgreement.Type>
   /**
    * SKETCH (#1470). Whether the two each state a name that can be compared
-   * and have none in common, which is evidence that they are different
-   * entities (`EvidenceOfDifferentEntities.NoNameInCommon`). `false` when
+   * and no name of one could be the other's: "Tyra Banks" and "Nadia Banks"
+   * are at odds, though they share a part. That is evidence that they are
+   * different entities (`EvidenceOfDifferentEntities.NamesAtOdds`). `false` when
    * either states no such name, or is of another type.
    *
    * - Patients: no name of one has the family name of a name of the other
@@ -77,11 +78,11 @@ interface Rule {
    * Not read off `nameAgreement`: that is `None` also when there was
    * nothing to compare, and `FamilyOnly` for Tyra and Nadia Banks.
    */
-  readonly haveNoNameInCommon: (first: FhirResource, second: FhirResource) => boolean
+  readonly areNamesAtOdds: (first: FhirResource, second: FhirResource) => boolean
   /**
    * SKETCH (#1470). The keys `resource` is compared by name under: two
    * resources of the type that share none agree on nothing, so a batch
-   * compares only those that share one (`gradeResourcesAgainstEachOther`).
+   * compares only those that share one (`matchingPairsAmong`).
    * What {@link Rule.searchNameCandidates} is to the store, this is to a
    * batch. For a Patient: its whole birth date, and each folded family name
    * word (`HumanName.familySearchWordsOf`). For a Practitioner: each folded
@@ -231,7 +232,7 @@ const nameAgreementOfPatientsBornOnSameDay = (
 //   stored Patient with no birth date, and a query with none, are found.
 //
 // The Practitioner row keeps its three parts as they are. Both rows gain
-// `haveNoNameInCommon` and `nameComparisonKeysOf`.
+// `areNamesAtOdds` and `nameComparisonKeysOf`.
 
 /**
  * Every {@link MatchedResourceType}'s {@link Rule}. A type
