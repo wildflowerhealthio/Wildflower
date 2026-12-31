@@ -82,7 +82,8 @@ build is served from. Every page has the shared site header and footer
 (`branding-react`) around the catalog's title.
 
 `/` is the catalog list: a search field, a chip per tag and per publisher
-with how many apps each holds, and the apps found, each with its icon, name,
+with how many apps each holds (behind a Filter button on a phone), and the apps
+found, each with its icon, name,
 one-line description, tags and publisher, linking to `app/<id>`. When nothing
 is found it says so and offers to clear the search and filters.
 

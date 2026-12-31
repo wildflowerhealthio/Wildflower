@@ -6,7 +6,7 @@ import {
 } from '@wildflowerhealthio/app-catalog-core-js'
 import { TextField } from '@wildflowerhealthio/react-tundraish'
 import { Array } from 'effect'
-import { type JSX, useState } from 'react'
+import { type JSX, useId, useState } from 'react'
 
 import styles from './-search-controls.module.css'
 
@@ -55,7 +55,9 @@ interface SearchControlsProps {
 }
 
 /**
- * The search field over the tag and publisher chips.
+ * The search field over the tag and publisher chips, which a phone keeps
+ * behind a Filter button that says how many are on, so the apps are in sight
+ * from the start; a wider screen always shows them.
  *
  * The field shows what was typed rather than the URL's `query`, which
  * catches up a moment later; an input bound to the URL alone would lose
@@ -73,6 +75,9 @@ function SearchControls({
 }: SearchControlsProps): JSX.Element {
   const [typedQuery, setTypedQuery] = useState(query)
   const [lastSeenQuery, setLastSeenQuery] = useState(query)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filtersDomId = useId()
+  const selectedCount = selectedFilters.tags.length + selectedFilters.publisherIds.length
   if (query !== lastSeenQuery) {
     setLastSeenQuery(query)
     setTypedQuery(query)
@@ -88,34 +93,47 @@ function SearchControls({
           changeQuery(nextTypedQuery)
         }}
       />
-      <fieldset className={styles['search-controls__chips']}>
-        <legend className={styles['search-controls__legend']}>Tags</legend>
-        {tagCounts.map(({ tag, appCount }) => (
-          <FilterChip
-            key={tag}
-            label={AppCatalog.TAG_LABELS[tag]}
-            appCount={appCount}
-            selected={Array.contains(selectedFilters.tags, tag)}
-            toggle={() => {
-              toggleTag(tag)
-            }}
-          />
-        ))}
-      </fieldset>
-      <fieldset className={styles['search-controls__chips']}>
-        <legend className={styles['search-controls__legend']}>Publishers</legend>
-        {publisherCounts.map(({ publisher, appCount }) => (
-          <FilterChip
-            key={publisher.id}
-            label={publisher.name}
-            appCount={appCount}
-            selected={Array.contains(selectedFilters.publisherIds, publisher.id)}
-            toggle={() => {
-              togglePublisher(publisher.id)
-            }}
-          />
-        ))}
-      </fieldset>
+      <button
+        type="button"
+        className={`button-2 outline ${styles['search-controls__filter-toggle']}`}
+        aria-expanded={filtersOpen}
+        aria-controls={filtersDomId}
+        onClick={() => {
+          setFiltersOpen((open) => !open)
+        }}
+      >
+        {selectedCount === 0 ? 'Filter' : `Filter (${selectedCount} on)`}
+      </button>
+      <div id={filtersDomId} className={styles['search-controls__filters']} data-open={filtersOpen}>
+        <fieldset className={styles['search-controls__chips']}>
+          <legend className={styles['search-controls__legend']}>Tags</legend>
+          {tagCounts.map(({ tag, appCount }) => (
+            <FilterChip
+              key={tag}
+              label={AppCatalog.TAG_LABELS[tag]}
+              appCount={appCount}
+              selected={Array.contains(selectedFilters.tags, tag)}
+              toggle={() => {
+                toggleTag(tag)
+              }}
+            />
+          ))}
+        </fieldset>
+        <fieldset className={styles['search-controls__chips']}>
+          <legend className={styles['search-controls__legend']}>Publishers</legend>
+          {publisherCounts.map(({ publisher, appCount }) => (
+            <FilterChip
+              key={publisher.id}
+              label={publisher.name}
+              appCount={appCount}
+              selected={Array.contains(selectedFilters.publisherIds, publisher.id)}
+              toggle={() => {
+                togglePublisher(publisher.id)
+              }}
+            />
+          ))}
+        </fieldset>
+      </div>
     </search>
   )
 }
