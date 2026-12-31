@@ -70,14 +70,14 @@ const useSetUpApps = (): UseQueryResult<readonly ListedClient[]> => {
 }
 
 /** Tells whether an app is set up on the connected server. */
-type IsSetUp = (app: AppCatalog.App) => boolean
+type IsAppSetUp = (app: AppCatalog.App) => boolean
 
 /**
  * Whether each app is set up on the connected server, which none is until
  * that is known. A list reads it once for all its apps: each new reader of
  * what is set up asks the server again.
  */
-const useIsSetUp = (): IsSetUp => {
+const useIsAppSetUp = (): IsAppSetUp => {
   const { data: setUpApps } = useSetUpApps()
   return (app) =>
     setUpApps !== undefined &&
@@ -166,5 +166,5 @@ const useServerApps = (): UseQueryResult<AppCatalog.Catalog> => {
   })
 }
 
-export { AppChange, useChangeApp, useIsSetUp, useServerApps, useSetUpApps }
-export type { IsSetUp }
+export { AppChange, useChangeApp, useIsAppSetUp, useServerApps, useSetUpApps }
+export type { IsAppSetUp }

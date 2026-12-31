@@ -286,7 +286,7 @@ describe('an app’s page, for the reader’s server', () => {
     expect({ left: page.left, stored: [...page.stored.keys()] }).toEqual({ left: [], stored: [] })
   })
 
-  it('should keep the request of the sign-in it leaves for when one called off before it is answered late', async () => {
+  it('should keep the later sign-in’s request when one called off before it is answered late', async () => {
     const calledOffDiscovery = slowAnswer()
     const discoveries = [calledOffDiscovery.answered]
     const { page } = renderSiteAt('/', {

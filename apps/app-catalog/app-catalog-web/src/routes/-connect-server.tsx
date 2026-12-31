@@ -26,7 +26,8 @@ interface ConnectServerButtonProps {
 function ConnectServerButton({ inline = false, children }: ConnectServerButtonProps): JSX.Element {
   const { connect, stopConnecting } = useServerConnection()
   const [choosing, setChoosing] = useState(false)
-  // A reader who has gone to another page meanwhile isn't taken from it.
+  // Once this is gone from the page, a sign-in still being started is called
+  // off: it would take the reader away from wherever they have got to since.
   useEffect(() => stopConnecting, [stopConnecting])
   const choose = (): void => {
     setChoosing(true)
@@ -69,7 +70,8 @@ function SignInAgain({ serverUrl }: SignInAgainProps): JSX.Element {
   const { connect, stopConnecting } = useServerConnection()
   const [problem, setProblem] = useState<string>()
   const [leaving, setLeaving] = useState(false)
-  // A reader who has gone to another page meanwhile isn't taken from it.
+  // Once this is gone from the page, a sign-in still being started is called
+  // off: it would take the reader away from wherever they have got to since.
   useEffect(() => stopConnecting, [stopConnecting])
   // Back from the server can bring the page back as it was left, mid-leaving.
   useEffect(() => {

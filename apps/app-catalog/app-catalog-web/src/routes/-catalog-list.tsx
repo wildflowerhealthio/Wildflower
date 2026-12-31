@@ -3,7 +3,7 @@ import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Array, Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
-import type { IsSetUp } from '../set-up-apps/set-up-apps.ts'
+import type { IsAppSetUp } from '../set-up-apps/set-up-apps.ts'
 import styles from './-catalog-list.module.css'
 
 /** Props for {@link CatalogListApp}. */
@@ -56,12 +56,13 @@ function CatalogListApp({ app, isSetUp }: CatalogListAppProps): JSX.Element {
 interface CatalogListProps {
   /** The apps the search and filters found, in the catalog's order. */
   readonly apps: AppCatalog.Catalog
-  readonly isSetUp: IsSetUp
+  /** Whether an app is set up on the connected server. */
+  readonly isAppSetUp: IsAppSetUp
   readonly clearSearchAndFilters: () => void
 }
 
 /** The apps found, or, when there are none, a way back to the whole catalog. */
-function CatalogList({ apps, isSetUp, clearSearchAndFilters }: CatalogListProps): JSX.Element {
+function CatalogList({ apps, isAppSetUp, clearSearchAndFilters }: CatalogListProps): JSX.Element {
   if (Array.isEmptyReadonlyArray(apps)) {
     return (
       <>
@@ -75,7 +76,7 @@ function CatalogList({ apps, isSetUp, clearSearchAndFilters }: CatalogListProps)
   return (
     <ul className={styles['catalog-list']}>
       {apps.map((app) => (
-        <CatalogListApp key={app.id} app={app} isSetUp={isSetUp(app)} />
+        <CatalogListApp key={app.id} app={app} isSetUp={isAppSetUp(app)} />
       ))}
     </ul>
   )

@@ -98,9 +98,9 @@ interface SignInStart {
  * can't start. A server apps can't be set up on is refused here, before the
  * reader is sent anywhere.
  *
- * Aborting `calledOff` stops it where it is, so a start no longer wanted
- * doesn't go on to write its request in progress over a later one's; the
- * promise then rejects.
+ * Aborting `calledOff` before it is done stops it where it is, so a start no
+ * longer wanted doesn't go on to write its request in progress over a later
+ * one's; the promise then rejects.
  */
 const startSignIn = (
   page: SignInWindow,
