@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
-import { RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import { ImportPlan, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import {
   recordsToCombineOf,
   synthesizedCombinationOf,
@@ -8,6 +8,7 @@ import { Either, Option } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { planOfEntries, reviewedPlanOf, tyraFrom } from '../plan.test-helpers.ts'
+import * as CombinedRecordText from '../wording/combined-record-text.ts'
 import { NOT_USED_HEADING, SHOW_VALUES_LABEL, showAllLabel } from '../wording/plan-text.ts'
 import { type ValuesSetAsideLine, valuesSetAsideLinesOf } from './values-set-aside-lines.ts'
 import { ValuesSetAsideList } from './values-set-aside-list.tsx'
@@ -21,7 +22,19 @@ const linesOf = (entries: Parameters<typeof planOfEntries>[0]): readonly ValuesS
     recordsToCombineOf(plan, entries.map(RecordKeyed.keyOf))
   )
   const { valuesSetAside } = Either.getOrThrow(synthesizedCombinationOf(plan, recordsToCombine))
-  return valuesSetAsideLinesOf(reviewedPlanOf(plan), valuesSetAside)
+  const review = reviewedPlanOf(plan)
+  const whereItGoes = CombinedRecordText.whereKeptRecordGoesBy(
+    review.readAt,
+    ImportPlan.terminalChoiceOf(
+      plan,
+      Option.getOrThrow(ImportPlan.get(plan, recordsToCombine.terminal))
+    )
+  )
+  return valuesSetAsideLinesOf(
+    review,
+    { terminal: recordsToCombine.terminal, whereItGoes },
+    valuesSetAside
+  )
 }
 
 describe('valuesSetAsideLinesOf', () => {

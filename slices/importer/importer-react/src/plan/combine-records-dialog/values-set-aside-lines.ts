@@ -5,8 +5,14 @@
  *
  * @packageDocumentation
  */
-import { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import {
+  ImportPlan,
+  type PlanEntry,
+  RecordKeyed,
+  type RecordKey,
+} from '@wildflowerhealthio/importer-core/domain'
+import {
+  CombinedRecords,
   type Review,
   SetAsideReason,
   type ValueSetAside,
@@ -19,8 +25,11 @@ import {
   fromRecordLabel,
   type IdentifierLack,
   identifiersNotAddedLine,
+  recordAndRecordsCombinedIntoItText,
+  recordGoingIntoExistingRecordText,
   USED_VALUE_LABEL,
   valuesSetAsideLine,
+  type WhereKeptRecordGoes,
 } from '../wording/plan-text.ts'
 
 /** A value of a line as JSON, whole, under what it is: the value used, or one set aside from a record. */
@@ -106,20 +115,59 @@ const textOf = (
     : valuesSetAsideLine({ field, reason, standing, setAside })
 }
 
+/** The review a list of values set aside reads its records from. */
+type ReviewForValuesSetAside = Pick<Review, 'readAt' | 'fileSets' | 'plan'>
+
+/** The kept record of the combination whose values set aside are listed, and where it goes. */
+interface KeptRecordGoing {
+  readonly terminal: RecordKey.Type
+  readonly whereItGoes: WhereKeptRecordGoes
+}
+
+/**
+ * `entry`, the record core says states a value set aside for `reason`,
+ * named by what it states (`recordFromFileOf`). Core reads a record's
+ * values from what it writes, so when that is more than its file says it
+ * is said: the kept record that goes into an existing record states what
+ * it writes there (`recordGoingIntoExistingRecordText`), and a record with
+ * records combined into it states their combined JSON
+ * (`recordAndRecordsCombinedIntoItText`). An identifier not added is
+ * named by the record whose file states it, which core gives.
+ */
+const statingRecordText = (
+  review: ReviewForValuesSetAside,
+  combinedRecords: CombinedRecords.Type,
+  { terminal, whereItGoes }: KeptRecordGoing,
+  reason: SetAsideReason,
+  entry: PlanEntry.Type
+): string => {
+  const record = CombinedRecordText.recordFromFileOf(review.readAt, review, entry)
+  if (reason._tag === 'IdentifierWithoutSystemOrValue') return record
+  const key = RecordKeyed.keyOf(entry)
+  if (RecordKeyed.sameKey(key, terminal) && whereItGoes._tag === 'IntoServerRecord')
+    return recordGoingIntoExistingRecordText(record, whereItGoes.serverRecordTitle)
+  return Arr.isNonEmptyReadonlyArray(CombinedRecords.otherConstituentsOf(combinedRecords, key))
+    ? recordAndRecordsCombinedIntoItText(record)
+    : record
+}
+
 /**
  * The lines the list of values set aside shows for `valuesSetAside`, a
  * synthesized combination's (`SynthesizedCombination.valuesSetAside`), in
  * their order: one for each field, reason and value that stands, its values
  * set aside from every record in the order core gives them, each value
  * shown as a field's entry reads (`shownEntryOfWire`) and each record named
- * as a sentence names it (`recordFromFileOf`). A value whose record
- * `review`'s plan does not hold is left out.
+ * by what it states ({@link statingRecordText}), `keptRecord` being the
+ * combination's kept record. A value whose record `review`'s plan does not
+ * hold is left out.
  */
 const valuesSetAsideLinesOf = (
-  review: Pick<Review, 'readAt' | 'fileSets' | 'plan'>,
+  review: ReviewForValuesSetAside,
+  keptRecord: KeptRecordGoing,
   valuesSetAside: readonly ValueSetAside[]
-): readonly ValuesSetAsideLine[] =>
-  Object.values(Arr.groupBy(valuesSetAside, lineKeyOf)).flatMap((sameLine) => {
+): readonly ValuesSetAsideLine[] => {
+  const combinedRecords = CombinedRecords.groupedByTerminalEntry(review.plan)
+  return Object.values(Arr.groupBy(valuesSetAside, lineKeyOf)).flatMap((sameLine) => {
     const { field, reason } = Arr.headNonEmpty(sameLine)
     const standing = standingOf(reason)
     const standingShown = Option.map(standing, (value) =>
@@ -129,7 +177,7 @@ const valuesSetAsideLinesOf = (
       Option.map(ImportPlan.get(review.plan, record), (entry) => ({
         value,
         shown: shownEntryOfWire(review.readAt, field, value),
-        record: CombinedRecordText.recordFromFileOf(review.readAt, review, entry),
+        record: statingRecordText(review, combinedRecords, keptRecord, reason, entry),
       }))
     )
     if (!Arr.isNonEmptyReadonlyArray(setAside)) return []
@@ -164,6 +212,7 @@ const valuesSetAsideLinesOf = (
       },
     ]
   })
+}
 
 export { valuesSetAsideLinesOf }
-export type { ValuesSetAsideLine, WholeValue }
+export type { KeptRecordGoing, ReviewForValuesSetAside, ValuesSetAsideLine, WholeValue }

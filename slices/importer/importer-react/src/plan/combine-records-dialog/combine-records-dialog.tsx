@@ -380,17 +380,21 @@ const CombinedRecordStep = ({
       })),
     [review, tickedEntries]
   )
-  const valuesSetAsideLines = useMemo(
-    () => valuesSetAsideLinesOf(review, combinedRecord.valuesSetAside),
-    [review, combinedRecord]
-  )
   useLayoutEffect(() => {
     if (isShown) document.getElementById(jsonDomId)?.focus()
   }, [jsonDomId, isShown])
   const keptRecord = CombinedRecordText.recordFromFileOf(review.readAt, review, keptEntry)
-  const whereItGoes = CombinedRecordText.whereKeptRecordGoesBy(
-    review.readAt,
-    ImportPlan.terminalChoiceOf(review.plan, keptEntry)
+  const whereItGoes = useMemo(
+    () =>
+      CombinedRecordText.whereKeptRecordGoesBy(
+        review.readAt,
+        ImportPlan.terminalChoiceOf(review.plan, keptEntry)
+      ),
+    [review, keptEntry]
+  )
+  const valuesSetAsideLines = useMemo(
+    () => valuesSetAsideLinesOf(review, { terminal, whereItGoes }, combinedRecord.valuesSetAside),
+    [review, terminal, whereItGoes, combinedRecord]
   )
 
   const handleCombine = (keepEditedShortenedValues: boolean): void => {

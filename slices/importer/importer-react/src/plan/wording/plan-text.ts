@@ -1667,6 +1667,22 @@ const SHOW_VALUES_LABEL = 'Show values'
 /** Over the value that stands, as JSON, in a line's disclosure. */
 const USED_VALUE_LABEL = 'Used'
 
+/**
+ * A record that states a value set aside by what it writes, which its file
+ * alone does not show, when records were combined into it before: "Tyra
+ * Banks from u.har and the records combined into it".
+ */
+const recordAndRecordsCombinedIntoItText = (record: string): string =>
+  `${record} and the records combined into it`
+
+/**
+ * The kept record, stating a value set aside by what it writes into the
+ * existing record it goes into: "Tyra Banks from a.har as it goes into the
+ * existing record T. Banks".
+ */
+const recordGoingIntoExistingRecordText = (record: string, serverRecordTitle: string): string =>
+  `${record} as it goes into the existing record ${serverRecordTitle}`
+
 /** Over a value set aside, as JSON, in a line's disclosure: "From Tyra Banks from b.har". */
 const fromRecordLabel = (record: string): string => `From ${record}`
 
@@ -1886,6 +1902,8 @@ export {
   SHOW_VALUES_LABEL,
   USED_VALUE_LABEL,
   fromRecordLabel,
+  recordAndRecordsCombinedIntoItText,
+  recordGoingIntoExistingRecordText,
   showAllLabel,
   LOSE_TYPED_JSON_QUESTION,
   LOSE_TYPED_COMBINED_JSON_LINE,
