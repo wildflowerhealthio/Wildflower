@@ -169,6 +169,36 @@ describe('log_layout_make', () => {
     ])
   })
 
+  it('should slide a longer plan under way as before the start, the line above the plan over it', () => {
+    const six = { ...PAIR, exercises: [...PAIR.exercises, ...PAIR.exercises] }
+    const underWayThenUp = (ups: number): readonly [string | undefined, Layout] => {
+      const [view, layout] = run([
+        ...pressedSteps(six, [...times(3, 'down'), ...wearerSaid, 'select', ...times(ups, 'up')]),
+        'view',
+        'layout',
+      ]).slice(-2)
+      return [view?.split(' | ')[1], layoutOf(layout)]
+    }
+    const inPlan = [3, 4, 5, 6].map(underWayThenUp)
+
+    // Up from the warm-up's card: the heading, the wearer, then the plan from
+    // its last exercise on the screen to its first.
+    expect(inPlan.map(([stop]) => stop)).toEqual([
+      'plan from 3',
+      'plan from 2',
+      'plan from 1',
+      'plan',
+    ])
+    // Before the start the plan from 1 is at 27 - 25 - 48; the line above it
+    // takes 25 more.
+    expect(inPlan.map(([, { offset }]) => offset)).toEqual([
+      27 - 50 - 3 * 48,
+      27 - 50 - 2 * 48,
+      27 - 50 - 48,
+      27,
+    ])
+  })
+
   it('should leave everything where it is when a new plan arrives, whatever the cursor is on', () => {
     fc.assert(
       fc.property(startedAndPressedArbitrary, ({ session, buttons }) => {

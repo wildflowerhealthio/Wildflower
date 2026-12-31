@@ -561,8 +561,8 @@ describe('back in the log', () => {
     expect([1, 2, 3, 4].map((holds) => at(...times(holds, 'hold-up')))).toEqual([
       'exercise 1',
       'exercise 0',
-      'cancel-workout',
-      'cancel-workout',
+      'plan',
+      'plan',
     ])
     expect(at('hold-up', 'hold-down')).toBe('warm-up-of 1')
     expect(at('hold-up', 'back')).toBe('warm-up-of 1')
@@ -585,9 +585,33 @@ describe('back in the log', () => {
 describe('cancelling the workouts', () => {
   /** Salk's first set entered, Curie's warm-up offered. */
   const underWay: ReadonlyArray<Button> = [...started, ...aSet]
-  const toTop: ReadonlyArray<Button> = [...underWay, ...times(5, 'hold-up')]
+  const toTop: ReadonlyArray<Button> = [...underWay, ...times(5, 'hold-up'), 'up']
   const asksToCancel = 'asks-to-cancel | keep-lifting | nothing | answers'
   const cancelLine = 'offers-set | cancel-workout | nothing | answers'
+
+  it('should be one Up above the plan, where holding Up stops', () => {
+    expect(viewAfter(PAIR, [...underWay, ...times(5, 'hold-up')])).toBe(
+      'offers-set | plan | nothing | nothing'
+    )
+    expect(viewAfter(PAIR, toTop)).toBe(cancelLine)
+    expect(viewAfter(PAIR, [...toTop, 'hold-up'])).toBe(cancelLine)
+  })
+
+  it.each<readonly [string, ReadonlyArray<Button>, string]>([
+    ['the line above the plan', [], 'plan'],
+    ['the wearer', ['down', 'down'], 'wearer'],
+  ])(
+    'should keep the cursor on its line, from %s, when the workouts time out and the line above the plan goes',
+    (_, downs, line) => {
+      const results = afterPresses(
+        PAIR,
+        [...toTop, ...downs],
+        [`finish-timed-out ${FIRST_PRESS_AT + 13 * 60 * 60}`, 'refresh', 'view']
+      )
+
+      expect(results).toEqual(['timed-out', 'refreshed', `sending | ${line} | nothing | nothing`])
+    }
+  )
 
   it('should open where it opened before the line was there: on the plan before the start, at the end of the log once under way', () => {
     expect(viewAfter(PAIR, [])).toBe(PLAN)
@@ -663,7 +687,7 @@ describe('cancelling the workouts', () => {
       `arrive ${wireText(NEW_SESSION)}`,
       'refresh',
       ...pressSteps(
-        [...times(5, 'hold-up'), 'select', 'down', 'wait', 'select'],
+        [...times(5, 'hold-up'), 'up', 'select', 'down', 'wait', 'select'],
         FIRST_PRESS_AT + 600
       ),
       'session',
