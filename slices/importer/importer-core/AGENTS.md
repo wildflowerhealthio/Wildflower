@@ -631,7 +631,9 @@ gives candidates, grading turns them into matches
   what it is a match on, `None` for one the reviewer chose;
   **`hasEvidenceOfDifferentPatients(knownBy)`** whether that basis holds
   evidence that the two are records of different patients
-  (`EvidenceOfDifferentEntities.OfDifferentPatients`); and
+  (`EvidenceOfDifferentEntities.PatientsAtOdds`);
+  **`mayBeOfDifferentPatient(knownBy)`** whether they may be, which holds
+  too when whose record it is is not known; and
   **`gradeIfMatched(knownBy)`** the grade its basis gives, `None` for one
   the reviewer chose.
 
@@ -690,20 +692,20 @@ gives candidates, grading turns them into matches
   (`EquivalentLiteralReferences.withReferenceSpellingsUnified`). This `make` is not
   exported from the folder.
 - **`DifferencesMemo`** (`differences-memo.ts`) —
-  **`Type`** `{ equivalentLiteralReferences, recordsOfAnotherPatient,
+  **`Type`** `{ equivalentLiteralReferences, recordsThatMayBeOfAnotherPatient,
   differencesFound }`: what an import's records are compared under, beside
   the differences found under it. `equivalentLiteralReferences` says which
-  literals name one record. `recordsOfAnotherPatient` holds, under each
+  literals name one record. `recordsThatMayBeOfAnotherPatient` holds, under each
   record's incoming resource by identity, the literal of each server record
-  matched to it that the matcher has evidence is another patient's
-  (`ExistingRecord.hasEvidenceOfDifferentPatients`). `differencesFound` is
+  matched to it that may be another patient's
+  (`ExistingRecord.mayBeOfDifferentPatient`). `differencesFound` is
   a kitchen-sink `WeakTupleMap` from `ComparedResources`, `[incoming,
   existing]`, to differences, each resource by identity.
   **`make(recordsWithMatches)`** is the one place a memo is made. It makes
   the parts together, since differences found under other facts would be
   wrong. **`differencesOf(memo, incoming, existing)`** reads the differences
   the memo holds for the two resources. When it holds none, it finds them
-  (`differencesOf`) and holds them. From a record of another patient the
+  (`differencesOf`) and holds them. From a record that may be another patient's the
   field the two name their patient in is always among them, last, though
   two people named by one number read alike: the memo's rule, so Suggest
   and Review read one list. An edit is another resource than its record's
@@ -845,8 +847,9 @@ gives candidates, grading turns them into matches
   matched to the record by identifier may be its own: no evidence says the
   two are different entities (the `ByIdentifier` basis'
   `evidenceOfDifferentEntities` is `None`). A match whose patient is graded
-  only `possible` still counts: that grade does not say whether the stored
-  patient is someone else or which patient the record names is not known.
+  only `possible` still counts, unless the stored patient is evidently
+  someone else: that grade alone says only that whose record it is is not
+  known.
   Such a record goes to the server record, never into another incoming one
   (`combineIncomingRecords`, `carryChoicesOver`). Its tests pin it true for
   a server record carrying the record's identifier, and false when nothing
@@ -2024,7 +2027,7 @@ Beside it:
   into, and what merging into each would change. A **`PossibleMerge`**
   `{ existing, knownBy, existingWithContributionsApplied,
   differences }` holds the server record as the server holds it, which is what a choice
-  names, and how the plan knows of it. From a record the matcher has evidence is
+  names, and how the plan knows of it. From a record that may be
   another patient's, the patient is always one of the differences but for an edit
   (`DifferencesMemo.differencesOf`'s rule). It holds that record with what has
   accumulated into it when the entry's record's turn comes applied. Each

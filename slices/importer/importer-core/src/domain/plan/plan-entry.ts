@@ -126,13 +126,6 @@ const matchesOf = (entry: Type): readonly ResourceMatch.Type[] =>
  * its own: no evidence says the two are different entities
  * (`evidenceOfDifferentEntities`). Such a record goes to the server record,
  * never into another incoming one.
- *
- * @remarks
- * A match whose patient is graded only `possible` (`gradeOfPatientMatch`)
- * may be its own still: that is the grade when which patient the record
- * names is not known, as well as when the stored patient is evidently
- * someone else. The grade does not say which, so this does not read
- * `MatchBasis.evidenceOfDifferentEntitiesOf`, which counts that as evidence.
  */
 const hasIdentityMatchThatMayBeItsOwn = (entry: Type): boolean =>
   matchesOf(entry).some(

@@ -52,7 +52,7 @@ describe('gradeCandidatesByIdentifier', () => {
     // Assert
     const hersCertainly = { gradeOfPatientMatch: Option.some<'certain'>('certain') }
     const ofAnotherPatient = {
-      evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
+      evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
     }
     expect(graded).toEqual({
       onlyHers: [[byIdentifier(hersCertainly), 'certain']],
@@ -67,7 +67,12 @@ describe('gradeCandidatesByIdentifier', () => {
   it("should grade the only record that answers probable when its patient is only probably the query's patient", () => {
     // Arrange
     const tyra = knownAs([
-      [stored(P_7), MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() })],
+      [
+        stored(P_7),
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+        }),
+      ],
     ])
     const namesakes = stored(weightOf('Patient/p-7'))
 
@@ -80,10 +85,15 @@ describe('gradeCandidatesByIdentifier', () => {
     ])
   })
 
-  it("should hold only the grade for a record whose patient is only possibly the query's patient, and read it as another patient's", () => {
+  it("should grade a record whose patient is only possibly the query's patient possible, with no evidence that it is another's", () => {
     // Arrange
     const tyra = knownAs([
-      [stored(P_7), MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() })],
+      [
+        stored(P_7),
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyOnly(),
+        }),
+      ],
     ])
     const possiblyHers = stored(weightOf('Patient/p-7'))
 
@@ -98,11 +108,29 @@ describe('gradeCandidatesByIdentifier', () => {
         MatchBasis.gradeOf(basis),
       ])
     ).toEqual([
-      [
-        byIdentifier({ gradeOfPatientMatch: Option.some('possible') }),
-        Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
-        'possible',
-      ],
+      [byIdentifier({ gradeOfPatientMatch: Option.some('possible') }), Option.none(), 'possible'],
+    ])
+  })
+
+  it("should hold the patients at odds when the stored record's patient was matched to the query's and is evidently someone else", () => {
+    // Arrange
+    const bornAnotherDay = byIdentifier({
+      evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BirthDatesAtOdds()),
+    })
+    const strangers = stored(weightOf('Patient/p-7'))
+
+    // Act
+    const bases = basesOf(
+      [strangers],
+      PatientOfQuery.MatchedTo({ storedPatients: knownAs([[stored(P_7), bornAnotherDay]]) })
+    )
+
+    // Assert
+    expect(bases).toEqual([
+      byIdentifier({
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
+        gradeOfPatientMatch: Option.some('possible'),
+      }),
     ])
   })
 
@@ -159,12 +187,12 @@ describe('gradeCandidatesByIdentifier', () => {
     // Assert
     expect(graded.map(({ basis }) => basis)).toEqual([
       byIdentifier({
-        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
       }),
     ])
   })
 
-  it("should grade the match between the two patients possible, so the record another patient's, when which patient the query names is not known, though the stored record names its patient as the query does", () => {
+  it('should grade the match between the two patients possible, with no evidence that they are two, when which patient the query names is not known, though the stored record names its patient as the query does', () => {
     // Arrange
     const namedAlike = stored(weightOf('Patient/tyra'))
 
@@ -184,11 +212,7 @@ describe('gradeCandidatesByIdentifier', () => {
         MatchBasis.evidenceOfDifferentEntitiesOf(match.basis),
       ])
     ).toEqual([
-      [
-        byIdentifier({ gradeOfPatientMatch: Option.some('possible') }),
-        'possible',
-        Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
-      ],
+      [byIdentifier({ gradeOfPatientMatch: Option.some('possible') }), 'possible', Option.none()],
     ])
   })
 
@@ -236,6 +260,7 @@ describe('gradeCandidatesByIdentifier', () => {
         byIdentifier({
           recordsWithIdentifier: 3,
           nameAgreement: Option.some(HumanNameAgreement.FamilyOnly()),
+          evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.NamesAtOdds()),
         }),
         'possible',
       ],
@@ -243,7 +268,7 @@ describe('gradeCandidatesByIdentifier', () => {
     ])
   })
 
-  it('should grade the only Patient carrying the number certain though its name agrees with the query on nothing', () => {
+  it("should grade the only Patient carrying the number possible when its name is at odds with the query's, and certain when it states none", () => {
     // Arrange
     const query = stored({
       ...P_7,
@@ -251,24 +276,32 @@ describe('gradeCandidatesByIdentifier', () => {
       name: [{ family: 'Brown', given: ['Ann'] }],
       birthDate: '1980-02-03',
     })
-    const renamed = stored({
-      ...P_7,
-      name: [{ family: 'Green', given: ['Zoe'] }],
-      birthDate: '1980-02-03',
-    })
+    const gradedAgainst = (name: readonly object[]): unknown =>
+      gradeCandidatesByIdentifier({
+        query: MatchQuery.fromResource(query),
+        candidatesCarryingIdentifier: [stored({ ...P_7, name, birthDate: '1980-02-03' })],
+        storedUnderDerivedId: Option.none(),
+        patientOfQuery: PatientOfQuery.NotCompared(),
+      }).map(({ basis }) => [basis, MatchBasis.gradeOf(basis)])
 
     // Act
-    const graded = gradeCandidatesByIdentifier({
-      query: MatchQuery.fromResource(query),
-      candidatesCarryingIdentifier: [renamed],
-      storedUnderDerivedId: Option.none(),
-      patientOfQuery: PatientOfQuery.NotCompared(),
-    })
+    const graded = {
+      atOdds: gradedAgainst([{ family: 'Green', given: ['Zoe'] }]),
+      unnamed: gradedAgainst([]),
+    }
 
     // Assert
-    expect(graded.map(({ basis }) => [basis, MatchBasis.gradeOf(basis)])).toEqual([
-      [byIdentifier({}), 'certain'],
-    ])
+    expect(graded).toEqual({
+      atOdds: [
+        [
+          byIdentifier({
+            evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.NamesAtOdds()),
+          }),
+          'possible',
+        ],
+      ],
+      unnamed: [[byIdentifier({}), 'certain']],
+    })
   })
 })
 

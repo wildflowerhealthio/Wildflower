@@ -13,6 +13,7 @@ import { Array as Arr, FastCheck as fc, HashMap, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  ExistingRecord,
   LogicalReferenceMap,
   FileSetRecord,
   RecordKeyed,
@@ -66,24 +67,25 @@ const weightWire = {
 
 /**
  * The server records matched to `incoming` by `searchResult`, graded, in an
- * import that also holds Tyra ({@link tyraA}) when `foundForTyra` says what
+ * import that also holds Tyra (`incomingTyra`) when `foundForTyra` says what
  * the server holds of her.
  */
 const matchedTo = (
   incoming: object,
   searchResult: ResourceMatch.SearchResult,
-  foundForTyra: Option.Option<ResourceMatch.SearchResult> = Option.none()
+  foundForTyra: Option.Option<ResourceMatch.SearchResult> = Option.none(),
+  incomingTyra: FileSetRecord.Type = tyraA
 ): readonly ResourceMatch.Type[] => {
   const incomingRecord = fileSetRecordOf(detached(incoming), 'incoming')
   const { records, recordReferences } = groupFileSetRecords([
-    ...Option.toArray(Option.as(foundForTyra, tyraA)),
+    ...Option.toArray(Option.as(foundForTyra, incomingTyra)),
     incomingRecord,
   ])
   const { recordsWithMatches } = gradeCandidatesOfImport({
     recordsWithCandidates: serverHolding([
       [RecordKeyed.keyOf(incomingRecord), searchResult],
       ...Option.toArray(
-        Option.map(foundForTyra, (found) => [RecordKeyed.keyOf(tyraA), found] as const)
+        Option.map(foundForTyra, (found) => [RecordKeyed.keyOf(incomingTyra), found] as const)
       ),
     ])(records),
     recordKeyIndex: recordReferences.recordKeyIndex,
@@ -106,7 +108,7 @@ const ofAnotherPatient = (
     .filter(({ basis }) =>
       Option.exists(
         MatchBasis.evidenceOfDifferentEntitiesOf(basis),
-        EvidenceOfDifferentEntities.$is('OfDifferentPatients')
+        EvidenceOfDifferentEntities.$is('PatientsAtOdds')
       )
     )
     .map(({ resource }) => literalReferenceOf(resource))
@@ -173,22 +175,10 @@ describe('gradeCandidatesOfImport, the import holding the record’s Patient', (
       ResourceMatch.NothingFound(),
       { reference: 'Patient/p-1' },
     ],
-    ['the literal of a match only possible by name', possiblyByName, { reference: 'Patient/p-1' }],
-    ['an identifier a match only possible by name carries', possiblyByName, namesakeByIdentifier],
     ['her match born another day', bornAnotherDay, { reference: 'Patient/p-1' }],
     [
       'her match born another day, by the identifier the two share',
       bornAnotherDay,
-      patientNamedBy('tyra'),
-    ],
-    [
-      'her match born another day, by a number her match born her day carries too',
-      exactMatches(tyraBornOn('1990-01-02', 'p-1'), tyraBornOn('1950-06-07', 'p-2')),
-      patientNamedBy('tyra'),
-    ],
-    [
-      'her match born another day, found first, by a number her match born her day carries too',
-      exactMatches(tyraBornOn('1950-06-07', 'p-2'), tyraBornOn('1990-01-02', 'p-1')),
       patientNamedBy('tyra'),
     ],
     [
@@ -199,6 +189,39 @@ describe('gradeCandidatesOfImport, the import holding the record’s Patient', (
   ])('should give the server record when it names %s', (_, foundForTyra, storedSubject) => {
     expect(isWeightOfAnother(patientNamedBy('tyra'), storedSubject, foundForTyra)).toBe(true)
   })
+
+  it.each([
+    ['the literal of a match only possible by name', possiblyByName, { reference: 'Patient/p-1' }],
+    ['an identifier a match only possible by name carries', possiblyByName, namesakeByIdentifier],
+    [
+      'her match born another day, by a number her match born her day carries too',
+      exactMatches(tyraBornOn('1990-01-02', 'p-1'), tyraBornOn('1950-06-07', 'p-2')),
+      patientNamedBy('tyra'),
+    ],
+    [
+      'her match born another day, found first, by a number her match born her day carries too',
+      exactMatches(tyraBornOn('1950-06-07', 'p-2'), tyraBornOn('1990-01-02', 'p-1')),
+      patientNamedBy('tyra'),
+    ],
+  ])(
+    'should grade the server record possible, with nothing saying it is another patient’s, when it names %s',
+    (_, foundForTyra, storedSubject) => {
+      // Act
+      const matches = matchedTo(
+        { ...weightWire, subject: patientNamedBy('tyra') },
+        exactMatches(stored({ ...weightWire, id: 'o-1', subject: storedSubject })),
+        Option.some(foundForTyra)
+      )
+
+      // Assert
+      expect(
+        matches.map((match) => [
+          ResourceMatch.gradeOf(match),
+          MatchBasis.evidenceOfDifferentEntitiesOf(match.basis),
+        ])
+      ).toEqual([['possible', Option.none()]])
+    }
+  )
 
   it.each([
     { howMatched: 'by her identifier, alone', foundForTyra: byIdentifier, grade: 'certain' },
@@ -222,6 +245,34 @@ describe('gradeCandidatesOfImport, the import holding the record’s Patient', (
       expect(matches.map(ResourceMatch.gradeOf)).toEqual([grade])
     }
   )
+
+  it('should not presume a weight hers whose patient is one of two Tyras under her number, when she states no birth date to tell them by', () => {
+    // Arrange — the two born forty years apart
+    const undatedTyra = fileSetRecordOf(
+      detached(tyraWire('tyra', { birthDate: undefined })),
+      'undated'
+    )
+    const bothUnderHerNumber = exactMatches(
+      tyraBornOn('1990-01-02', 'p-1'),
+      tyraBornOn('1950-06-07', 'p-2')
+    )
+
+    // Act
+    const matches = matchedTo(
+      { ...weightWire, subject: patientNamedBy('tyra') },
+      exactMatches(stored({ ...weightWire, id: 'o-1', subject: { reference: 'Patient/p-2' } })),
+      Option.some(bothUnderHerNumber),
+      undatedTyra
+    )
+
+    // Assert — so a merge into it says that whose weight it is changes
+    expect(
+      matches.map((match) => [
+        ResourceMatch.gradeOf(match),
+        ExistingRecord.mayBeOfDifferentPatient(ExistingRecord.Matched({ basis: match.basis })),
+      ])
+    ).toEqual([['possible', true]])
+  })
 
   it('should read a record that names its Patient by the literal the import writes her under', () => {
     // Arrange
@@ -273,7 +324,7 @@ describe('gradeCandidatesOfImport, a patient number two Patients of the import c
       key
     )
 
-  it('should grade a server record possible, another patient’s, for a record naming its patient by that number, though the server record names its patient the same way', () => {
+  it('should grade a server record possible, with nothing saying it is another patient’s, for a record naming its patient by that number, though the server record names its patient the same way', () => {
     // Arrange — neither Patient owns 123, so which of them the weight names is not known
     const incomingWeight = fileSetRecordOf(
       detached({ ...weightWire, subject: patientNamedBy('123') }),
@@ -307,7 +358,7 @@ describe('gradeCandidatesOfImport, a patient number two Patients of the import c
           ResourceMatch.gradeOf(match),
           Option.map(MatchBasis.evidenceOfDifferentEntitiesOf(match.basis), ({ _tag }) => _tag),
         ])
-    ).toEqual([['Observation/o-1', 'possible', Option.some('OfDifferentPatients')]])
+    ).toEqual([['Observation/o-1', 'possible', Option.none()]])
   })
 })
 
@@ -587,7 +638,7 @@ describe('gradeCandidatesOfRecord', () => {
       certain: RecordWithMatches.certainMatchOf(knowingPatient),
     }).toEqual({
       knowingNothing: [Option.none()],
-      knowingPatient: [Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())],
+      knowingPatient: [Option.some(EvidenceOfDifferentEntities.PatientsAtOdds())],
       certain: Option.none(),
     })
   })

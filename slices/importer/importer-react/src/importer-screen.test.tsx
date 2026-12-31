@@ -835,6 +835,28 @@ describe('ImporterScreen', () => {
     ])
   })
 
+  it('asks about a Patient with no birth date whose family and given names a stored one has, as a possible match', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(harOf(tyraBanksHar(SERVER_A, { birthDate: undefined }), 'a.har'))
+
+    // Assert
+    const card = await findManualInspectionRecordCard(
+      'Select a Patient record for Tyra Banks from a.har'
+    )
+    expect({
+      saysWhy:
+        within(card).queryByText(
+          'Not selected · 1 name match · referenced by 2 records · same name'
+        ) !== null,
+      isGradedPossible: within(card).queryByText('possible match') !== null,
+      canImport: !writeButton().disabled,
+    }).toEqual({ saysWhy: true, isGradedPossible: true, canImport: false })
+  })
+
   describe('with two stored namesakes', () => {
     beforeEach(() => {
       currentRunAuthed = routingServer({
@@ -2065,7 +2087,9 @@ describe('ImporterScreen', () => {
 
     /**
      * Read Tyra Banks off server A with no birth date, and whatever `patient`
-     * adds, so nothing stored matches her: "New · no match".
+     * adds. The stored Tyra is named only as text
+     * ({@link storedTyraNamedInText}), so no search by family finds her:
+     * "New · no match".
      */
     const readUndatedTyra = async (patient: object = {}): Promise<HTMLSelectElement> => {
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -2077,8 +2101,9 @@ describe('ImporterScreen', () => {
       // Arrange — Tyra stored off server B, born 1990-01-02, with a phone
       // number; the capture gives her a gender (a gap) and another phone
       // number (an overwrite)
-      currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
+      currentRunAuthed = routingServer({ stored: [storedTyraNamedInText] })
       const tyra = await readUndatedTyra({
+        name: [{ text: 'Tyra Banks' }],
         gender: 'female',
         telecom: [{ system: 'phone', value: '555-0199' }],
       })
@@ -2170,7 +2195,7 @@ describe('ImporterScreen', () => {
           { system: `${SERVER_B.baseUrl}/Patient`, value: SERVER_B.patientId },
           { system: `${SERVER_A.baseUrl}/Patient`, value: SERVER_A.patientId },
         ],
-        name: [{ family: 'Banks', given: ['Tyra'] }],
+        name: [{ text: 'Tyra Banks' }],
         birthDate: '1990-01-02',
         gender: 'female',
         telecom: [{ system: 'phone', value: '555-0100' }],
@@ -2299,7 +2324,7 @@ describe('ImporterScreen', () => {
 
     it('leaves the choice as it was on Cancel and on Escape, and puts focus back on its link', async () => {
       // Arrange
-      currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
+      currentRunAuthed = routingServer({ stored: [storedTyraNamedInText] })
       const tyra = await readUndatedTyra()
 
       // Act — pick her, then cancel
@@ -2329,7 +2354,7 @@ describe('ImporterScreen', () => {
     it('says no record matches a search that finds none, and says so when a search fails', async () => {
       // Arrange — a name search answers 500
       currentRunAuthed = routingServer({
-        stored: [storedTyraOffB],
+        stored: [storedTyraNamedInText],
         failSearch: ({ form }) => form.get('name') === 'Broken',
       })
       const tyra = await readUndatedTyra()
@@ -2356,7 +2381,7 @@ describe('ImporterScreen', () => {
 
     it('finds a stored Patient by name, birth date and identifier', async () => {
       // Arrange
-      currentRunAuthed = routingServer({ stored: [storedTyraOffB, ashford, okafor] })
+      currentRunAuthed = routingServer({ stored: [storedTyraNamedInText, ashford, okafor] })
       const tyra = await readUndatedTyra()
       await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
       const picker = pickerDialog()
@@ -2408,7 +2433,7 @@ describe('ImporterScreen', () => {
 
     it('keeps a record merged into an existing record picked combined into it once a study is read again under another time zone', async () => {
       // Arrange — Tyra with no birth date beside a study, merged into the stored Tyra picked
-      currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
+      currentRunAuthed = routingServer({ stored: [storedTyraNamedInText] })
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await readFiles([
         harOf(tyraBanksHar(SERVER_A, { birthDate: undefined }), 'a.har'),
@@ -2438,16 +2463,16 @@ describe('ImporterScreen', () => {
       expect(
         writes()
           .filter((write) => write.url.includes('/Patient/'))
-          .map((write) => [write.url, writtenResourceOf(JSON.parse(write.body)).name[0]?.family])
-          .filter(([, family]) => family === 'Banks')
-      ).toEqual([['/Patient/s-b', 'Banks']])
+          .map((write) => [write.url, writtenResourceOf(JSON.parse(write.body)).name[0]?.text])
+          .filter(([, name]) => name === 'Tyra Banks')
+      ).toEqual([['/Patient/s-b', 'Tyra Banks']])
       expect(writtenStudies().map(({ started }) => started)).toEqual([STARTED_AT_NOON_IN_CHATHAM])
     })
 
     it('takes a record picked while the files are read again, and keeps it on the plan read again', async () => {
       // Arrange — Tyra with no birth date beside a study, the existing records
       // listed once, then every run held
-      currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
+      currentRunAuthed = routingServer({ stored: [storedTyraNamedInText] })
       let planRunner: RunAuthed = currentRunAuthed
       currentRunPlan = (effect, options) => planRunner(effect, options)
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -2496,7 +2521,7 @@ describe('ImporterScreen', () => {
 
     it('resets a row merged into a record picked back to its suggestion, the record no longer offered', async () => {
       // Arrange
-      currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
+      currentRunAuthed = routingServer({ stored: [storedTyraNamedInText] })
       const tyra = await readUndatedTyra()
       await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
       const picker = pickerDialog()
@@ -3143,6 +3168,12 @@ const storedTyraOffB: Record<string, unknown> = {
   telecom: [{ system: 'phone', value: '555-0100' }],
 }
 
+/** {@link storedTyraOffB} with her name written only as text, which a search by family does not find. */
+const storedTyraNamedInText: Record<string, unknown> = {
+  ...storedTyraOffB,
+  name: [{ text: 'Tyra Banks' }],
+}
+
 /** A result number two laboratories can each give. */
 const SHARED_RESULT_NUMBER = { system: 'https://lab.example/number', value: '9534360' }
 
@@ -3196,7 +3227,7 @@ const MergedPatientWire = Schema.Struct({
   resourceType: Schema.String,
   id: Schema.String,
   identifier: Schema.Array(Schema.Struct({ system: Schema.String, value: Schema.String })),
-  name: Schema.Array(Schema.Struct({ family: Schema.String, given: Schema.Array(Schema.String) })),
+  name: Schema.Array(Schema.Struct({ text: Schema.String })),
   birthDate: Schema.String,
   gender: Schema.String,
   telecom: Schema.Array(Schema.Struct({ system: Schema.String, value: Schema.String })),

@@ -484,9 +484,15 @@ const tyraSearchResultArbitrary: fc.Arbitrary<ResourceMatch.SearchResult> = fc.o
     fc.record({
       resource: storedTyraArbitrary,
       basis: fc.constantFrom(
-        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
-        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
-        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.GivenOnly() })
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+        }),
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyOnly(),
+        }),
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.GivenOnly(),
+        })
       ),
     }),
     5

@@ -58,7 +58,9 @@ const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntr
       matchesByNameOnly: [
         {
           resource: withPhone,
-          basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+          basis: MatchBasis.ByNameOnly({
+            nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+          }),
         },
       ],
     }),

@@ -217,7 +217,7 @@ const needsADecisionLabel = (recordsToDecide: number): string =>
 
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
-  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient, one for a patient who is not a certain match or a Patient with another birth date, or named no Patient record.'
+  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient, one for a patient who is not a certain match or a person with another birth date or name, or named no Patient record.'
 
 /** Why a clinical record that names no patient needs a decision, on its card and in its sheet. */
 const NAMES_NO_PATIENT = 'names no Patient record'
@@ -255,12 +255,14 @@ const DecisionReason = Data.taggedEnum<DecisionReason>()
  * What a card says of a record's one identity match there is evidence is
  * another entity's: "identifier match, but another patient" for a record of
  * another patient, "identifier match, but another birth date" for a Patient
- * born on another day.
+ * born on another day, "identifier match, but another name" for a person
+ * whose names are at odds with the record's.
  */
 const identityMatchOfDifferentEntityText: (evidence: EvidenceOfDifferentEntities.Type) => string =
   EvidenceOfDifferentEntities.$match({
-    OfDifferentPatients: () => 'identifier match, but another patient',
-    BornOnDifferentDays: () => 'identifier match, but another birth date',
+    PatientsAtOdds: () => 'identifier match, but another patient',
+    BirthDatesAtOdds: () => 'identifier match, but another birth date',
+    NamesAtOdds: () => 'identifier match, but another name',
   })
 
 /** What a card says of a record's one identity match whose patient is not certainly the record's own. */
@@ -1565,11 +1567,15 @@ const differentEntitiesSentence = (
   const [other, ...more] = others
   const isOne = more.length === 0
   return EvidenceOfDifferentEntities.$match(evidence, {
-    BornOnDifferentDays: () =>
+    BirthDatesAtOdds: () =>
       isOne
         ? `${record} and ${other} have different birth dates.`
         : `${record} has a different birth date from ${recordList.format(others)}.`,
-    OfDifferentPatients: () =>
+    NamesAtOdds: () =>
+      isOne
+        ? `${record} and ${other} have different names.`
+        : `${record} has a different name from ${recordList.format(others)}.`,
+    PatientsAtOdds: () =>
       isOne
         ? `${record} and ${other} are records of different patients.`
         : `${record} is a record of a different patient from ${recordList.format(others)}.`,

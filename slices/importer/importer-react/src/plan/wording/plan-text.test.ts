@@ -342,11 +342,12 @@ describe('decisionMetaLine', () => {
     ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
   })
 
-  it('says an identity match is about another patient, or has another birth date, by the evidence that it is another entity’s', () => {
+  it('says an identity match is about another patient, or has another birth date or name, by the evidence that it is another entity’s', () => {
     expect(
       [
-        EvidenceOfDifferentEntities.OfDifferentPatients(),
-        EvidenceOfDifferentEntities.BornOnDifferentDays(),
+        EvidenceOfDifferentEntities.PatientsAtOdds(),
+        EvidenceOfDifferentEntities.BirthDatesAtOdds(),
+        EvidenceOfDifferentEntities.NamesAtOdds(),
       ].map((evidence) =>
         decisionMetaLine({
           isOpen: true,
@@ -357,6 +358,7 @@ describe('decisionMetaLine', () => {
     ).toEqual([
       'Not selected · identifier match, but another patient · referenced by 1 record',
       'Not selected · identifier match, but another birth date · referenced by 1 record',
+      'Not selected · identifier match, but another name · referenced by 1 record',
     ])
   })
 
@@ -365,7 +367,7 @@ describe('decisionMetaLine', () => {
       decisionMetaLine({
         isOpen: true,
         reason: DecisionReason.IdentityMatchOfDifferentEntity({
-          evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
+          evidence: EvidenceOfDifferentEntities.BirthDatesAtOdds(),
           matchesByNameOnly: 1,
         }),
         referrers: 3,
@@ -443,7 +445,7 @@ describe('existingKicker', () => {
         knownBy: ExistingRecord.Matched({
           basis: onlyRecordWithIdentifier({
             evidenceOfDifferentEntities: Option.some(
-              EvidenceOfDifferentEntities.BornOnDifferentDays()
+              EvidenceOfDifferentEntities.BirthDatesAtOdds()
             ),
           }),
         }),
@@ -456,13 +458,17 @@ describe('existingKicker', () => {
       existingKicker({
         updatedOn: Option.some('2026-06-02'),
         knownBy: ExistingRecord.Matched({
-          basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+          basis: MatchBasis.ByNameOnly({
+            nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+          }),
         }),
       }),
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
-          basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+          basis: MatchBasis.ByNameOnly({
+            nameAgreement: HumanNameAgreement.FamilyOnly(),
+          }),
         }),
       }),
       existingKicker({
@@ -475,9 +481,7 @@ describe('existingKicker', () => {
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
           basis: onlyRecordWithIdentifier({
-            evidenceOfDifferentEntities: Option.some(
-              EvidenceOfDifferentEntities.OfDifferentPatients()
-            ),
+            evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
           }),
         }),
       }),
@@ -489,9 +493,7 @@ describe('existingKicker', () => {
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
           basis: onlyRecordWithIdentifier({
-            evidenceOfDifferentEntities: Option.some(
-              EvidenceOfDifferentEntities.OfDifferentPatients()
-            ),
+            evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
           }),
         }),
       }),
@@ -1380,8 +1382,10 @@ describe('values the combined record’s JSON does not use', () => {
 
 describe('combined records', () => {
   it('warns that pairs of ticked records are different people, naming each pair once, a sentence for each record and kind of evidence, singular for one', () => {
-    const born = EvidenceOfDifferentEntities.BornOnDifferentDays()
-    const ofOthers = EvidenceOfDifferentEntities.OfDifferentPatients()
+    const born = EvidenceOfDifferentEntities.BirthDatesAtOdds()
+    const ofOthers = EvidenceOfDifferentEntities.PatientsAtOdds()
+    const named = EvidenceOfDifferentEntities.NamesAtOdds()
+    const nadia = 'Nadia Banks from e.har'
     const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((file) => `Tyra Banks from ${file}.har`)
     expect([
       differentEntitiesWarning([{ record: a, other: b, evidence: born }]),
@@ -1392,10 +1396,12 @@ describe('combined records', () => {
         { record: b, other: c, evidence: born },
       ]),
       differentEntitiesWarning([{ record: b, other: c, evidence: born }]),
+      differentEntitiesWarning([{ record: a, other: nadia, evidence: named }]),
     ]).toEqual([
       'Tyra Banks from a.har and Tyra Banks from b.har have different birth dates. Combine them only if they are the same person.',
       'Tyra Banks from a.har has a different birth date from Tyra Banks from b.har and Tyra Banks from c.har. Tyra Banks from a.har and Tyra Banks from d.har are records of different patients. Tyra Banks from b.har and Tyra Banks from c.har have different birth dates. Combine them only if they are all the same person.',
       'Tyra Banks from b.har and Tyra Banks from c.har have different birth dates. Combine them only if they are the same person.',
+      'Tyra Banks from a.har and Nadia Banks from e.har have different names. Combine them only if they are the same person.',
     ])
   })
 

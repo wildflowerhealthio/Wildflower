@@ -181,7 +181,9 @@ const fuzzyMatches = (
 /** `resource` as a `probable` fuzzy match, found by name. */
 const probableMatch = (resource: FhirResourceWithId): ResourceMatch.Type => ({
   resource,
-  basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+  basis: MatchBasis.ByNameOnly({
+    nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+  }),
 })
 
 /**
