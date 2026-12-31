@@ -63,7 +63,7 @@ afterEach(() => {
 /** `review` after `event`, as the Review machine gives it. */
 const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
   const outcome = ReviewMachine.apply({
-    state: { review, choicesNotKept: [], editsNotKept: [] },
+    state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     event,
   })
   return outcome._tag === 'Continues' ? outcome.destination.review : review
@@ -72,7 +72,7 @@ const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
 /** `review` after a read again lands as the generated batch with the file-set records titled one of `leftOut` dropped. */
 const afterReadAgain = (review: Review, leftOut: readonly string[]): Review =>
   ReviewMachine.applyReadAgainFinished({
-    state: { review, choicesNotKept: [], editsNotKept: [] },
+    state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     plannedBatch: generatedBatchOf(6, '', leftOut),
   }).review
 
@@ -116,8 +116,8 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
           writeFailure={Option.none()}
           requestedSettings={RequestedSettings.empty}
           settingsStatus={SettingsStatus.Applied()}
-          choicesNotKept={0}
-          editsNotKept={0}
+          choicesNotCarriedOver={0}
+          editsNotCarriedOver={0}
         />
       </PlanContexts>
     )

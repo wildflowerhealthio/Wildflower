@@ -16,7 +16,7 @@ import {
   observationPlanOf,
   observationRowsOf,
   planOfEntries,
-  planWithRecordsMerged,
+  planWithRecordsCombined,
   reviewedPlanOf,
 } from '../../plan.test-helpers.ts'
 import {
@@ -69,20 +69,24 @@ describe('SetEveryRecordMenu', () => {
   })
 
   it('undoes the merge of a record of its rows merged into another, whichever item sets them', async () => {
-    // Arrange — two new Observations, the second merged into the first
+    // Arrange — two new Observations, the second combined into the first
     const [kept, merged] = [newObservationOf(0), newObservationOf(1)]
-    const mergedPlan = planWithRecordsMerged(planOfEntries([kept, merged]), { merged, kept })
+    const combinedPlan = planWithRecordsCombined(planOfEntries([kept, merged]), { merged, kept })
     /** The review after `event`, as the Review machine gives it. */
     const reviewAfter = (event: ReviewMachine.Event): Review => {
       const outcome = ReviewMachine.apply({
-        state: { review: reviewedPlanOf(mergedPlan), choicesNotKept: [], editsNotKept: [] },
+        state: {
+          review: reviewedPlanOf(combinedPlan),
+          choicesNotCarriedOver: [],
+          editsNotCarriedOver: [],
+        },
         event,
       })
       if (outcome._tag !== 'Continues') throw new Error('The event changes the plan')
       return outcome.destination.review
     }
-    let afterItem = reviewedPlanOf(mergedPlan)
-    renderInPlanContexts(<SetEveryRecordMenu rows={observationRowsOf(mergedPlan)} />, {
+    let afterItem = reviewedPlanOf(combinedPlan)
+    renderInPlanContexts(<SetEveryRecordMenu rows={observationRowsOf(combinedPlan)} />, {
       actions: {
         makeChoice: (keys, choice) => {
           afterItem = reviewAfter(ReviewMachine.Event.ChoiceMade({ keys: [...keys], choice }))
@@ -102,14 +106,14 @@ describe('SetEveryRecordMenu', () => {
 
     // Act and assert — the menu counts the merged record among those it sets
     expect({
-      before: OnePerRecord.inOrder(reviewedPlanOf(mergedPlan).resolution).map(
+      before: OnePerRecord.inOrder(reviewedPlanOf(combinedPlan).resolution).map(
         PlanResolution.labelOf
       ),
       createAll: await labelsAfter(createAllLabel(2)),
       dontAddAny: await labelsAfter(DONT_ADD_ANY_LABEL),
       reset: await labelsAfter(RESET_TO_SUGGESTED_LABEL),
     }).toEqual({
-      before: ['Create', 'MergedIntoNewRecord'],
+      before: ['Create', 'CombinedIntoNewRecord'],
       createAll: ['Create', 'Create'],
       dontAddAny: ['DontAdd', 'DontAdd'],
       reset: ['Create', 'Create'],

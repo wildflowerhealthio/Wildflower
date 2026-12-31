@@ -1,6 +1,6 @@
 /**
  * A resource edit draft: the text a reviewer edits one resource's JSON as,
- * and the try to keep it, which the resource editor and the merge dialog
+ * and the try to keep it, which the resource editor and the combine dialog
  * both hold.
  *
  * @packageDocumentation

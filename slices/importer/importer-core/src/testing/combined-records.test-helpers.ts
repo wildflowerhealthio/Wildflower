@@ -5,7 +5,7 @@ import * as ImportPlan from '../domain/plan/import-plan.ts'
 import type * as PlanEntry from '../domain/plan/plan-entry.ts'
 import type * as FileSetRecord from '../domain/records/file-set-record.ts'
 import * as RecordKeyed from '../domain/records/record-keyed.ts'
-import { mergeIncomingRecords } from '../review/merge-incoming-records.ts'
+import { combineIncomingRecords } from '../review/combine-incoming-records.ts'
 import * as ImportWrite from '../review/resolve/import-write.ts'
 import * as PlanResolution from '../review/resolve/plan-resolution.ts'
 import {
@@ -20,9 +20,9 @@ import {
 import { planOf, resolutionOf, resolvedOf } from './resolve-plan.test-helpers.ts'
 
 /**
- * Builders for the tests of one incoming record merged into another: three
+ * Builders for the tests of one incoming record combined into another: three
  * files' Patients of one Tyra, each under its own identifier, a result of
- * hers named by each of two of them, and a plan with one merged into
+ * hers named by each of two of them, and a plan with one combined into
  * another, beside what a plan writes and labels.
  */
 
@@ -76,27 +76,27 @@ const entryIn = (plan: ImportPlan.Type, fileSetRecord: FileSetRecord.Type): Plan
   Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(fileSetRecord)))
 
 /**
- * `plan` with the record of `merged` merged into that of `terminal`, which
- * the test expects it can be (`mergeIncomingRecords`), that one edited to
+ * `plan` with the record of `otherConstituent` combined into that of `terminal`, which
+ * the test expects it can be (`combineIncomingRecords`), that one edited to
  * `editOfTerminal` when given.
  */
-const withMerge = (
+const withCombination = (
   plan: ImportPlan.Type,
-  merged: FileSetRecord.Type,
+  otherConstituent: FileSetRecord.Type,
   terminal: FileSetRecord.Type,
   editOfTerminal: Option.Option<FhirResource> = Option.none()
 ): ImportPlan.Type =>
   Either.getOrThrow(
-    mergeIncomingRecords(plan, {
-      otherConstituents: [RecordKeyed.keyOf(merged)],
+    combineIncomingRecords(plan, {
+      otherConstituents: [RecordKeyed.keyOf(otherConstituent)],
       terminal: RecordKeyed.keyOf(terminal),
       editOfTerminal,
     })
   )
 
-/** The pharmacy's Tyra merged into the lab's, each with a result of hers, on an empty server. */
+/** The pharmacy's Tyra combined into the lab's, each with a result of hers, on an empty server. */
 const pharmacyIntoLab = (): ImportPlan.Type =>
-  withMerge(planOf([fromLab, fromPharmacy, labResult, pharmacyResult]), fromPharmacy, fromLab)
+  withCombination(planOf([fromLab, fromPharmacy, labResult, pharmacyResult]), fromPharmacy, fromLab)
 
 /** The label of each of `fileSetRecords`' records in `plan` once resolved. */
 const labelsOf = (
@@ -136,6 +136,6 @@ export {
   PHONE,
   resultOf,
   storedTyra,
-  withMerge,
+  withCombination,
   writtenBy,
 }

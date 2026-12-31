@@ -29,7 +29,7 @@ import {
   EDITED_CHIP,
   EDIT_JSON_LABEL,
   EDIT_TITLE,
-  editsNotKeptLine,
+  editsNotCarriedOverLine,
   fileSetLine,
   KEEP_EDIT_LABEL,
   RECORD_JSON_LABEL,
@@ -51,7 +51,7 @@ import {
   IMPORT_PLAN_LABEL,
   MERGE_RECORDS_LABEL,
   MERGE_RECORDS_TITLE,
-  mergeRecordsLabel,
+  combineRecordsLabel,
   CHECK_MERGED_RECORD_LABEL,
   MERGED_RECORD_JSON_LABEL,
   IMPORT_THESE_RECORDS_HEADING,
@@ -2031,7 +2031,7 @@ describe('ImporterScreen', () => {
       }).toEqual({ row: ['Tyra Banks', '1990-01-02'], written: ['1990-01-02'] })
     })
 
-    it('says above the write bar that a read again did not keep an edit, until the next choice', async () => {
+    it('says above the write bar that a read again did not carry an edit over, until the next choice', async () => {
       // Arrange — a capture and a study, Tyra Banks edited
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -2049,14 +2049,14 @@ describe('ImporterScreen', () => {
       const tyraReadAgain = await findRowChoice('Tyra Banks')
       expect({
         row: rowTextOf(tyraReadAgain).slice(0, 2),
-        said: screen.queryByText(editsNotKeptLine(1)) !== null,
+        said: screen.queryByText(editsNotCarriedOverLine(1)) !== null,
       }).toEqual({ row: ['Tyra Banks', '1990-01-02'], said: true })
 
       // Act
       await userEvent.selectOptions(tyraReadAgain, DONT_ADD_LABEL)
 
       // Assert
-      expect(screen.queryByText(editsNotKeptLine(1))).toBeNull()
+      expect(screen.queryByText(editsNotCarriedOverLine(1))).toBeNull()
     })
   })
 
@@ -2547,7 +2547,7 @@ describe('ImporterScreen', () => {
 
       // Act — tick all three, check the merged record, merge
       await userEvent.click(
-        await screen.findByRole('button', { name: mergeRecordsLabel('Patient') })
+        await screen.findByRole('button', { name: combineRecordsLabel('Patient') })
       )
       const dialog = screen.getByRole('dialog', { name: MERGE_RECORDS_TITLE })
       for (const checkbox of within(dialog).getAllByRole('checkbox')) {

@@ -82,7 +82,7 @@ const withChoice = (review: Review, title: string, choice: RecordChoice.Type): R
     Option.fromNullable(review.plan.entries.find(({ record }) => record.designation === title))
   )
   const outcome = ReviewMachine.apply({
-    state: { review, choicesNotKept: [], editsNotKept: [] },
+    state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     event: ReviewMachine.Event.ChoiceMade({ keys: [RecordKeyed.keyOf(entry)], choice }),
   })
   if (outcome._tag !== 'Continues') throw new Error('A choice continues the review')

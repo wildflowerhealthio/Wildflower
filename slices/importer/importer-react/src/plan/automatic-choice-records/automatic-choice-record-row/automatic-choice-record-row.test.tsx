@@ -26,9 +26,9 @@ import {
   automaticChoiceRowsOf,
   incomingRecordOf,
   KEPT_CHOICES,
-  mergedPairOf,
+  combinedPairOf,
   planOfEntries,
-  planWithRecordsMerged,
+  planWithRecordsCombined,
   tyraFrom,
   tyraWire,
   reviewedPlanOf,
@@ -253,7 +253,7 @@ describe('AutomaticChoiceRecordRow', () => {
   describe('of a record merged into another imported record', () => {
     it('says where it goes for each choice its kept record can have, shows that it is merged, and never asks to select', () => {
       const rows = KEPT_CHOICES.map(([, keptChoice]) => {
-        const { merged, plan } = mergedPairOf(keptChoice)
+        const { merged, plan } = combinedPairOf(keptChoice)
         renderRowIn(plan, merged)
         const read = {
           reason: screen.getByText(/Merged into/u).textContent,
@@ -280,7 +280,7 @@ describe('AutomaticChoiceRecordRow', () => {
     })
 
     it('links to the record picker alone, and undoes the merge by another choice', async () => {
-      const { merged, plan } = mergedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
+      const { merged, plan } = combinedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
       const { makeChoice } = renderRowIn(plan, merged)
 
       await userEvent.selectOptions(choice(), 'Save as a new record')
@@ -298,7 +298,7 @@ describe('AutomaticChoiceRecordRow', () => {
     it('counts the records merged into a kept record on its row', () => {
       const fromA = tyraFrom('a.har')
       const fromB = tyraFrom('b.har')
-      const plan = planWithRecordsMerged(planOfEntries([fromA, fromB]), {
+      const plan = planWithRecordsCombined(planOfEntries([fromA, fromB]), {
         merged: fromB,
         kept: fromA,
       })

@@ -484,8 +484,9 @@ describe('useImportMachine', () => {
         before._tag === 'Reviewing' &&
         after._tag === 'Reviewing' &&
         after.reviewing.review === before.reviewing.review,
-      choicesNotKept: after._tag === 'Reviewing' ? after.reviewing.choicesNotKept : null,
-    }).toEqual({ phase: 'Reviewing', sameReview: true, choicesNotKept: [] })
+      choicesNotCarriedOver:
+        after._tag === 'Reviewing' ? after.reviewing.choicesNotCarriedOver : null,
+    }).toEqual({ phase: 'Reviewing', sameReview: true, choicesNotCarriedOver: [] })
   })
 
   it('should take the write back to Reviewing as Unanswered and invalidate the queries when the runner rejects it', async () => {

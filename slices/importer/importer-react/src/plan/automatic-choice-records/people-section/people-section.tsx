@@ -2,7 +2,7 @@ import type { BatchAsRead, ImportPlan } from '@wildflowerhealthio/importer-core/
 import type { DateTime } from 'effect'
 import { type JSX, useId, useRef } from 'react'
 
-import { MergeRecordsButton } from '../../merge-records-dialog/merge-records-button.tsx'
+import { CombineRecordsButton } from '../../combine-records-dialog/combine-records-button.tsx'
 import { PEOPLE_HEADING, PEOPLE_LINE } from '../../wording/plan-text.ts'
 import { ResourceTypeGroup } from '../resource-type-group/resource-type-group.tsx'
 import type * as ResourceTypeRows from '../resource-type-group/resource-type-rows.ts'
@@ -23,8 +23,8 @@ interface PeopleSectionProps {
 /**
  * The Patients and Practitioners decided automatically, whichever file
  * brought them: the heading, the line saying other records reference them,
- * and one group per type, each with the link that merges imported records
- * of its type when two or more can be merged (`MergeRecordsButton`).
+ * and one group per type, each with the link that combines imported records
+ * of its type when two or more can be combined (`CombineRecordsButton`).
  * Nothing when there are none.
  */
 const PeopleSection = ({
@@ -57,7 +57,7 @@ const PeopleSection = ({
           batch={batch}
           plan={plan}
           menu={
-            <MergeRecordsButton
+            <CombineRecordsButton
               review={{ readAt: now, fileSets: batch.fileSets, plan }}
               resourceType={rows.resourceType}
               fallbackFocus={headingRef}

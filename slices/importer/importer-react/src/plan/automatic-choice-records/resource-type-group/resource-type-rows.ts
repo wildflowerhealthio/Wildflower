@@ -72,7 +72,7 @@ const LABEL_RANK: { readonly [Label in PlanResolution.Label]: number } = {
   DontAdd: 3,
   Unneeded: 3,
   LinkToExisting: 4,
-  MergedIntoNewRecord: 4,
+  CombinedIntoNewRecord: 4,
   Open: 4,
 }
 

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   incomingRecordOf,
-  mergedPairOf,
+  combinedPairOf,
   needingDecision,
   newObservationOf,
   planOfEntries,
@@ -56,7 +56,7 @@ describe('SummaryCard', () => {
   })
 
   it('says one open for a record merged into a record that needs a decision', () => {
-    const review = reviewedPlanOf(mergedPairOf(Option.none()).plan)
+    const review = reviewedPlanOf(combinedPairOf(Option.none()).plan)
 
     renderInPlanContexts(
       <SummaryCard

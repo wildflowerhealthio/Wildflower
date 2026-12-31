@@ -583,7 +583,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     })
   })
 
-  it('should keep the keys of the choices a read again could not keep until the next choice', () => {
+  it('should keep the keys of the choices a read again could not carry over until the next choice', () => {
     // Arrange
     const readingAgain = afterEvents(reviewing(), [DONT_ADD_PRESCRIPTION, lifeLabsZoneChanged()])
     const landed = readAgainPlannedAs(readingAgain, planOf([tyraA, tyraB], sampleServer()))
@@ -600,10 +600,10 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     }).destination
 
     // Assert
-    expect([summaryOf(landed).choicesNotKept, summaryOf(chosenAfter).choicesNotKept]).toEqual([
-      [keyOf(prescription)],
-      [],
-    ])
+    expect([
+      summaryOf(landed).choicesNotCarriedOver,
+      summaryOf(chosenAfter).choicesNotCarriedOver,
+    ]).toEqual([[keyOf(prescription)], []])
   })
 
   it('should read again under the second of two overlapping changes, aborting the first, whose answer changes nothing', () => {
@@ -916,7 +916,7 @@ describe('ImportMachine: the Review machine and the Writing machine: writing', (
       phase: 'Writing',
       sameReview: true,
       done: State.Done({
-        reviewing: { review: reviewAt(before), choicesNotKept: [], editsNotKept: [] },
+        reviewing: { review: reviewAt(before), choicesNotCarriedOver: [], editsNotCarriedOver: [] },
       }),
       doneGives: [],
     })

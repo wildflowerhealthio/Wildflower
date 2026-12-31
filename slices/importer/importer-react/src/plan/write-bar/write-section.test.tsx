@@ -19,7 +19,7 @@ import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   emptyPickedFile,
   incomingRecordOf,
-  mergedPairOf,
+  combinedPairOf,
   needingDecision,
   planOfEntries,
   probableMatch,
@@ -28,8 +28,8 @@ import {
   tyraWire,
 } from '../plan.test-helpers.ts'
 import {
-  choicesNotKeptLine,
-  editsNotKeptLine,
+  choicesNotCarriedOverLine,
+  editsNotCarriedOverLine,
   recordCountLine,
   recordGroupLine,
   IMPORT_THESE_RECORDS_HEADING,
@@ -95,12 +95,12 @@ const blocked = reviewedPlanOf(
   ])
 )
 
-/** What the section is given besides the review: no failure, nothing not kept and the settings applied, but for what is given. */
+/** What the section is given besides the review: no failure, nothing not carried over and the settings applied, but for what is given. */
 interface SectionGiven {
   readonly settingsStatus?: SettingsStatus
   readonly writeFailure?: Option.Option<WriteFailure.Type>
-  readonly choicesNotKept?: number
-  readonly editsNotKept?: number
+  readonly choicesNotCarriedOver?: number
+  readonly editsNotCarriedOver?: number
 }
 
 /** The section over `review` and what is `given`. */
@@ -109,16 +109,16 @@ const sectionOf = (
   {
     settingsStatus = SettingsStatus.Applied(),
     writeFailure = Option.none(),
-    choicesNotKept = 0,
-    editsNotKept = 0,
+    choicesNotCarriedOver = 0,
+    editsNotCarriedOver = 0,
   }: SectionGiven = {}
 ): JSX.Element => (
   <WriteSection
     review={review}
     writeFailure={writeFailure}
     settingsStatus={settingsStatus}
-    choicesNotKept={choicesNotKept}
-    editsNotKept={editsNotKept}
+    choicesNotCarriedOver={choicesNotCarriedOver}
+    editsNotCarriedOver={editsNotCarriedOver}
   />
 )
 
@@ -249,7 +249,7 @@ describe('WriteSection', () => {
   })
 
   it('counts one decision for a record merged into a record that needs one', () => {
-    const merged = reviewedPlanOf(mergedPairOf(Option.none()).plan)
+    const merged = reviewedPlanOf(combinedPairOf(Option.none()).plan)
 
     renderSection(merged)
 
@@ -283,15 +283,15 @@ describe('WriteSection', () => {
     })
   })
 
-  it('announces the choices and edits not kept from a live region there before them', () => {
+  it('announces the choices and edits not carried over from a live region there before them', () => {
     const { rerender } = renderSectionOf(ready)
     const section = screen.getByRole('region', { name: IMPORT_THESE_RECORDS_HEADING })
     const liveBefore = Array.from(section.querySelectorAll('[role="status"], [aria-live="polite"]'))
 
-    rerender(sectionOf(ready, { choicesNotKept: 2, editsNotKept: 1 }))
+    rerender(sectionOf(ready, { choicesNotCarriedOver: 2, editsNotCarriedOver: 1 }))
 
     expect(
-      [choicesNotKeptLine(2), editsNotKeptLine(1)].map((text) =>
+      [choicesNotCarriedOverLine(2), editsNotCarriedOverLine(1)].map((text) =>
         liveBefore.includes(
           within(section).getByText(text).closest('[role="status"], [aria-live="polite"]') ??
             section
@@ -435,7 +435,7 @@ describe('WriteSection', () => {
     }).toEqual({ names: ['Weight', 'Weight'], warnings: [] })
   })
 
-  it('says why the write failed, the settings not applied and the choices not kept above Import, only when there are', () => {
+  it('says why the write failed, the settings not applied and the choices not carried over above Import, only when there are', () => {
     const failure = WriteFailure.Unanswered()
     const readAgainFailure = Option.some(PlanningFailure.FilesNotRead())
     const said = [
@@ -444,7 +444,7 @@ describe('WriteSection', () => {
         [fileSetTitleOf({ format: 'har', pickedFiles: CAPTURE_PICKED_FILES })],
         readAgainFailure
       ),
-      choicesNotKeptLine(2),
+      choicesNotCarriedOverLine(2),
     ]
 
     const section = renderSection(ready, {
@@ -453,7 +453,7 @@ describe('WriteSection', () => {
         fileSetIds: [FileSetId.make('har', CAPTURE_PICKED_FILES)],
         readAgainFailure,
       }),
-      choicesNotKept: 2,
+      choicesNotCarriedOver: 2,
     })
     const shown = said.map((text) => {
       const element = within(section).getByText(text, { exact: false })

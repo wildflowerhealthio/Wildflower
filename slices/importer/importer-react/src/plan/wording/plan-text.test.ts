@@ -44,8 +44,8 @@ import {
   applySettingsToAllLabel,
   dicomSettingsLine,
   lifeLabsSettingsLine,
-  choicesNotKeptLine,
-  editsNotKeptLine,
+  choicesNotCarriedOverLine,
+  editsNotCarriedOverLine,
   editNotValidMessage,
   fieldCannotBeChangedMessage,
   shortenedValuePlaceholder,
@@ -123,7 +123,7 @@ import {
   KEPT_RECORD_TAG,
   notCombinedLine,
   TAKE_OUT_OF_MERGE_LINE,
-  mergeRecordsLabel,
+  combineRecordsLabel,
   tickRecordsHeading,
   CANNOT_BE_MERGED_LINE,
   TICK_TWO_OR_MORE_LABEL,
@@ -151,7 +151,7 @@ const WORDS: readonly (readonly [PlanResolution.Label, string])[] = [
   ['LinkToExisting', 'linked'],
   ['DontAdd', 'not added'],
   ['Unneeded', 'not needed'],
-  ['MergedIntoNewRecord', 'merged'],
+  ['CombinedIntoNewRecord', 'merged'],
   ['Open', 'open'],
 ]
 
@@ -223,7 +223,7 @@ describe('fileSetLine', () => {
           LinkToExisting: 55,
           DontAdd: 3,
           Unneeded: 4,
-          MergedIntoNewRecord: 2,
+          CombinedIntoNewRecord: 2,
           Open: 1,
         })
       )
@@ -901,8 +901,8 @@ describe('a file’s settings’ text', () => {
     ])
   })
 
-  it('says how many choices a read again could not keep, singular for one', () => {
-    expect([choicesNotKeptLine(1), choicesNotKeptLine(2)]).toEqual([
+  it('says how many choices a read again could not carry over, singular for one', () => {
+    expect([choicesNotCarriedOverLine(1), choicesNotCarriedOverLine(2)]).toEqual([
       '1 choice was not kept when the files were read again under the new settings.',
       '2 choices were not kept when the files were read again under the new settings.',
     ])
@@ -910,8 +910,8 @@ describe('a file’s settings’ text', () => {
 })
 
 describe('the record editor’s text', () => {
-  it('says how many edits a read again did not keep, singular for one', () => {
-    expect([editsNotKeptLine(1), editsNotKeptLine(2)]).toEqual([
+  it('says how many edits a read again did not carry over, singular for one', () => {
+    expect([editsNotCarriedOverLine(1), editsNotCarriedOverLine(2)]).toEqual([
       '1 edit was not kept: the files were read again under the new settings.',
       '2 edits were not kept: the files were read again under the new settings.',
     ])
@@ -1104,7 +1104,7 @@ describe('a record’s sheet on the references it makes', () => {
       LinkToExisting: 'Linked',
       DontAdd: 'Not added',
       Unneeded: 'Not needed',
-      MergedIntoNewRecord: 'Merged',
+      CombinedIntoNewRecord: 'Merged',
       Open: 'Select…',
       displayOnly: 'Display only',
     })
@@ -1146,10 +1146,10 @@ describe('merged records', () => {
   })
 
   it('counts merged records among a line of counts, and not on the summary card or in what a write writes', () => {
-    const counts = countsOf({ Create: 1, MergedIntoNewRecord: 2 })
+    const counts = countsOf({ Create: 1, CombinedIntoNewRecord: 2 })
     expect({
       groupLine: recordGroupLine(counts),
-      onSummaryCard: isCountedOnSummaryCard('MergedIntoNewRecord'),
+      onSummaryCard: isCountedOnSummaryCard('CombinedIntoNewRecord'),
       written: completeLine(counts),
     }).toEqual({
       groupLine: '1 new · 2 merged',
@@ -1162,7 +1162,7 @@ describe('merged records', () => {
     expect([
       MERGE_INTO_IMPORTED_LABEL,
       mergeIntoImportedOptionLabel('Tyra Banks from a.har'),
-      mergeRecordsLabel('Patient'),
+      combineRecordsLabel('Patient'),
       MERGE_RECORDS_TITLE,
       tickRecordsHeading('Patient'),
       MERGE_EXPLANATION,

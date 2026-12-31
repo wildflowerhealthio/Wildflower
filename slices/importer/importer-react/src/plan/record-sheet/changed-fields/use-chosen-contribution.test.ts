@@ -64,7 +64,7 @@ const reviewOfTyra = (choice: RecordChoice.Type): Review => {
 /** `review` with the record under `key` edited to `edit`, as the Review machine makes it. */
 const reviewWithEdit = (review: Review, key: RecordKey.Type, edit: FhirResource): Review => {
   const outcome = ReviewMachine.apply({
-    state: { review, choicesNotKept: [], editsNotKept: [] },
+    state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     event: ReviewMachine.Event.RecordEditSet({ key, edit: Option.some(edit) }),
   })
   if (outcome._tag !== 'Continues') throw new Error('The edit changed nothing')

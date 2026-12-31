@@ -14,20 +14,20 @@ import {
   Suggestion,
 } from '../../domain/index.ts'
 import {
-  samplePlan,
-  stored,
-  storedTyra,
-  undecidedTyraEntry,
-  tyraWire,
-} from '../../testing/import-plan.test-helpers.ts'
-import {
   entryIn,
   fromLab,
   fromPharmacy,
   labResult,
   pharmacyIntoLab,
   storedTyra as storedLabTyra,
-} from '../../testing/incoming-merges.test-helpers.ts'
+} from '../../testing/combined-records.test-helpers.ts'
+import {
+  samplePlan,
+  stored,
+  storedTyra,
+  undecidedTyraEntry,
+  tyraWire,
+} from '../../testing/import-plan.test-helpers.ts'
 import * as PlanResolution from './plan-resolution.ts'
 
 /**
@@ -93,8 +93,8 @@ describe('PlanResolution.makeLandedRecord', () => {
   })
 })
 
-describe('PlanResolution.makeLandedRecord, a record merged into an incoming record', () => {
-  /** The pharmacy's Tyra landed, merged into the lab's, which has `choice`. */
+describe('PlanResolution.makeLandedRecord, a record combined into an incoming record', () => {
+  /** The pharmacy's Tyra landed, combined into the lab's, which has `choice`. */
   const pharmacyLandedWithLab = (
     choice: Option.Option<RecordChoice.Type>
   ): PlanResolution.LandedRecord => {
@@ -113,7 +113,7 @@ describe('PlanResolution.makeLandedRecord, a record merged into an incoming reco
     )
   }
 
-  it('should hold what the choice of the terminal record makes of the merged record’s resource', () => {
+  it('should hold what the choice of the terminal record makes of the combined record’s resource', () => {
     // Arrange
     const choices = [
       Option.some(RecordChoice.SaveAsNewRecord()),
@@ -128,7 +128,7 @@ describe('PlanResolution.makeLandedRecord, a record merged into an incoming reco
     // Assert
     expect(landedChoices).toEqual([
       Option.some({
-        _tag: 'MergedIntoNew',
+        _tag: 'CombinedIntoNew',
         newRecordKey: RecordKeyed.keyOf(fromLab),
         newRecordId: fromLab.provisionalId.id,
         resolvedResource: fromPharmacy.resource,
@@ -146,7 +146,7 @@ describe('PlanResolution.makeLandedRecord, a record merged into an incoming reco
     ])
   })
 
-  it('should take no field of the merged record into the server record the terminal record takes fields into', () => {
+  it('should take no field of the combined record into the server record the terminal record takes fields into', () => {
     // Arrange
     const takingGender = RecordChoice.MergeIntoExistingRecord({
       existing: storedLabTyra,
@@ -187,9 +187,9 @@ describe('PlanResolution.makeLandedRecord, a record merged into an incoming reco
   })
 })
 
-describe('PlanResolution.mergeIntoNewOf, literalReferenceIfAdded and isUndecided', () => {
-  it('should read each landed choice: the new record merged into, the literal it is written under, and whether nothing is decided', () => {
-    // Arrange — the lab's Tyra saved as new, the pharmacy's merged into it, a result not added, and Tyra merged into her stored record, and undecided
+describe('PlanResolution.combinationIntoNewOf, literalReferenceIfAdded and isUndecided', () => {
+  it('should read each landed choice: the new record combined into, the literal it is written under, and whether nothing is decided', () => {
+    // Arrange — the lab's Tyra saved as new, the pharmacy's combined into it, a result not added, and Tyra merged into her stored record, and undecided
     const plan = ImportPlan.choose(
       pharmacyIntoLab(),
       [RecordKeyed.keyOf(labResult)],
@@ -213,8 +213,8 @@ describe('PlanResolution.mergeIntoNewOf, literalReferenceIfAdded and isUndecided
 
     // Act
     const read = landed.map((record) => ({
-      mergedInto: Option.map(
-        PlanResolution.mergeIntoNewOf(record),
+      combinedInto: Option.map(
+        PlanResolution.combinationIntoNewOf(record),
         ({ newRecordKey }) => newRecordKey
       ),
       literal: PlanResolution.literalReferenceIfAdded(record),
@@ -226,15 +226,15 @@ describe('PlanResolution.mergeIntoNewOf, literalReferenceIfAdded and isUndecided
     // Assert
     const labLiteral = `Patient/${fromLab.provisionalId.id}`
     expect(read).toEqual([
-      { mergedInto: Option.none(), literal: Option.some(labLiteral), isUndecided: false },
+      { combinedInto: Option.none(), literal: Option.some(labLiteral), isUndecided: false },
       {
-        mergedInto: Option.some(RecordKeyed.keyOf(fromLab)),
+        combinedInto: Option.some(RecordKeyed.keyOf(fromLab)),
         literal: Option.some(labLiteral),
         isUndecided: false,
       },
-      { mergedInto: Option.none(), literal: Option.none(), isUndecided: false },
-      { mergedInto: Option.none(), literal: Option.some('Patient/p-1'), isUndecided: false },
-      { mergedInto: Option.none(), literal: Option.none(), isUndecided: true },
+      { combinedInto: Option.none(), literal: Option.none(), isUndecided: false },
+      { combinedInto: Option.none(), literal: Option.some('Patient/p-1'), isUndecided: false },
+      { combinedInto: Option.none(), literal: Option.none(), isUndecided: true },
     ])
   })
 })
@@ -416,7 +416,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
     expect(labels).toEqual([
       'Create',
       'Update',
-      'MergedIntoNewRecord',
+      'CombinedIntoNewRecord',
       'LinkToExisting',
       'DontAdd',
       'Open',
@@ -428,7 +428,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
 // Helpers
 
 /**
- * The record of `entry`, merged into no incoming record so that it is its
+ * The record of `entry`, combined into no incoming record so that it is its
  * own terminal record, landed with `resolved` as its resolved resource: its resource
  * as decoded unless given.
  */

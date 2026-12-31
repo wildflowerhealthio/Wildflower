@@ -6,7 +6,7 @@ import { type JSX, useId, useRef } from 'react'
 
 import { ActionRequiredNotices } from '../action-required-notices.tsx'
 import { IMPORT_THESE_RECORDS_HEADING, IMPORT_THESE_RECORDS_LINE } from '../wording/plan-text.ts'
-import { NotKeptLines } from './not-kept-lines.tsx'
+import { NotCarriedOverLines } from './not-carried-over-lines.tsx'
 import { NothingToWriteSentence } from './nothing-to-write-sentence.tsx'
 import { SettingsNotAppliedNotice } from './settings-not-applied-notice.tsx'
 import { WriteBar } from './write-bar.tsx'
@@ -20,10 +20,10 @@ interface WriteSectionProps {
   readonly writeFailure: Option.Option<WriteFailure.Type>
   /** Whether the plan shown was read under the reviewer's settings. */
   readonly settingsStatus: SettingsStatus
-  /** How many of the reviewer's choices the last read again could not keep. */
-  readonly choicesNotKept: number
-  /** How many of the reviewer's edits the last read again did not keep. */
-  readonly editsNotKept: number
+  /** How many of the reviewer's choices the last read again could not carry over. */
+  readonly choicesNotCarriedOver: number
+  /** How many of the reviewer's edits the last read again did not carry over. */
+  readonly editsNotCarriedOver: number
 }
 
 /**
@@ -31,8 +31,8 @@ interface WriteSectionProps {
  * Import, the line saying the records are written together or not at all;
  * then the batch's
  * action-required notes, why the last write failed, settings not applied, and choices and
- * edits not kept, each only when it has something to say, the choices and
- * edits not kept in a live region there while they say nothing, so they are
+ * edits not carried over, each only when it has something to say, the choices and
+ * edits not carried over in a live region there while they say nothing, so they are
  * announced as they come; then the
  * {@link WriteBar}, or, when nothing would be written, a sentence saying so
  * (`NothingToWriteSentence`) and no Import.
@@ -41,8 +41,8 @@ const WriteSection = ({
   review,
   writeFailure,
   settingsStatus,
-  choicesNotKept,
-  editsNotKept,
+  choicesNotCarriedOver,
+  editsNotCarriedOver,
 }: WriteSectionProps): JSX.Element => {
   const headingDomId = useId()
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -74,8 +74,11 @@ const WriteSection = ({
         settingsStatus={settingsStatus}
         fallbackFocus={headingRef}
       />
-      <div aria-live="polite" className={styles['write-section__not-kept']}>
-        <NotKeptLines choicesNotKept={choicesNotKept} editsNotKept={editsNotKept} />
+      <div aria-live="polite" className={styles['write-section__not-carried-over']}>
+        <NotCarriedOverLines
+          choicesNotCarriedOver={choicesNotCarriedOver}
+          editsNotCarriedOver={editsNotCarriedOver}
+        />
       </div>
       {isNothingToWrite ? (
         <NothingToWriteSentence overall={review.totals.overall} />

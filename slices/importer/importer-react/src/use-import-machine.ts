@@ -46,15 +46,15 @@ import { formatRegistry } from './registry.ts'
  */
 type ChoiceChangeOutcome = 'Changed' | 'Cancelled'
 
-/** A Review machine event that changes choices: a choice made, choices reset, an existing record picked, or two incoming records merged. */
+/** A Review machine event that changes choices: a choice made, choices reset, an existing record picked, or two incoming records combined. */
 type ChoiceChangeEvent = Data.TaggedEnum.Value<
   ReviewMachine.Event,
-  'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked' | 'IncomingRecordsMerged'
+  'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked' | 'IncomingRecordsCombined'
 >
 
-/** Two incoming records said to be one, as the Review machine's `IncomingRecordsMerged` holds it. */
-type IncomingRecordsMerge = Omit<
-  Data.TaggedEnum.Value<ReviewMachine.Event, 'IncomingRecordsMerged'>,
+/** Two incoming records said to be one, as the Review machine's `IncomingRecordsCombined` holds it. */
+type IncomingRecordsCombination = Omit<
+  Data.TaggedEnum.Value<ReviewMachine.Event, 'IncomingRecordsCombined'>,
   '_tag'
 >
 
@@ -89,21 +89,23 @@ interface ImportActions {
     existing: FhirResourceWithId
   ) => Promise<ChoiceChangeOutcome>
   /**
-   * Deliver the Review machine's `IncomingRecordsMerged`: merge the record
-   * under `merged` into the incoming record under `terminal`, the kept
-   * one, and make `editOfTerminal` that record's edit when the reviewer
-   * made one. It removes the merged record's own edit without asking: the
-   * merge dialog (`MergeRecordsDialog`) has said so before it is called.
-   * Taken only at Reviewing, and only when the one record can be merged
-   * into the other.
+   * Deliver the Review machine's `IncomingRecordsCombined`: combine the
+   * records under `otherConstituents` into the incoming record under
+   * `terminal`, the kept one, and make `editOfTerminal` that record's edit
+   * when the reviewer made one. It removes the other constituents' own
+   * edits without asking: the combine dialog (`CombineRecordsDialog`) has
+   * said so before it is called. Taken only at Reviewing, and only when the
+   * records can be combined.
    */
-  readonly mergeIncomingRecords: (merge: IncomingRecordsMerge) => Promise<ChoiceChangeOutcome>
+  readonly combineIncomingRecords: (
+    combination: IncomingRecordsCombination
+  ) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `RecordEditSet`: make `edit` the resource
    * of the record under `key`, in place of the one decoded, or take its
    * edit away with `None`. Taken only at Reviewing, and only when the plan
    * under review holds a record under `key`. A read again keeps no edit;
-   * the page shows how many were not kept.
+   * the page shows how many were not carried over.
    */
   readonly setRecordEdit: (key: RecordKey.Type, edit: Option.Option<FhirResource>) => void
   /**
@@ -124,8 +126,8 @@ interface ImportActions {
    * file sets of `fileSetIds`, each of `format`, at Reviewing and Writing. At
    * Reviewing it also starts a read again: every file set whose settings
    * are not those it was read under is read again, and the batch is
-   * planned again. The reviewer's choices are kept for the records the new
-   * plan still has; the page shows how many were not kept. A read again
+   * planned again. The reviewer's choices are carried over for the records the new
+   * plan still has; the page shows how many were not carried over. A read again
    * under way is aborted.
    */
   readonly changeSettings: <K extends FormatKind>(
@@ -315,8 +317,8 @@ const actionsOf = (
     },
     ...choiceActionsOf(changeChoices),
     changeChoices,
-    mergeIncomingRecords: (merge) =>
-      changeChoices(ReviewMachine.Event.IncomingRecordsMerged(merge)),
+    combineIncomingRecords: (combination) =>
+      changeChoices(ReviewMachine.Event.IncomingRecordsCombined(combination)),
     setRecordEdit: (key, edit) => {
       deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
     },
@@ -427,4 +429,4 @@ const useImportMachine = (): {
 }
 
 export { choiceActionsOf, useImportMachine }
-export type { ChoiceChangeEvent, ChoiceChangeOutcome, ImportActions, IncomingRecordsMerge }
+export type { ChoiceChangeEvent, ChoiceChangeOutcome, ImportActions, IncomingRecordsCombination }

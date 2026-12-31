@@ -19,7 +19,7 @@ describe('PlanTotals.makeCounts', () => {
     const created = {
       Create: 3,
       Update: 2,
-      MergedIntoNewRecord: 2,
+      CombinedIntoNewRecord: 2,
       LinkToExisting: 0,
       DontAdd: 1,
       Open: 4,

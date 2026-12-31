@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { ImporterScreen } from './importer-screen.tsx'
 import {
   applySettingsToAllLabel,
-  choicesNotKeptLine,
+  choicesNotCarriedOverLine,
   DONT_ADD_LABEL,
   IMPORT_PLAN_LABEL,
   IMPORTING_LABEL,
@@ -46,7 +46,7 @@ import { clearRecorded, routingServer } from './screen-server.test-helpers.ts'
 /**
  * The import plan page when a settings change changes a record's key, as the
  * LifeLabs health card province changes a Patient's identifier: the
- * reviewer's choice on it is not kept, and the page says so, through a
+ * reviewer's choice on it is not carried over, and the page says so, through a
  * write asked right after; and when it
  * makes a file set unreadable, as the wrong province makes a LifeLabs
  * report. No real format a jsdom test can read does that, so the DICOM
@@ -159,7 +159,7 @@ afterEach(() => {
 })
 
 describe('ImporterScreen, a settings change that changes a record’s key', () => {
-  it('says the choices it could not keep above the write bar, until the next choice', async () => {
+  it('says the choices it could not carry over above the write bar, until the next choice', async () => {
     // Arrange — the Patient and the Observation not added
     currentRunAuthed = routingServer({})
     render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -185,7 +185,7 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
     })
 
     // Assert — the Patient's choice is gone and said, the Observation's kept
-    expect(screen.getByText(choicesNotKeptLine(1))).toBeDefined()
+    expect(screen.getByText(choicesNotCarriedOverLine(1))).toBeDefined()
     expect(
       selectedLabelOf(
         screen.getByRole<HTMLSelectElement>('combobox', { name: onImportLabel('Zone Patient') })
@@ -197,9 +197,9 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
     await userEvent.selectOptions(observation, SAVE_AS_NEW_LABEL)
 
     // Assert
-    expect(screen.queryByText(choicesNotKeptLine(1))).toBeNull()
+    expect(screen.queryByText(choicesNotCarriedOverLine(1))).toBeNull()
   })
-  it('still says the choices it could not keep while an import asked right after is writing', async () => {
+  it('still says the choices it could not carry over while an import asked right after is writing', async () => {
     // Arrange — the server holds the transaction, so the page stays at Writing
     currentRunAuthed = routingServer({ transactionsHeldUntil: new Promise<never>(() => {}) })
     render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -226,7 +226,7 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
     // Assert
     expect({
       writing: screen.queryByRole('button', { name: IMPORTING_LABEL }) !== null,
-      said: screen.queryByText(choicesNotKeptLine(1)) !== null,
+      said: screen.queryByText(choicesNotCarriedOverLine(1)) !== null,
     }).toEqual({ writing: true, said: true })
   })
 })

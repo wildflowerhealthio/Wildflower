@@ -12,7 +12,7 @@ import { type RecordReview, recordReviewFromParts } from '../review/record-revie
  * referenced one.
  */
 const recordReviewWithReferrers = (
-  { entry, label, possibleMerges, otherConstituents, terminalEntryIfMerged }: RecordReview,
+  { entry, label, possibleMerges, otherConstituents, terminalEntryIfCombined }: RecordReview,
   referrers: number
 ): RecordReview =>
   recordReviewFromParts({
@@ -21,7 +21,7 @@ const recordReviewWithReferrers = (
     referrers,
     possibleMerges,
     otherConstituents,
-    terminalEntryIfMerged,
+    terminalEntryIfCombined,
   })
 
 export { recordReviewWithReferrers }

@@ -121,7 +121,7 @@ const stubOf = (
  * @remarks
  * A function of `now`, `entry` and its terminal entry
  * (`ImportPlan.terminalEntryOf`), and nothing else of `plan`. A record
- * merged into an incoming record lands where that record lands, and has its
+ * combined into an incoming record lands where that record lands, and has its
  * own stub when that record is not added. A stub is made from the entry's
  * record and `now`, never from its edit or its choice, so at one instant a
  * record has one stub.
@@ -168,8 +168,8 @@ interface EntryInPlan {
  * A choice into, out of or between Don't add, Save as new, a merge and no
  * choice lands it elsewhere, and so does a merge into another existing
  * record. The same choice again, a merge into the same existing record
- * taking other fields, and an edit leave it where it lands. A record merged
- * into an incoming record lands elsewhere when the terminal record
+ * taking other fields, and an edit leave it where it lands. A record
+ * combined into an incoming record lands elsewhere when its terminal record
  * does, its own entry the same object, so its target is compared though its
  * entry is not replaced.
  */
@@ -182,7 +182,7 @@ const landsElsewhere = ({
   readonly before: EntryInPlan
   readonly after: EntryInPlan
 }): boolean =>
-  (before.entry !== after.entry || RecordReviewed.isMergedIntoIncoming(after.entry)) &&
+  (before.entry !== after.entry || RecordReviewed.isCombinedIntoIncoming(after.entry)) &&
   !equivalence(of(now, before.plan, before.entry), of(now, after.plan, after.entry))
 
 /** Whether a reference landing on `target` is changed: every case but `AsIs`. */

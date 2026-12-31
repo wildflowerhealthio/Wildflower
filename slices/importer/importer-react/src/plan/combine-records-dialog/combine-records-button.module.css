@@ -1,0 +1,4 @@
+/* The link that opens the combine dialog sits on a heading's line, no larger than the words beside it. */
+.combine-records-button {
+  font-size: var(--font-size-3);
+}

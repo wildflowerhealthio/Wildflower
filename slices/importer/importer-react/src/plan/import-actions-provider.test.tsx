@@ -178,15 +178,15 @@ describe('ImportActionsProvider', () => {
     })
   })
 
-  it('merges two imported records at once, asking nothing though it removes the merged record’s edit: the merge dialog has said so', async () => {
-    // Arrange — two Tyras, the second edited: merging it into the first removes its edit
+  it('combines two imported records at once, asking nothing though it removes the other constituent’s edit: the combine dialog has said so', async () => {
+    // Arrange — two Tyras, the second edited: combining it into the first removes its edit
     const [first, second] = [tyraFrom('a.har'), tyraFrom('b.har')]
     const plan = ImportPlan.setEdit(
       planOfEntries([first, second]),
       RecordKeyed.keyOf(second),
       Option.some(IncomingResource.resourceOf(second))
     )
-    const merge = {
+    const combination = {
       otherConstituents: [RecordKeyed.keyOf(second)],
       terminal: RecordKeyed.keyOf(first),
       editOfTerminal: Option.none(),
@@ -195,14 +195,14 @@ describe('ImportActionsProvider', () => {
     const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
 
     // Act
-    const outcome = providedActions().mergeIncomingRecords(merge)
+    const outcome = providedActions().combineIncomingRecords(combination)
 
     // Assert
     expect({
-      // Anchored to a presence: the merge removes an edit, which a choice would ask about.
+      // Anchored to a presence: the combination removes an edit, which a choice would ask about.
       editsRemoved: ReviewMachine.editsRemovedBy({
         state: reviewingOf(plan),
-        event: ReviewMachine.Event.IncomingRecordsMerged(merge),
+        event: ReviewMachine.Event.IncomingRecordsCombined(combination),
       }),
       outcome: await outcome,
       made: changeChoices.mock.calls,
@@ -210,7 +210,7 @@ describe('ImportActionsProvider', () => {
     }).toEqual({
       editsRemoved: [RecordKeyed.keyOf(second)],
       outcome: 'Changed',
-      made: [[ReviewMachine.Event.IncomingRecordsMerged(merge)]],
+      made: [[ReviewMachine.Event.IncomingRecordsCombined(combination)]],
       asked: false,
     })
   })

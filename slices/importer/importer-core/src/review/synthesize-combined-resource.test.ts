@@ -3,14 +3,14 @@ import { Either, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportPlan, RecordKeyed } from '../domain/index.ts'
-import { fromClinic, fromLab, fromPharmacy } from '../testing/incoming-merges.test-helpers.ts'
+import { fromClinic, fromLab, fromPharmacy } from '../testing/combined-records.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
-import { MergeRefusal } from './merge-incoming-records.ts'
+import { CombineRefusal } from './combine-incoming-records.ts'
 import {
   synthesisDecodedBy,
-  synthesizedMergeOf,
+  synthesizedCombinationOf,
   synthesizedResourceOf,
-} from './synthesize-merged-resource.ts'
+} from './synthesize-combined-resource.ts'
 
 const keyOf = RecordKeyed.keyOf
 
@@ -204,16 +204,16 @@ describe('synthesisDecodedBy', () => {
   })
 })
 
-describe('synthesizedMergeOf', () => {
+describe('synthesizedCombinationOf', () => {
   it('should say the records are combined when what they make is a resource', () => {
-    const merge = Either.getOrThrow(
-      synthesizedMergeOf(planOf([fromLab, fromPharmacy]), {
+    const combination = Either.getOrThrow(
+      synthesizedCombinationOf(planOf([fromLab, fromPharmacy]), {
         terminal: keyOf(fromLab),
         otherConstituents: [keyOf(fromPharmacy)],
       })
     )
 
-    expect(merge.isCombined).toBe(true)
+    expect(combination.isCombined).toBe(true)
   })
 
   it('should start from the edit the terminal record has, and say what it writes without one', () => {
@@ -229,8 +229,8 @@ describe('synthesizedMergeOf', () => {
     )
 
     // Act
-    const merge = Either.getOrThrow(
-      synthesizedMergeOf(plan, {
+    const combination = Either.getOrThrow(
+      synthesizedCombinationOf(plan, {
         terminal: keyOf(fromLab),
         otherConstituents: [keyOf(fromPharmacy), keyOf(fromClinic)],
       })
@@ -238,22 +238,25 @@ describe('synthesizedMergeOf', () => {
 
     // Assert — the edit's gender stands, with what the clinic's Tyra adds; without an edit she has none
     expect({
-      synthesized: written(merge.synthesized),
-      withoutEdit: written(merge.withoutEdit),
+      synthesized: written(combination.synthesized),
+      withoutEdit: written(combination.withoutEdit),
     }).toEqual({
       synthesized: written(
         synthesizedResourceOf(edit, [fromPharmacy.resource, fromClinic.resource])
       ),
       withoutEdit: written(fromLab.resource),
     })
-    expect(written(merge.synthesized)).toMatchObject({ gender: 'other' })
+    expect(written(combination.synthesized)).toMatchObject({ gender: 'other' })
   })
 
-  it('should refuse as the merge does, naming the record', () => {
+  it('should refuse as the combination does, naming the record', () => {
     const plan = planOf([fromLab, fromPharmacy])
 
     expect(
-      synthesizedMergeOf(plan, { terminal: keyOf(fromLab), otherConstituents: [keyOf(fromClinic)] })
-    ).toEqual(Either.left(MergeRefusal.UndefinedForConstituents({ record: keyOf(fromClinic) })))
+      synthesizedCombinationOf(plan, {
+        terminal: keyOf(fromLab),
+        otherConstituents: [keyOf(fromClinic)],
+      })
+    ).toEqual(Either.left(CombineRefusal.UndefinedForConstituents({ record: keyOf(fromClinic) })))
   })
 })
