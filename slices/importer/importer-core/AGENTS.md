@@ -1802,8 +1802,9 @@ Beside it:
   family whose given names start with its own, read with the titles and
   credentials written in either's parts left out; their `use` and `period`
   the same, or the covered name stating neither and the other a name in use
-  now; and their titles and generational suffixes not at odds, so "Sr" and
-  "Jr", or "Mr" and "Mrs", stay apart). A name covered by two names that
+  now; and every title and generational suffix of the covered name one the
+  other carries, or the other carrying none of that kind, so "Sr" and
+  "Jr", "Mr" and "Mrs", or "Mrs Dr" and "Mrs", stay apart). A name covered by two names that
   stand gives its words to the first of them, and a standing name keeps
   its `text` as written, so `text` may not mention a word folded in.
   An Organization's `name`, a string, is a
@@ -1845,17 +1846,20 @@ Beside it:
   `MeaningfulInItsOwnRecordOnly` (an entry of `contained`,
   `modifierExtension` or `link`) or `IdentifierWithoutSystemOrValue` (an
   other constituent's identifier that is not qualified, which the
-  combination neither shows nor writes). They are read off what the
-  synthesis holds: the terminal record's first, then each other
-  constituent's in order, each in the order its resource is written. A
-  value equal to what stands is none, and so is anything of
-  `resourceType`, `id`, `meta`, `text` and, but for an other constituent's
-  unqualified identifiers, `identifier`. When the terminal record goes into
+  combination neither shows nor writes). The content values come first,
+  read off what the synthesis holds: the terminal record's, then each
+  other constituent's in order, each in the order its resource is written.
+  A value equal to what stands is none, and so is anything of
+  `resourceType`, `id`, `meta`, `identifier` and `text`. Then come the
+  identifiers the write does not add, of every other constituent, those
+  combined into a ticked record earlier included, in merge order, each
+  attributed to the constituent that states it. When the terminal record goes into
   an existing record, what that merge writes is the terminal record's
   statement, so a value of the existing record is attributed to the
   terminal record; in a chain of combinations, a value in an intermediate
-  constituent's edit is attributed to that constituent. The list is empty
-  when `isCombined` is false, which does not mean nothing was set aside.
+  constituent's edit is attributed to that constituent. When `isCombined`
+  is false the list holds no content value, which does not mean nothing
+  was set aside; the identifiers the write does not add are still listed.
   `identifiersAddedByOtherConstituents` are the identifiers `synthesized`
   carries beyond what the synthesis started from. Or the combination's
   refusal. **`editOfTerminalFrom(synthesizedCombination, accepted)`** is
@@ -1888,7 +1892,8 @@ Beside it:
   server record the terminal record goes into; a prior edit's identifier
   and one the reviewer adds kept in the edit and written; an other
   constituent's identifier with no system set aside, neither shown nor
-  written; and a senior and a junior, and a current and a maiden name,
+  written, and one of a record combined earlier in a chain set aside under
+  that record; and a senior and a junior, and a current and a maiden name,
   kept apart with nothing set aside.
   Its tests pin, read off the plan resolved, where a combined record goes:
   with the terminal record saved as new, one Patient under that

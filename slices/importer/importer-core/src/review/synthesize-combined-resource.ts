@@ -283,9 +283,9 @@ const synthesizedResourceOf = (
  * - `CoveredByAnotherEntry`: an entry of a `name` list that the
  *   synthesized resource's `standing` name covers
  *   (`HumanName.isCoveredBy`): it says no more of who the person is than
- *   that one, and nothing at odds with it; that one stands as written,
- *   with the credentials it lacked, and the titles and generational suffix
- *   when it carried none.
+ *   that one, its titles and generational suffixes included; that one
+ *   stands as written, with the credentials it lacked, and the titles and
+ *   generational suffix when it carried none.
  * - `MeaningfulInItsOwnRecordOnly`: an entry of `contained`,
  *   `modifierExtension` or `link`, which are never taken from another
  *   record.
