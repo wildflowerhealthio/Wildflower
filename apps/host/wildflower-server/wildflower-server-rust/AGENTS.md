@@ -18,6 +18,12 @@ only it composes. Rust-only, no `-core`.
   no slice route claims goes to the FHIR API when `fhir-r4-rust`'s
   `is_fhir_r4_route` says it is FHIR's, and gets the unmatched-route `404`
   otherwise.
+  - **The server's own app catalog** (`http/server_catalog.rs`) is
+    `catalog/apps.json`, served as committed at `GET /apps` to anyone: the App
+    Catalog and Server Docs, which the Owner may remove and add back. The
+    authorization server's migration `0059` sets their clients up; a test in
+    `tests/serve.rs` holds each client to its entry, so a changed entry needs a
+    migration too.
   - **Retired tables** (`retired_tables.rs`): a slice's tables are dropped
     here once its crate is gone, continuing its migration namespace.
   - **One listener.** The **tunnel listener** is the server's only listener,

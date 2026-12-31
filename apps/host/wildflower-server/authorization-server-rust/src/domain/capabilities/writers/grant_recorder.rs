@@ -190,6 +190,8 @@ fn new_registration(
         disabled_at: None,
         registration_source: RegistrationSource::TrustedOnFirstUse,
         software_id: None,
+        initiate_login_uri: None,
+        logo_uri: None,
     }
 }
 

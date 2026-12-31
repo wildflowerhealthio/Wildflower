@@ -294,11 +294,7 @@ impl<S: GrantStore> ClientsRegistrar<S> {
                     let filled = registration.fill_blanks_of(stored.clone())?;
                     if filled != stored {
                         refuse_software_id_held_by_another(tx, &filled)?;
-                        tx.set_client_name_and_software_id(
-                            &filled.client_id,
-                            &filled.name,
-                            filled.software_id.as_deref(),
-                        )?;
+                        tx.set_client_description(&filled)?;
                     }
                     Ok(RegistrationOutcome::AlreadyRegistered(filled))
                 }
@@ -464,6 +460,8 @@ fn client_not_found(client_id: &str) -> AuthorizationServerError {
 
 #[cfg(test)]
 mod tests {
+    use url::Url;
+
     use crate::domain::grant_store::*;
     use proptest::prelude::*;
 
@@ -799,7 +797,16 @@ mod tests {
             allowed_scopes: scopes.iter().map(|scope| (*scope).to_owned()).collect(),
             allowed_grant_types: AllowedGrantType::ALL.to_vec(),
             software_id: Some("catalog-entry".to_owned()),
+            initiate_login_uri: Some(at_app("launch")),
+            logo_uri: Some(at_app("logo.png")),
         }
+    }
+
+    /// The page `path` of the registered app's own origin.
+    fn at_app(path: &str) -> Url {
+        Url::parse("https://app.example/")
+            .and_then(|root| root.join(path))
+            .expect("a URL")
     }
 
     /// `get` answers the stored row, disabled or not, and `ClientNotFound`
@@ -844,7 +851,7 @@ mod tests {
     }
 
     /// Registering inside a stored client's registration fills only its empty
-    /// `software_id`: its real name, registration time, disable and refresh
+    /// `software_id`, launch address and logo: its real name, registration time, disable and refresh
     /// policy stand, and the answer says it was already registered.
     #[test]
     fn register_within_a_stored_registration_fills_only_its_blanks() {
@@ -863,6 +870,8 @@ mod tests {
 
         let filled = Client {
             software_id: Some("catalog-entry".to_owned()),
+            initiate_login_uri: Some(at_app("launch")),
+            logo_uri: Some(at_app("logo.png")),
             ..stored
         };
         assert_eq!(
@@ -950,6 +959,8 @@ mod tests {
         let store = FakeGrantStore::default();
         let holder = Client {
             software_id: Some("catalog-entry".to_owned()),
+            initiate_login_uri: Some(at_app("launch")),
+            logo_uri: Some(at_app("logo.png")),
             ..client("holder", &["openid"])
         };
         let blank = client("blank", &["openid"]);

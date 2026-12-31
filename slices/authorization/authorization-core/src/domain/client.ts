@@ -37,6 +37,15 @@ const KeptSchema = Schema.Union(
 ).annotations({ jsonSchema: { type: 'string' } })
 
 /**
+ * A URL the client's registration gave, or `null` when it gave none, which the
+ * server says by leaving the key out. So does a server too old to have the
+ * key, and this app keeps working with it.
+ */
+const RegisteredUrlSchema = Schema.optionalWith(Schema.NullOr(Schema.String), {
+  default: () => null,
+})
+
+/**
  * One client as `GET /authorization/clients` returns it.
  *
  * - `clientId` is random and opaque; `name` is what a reader is shown
@@ -46,6 +55,8 @@ const KeptSchema = Schema.Union(
  *   client.
  * - `softwareId` is the HALO catalog entry the client was registered for, and
  *   `null` when no registration named one.
+ * - `initiateLoginUri` is the page a launcher opens to launch the client (a
+ *   SMART app's launch URL), and `logoUri` its logo ({@link RegisteredUrlSchema}).
  * - `essential` marks a client the Owner can't lose without being stuck — the
  *   Wildflower host app's, the browser-session client, the Launcher's and the
  *   Authorization app's — which can't be disabled.
@@ -65,6 +76,8 @@ const ClientSchema = Schema.Struct({
   registeredAt: Schema.DateTimeUtc,
   disabledAt: Schema.NullOr(Schema.DateTimeUtc),
   softwareId: Schema.NullOr(Schema.String),
+  initiateLoginUri: RegisteredUrlSchema,
+  logoUri: RegisteredUrlSchema,
   essential: Schema.Boolean,
   kept: Schema.NullOr(KeptSchema),
   refreshPolicy: RefreshPolicy.Schema,

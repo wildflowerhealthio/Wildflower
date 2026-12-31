@@ -62,7 +62,12 @@ which this doc assumes rather than repeats.
   grant the Owner approved, and an approval still delegates nothing the
   approver lacks. A registration cannot change a stored one: metadata
   outside it is refused, and metadata within it fills only an empty
-  `software_id` and a name still equal to the `client_id`. It cannot write
+  `software_id`, `initiate_login_uri` or `logo_uri` and a name still equal to
+  the `client_id`. The registrant also chooses where a launcher sends the
+  browser to launch the app, and its icon. That page gets the server's address
+  and a `launch` value, never a token: only the client's own
+  `/oauth/authorize` can spend the launch, and its code goes only to a
+  registered redirect. It cannot write
   over or delete a server-defined client or one the host ensures, and no
   caller can delete its own client. A `software_id` is held by one client at most:
   a registration that would give a client one another client holds is refused.
@@ -103,15 +108,21 @@ which this doc assumes rather than repeats.
   stays but brings nothing back: a request to an unregistered redirect
   always goes to the Owner with the warning. Only direct access to
   `wildflower.sqlite` removes or disables one, until the next boot.
+
 - **What a launch minted by `$set-context` gives.** The FHIR server's
   `$set-context` mints a SMART launch for the one client registered under a
   `software_id`. It takes `wildflower/launch`, which no wildcard covers:
-  holders are the Owner's browser sessions, the Launcher, the Wildflower
-  Server API Console, and any client the Owner granted it. A launch binds the
+  holders are the Owner's browser sessions, the Launcher, Server Docs, and any client the Owner granted it. A launch binds the
   client and nothing else: no patient, no scopes, no approval. It is
   consumed once, by that client's `/oauth/authorize`, within five minutes,
   and the request it starts still needs the Owner's approval or a standing
   grant. A disabled client gets no launch.
+- **The App Catalog can add and remove apps.** Migration `0059` sets up its
+  client with `wildflower/Client.crd`, trusted on first use, and its first
+  sign-in still needs the Owner's approval. Once approved it holds what every
+  bullet above says of `wildflower/Client.c` and `.d`, and nothing else: no
+  health data, no `wildflower/Client.u`. Its sign-in ends with the browser
+  session, or after two hours unused.
 - **Deleting a client ends everything it holds**: its grants, its
   authorization codes, its code, device and session-widening requests in
   any state, the launch contexts bound to it, its refresh-token families

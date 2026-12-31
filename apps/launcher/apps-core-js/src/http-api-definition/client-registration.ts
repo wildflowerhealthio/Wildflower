@@ -46,8 +46,8 @@ type ClientMetadata = typeof ClientMetadataSchema.Type
  * RFC 7591 §3.2.1 client information response: the client as the server
  * stores it, which every route here answers with. Read only for its
  * `software_id`, the one field the launcher uses; the server also sends the
- * client id, name, redirect URIs, grant types, scope, auth method,
- * `client_id_issued_at` and `registration_client_uri`.
+ * client id, name, redirect URIs, grant types, scope, auth method, launch page
+ * and logo, `client_id_issued_at` and `registration_client_uri`.
  */
 const ClientInformationSchema = Schema.Struct({
   /** The catalog entry the client was registered for; none when it was registered any other way. */
@@ -100,7 +100,8 @@ const ClientIdPathSchema = Schema.Struct({ clientId: Schema.StringFromUriCompone
 /**
  * - `RegisterClient`: `201` with a new client; `200` when a client already
  *   holds the `client_id` and the metadata is within its registration, its
- *   blanks (a `software_id`, a name still equal to its id) filled. Metadata
+ *   blanks (a `software_id`, a launch page, a logo, a name still equal to its
+ *   id) filled. Metadata
  *   the server never accepts, metadata outside that registration, or a
  *   `software_id` other than the one it holds, is a
  *   `400 invalid_client_metadata`.

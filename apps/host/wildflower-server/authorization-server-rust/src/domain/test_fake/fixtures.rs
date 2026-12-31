@@ -289,6 +289,8 @@ pub(crate) fn client(client_id: &str, registered_client_scopes: &[&str]) -> Clie
         disabled_at: None,
         registration_source: RegistrationSource::TrustedOnFirstUse,
         software_id: None,
+        initiate_login_uri: None,
+        logo_uri: None,
         refresh_policy: CEILING_ONLY_REFRESH_POLICY,
     }
 }

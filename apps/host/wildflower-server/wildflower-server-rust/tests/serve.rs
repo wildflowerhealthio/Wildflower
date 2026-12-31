@@ -1412,6 +1412,143 @@ async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
     server.shut_down().await;
 }
 
+/// The apps the server's own catalog lists are set up on a new server exactly
+/// as their entries say, ready to launch, and the catalog is answered to
+/// anyone, from any origin. One the Owner removes stays removed when the
+/// server starts again, and registering its entry puts it back.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_server_s_own_apps_are_set_up_once_and_can_be_put_back() {
+    let server_dir = tempfile::tempdir().expect("a temporary folder");
+    let shutdown = CancellationToken::new();
+    let (tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    let owner_token = client_token(
+        server_dir.path(),
+        SERVER_ORIGIN,
+        &[
+            "wildflower/*.cruds".to_owned(),
+            "wildflower/launch".to_owned(),
+        ],
+    );
+    let with_owner_token = |method: Method, path: &str| {
+        request(method, path).header(header::AUTHORIZATION, format!("Bearer {owner_token}"))
+    };
+    let launch_of = |entry: &serde_json::Value| {
+        with_json(
+            with_owner_token(Method::POST, "/$set-context"),
+            &serde_json::json!({
+                "resourceType": "Parameters",
+                "parameter": [{ "name": "appID", "valueString": entry["id"] }],
+            }),
+        )
+    };
+
+    let catalog = tunnel
+        .send(
+            request(Method::GET, "/apps")
+                .header(header::ORIGIN, "https://launcher.example")
+                .body(Full::default())
+                .expect("a request"),
+        )
+        .await;
+    assert_eq!(catalog.status, StatusCode::OK);
+    assert!(
+        catalog
+            .headers
+            .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+        "a launcher on another origin reads it"
+    );
+    let catalog = catalog.json();
+    let entries = catalog.as_array().expect("a catalog");
+    let names: Vec<&str> = entries
+        .iter()
+        .map(|entry| entry["name"].as_str().expect("a name"))
+        .collect();
+    assert_eq!(names, ["Wildflower App Catalog", "Wildflower Server Docs"]);
+
+    for entry in entries {
+        let registration = tunnel
+            .send(
+                with_owner_token(Method::GET, &registration_path_of(entry))
+                    .body(Full::default())
+                    .expect("a request"),
+            )
+            .await
+            .json();
+        for (field, listed) in registration_of_entry(entry).as_object().expect("an object") {
+            if field == "redirect_uris" {
+                // Server Docs keeps the address it was first published at.
+                let registered = registration[field].as_array().expect("redirects");
+                assert!(registered.contains(&listed[0]), "{registration}");
+            } else {
+                assert_eq!(&registration[field], listed, "{field} of {registration}");
+            }
+        }
+        let launched = tunnel.send(launch_of(entry)).await;
+        assert_eq!(launched.status, StatusCode::OK, "{}", launched.text());
+
+        let deleted = tunnel
+            .send(
+                with_owner_token(Method::DELETE, &registration_path_of(entry))
+                    .body(Full::default())
+                    .expect("a request"),
+            )
+            .await;
+        assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
+    }
+    shut_down(&shutdown, serving).await;
+
+    let shutdown = CancellationToken::new();
+    let (tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    for entry in entries {
+        let removed = tunnel.send(launch_of(entry)).await;
+        assert_eq!(removed.status, StatusCode::NOT_FOUND, "{}", removed.text());
+        let restored = tunnel
+            .send(with_json(
+                with_owner_token(Method::POST, "/authorization/register"),
+                &registration_of_entry(entry),
+            ))
+            .await;
+        assert_eq!(restored.status, StatusCode::CREATED, "{}", restored.text());
+        let launched = tunnel.send(launch_of(entry)).await;
+        assert_eq!(launched.status, StatusCode::OK, "{}", launched.text());
+    }
+    shut_down(&shutdown, serving).await;
+}
+
+/// The registration endpoint's path for the client of `entry`, an entry of
+/// the server's own catalog.
+fn registration_path_of(entry: &serde_json::Value) -> String {
+    let client_id = entry["preassignedCredentials"]["clientId"]
+        .as_str()
+        .expect("a clientId");
+    format!("/authorization/register/{client_id}")
+}
+
+/// The client metadata a launcher registers `entry`, an entry of the server's
+/// own catalog, with.
+fn registration_of_entry(entry: &serde_json::Value) -> serde_json::Value {
+    let credentials = &entry["preassignedCredentials"];
+    let scopes: Vec<&str> = entry["scopes"]
+        .as_array()
+        .expect("scopes")
+        .iter()
+        .map(|scope| scope.as_str().expect("a scope"))
+        .collect();
+    serde_json::json!({
+        "client_id": credentials["clientId"],
+        "client_name": entry["name"],
+        "redirect_uris": credentials["redirectUris"],
+        "grant_types": credentials["grantTypes"],
+        "token_endpoint_auth_method": credentials["tokenEndpointAuthMethod"],
+        "scope": scopes.join(" "),
+        "software_id": entry["id"],
+        "initiate_login_uri": entry["launchUrl"],
+        "logo_uri": entry["iconUrl"],
+    })
+}
+
 /// The server ensures a client for the launcher and the Authorization app
 /// its host configured, each returning to its app's root, and a token
 /// holding every `wildflower/` scope, as the launcher's does, can't delete

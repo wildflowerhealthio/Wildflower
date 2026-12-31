@@ -538,6 +538,8 @@ async fn token_endpoint_rejects_grant_outside_client_allow_list() {
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
                 software_id: None,
+                initiate_login_uri: None,
+                logo_uri: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })

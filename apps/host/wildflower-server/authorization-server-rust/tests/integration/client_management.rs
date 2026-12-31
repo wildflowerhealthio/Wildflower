@@ -96,8 +96,8 @@ async fn list_shows_seeded_and_trusted_on_first_use_clients_without_secrets() {
             "essential": false,
             "kept": null,
             "refreshPolicy": {
-                "idleTtlSeconds": 86_400,
-                "maxTtlSeconds": 604_800,
+                "idleTtlSeconds": 864_000,
+                "maxTtlSeconds": 2_592_000,
                 "endsWithBrowserSession": false,
             },
         }),

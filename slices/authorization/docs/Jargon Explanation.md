@@ -99,23 +99,22 @@ the row is created or widened only when the Owner approves — see
   families it minted whatever the policy says. The policy is read on every
   refresh, so a change applies to the client's families on their next one.
   A family a limit refuses is ended then, so it stays ended if the policy is
-  loosened later. Migration `0050` seeds the policy of the clients the
-  migrations seed:
+  loosened later. Migrations `0050`, `0059` and `0060` give the clients the
+  migrations seed their policies:
 
-  | Client                                                       | Ends with browser session | Idle       | Max      |
-  | ------------------------------------------------------------ | ------------------------- | ---------- | -------- |
-  | Wildflower Authorization                                     | yes                       | 30 minutes | —        |
-  | Launcher, Server API Console, FHIR server UI                 | yes                       | 2 hours    | —        |
-  | Medications, Plots, Strength, Importer, Synthetic Data, OHIF | no                        | 7 days     | 30 days  |
-  | FHIR Sync for Pebble                                         | no                        | 30 days    | 365 days |
-  | Wildflower Host                                              | no                        | —          | —        |
-  | Wildflower Browsers                                          | yes                       | —          | —        |
+  | Client                                             | Ends with browser session | Idle       | Max      |
+  | -------------------------------------------------- | ------------------------- | ---------- | -------- |
+  | Wildflower Authorization                           | yes                       | 30 minutes | —        |
+  | Launcher, App Catalog, Server Docs, FHIR server UI | yes                       | 2 hours    | —        |
+  | FHIR Sync for Pebble, where its seeded row remains | no                        | 30 days    | 365 days |
+  | Wildflower Host                                    | no                        | —          | —        |
+  | Wildflower Browsers                                | yes                       | —          | —        |
 
-  Each dev build's client has its production client's policy. A client
-  [trusted on first use](#trust-on-first-use), and any other client the
-  migrations left (the SMART sample apps), starts with a policy by its
-  scopes: with any `wildflower/` scope it ends with the browser session and
-  lasts 2 hours idle; otherwise it lasts a day idle and 7 days at most.
+  Any other client, one [trusted on first use](#trust-on-first-use) or
+  registered at the registration endpoint included, starts with a policy by
+  its scopes: with any `wildflower/` scope it ends with the browser session
+  and lasts 2 hours idle; otherwise it lasts 10 days idle and 30 days at
+  most, so an app opened weekly never has to sign in again for being idle.
   A widening that gives a client its first `wildflower/` scope tightens its
   policy to at least that session-bound two-hour one, keeping any limit it
   already holds tighter. Any other widening leaves the policy alone, and so
@@ -125,7 +124,8 @@ the row is created or widened only when the Owner approves — see
   secret hash) with an `essential` flag, its `refreshPolicy`, its
   `softwareId`, and `kept`, why the registration endpoint refuses it:
   `server_defined` or `host_ensured`, as the refusal names it. Each is
-  `null` when there is nothing to say.
+  `null` when there is nothing to say. A client registered with a launch page
+  or a logo also has `initiateLoginUri` or `logoUri`.
   `PATCH /authorization/clients/:clientId` takes one of two bodies and answers
   with the updated row. `{ "refreshPolicy": … }` replaces the whole policy,
   each limit in seconds between one and the ceiling, or `null`.
@@ -150,7 +150,7 @@ the row is created or widened only when the Owner approves — see
 - **Registration (RFC 7591 / 7592):** `POST /authorization/register` takes
   RFC 7591 client metadata (`redirect_uris`, `grant_types`,
   `response_types`, `token_endpoint_auth_method`, `client_name`, `scope`,
-  `software_id`) and
+  `software_id`, `logo_uri`), with OpenID Connect's `initiate_login_uri`, and
   answers `201` with the client as created, or `200` with it as stored when
   it was already registered, in RFC 7591's client information response,
   plus its `registration_client_uri`, `/authorization/register/{clientId}`.
@@ -158,7 +158,11 @@ the row is created or widened only when the Owner approves — see
   ends everything the client holds: its grants, authorization codes,
   requests of every flow and state, the launch contexts bound to it,
   refresh-token families and live access tokens. `software_id` is
-  the HALO catalog entry the client was registered for. Where this departs
+  the HALO catalog entry the client was registered for, `initiate_login_uri`
+  the page a launcher opens to launch it (a SMART app's launch URL), `https`
+  or loopback `http` without a fragment, and `logo_uri` its logo, `https`. So
+  a launcher can list and launch the apps that are set up without reading a
+  catalog. Where this departs
   from the RFCs:
   - **A registration may carry its `client_id`**, and the server registers
     the client under it: an app compiles its id in, and the HALO catalog
@@ -187,10 +191,10 @@ the row is created or widened only when the Owner approves — see
   `client_id` already registered, metadata within its registration (each
   redirect registered, each scope covered by an allowed one, each grant type
   allowed, a public client) fills only its blanks: an empty `software_id`,
-  and a name still equal to the `client_id`. Metadata outside it, or another
+  `initiate_login_uri` or `logo_uri`, and a name still equal to the `client_id`. Metadata outside it, or another
   `software_id`, is `400 invalid_client_metadata` and changes nothing, so
   this endpoint never widens or narrows a registration, renames a named
-  client or repoints its `software_id`. A `client_id` is at most 255
+  client or repoints its `software_id`, launch page or logo. A `client_id` is at most 255
   characters, as is a `software_id`, and a `client_name` at most 100, without
   control characters; a `client_id` and a `client_name` also hold no
   bidirectional formatting character, and a `client_id` is not `.` or `..`.
@@ -203,7 +207,7 @@ the row is created or widened only when the Owner approves — see
   app's client, which the host ensures at every boot (`403
   HostEnsuredClient`), and no caller deletes its own client (`403
   OwnClient`). The routes take `wildflower/Client.c`, `.r` and `.d`, which
-  the Owner's browser sessions, the Launcher, the Server API Console and any
+  the Owner's browser sessions, the Launcher, Server Docs and any
   client approved on first use with `wildflower/*.cruds` hold.
 
 Two clients are seeded by the server at startup, both `kind: 'public'` with

@@ -62,6 +62,30 @@ describe('Client.Schema', () => {
   })
 })
 
+describe('Client.Schema’s launch page and logo', () => {
+  it('are read from the row, and are null when it has none', () => {
+    // Arrange
+    const encoded = Schema.encodeSync(Client.Schema)(medicationViewer)
+    const { initiateLoginUri: _launch, logoUri: _logo, ...withNeither } = encoded
+    const launchable = {
+      ...encoded,
+      initiateLoginUri: 'https://medications.wildflowerhealth.io/',
+      logoUri: 'https://medications.wildflowerhealth.io/logo.png',
+    }
+
+    // Act
+    const read = [launchable, withNeither].map((row) =>
+      Schema.decodeUnknownSync(Client.Schema)(row)
+    )
+
+    // Assert
+    expect(read.map(({ initiateLoginUri, logoUri }) => [initiateLoginUri, logoUri])).toEqual([
+      [launchable.initiateLoginUri, launchable.logoUri],
+      [null, null],
+    ])
+  })
+})
+
 describe('Client.displayName', () => {
   it('names a client by the name it registered under', () => {
     // Arrange

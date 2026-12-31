@@ -132,6 +132,8 @@ const clientArb = (): fc.Arbitrary<Client.Type> =>
     registeredAt: instantArb(),
     disabledAt: fc.option(instantArb(), { nil: null }),
     softwareId: fc.option(fc.string(), { nil: null }),
+    initiateLoginUri: fc.option(fc.webUrl(), { nil: null }),
+    logoUri: fc.option(fc.webUrl(), { nil: null }),
     essential: fc.boolean(),
     kept: fc.constantFrom(null, 'server_defined' as const, 'host_ensured' as const),
     refreshPolicy: Arbitrary.make(RefreshPolicy.Schema),
