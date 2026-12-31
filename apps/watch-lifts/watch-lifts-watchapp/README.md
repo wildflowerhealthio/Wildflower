@@ -356,7 +356,7 @@ start. When the phone sends the session held again, none is waiting any more.
 and so does each timed warm-up, the span of the heart rate over it.
 Each lifter is sent only what was read while they had the watch on, up to the
 last set's entry: a warm-up after it, before Finish, is sent with no heart rate
-over it. The message
+over it, and no set follows it, so nothing of it is written. The message
 is then up to 1,779 bytes, past the 636 AppMessage guarantees: the app opens the
 largest outbox there is up to that, and leaves the heart rate out of a message
 it does not fit rather than hold the sets back.

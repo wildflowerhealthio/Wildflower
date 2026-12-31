@@ -60,7 +60,7 @@ typedef struct {
 // A lifter's warm-up before their first set at one exercise: started and ended
 // on the watch as a set is, with nothing counted in it. Not one of the sets:
 // it is no workout, and goes to the phone only as its end and how long it
-// took.
+// took, which the page writes the heart rate over.
 typedef struct {
   bool is_entered;
   // When it was ended, as EnteredSet's entered_after_seconds.
