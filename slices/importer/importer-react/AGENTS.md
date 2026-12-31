@@ -689,7 +689,10 @@ The importer has no HTTP wire union to derive, so there is no separate
       as seeded; once the reviewer has typed (`isTextChanged`), they ask
       first with a `ConfirmDialog`, "Close and lose what you typed?", "The
       record stays as it was, and what you typed will be lost.", **Close
-      and lose changes** or Cancel back to the text. The text is the
+      and lose changes** or Cancel back to the text, an Escape the browser
+      will not let be refused included (react-tundraish's `Dialog` asks
+      once it has closed and shows it again, with the record sheet under
+      it when the browser closed that too). The text is the
       resource as it is written, encoded through `FhirResourceSchema` and
       pretty-printed, seeded once when the editor mounts. It leaves out
       each field, at any depth, that holds null or an empty array and that
@@ -1110,7 +1113,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     the reviewer changed its choice (`RecordReviewed.isChanged`; Reset takes
     itself away, so it moves focus to the row's select), an Edited `Chip`
     once the record is edited ("Combined" for one with records combined into
-    it, `editChipOf`, read off the row's `recordsCombinedWithIt`), and its
+    it, `editChipOf`, read off the row's `recordsCombinedIntoIt`), and its
     choice. Reset moves focus once its reset resolves `Changed`, so a
     reset the reviewer confirms first (`ImportActionsProvider`) moves
     focus once it is made. A reset or a choice can sort the row off its
@@ -1193,10 +1196,17 @@ The importer has no HTTP wire union to derive, so there is no separate
     edited, asks too, naming each such kept record, whose JSON still holds
     what those records added and is where to edit it out: "Take this
     record out of the combination?", "What it added to Tyra Banks from a.har
-    stays in that record's JSON. Nothing is removed from it: to take out
-    what this record added, edit Tyra Banks from a.har.", **Change and
+    stays in that record's JSON: to take that out, edit Tyra Banks from
+    a.har. Its identifiers no longer go with Tyra Banks from a.har, and
+    records that reference it will reference it again.", **Change and
     take out**; for several, "Take 2 records out of their combinations?" and
-    "What they added to …". The change is made only on its yes, once
+    "What they added to …". A change that removes edits and also takes
+    records out of combinations whose kept records keep their edits says
+    both: its line ends "This change also takes a record out of its
+    combination with Tyra Banks from a.har." and the take-out line. When
+    some of several edits removed are combined records' JSON, the loss
+    reads "What you typed in them will be lost, and so will a combined
+    record's JSON, though the records stay combined." The change is made only on its yes, once
     the confirm has closed, and the action then resolves as the screen's
     does (`Changed`), so its caller can move focus; Cancel changes nothing
     and resolves `Cancelled`. So no control knows of the confirm: the row's select
@@ -1308,14 +1318,16 @@ The importer has no HTTP wire union to derive, so there is no separate
       tagged "Kept" (`recordsToCombineOf`). A record with an identifier
       match on the server that may be its own is listed but cannot be
       ticked, and says why and what to choose instead, which its checkbox
-      announces (`aria-describedby`). When a ticked record says it is
-      another person than the kept one (`different-entities-ticked.ts`'
-      `differentEntitiesTickedOf`, fhir-r4's
+      announces (`aria-describedby`). When two ticked records say they are
+      different people (`different-entities-ticked.ts`'
+      `differentEntitiesTickedOf`, every pair compared, fhir-r4's
       `EvidenceOfDifferentEntities.betweenResources`: for Patients, birth
       dates on different days), a warning over the actions says so, "Tyra
       Banks from a.har and Tyra Banks from d.har have different birth
       dates. Combine them only if they are the same person."
-      (`differentEntitiesWarning`); it warns, and the records can still
+      (`differentEntitiesWarning`), each pair named once, the pairs with
+      the same first record and evidence in one sentence ("… has a
+      different birth date from … and …"); it warns, and the records can still
       be combined. While the combined record's JSON holds what the reviewer typed,
       a warning there says "You changed the combined record's JSON.
       Changing which records are ticked makes the combined record again and
@@ -1330,19 +1342,23 @@ The importer has no HTTP wire union to derive, so there is no separate
       lists what was left out." when it lists anything), the
       different-people warning again, then **Not used**
       (`values-set-aside-list.tsx`, nothing when the JSON sets nothing
-      aside, nor when the records could not be combined, which the line
-      over the actions says): a line for each field, reason and value that
+      aside): a line for each field, reason and value that
       stands among core's `valuesSetAside`, naming each record that states
       a value set aside ("gender: female is used; male from Tyra Banks from
       b.har is not.", `values-set-aside-lines.ts`' `valuesSetAsideLinesOf`,
-      the wording's `valuesSetAsideLine`), and a line for each thing
+      the wording's `valuesSetAsideLine`) by what it writes: "… and the
+      records combined into it" for a record with records combined into it,
+      "… as it goes into the existing record T. Banks" for the kept record
+      going there, and a line for each thing
       another record's identifiers lack, which keeps them out of the JSON
       and the write ("identifier: 12345 from Tyra Banks from b.har is not
       added: it has no system.", `identifiersNotAddedLine`), each value as a field's entry reads
-      (`field-value-text.ts`' `shownEntryOfWire`, a name in full with its
-      titles and suffixes; a name that is the one its record goes by is
+      (`field-value-text.ts`' `shownEntryOfWire`, a name from its parts
+      with its titles and suffixes, from its text only with neither a given
+      nor a family name; a name that is the one its record goes by is
       said once, as the record: "covers Tyra Banks from a.har"), and each value whole as
-      JSON under **Show values** when one is an object or cut short; past
+      JSON under **Show values** when one is an object or cut short, two
+      values from one record labelled by what the line shows of each; past
       five lines the first four show and the rest fold under "Show all
       N". Then the combined record's JSON to edit ("Combined record JSON",
       `ResourceJsonField` over a `useResourceEditDraft`) and, beside it or
@@ -1374,13 +1390,16 @@ The importer has no HTTP wire union to derive, so there is no separate
       JSON is as made, else after "Close and lose what you typed?",
       "Nothing is combined, and what you typed in the combined record's
       JSON will be lost." (**Close and lose changes**), a `ConfirmDialog` beside
-      the dialog; the step tells the dialog, as the JSON changes, whether
+      the dialog; an Escape the browser closes the dialog on without letting
+      it be refused asks the same once it has closed, and shows the dialog
+      again (react-tundraish's `Dialog`); the step tells the dialog, as the JSON changes, whether
       it holds what was typed (`isChangedFromSeed`). The combined record is read off the
       plan once per selection, when the second step opens
       (`synthesizedCombinationOf`), never as the reviewer types. Focus is on the
-      first checkbox that can be ticked, then on the JSON, and back on the
+      first checkbox that can be ticked, then on the JSON (the step opening
+      at its top), and back on the
       link when the dialog closes; a combination that leaves fewer than two
-      records to merge takes the link away, and focus then goes to the
+      records to combine takes the link away, and focus then goes to the
       heading over it (`fallbackFocus`).
     - A combined record's row says where it goes in its reason line, in place
       of its tag ("Combined into Tyra Banks from a.har, which is saved as
