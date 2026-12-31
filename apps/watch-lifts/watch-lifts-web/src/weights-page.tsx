@@ -258,7 +258,7 @@ const WeightsPage = ({
       onRight: (target) => (
         <>
           <FinishedWorkoutsOnPhone
-            waiting={waitingWorkouts.waiting}
+            waitingWorkouts={waitingWorkouts}
             returnTarget={target}
             navigate={navigate}
           />

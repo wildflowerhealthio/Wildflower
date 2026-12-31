@@ -11,3 +11,7 @@
   align-items: flex-start;
   gap: var(--space-3);
 }
+
+.finished-workouts-on-phone__done {
+  align-self: flex-start;
+}
