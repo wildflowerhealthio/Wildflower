@@ -50,7 +50,9 @@ const tyraByIdentifier: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
 const tyraByName: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
   {
     resource: storedTyra,
-    basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+    basis: MatchBasis.ByNameOnly({
+      nameAgreement: HumanNameAgreement.FamilyOnly(),
+    }),
   },
 ]
 
@@ -177,12 +179,12 @@ describe('ReasonTag.decisionReasonOf', () => {
   it('says of a record’s one identity match the evidence that it is another entity’s, else that its patient is not a certain match', () => {
     expect([
       reasonOfOneIdentityMatch({
-        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
       }),
       reasonOfOneIdentityMatch({ gradeOfPatientMatch: Option.some('probable') }),
     ]).toEqual([
       DecisionReason.IdentityMatchOfDifferentEntity({
-        evidence: EvidenceOfDifferentEntities.OfDifferentPatients(),
+        evidence: EvidenceOfDifferentEntities.PatientsAtOdds(),
         matchesByNameOnly: 0,
       }),
       DecisionReason.IdentityMatchOfPatientNotCertain(),
@@ -196,13 +198,15 @@ describe('ReasonTag.decisionReasonOf', () => {
       basis: MatchBasis.ByIdentifier({
         recordsWithIdentifier: 1,
         nameAgreement: Option.none(),
-        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BornOnDifferentDays()),
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BirthDatesAtOdds()),
         gradeOfPatientMatch: Option.none(),
       }),
     }
     const herOwnByName = {
       resource: { ...storedTyra, id: 'p-by-name' },
-      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+      basis: MatchBasis.ByNameOnly({
+        nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+      }),
     }
     const entry = PlanEntry.make(
       incomingRecordOf(tyraWire(), 'Tyra'),
@@ -223,7 +227,7 @@ describe('ReasonTag.decisionReasonOf', () => {
     // Assert
     expect(reason).toEqual(
       DecisionReason.IdentityMatchOfDifferentEntity({
-        evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
+        evidence: EvidenceOfDifferentEntities.BirthDatesAtOdds(),
         matchesByNameOnly: 1,
       })
     )

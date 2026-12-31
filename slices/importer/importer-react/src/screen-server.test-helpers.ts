@@ -146,7 +146,12 @@ const WrittenResource = Schema.Struct({
     { default: () => [] }
   ),
   name: Schema.optionalWith(
-    Schema.Array(Schema.Struct({ family: Schema.optional(Schema.String) })),
+    Schema.Array(
+      Schema.Struct({
+        family: Schema.optional(Schema.String),
+        text: Schema.optional(Schema.String),
+      })
+    ),
     { default: () => [] }
   ),
 })

@@ -6,7 +6,7 @@
  */
 import {
   MatchBasis,
-  type MatchGrade,
+  MatchGrade,
   EvidenceOfDifferentEntities,
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
@@ -44,13 +44,29 @@ const basisOf: (knownBy: KnownBy) => Option.Option<MatchBasis.Type> = $match({
 /**
  * Whether what an existing record known by `knownBy` is a match of the
  * incoming record on ({@link basisOf}) holds evidence that the two are
- * records of different patients (`EvidenceOfDifferentEntities.OfDifferentPatients`).
+ * records of different patients (`EvidenceOfDifferentEntities.PatientsAtOdds`).
  * `false` for one the reviewer chose, which nothing matched.
  */
 const hasEvidenceOfDifferentPatients = (knownBy: KnownBy): boolean =>
   basisOf(knownBy).pipe(
     Option.flatMap(MatchBasis.evidenceOfDifferentEntitiesOf),
-    Option.exists(EvidenceOfDifferentEntities.$is('OfDifferentPatients'))
+    Option.exists(EvidenceOfDifferentEntities.$is('PatientsAtOdds'))
+  )
+
+/**
+ * Whether an existing record known by `knownBy` may be a record of another
+ * patient than the incoming record: there is evidence that it is
+ * ({@link hasEvidenceOfDifferentPatients}), or its patient is not presumed
+ * the incoming record's (`MatchGrade.isPresumedMatch` of the basis'
+ * `gradeOfPatientMatch`), as when which patient the incoming record names is
+ * not known. `false` for one the reviewer chose.
+ */
+const mayBeOfDifferentPatient = (knownBy: KnownBy): boolean =>
+  hasEvidenceOfDifferentPatients(knownBy) ||
+  basisOf(knownBy).pipe(
+    Option.filter(MatchBasis.$is('ByIdentifier')),
+    Option.flatMap(({ gradeOfPatientMatch }) => gradeOfPatientMatch),
+    Option.exists((grade) => !MatchGrade.isPresumedMatch(grade))
   )
 
 /**
@@ -61,5 +77,12 @@ const hasEvidenceOfDifferentPatients = (knownBy: KnownBy): boolean =>
 const gradeIfMatched = (knownBy: KnownBy): Option.Option<MatchGrade.Type> =>
   Option.map(basisOf(knownBy), MatchBasis.gradeOf)
 
-export { basisOf, ChosenByReviewer, gradeIfMatched, hasEvidenceOfDifferentPatients, Matched }
+export {
+  basisOf,
+  ChosenByReviewer,
+  gradeIfMatched,
+  hasEvidenceOfDifferentPatients,
+  Matched,
+  mayBeOfDifferentPatient,
+}
 export type { KnownBy, Type }

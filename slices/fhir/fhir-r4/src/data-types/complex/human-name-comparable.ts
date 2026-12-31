@@ -59,13 +59,19 @@ const comparablesOf = (names: readonly Named[]): readonly Comparable[] =>
 const hasComparable = (names: readonly Named[]): boolean =>
   Arr.isNonEmptyReadonlyArray(comparablesOf(names))
 
+/** Whether `word` is of a script with capital and small letters. */
+const hasCase = (word: string): boolean => word.toUpperCase() !== word.toLowerCase()
+
 /**
  * Whether `word` can find the names it is part of: not a doctor's title, a
  * credential or a generational suffix ({@link isTitleCredentialOrSuffix}),
- * and more than one letter once its dots are dropped, so not an initial.
+ * and more than one letter once its dots are dropped, so not an initial. One
+ * letter of a script without case is a name ("李"), not an initial.
  */
 const isSearchableWord = (word: string): boolean =>
-  word.replaceAll('.', '').length > 1 && !isTitleCredentialOrSuffix(word)
+  /\p{L}/u.test(word) &&
+  (word.replaceAll('.', '').length > 1 || !hasCase(word)) &&
+  !isTitleCredentialOrSuffix(word)
 
 /**
  * The words of the family names of `names`, as {@link comparablesOf} reads
@@ -103,6 +109,7 @@ export {
   familySearchWordsOf,
   firstInitialsAgree,
   givenNamesCovered,
+  hasCase,
   hasComparable,
 }
 export type { Comparable, Named }

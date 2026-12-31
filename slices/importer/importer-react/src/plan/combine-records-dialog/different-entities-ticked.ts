@@ -29,7 +29,7 @@ type DifferentEntitiesTicked = Arr.NonEmptyReadonlyArray<DifferentEntities>
  * then the others in the order they are ticked, that say they are
  * different entities, each compared with the other as reviewed
  * (`EvidenceOfDifferentEntities.betweenResources`: for Patients, birth
- * dates on different days); `None` when none do. Every pair is compared,
+ * dates on different days; for them and Practitioners, names at odds); `None` when none do. Every pair is compared,
  * so two records born on different days are found though the kept record
  * states no birth date.
  */

@@ -588,7 +588,7 @@ describe('CombineRecordsDialog', () => {
     const { combineIncomingRecords } = renderDialog(
       planOfEntries([fromA, fromB, bornLater, bornLaterStill])
     )
-    const born = EvidenceOfDifferentEntities.BornOnDifferentDays()
+    const born = EvidenceOfDifferentEntities.BirthDatesAtOdds()
     const [l, m] = ['Tyra Banks from l.har', 'Tyra Banks from m.har']
     const warning = differentEntitiesWarning([
       { record: A, other: l, evidence: born },
@@ -657,7 +657,7 @@ describe('CombineRecordsDialog', () => {
           {
             record: 'Tyra Banks from h.har',
             other: 'Tyra Banks from i.har',
-            evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
+            evidence: EvidenceOfDifferentEntities.BirthDatesAtOdds(),
           },
         ])
       ) !== null

@@ -166,6 +166,11 @@ const generatedBatchOf = (
     {
       fileSetRecord: fileSetRecordOf(
         personWire('Practitioner', 'dunn', 'Dee', `Dunn${nameSuffix}`, {
+          // Her former name is the server record's, so the two are not at odds.
+          name: [
+            { family: `Dunn${nameSuffix}`, given: ['Dee'] },
+            { use: 'old', family: `Cole${nameSuffix}`, given: ['Cole'] },
+          ],
           telecom: [{ system: 'phone', value: '555-0100' }],
         }),
         'dunn',
@@ -205,7 +210,9 @@ const generatedBatchOf = (
             ),
             (resource) => ({
               resource,
-              basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+              basis: MatchBasis.ByNameOnly({
+                nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+              }),
             })
           ),
         }),

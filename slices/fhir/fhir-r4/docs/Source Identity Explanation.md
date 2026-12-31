@@ -522,8 +522,8 @@ record. Each record's suggestion comes from what the server holds of it:
   filed under;
 - matches, and none certain: it needs a decision. Sources reuse numbers, so
   one shared identifier can match a stranger's record: several server
-  records answer to its identifiers, its one is a record of another patient
-  or a Patient born on another day, or it is matched by name only. Its only
+  records answer to its identifiers, its one is a record of another patient,
+  or a person born on another day or whose names are at odds with its own, or it is matched by name only. Its only
   match graded `certain` or `probable` is chosen, nothing when there are
   several or only `possible` ones;
 - no match, for a clinical record that names no patient (no `subject` or
