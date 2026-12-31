@@ -386,6 +386,8 @@ describe('Browse apps rows', () => {
       client_name: returnsElsewhere.name,
       scope: 'launch openid system/Observation.rs',
       software_id: returnsElsewhere.id,
+      initiate_login_uri: returnsElsewhere.launchUrl,
+      logo_uri: returnsElsewhere.iconUrl,
     })
   })
 
@@ -463,6 +465,8 @@ describe('Browse apps rows', () => {
           scope:
             'launch openid fhirUser system/MedicationRequest.rs system/Medication.rs system/Patient.rs',
           software_id: medications.id,
+          initiate_login_uri: medications.launchUrl,
+          logo_uri: medications.iconUrl,
         },
       },
     ])

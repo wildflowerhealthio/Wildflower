@@ -4,7 +4,6 @@
  */
 
 import { Array, Option, String } from 'effect'
-import type * as AppCatalog from '../app-catalog.ts'
 import { scopePhraseOf } from '../scope-phrase.ts'
 
 import type * as ClientRegistration from './client-registration.ts'
@@ -22,12 +21,8 @@ interface WhatAddingTrusts {
   readonly scopePhrases: readonly string[]
 }
 
-/**
- * What adding the app `launchUrl` starts, with `clientMetadata`, trusts it
- * with.
- */
+/** What adding the app `clientMetadata` registers trusts it with. */
 const whatAddingTrustsOf = (
-  launchUrl: Option.Option<string>,
   clientMetadata: ClientRegistration.ClientMetadata
 ): WhatAddingTrusts => {
   const returnHosts = Array.dedupe(
@@ -35,7 +30,7 @@ const whatAddingTrustsOf = (
   )
   return {
     returnHosts,
-    launchHostIfElsewhere: launchUrl.pipe(
+    launchHostIfElsewhere: clientMetadata.initiate_login_uri.pipe(
       Option.map((url) => new URL(url).host),
       Option.filter((launchHost) => !Array.contains(returnHosts, launchHost))
     ),
@@ -46,9 +41,5 @@ const whatAddingTrustsOf = (
   }
 }
 
-/** The launch URL of `app`, which only a SMART app has. */
-const launchUrlOf = (app: AppCatalog.App): Option.Option<string> =>
-  Option.fromNullable(app.launchUrl)
-
-export { launchUrlOf, whatAddingTrustsOf }
+export { whatAddingTrustsOf }
 export type { WhatAddingTrusts }

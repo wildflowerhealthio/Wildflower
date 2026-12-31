@@ -61,6 +61,8 @@ const expectedRequestOf = (app: AppCatalog.App): unknown => {
     client_name: app.name,
     ...(app.scopes === undefined ? {} : { scope: app.scopes.join(' ') }),
     software_id: app.id,
+    ...(app.launchUrl === undefined ? {} : { initiate_login_uri: app.launchUrl }),
+    logo_uri: app.iconUrl,
   }
 }
 
@@ -78,6 +80,8 @@ describe('requestedRegistrationOf', () => {
       scope:
         'launch openid fhirUser system/MedicationRequest.rs system/Medication.rs system/Patient.rs',
       software_id: medications.id,
+      initiate_login_uri: 'https://medications.wildflowerhealth.io/',
+      logo_uri: 'https://app-catalog.wildflowerhealth.io/images/icons/medications.png',
     })
   })
 

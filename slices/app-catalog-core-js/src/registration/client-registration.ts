@@ -39,6 +39,14 @@ const ClientMetadataSchema = Schema.Struct({
   scope: Schema.optionalWith(Schema.String, { as: 'Option' }),
   /** The HALO catalog entry the client is registered for: the entry's `id`. */
   software_id: Schema.String,
+  /**
+   * The page a launcher opens to launch the app, the entry's `launchUrl`
+   * (OpenID Connect Dynamic Client Registration's name for it); absent when
+   * the entry has none.
+   */
+  initiate_login_uri: Schema.optionalWith(Schema.String, { as: 'Option' }),
+  /** The app's logo, the entry's `iconUrl`. */
+  logo_uri: Schema.String,
 })
 type ClientMetadata = typeof ClientMetadataSchema.Type
 

@@ -291,6 +291,8 @@ describe('addCatalogApp', () => {
           scope:
             'launch openid fhirUser system/MedicationRequest.rs system/Medication.rs system/Patient.rs',
           software_id: medications.id,
+          initiate_login_uri: medications.launchUrl,
+          logo_uri: medications.iconUrl,
         },
       },
     ])

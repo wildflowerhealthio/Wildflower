@@ -27,7 +27,9 @@ which offers apps from the catalogs it reads and adds them
 - **Adding and removing an app** (`src/registration/`, the `./registration`
   subpath), at a server's client registration endpoint (RFC 7591 and 7592).
   `requestedRegistrationOf` is the client metadata an entry's
-  `preassignedCredentials` ask for (`software_id` its catalog `id`), or that
+  `preassignedCredentials` ask for (`software_id` its catalog `id`, with its launch page
+  and icon, which the server keeps so a launcher needs no catalog to show and
+  open it), or that
   the entry asks for none in advance or can't be sent.
   `readCatalogAppStanding` answers where the app stands
   (`CatalogAppStanding`), read by `GET /authorization/register/{clientId}`

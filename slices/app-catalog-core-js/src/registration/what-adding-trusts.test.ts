@@ -19,8 +19,7 @@ const trustsOf = (name: string): ReturnType<typeof whatAddingTrustsOf> => {
     Incomplete: () => {
       throw new Error(`${name}'s entry is incomplete`)
     },
-    Requested: ({ clientMetadata }) =>
-      whatAddingTrustsOf(Option.fromNullable(app.launchUrl), clientMetadata),
+    Requested: ({ clientMetadata }) => whatAddingTrustsOf(clientMetadata),
   })
 }
 
@@ -55,7 +54,7 @@ describe('whatAddingTrustsOf', () => {
 
   it('says what two scopes both let the app do once', () => {
     expect(
-      whatAddingTrustsOf(Option.none(), {
+      whatAddingTrustsOf({
         client_id: 'id',
         redirect_uris: ['https://app.example/'],
         grant_types: ['authorization_code'],
@@ -63,6 +62,8 @@ describe('whatAddingTrustsOf', () => {
         client_name: 'An app',
         scope: Option.some('patient/Observation.rs system/Observation.rs patient/Observation.rs'),
         software_id: 'entry',
+        initiate_login_uri: Option.none(),
+        logo_uri: 'https://app.example/logo.png',
       }).scopePhrases
     ).toEqual([
       'read and search Observations, for one person',
@@ -72,7 +73,7 @@ describe('whatAddingTrustsOf', () => {
 
   it('lists each return host once, and the launch host when it is none of them', () => {
     expect(
-      whatAddingTrustsOf(Option.some('https://app.example/launch'), {
+      whatAddingTrustsOf({
         client_id: 'id',
         redirect_uris: [
           'https://elsewhere.example/a',
@@ -84,6 +85,8 @@ describe('whatAddingTrustsOf', () => {
         client_name: 'An app',
         scope: Option.none(),
         software_id: 'entry',
+        initiate_login_uri: Option.some('https://app.example/launch'),
+        logo_uri: 'https://app.example/logo.png',
       })
     ).toEqual({
       returnHosts: ['elsewhere.example', 'other.example:8443'],

@@ -44,8 +44,9 @@ const holdsSeveralScopes = (scope: string): boolean => SERVER_SCOPE_SEPARATOR.te
 /**
  * The registration `app` asks for, from its `preassignedCredentials`: its
  * client id, redirect URIs, grant types and auth method, its name, its
- * scopes space-separated (absent when the entry lists none), and its catalog
- * `id` as the `software_id`.
+ * scopes space-separated (absent when the entry lists none), its catalog `id`
+ * as the `software_id`, and its launch page and icon, which the server keeps
+ * so that a launcher can show and open the app without the catalog.
  */
 const requestedRegistrationOf = (app: AppCatalog.App): RequestedRegistration =>
   Option.fromNullable(app.preassignedCredentials).pipe(
@@ -63,6 +64,8 @@ const requestedRegistrationOf = (app: AppCatalog.App): RequestedRegistration =>
               client_name: app.name,
               scope: Option.fromNullable(app.scopes).pipe(Option.map(Array.join(' '))),
               software_id: app.id,
+              initiate_login_uri: Option.fromNullable(app.launchUrl),
+              logo_uri: app.iconUrl,
             },
           })
     ),
