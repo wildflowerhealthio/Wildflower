@@ -296,6 +296,18 @@ const isOverRest: (heartRateObservation: Type) => boolean = hasExerciseRelation(
 /** Whether it was measured over a warm-up. */
 const isOverWarmUp: (heartRateObservation: Type) => boolean = hasExerciseRelation(WARM_UP_FOR_CODE)
 
+const isExerciseConcept = Schema.is(Schema.typeSchema(ExerciseConcept.Schema))
+
+/** Whether its component names `exercise` (`ExerciseConcept.idOf`), whatever it relates it by. */
+const isOfExercise =
+  (exercise: ExerciseConcept.Type) =>
+  ({ component }: Type): boolean =>
+    component.some(
+      ({ valueCodeableConcept }) =>
+        isExerciseConcept(valueCodeableConcept) &&
+        ExerciseConcept.idOf(valueCodeableConcept) === ExerciseConcept.idOf(exercise)
+    )
+
 /** What was measured: {@link make}'s trace. */
 const traceOf = ({ effectivePeriod, valueSampledData }: Type): HeartRateTrace.Type => ({
   start: effectivePeriod.start,
@@ -312,6 +324,7 @@ const traceOf = ({ effectivePeriod, valueSampledData }: Type): HeartRateTrace.Ty
 
 export {
   HeartRateObservationSchema as Schema,
+  isOfExercise,
   isOfHeartRate,
   isOverRest,
   isOverWarmUp,

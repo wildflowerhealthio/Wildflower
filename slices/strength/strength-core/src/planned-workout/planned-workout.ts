@@ -284,11 +284,11 @@ type SetsByExerciseId = EffectRecord.ReadonlyRecord<string, readonly PerformedSe
 type WarmUpSpansByExerciseId = EffectRecord.ReadonlyRecord<string, ExerciseSetObservation.Span>
 
 /**
- * {@link submit} was given sets of exercises the planned workout does not
- * run, listing every one of them — sets that would otherwise be dropped.
+ * {@link submit} was given sets or warm-ups of exercises the planned workout
+ * does not run, listing every one of them — what would otherwise be dropped.
  */
 class ExerciseNotInPlannedWorkout extends Data.TaggedError('ExerciseNotInPlannedWorkout')<{
-  /** The ids of every exercise sets were entered for that the day does not run. */
+  /** The ids of every exercise sets or warm-ups were entered for that the day does not run. */
   readonly exerciseIds: Arr.NonEmptyReadonlyArray<string>
   /** The label of the day planned. */
   readonly dayLabel: string
@@ -439,7 +439,7 @@ const heartRateObservationsOf = ({
  *   the same id for the same resource on a retry, so writing again overwrites
  *   rather than duplicates
  * @returns What to write; {@link ExerciseNotInPlannedWorkout} listing every
- *   exercise sets were entered for that the day does not run; or a `ParseError`
+ *   exercise sets or warm-ups were entered for that the day does not run; or a `ParseError`
  *   when `end` is before `start`, a set's span ends before it starts, its reps
  *   are not a non-negative integer, or a load is in a unit its rule does not
  *   move. A planned workout {@link make} did not make may also be refused as
@@ -486,9 +486,10 @@ const submit = ({
   const { trainingPlanDefinition, trainingPlanDefinitionDay, plannedWorkoutExercises } =
     plannedWorkout
   const plannedExerciseIds = plannedWorkoutExercises.map(exerciseIdOf)
-  const strayExerciseIds = Object.keys(setsByExerciseId).filter(
-    (exerciseId) => !plannedExerciseIds.includes(exerciseId)
-  )
+  const strayExerciseIds = Arr.dedupe([
+    ...Object.keys(setsByExerciseId),
+    ...Object.keys(warmUpSpansByExerciseId),
+  ]).filter((exerciseId) => !plannedExerciseIds.includes(exerciseId))
   if (Arr.isNonEmptyReadonlyArray(strayExerciseIds))
     return Either.left(
       new ExerciseNotInPlannedWorkout({

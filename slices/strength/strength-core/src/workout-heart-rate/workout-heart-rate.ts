@@ -83,9 +83,12 @@ const setsAndRestsOfLift = ({
   )
 
 /**
- * The lift's warm-up and the start of the lift's first set, when that set is
- * timed and no timed set of the workout lies anywhere from the warm-up's start
- * to it (`PerformedWorkout.uninterruptedTimeBetween`). So the warm-up overlaps
+ * The lift's warm-up and the start of the lift's first set, when the warm-up
+ * ends no sooner than it starts, that set is timed, and no timed set of the
+ * workout lies anywhere from the warm-up's start to it
+ * (`PerformedWorkout.uninterruptedTimeBetween`). A warm-up span that runs
+ * backwards is not stored, as the page leaves out a time a clock set back
+ * made (`WorkoutSubmission.fromWaiting`): nothing says when it was. So the warm-up overlaps
  * no set, and the one stored rest it can lie in is the rest before that first
  * set. Any other warm-up is not stored: one before an untimed first set may
  * lie in another lift's rest, and none is known to be followed by a set.
@@ -104,7 +107,11 @@ const warmUpOf = ({
 }> =>
   pipe(
     Option.Do,
-    Option.bind('warmUp', () => EffectRecord.get(warmUpSpans, serviceRequestId)),
+    Option.bind('warmUp', () =>
+      Option.filter(EffectRecord.get(warmUpSpans, serviceRequestId), ({ start, end }) =>
+        DateTime.lessThanOrEqualTo(start, end)
+      )
+    ),
     Option.bind('firstSetTiming', () =>
       Option.flatMap(Arr.head(performedSets), ({ timing }) => timing)
     ),
@@ -268,11 +275,6 @@ const forEachTimedSet = (
     (heartRateObservation) =>
       HeartRateObservation.procedureIdOf(heartRateObservation) === workoutProcedure.id
   )
-  const timedSets = performedLifts.flatMap(({ performedSets }) =>
-    Arr.filterMap(performedSets, ({ exerciseSetObservation, timing }) =>
-      Option.map(timing, ({ span }) => ({ id: exerciseSetObservation.id, span }))
-    )
-  )
   // A warm-up another writer stored ending as a set does is not that set's.
   const overSets = ownObservations.filter(
     (heartRateObservation) =>
@@ -280,8 +282,15 @@ const forEachTimedSet = (
       !HeartRateObservation.isOverWarmUp(heartRateObservation)
   )
   const overRests = ownObservations.filter(HeartRateObservation.isOverRest)
+  // A set's recovery is a rest after its own lift, never one after the
+  // warm-up for another that starts within a sample of its end.
+  const timedSets = performedLifts.flatMap(({ exercise, performedSets }) =>
+    Arr.filterMap(performedSets, ({ exerciseSetObservation, timing }) =>
+      Option.map(timing, ({ span }) => ({ id: exerciseSetObservation.id, exercise, span }))
+    )
+  )
   return new Map(
-    timedSets.flatMap(({ id, span }) => {
+    timedSets.flatMap(({ id, exercise, span }) => {
       const setHeartRate: SetHeartRate = {
         span,
         duringSet: Option.map(
@@ -289,7 +298,12 @@ const forEachTimedSet = (
           HeartRateObservation.traceOf
         ),
         restAfter: Option.map(
-          Arr.findFirst(overRests, startsRightAfter(span.end)),
+          Arr.findFirst(
+            overRests,
+            (overRest) =>
+              startsRightAfter(span.end)(overRest) &&
+              HeartRateObservation.isOfExercise(exercise)(overRest)
+          ),
           HeartRateObservation.traceOf
         ),
       }
