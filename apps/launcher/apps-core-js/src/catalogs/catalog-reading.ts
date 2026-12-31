@@ -114,5 +114,5 @@ const readCatalog = ({
     Effect.catchAll((readFailure) => fallbackReadingOf(baseUrl, bundledCatalogJson, readFailure))
   )
 
-export { CatalogReading, catalogTransport, readCatalog }
+export { CatalogReading, catalogTransport, liveCatalogAt, readCatalog }
 export type { CatalogReadFailure, CatalogSource }

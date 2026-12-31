@@ -9,7 +9,7 @@ import type { HttpClient } from '@effect/platform'
 import { Effect, Option } from 'effect'
 
 import { type SignedInFhirBase, signedInFhirBaseUrl } from '../signed-in-fhir-base.ts'
-import { type CatalogReadFailure, CatalogReading, readCatalog } from './catalog-reading.ts'
+import { type CatalogReadFailure, CatalogReading, liveCatalogAt } from './catalog-reading.ts'
 
 /**
  * Whether `readFailure` says the server publishes no catalog: it answered
@@ -31,15 +31,18 @@ const readServerCatalog: Effect.Effect<
   Option.Option<CatalogReading>,
   never,
   HttpClient.HttpClient | SignedInFhirBase
-> = Effect.flatMap(signedInFhirBaseUrl, (fhirBaseUrl) =>
-  readCatalog({ baseUrl: new URL(`${fhirBaseUrl}/`), bundledCatalogJson: Option.none() })
-).pipe(
-  Effect.map((catalogReading) =>
-    CatalogReading.$is('Unreadable')(catalogReading) &&
-    saysThereIsNoCatalog(catalogReading.readFailure)
-      ? Option.none()
-      : Option.some(catalogReading)
+> = Effect.flatMap(signedInFhirBaseUrl, (fhirBaseUrl) => {
+  const baseUrl = new URL(`${fhirBaseUrl}/`)
+  return liveCatalogAt(baseUrl).pipe(
+    Effect.map((apps) => Option.some(CatalogReading.Live({ baseUrl, apps }))),
+    Effect.catchAll((readFailure) =>
+      saysThereIsNoCatalog(readFailure)
+        ? Effect.succeed(Option.none())
+        : Effect.logError(`Could not read the catalog at ${baseUrl.href}`, readFailure).pipe(
+            Effect.as(Option.some(CatalogReading.Unreadable({ baseUrl, readFailure })))
+          )
+    )
   )
-)
+})
 
 export { readServerCatalog }

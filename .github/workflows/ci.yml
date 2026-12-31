@@ -94,7 +94,9 @@ jobs:
               - 'scripts/ci/*.sh'
               - '.github/workflows/claude-review.yml'
               - 'dev-app-ports.json'
-              # The server's own app catalog, which the launcher's tests read.
+              # The App Catalog and the server's own app catalog, which tests
+              # hold to the apps they register.
+              - 'apps/app-catalog/app-catalog-web/public/apps.json'
               - 'apps/host/wildflower-server/wildflower-server-rust/catalog/apps.json'
               # scripts/package-graph.test.ts checks the crates' dependencies
               # too, so a manifest-only Rust change must still run it.

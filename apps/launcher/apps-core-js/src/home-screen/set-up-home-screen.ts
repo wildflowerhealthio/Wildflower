@@ -1,9 +1,9 @@
 /**
  * The launcher's first run against a server, which holds no home screen yet:
  * it writes the default home screen, Wildflower's starting apps (the list
- * ships inside the launcher) and the server's own. It adds no app to the server: each tile asks
- * to be added when it is first opened. It runs whenever no home screen is
- * found.
+ * ships inside the launcher) and the server's own. It adds no app to the
+ * server: a tile whose app the server doesn't hold asks to add it. It runs
+ * whenever no home screen is found.
  */
 
 import type { HttpClient } from '@effect/platform'

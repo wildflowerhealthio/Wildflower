@@ -74,8 +74,9 @@ kept as it was. Any app holding a wildcard scope can read and write this
 resource (#2039).
 
 When the launcher finds no home screen on the server, it writes one: Wildflower
-Health's apps in the public catalog copy it ships with, then those in the
-server's own catalog. It does so whenever no home screen is found. It adds no
+Health's apps in the public catalog copy it ships with, then Wildflower
+Health's in the server's own catalog. Another publisher's app is added from
+Browse apps. It does so whenever no home screen is found. It adds no
 app to the server.
 
 ## Adding an app

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import {
+  CatalogAppStanding,
   CatalogReading,
   defaultAppsOf,
   HomeScreen,
@@ -47,6 +48,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   }
 })
 
+import { catalogAppStandingQueryKey } from '../../../catalog-apps/standing-cache.ts'
 import { homeScreenQueryOptions } from '../../../home-screen/home-screen-query.ts'
 import {
   holdingNoClient,
@@ -280,6 +282,38 @@ describe('the first run', () => {
     })
     expect(store.storedHomeScreen()).toEqual(Option.some(DEFAULT_HOME_SCREEN))
     expect(sent(requests)).not.toContain('POST /authorization/register')
+  })
+
+  test('puts an app that comes with the server on it, ready to open', async () => {
+    const store = homeScreenStore(Option.none())
+    const serverApp: AppCatalog.App = { ...medications, name: 'Server Docs' }
+    const holdingServerDocs = server(
+      store,
+      defaultApps.map(({ app }) => app)
+    )
+    stubCatalogAndServer(
+      [],
+      (request) =>
+        request.method === 'GET' && request.path.startsWith('/authorization/register/')
+          ? Response.json({ software_id: serverApp.id, wildflower_kept: 'server_defined' })
+          : holdingServerDocs(request),
+      Option.some([serverApp])
+    )
+    const baseUrl = new URL(`${SERVER_ORIGIN}/`)
+    const queryClient = renderWithQueryClient(
+      <HomeUnderTest catalogReadings={[CatalogReading.Live({ baseUrl, apps: [serverApp] })]} />
+    )
+
+    await screen.findByRole('link', { name: 'Server Docs' })
+    // Still a link once its standing is read: nothing to add.
+    await waitFor(() => {
+      expect(
+        queryClient.getQueryData(
+          catalogAppStandingQueryKey({ catalogBaseUrl: baseUrl, app: serverApp })
+        )
+      ).toEqual(CatalogAppStanding.ComesWithServer())
+    })
+    expect(shownTileOf('Server Docs').opens).toBe('link')
   })
 })
 

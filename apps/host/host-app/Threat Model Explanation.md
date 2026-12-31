@@ -13,16 +13,16 @@ Everything lives under one data root, laid out in the
 encrypted by the app: no SQLCipher, no keychain or keystore, no stronghold.
 Protection is the OS sandbox plus file modes.
 
-| File                                  | Holds                                                                                                              | Mode                |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------- |
-| `servers/<domain>/health-data.sqlite` | Every FHIR record; HFS settings and export jobs                                                                    | default             |
-| `servers/<domain>/fhir-exports/`      | Bulk-export NDJSON and `$sql-export` files                                                                         | default             |
-| `servers/<domain>/wildflower.sqlite`  | RSA signing key (private components, plaintext), grants, token hashes, browser sessions, request log, app registry | default             |
-| `servers/<domain>/certificates/`      | The TLS private key (PKCS#8), chain and history                                                                    | 0700 on Unix        |
-| `acme-account/`                       | The ACME account key per CA, shared by the install                                                                 | 0700 on Unix        |
-| `servers.json`                        | Each server's tunnel token in plaintext, relay pin, run policy                                                     | 0600                |
-| webview `localStorage`                | The telemetry consent answer                                                                                       | platform            |
-| `Wildflower Recordings/` (outside)    | `.har` recordings, response bodies unanonymized                                                                    | 0600 on macOS/Linux |
+| File                                  | Holds                                                                                                                 | Mode                |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `servers/<domain>/health-data.sqlite` | Every FHIR record; HFS settings and export jobs                                                                       | default             |
+| `servers/<domain>/fhir-exports/`      | Bulk-export NDJSON and `$sql-export` files                                                                            | default             |
+| `servers/<domain>/wildflower.sqlite`  | RSA signing key (private components, plaintext), grants, token hashes, browser sessions, registered apps, request log | default             |
+| `servers/<domain>/certificates/`      | The TLS private key (PKCS#8), chain and history                                                                       | 0700 on Unix        |
+| `acme-account/`                       | The ACME account key per CA, shared by the install                                                                    | 0700 on Unix        |
+| `servers.json`                        | Each server's tunnel token in plaintext, relay pin, run policy                                                        | 0600                |
+| webview `localStorage`                | The telemetry consent answer                                                                                          | platform            |
+| `Wildflower Recordings/` (outside)    | `.har` recordings, response bodies unanonymized                                                                       | 0600 on macOS/Linux |
 
 The data root itself is its user's only (mode 0700) on macOS, Linux and
 Android, so the files written under it with the default mode are out of other

@@ -9,7 +9,7 @@
 //! [`SERVER_CATALOG_JSON`] is the one definition of each app: it is served as
 //! committed, and [`server_defined_apps`] reads out of it the registration the
 //! authorization server gives the app's client. `apps-core-js`'s
-//! `server-catalog.test.ts` decodes the same file with the launcher's schema.
+//! `launcher-catalogs.test.ts` decodes the same file with the launcher's schema.
 
 use anyhow::Context;
 use axum::http::header;

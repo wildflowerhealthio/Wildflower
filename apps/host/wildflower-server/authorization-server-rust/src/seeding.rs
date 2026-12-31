@@ -108,11 +108,10 @@ pub(crate) const AUTHORIZATION_APP_SCOPES: &[&str] = &[
 ];
 
 /// Wrap the host-owned connection `pool` in a grant store (applying
-/// migrations)
-/// and run the runtime-derived first-boot seeding steps from `config` — the
-/// signing key, the essential clients, the FHIR server UI's client, the
-/// clients of the apps the server defines, and the clients of the launcher and the Authorization app the server is
-/// configured with. Safe to call on every boot.
+/// migrations) and run the runtime-derived first-boot seeding steps from
+/// `config` — the signing key, the essential clients, the FHIR server UI's
+/// client, the clients of the apps the server defines, and the clients of the
+/// launcher and the Authorization app the server is configured with. Safe to call on every boot.
 ///
 /// # Errors
 ///
