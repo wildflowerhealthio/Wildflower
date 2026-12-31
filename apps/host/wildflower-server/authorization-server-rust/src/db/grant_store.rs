@@ -369,6 +369,78 @@ mod tests {
         }
     }
 
+    /// `0060` moves a client on an earlier data-app default, a day and a week
+    /// or a week and thirty days, to ten and thirty days, and leaves every
+    /// other policy as it was.
+    #[test]
+    fn an_install_already_at_0059_keeps_a_data_app_signed_in_for_ten_days() {
+        use chrono::Duration;
+
+        use crate::db::clients::clients;
+        use crate::domain::client::{Client, RefreshPolicy};
+
+        let policy = |idle_ttl, max_ttl, ends_with_browser_session| RefreshPolicy {
+            idle_ttl,
+            max_ttl,
+            ends_with_browser_session,
+        };
+        let days = |days| Some(Duration::days(days));
+        let ten_and_thirty = policy(days(10), days(30), false);
+        assert_eq!(RefreshPolicy::trusted_on_first_use(&[]), ten_and_thirty);
+
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0059"),
+        )
+        .expect("migrate to 0059");
+        let cases = [
+            ("first-use", policy(days(1), days(7), false), ten_and_thirty),
+            ("seeded", policy(days(7), days(30), false), ten_and_thirty),
+            (
+                "fhir-sync-pebble",
+                policy(days(30), days(365), false),
+                policy(days(30), days(365), false),
+            ),
+            (
+                "owner-chosen",
+                policy(days(1), days(30), false),
+                policy(days(1), days(30), false),
+            ),
+            (
+                "session-bound",
+                policy(days(1), days(7), true),
+                policy(days(1), days(7), true),
+            ),
+        ];
+        for (client_id, before, _) in cases {
+            diesel::insert_into(clients::table)
+                .values(Client {
+                    refresh_policy: before,
+                    ..crate::domain::test_fake::client(client_id, &["openid"])
+                })
+                .execute(&mut conn)
+                .expect("a client at 0059");
+        }
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0060"),
+        )
+        .expect("upgrade through 0060");
+
+        for (client_id, _, after) in cases {
+            let stored: RefreshPolicy = clients::table
+                .find(client_id)
+                .select(RefreshPolicy::as_select())
+                .first(&mut conn)
+                .expect("the row reads back");
+            assert_eq!(stored, after, "{client_id}");
+        }
+    }
+
     /// [`MIGRATIONS`] through `0009`, keeping only the one `0009` directory named
     /// `.0` — an install that opened while that was the only `0009`. Two
     /// directories share that version and the runner keys applied migrations by
