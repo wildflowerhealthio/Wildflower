@@ -327,6 +327,15 @@ bool state_start_set(uint8_t lifter, uint32_t now) {
   return true;
 }
 
+bool state_start_warm_up(uint8_t lifter, uint32_t now) {
+  if (!workouts_start_warm_up(&s_session, &s_workouts, lifter, now)) {
+    return false;
+  }
+  prv_persist_progress();
+  rest_vibration_schedule(&s_session, &s_workouts, now);
+  return true;
+}
+
 bool state_cancel_set_start(uint32_t now) {
   if (!workouts_cancel_set_start(&s_session, &s_workouts)) {
     return false;
@@ -399,6 +408,20 @@ bool state_enter_set(uint8_t reps, uint32_t now) {
   return true;
 }
 
+bool state_enter_warm_up(uint32_t now) {
+  StartedSet started_set;
+  if (
+    !workouts_started_set(&s_session, &s_workouts, &started_set) ||
+    !workouts_enter_warm_up(&s_session, &s_workouts, now)
+  ) {
+    return false;
+  }
+  prv_persist_workout(started_set.turn.lifter);
+  prv_persist_end_of_started_set(true);
+  rest_vibration_schedule(&s_session, &s_workouts, now);
+  return true;
+}
+
 bool state_sit_out(uint8_t lifter, uint32_t now) {
   bool had_started_set = s_workouts.has_started_set;
   if (!workouts_sit_out(&s_session, &s_workouts, lifter, now)) {
@@ -446,6 +469,17 @@ bool state_take_back_entry(const Entry *entry, uint32_t now) {
   return true;
 }
 
+// Drops the workouts, keeping and sending nothing of them: the session waiting
+// is taken, as "Take the new plan" takes it, and otherwise the session held is
+// left with its workouts not started.
+static void prv_drop_workouts(void) {
+  if (s_has_waiting_session) {
+    prv_replace_with_waiting_session();
+  } else {
+    prv_reset_workouts();
+  }
+}
+
 void state_finish_workouts(void) {
   if (s_workouts.phase != WorkoutsUnderway) {
     return;
@@ -455,10 +489,14 @@ void state_finish_workouts(void) {
     state_persist_heart_rate();
     prv_persist_progress();
     rest_vibration_cancel();
-  } else if (s_has_waiting_session) {
-    prv_replace_with_waiting_session();
   } else {
-    prv_reset_workouts();
+    prv_drop_workouts();
+  }
+}
+
+void state_cancel_workouts(void) {
+  if (s_workouts.phase == WorkoutsUnderway) {
+    prv_drop_workouts();
   }
 }
 
@@ -488,6 +526,12 @@ bool state_do(const LogAct *act, uint32_t now) {
     case ActEnterSet:
       state_enter_set(act->reps, now);
       break;
+    case ActStartWarmUp:
+      state_start_warm_up(act->lifter, now);
+      break;
+    case ActEnterWarmUp:
+      state_enter_warm_up(now);
+      break;
     case ActSitOut:
       state_sit_out(act->lifter, now);
       break;
@@ -508,6 +552,9 @@ bool state_do(const LogAct *act, uint32_t now) {
       break;
     case ActDiscardFinishedWorkouts:
       state_discard_finished_workouts();
+      break;
+    case ActCancelWorkouts:
+      state_cancel_workouts();
       break;
   }
   return true;

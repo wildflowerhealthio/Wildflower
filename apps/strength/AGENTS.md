@@ -119,18 +119,28 @@ template rather than a special case.
     those performed, clean or not: a set made in full but not clean keeps its
     reps and fails all the same (`ExerciseRequest.isFailedSet`).
   - `HeartRateObservation` — an `Observation` of LOINC's heart rate, `8867-4`,
-    over one set of a workout or one rest between two: a `SampledData` in
-    `valueSampledData`, `partOf` the workout's `Procedure`. It names no set,
-    since a set's id is its place and a correction moves the sets after it;
-    its `effectivePeriod` says which set or rest it was. `traceOf` reads the
-    readings back, and `isOfHeartRate` tells one from a set.
+    over one set of a workout, one rest between two or one warm-up before a
+    lift: a `SampledData` in `valueSampledData`, `partOf` the workout's
+    `Procedure`. It names no set, since a set's id is its place and a
+    correction moves the sets after it; its `effectivePeriod` says which set,
+    rest or warm-up it was. `traceOf` reads the readings back, `isOfHeartRate`
+    tells one from a set, `isOverRest` and `isOverWarmUp` tell its kind
+    by its component, and `isOfExercise` which exercise that names.
   - `HeartRateTrace` and `WorkoutHeartRate` — a lifter's heart rate over a
     whole workout as a watch measures it, and what cuts it into a
     `HeartRateObservation` for each set and each rest `PerformedWorkout`
-    knows; `forEachTimedSet` finds each set's own again, and that of the rest
-    after it. Nothing is stored for a set that isn't timed, a rest that isn't
-    known, or where there is no reading. `PlannedWorkout.submit` takes one as
-    `heartRate`.
+    knows, and for each warm-up it is handed (`WarmUpSpansByServiceRequestId`); `forEachTimedSet`
+    finds each set's own again, and that of the rest after it, a rest after
+    the set's own lift. A warm-up is
+    stored only as the heart rate over it, and only when its lift's first set
+    is timed and no timed set lies from its start to that set, so it can lie
+    in no rest but the one before that set: the rest from the lift before ends
+    where it starts, and the rest from its end to the lift's first set is
+    `rest-after` that lift, its `note` saying it follows the warm-up. So the recovery after a lift's last set
+    ends where the next lift's warm-up starts. Nothing is stored for a set
+    that isn't timed, a rest that isn't known, or where there is no reading.
+    `PlannedWorkout.submit` takes one as `heartRate`, and the warm-ups as
+    `warmUpSpansByExerciseId`.
   - `PlannedWorkout` — the workout due next, derived and never stored: `make`
     takes a training plan definition, the lifter's `ExerciseRequest`s and
     their workouts and sets, and returns the `nextDay`, the latest completed
@@ -318,7 +328,8 @@ template rather than a special case.
     not drawn says what is known in a line ("Took 34 s, 5:10 after Overhead
     Press."). Under a lift's times, where a watch measured it, is its heart rate
     (`LiftHeartRate`): each set's ramp up drawn over the others', and its recovery
-    beside it on the same scale, coloured red to purple from set 1 (a seventh
+    beside it on the same scale, up to the next set or to a warm-up before the
+    next lift (a warm-up is drawn nowhere), coloured red to purple from set 1 (a seventh
     set red again) and named in a legend, with
     [`plots-figures-react`](../../slices/plots/plots-figures-react/AGENTS.md)'
     `RelativeTimeChart`, and per set the highest it got to and how far it came
@@ -609,9 +620,10 @@ template rather than a special case.
   `Observation` is `final`, `entered-in-error` once its workout is removed and
   untouched by a correction, in the `vital-signs` category as FHIR Sync for
   Pebble files the watch's, with the exercise as its one `component`: LOINC's
-  `73985-4`, Exercise activity, for the set of it, and `rest-after`
-  (`WildflowerCodeSystem.ExerciseRelation`) for the rest that followed one, with
-  the same said in words in `note`, `partOf` its workout's `Procedure` and never `basedOn` a
+  `73985-4`, Exercise activity, for the set of it, `rest-after`
+  (`WildflowerCodeSystem.ExerciseRelation`) for the rest that followed one or
+  followed a warm-up for it, and `warm-up-for` (the same system) for a warm-up
+  before its first set, with the same said in words in `note`, `partOf` its workout's `Procedure` and never `basedOn` a
   `ServiceRequest`, `effectivePeriod` from its first sample to the end of the
   set or rest, and `valueSampledData` the readings, `E` where there is none.
   An exercise parameter concept carries its value in an

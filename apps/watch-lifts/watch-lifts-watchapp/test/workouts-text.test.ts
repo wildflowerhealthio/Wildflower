@@ -89,6 +89,7 @@ describe('the words of a turn', () => {
     ['a set entered', SESSION, 'set 7', 'set 8'],
     ['a set that took under a minute', SESSION, 'took 44', 'took 0:44'],
     ['the longest set', SESSION, 'took 255', 'took 4:15'],
+    ['the longest warm-up', SESSION, 'took 3600', 'took 60:00'],
     ['a set whose time is not known', SESSION, 'took 0', 'not timed'],
     ['a load in pounds', SESSION, 'load 120', '60 lb'],
     ['a half kilogram', LONGEST_SESSION, 'load 85', '42.5 kg'],

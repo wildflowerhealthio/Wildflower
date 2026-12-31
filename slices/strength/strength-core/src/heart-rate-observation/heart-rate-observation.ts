@@ -53,6 +53,10 @@ type During =
   | { readonly kind: 'set'; readonly exercise: ExerciseConcept.Type }
   /** The rest just after a set of `previousExercise`, whatever came next. */
   | { readonly kind: 'rest'; readonly previousExercise: ExerciseConcept.Type }
+  /** A warm-up before the lifter's first set of `exercise`: nothing in it is counted. */
+  | { readonly kind: 'warm-up'; readonly exercise: ExerciseConcept.Type }
+  /** The rest between a warm-up for `exercise` and the first set of it. */
+  | { readonly kind: 'rest-after-warm-up'; readonly exercise: ExerciseConcept.Type }
 
 /** `data` as FHIR writes one dimension of samples: decimals and `E`, `U` or `L`, one space between. */
 const SampledTextSchema = Schema.String.pipe(
@@ -70,10 +74,10 @@ const SampledHeartRateSchema = narrowFields(Schema.typeSchema(SampledData.Schema
 )
 
 /**
- * A lifter's heart rate over one set of a workout, or over one rest between
- * two, as FHIR records a sequence of readings: an `Observation` of LOINC's
- * heart rate whose value is a `SampledData`, `partOf` the workout's
- * `Procedure`.
+ * A lifter's heart rate over one set of a workout, one rest between two, or
+ * one warm-up before a lift, as FHIR records a sequence of readings: an
+ * `Observation` of LOINC's heart rate whose value is a `SampledData`, `partOf`
+ * the workout's `Procedure`.
  *
  * @remarks
  * It names no set. A set's `Observation` id is its place in the workout, and
@@ -83,10 +87,13 @@ const SampledHeartRateSchema = narrowFields(Schema.typeSchema(SampledData.Schema
  * changes.
  *
  * Its one `component` is the exercise, as sets and `ExerciseRequest`s code it:
- * the one being done (LOINC's Exercise activity) or, over a rest, the one
- * rested from, since a recovery follows from what was just lifted. The `code`
- * is a heart rate's alone, so a viewer draws it with every other. The sentence
- * for a person is its `note`.
+ * the one being done (LOINC's Exercise activity); over a rest, the one rested
+ * from (`rest-after`), since a recovery follows from what was just lifted; and
+ * over a warm-up, the one warmed up for (`warm-up-for`). The rest between a
+ * warm-up and the first set is `rest-after` the exercise warmed up for, and
+ * only its `note` says it follows the warm-up. The `code` is a heart rate's
+ * alone, so a viewer draws it with every other. The sentence for a person is
+ * its `note`.
  *
  * It is not `basedOn` the exercise's `ServiceRequest` either: nobody asked for
  * it, and what is based on that is a set.
@@ -135,6 +142,14 @@ const textOf = (during: During): string =>
       { kind: 'rest' },
       ({ previousExercise }) => `Resting after a set of ${ExerciseConcept.nameOf(previousExercise)}`
     ),
+    Match.when(
+      { kind: 'warm-up' },
+      ({ exercise }) => `Warming up for ${ExerciseConcept.nameOf(exercise)}`
+    ),
+    Match.when(
+      { kind: 'rest-after-warm-up' },
+      ({ exercise }) => `Resting after warming up for ${ExerciseConcept.nameOf(exercise)}`
+    ),
     Match.exhaustive
   )
 
@@ -156,6 +171,16 @@ const REST_AFTER_EXERCISE: CodeableConcept.Type = CodeableConcept.make({
   text: 'Rest after exercise',
 })
 
+const WARM_UP_FOR_CODE = 'warm-up-for'
+
+/** The exercise being warmed up for. */
+const WARM_UP_FOR_EXERCISE: CodeableConcept.Type = CodeableConcept.make({
+  system: WildflowerCodeSystem.ExerciseRelation,
+  code: WARM_UP_FOR_CODE,
+  display: 'Warm-up for exercise',
+  text: 'Warm-up for exercise',
+})
+
 /** The exercise, coded, under what the lifter was doing about it. */
 const componentOf = (during: During): Observation.Type['component'][number] => {
   const { code, exercise } = Match.value(during).pipe(
@@ -163,6 +188,14 @@ const componentOf = (during: During): Observation.Type['component'][number] => {
     Match.when({ kind: 'rest' }, ({ previousExercise }) => ({
       code: REST_AFTER_EXERCISE,
       exercise: previousExercise,
+    })),
+    Match.when({ kind: 'warm-up' }, (warmUp) => ({
+      code: WARM_UP_FOR_EXERCISE,
+      exercise: warmUp.exercise,
+    })),
+    Match.when({ kind: 'rest-after-warm-up' }, (restAfterWarmUp) => ({
+      code: REST_AFTER_EXERCISE,
+      exercise: restAfterWarmUp.exercise,
     })),
     Match.exhaustive
   )
@@ -196,8 +229,8 @@ const sampledDataOf = ({ period, samples }: HeartRateTrace.Type): typeof Sampled
   })
 
 /**
- * The heart rate `trace` measured over one set or rest of `workoutProcedure`
- * that ended at `end`: `final`, a vital sign as FHIR Sync for Pebble files the
+ * The heart rate `trace` measured over one set, rest or warm-up of
+ * `workoutProcedure` that ended at `end`: `final`, a vital sign as FHIR Sync for Pebble files the
  * watch's, of the workout's subject.
  *
  * @returns The observation, stored under `observationId`; or a `ParseError`
@@ -247,13 +280,33 @@ const withdraw = (heartRateObservation: Type): WithMandatoryId<Observation.Type>
 const procedureIdOf = (heartRateObservation: Type): string =>
   ExerciseSetObservation.partOfProcedureIdOf(heartRateObservation)
 
-/** Whether it was measured over a rest, and not over a set. */
-const isOverRest = ({ component }: Type): boolean =>
-  component.some(({ code }) =>
-    code.coding
-      .filter(Coding.isInSystem(new URL(WildflowerCodeSystem.ExerciseRelation).href))
-      .some((coding) => coding.code === REST_AFTER_CODE)
-  )
+/** Whether a component of it relates it to its exercise by `relationCode`, in `WildflowerCodeSystem.ExerciseRelation`. */
+const hasExerciseRelation =
+  (relationCode: string) =>
+  ({ component }: Type): boolean =>
+    component.some(({ code }) =>
+      code.coding
+        .filter(Coding.isInSystem(new URL(WildflowerCodeSystem.ExerciseRelation).href))
+        .some((coding) => coding.code === relationCode)
+    )
+
+/** Whether it was measured over a rest, after a set or a warm-up. */
+const isOverRest: (heartRateObservation: Type) => boolean = hasExerciseRelation(REST_AFTER_CODE)
+
+/** Whether it was measured over a warm-up. */
+const isOverWarmUp: (heartRateObservation: Type) => boolean = hasExerciseRelation(WARM_UP_FOR_CODE)
+
+const isExerciseConcept = Schema.is(Schema.typeSchema(ExerciseConcept.Schema))
+
+/** Whether its component names `exercise` (`ExerciseConcept.idOf`), whatever it relates it by. */
+const isOfExercise =
+  (exercise: ExerciseConcept.Type) =>
+  ({ component }: Type): boolean =>
+    component.some(
+      ({ valueCodeableConcept }) =>
+        isExerciseConcept(valueCodeableConcept) &&
+        ExerciseConcept.idOf(valueCodeableConcept) === ExerciseConcept.idOf(exercise)
+    )
 
 /** What was measured: {@link make}'s trace. */
 const traceOf = ({ effectivePeriod, valueSampledData }: Type): HeartRateTrace.Type => ({
@@ -271,8 +324,10 @@ const traceOf = ({ effectivePeriod, valueSampledData }: Type): HeartRateTrace.Ty
 
 export {
   HeartRateObservationSchema as Schema,
+  isOfExercise,
   isOfHeartRate,
   isOverRest,
+  isOverWarmUp,
   make,
   procedureIdOf,
   traceOf,

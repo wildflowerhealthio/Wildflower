@@ -102,6 +102,7 @@ void state_refuse_waiting_session(void);
 void state_start_workouts(uint8_t wearer, uint32_t now);
 bool state_change_wearer(uint8_t wearer, uint32_t now);
 bool state_start_set(uint8_t lifter, uint32_t now);
+bool state_start_warm_up(uint8_t lifter, uint32_t now);
 // Not persisted until state_confirm_set_start_cancelled, or the next change to
 // the workouts: holding Back to leave the app is first a press of Back, which
 // cancels the start, and the app is then closed before it is confirmed. The
@@ -120,6 +121,7 @@ void state_add_heart_rate(int32_t beats_per_minute, uint32_t now);
 // Persists the readings not persisted yet. Main does as the app closes.
 void state_persist_heart_rate(void);
 bool state_enter_set(uint8_t reps, uint32_t now);
+bool state_enter_warm_up(uint32_t now);
 bool state_sit_out(uint8_t lifter, uint32_t now);
 bool state_choose_exercise(uint8_t exercise, uint32_t now);
 bool state_change_reps(const Entry *entry, uint8_t reps, uint32_t now);
@@ -127,6 +129,11 @@ bool state_take_back_entry(const Entry *entry, uint32_t now);
 // With no set entered there are no workouts to keep, and a waiting session is
 // taken.
 void state_finish_workouts(void);
+// Drops the workouts under way, every entry and whatever is under way, keeping
+// and sending nothing: a waiting session is taken, and otherwise the session
+// held is left with its workouts not started, as finishing with no set
+// entered leaves it. Does nothing unless workouts are under way.
+void state_cancel_workouts(void);
 
 // Does act through the functions above, in the workouts it was made for.
 // ActNone and ActLeaveApp do nothing. Returns false once the workouts have timed

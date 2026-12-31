@@ -55,6 +55,7 @@ const waitingOf = (
     endedAt: STARTED_AT + 3600,
     setRepsByExerciseIndex: session.exercises.map(() => [5, 5, 5, 5, 5]),
     setTimesByExerciseIndex: [],
+    warmUpTimesByExerciseIndex: [],
     heartRate: null,
     ...finishedWorkout,
   },
@@ -296,6 +297,65 @@ describe('submit', () => {
       [`wl-${SESSION_ID}-0-hr-002`, 'During a set of Squat', '107 108'],
     ])
     expect(write()).toStrictEqual(written)
+  })
+
+  it('should write the heart rate over a warm-up and the rest after it, and none of a warm-up no set follows', () => {
+    // Arrange — warming up for the squat from 0 to 10 seconds, squats at 20 to
+    // 30 and 40 to 50, and a warm-up for the bench press with no set of it;
+    // 100 to 111 beats, a sample every 5
+    const waiting = waitingOf(SALKS_SESSION, {
+      setRepsByExerciseIndex: [[5, 5]],
+      setTimesByExerciseIndex: [
+        [
+          { enteredAt: STARTED_AT + 30, tookSeconds: 10 },
+          { enteredAt: STARTED_AT + 50, tookSeconds: 10 },
+        ],
+      ],
+      warmUpTimesByExerciseIndex: [
+        { enteredAt: STARTED_AT + 10, tookSeconds: 10 },
+        { enteredAt: STARTED_AT + 60, tookSeconds: 5 },
+      ],
+      heartRate: { everySeconds: 5, samplesHex: '6465666768696a6b6c6d6e6f' },
+    })
+
+    // Act
+    const written = made(submitOn(waiting, Option.some(SALKS_TRAINING))).heartRateObservations
+
+    // Assert
+    expect(
+      written.map(({ note, valueSampledData }) => [note[0]?.text, valueSampledData.data])
+    ).toStrictEqual([
+      ['Warming up for Squat', '100 101'],
+      ['Resting after warming up for Squat', '102 103'],
+      ['During a set of Squat', '104 105'],
+      ['Resting after a set of Squat', '106 107'],
+      ['During a set of Squat', '108 109'],
+    ])
+  })
+
+  it('should write nothing of a warm-up for an exercise with no set, ended after the workout', () => {
+    // One squat at 20 to 30 seconds, the workout's end; then a bench press
+    // warm-up of 120 seconds, ended at 150, before Finish.
+    const waiting = waitingOf(SALKS_SESSION, {
+      endedAt: STARTED_AT + 30,
+      setRepsByExerciseIndex: [[5]],
+      setTimesByExerciseIndex: [[{ enteredAt: STARTED_AT + 30, tookSeconds: 10 }]],
+      warmUpTimesByExerciseIndex: [null, { enteredAt: STARTED_AT + 150, tookSeconds: 120 }],
+      heartRate: { everySeconds: 5, samplesHex: '64'.repeat(30) },
+    })
+    const written = made(submitOn(waiting, Option.some(SALKS_TRAINING))).heartRateObservations
+
+    expect(written.map(({ note }) => note[0]?.text)).toStrictEqual(['During a set of Squat'])
+  })
+
+  it('should have no warm-up for a workout the phone kept none of', () => {
+    const waiting = waitingOf(SALKS_SESSION, {
+      setRepsByExerciseIndex: [[5]],
+      setTimesByExerciseIndex: [[{ enteredAt: STARTED_AT + 30, tookSeconds: 10 }]],
+      heartRate: { everySeconds: 5, samplesHex: '6465666768696a6b' },
+    })
+
+    expect(submissionOf(waiting).warmUpSpansByExerciseId).toEqual({})
   })
 
   it('should write every set within the workout whatever its time, each exercise read back in the order done', () => {
