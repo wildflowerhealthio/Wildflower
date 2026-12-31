@@ -39,12 +39,15 @@ const mountSessionPage = (
     chosenLifters = chosenLiftersStarting([]),
     waiting = [],
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    onSaveUnderWayChange = (): void => undefined,
   }: {
     readonly returnTo?: string
     readonly chosenLifters?: ChosenLiftersStore
     readonly waiting?: ReadonlyArray<FinishedWorkout.Waiting>
     /** The client the page's reads are cached in; by default one that keeps nothing fresh and retries nothing. */
     readonly queryClient?: QueryClient
+    /** Told whether any save is under way, as `AppRoot` is. */
+    readonly onSaveUnderWayChange?: (isSaveUnderWay: boolean) => void
   } = {}
 ): ReturnType<typeof vi.fn<(url: string) => void>> => {
   const navigate = vi.fn<(url: string) => void>()
@@ -63,6 +66,7 @@ const mountSessionPage = (
           openedPage: openedPageWith(returnTo, waiting),
           chosenLifters,
           navigate,
+          onSaveUnderWayChange,
         })
       )
     )
