@@ -138,7 +138,7 @@ const CALLBACK_PARAMS = ['code', 'state', 'error', 'error_description', 'error_u
  * @remarks
  * The app root is where the connect menu lives, so a failed launch lands
  * somewhere the user can read what went wrong and retry — rather than on the
- * launch page, which has no UI of its own beyond a "Launching…" line.
+ * launch page, which has no UI of its own beyond a loading line.
  *
  * The OAuth callback parameters are dropped from the target. That is what makes
  * the redirect safe to fire from a failed token exchange: `rootArrivalFrom`

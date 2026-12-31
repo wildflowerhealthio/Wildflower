@@ -26,7 +26,7 @@ which the launcher reads catalogs with too.
   app from its entry
   ([Apps Explanation](../../docs/Apps/Explanation.md#the-launchers-home-screen)).
 - **No telemetry.** The site is a public page, so it asks no consent question
-  and reports nothing. It imports `ConnectMenu` from
+  and reports nothing. It imports `ConnectMenu` and `ConnectProvider` from
   `smart-app-react/connect-menu`, never the package's index, which would bring
   the crash reporter into the bundle.
 - **It holds no health data** and asks for none: its scopes are `openid launch

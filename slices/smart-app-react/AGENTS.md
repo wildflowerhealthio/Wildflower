@@ -30,15 +30,18 @@ offers the same choices; this package re-exports its preset groups.
   when it leaves for the app root, and defaults to `window.location.replace`.
 - `ConnectMenu({ target, … })` and its `DEFAULT_SERVER_PRESET_GROUPS` — the
   standalone connect flow. `target: 'fhir-r4'` signs a SMART app in to a FHIR R4
-  base with `redirectToSignIn`; `target: 'wildflower'` hands the Wildflower
-  launcher's own sign-in (`connect`) the picked URL (a Wildflower server's
-  API base, or the demo server's FHIR base), and also runs the
-  page's "Sign in to …" row (`chosenServer`) and sign-in on arrival
-  (`autoConnect`). Either takes its own `presetGroups`, none for a caller no
-  demo server suits. Also exported alone as the `./connect-menu` subpath, for a
-  page that sends no telemetry: the package's index brings `SmartAppRoot`, and
-  its crash reporter, into a bundle. Either target shows the problem the page arrived with
+  base with `redirectToSignIn`; `target: 'wildflower'` hands the picked URL
+  (a Wildflower server's API base, or the demo server's FHIR base) to the
+  `ConnectProvider` above it, and also offers the page's "Sign in to …" row
+  (`chosenServer`). Either takes its own `presetGroups`, none for a caller no
+  demo server suits. Also exported with `ConnectProvider`, and nothing else, as
+  the `./connect-menu` subpath, for a page that sends no telemetry: the
+  package's index brings `SmartAppRoot`, and its crash reporter, into a bundle.
+  Either target shows the problem the page arrived with
   (`arrivalProblem`).
+- `ConnectProvider({ connect, signInOnArrivalTo })` — wraps a page with a
+  `wildflower` menu on it and runs its sign-ins, by the page's own `connect`,
+  the one on arrival included.
 - `openSmartAppPage(import.meta.url)`, its `SmartAppPage` (`history`,
   `basepath`), `SmartHandshakeGate({ connecting, children })`,
   `SignInLandingContext` (what the root provides the gate, for a test that
@@ -96,8 +99,9 @@ the Assistant and Derivation pick the patient with the patient choice; `apps/fhi
 `apps/watch-lifts/watch-lifts-web` mount
 `SmartAppRoot` too, but are only ever opened standalone, and the latter speaks
 the read-status lines;
-`apps/launcher/launcher-web`'s landing uses only `ConnectMenu`, with
-`target: 'wildflower'`, as does `apps/app-catalog/app-catalog-web`.
+`apps/launcher/launcher-web`'s landing uses only `ConnectProvider` and
+`ConnectMenu`, with `target: 'wildflower'`, as does
+`apps/app-catalog/app-catalog-web`; the launcher's boot also shows `LaunchPage`.
 
 ## Booting an app
 
@@ -220,7 +224,7 @@ package, in an order that is load-bearing:
   already parsed, so the URL is read for a launch once. A returning visitor's stored answer skips the dialog, so their
   launch starts at once. A launch older than 5 minutes is refused, and the
   failure lands on the connect menu. A ref guards the authorize, as
-  `ConnectMenu`'s `autoConnect` is guarded, so StrictMode's second effect run
+  `ConnectProvider`'s sign-in on arrival is guarded, so StrictMode's second effect run
   cannot spend the launch twice. A page restored from the back-forward cache
   after leaving for the authorization server does not re-run the authorize:
   it replaces itself with the bare app root (`appRootRedirectUri`), a plain
@@ -326,20 +330,23 @@ package, in an order that is load-bearing:
   back idle rather than disabled; why an `Unreachable` probe must never degrade
   to `Open` is the picked-server sign-in guardrail in
   [slices/fhir/AGENTS.md](../fhir/AGENTS.md).
-- **`ConnectMenu` runs every sign-in on its page, through one state.** A pick,
-  the `wildflower` target's "Sign in to {url}" row for the server the page is
-  already pointed at (`chosenServer`, with its `blockedReason` shown and the
-  button disabled when the page cannot reach it), and the sign-in on arrival
-  (`autoConnect`, read on mount only and guarded by a ref, so StrictMode and a
-  later render that points the page elsewhere cannot start a second one) all go
-  through the same `connect` and the same `launching` state. There is one busy
-  flag, one problem at a time, and one `pageshow` reset, so Back from the
-  authorization server leaves nothing disabled. The page's `arrivalProblem`
-  (the arrival's launch failure, or the launcher's boot redemption failure) shows
-  at the top until any connect starts; a connect's own problem shows beside
-  where it started, at the top for the chosen server and at the bottom for a
-  pick. A page keeps only the policy (which server, whether to sign in on
-  arrival, what `connect` means) and holds no sign-in state of its own.
+- **`ConnectProvider` runs every sign-in on a page with a `ConnectMenu`, through
+  one state.** A pick, the `wildflower` target's "Sign in to {url}" row for the
+  server the page is already pointed at (`chosenServer`, with its
+  `blockedReason` shown and the button disabled when the page cannot reach it),
+  and the sign-in on arrival (`signInOnArrivalTo`, read on mount only and
+  guarded by a ref, so StrictMode and a later render that points the page
+  elsewhere cannot start a second one) all go through the same `connect` and the
+  same state. There is one busy flag, one problem at a time, and one `pageshow`
+  reset, so Back from the authorization server leaves nothing disabled. While it
+  signs in on arrival the provider shows `LaunchPage` in place of the page,
+  which is drawn once the reader is needed. The menu's `arrivalProblem` (the
+  arrival's launch failure, or the launcher's boot redemption failure) shows at
+  the top until the reader starts a connect; a connect's own problem shows
+  beside where it started, at the top for the chosen server and at the bottom
+  for a pick. A Wildflower page wraps itself in the provider, keeps only the
+  policy (which server, whether to sign in on arrival, what `connect` means) and
+  holds no sign-in state of its own; the `fhir-r4` menu brings its own provider.
 
 ## The patient choice
 

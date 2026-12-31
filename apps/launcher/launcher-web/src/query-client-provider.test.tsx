@@ -107,7 +107,7 @@ describe('in-memory QueryClientProvider', () => {
     }
     await act(async () => {
       mountAtRoot(
-        buildAppTree({
+        await buildAppTree({
           history: createMemoryHistory({ initialEntries: ['/'] }),
           tokenStore,
           awaitAuthReady: () => Promise.resolve(),
