@@ -15,18 +15,19 @@ afterEach(() => {
 const renderSiteAt = (
   url: string,
   served: readonly unknown[] = catalogJson
-): ReturnType<typeof buildRouter> => {
+): { readonly router: ReturnType<typeof buildRouter>; readonly queryClient: QueryClient } => {
+  const queryClient = new QueryClient()
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(served))
   const router = buildRouter({
     history: createMemoryHistory({ initialEntries: [url] }),
     basepath: '/',
   })
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>
   )
-  return router
+  return { router, queryClient }
 }
 
 /** The page's own content: the site's header and footer link to the apps and policies too. */
@@ -61,7 +62,7 @@ describe('an app’s page at /app/<id>', () => {
   })
 
   it('should open from the app’s name in the list, and go back to the list', async () => {
-    const router = renderSiteAt('/')
+    const { router } = renderSiteAt('/')
     await screen.findByRole('main')
     fireEvent.click(await inMain().findByRole('link', { name: medications.name }))
     fireEvent.click(await screen.findByRole('link', { name: 'All apps' }))
@@ -100,17 +101,26 @@ describe('an app’s page at /app/<id>', () => {
   })
 
   it('should keep showing the app when reading the catalog again fails', async () => {
-    const router = renderSiteAt('/')
+    const { router, queryClient } = renderSiteAt('/')
     await screen.findByRole('searchbox', { name: 'Search' })
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('not a catalog'))
+    vi.mocked(fetch).mockImplementation(async () => new Response('not a catalog'))
     await router.navigate({ to: '/app/$id', params: { id: medications.id } })
     await waitFor(() => {
-      expect(globalThis.fetch).toHaveBeenCalled()
+      expect(queryClient.getQueryState(['catalog', '/apps'])?.status).toBe('error')
     })
-    // The body is not JSON, which is not tried again: the failed read settles at once.
-    await new Promise((resolve) => setTimeout(resolve, 50))
     expect(screen.getByRole('heading', { level: 1, name: medications.name })).toBeTruthy()
     expect(screen.queryByText('The catalog could not be read')).toBeNull()
+  })
+
+  it('should leave the filters open for coming Back', async () => {
+    const { router } = renderSiteAt('/')
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+    await router.navigate({ to: '/app/$id', params: { id: medications.id } })
+    await screen.findByRole('heading', { level: 1, name: medications.name })
+    router.history.back()
+    expect(
+      (await screen.findByRole('button', { name: 'Filter' })).getAttribute('aria-expanded')
+    ).toBe('true')
   })
 
   it('should say so when the catalog lists no app with the id', async () => {
