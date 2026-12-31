@@ -133,7 +133,10 @@ impl Site {
             },
         );
         // The timer enables hyper's header read timeout (30 s by default),
-        // which also closes a keep-alive connection left idle that long.
+        // which also closes a keep-alive connection left idle that long. The
+        // router's own deadline covers each request's body and the route's
+        // work; writing the response has no deadline (hyper has no write
+        // timeout).
         let connection = hyper::server::conn::http1::Builder::new()
             .timer(TokioTimer::new())
             .serve_connection(TokioIo::new(tls), TowerToHyperService::new(router));
