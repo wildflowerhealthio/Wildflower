@@ -121,8 +121,8 @@ remembered lifter is left out: not on the server, or one whose Patient could
 not be read. A change of the choice leaves it open.
 
 Nothing is offered while a finished workout is still to be saved, and not
-removed: in place of the session, a line says the next workout is shown once it is saved. Nor
-until every chosen lifter's record is read. A failed read
+removed: in place of the session, a line says the next workout is shown once
+it is saved. Nor until every chosen lifter's record is read. A failed read
 shows the failure; a record with resources that did not decode shows a banner
 naming the lifter, since the day due may be wrong. Then, per lifter with no
 workout to send:
@@ -186,11 +186,12 @@ of one saved are folded away:
   it, or back to its button when the save failed.
 - **Waiting for an earlier one**: a lifter's later workout, while their
   earlier one is not saved, or its save is under way: "Save (name)'s earlier
-  workout above first.", with the reps the watch sent. Once the earlier one's
-  save has an outcome, saved or refused, the lifter's workouts are checked
-  again; a failed save leaves it waiting. Each workout is checked on its own,
-  and which wait is decided over the checks (`inTurn`), so a removed earlier
-  one frees the later one without a read.
+  workout above first.", with its reps, as changed if the lifter changed them
+  while it was to check. Once the earlier one's save has an outcome, saved or
+  refused, the lifter's workouts are checked again; a failed save leaves it
+  waiting. Each workout is checked on its own, and which wait is decided over
+  the checks (`inTurn`), so a removed earlier one frees the later one without
+  a read. One on the record stays saved whatever the workouts before it show.
 - **Saved**: with the load each exercise moves to, as Strength decides it from
   the sets as saved, a set not clean counting as failed; the reps folded under
   "(name)'s reps", as saved.
@@ -218,10 +219,12 @@ from this phone when you send a session or press Done." over its reps as
 changed, to enter by hand, and "Keep on this phone" undoes it until then, the
 changes still there. While removed it holds nothing back: the lifter's later
 workouts, the next session, "Done" and the main button are as if it were not
-there. Neither can be pressed while any save is under way, which might be its
-own or rely on its removal. One whose save failed adds that the save may have
-reached the record; the phone forgets it all the same, and a workout on the
-record is never written again. There is no confirmation: the undo until the
+there. "Remove from this phone" and "Keep on this phone" are disabled while
+any save is under way, which might be its own or rely on its removal. One
+whose save failed adds that the save may have reached the record; the phone
+forgets it all the same, and a workout on the record is never written again.
+After any save, saved or failed, the lifters' records are read again before
+the next session is offered. There is no confirmation: the undo until the
 hand-back is the safeguard.
 
 "Send to watch" and "Done" both tell the phone which it can forget. "Done" is
@@ -243,10 +246,13 @@ before it reaches the server, and the sets as checked live only in the page.
    PebbleKit JS keeps it on the phone and sends the watch the session without
    them.
 3. The table lists the finished workouts on the phone above it, with their
-   reps as the watch sent them and the same "Remove from this phone"; nothing
-   there is saved to a record. Its "Done", shown once one is removed, hands
-   back `PhoneSettings.toWrittenResponse` of those removed alone. The table's
-   Save carries no removal, and the workouts stay on the phone.
+   reps as the watch sent them and the same "Remove from this phone", under a
+   banner when some could not be read. Without a sign-in it can't tell
+   whether a record has them, and says only that they are on the phone;
+   nothing there is saved. "Done, without saving the weights", shown once one
+   is removed, hands back `PhoneSettings.toWrittenResponse` of those removed
+   alone. The table's Save carries no removal, and a removed workout's line
+   says so.
 4. The table's Save checks the names and the whole table against
    `LiftSettings.Schema`, mints the session's id and navigates to the return
    target with `LiftSettings.toSavedJson(...)` appended; PebbleKit JS makes
