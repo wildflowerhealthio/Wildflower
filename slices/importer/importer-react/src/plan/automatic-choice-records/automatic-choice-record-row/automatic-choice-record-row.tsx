@@ -19,7 +19,7 @@ import { RowDetailText } from '../../row-detail-text.tsx'
 import {
   CHANGED_CHIP,
   CHOOSE_ANOTHER_EXISTING_LABEL,
-  EDITED_CHIP,
+  editChipOf,
   RESET_LABEL,
   USE_EXISTING_LINK_LABEL,
 } from '../../wording/plan-text.ts'
@@ -32,14 +32,16 @@ interface AutomaticChoiceRecordRowProps {
   readonly row: AutomaticChoiceRecordRows.Row
   /** Called with the row's own record's key: opens the existing-record picker its group shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
+  /** Called with the row's own record's key: opens the combine dialog its group shows, the record ticked; `None` when there is no other record to combine it with. */
+  readonly openCombineDialog: Option.Option<(key: RecordKey.Type) => void>
   /** Where focus goes when the row leaves the page holding it: its group's heading, focusable from script (`tabIndex={-1}`). */
   readonly fallbackFocus: RefObject<HTMLElement | null>
 }
 
 /**
  * One record decided automatically: its title, with a Changed chip once the
- * reviewer changed its choice and an Edited chip once they edited the
- * record, its detail and its reason line, which together are a button that
+ * reviewer changed its choice and an Edited chip once the record is edited
+ * (Combined for one with records combined into it, `editChipOf`), its detail and its reason line, which together are a button that
  * opens the record's sheet, with a chevron at its end, and its choice (`RowChoiceSelect`): use one of
  * its existing records, save it as a new record, or don't add it. Reset is
  * offered only for a changed row; it takes itself away, so once the row is
@@ -60,8 +62,8 @@ interface AutomaticChoiceRecordRowProps {
  * @remarks
  * Exported memoised ({@link AutomaticChoiceRecordRow}): it renders again only when
  * one of its props changes in value (`propsAreEffectTsEqual`). Its row is a `Data`
- * value of what it shows, and its group's `openExistingRecordPicker` is the same function
- * on every render. It reads the import's actions (`useImportActions`) and
+ * value of what it shows, and its group's `openExistingRecordPicker` and
+ * `openCombineDialog` are the same functions on every render. It reads the import's actions (`useImportActions`) and
  * the page's `openRecord` (`useOpenRecordAction`) from context, each the same on
  * every render, and calls them, as `openExistingRecordPicker`, with its record's key.
  * So after a choice it renders again only when what it shows changed.
@@ -69,6 +71,7 @@ interface AutomaticChoiceRecordRowProps {
 const UnmemoisedAutomaticChoiceRecordRow = ({
   row,
   openExistingRecordPicker,
+  openCombineDialog,
   fallbackFocus,
 }: AutomaticChoiceRecordRowProps): JSX.Element => {
   const { resetChoices } = useImportActions()
@@ -107,7 +110,9 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
           <span className={styles['automatic-choice-record-row__title']}>
             <span>{row.title}</span>
             {isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
-            {RecordReviewed.isEdited(row) ? <Chip>{EDITED_CHIP}</Chip> : null}
+            {RecordReviewed.isEdited(row) ? (
+              <Chip>{editChipOf(row.recordsCombinedIntoIt)}</Chip>
+            ) : null}
           </span>
           <span className={styles['automatic-choice-record-row__detail']}>
             <RowDetailText detail={row.detail} />
@@ -122,7 +127,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
         </LinkButton>
       ) : null}
       <span className={styles['automatic-choice-record-row__end']}>
-        <RowChoiceSelect row={row} />
+        <RowChoiceSelect row={row} openCombineDialog={openCombineDialog} />
         {queriableType.pipe(
           Option.map(() => (
             <LinkButton

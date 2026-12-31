@@ -43,12 +43,14 @@ const empty: Type = HashMap.empty()
  * @remarks
  * This is all a combination into an incoming record writes: identity, and no
  * content. Group adds the identifiers of a record's other files to it the
- * same way (`IncomingRecord.withIdentifiersAdded`).
+ * same way (`IncomingRecord.withIdentifiersAdded`). The combine dialog's
+ * synthesized resource shows the identifiers by it too
+ * (`synthesizedCombinationOf`), before the record has an id.
  */
-const withIdentifiersOf = (
-  newRecord: FhirResourceWithId,
+const withIdentifiersOf = <TResource extends FhirResource>(
+  newRecord: TResource,
   combinedIn: readonly FhirResource[]
-): FhirResourceWithId => {
+): TResource => {
   if (!hasIdentifier(newRecord)) return newRecord
   const identifier = IdentifierUnion.union(newRecord.identifier, combinedIn)
   return identifier.length === newRecord.identifier.length

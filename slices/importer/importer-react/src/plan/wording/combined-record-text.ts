@@ -17,9 +17,9 @@ import {
 import { type DateTime, Match, Option } from 'effect'
 
 import {
-  mergedIntoText,
+  combinedIntoText,
   recordFromFileText,
-  TAKE_OUT_OF_MERGE_LINE,
+  TAKE_OUT_OF_COMBINATION_LINE,
   WhereKeptRecordGoes,
 } from './plan-text.ts'
 import * as RecordText from './record-text.ts'
@@ -62,33 +62,33 @@ const whereKeptRecordGoesBy = (
 
 /**
  * What the page says became of a record combined into `kept`, its terminal
- * record in `plan`, with no full stop (`mergedIntoText`):
- * "Merged into Tyra Banks from a.har, which is saved as new". Where the
+ * record in `plan`, with no full stop (`combinedIntoText`):
+ * "Combined into Tyra Banks from a.har, which is saved as new". Where the
  * kept record goes is read from the plan's choices
  * (`ImportPlan.terminalChoiceOf`).
  */
-const mergedIntoTextOf = (
+const combinedIntoTextOf = (
   now: DateTime.Zoned,
   batch: Pick<BatchAsRead, 'fileSets'>,
   plan: ImportPlan.Type,
   kept: PlanEntry.Type
 ): string =>
-  mergedIntoText({
+  combinedIntoText({
     kept: recordFromFileOf(now, batch, kept),
     whereKeptGoes: whereKeptRecordGoesBy(now, ImportPlan.terminalChoiceOf(plan, kept)),
   })
 
 /**
- * What a merged record's card and sheet say over its options: what became
- * of it ({@link mergedIntoTextOf}), then how it leaves the merge: "Merged
+ * What a combined record's card and sheet say over its options: what became
+ * of it ({@link combinedIntoTextOf}), then how it leaves the combination: "Combined
  * into Tyra Banks from a.har, which is saved as new. Choose another option
- * to take this record out of the merge."
+ * to take this record out of the combination."
  */
-const mergedIntoTextWithWayOutOf = (
+const combinedIntoTextWithWayOutOf = (
   now: DateTime.Zoned,
   batch: Pick<BatchAsRead, 'fileSets'>,
   plan: ImportPlan.Type,
   kept: PlanEntry.Type
-): string => `${mergedIntoTextOf(now, batch, plan, kept)}. ${TAKE_OUT_OF_MERGE_LINE}`
+): string => `${combinedIntoTextOf(now, batch, plan, kept)}. ${TAKE_OUT_OF_COMBINATION_LINE}`
 
-export { mergedIntoTextWithWayOutOf, mergedIntoTextOf, recordFromFileOf, whereKeptRecordGoesBy }
+export { combinedIntoTextWithWayOutOf, combinedIntoTextOf, recordFromFileOf, whereKeptRecordGoesBy }

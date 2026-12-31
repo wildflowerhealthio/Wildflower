@@ -419,6 +419,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
       'CombinedIntoNewRecord',
       'LinkToExisting',
       'DontAdd',
+      'CombinedIntoUndecidedRecord',
       'Open',
       'Unneeded',
     ])

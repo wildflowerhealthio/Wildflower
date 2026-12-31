@@ -6,7 +6,10 @@ import { type JSX, useRef } from 'react'
 import { ExistingPicker } from '../../existing-picker/existing-picker.tsx'
 import { useExistingRecordPicking } from '../../existing-picker/use-existing-record-picking.ts'
 import { recordGroupHeading, recordGroupLine } from '../../wording/plan-text.ts'
-import { ResourceTypeRowList } from './resource-type-row-list/resource-type-row-list.tsx'
+import {
+  type CombiningFromRows,
+  ResourceTypeRowList,
+} from './resource-type-row-list/resource-type-row-list.tsx'
 import * as ResourceTypeRows from './resource-type-rows.ts'
 import styles from './resource-type-group.module.css'
 
@@ -15,6 +18,8 @@ interface ResourceTypeGroupProps {
   readonly rows: ResourceTypeRows.Type
   /** What sets every record of the group at once, beside its heading: a file set's section gives one, the people's none. */
   readonly menu?: JSX.Element
+  /** How a row's record is combined with another; the people's groups give it, a file set's none. */
+  readonly combining?: CombiningFromRows
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.Zoned
   /** The batch as read, whose file sets the existing-record picker names a record's file by. */
@@ -37,6 +42,7 @@ interface ResourceTypeGroupProps {
 const ResourceTypeGroup = ({
   rows,
   menu,
+  combining,
   now,
   batch,
   plan,
@@ -69,6 +75,7 @@ const ResourceTypeGroup = ({
       <ResourceTypeRowList
         rows={rows}
         openExistingRecordPicker={openExistingRecordPicker}
+        combining={combining}
         fallbackFocus={headingRef}
       />
       {existingRecordPicker.pipe(

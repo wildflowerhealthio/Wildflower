@@ -14,6 +14,7 @@ import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-
 import { Array as Arr, Data, Either, Option, ParseResult, pipe, Schema } from 'effect'
 
 import {
+  editNotJsonMessage,
   editNotValidMessage,
   fieldCannotBeChangedMessage,
   IDENTIFIERS_CHANGED_MESSAGE,
@@ -193,11 +194,38 @@ const prettyPrintResource = (resource: unknown): TruncatedPrint => {
 // Refusals
 // ---------------------------------------------------------------------------
 
-/** The edit's text is not JSON. */
-class EditNotJson extends Data.TaggedError('EditNotJson')<{ readonly cause: unknown }> {
+/**
+ * The edit's text is not JSON: the parser's error, `cause`, and the line of
+ * the text it stopped at, when its message says ({@link lineOfJsonError}).
+ */
+class EditNotJson extends Data.TaggedError('EditNotJson')<{
+  readonly cause: unknown
+  readonly line: Option.Option<number>
+}> {
   override get message(): string {
+    return editNotJsonMessage(this.line)
+  }
+
+  /** What the parser said, in its own words. */
+  get detail(): string {
     return this.cause instanceof Error ? this.cause.message : String(this.cause)
   }
+}
+
+/**
+ * The line of `text` a `JSON.parse` error stopped at: the line its message
+ * names ("…at line 3 column 5…"), else the line of the position it names
+ * ("…at position 42"); `None` when it names neither, as at the end of the
+ * text.
+ */
+const lineOfJsonError = (text: string, cause: unknown): Option.Option<number> => {
+  const message = cause instanceof Error ? cause.message : ''
+  const named = /line (?<line>\d+)/u.exec(message)?.groups?.['line']
+  if (named !== undefined) return Option.some(Number(named))
+  const position = /position (?<position>\d+)/u.exec(message)?.groups?.['position']
+  return position === undefined
+    ? Option.none()
+    : Option.some(text.slice(0, Number(position)).split('\n').length)
 }
 
 /**
@@ -246,7 +274,12 @@ class EditNotValidRecord extends Data.TaggedError('EditNotValidRecord')<{
   readonly expectation: string
 }> {
   override get message(): string {
-    return editNotValidMessage(this.path, this.expectation)
+    return editNotValidMessage(this.path)
+  }
+
+  /** What decoding expected there, in the decoder's own words. */
+  get detail(): string {
+    return this.expectation
   }
 }
 
@@ -299,7 +332,7 @@ const parseRestoringShortenedValues = (
         ),
       }
     },
-    catch: (cause) => new EditNotJson({ cause }),
+    catch: (cause) => new EditNotJson({ cause, line: lineOfJsonError(text, cause) }),
   })
 }
 

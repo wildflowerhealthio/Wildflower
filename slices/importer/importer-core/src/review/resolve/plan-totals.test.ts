@@ -22,6 +22,7 @@ describe('PlanTotals.makeCounts', () => {
       CombinedIntoNewRecord: 2,
       LinkToExisting: 0,
       DontAdd: 1,
+      CombinedIntoUndecidedRecord: 1,
       Open: 4,
       Unneeded: 1,
     }

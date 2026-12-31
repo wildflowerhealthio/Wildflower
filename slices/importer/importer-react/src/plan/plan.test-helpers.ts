@@ -277,7 +277,7 @@ const STORED_TYRA = storedOf({ ...tyraWire(), id: 's-1' })
 
 /**
  * Where a kept record goes, as the page says it of a record combined into it
- * (`mergedIntoText`), beside the choice of the kept record that sends it
+ * (`combinedIntoText`), beside the choice of the kept record that sends it
  * there: `None` for one nothing is decided for.
  */
 const KEPT_CHOICES: readonly (readonly [string, Option.Option<RecordChoice.Type>])[] = [

@@ -7,6 +7,7 @@ import {
   IncomingResource,
   PlanEntry,
   RecordChoice,
+  type RecordKey,
   RecordKeyed,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -30,9 +31,11 @@ import {
   recordFoundBySearch,
   reviewedPlanOf,
   storedOf,
+  tyraFrom,
   tyraWire,
 } from '../../../plan.test-helpers.ts'
 import {
+  combineWithAnotherLabel,
   DONT_ADD_LABEL,
   onImportLabel,
   SAVE_AS_NEW_LABEL,
@@ -58,7 +61,7 @@ const shownChoice = (
 }
 
 /**
- * Tyra's Patient, found by identifier as a stored Tyra and merged into it,
+ * Tyra's Patient, found by identifier as a stored Tyra and combined into it,
  * edited to her own resource: an edit that starts from the merge, so every
  * other choice of her row removes it.
  */
@@ -99,7 +102,7 @@ const renderUnderProvider = (
       actions={importActionsOf({ changeChoices })}
       reviewMachineState={ReviewMachine.startReviewing({ ...batchOf(plan), readAt: READ_AT, plan })}
     >
-      <RowChoiceSelect row={row} />
+      <RowChoiceSelect row={row} openCombineDialog={Option.none()} />
     </ImportActionsProvider>
   )
   return screen.getByRole<HTMLSelectElement>('combobox', { name: onImportLabel(row.title) })
@@ -137,7 +140,9 @@ describe('RowChoiceSelect', () => {
   it('selects the record’s choice and makes the one picked', async () => {
     const row = rowOf(newObservationOf(0))
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
-    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    renderInPlanContexts(<RowChoiceSelect row={row} openCombineDialog={Option.none()} />, {
+      actions: { makeChoice },
+    })
     const before = shownChoice(row.title)
 
     await userEvent.selectOptions(
@@ -166,6 +171,7 @@ describe('RowChoiceSelect', () => {
       title: row.title,
       detail: row.detail,
       reasonLine: row.reasonLine,
+      recordsCombinedIntoIt: 0,
       keptRecordNameIfCombined: Option.none(),
       entry: Option.getOrThrow(
         Option.liftPredicate(
@@ -175,7 +181,9 @@ describe('RowChoiceSelect', () => {
       ),
       possibleMerges: Data.array([]),
     })
-    renderInPlanContexts(<RowChoiceSelect row={mergedElsewhere} />)
+    renderInPlanContexts(
+      <RowChoiceSelect row={mergedElsewhere} openCombineDialog={Option.none()} />
+    )
 
     const placeholder = screen.getByRole<HTMLOptionElement>('option', { name: SELECT_PLACEHOLDER })
     expect([shownChoice(row.title), placeholder.disabled]).toEqual([
@@ -227,7 +235,9 @@ describe('RowChoiceSelect', () => {
     // Arrange
     const row = rowOf(newObservationOf(0))
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
-    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    renderInPlanContexts(<RowChoiceSelect row={row} openCombineDialog={Option.none()} />, {
+      actions: { makeChoice },
+    })
     const select = screen.getByRole<HTMLSelectElement>('combobox', {
       name: onImportLabel(row.title),
     })
@@ -263,7 +273,9 @@ describe('RowChoiceSelect', () => {
     // Arrange
     const row = rowOf(newObservationOf(0))
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
-    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    renderInPlanContexts(<RowChoiceSelect row={row} openCombineDialog={Option.none()} />, {
+      actions: { makeChoice },
+    })
     const select = screen.getByRole<HTMLSelectElement>('combobox', {
       name: onImportLabel(row.title),
     })
@@ -287,7 +299,9 @@ describe('RowChoiceSelect', () => {
     // Arrange
     const row = rowOf(newObservationOf(0))
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
-    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    renderInPlanContexts(<RowChoiceSelect row={row} openCombineDialog={Option.none()} />, {
+      actions: { makeChoice },
+    })
     const select = screen.getByRole<HTMLSelectElement>('combobox', {
       name: onImportLabel(row.title),
     })
@@ -308,7 +322,9 @@ describe('RowChoiceSelect', () => {
       Arr.head(automaticChoiceRowsOf(reviewedPlanOf(editedMergePlan())))
     )
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
-    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    renderInPlanContexts(<RowChoiceSelect row={row} openCombineDialog={Option.none()} />, {
+      actions: { makeChoice },
+    })
     const select = screen.getByRole<HTMLSelectElement>('combobox', {
       name: onImportLabel(row.title),
     })
@@ -325,5 +341,95 @@ describe('RowChoiceSelect', () => {
 
     // Assert
     expect(makeChoice.mock.calls).toEqual([[[RecordKeyed.keyOf(row)], RecordChoice.DontAdd()]])
+  })
+})
+
+describe('RowChoiceSelect, combining with another record', () => {
+  const COMBINE_LABEL = combineWithAnotherLabel('Patient')
+
+  /** Tyra's select, focused, offering to combine her, with what it calls: its choices are save as new, don't add, then the combine option. */
+  const renderCombinable = (): {
+    readonly select: HTMLSelectElement
+    readonly key: RecordKey.Type
+    readonly openCombineDialog: ReturnType<typeof vi.fn<(key: RecordKey.Type) => void>>
+    readonly makeChoice: ReturnType<typeof vi.fn<ImportActions['makeChoice']>>
+  } => {
+    const row = rowOf(tyraFrom('a.har'))
+    const openCombineDialog = vi.fn<(key: RecordKey.Type) => void>()
+    const makeChoice = vi.fn<ImportActions['makeChoice']>()
+    renderInPlanContexts(
+      <RowChoiceSelect row={row} openCombineDialog={Option.some(openCombineDialog)} />,
+      { actions: { makeChoice } }
+    )
+    const select = screen.getByRole<HTMLSelectElement>('combobox', {
+      name: onImportLabel(row.title),
+    })
+    act(() => {
+      select.focus()
+    })
+    return { select, key: RecordKeyed.keyOf(row), openCombineDialog, makeChoice }
+  }
+
+  it('opens the dialog for its record when picked, making no choice and showing the one it has', async () => {
+    const { select, key, openCombineDialog, makeChoice } = renderCombinable()
+
+    await userEvent.selectOptions(select, COMBINE_LABEL)
+
+    expect({
+      shown: shownChoice('Tyra Banks'),
+      opened: openCombineDialog.mock.calls,
+      made: makeChoice.mock.calls,
+    }).toEqual({
+      shown: {
+        options: [SAVE_AS_NEW_LABEL, DONT_ADD_LABEL, COMBINE_LABEL],
+        selected: SAVE_AS_NEW_LABEL,
+      },
+      opened: [[key]],
+      made: [],
+    })
+  })
+
+  it('opens the dialog on Enter once arrowed to, not as it is arrowed past', async () => {
+    const { select, key, openCombineDialog, makeChoice } = renderCombinable()
+
+    await pressMovingTo(select, 'ArrowDown', 2)
+    const openedMidSweep = openCombineDialog.mock.calls.length
+    await userEvent.keyboard('{Enter}')
+
+    expect({
+      openedMidSweep,
+      opened: openCombineDialog.mock.calls,
+      made: makeChoice.mock.calls,
+      shown: select.selectedOptions[0]?.textContent,
+    }).toEqual({ openedMidSweep: 0, opened: [[key]], made: [], shown: SAVE_AS_NEW_LABEL })
+  })
+
+  it('goes back to the record’s choice on a press once arrowed to, so picking it from the list opens the dialog', async () => {
+    const { select, key, openCombineDialog } = renderCombinable()
+
+    await pressMovingTo(select, 'ArrowDown', 2)
+    fireEvent.pointerDown(select)
+    const shownAsListOpens = select.selectedOptions[0]?.textContent
+    fireEvent.change(select, { target: { value: '2' } })
+
+    expect({ shownAsListOpens, opened: openCombineDialog.mock.calls }).toEqual({
+      shownAsListOpens: SAVE_AS_NEW_LABEL,
+      opened: [[key]],
+    })
+  })
+
+  it('opens nothing and makes no choice when focus leaves with it arrowed to', async () => {
+    const { select, openCombineDialog, makeChoice } = renderCombinable()
+
+    await pressMovingTo(select, 'ArrowDown', 2)
+    act(() => {
+      select.blur()
+    })
+
+    expect({
+      opened: openCombineDialog.mock.calls,
+      made: makeChoice.mock.calls,
+      shown: select.selectedOptions[0]?.textContent,
+    }).toEqual({ opened: [], made: [], shown: SAVE_AS_NEW_LABEL })
   })
 })

@@ -1621,7 +1621,8 @@ and Resolve. It imports `domain/` and `merging/`.
 Exports `ReviewMachine`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `ReferenceTarget`, `PossibleMerge`, `possibleMergesOfRecord`,
 `possibleMergeIntoPicked`, `possibleMergesOf`, `otherRecordCollidingWith`, `combineCandidatesOfType`,
-`recordsToCombineOf`, `combineIncomingRecords`, `CombineRefusal`, `synthesizedCombinationOf`, `synthesizedResourceOf`, `CombinedRecords`,
+`recordsToCombineOf`, `combineIncomingRecords`, `CombineRefusal`, `synthesizedCombinationOf`, `synthesizedResourceOf`,
+`SetAsideReason`, `ValueSetAside`, `editOfTerminalFrom`, `CombinedRecords`,
 `resourceEditStartsFrom`, `RecordReview` and `recordReviewOf`. A page reads its review off the Review machine's state.
 The page builds the reviewer's events with `ReviewMachine`, and asks it
 which edits one removes (`ReviewMachine.editsRemovedBy`) and how many
@@ -1791,13 +1792,31 @@ Beside it:
   the reviewer to start an edit from: `startsFrom` with, from each of
   `others` in turn, every top-level field the result lacks, and for a
   list-valued field every entry the result does not hold already (equal
-  structure of the encoded value). The variants of one choice element
+  structure of the encoded value). A `name` list of `HumanName`s (a
+  Patient's, Practitioner's, RelatedPerson's or Person's) is then
+  combined, the terminal record's own names among them: each name another
+  covers is left out, and the one that covers it stands, in its own
+  place, with the credentials it lacked, the titles and generational
+  suffix when it carries none, and each word in the most detailed casing
+  they write, "John Doe" over "JOHN DOE" and "van Damme" over "VAN DAMME",
+  never one no record writes (fhir-r4's
+  `HumanName.combinedNamesOf`; a name is covered by another of the same
+  family whose given names start with its own, read with the titles and
+  credentials written in either's parts left out; their `use` and `period`
+  the same, or the covered name stating neither and the other a name in use
+  now; and every title and generational suffix of the covered name one the
+  other carries, or the other carrying none of that kind, so "Sr" and
+  "Jr", "Mr" and "Mrs", or "Mrs Dr" and "Mrs", stay apart). A name covered by two names that
+  stand gives its titles and suffixes to the first of them, and a standing name keeps
+  its `text` as written but for its casing, so `text` may not mention a word folded in.
+  An Organization's `name`, a string, is a
+  single-valued field. The variants of one choice element
   (`deceasedBoolean` and `deceasedDateTime` of `deceased[x]`) are one
   field, so none is taken once the result states any; the groups are read
   off fhir-r4's table of FHIR R4's choice elements
   (`ChoiceElementSet.FhirR4SetChoices`), the one its schemas build those
   fields from. An `extension` is taken only when the result holds none of
-  its `url`. Where two state a single-valued field, a choice element or an
+  its `url`: one record's extensions of a url stand for all of them. Where two state a single-valued field, a choice element or an
   extension of one `url` differently the earlier one stands.
   `resourceType`, `id`, `meta`, `identifier`, `text`, `contained`,
   `modifierExtension` and `link` are never taken: the import adds a combined
@@ -1810,16 +1829,74 @@ Beside it:
   recordsToCombine)`** gives it for a combination, read off the plan once the
   records are combined and the terminal record has no edit: `synthesized`
   starts from the terminal record's edit when it has one, else from what
-  it then writes (`resourceEditStartsFrom`), and takes each combined
-  record's resource as reviewed in order; `withoutEdit` is what the
-  terminal record writes with no edit, which an edit equal to is none;
-  `isCombined` is false when the records make no resource together and
-  `synthesized` is the start alone. Or the combination's refusal. Its tests pin
+  it then writes (`resourceEditStartsFrom`), and takes each other
+  constituent's resource as reviewed in order. It carries every identifier
+  the combination writes: its own, then those of each other constituent,
+  combined with it straight or through another, in merge order, by the
+  write's own rule (`NewRecordWrites.withIdentifiersOf`), so the reviewer
+  sees them all. `withoutEdit` is what the terminal record writes with no
+  edit, which an edit equal to is none; `isCombined` is false when the
+  records make no resource together and `synthesized` is the start alone.
+  `valuesSetAside` is each value a constituent states that `synthesized`
+  does not hold, a **`ValueSetAside`** `{ record, field, value, reason }`:
+  the constituent that states it, the top-level field as written, the
+  value (one entry of a list) as FHIR JSON writes it, and a
+  **`SetAsideReason`**: `AnotherValueStands { standing }`,
+  `AnotherVariantStands { standingVariant, standing }` (another variant of
+  a choice element), `ExtensionOfSameUrlStands { standing }`,
+  `CoveredByAnotherEntry { standing }` (a name another covers),
+  `MeaningfulInItsOwnRecordOnly` (an entry of `contained`,
+  `modifierExtension` or `link`) or `IdentifierWithoutSystemOrValue` (an
+  other constituent's identifier that is not qualified, which the
+  combination neither shows nor writes). The content values come first,
+  read off what the synthesis holds: the terminal record's, then each
+  other constituent's in order, each in the order its resource is written.
+  A value equal to what stands is none, and so is anything of
+  `resourceType`, `id`, `meta`, `identifier` and `text`. Then come the
+  identifiers the write does not add, of every other constituent, those
+  combined into a ticked record earlier included, in merge order, each
+  attributed to the constituent that states it. When the terminal record goes into
+  an existing record, what that merge writes is the terminal record's
+  statement, so a value of the existing record is attributed to the
+  terminal record; in a chain of combinations, a value in an intermediate
+  constituent's edit is attributed to that constituent. When `isCombined`
+  is false the list holds no content value, which does not mean nothing
+  was set aside; the identifiers the write does not add are still listed.
+  `identifiersAddedByOtherConstituents` are the identifiers `synthesized`
+  carries beyond what the synthesis started from. Or the combination's
+  refusal. **`editOfTerminalFrom(synthesizedCombination, accepted)`** is
+  the edit the combination gives the terminal record from `accepted`, the
+  synthesized resource as the reviewer accepts it: `accepted` without
+  `identifiersAddedByOtherConstituents`; `None` when that is
+  `withoutEdit`. So the edit holds the identifiers of what the synthesis
+  started from (the terminal record's own, a prior edit's, or for a record
+  going into an existing record that merge's) and any the reviewer added,
+  never the other constituents': the combination writes theirs whatever
+  the edit says, and a record taken back out of the combination takes its
+  identifiers with it. The page passes it as
+  `editOfTerminal`. Its tests pin
   a gap filled in source order with the earlier value standing, list
   entries unioned by structure and once, the eight fields and another
   type's record never taken, an extension taken by `url`, one variant of a
   choice element standing for Patient and Observation, none given when
   the result does not decode, and an existing edit kept as the start.
+  They pin a patient's current and former names kept and the names they
+  cover left out, a practitioner's names folded into the fullest with the
+  prefix it lacked, and an Organization's `name` left as it stands. They
+  pin the values set aside, by constituent and in the order the resource
+  is written, for each reason, names covered (the terminal record's own
+  among them) with the name that stands, and the name that stands not
+  among them though it took a prefix. They pin the identifiers shown and,
+  accepted through `editOfTerminalFrom` and resolved, written once each,
+  the edit holding the terminal record's own; a record taken back out
+  written with its own identifier alone, the edit staying; no edit for a
+  synthesis that adds only identifiers; each written once into the
+  server record the terminal record goes into; a prior edit's identifier
+  and one the reviewer adds kept in the edit and written; an other
+  constituent's identifier with no system set aside, neither shown nor
+  written, and one of a record combined earlier in a chain set aside under
+  that record; and a senior and a junior, and a current and a maiden name,
+  kept apart with nothing set aside.
   Its tests pin, read off the plan resolved, where a combined record goes:
   with the terminal record saved as new, one Patient under that
   record's id with both records' identifiers and its content alone, every
@@ -1827,7 +1904,8 @@ Beside it:
   `CombinedIntoNewRecord`; into the server record the other merges into,
   adding its identifier and taking no field (`Update`), or linking when
   that record carries it already; not added, on its own stub; and
-  undecided with it, the write blocked on both. They pin a chain followed
+  undecided with it, labelled `Open` and `CombinedIntoUndecidedRecord`,
+  the write blocked on both. They pin a chain followed
   to its end, and a record given back to the one it was combined into once
   that one's combination is undone. They pin several records combined at once into
   one Patient with every identifier, none combined when one is refused, a
@@ -2283,7 +2361,8 @@ read through the import's record key index (`RecordKeyIndex`,
   **`Type`** is a `HashMap` of a **`Write`** `{ written, references }` by
   the key of the record saved as new. One that gains no identifier is
   absent: its own new record is what is written.
-  **`withIdentifiersOf(newRecord, combinedIn)`** is `newRecord` carrying as
+  **`withIdentifiersOf(newRecord, combinedIn)`** is `newRecord`, a
+  resource of any type, carrying as
   well each qualified identifier the resources `combinedIn` carry and it
   lacks, its own first (`IdentifierUnion.union`); `newRecord` itself, the
   same object, when they add none, and for a type with no `identifier`
@@ -2291,7 +2370,9 @@ read through the import's record key index (`RecordKeyIndex`,
   combined into it, in merge order. That is all a combination into an incoming record
   writes: identity, and no content, the way Group adds the identifiers of
   a record's other file-set records to it
-  (`IncomingRecord.withIdentifiersAdded`).
+  (`IncomingRecord.withIdentifiersAdded`). The combine dialog's
+  synthesized resource shows the identifiers by it too
+  (`synthesizedCombinationOf`).
   **`writeOf(newRecord, combinedIn)`** is that resource beside the
   references it holds, `None` when they add no identifier. **`empty`**,
   **`writtenResourceFor(writes, key)`** and **`toValues(writes)`** make and
@@ -2321,8 +2402,13 @@ read through the import's record key index (`RecordKeyIndex`,
   **`CombinedIntoNewRecord`** `{ id }`, combined into an incoming record whose
   terminal record is saved as new, `id` that record's id, whose `Create`
   holds the one write; **`LinkToExisting`** `{ existingId }`, merged into
-  a server record that nothing is written for; **`DontAdd`**; **`Open`**,
-  nothing decided; and
+  a server record that nothing is written for; **`DontAdd`**;
+  **`CombinedIntoUndecidedRecord`**, a nonterminal constituent of a terminal
+  record the plan holds that nothing is decided for, waiting on that
+  record's decision; **`Open`**, nothing decided and the decision the
+  record's own (the terminal record, or a record whose chain of
+  combinations names a record the plan does not hold or comes back on
+  itself, as `ImportPlan.keysToDecide` names it); and
   **`Unneeded`**: an implied record that nothing written names, whose
   choice would otherwise have written something (saved it as new, or added
   a field, an edit, an identifier or a link to the server record it merges
@@ -2330,13 +2416,16 @@ read through the import's record key index (`RecordKeyIndex`,
   record goes by the terminal record: `CombinedIntoNewRecord` where
   that one is saved as new, `Update` or `LinkToExisting` where it merges
   into a server record, as a merge there taking no field is, and `DontAdd`
-  where it is not added. Readers answer from it:
+  where it is not added, and `CombinedIntoUndecidedRecord` while it is
+  undecided. A **`LandedRecord`** says which of the last two it is by
+  `isNonterminalConstituent`, whether its terminal entry is another entry. Readers answer from it:
   **`labelOf(resolved)`**, its tag, how the plan counts it
   (**`Label`**, the type of the `as const` tuple **`labels`**, which lists
-  every tag); **`isUndecided(resolved)`**, whether it is `Open`, which
-  blocks the write; **`idIfWrittenOrLinked(resolved)`**, the id it is
+  every tag); **`isUndecided(resolved)`**, whether it is `Open` or
+  `CombinedIntoUndecidedRecord`, which blocks the write; **`idIfWrittenOrLinked(resolved)`**, the id it is
   written under or links to, the new record's for `CombinedIntoNewRecord`,
-  `None` for `DontAdd`, `Open` and `Unneeded`;
+  `None` for `DontAdd`, `CombinedIntoUndecidedRecord`, `Open` and
+  `Unneeded`;
   **`writtenOf(resolved)`**, what is written for it, `None` but for
   `Create` and `Update`; **`createdOf(resolved)`**, the new record it
   is saved as, `None` but for `Create`; and
@@ -2344,7 +2433,8 @@ read through the import's record key index (`RecordKeyIndex`,
   provisional id is derived, `None` when it is minted. Totals and the write map over that list; nothing
   joins it by key. **`makeResolvedRecord(landed, written)`** makes one by
   one exhaustive match on what the choice that decides its record makes
-  of its resolved resource: nothing decided is `Open`; saved as new is
+  of its resolved resource: nothing decided is `CombinedIntoUndecidedRecord`
+  for a nonterminal constituent (`isNonterminalConstituent`), else `Open`; saved as new is
   `Create`, writing what `written` holds, else its new record; combined
   into a new record is `CombinedIntoNewRecord`; merged into existing is `Update`
   when `written` holds a write, and `LinkToExisting` when it holds none;
@@ -2412,7 +2502,11 @@ read through the import's record key index (`RecordKeyIndex`,
 - **`PlanTotals`** (`plan-totals.ts`) — **`Counts`** `{ byLabel, needsDecision }`: the
   resolved records under each `PlanResolution.Label`, every label present,
   and those listed under Needs a decision; how many records there are is
-  **`recordsOf`** (their sum) and how many are open the count under `Open`.
+  **`recordsOf`** (their sum) and how many are open the count under `Open`:
+  the records waiting on a decision of their own, as many as
+  `ImportPlan.keysToDecide` names. A nonterminal constituent of an undecided
+  record counts under `CombinedIntoUndecidedRecord`, in its file set's
+  counts and overall.
   A record nothing is written for though its choice would write something
   counts under `Unneeded`, never `Create` or `Update`. **`makeCounts`** holds
   a count under every label, in `PlanResolution.labels` order. **`FileSetCounts`** `{ fileSetId, counts }`,
@@ -2516,7 +2610,11 @@ read through the import's record key index (`RecordKeyIndex`,
   overall and per file set, grouping the resolved records by label; a
   record counts in the line of each set that holds or names it
   (`FileSetMember.memberOf`), once however many file-set records of it the set
-  has, the sets in the order a record is first in them.
+  has, the sets in the order a record is first in them. Its tests pin
+  a nonterminal constituent of an undecided record counted under
+  `CombinedIntoUndecidedRecord` and its terminal record alone under
+  `Open`, in each file set and overall, as many open as
+  `ImportPlan.keysToDecide` names.
 - `import-write-links.test.ts` runs two imports through `fileSetsOf`,
   `planImport`, `resolvePlan` and `ImportWrite.of`, the second against the
   server the first wrote: a server record's reference the first left
