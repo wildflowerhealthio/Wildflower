@@ -1,0 +1,29 @@
+{
+  "name": "rep-trial",
+  "version": "0.1.0",
+  "private": true,
+  "keywords": [
+    "pebble-app"
+  ],
+  "author": "Wildflower Health Project",
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Rep trial",
+    "uuid": "0b7d6a0e-52c5-4a39-9d43-2f7f5b0c2124",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "emery"
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "messageKeys": [
+      "RecordedSet",
+      "Samples"
+    ],
+    "resources": {
+      "media": []
+    }
+  }
+}
