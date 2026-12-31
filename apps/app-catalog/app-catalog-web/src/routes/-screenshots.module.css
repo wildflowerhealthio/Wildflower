@@ -15,14 +15,13 @@
   scroll-snap-align: start;
 }
 
-/* One height for every image, so a phone's and a wide screen's sit in one row. */
+/* At most one height, so a phone's image and a wide screen's sit in one row; a wide one shrinks to the page. */
 .screenshots__image {
   display: block;
   width: auto;
   max-width: 100%;
-  height: 26rem;
-  object-fit: contain;
-  object-position: left top;
+  height: auto;
+  max-height: 26rem;
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-3);
 }

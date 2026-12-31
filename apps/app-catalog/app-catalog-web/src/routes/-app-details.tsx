@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { type AppCatalog, requestedAccessOf } from '@wildflowerhealthio/app-catalog-core-js'
 import { Array, Option, pipe } from 'effect'
-import type { JSX, ReactNode } from 'react'
+import { Fragment, type JSX, type ReactNode } from 'react'
 
 import { Screenshots } from './-screenshots.tsx'
 import styles from './-app-details.module.css'
@@ -30,60 +30,69 @@ const PhraseList = ({ phrases }: { readonly phrases: readonly string[] }): JSX.E
   </ul>
 )
 
-/** What the app asks to reach: records first, what its sign-in needs folded beneath. */
-const RequestedAccessSection = ({ app }: { readonly app: AppCatalog.App }): JSX.Element => {
-  const { recordPhrases, signInPhrases } = requestedAccessOf(app)
-  return (
-    <Section title="What it asks to access">
-      {Array.isNonEmptyReadonlyArray(recordPhrases) ? (
-        <PhraseList phrases={recordPhrases} />
-      ) : (
+/**
+ * What the app asks to access, with what its sign-in needs folded beneath.
+ * An app that asks for nothing beyond signing in is told from one whose
+ * entry doesn't say.
+ */
+const RequestedAccessSection = ({ app }: { readonly app: AppCatalog.App }): JSX.Element => (
+  <Section title="What it asks to access">
+    {requestedAccessOf(app).pipe(
+      Option.map(({ accessPhrases, signInPhrases }) => (
+        <Fragment key="access">
+          {Array.isNonEmptyReadonlyArray(accessPhrases) ? (
+            <PhraseList phrases={accessPhrases} />
+          ) : (
+            <p className={styles['app-details__text']}>Nothing beyond signing you in.</p>
+          )}
+          {pipe(
+            signInPhrases,
+            Option.liftPredicate(Array.isNonEmptyReadonlyArray),
+            Option.map((phrases) => (
+              <details key="sign-in" className={styles['app-details__sign-in']}>
+                <summary>To sign you in</summary>
+                <PhraseList phrases={phrases} />
+              </details>
+            )),
+            Option.getOrNull
+          )}
+        </Fragment>
+      )),
+      Option.getOrElse(() => (
         <p className={styles['app-details__text']}>
           The catalog doesn’t say. Your server shows you when you sign in.
         </p>
-      )}
-      {pipe(
-        signInPhrases,
-        Option.liftPredicate(Array.isNonEmptyReadonlyArray),
-        Option.map((phrases) => (
-          <details key="sign-in" className={styles['app-details__sign-in']}>
-            <summary>To sign you in</summary>
-            <PhraseList phrases={phrases} />
-          </details>
-        )),
-        Option.getOrNull
-      )}
-    </Section>
-  )
+      ))
+    )}
+  </Section>
+)
+
+/** A place to reach an app's support: where its link goes, and what it reads. */
+interface ContactAddress {
+  readonly href: string
+  readonly text: string
 }
 
+/** The addresses `contact` gives. */
+const addressesOf = ({ email, phone, url }: AppCatalog.Contact): readonly ContactAddress[] =>
+  Array.getSomes([
+    Option.map(Option.fromNullable(email), (text) => ({ href: `mailto:${text}`, text })),
+    Option.map(Option.fromNullable(phone), (text) => ({ href: `tel:${text}`, text })),
+    Option.map(Option.fromNullable(url), (href) => ({ href, text: new URL(href).host })),
+  ])
+
 /** One way to reach the app's support, by each address it gives. */
-const ContactItem = ({ contact }: { readonly contact: AppCatalog.Contact }): JSX.Element => {
-  const { title, email, phone, url } = contact
-  return (
-    <li>
-      {title}
-      {email === undefined ? null : (
-        <>
-          {': '}
-          <a href={`mailto:${email}`}>{email}</a>
-        </>
-      )}
-      {phone === undefined ? null : (
-        <>
-          {': '}
-          <a href={`tel:${phone}`}>{phone}</a>
-        </>
-      )}
-      {url === undefined ? null : (
-        <>
-          {': '}
-          <a href={url}>{new URL(url).host}</a>
-        </>
-      )}
-    </li>
-  )
-}
+const ContactItem = ({ contact }: { readonly contact: AppCatalog.Contact }): JSX.Element => (
+  <li>
+    {contact.title}
+    {addressesOf(contact).map(({ href, text }) => (
+      <Fragment key={href}>
+        {': '}
+        <a href={href}>{text}</a>
+      </Fragment>
+    ))}
+  </li>
+)
 
 /**
  * Everything the catalog says of `app` that helps a person decide whether to
@@ -153,8 +162,9 @@ function AppDetails({ app }: { readonly app: AppCatalog.App }): JSX.Element {
             )),
             Option.getOrNull
           )}
+          {/* Two contacts may share a title, so each is keyed by its addresses too. */}
           {app.contacts.map((contact) => (
-            <ContactItem key={contact.title} contact={contact} />
+            <ContactItem key={JSON.stringify(contact)} contact={contact} />
           ))}
         </ul>
       </Section>

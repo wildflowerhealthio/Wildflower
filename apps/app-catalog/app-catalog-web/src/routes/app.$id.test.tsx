@@ -11,9 +11,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Renders the site at `url`, its catalog answered as committed. */
-const renderSiteAt = (url: string): ReturnType<typeof buildRouter> => {
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(catalogJson))
+/** Renders the site at `url`, its catalog answered as `served`, by default as committed. */
+const renderSiteAt = (
+  url: string,
+  served: readonly unknown[] = catalogJson
+): ReturnType<typeof buildRouter> => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(served))
   const router = buildRouter({
     history: createMemoryHistory({ initialEntries: [url] }),
     basepath: '/',
@@ -66,6 +69,15 @@ describe('an app’s page at /app/<id>', () => {
       await screen.findByRole('heading', { level: 1, name: 'Wildflower App Catalog' })
     ).toBeTruthy()
     expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('should tell an app that asks for nothing beyond sign-in from one whose entry doesn’t say', async () => {
+    const { scopes: _scopes, ...unsaid } = medications
+    renderSiteAt(`/app/${medications.id}`, [{ ...medications, scopes: ['launch', 'openid'] }])
+    expect(await screen.findByText('Nothing beyond signing you in.')).toBeTruthy()
+    cleanup()
+    renderSiteAt(`/app/${medications.id}`, [unsaid])
+    expect(await screen.findByText(/^The catalog doesn’t say\./)).toBeTruthy()
   })
 
   it('should say so when the catalog lists no app with the id', async () => {
