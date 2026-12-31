@@ -64,8 +64,19 @@ which this doc assumes rather than repeats.
   outside it is refused, and metadata within it fills only an empty
   `software_id` and a name still equal to the `client_id`. It cannot write
   over or delete a server-defined client or one the host ensures, and no
-  caller can delete its own client. A `software_id` is held by one client at most: a registration that
-  would give a client one another client holds is refused.
+  caller can delete its own client. A `software_id` is held by one client at most:
+  a registration that would give a client one another client holds is refused.
+- **A `client_id` has one shape wherever a client is created.** The
+  registration endpoint and trust on first use at `/oauth/authorize` hold a
+  `client_id` that names no client to the same rule: not blank, at most 255
+  characters, no control character (Unicode Cc) and none of the twelve
+  bidirectional formatting characters, and not `.` or `..`. So each client
+  they create can be disabled, read and deleted by its id, and its id can't
+  reorder itself on the consent card. It can still look like another
+  client's: other invisible format characters (such as U+200B), leading or
+  trailing whitespace, and a different Unicode normalisation of the same
+  letters all pass. A request under any other id that names no client
+  renders a local error page and reaches nobody.
 - **No `wildflower/Client.*` scope removes the Owner's way in.** The host
   app's client and the browser-session client are server-defined; the
   Launcher's and the Authorization app's are ensured by the host. All four
@@ -92,7 +103,6 @@ which this doc assumes rather than repeats.
   stays but brings nothing back: a request to an unregistered redirect
   always goes to the Owner with the warning. Only direct access to
   `wildflower.sqlite` removes or disables one, until the next boot.
-
 - **What a launch minted by `$set-context` gives.** The FHIR server's
   `$set-context` mints a SMART launch for the one client registered under a
   `software_id`. It takes `wildflower/launch`, which no wildcard covers:
