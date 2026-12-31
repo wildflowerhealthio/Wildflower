@@ -31,7 +31,7 @@ const changeFailureNoteOf = (appChange: AppChange, failure: unknown): string => 
   return [
     message,
     ...(isInsufficientScopeBody(failure) ? [SIGN_IN_AGAIN_ADVICE] : []),
-    ...Option.toArray(Option.map(serverSaid, (words) => `It said: “${words}”`)),
+    ...Option.toArray(Option.map(serverSaid, (words) => `Your server said: “${words}”`)),
   ].join(' ')
 }
 

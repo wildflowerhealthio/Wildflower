@@ -2,7 +2,8 @@
  * The catalog's registration of each app this repository builds, held to the
  * app itself: a server registers the app from its entry, so a scope or
  * client id changed in one place alone would send its sign-in to the Owner
- * with a warning. No entry asks for a registration the server would refuse.
+ * with a warning. No entry, of this catalog or of the one a server publishes
+ * of its own apps, is one that adding isn't offered for.
  */
 
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
@@ -67,10 +68,17 @@ describe('the registration of each Wildflower app', () => {
   )
 })
 
+const serverCatalog = Schema.decodeUnknownSync(AppCatalog.Catalog, {
+  onExcessProperty: 'error',
+})(serverCatalogJson)
+
 describe('the registration each entry asks a server for', () => {
-  it('should never be one the server would refuse or that can’t be sent', () => {
+  it.each([
+    ['this catalog', catalog],
+    ['the catalog a server publishes of its own apps', serverCatalog],
+  ])('should never be one adding isn’t offered for, in %s', (_which, apps) => {
     expect(
-      catalog
+      apps
         .filter((app) => RequestedRegistration.$is('Incomplete')(requestedRegistrationOf(app)))
         .map(({ name }) => name)
     ).toEqual([])
@@ -85,9 +93,6 @@ describe('the registration each entry asks a server for', () => {
 
 describe('the catalog a Wildflower server publishes of its own apps', () => {
   it('should be a HALO catalog with nothing the schema doesn’t know', () => {
-    const serverCatalog = Schema.decodeUnknownSync(AppCatalog.Catalog, {
-      onExcessProperty: 'error',
-    })(serverCatalogJson)
     expect(serverCatalog.map(({ name }) => name)).toEqual([
       'Wildflower App Catalog',
       'Wildflower Server Docs',

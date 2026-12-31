@@ -240,7 +240,7 @@ describe('an app’s page, for the reader’s server', () => {
         { error: 'invalid_client_metadata', error_description: 'scope must be shorter' },
         { status: 400 }
       ),
-      'Your server wouldn’t add it: it didn’t accept this app’s catalog entry. It said: “scope must be shorter”',
+      'Your server wouldn’t add it: it didn’t accept this app’s catalog entry. Your server said: “scope must be shorter”',
     ],
     [
       'that the sign-in may not add apps',
