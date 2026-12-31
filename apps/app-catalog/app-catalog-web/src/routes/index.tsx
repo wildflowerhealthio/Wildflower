@@ -92,6 +92,17 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
     Array.some(publisherCounts, ({ publisher }) => publisher.id === publisherId)
   )
   const selectedFilters = { tags, publisherIds }
+  /** Change the search in place, so the page stays where the reader left it. */
+  const changeSearchInPlace = (
+    changed: Partial<ReturnType<typeof Route.useSearch>>,
+    { replace = false }: { readonly replace?: boolean } = {}
+  ): void => {
+    void navigate({
+      search: (previous) => ({ ...previous, ...changed }),
+      replace,
+      resetScroll: false,
+    })
+  }
   return (
     <>
       <SearchControls
@@ -100,26 +111,19 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
         publisherCounts={publisherCounts}
         selectedFilters={selectedFilters}
         changeQuery={(typedQuery) => {
-          void navigate({
-            search: (previous) => ({ ...previous, q: typedQuery === '' ? undefined : typedQuery }),
-            replace: true,
-          })
+          changeSearchInPlace({ q: typedQuery === '' ? undefined : typedQuery }, { replace: true })
         }}
         toggleTag={(tag) => {
-          void navigate({ search: (previous) => ({ ...previous, tag: toggledIn(tags, tag) }) })
+          changeSearchInPlace({ tag: toggledIn(tags, tag) })
         }}
         togglePublisher={(publisherId) => {
-          void navigate({
-            search: (previous) => ({
-              ...previous,
-              publisher: toggledIn(publisherIds, publisherId),
-            }),
-          })
+          changeSearchInPlace({ publisher: toggledIn(publisherIds, publisherId) })
         }}
       />
       <CatalogList
         apps={filter(search(catalog, query), selectedFilters)}
         clearSearchAndFilters={() => {
+          // From the top, since the whole list is back.
           void navigate({ search: {} })
         }}
       />

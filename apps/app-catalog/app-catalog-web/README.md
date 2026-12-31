@@ -105,10 +105,10 @@ The page reads the catalog as any HALO client does: `useCatalog()`
 (`src/catalog-query.ts`) fetches `apps` under the directory the page is
 served from, so a PR preview reads its own copy, and decodes it with
 `AppCatalog.Catalog`. Until it arrives the page says it is loading. If the
-read fails, the page says in plain words that the catalog could not be read,
-keeps the failure's own message under Details, and offers Retry. A failed
-fetch is tried again three times first; a body that is not JSON, or not a
-catalog, is not, since the same file would come back.
+read fails with no catalog on screen yet, the page says in plain words that
+the catalog could not be read, keeps the failure's own message under Details,
+and offers Retry. A failed fetch is tried again three times first; a body that
+is not JSON, or not a catalog, is not, since the same file would come back.
 
 ### Search rules
 

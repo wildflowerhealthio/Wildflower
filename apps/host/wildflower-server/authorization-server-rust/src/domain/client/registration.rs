@@ -1,6 +1,7 @@
 //! A client registration presented at the registration endpoint (RFC 7591):
 //! [`ClientRegistration`], and the client row it creates or fills the blanks
-//! of.
+//! of; and the shape a `client_id` must have for a client to be registered
+//! under it there or by trust on first use ([`is_registrable_client_id`]).
 
 use chrono::{DateTime, Utc};
 use url::Url;
@@ -115,6 +116,45 @@ impl ClientRegistration {
             ..client
         })
     }
+}
+
+/// The most characters a `client_id` may hold.
+pub(crate) const MAX_CLIENT_ID_CHARS: usize = 255;
+
+/// The Unicode bidirectional formatting characters: marks, embeddings,
+/// overrides and isolates (U+200E, U+200F, U+202A–U+202E, U+2066–U+2069,
+/// U+061C). In a name they can make it render as another.
+pub(crate) const BIDIRECTIONAL_FORMATTING: [char; 12] = [
+    '\u{061C}', '\u{200E}', '\u{200F}', '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}', '\u{202E}',
+    '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}',
+];
+
+/// Whether `text` is fit to store and show: not blank, at most `max_chars`
+/// characters, and no control characters.
+pub(crate) fn is_presentable_text(text: &str, max_chars: usize) -> bool {
+    !text.trim().is_empty()
+        && text.chars().count() <= max_chars
+        && !text.chars().any(char::is_control)
+}
+
+/// Whether `text` holds a bidirectional formatting character, which can make
+/// it render as another text.
+pub(crate) fn holds_bidirectional_formatting(text: &str) -> bool {
+    text.chars().any(|c| BIDIRECTIONAL_FORMATTING.contains(&c))
+}
+
+/// Whether a client can be registered under `client_id`, at the registration
+/// endpoint or by trust on first use at `/oauth/authorize`: presentable text
+/// of at most [`MAX_CLIENT_ID_CHARS`] characters, with no bidirectional
+/// formatting character, since it names a client registered without a name.
+/// `.` and `..` are refused because a URL parser resolves them away as dot
+/// segments, percent-encoded or not, so no by-id route (the
+/// `registration_client_uri`, the Owner's client routes) could reach the
+/// client.
+pub(crate) fn is_registrable_client_id(client_id: &str) -> bool {
+    is_presentable_text(client_id, MAX_CLIENT_ID_CHARS)
+        && !holds_bidirectional_formatting(client_id)
+        && !matches!(client_id, "." | "..")
 }
 
 /// A fresh `client_id` for a registration that presents none: 32 hex
@@ -268,6 +308,25 @@ mod tests {
             other_entry.fill_blanks_of(placeholder_named),
             Err(AuthorizationServerError::InvalidClientMetadata { .. })
         ));
+    }
+
+    /// A plain id, an accented one and one of 255 characters can be
+    /// registered; a blank one, `.`, `..`, one of 256 characters, one with a
+    /// control character and one with any bidirectional formatting character
+    /// cannot.
+    #[test]
+    fn a_registrable_client_id_is_presentable_and_not_a_dot_segment() {
+        for registrable in ["app", "médicaments", "...", ".app", &"a".repeat(255)] {
+            assert!(is_registrable_client_id(registrable), "{registrable:?}");
+        }
+        let too_long = "a".repeat(256);
+        for refused in ["", " ", ".", "..", "app\u{7}", "app\n", too_long.as_str()] {
+            assert!(!is_registrable_client_id(refused), "{refused:?}");
+        }
+        for formatting in BIDIRECTIONAL_FORMATTING {
+            let client_id = format!("app{formatting}");
+            assert!(!is_registrable_client_id(&client_id), "{formatting:?}");
+        }
     }
 
     /// A minted id is 32 lowercase hex characters, and two mints differ.

@@ -24,6 +24,9 @@
   grid-row: 1 / span 3;
   width: 100%;
   aspect-ratio: 1;
+  box-sizing: border-box;
+  object-fit: contain;
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-2);
 }
 
