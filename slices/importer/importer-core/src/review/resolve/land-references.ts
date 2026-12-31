@@ -50,8 +50,9 @@ const externalLinksOf = (
  * @remarks
  * Each record's target is its canonical one
  * (`ResolutionMemo.canonicalTargetOf`). It is where a reference names the record by:
- * - a logical reference naming it, alone of the import's records (the
- *   plan's record references' `named`);
+ * - a logical reference that names it, as the file that holds it means it
+ *   (`RecordKeyIndex.recordKeyNamedByLogicalReference`), or that is one of
+ *   several records' who all land on one literal;
  * - the literal Place wrote it under (its provisional literal), as a
  *   format's hooks and `meta.source` name it;
  * - the URL a source served it at, which an `Attachment.url` or a literal

@@ -255,7 +255,11 @@ const subjectAsHeldBy = (
   const recordKeyMeant = Option.flatMap(person, (named) =>
     named._tag === 'InImport' ? Option.some(named.recordKey) : Option.none()
   )
-  const recordKeyNamed = RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, Option.some(fill), subject)
+  const recordKeyNamed = RecordKeyIndex.recordKeyNamedBy(
+    recordKeyIndex,
+    Option.some(IncomingRecord.withMedicationDispenseSubject(fill, Option.some(subject))),
+    subject
+  )
   return pipe(
     Option.filter(recordKeyMeant, () => !Equal.equals(recordKeyMeant, recordKeyNamed)),
     Option.flatMap((key) => HashMap.get(provisionalLiteralByKey, key)),

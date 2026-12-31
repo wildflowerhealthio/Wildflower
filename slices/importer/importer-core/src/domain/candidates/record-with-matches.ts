@@ -4,12 +4,13 @@
  *
  * @packageDocumentation
  */
-import { type MatchBasis, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchBasis, MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResourceWithId,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Data, type Option } from 'effect'
+import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
+import { Array as Arr, Data, HashMap, type Option } from 'effect'
 
 import * as FileSetMember from '../records/file-set-member.ts'
 import type * as IncomingRecord from '../records/incoming-record.ts'
@@ -31,6 +32,31 @@ interface MatchWithIncomingRecord {
   readonly incomingRecord: RecordKey.Type
   readonly basis: MatchBasis.Type
 }
+
+/**
+ * `matches`, each of a record's (`ofRecord`), by that record's key, best
+ * grade first (`MatchGrade.bestFirst`), those of one grade in the order
+ * given. A record with none is absent.
+ */
+const byRecordBestGradeFirst = (
+  matches: readonly {
+    readonly ofRecord: RecordKey.Type
+    readonly match: MatchWithIncomingRecord
+  }[]
+): HashMap.HashMap<RecordKey.Type, Arr.NonEmptyReadonlyArray<MatchWithIncomingRecord>> =>
+  HashMap.fromIterable(
+    groupInOrder(matches, ({ ofRecord }) => ofRecord).map(
+      ({ key, items }) =>
+        [
+          key,
+          Arr.sortWith(
+            Arr.map(items, ({ match }) => match),
+            ({ basis }) => MatchBasis.gradeOf(basis),
+            MatchGrade.bestFirst
+          ),
+        ] as const
+    )
+  )
 
 /** What a record with matches is made of: every field of {@link RecordWithMatches}. */
 interface Parts {
@@ -111,5 +137,5 @@ const unmatched = (record: IncomingRecord.Type): Type =>
 const certainMatchOf = ({ matches }: Type): Option.Option<FhirResourceWithId> =>
   ResourceMatch.onlyCertainMatchAmong(matches)
 
-export { certainMatchOf, make, unmatched }
+export { byRecordBestGradeFirst, certainMatchOf, make, unmatched }
 export type { MatchWithIncomingRecord, Parts, Type }

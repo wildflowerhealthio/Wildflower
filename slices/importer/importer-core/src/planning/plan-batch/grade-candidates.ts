@@ -14,8 +14,6 @@ import {
   gradeCandidatesByIdentifier,
   gradeCandidates,
   matchingPairsAmong,
-  MatchBasis,
-  MatchGrade,
   MatchQuery,
   PatientOfQuery,
   type ResourceMatch,
@@ -26,16 +24,17 @@ import {
   LogicalReference,
   PatientSubject,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Either, HashMap, Option } from 'effect'
 
 import {
+  FileSetMember,
   LogicalReferenceMap,
   IncomingRecord,
   IncomingResource,
   type RecordKey,
   RecordKeyed,
   RecordKeyIndex,
+  RecordReferences,
   type RecordWithCandidates,
   RecordWithMatches,
 } from '../../domain/index.ts'
@@ -178,19 +177,7 @@ const gradeIncomingRecordsAgainstEachOther = (
       { ofRecord: secondKey, match: { incomingRecord: firstKey, basis } },
     ]
   })
-  return HashMap.fromIterable(
-    groupInOrder(matchesOfEachRecord, ({ ofRecord }) => ofRecord).map(
-      ({ key, items }) =>
-        [
-          key,
-          Arr.sortWith(
-            Arr.map(items, ({ match }) => match),
-            ({ basis }) => MatchBasis.gradeOf(basis),
-            MatchGrade.bestFirst
-          ),
-        ] as const
-    )
-  )
+  return RecordWithMatches.byRecordBestGradeFirst(matchesOfEachRecord)
 }
 
 /**
@@ -201,7 +188,8 @@ const gradeIncomingRecordsAgainstEachOther = (
  *
  * @param recordsWithCandidates - What Find candidates found for each record of the
  *   import, in plan order
- * @param recordKeyIndex - Which record of the import a reference names
+ * @param recordReferences - Which record of the import a reference names, and
+ *   which records any names
  * @param externalReferenceTargetCandidates - What the server holds of the
  *   targets of the import's external references
  *
@@ -216,17 +204,18 @@ const gradeIncomingRecordsAgainstEachOther = (
  * patient, never a suggestion, so no order of the records changes it.
  *
  * The records that name no patient are graded against each other too
- * ({@link gradeIncomingRecordsAgainstEachOther}). A reference by a number
+ * ({@link gradeIncomingRecordsAgainstEachOther}), but for an implied record
+ * nothing names: it is written nowhere, so who it is is no question. A reference by a number
  * several of the import's Patients carry still names one of several, though
  * they match: nobody has said yet that they are one.
  */
 const gradeCandidatesOfImport = ({
   recordsWithCandidates,
-  recordKeyIndex,
+  recordReferences,
   externalReferenceTargetCandidates,
 }: {
   readonly recordsWithCandidates: readonly RecordWithCandidates.Type[]
-  readonly recordKeyIndex: RecordKeyIndex.Type
+  readonly recordReferences: RecordReferences.Type
   readonly externalReferenceTargetCandidates: LogicalReferenceMap.Type<
     readonly FhirResourceWithId[]
   >
@@ -246,7 +235,13 @@ const gradeCandidatesOfImport = ({
       )
   )
   const matchesWithIncomingRecordsByKey = gradeIncomingRecordsAgainstEachOther(
-    Arr.getRights(unlessNamingPatient).map(({ record }) => record)
+    Arr.getRights(unlessNamingPatient)
+      .map(({ record }) => record)
+      .filter(
+        (record) =>
+          !FileSetMember.isImplied(record) ||
+          RecordReferences.isReferenced(recordReferences, RecordKeyed.keyOf(record))
+      )
   )
   const gradedUnlessNamingPatient = unlessNamingPatient.map(
     Either.map((recordWithCandidates) =>
@@ -274,7 +269,7 @@ const gradeCandidatesOfImport = ({
       matches: gradeCandidatesOfRecord(
         recordWithCandidates,
         patientOfRecordNamedBy({
-          recordKeyIndex,
+          recordKeyIndex: recordReferences.recordKeyIndex,
           recordsNamingNoPatient,
           externalReferenceTargetMatches,
           record: recordWithCandidates.record,

@@ -15,6 +15,7 @@ import {
 import {
   applySamePersonAnswer,
   editOfTerminalFrom,
+  planToAnswerOn,
   recordsToCombineOf,
   type SamePersonAnswer,
   synthesizedCombinationOf,
@@ -52,9 +53,10 @@ const answerCombining = (
   keys: readonly RecordKey.Type[]
 ): Option.Option<SamePersonAnswer> =>
   Option.gen(function* () {
-    const recordsToCombine = yield* recordsToCombineOf(plan, keys)
+    const answeredOn = planToAnswerOn(plan, question, keys)
+    const recordsToCombine = yield* recordsToCombineOf(answeredOn, keys)
     const synthesizedCombination = yield* Option.filter(
-      Either.getRight(synthesizedCombinationOf(plan, recordsToCombine)),
+      Either.getRight(synthesizedCombinationOf(answeredOn, recordsToCombine)),
       ({ isCombined }) => isCombined
     )
     return {

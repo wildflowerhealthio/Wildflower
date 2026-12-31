@@ -69,7 +69,7 @@ const planImport = <E, R>(
     Effect.map(({ recordsWithCandidates, externalReferenceTargetCandidates }) => {
       const { recordsWithMatches, externalReferenceTargetMatches } = gradeCandidatesOfImport({
         recordsWithCandidates,
-        recordKeyIndex: recordReferences.recordKeyIndex,
+        recordReferences,
         externalReferenceTargetCandidates,
       })
       return suggestPlan(recordsWithMatches, externalReferenceTargetMatches, recordReferences)

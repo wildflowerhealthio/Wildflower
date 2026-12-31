@@ -30,6 +30,7 @@ import {
   MergeSequence,
 } from '../domain/index.ts'
 import { MergeSequencesByExistingRecord, accumulatedIntoExistingOfEach } from '../merging/index.ts'
+import * as CombinedRecords from './combined-records.ts'
 
 /**
  * An existing record an entry of the plan could merge into, how the plan
@@ -120,15 +121,26 @@ type PossibleMerges = HashMap.HashMap<RecordKey.Type, readonly PossibleMerge[]>
  * it could merge into (`PlanEntry.existingRecordsToMergeInto`). There is one for
  * each such existing record, in that order. Each has what has accumulated
  * into it when the entry's record's turn comes applied
- * (`accumulatedIntoExistingOfEach`). An entry with no existing record is
- * absent.
+ * (`accumulatedIntoExistingOfEach`). A terminal record has those of the
+ * records combined into it too, after its own: they are one entity, so what
+ * the server may hold of any of them is what it may hold of it, and it is
+ * the one asked. An entry with no existing record is absent.
  */
-const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
-  HashMap.fromIterable(
+const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges => {
+  const combinedRecords = CombinedRecords.groupedByTerminalEntry(plan)
+  const existingRecordsOfEntity = (entry: PlanEntry.Type): readonly ExistingRecord.Type[] =>
+    Arr.dedupeWith(
+      [
+        entry,
+        ...CombinedRecords.otherConstituentsOf(combinedRecords, RecordKeyed.keyOf(entry)),
+      ].flatMap(PlanEntry.existingRecordsToMergeInto),
+      (left, right) => sameStoredResource(left.resource, right.resource)
+    )
+  return HashMap.fromIterable(
     Arr.filterMap(
       accumulatedIntoExistingOfEach(plan.contributionsMemo, plan.entries),
       ({ entry, accumulatedIntoExisting }) => {
-        const possibleMerges = PlanEntry.existingRecordsToMergeInto(entry).map((existingRecord) =>
+        const possibleMerges = existingRecordsOfEntity(entry).map((existingRecord) =>
           possibleMergeOf(
             plan.differencesMemo,
             plan.contributionsMemo,
@@ -143,6 +155,7 @@ const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
       }
     )
   )
+}
 
 /** The possible merges of a record with no existing record: one list, so every such record's are the same value. */
 const NO_POSSIBLE_MERGES: readonly PossibleMerge[] = []

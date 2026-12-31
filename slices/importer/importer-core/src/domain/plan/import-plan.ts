@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the plan is made of every value of the domain it reads
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 /**
  * An import plan: one entry per record of an import, over every file that
@@ -25,6 +26,7 @@ import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 import * as SamePersonQuestion from './same-person-question.ts'
+import { entryUnder as get, isUndecided, terminalEntryOf } from './terminal-entry.ts'
 
 /**
  * One entry per record of an import, in plan order, each holding its
@@ -52,6 +54,11 @@ interface Type {
   readonly differencesMemo: DifferencesMemo.Type
   readonly contributionsMemo: ContributionsMemo.Type
   readonly externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
+  /**
+   * The records asked about together, found once from the entries'
+   * suggestions, which no choice changes (`SamePersonQuestion.groupsAmong`).
+   */
+  readonly samePersonGroups: readonly SamePersonQuestion.Group[]
 }
 
 /**
@@ -74,12 +81,13 @@ const make = ({
   differencesMemo,
   contributionsMemo,
   externalReferenceTargetMatches,
-}: Type): Type => ({
+}: Omit<Type, 'samePersonGroups'>): Type => ({
   entries,
   recordReferences,
   differencesMemo,
   contributionsMemo,
   externalReferenceTargetMatches,
+  samePersonGroups: SamePersonQuestion.groupsAmong(entries),
 })
 
 /**
@@ -91,10 +99,6 @@ const withEntries = (plan: Type, entries: readonly PlanEntry.Type[]): Type => ({
   ...plan,
   entries,
 })
-
-/** The entry of `plan` for the record under `key`. */
-const get = (plan: Type, key: RecordKey.Type): Option.Option<PlanEntry.Type> =>
-  Arr.findFirst(plan.entries, (entry) => RecordKeyed.sameKey(entry, key))
 
 /** `plan` with each entry of a record under one of `keys` replaced by what `modify` makes of it. */
 const modifyEntries = ({
@@ -116,42 +120,6 @@ const modifyEntries = ({
 }
 
 /**
- * The terminal entry of `entry`'s record: its own, unless its effective
- * choice combines it into another incoming record
- * (`RecordChoice.CombineIntoIncomingRecord`), when it is the terminal entry of
- * that record. So a chain of combinations is followed to its end, and the entry
- * given back holds a terminal choice or none.
- *
- * @returns `None` when the chain names a record `plan` holds no entry for,
- *   or comes back on itself. Nothing is decided for such a record.
- *
- * @remarks
- * The one place that says every constituent of a record goes where its
- * terminal constituent goes: their content, id and choice are those of the
- * terminal one. It is read from the choices each time and stored nowhere, so
- * no choice leaves a stale answer.
- */
-const terminalEntryOf = (plan: Type, entry: PlanEntry.Type): Option.Option<PlanEntry.Type> => {
-  /** The entry at the end of the chain from `current`, having passed the entries of `passedKeys`. */
-  const endOfChainFrom = (
-    current: PlanEntry.Type,
-    passedKeys: HashSet.HashSet<RecordKey.Type>
-  ): Option.Option<PlanEntry.Type> =>
-    Option.match(RecordReviewed.nextConstituentOf(current), {
-      onNone: () => Option.some(current),
-      onSome: (nextConstituent) =>
-        HashSet.has(passedKeys, nextConstituent)
-          ? Option.none()
-          : Option.flatMap(get(plan, nextConstituent), (next) =>
-              endOfChainFrom(next, HashSet.add(passedKeys, nextConstituent))
-            ),
-    })
-  return RecordReviewed.isCombinedIntoIncoming(entry)
-    ? endOfChainFrom(entry, HashSet.make(RecordKeyed.keyOf(entry)))
-    : Option.some(entry)
-}
-
-/**
  * The choice that decides what becomes of `entry`'s record: the effective
  * choice of its terminal entry ({@link terminalEntryOf}), a terminal choice
  * (`RecordChoice.Terminal`). `None` while that entry has no choice, and when
@@ -165,17 +133,6 @@ const terminalChoiceOf = (
     terminalEntryOf(plan, entry),
     Option.flatMap(RecordReviewed.effectiveChoiceOf),
     Option.filter(RecordChoice.isTerminal)
-  )
-
-/**
- * Whether nothing is decided for `entry`'s record, which blocks the write:
- * its terminal entry ({@link terminalEntryOf}) has no effective choice
- * (`RecordReviewed.isUndecided`), or there is none.
- */
-const isUndecided = (plan: Type, entry: PlanEntry.Type): boolean =>
-  terminalEntryOf(plan, entry).pipe(
-    Option.map(RecordReviewed.isUndecided),
-    Option.getOrElse(() => true)
   )
 
 /**
@@ -196,7 +153,7 @@ const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
  * The keys of the records a decision is waited on, each once, in plan
  * order: for each undecided record ({@link isUndecided}), its terminal
  * record, where the decision is made, or the record itself when it has none.
- * The records waiting on one `SamePersonQuestion` are one decision: the
+ * The records waiting for the answer of one `SamePersonQuestion` are one decision: the
  * first of them stands for them all
  * (`SamePersonQuestion.firstStillUndecidedByKey`).
  *
@@ -208,8 +165,13 @@ const keysToDecide = (plan: Type): readonly RecordKey.Type[] => {
   const firstStillUndecidedByKey = SamePersonQuestion.firstStillUndecidedByKey(plan)
   const keysWhereDecided = plan.entries
     .filter((entry) => isUndecided(plan, entry))
-    .map((entry) => RecordKeyed.keyOf(Option.getOrElse(terminalEntryOf(plan, entry), () => entry)))
-    .map((key) => Option.getOrElse(HashMap.get(firstStillUndecidedByKey, key), () => key))
+    .map((entry) =>
+      HashMap.get(firstStillUndecidedByKey, RecordKeyed.keyOf(entry)).pipe(
+        Option.getOrElse(() =>
+          RecordKeyed.keyOf(Option.getOrElse(terminalEntryOf(plan, entry), () => entry))
+        )
+      )
+    )
   return dedupeInOrderBy(keysWhereDecided, Function.identity)
 }
 

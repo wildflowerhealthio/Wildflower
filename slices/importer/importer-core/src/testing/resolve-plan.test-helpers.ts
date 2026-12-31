@@ -41,7 +41,7 @@ const planOf = (
   const { records, recordReferences } = groupFileSetRecords(fileSetRecords)
   const { recordsWithMatches, externalReferenceTargetMatches } = gradeCandidatesOfImport({
     recordsWithCandidates: candidatesBy(records),
-    recordKeyIndex: recordReferences.recordKeyIndex,
+    recordReferences,
     externalReferenceTargetCandidates: externalReferenceTargetsBy(recordReferences.external),
   })
   return suggestPlan(recordsWithMatches, externalReferenceTargetMatches, recordReferences)

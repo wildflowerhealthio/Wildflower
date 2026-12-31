@@ -71,6 +71,10 @@ const identifiersCarriedBy = (record: IncomingRecord.Type): readonly IdentifierO
     : []
 }
 
+/** Whether `record` is of a person, whom a same-person question can ask about: a Patient or a Practitioner. */
+const isPerson = (record: IncomingRecord.Type): boolean =>
+  ['Patient', 'Practitioner'].includes(IncomingResource.resourceTypeOf(record))
+
 /**
  * The records a reference by an identifier could name, each once, among the
  * records carrying it (`onRecords`, one entry each time a record's resource
@@ -78,10 +82,11 @@ const identifiersCarriedBy = (record: IncomingRecord.Type): readonly IdentifierO
  *
  * @remarks
  * A decoded record beats an implied record: when any record carrying it is
- * decoded, the implied records are out (`FileSetMember.isImplied`), those
- * of the reference's own file set too: a file set that only names a person
- * holds no record of them. Several left are all contenders, even when one of
- * them is keyed by that identifier.
+ * decoded, the implied records are out (`FileSetMember.isImplied`). Not for a
+ * person ({@link isPerson}): whether someone a file only names is the person
+ * another file holds under that number is asked
+ * (`SamePersonQuestion`), and no rule about files answers it. Several left
+ * are all contenders, even when one of them is keyed by that identifier.
  */
 const contendersAmong = (
   onRecords: Arr.NonEmptyReadonlyArray<IdentifierOnRecord>
@@ -90,6 +95,8 @@ const contendersAmong = (
     Arr.map(onRecords, ({ record }) => record),
     RecordKeyed.sameKey
   )
+  if (isPerson(Arr.headNonEmpty(records))) return records
+
   const decodedRecords = records.filter((record) => !FileSetMember.isImplied(record))
   return Arr.isNonEmptyReadonlyArray(decodedRecords) ? decodedRecords : records
 }
@@ -130,6 +137,21 @@ const referralsBy = (
         : Option.some(Data.struct({ referenced, referrer: RecordKeyed.keyOf(record) }))
   )
 
+/** The references of `record`'s resource that are one of several records' and name none of them (`RecordKeyIndex.recordKeysSharing`). */
+const unclearReferralsBy = (
+  recordKeyIndex: RecordKeyIndex.Type,
+  record: IncomingRecord.Type
+): readonly RecordReferences.UnclearReferral[] =>
+  Arr.filterMap(unlinkedReferencesOf(record), (unlinkedReference) =>
+    Option.map(
+      Option.liftPredicate(
+        RecordKeyIndex.recordKeysSharing(recordKeyIndex, Option.some(record), unlinkedReference),
+        Arr.isNonEmptyReadonlyArray
+      ),
+      (keys) => ({ referrer: RecordKeyed.keyOf(record), keys })
+    )
+  )
+
 /**
  * Each identifier `records` carry beside the records a reference by it could
  * name, in the order the identifiers are first carried: decided here, once
@@ -145,7 +167,11 @@ const identifiersCarriedAmong = (
     contenders: contendersAmong(onRecords),
   }))
 
-/** Under each file set that holds only one of `contenders` (`FileSetMember.heldBy`), that one's key. */
+/**
+ * Under each file set that has only one of `contenders`, that one's key: the
+ * one it holds, or, when it holds none, the one it only names
+ * (`FileSetMember.membershipOf`).
+ */
 const onlyContenderByFileSet = (
   contenders: Arr.NonEmptyReadonlyArray<IncomingRecord.Type>
 ): RecordReferences.SharedReference['keyByFileSet'] =>
@@ -153,13 +179,17 @@ const onlyContenderByFileSet = (
     Arr.filterMap(
       groupInOrder(
         contenders.flatMap((record) =>
-          FileSetMember.heldBy(record).map((fileSetId) => ({ fileSetId, record }))
+          FileSetMember.memberOf(record).map((fileSetId) => ({ fileSetId, record }))
         ),
         ({ fileSetId }) => fileSetId
       ),
       ({ key: fileSetId, items }) =>
         Option.map(
-          onlyElement(items),
+          onlyElement(
+            items.some(({ record }) => FileSetMember.heldBy(record).includes(fileSetId))
+              ? items.filter(({ record }) => FileSetMember.heldBy(record).includes(fileSetId))
+              : items
+          ),
           ({ record }) => [fileSetId, RecordKeyed.keyOf(record)] as const
         )
     )
@@ -239,6 +269,7 @@ const locateReferences = (
     ),
     named,
     shared,
+    unclearReferrals: records.flatMap((record) => unclearReferralsBy(recordKeyIndex, record)),
     external,
     recordKeyIndex,
   })

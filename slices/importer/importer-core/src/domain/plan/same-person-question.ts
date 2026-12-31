@@ -10,10 +10,10 @@ import {
   MatchGrade,
 } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
+import { dedupeInOrderBy, groupInOrder, onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, HashMap, HashSet, MutableHashMap, Option } from 'effect'
 
-import type * as RecordWithMatches from '../candidates/record-with-matches.ts'
+import * as RecordWithMatches from '../candidates/record-with-matches.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
 import * as IncomingResource from '../records/incoming-resource.ts'
 import type * as RecordKey from '../records/record-key.ts'
@@ -22,6 +22,7 @@ import type * as ImportPlan from './import-plan.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 import * as Suggestion from './suggestion.ts'
+import { entryUnder, isUndecided, terminalEntryOf } from './terminal-entry.ts'
 
 /**
  * A record of a question, and why it is in it: `matches`, its matches with
@@ -112,10 +113,6 @@ const matchesWaitedOnBy = (
 ): readonly RecordWithMatches.MatchWithIncomingRecord[] =>
   Suggestion.matchesWithIncomingRecordsOf(entry.suggestion.reason)
 
-/** The grade of a match with another record of the import. */
-const gradeOfMatch = ({ basis }: RecordWithMatches.MatchWithIncomingRecord): MatchGrade.Type =>
-  MatchBasis.gradeOf(basis)
-
 /**
  * Under the key of each record of `entries` that waits on no question but
  * matches one that does, its matches with those that do, on the same bases,
@@ -134,28 +131,18 @@ const matchesOfRecordsNotWaiting = (
     matchesWaitedOnBy(entry)
       .filter(({ incomingRecord }) => !HashSet.has(waiting, incomingRecord))
       .map(({ incomingRecord, basis }) => ({
-        notWaiting: incomingRecord,
+        ofRecord: incomingRecord,
         match: { incomingRecord: RecordKeyed.keyOf(entry), basis },
       }))
   )
-  return HashMap.fromIterable(
-    groupInOrder(matchesReadFromTheOtherSide, ({ notWaiting }) => notWaiting).map(
-      ({ key, items }) =>
-        [
-          key,
-          Arr.sortWith(
-            Arr.map(items, ({ match }) => match),
-            gradeOfMatch,
-            MatchGrade.bestFirst
-          ),
-        ] as const
-    )
-  )
+  return RecordWithMatches.byRecordBestGradeFirst(matchesReadFromTheOtherSide)
 }
 
-/** Every record of `plan` a question asks about, in merge order, each beside its matches with the others ({@link RecordAskedAbout}). */
-const everyRecordAskedAbout = (plan: ImportPlan.Type): readonly RecordAskedAbout[] => {
-  const entries = IncomingRecord.inMergeOrder(plan.entries)
+/** Every record of `entriesOfPlan` a question asks about, in merge order, each beside its matches with the others ({@link RecordAskedAbout}). */
+const everyRecordAskedAbout = (
+  entriesOfPlan: readonly PlanEntry.Type[]
+): readonly RecordAskedAbout[] => {
+  const entries = IncomingRecord.inMergeOrder(entriesOfPlan)
   const notWaiting = matchesOfRecordsNotWaiting(entries)
   return Arr.filterMap(entries, (entry) => {
     const waitedOn = matchesWaitedOnBy(entry)
@@ -167,10 +154,6 @@ const everyRecordAskedAbout = (plan: ImportPlan.Type): readonly RecordAskedAbout
     )
   })
 }
-
-/** The records of each question of `plan`: those that match each other, straight or through others, in merge order. */
-const recordsAskedAboutTogether = (plan: ImportPlan.Type): readonly RecordsAskedAbout[] =>
-  linkedGroupsOf(everyRecordAskedAbout(plan), ({ matches }) => matches)
 
 /**
  * The matches of `record` presumed to be with the same person: those graded
@@ -189,7 +172,7 @@ const presumedMatchesOf = ({
 }: RecordAskedAbout): readonly RecordWithMatches.MatchWithIncomingRecord[] =>
   IncomingResource.resourceTypeOf(entry) === 'Practitioner'
     ? matches
-    : matches.filter((match) => MatchGrade.isPresumedMatch(gradeOfMatch(match)))
+    : matches.filter((match) => MatchGrade.isPresumedMatch(MatchBasis.gradeOf(match.basis)))
 
 /** Two records that are evidently different entities, in merge order, and what says so. */
 interface TwoAtOdds {
@@ -198,10 +181,25 @@ interface TwoAtOdds {
   readonly evidence: EvidenceOfDifferentEntities.Type
 }
 
-/** The first two of `records` that are evidently different entities, by what their files say of them (`EvidenceOfDifferentEntities.betweenResources`); `None` when no two are. */
-const firstTwoAtOdds = (records: RecordsAskedAbout): Option.Option<TwoAtOdds> =>
-  Arr.findFirst(records, (record, index) =>
-    Arr.findFirst(records.slice(index + 1), (other) =>
+/**
+ * The first two of `records` that are evidently different entities, by what
+ * their files say of them (`EvidenceOfDifferentEntities.betweenResources`);
+ * `None` when no two are.
+ *
+ * @remarks
+ * That reads their names and birth dates alone, so of the records that state
+ * the same ones only the first is compared: many files of one person write
+ * her in a few ways.
+ */
+const firstTwoAtOdds = (records: RecordsAskedAbout): Option.Option<TwoAtOdds> => {
+  const asDifferentlyStated = dedupeInOrderBy(records, ({ entry }) => {
+    const resource = IncomingResource.resourceOf(entry)
+    return resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
+      ? JSON.stringify([resource.name, resource.birthDate])
+      : RecordKeyed.keyOf(entry)
+  })
+  return Arr.findFirst(asDifferentlyStated, (record, index) =>
+    Arr.findFirst(asDifferentlyStated.slice(index + 1), (other) =>
       Option.map(
         EvidenceOfDifferentEntities.betweenResources(
           IncomingResource.resourceOf(record.entry),
@@ -211,6 +209,7 @@ const firstTwoAtOdds = (records: RecordsAskedAbout): Option.Option<TwoAtOdds> =>
       )
     )
   )
+}
 
 /**
  * Who the records of a question are presumed to be, before anyone says:
@@ -292,15 +291,59 @@ const existingRecordsOfferedFor = (records: RecordsAskedAbout): readonly FhirRes
   )
 
 /**
- * The questions of `plan`, in the merge order of their first records. Each
- * record is in one at most.
+ * The records of one question by their keys, beside what is read off them:
+ * everything of a question no choice changes.
+ *
+ * @remarks
+ * Read off the suggestions alone, so a plan finds its groups once
+ * (`ImportPlan.make`) and every copy of it holds them.
  */
-const questionsOf = (plan: ImportPlan.Type): readonly Type[] =>
-  recordsAskedAboutTogether(plan).map((records) => ({
-    records,
+interface Group extends Pick<Type, 'tickedAtFirst' | 'existingRecordsOffered'> {
+  readonly records: Arr.NonEmptyReadonlyArray<{
+    readonly key: RecordKey.Type
+    readonly matches: RecordAskedAbout['matches']
+  }>
+}
+
+/** The groups of `entries`, a plan's: those that match each other, straight or through others, in merge order. */
+const groupsAmong = (entries: readonly PlanEntry.Type[]): readonly Group[] =>
+  linkedGroupsOf(everyRecordAskedAbout(entries), ({ matches }) => matches).map((records) => ({
+    records: Arr.map(records, ({ entry, matches }) => ({ key: RecordKeyed.keyOf(entry), matches })),
     tickedAtFirst: tickedAtFirstOf(records),
     existingRecordsOffered: existingRecordsOfferedFor(records),
   }))
+
+/** The entry of each record a question of `plan` asks about, by its key. */
+const entriesAskedAbout = (
+  plan: ImportPlan.Type
+): HashMap.HashMap<RecordKey.Type, PlanEntry.Type> => {
+  const askedAbout = HashSet.fromIterable(
+    plan.samePersonGroups.flatMap(({ records }) => records.map(({ key }) => key))
+  )
+  return HashSet.size(askedAbout) === 0
+    ? HashMap.empty()
+    : HashMap.fromIterable(
+        plan.entries
+          .map((entry) => [RecordKeyed.keyOf(entry), entry] as const)
+          .filter(([key]) => HashSet.has(askedAbout, key))
+      )
+}
+
+/**
+ * The questions of `plan`, in the merge order of their first records. Each
+ * record is in one at most.
+ */
+const questionsOf = (plan: ImportPlan.Type): readonly Type[] => {
+  const entryByKey = entriesAskedAbout(plan)
+  return plan.samePersonGroups.map(({ records, tickedAtFirst, existingRecordsOffered }) => ({
+    records: Arr.map(records, ({ key, matches }) => ({
+      entry: HashMap.unsafeGet(entryByKey, key),
+      matches,
+    })),
+    tickedAtFirst,
+    existingRecordsOffered,
+  }))
+}
 
 /** The question of `plan` the record under `key` is in, if any. */
 const questionAskingAbout = (plan: ImportPlan.Type, key: RecordKey.Type): Option.Option<Type> =>
@@ -308,21 +351,90 @@ const questionAskingAbout = (plan: ImportPlan.Type, key: RecordKey.Type): Option
     records.some(({ entry }) => RecordKeyed.sameKey(entry, key))
   )
 
-/** Whether `entry`'s record waits for the answer of its question: it is suggested by one (`Suggestion.MatchesIncomingRecords`), and has no choice yet. */
+/** Whether `entry`'s record is suggested by a question (`Suggestion.MatchesIncomingRecords`) and has no choice of its own yet. */
 const isStillUndecided = (entry: PlanEntry.Type): boolean =>
   matchesWaitedOnBy(entry).length > 0 && RecordReviewed.isUndecided(entry)
 
+/** Whether the server may hold `entry`'s record, and which of what it holds is not certain (`Suggestion.MatchNotCertain`). */
+const hasUncertainServerMatch = ({ suggestion }: PlanEntry.Type): boolean =>
+  suggestion.reason._tag === 'MatchNotCertain'
+
+/** The keys of the terminal records of `plan` of which some constituent the server may hold ({@link hasUncertainServerMatch}). */
+const terminalKeysTheServerMayHold = (plan: ImportPlan.Type): HashSet.HashSet<RecordKey.Type> =>
+  HashSet.fromIterable(
+    Arr.filterMap(plan.entries.filter(hasUncertainServerMatch), (entry) =>
+      terminalKeyOf(plan, entry)
+    )
+  )
+
+/** The key of the terminal record of `entry`'s in `plan` (`ImportPlan.terminalEntryOf`). */
+const terminalKeyOf = (
+  plan: ImportPlan.Type,
+  entry: PlanEntry.Type
+): Option.Option<RecordKey.Type> => Option.map(terminalEntryOf(plan, entry), RecordKeyed.keyOf)
+
+/**
+ * Whether it is asked about which server record `entry`'s is, for all the
+ * records it is one with: nothing is decided for it in `plan`, and the
+ * server may hold it or one of those.
+ */
+const isAskedAboutOnServer = (plan: ImportPlan.Type, entry: PlanEntry.Type): boolean =>
+  isUndecided(plan, entry) &&
+  Option.exists(terminalKeyOf(plan, entry), (key) =>
+    HashSet.has(terminalKeysTheServerMayHold(plan), key)
+  )
+
+/**
+ * Whether each entry of `plan` waits for the answer of the question that
+ * suggested it: nothing is decided for its record
+ * (`ImportPlan.isUndecided`), a combination it is in included, but for one
+ * said to be one person with a record the server may hold
+ * ({@link isAskedAboutOnServer}). Which server record they all are is asked
+ * then, and who they are is answered.
+ */
+const waitsForAnswerIn = (plan: ImportPlan.Type): ((entry: PlanEntry.Type) => boolean) => {
+  const theServerMayHold = terminalKeysTheServerMayHold(plan)
+  return (entry) =>
+    matchesWaitedOnBy(entry).length > 0 &&
+    isUndecided(plan, entry) &&
+    !Option.exists(terminalKeyOf(plan, entry), (key) => HashSet.has(theServerMayHold, key))
+}
+
 /**
  * The records of `question` that wait for its answer in `plan`, in merge
- * order ({@link isStillUndecided}). The question is open while there is one.
- * A record listed with an uncertain server match is not among them: it is
- * asked about on its own.
+ * order ({@link waitsForAnswerIn}): those combined into a record nothing is
+ * decided for among them, as when that record is reset. The question is
+ * open while there is one. A record listed with an uncertain server match is
+ * not among them: it is asked about on its own.
  */
 const stillUndecidedOf = (plan: ImportPlan.Type, question: Type): readonly PlanEntry.Type[] => {
   const keysOfQuestion = HashSet.fromIterable(question.records.map(keyOfAsked))
+  const waitsForAnswer = waitsForAnswerIn(plan)
   return IncomingRecord.inMergeOrder(
     plan.entries.filter(
-      (entry) => HashSet.has(keysOfQuestion, RecordKeyed.keyOf(entry)) && isStillUndecided(entry)
+      (entry) => HashSet.has(keysOfQuestion, RecordKeyed.keyOf(entry)) && waitsForAnswer(entry)
+    )
+  )
+}
+
+/**
+ * The records of `question` that `plan` still asks about, in merge order:
+ * those that wait for its answer ({@link stillUndecidedOf}), and those listed
+ * beside them with an uncertain server match and no choice yet. Which of
+ * them to tick when the question is asked again is
+ * {@link tickedAtFirstOf} of these.
+ */
+const stillAskedAboutOf = (plan: ImportPlan.Type, question: Type): readonly RecordAskedAbout[] => {
+  const waiting = HashSet.fromIterable(stillUndecidedOf(plan, question).map(RecordKeyed.keyOf))
+  return Arr.filterMap(question.records, ({ entry: entryWhenRead, matches }) =>
+    Option.map(
+      Option.filter(
+        entryUnder(plan, RecordKeyed.keyOf(entryWhenRead)),
+        (entry) =>
+          HashSet.has(waiting, RecordKeyed.keyOf(entry)) ||
+          (hasUncertainServerMatch(entry) && RecordReviewed.isUndecided(entry))
+      ),
+      (entry) => ({ entry, matches })
     )
   )
 }
@@ -363,25 +475,70 @@ const savedAsNewBesideTicked = (
  */
 const firstStillUndecidedByKey = (
   plan: ImportPlan.Type
-): HashMap.HashMap<RecordKey.Type, RecordKey.Type> =>
-  HashMap.fromIterable(
-    recordsAskedAboutTogether(plan).flatMap((records) => {
-      const keysStillUndecided = records
-        .filter(({ entry }) => isStillUndecided(entry))
-        .map(keyOfAsked)
-      return keysStillUndecided.map((key) => [key, keysStillUndecided[0] ?? key] as const)
+): HashMap.HashMap<RecordKey.Type, RecordKey.Type> => {
+  const waitsForAnswer = waitsForAnswerIn(plan)
+  return HashMap.fromIterable(
+    questionsOf(plan).flatMap(({ records }) => {
+      const keysWaiting = records.filter(({ entry }) => waitsForAnswer(entry)).map(keyOfAsked)
+      return keysWaiting.map((key) => [key, keysWaiting[0] ?? key] as const)
     })
   )
+}
+
+/**
+ * The records of `plan` that name one of `question`'s by an identifier
+ * several of them carry, in a file that does not say which it means
+ * (`RecordReferences.Type`'s `unclearReferrals`), and that are linked to
+ * none of them as the choices stand: those who share it do not all go into
+ * one record. A record that is not added is none of them.
+ *
+ * @remarks
+ * Once the question is answered this is who the answer leaves on nobody:
+ * keeping two people separate says nothing of which of them such a record
+ * is about. While it is open, every such record is among them.
+ */
+const referrersLeftUnlinkedOf = (
+  plan: ImportPlan.Type,
+  question: Type
+): readonly PlanEntry.Type[] => {
+  const keysOfQuestion = HashSet.fromIterable(question.records.map(keyOfAsked))
+  const idWhereAddedOf = (key: RecordKey.Type): Option.Option<string> =>
+    entryUnder(plan, key).pipe(
+      Option.flatMap((entry) => terminalEntryOf(plan, entry)),
+      Option.flatMap(PlanEntry.idIfAdded)
+    )
+  const goIntoOneRecord = (keys: readonly RecordKey.Type[]): boolean =>
+    Option.exists(Option.all(keys.map(idWhereAddedOf)), (ids) =>
+      Option.isSome(onlyElement(Arr.dedupe(ids)))
+    )
+  const referrersLeft = HashSet.fromIterable(
+    plan.recordReferences.unclearReferrals
+      .filter(
+        ({ keys }) => keys.some((key) => HashSet.has(keysOfQuestion, key)) && !goIntoOneRecord(keys)
+      )
+      .map(({ referrer }) => referrer)
+  )
+  return plan.entries.filter(
+    (entry) =>
+      HashSet.has(referrersLeft, RecordKeyed.keyOf(entry)) &&
+      (isUndecided(plan, entry) ||
+        Option.isSome(Option.flatMap(terminalEntryOf(plan, entry), PlanEntry.idIfAdded)))
+  )
+}
 
 export {
   firstStillUndecidedByKey,
+  groupsAmong,
+  isAskedAboutOnServer,
   isStillUndecided,
   Presumption,
   presumptionOf,
   questionAskingAbout,
   questionsOf,
+  referrersLeftUnlinkedOf,
   savedAsNewBesideTicked,
+  stillAskedAboutOf,
   stillUndecidedOf,
   tickedAtFirstOf,
 }
-export type { RecordAskedAbout, TwoAtOdds, Type }
+export type { Group, RecordAskedAbout, TwoAtOdds, Type }

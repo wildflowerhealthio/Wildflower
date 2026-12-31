@@ -29,6 +29,12 @@ interface SharedReference {
   readonly keyByFileSet: HashMap.HashMap<FileSetId.Type<FormatKind>, RecordKey.Type>
 }
 
+/** A record that references one of several records of the import, `keys`, by an identifier they share, in a file that does not say which it means. */
+interface UnclearReferral {
+  readonly referrer: RecordKey.Type
+  readonly keys: Arr.NonEmptyReadonlyArray<RecordKey.Type>
+}
+
 /**
  * Who references each record of an import, the logical references that name
  * a record of the import, the import's external references, and the record
@@ -57,6 +63,8 @@ interface Type {
    * (`ReferenceTable.resolve`).
    */
   readonly shared: readonly SharedReference[]
+  /** Each reference that is one of several records' and names none of them (`RecordKeyIndex.recordKeysSharing`), by the record that holds it, in plan order. */
+  readonly unclearReferrals: readonly UnclearReferral[]
   /**
    * Each distinct external reference, in record order: an unlinked reference
    * a record's resource holds that points outside the import, since no
@@ -74,13 +82,21 @@ interface Type {
 
 /**
  * The record references of each record's `referrers`, `named` records, and
- * `shared` and `external` references, beside the `recordKeyIndex` the referrers were
+ * `shared`, unclear and `external` references, beside the `recordKeyIndex` the referrers were
  * read through.
  */
-const make = ({ referrers, named, shared, external, recordKeyIndex }: Type): Type => ({
+const make = ({
   referrers,
   named,
   shared,
+  unclearReferrals,
+  external,
+  recordKeyIndex,
+}: Type): Type => ({
+  referrers,
+  named,
+  shared,
+  unclearReferrals,
   external,
   recordKeyIndex,
 })
@@ -97,4 +113,4 @@ const referrersOf = (recordReferences: Type, key: RecordKey.Type): readonly Reco
   HashMap.get(recordReferences.referrers, key).pipe(Option.getOrElse(() => []))
 
 export { isReferenced, make, referrersOf }
-export type { NamedRecord, SharedReference, Type }
+export type { NamedRecord, SharedReference, Type, UnclearReferral }

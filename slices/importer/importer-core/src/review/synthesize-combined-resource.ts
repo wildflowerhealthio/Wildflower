@@ -15,14 +15,17 @@ import {
   FhirResourceSchema,
   hasIdentifier,
   identifiersOf,
+  ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Data, Either, Option, pipe, Schema, String as Str } from 'effect'
+import { Array as Arr, Data, Either, Equal, Option, pipe, Schema, String as Str } from 'effect'
 
 import {
   ImportPlan,
   IncomingRecord,
+  type PlanEntry,
   type RecordKey,
   RecordKeyed,
+  RecordKeyIndex,
   RecordReviewed,
 } from '../domain/index.ts'
 import {
@@ -448,17 +451,70 @@ const fieldValuesSetAside = (
 
 const decodeIdentifier = Schema.decodeUnknownOption(IdentifierAndReference.IdentifierSchema)
 
-/** A constituent beside the resource it states: its own, or for the terminal record what the synthesis started from. */
+/**
+ * A constituent beside the resource it states: its own, or for the terminal
+ * record what the synthesis started from. `asCopied` is that resource as the
+ * terminal record would hold it ({@link asHeldByTerminal}): what a synthesis
+ * takes from, and is compared with. The terminal record's is `stated`.
+ */
 interface ConstituentStating {
   readonly record: RecordKey.Type
   readonly stated: FhirResource
+  readonly asCopied: FhirResource
+}
+
+/**
+ * `entry`'s resource as reviewed as `terminal`'s record would hold it: each
+ * reference that names a record of the import in `entry`'s file, and would
+ * not name that one in the terminal record's, with the literal Place wrote
+ * that record under beside its `type`, `identifier` and `display`.
+ *
+ * @remarks
+ * Two files can give two doctors one number. So a reference by it copied
+ * from one file's record into the other's says whom its own file meant. One
+ * its own file leaves unclear stays as it is, and unlinked: nothing an edit
+ * adds is read as the terminal record's file means it
+ * (`RecordKeyIndex.recordKeyNamedByLogicalReference`).
+ */
+const asHeldByTerminal = (
+  plan: ImportPlan.Type,
+  terminal: PlanEntry.Type,
+  entry: PlanEntry.Type
+): FhirResource => {
+  const { recordKeyIndex } = plan.recordReferences
+  return ResourceReferences.mapReferences(
+    RecordReviewed.reviewedResourceOf(entry),
+    (heldReference) => {
+      const keyMeant = RecordKeyIndex.recordKeyNamedBy(
+        recordKeyIndex,
+        Option.some(entry),
+        heldReference
+      )
+      const keyRead = RecordKeyIndex.recordKeyNamedBy(
+        recordKeyIndex,
+        Option.some(terminal),
+        heldReference
+      )
+      return Option.filter(keyMeant, () => !Equal.equals(keyMeant, keyRead)).pipe(
+        Option.flatMap((key) => ImportPlan.get(plan, key)),
+        Option.map(({ record }) => ({
+          ...heldReference,
+          reference: IncomingRecord.provisionalLiteralOf(record),
+        })),
+        Option.getOrElse(() => heldReference)
+      )
+    }
+  )
 }
 
 /**
  * Each identifier `stated`, another constituent's resource, carries that
  * the write's union drops, not being qualified ({@link ValueSetAside}).
  */
-const identifiersSetAside = ({ record, stated }: ConstituentStating): readonly ValueSetAside[] =>
+const identifiersSetAside = ({
+  record,
+  stated,
+}: Omit<ConstituentStating, 'asCopied'>): readonly ValueSetAside[] =>
   pipe(
     Option.fromNullable(encodedFieldsOf(stated)['identifier']),
     Option.filter(Array.isArray),
@@ -482,26 +538,35 @@ const identifiersSetAside = ({ record, stated }: ConstituentStating): readonly V
 /**
  * Each value `stated`, a constituent's resource, holds that the
  * synthesis's `fields` do not ({@link ValueSetAside}), in the order of its
- * fields; nothing of the fields never compared (`resourceType`, `id`,
+ * fields, each as `stated` states it, though it is compared as copied; nothing of the fields never compared (`resourceType`, `id`,
  * `meta`, `identifier`, `text`).
  */
 const recordValuesSetAside = (
   choiceGroups: readonly (readonly string[])[],
   fields: Readonly<Record<string, unknown>>,
-  { record, stated }: ConstituentStating
-): readonly ValueSetAside[] =>
-  Object.entries(encodedFieldsOf(stated))
+  { record, stated, asCopied }: ConstituentStating
+): readonly ValueSetAside[] => {
+  const statedFields = encodedFieldsOf(stated)
+  /** `value`, the whole of `field` as copied or one entry of it, as `stated` states it. */
+  const asStated = (field: string, valueAsCopied: unknown, value: unknown): unknown => {
+    const statedValue = statedFields[field]
+    return value !== valueAsCopied && Array.isArray(valueAsCopied) && Array.isArray(statedValue)
+      ? statedValue[valueAsCopied.indexOf(value)]
+      : statedValue
+  }
+  return Object.entries(encodedFieldsOf(asCopied))
     .filter(([field, value]) => hasValue(value) && !FIELDS_NEVER_COMPARED.includes(field))
-    .flatMap(([field, value]) =>
-      fieldValuesSetAside(choiceGroups, fields, [field, value]).map(
+    .flatMap(([field, valueAsCopied]) =>
+      fieldValuesSetAside(choiceGroups, fields, [field, valueAsCopied]).map(
         ([valueSetAside, reason]): ValueSetAside => ({
           record,
           field,
-          value: fhirJsonOf(valueSetAside),
+          value: fhirJsonOf(asStated(field, valueAsCopied, valueSetAside)),
           reason,
         })
       )
     )
+}
 
 /** What a combination of several incoming records writes for the terminal one, before and after the others' content is taken. */
 interface SynthesizedCombination {
@@ -590,7 +655,7 @@ const synthesizedCombinationOf = (
         CombinedRecords.groupedByTerminalEntry(combinedPlan),
         recordsToCombine.terminal
       )
-    ).map((entry): ConstituentStating => ({
+    ).map((entry) => ({
       record: RecordKeyed.keyOf(entry),
       stated: RecordReviewed.reviewedResourceOf(entry),
     }))
@@ -599,14 +664,15 @@ const synthesizedCombinationOf = (
     const withoutEdit = resourceEditStartsFrom(possibleMerges, terminalWithoutEdit)
     const startsFrom = Option.getOrElse(RecordReviewed.editIfAny(terminal), () => withoutEdit)
     const otherConstituents = Arr.filterMap(recordsToCombine.otherConstituents, (record) =>
-      Option.map(ImportPlan.get(plan, record), (entry) => ({
+      Option.map(ImportPlan.get(plan, record), (entry): ConstituentStating => ({
         record,
         stated: RecordReviewed.reviewedResourceOf(entry),
+        asCopied: asHeldByTerminal(plan, terminal, entry),
       }))
     )
     const synthesis = synthesisOf(
       startsFrom,
-      otherConstituents.map(({ stated }) => stated)
+      otherConstituents.map(({ asCopied }) => asCopied)
     )
     const choiceGroups = choiceGroupsOf(startsFrom.resourceType)
     const synthesized = withIdentifiersOf(
@@ -628,7 +694,7 @@ const synthesizedCombinationOf = (
         ...synthesis.pipe(
           Option.map(({ fields }) =>
             [
-              { record: recordsToCombine.terminal, stated: startsFrom },
+              { record: recordsToCombine.terminal, stated: startsFrom, asCopied: startsFrom },
               ...otherConstituents,
             ].flatMap((constituent) => recordValuesSetAside(choiceGroups, fields, constituent))
           ),

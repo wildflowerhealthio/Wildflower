@@ -12,9 +12,9 @@ import {
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
-import { Option, pipe } from 'effect'
+import { HashSet, Option, pipe } from 'effect'
 
-import { MergeSequence } from '../../domain/index.ts'
+import { Contribution, MergeSequence } from '../../domain/index.ts'
 import { type MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
@@ -54,23 +54,41 @@ const gainsLink = (table: ReferenceTable.Type, resource: FhirResourceWithId): bo
     Option.isSome(linkFor(table, heldReference))
   )
 
+/** The top-level field of a resource the reference at `path` is in. */
+const topLevelFieldOf = (path: string): string => path.split(/[.[]/u)[0] ?? path
+
 /**
- * `resource` with each of its unlinked references given its link
- * ({@link linkFor}). Each keeps its `type`, `identifier` and `display`, and
- * every other reference stays as it is. So the links are completed, and
- * nothing the server record says is replaced.
+ * `resource`, the existing record with `mergeSequence` applied, with each
+ * unlinked reference it holds of its own given its link ({@link linkFor}).
+ * Each keeps its `type`, `identifier` and `display`, and every other
+ * reference stays as it is. So the links are completed, and nothing the
+ * server record says is replaced.
+ *
+ * @remarks
+ * A reference a contribution brings is landed already, as the record that
+ * holds it means it, and is left as that landed it: one left unlinked is on
+ * nobody, whoever's its identifier is besides.
  */
 const withLinksLanded = (
   table: ReferenceTable.Type,
+  mergeSequence: MergeSequence.Type,
   resource: FhirResourceWithId
-): FhirResourceWithId =>
-  ResourceReferences.mapReferences(resource, (heldReference) =>
+): FhirResourceWithId => {
+  const isBroughtIn = (field: string): boolean =>
+    mergeSequence.some(
+      Contribution.match({
+        Rewrite: () => true,
+        TakenFields: ({ fieldsTaken }) => HashSet.has(fieldsTaken, field),
+      })
+    )
+  return ResourceReferences.mapReferences(resource, (heldReference, path) =>
     pipe(
-      linkFor(table, heldReference),
+      isBroughtIn(topLevelFieldOf(path)) ? Option.none() : linkFor(table, heldReference),
       Option.map((link) => ({ ...heldReference, reference: link })),
       Option.getOrElse(() => heldReference)
     )
   )
+}
 
 /**
  * What is written for the existing record `mergeSequence` goes to, beside
@@ -102,7 +120,7 @@ const writeOfOneExisting = (
         gainsLink(table, existing)
       )
     ),
-    Option.map((toWrite) => withLinksLanded(table, toWrite)),
+    Option.map((toWrite) => withLinksLanded(table, mergeSequence, toWrite)),
     Option.map((written) => ({ written, references: ResourceReferences.collect(written) }))
   )
 
