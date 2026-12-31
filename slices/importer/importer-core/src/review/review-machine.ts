@@ -124,8 +124,10 @@ const applyReadAgainStarted = ({ state }: { readonly state: State }): State => (
  *   (`carryChoicesOver`). A choice made while the read again ran is carried
  *   over too.
  * - A choice for a record the new plan holds no entry for is not carried
- *   over, nor is a Save as new for a record read again with an identity
- *   match it lacked. Its key is among the choices not carried over.
+ *   over, nor is one the record as read again no longer allows
+ *   (`carryChoicesOver`), such as Save as new for a record with a match it
+ *   lacked, whatever its grade. Its key is among the choices not carried
+ *   over.
  * - No edit is carried over: the key of each record the reviewer edited is
  *   among the edits not carried over.
  * - The review is the new batch's (`reviewOf`), with a new resolution
