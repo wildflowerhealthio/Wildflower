@@ -25,6 +25,7 @@ import {
   combineRefusalOf,
   type RecordsToCombine,
 } from './combine-incoming-records.ts'
+import * as CombinedRecords from './combined-records.ts'
 
 /**
  * The records of a question said to be one person, and where that person
@@ -36,6 +37,10 @@ import {
  *   is none of the server records the question offers
  *   (`SamePersonQuestion.Type`'s `existingRecordsOffered`), so the terminal
  *   one is saved as new though one of them has an uncertain server match.
+ *   A record combined into one of them by hand, which the question does not
+ *   ask about, was offered no server record: while the server may hold it,
+ *   the terminal one is left undecided, and which server record they all
+ *   are is asked at it.
  * - `IntoExistingRecord`: each of `records`, one or more, goes into
  *   `existing`, a server record, as a pick of it does for one
  *   (`chooseExisting`). None is combined into another.
@@ -108,14 +113,20 @@ const planToAnswerOn = (
   )
 }
 
+/** The questions of `plan` that ask about one of the records under `keys`. */
+const questionsAskingAboutAnyOf = (
+  plan: ImportPlan.Type,
+  keys: readonly RecordKey.Type[]
+): readonly SamePersonQuestion.Type[] =>
+  SamePersonQuestion.questionsOf(plan).filter(({ records }) =>
+    records.some(({ entry }) => keys.some((key) => RecordKeyed.sameKey(entry, key)))
+  )
+
 /** `plan` as `answer` is applied on: {@link planToAnswerOn} for each question a record it names is in. */
 const planToApplyOn = (plan: ImportPlan.Type, answer: SamePersonAnswer): ImportPlan.Type => {
   const onePerson = Option.match(answer.onePerson, { onNone: () => [], onSome: keysOfOnePerson })
-  const named = [...onePerson, ...answer.savedAsNew]
   return Arr.reduce(
-    SamePersonQuestion.questionsOf(plan).filter(({ records }) =>
-      records.some(({ entry }) => named.some((key) => RecordKeyed.sameKey(entry, key)))
-    ),
+    questionsAskingAboutAnyOf(plan, [...onePerson, ...answer.savedAsNew]),
     plan,
     (answeredOn, question) => planToAnswerOn(answeredOn, question, onePerson)
   )
@@ -210,9 +221,36 @@ const withEachGoneInto = (
   )
 
 /**
+ * Whether the server may hold a constituent of the record under `terminal`
+ * in `combined` that no question about the records under `onePerson` asks
+ * about, with nothing decided for it (`SamePersonQuestion.isAskedAboutOnServer`):
+ * one combined by hand into one of them. No question offered its server
+ * records, so none is ruled out for it.
+ */
+const isServerMatchNotOfferedOpen = (
+  combined: ImportPlan.Type,
+  terminal: RecordKey.Type,
+  onePerson: readonly RecordKey.Type[]
+): boolean => {
+  const keysAskedAbout = questionsAskingAboutAnyOf(combined, onePerson).flatMap(({ records }) =>
+    records.map(({ entry }) => RecordKeyed.keyOf(entry))
+  )
+  return CombinedRecords.otherConstituentsOf(
+    CombinedRecords.groupedByTerminalEntry(combined),
+    terminal
+  ).some(
+    (entry) =>
+      !keysAskedAbout.some((key) => RecordKeyed.sameKey(entry, key)) &&
+      SamePersonQuestion.isAskedAboutOnServer(combined, entry)
+  )
+}
+
+/**
  * `answeredOn` with the records under `combination` combined
  * (`combineIncomingRecords`) and the terminal one saved as new, its edit
- * `editOfTerminal`.
+ * `editOfTerminal`. The terminal one is left undecided, to be asked which
+ * server record they all are, when the server may hold a constituent the
+ * question does not ask about ({@link isServerMatchNotOfferedOpen}).
  */
 const withCombinedAsNew = (
   answeredOn: ImportPlan.Type,
@@ -226,7 +264,9 @@ const withCombinedAsNew = (
     }),
     (combined) =>
       ImportPlan.setEdit(
-        ImportPlan.choose(combined, [terminal], RecordChoice.SaveAsNewRecord()),
+        isServerMatchNotOfferedOpen(combined, terminal, [terminal, ...otherConstituents])
+          ? combined
+          : ImportPlan.choose(combined, [terminal], RecordChoice.SaveAsNewRecord()),
         terminal,
         editOfTerminal
       )
