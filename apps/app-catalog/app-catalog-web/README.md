@@ -48,8 +48,26 @@ expectations go unmet:
    migrations seed carries that client the same way, less any grant HALO
    has no value for (the device grant); its other fields come from what its
    own project publishes.
-3. Run the tests that hold it: `vp test` here (`src/catalog.test.ts` decodes
-   the file and checks each Wildflower app against `branding-core`), and
+3. Add two or three screenshots, listed in `screenshots` right after
+   `iconUrl`, the most telling first. Each is a file at
+   `public/images/screenshots/<app>/<what-it-shows>.png`, published at
+   `https://app-catalog.wildflowerhealth.io/images/screenshots/<app>/<what-it-shows>.png`.
+   - **What they show:** the app doing what its `description` says, not a
+     sign-in, a consent card, an empty page or a page still loading, and with
+     no caption, frame or artwork added.
+   - **Size:** a phone in portrait, 390×844 CSS pixels at a device scale
+     factor of 2 (780×1688), the light theme, the viewport rather than the
+     whole page, under 300 KB. An app that only makes sense on a wide screen,
+     as the imaging viewer does, is 1280×800 at the same factor (2560×1600).
+   - **Synthetic data only.** The images are public. Every name, date, result
+     and image in them is made up: the
+     [Synthetic Data Loader](../../synthetic-data/synthetic-data-web/AGENTS.md)'s
+     people, a public sandbox's synthetic patients, or values invented for the
+     picture, never a real person's record, even a de-identified one. No real
+     account, address, token or server's name is in sight.
+4. Run the tests that hold it: `vp test` here (`src/catalog.test.ts` decodes
+   the file, checks each Wildflower app against `branding-core`, and checks
+   that every app's screenshots are files here), and
    `cargo test -p wildflowerhealthio-authorization-server
    app_catalog_preassigns_clients_as_seeded`, which checks each
    `preassignedCredentials`, and each Wildflower app's `launchUrl`, against
