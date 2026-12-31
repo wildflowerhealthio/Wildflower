@@ -8,10 +8,9 @@
 
 // The rest rule: a lifter rests from the end of their last set, or of a
 // warm-up since, to the start of their next set or warm-up, and how long is
-// enough. Read from the sets every time, as the
-// turn is, so nothing stores a rest or starts one. No pebble.h and no clock of
-// its own: the caller passes now, and the host tests drive it
-// (test/rest.test.ts).
+// enough. Read from the entries every time, as the turn is, so nothing stores
+// a rest or starts one. No pebble.h and no clock of its own: the caller passes
+// now, and the host tests drive it (test/rest.test.ts).
 
 // StrongLifts' rests after a hard set and after a failed one. The watch can't
 // tell an easy set, StrongLifts' 90 seconds, from a hard one.
@@ -61,9 +60,8 @@ bool rest_before_entered_set(
 
 // When the watch vibrates: once, at since + length_seconds. Returns false
 // when there is no rest, which there is not while a set is under way, for a
-// rest after a warm-up, and when
-// the rest was already over at the last entry (workouts_last_entered_at is at
-// or after it): that press is signal enough. The turn can also come later than
+// rest after a warm-up, and when the rest was already over at the last entry
+// (workouts_last_entered_at is at or after it): that press is signal enough. The turn can also come later than
 // the last entry, by an exercise chosen, an entry taken back or a start
 // cancelled, so the moment may already have passed: the caller checks it
 // against now. Read afresh after every change to the workouts.

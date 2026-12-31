@@ -155,6 +155,24 @@ static void prv_add_choices_of_what_is_next(
   }
 }
 
+bool workout_log_offers_warm_up_again(
+  const Session *session,
+  const Workouts *workouts,
+  const Entry *entry
+) {
+  const WorkoutExercise *at_exercise =
+    &workouts->workouts[entry->lifter].exercises[entry->exercise];
+  if (at_exercise->entered_set_count > 0 || at_exercise->sat_out) {
+    return false;
+  }
+  Entry last_entry;
+  uint8_t exercise_under_way;
+  bool is_last_entry = workouts_last_entry(session, workouts, &last_entry) &&
+    last_entry.entered_after_seconds == entry->entered_after_seconds;
+  return is_last_entry || !workouts_exercise_under_way(session, workouts, &exercise_under_way) ||
+    exercise_under_way == entry->exercise;
+}
+
 // Whether the lifters have got as far as an exercise: before that there is
 // nothing to finish.
 static bool prv_has_begun(const WorkoutLog *log) {

@@ -196,6 +196,16 @@ typedef struct {
 // held gives no such question.
 void workout_log_make(const HeldWorkouts *held, LogAsked asked, WorkoutLog *log);
 
+// Whether taking back entry, a warm-up, offers it again at the end of the log:
+// its lifter has entered no set and no sit-out at its exercise, and the
+// exercise is the one under way once it is taken back, as
+// workouts_take_back_entry leaves it.
+bool workout_log_offers_warm_up_again(
+  const Session *session,
+  const Workouts *workouts,
+  const Entry *entry
+);
+
 // Whether the plan's line is open while no stop is in it: before the start.
 bool workout_log_has_open_plan(const WorkoutLog *log);
 

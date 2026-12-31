@@ -290,10 +290,7 @@ static void prv_draw_warm_up(
     return;
   }
   prv_draw_answer(ctx, area, "undo warm-up?");
-  // It is offered again only before the lifter's first set there.
-  const WorkoutExercise *at_exercise =
-    &s_workouts.workouts[entry->lifter].exercises[entry->exercise];
-  if (!at_exercise->sat_out && at_exercise->entered_set_count == 0) {
+  if (workout_log_offers_warm_up_again(&s_session, &s_workouts, entry)) {
     text_line_draw(
       ctx,
       "to do it again",
