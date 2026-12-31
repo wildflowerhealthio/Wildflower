@@ -8,6 +8,7 @@ import { TextField } from '@wildflowerhealthio/react-tundraish'
 import { Array } from 'effect'
 import { type JSX, useId, useState } from 'react'
 
+import { useFiltersOpen } from './-filters-open.tsx'
 import styles from './-search-controls.module.css'
 
 /** Props for {@link FilterChip}. */
@@ -75,7 +76,7 @@ function SearchControls({
 }: SearchControlsProps): JSX.Element {
   const [typedQuery, setTypedQuery] = useState(query)
   const [lastSeenQuery, setLastSeenQuery] = useState(query)
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  const { filtersOpen, toggleFilters } = useFiltersOpen()
   const filtersDomId = useId()
   const selectedCount = selectedFilters.tags.length + selectedFilters.publisherIds.length
   if (query !== lastSeenQuery) {
@@ -98,9 +99,7 @@ function SearchControls({
         className={`button-2 outline ${styles['search-controls__filter-toggle']}`}
         aria-expanded={filtersOpen}
         aria-controls={filtersDomId}
-        onClick={() => {
-          setFiltersOpen((open) => !open)
-        }}
+        onClick={toggleFilters}
       >
         {selectedCount === 0 ? 'Filter' : `Filter (${selectedCount} on)`}
       </button>

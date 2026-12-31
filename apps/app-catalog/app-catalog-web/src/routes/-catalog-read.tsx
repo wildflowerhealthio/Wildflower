@@ -17,18 +17,17 @@ interface CatalogReadProps {
  */
 function CatalogRead({ children }: CatalogReadProps): JSX.Element {
   const catalogQuery = useCatalog()
+  // A catalog already read stays on screen when reading it again fails.
+  if (catalogQuery.data !== undefined) return children(catalogQuery.data)
   if (catalogQuery.isPending) return <PageLoading message="Loading the catalog…" />
-  if (catalogQuery.isError) {
-    return (
-      <CatalogReadError
-        error={catalogQuery.error}
-        retry={() => {
-          void catalogQuery.refetch()
-        }}
-      />
-    )
-  }
-  return children(catalogQuery.data)
+  return (
+    <CatalogReadError
+      error={catalogQuery.error}
+      retry={() => {
+        void catalogQuery.refetch()
+      }}
+    />
+  )
 }
 
 export { CatalogRead }

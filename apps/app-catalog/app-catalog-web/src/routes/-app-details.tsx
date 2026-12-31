@@ -85,9 +85,9 @@ const addressesOf = ({ email, phone, url }: AppCatalog.Contact): readonly Contac
 const ContactItem = ({ contact }: { readonly contact: AppCatalog.Contact }): JSX.Element => (
   <li>
     {contact.title}
-    {addressesOf(contact).map(({ href, text }) => (
+    {addressesOf(contact).map(({ href, text }, index) => (
       <Fragment key={href}>
-        {': '}
+        {index === 0 ? ': ' : ', '}
         <a href={href}>{text}</a>
       </Fragment>
     ))}
@@ -157,7 +157,7 @@ function AppDetails({ app }: { readonly app: AppCatalog.App }): JSX.Element {
           {Option.fromNullable(app.helpUrl).pipe(
             Option.map((helpUrl) => (
               <li key="help">
-                <a href={helpUrl}>Website</a>
+                <a href={helpUrl}>Help</a>
               </li>
             )),
             Option.getOrNull
