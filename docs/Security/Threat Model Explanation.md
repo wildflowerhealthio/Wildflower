@@ -112,9 +112,8 @@ In order of how bad losing them is:
   host app's builds all come from it. A malicious commit is a malicious app
   in the Owner's browser with the scopes it was approved for.
 - **An app the Owner approves.** Consent is the control. A SMART app granted
-  `patient/*.rs` reads the whole compartment, and the FHIR server does not
-  enforce patient compartments, so a patient-scoped token reads every
-  patient (#416).
+  `patient/*.rs` reads everything about the patient chosen for it, and one
+  granted `system/*.rs` everything about every patient.
 - **Traffic analysis.** The relay and anyone on the path see when the device
   is online, who connects, and how much.
 - **Denial of service.** The limits (connection caps, handshake timeouts,

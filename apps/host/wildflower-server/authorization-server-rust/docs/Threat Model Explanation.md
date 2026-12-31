@@ -179,9 +179,10 @@ which this doc assumes rather than repeats.
 - **The device's TLS.** The cookie's `Secure` and `__Host-` prefix, and the
   sign-in code travelling in a URL, assume the origin is only ever reached
   over the device-terminated TLS the tunnel provides.
-- **The FHIR server's own authorization.** HFS checks the token again, but it
-  does not enforce patient compartments (#416); `patient/` scopes read the
-  whole server.
+- **The FHIR server's own authorization.** HFS checks the token again, and
+  it is what confines a `patient/` scope to the patient the token names. A
+  `patient/` scope whose token names none, as the device flow's don't, reaches
+  nothing.
 - **The host app.** It mints sign-in codes in process; whoever can run code
   in that process is the Owner.
 
