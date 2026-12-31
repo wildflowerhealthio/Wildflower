@@ -1,48 +1,38 @@
 /** Why reading or changing what is set up on a server failed, for the reader. */
 
-import { ClientRegistration } from '@wildflowerhealthio/app-catalog-core-js/registration'
+import {
+  addFailureReasonOf,
+  removeFailureReasonOf,
+} from '@wildflowerhealthio/app-catalog-core-js/registration'
 import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
-import { Match, Option, Schema } from 'effect'
+import { Option } from 'effect'
 
-import type { AppChange } from './set-up-apps.ts'
+import { AppChange } from './set-up-apps.ts'
+
+/** What the reader can do about a sign-in that may not do something: the page offers to sign in again below. */
+const SIGN_IN_AGAIN_ADVICE = 'Sign in again and allow it.'
 
 /** Why what is set up couldn't be read. */
 const readFailureNoteOf = (failure: unknown): string =>
   isInsufficientScopeBody(failure)
-    ? 'Your sign-in isn’t allowed to see which apps are set up. Sign in again and allow it.'
+    ? `Your sign-in isn’t allowed to see which apps are set up. ${SIGN_IN_AGAIN_ADVICE}`
     : 'Couldn’t check which apps are set up on your server.'
 
-const REFUSED_REGISTRATION: Readonly<
-  Record<ClientRegistration.RegistrationRefused['error'], string>
-> = {
-  invalid_redirect_uri:
-    'Your server wouldn’t add it: its catalog entry doesn’t give a safe address to return you to after signing in.',
-  invalid_client_metadata:
-    'Your server wouldn’t add it: it didn’t accept this app’s catalog entry.',
-}
-
-/** Why `appChange` failed with `failure`, with the server's own words where it gave some. */
+/**
+ * Why `appChange` failed with `failure`: the registration slice's reason, the
+ * advice to sign in again when the sign-in may not make the change, and the
+ * server's own words where it gave some, quoted.
+ */
 const changeFailureNoteOf = (appChange: AppChange, failure: unknown): string => {
-  const verb = appChange._tag === 'Add' ? 'add' : 'remove'
-  return Match.value(failure).pipe(
-    Match.when(
-      Schema.is(ClientRegistration.RegistrationRefusedSchema),
-      ({ error, error_description: serverSaid }) =>
-        serverSaid.pipe(
-          Option.map((words) => `${REFUSED_REGISTRATION[error]} It said: “${words}”`),
-          Option.getOrElse(() => REFUSED_REGISTRATION[error])
-        )
-    ),
-    Match.when(
-      Schema.is(ClientRegistration.ServerDefinedClientSchema),
-      () => `Your server sets this app up itself, so you can’t ${verb} it.`
-    ),
-    Match.when(
-      isInsufficientScopeBody,
-      () => `Your sign-in isn’t allowed to ${verb} apps. Sign in again and allow it.`
-    ),
-    Match.orElse(() => `Couldn’t ${verb} it. Try again in a moment.`)
-  )
+  const { message, serverSaid } = AppChange.$match(appChange, {
+    Add: () => addFailureReasonOf(failure),
+    Remove: () => removeFailureReasonOf(failure),
+  })
+  return [
+    message,
+    ...(isInsufficientScopeBody(failure) ? [SIGN_IN_AGAIN_ADVICE] : []),
+    ...Option.toArray(Option.map(serverSaid, (words) => `It said: “${words}”`)),
+  ].join(' ')
 }
 
 export { changeFailureNoteOf, readFailureNoteOf }
