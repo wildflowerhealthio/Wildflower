@@ -10,14 +10,15 @@ use utoipa::ToSchema;
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::capabilities::{ClientView, Scoped};
 use crate::domain::client::{AllowedGrantType, ClientKind, RefreshPolicy};
+use crate::domain::kept_client::KeptClient;
 use crate::live_bindings::LiveClientsReader;
 
 /// A registered OAuth client as the Owner's "Trusted apps" list reads it. Every
 /// column of the `clients` row **except `secret_hash`**, which never leaves the
 /// server, and `registration_source`, with the three refresh columns as one
-/// `refreshPolicy`, plus `essential` — whether this is the
-/// host app's client or the browser-session client, which can't be disabled,
-/// so the list offers no switch for them.
+/// `refreshPolicy`, plus `essential` — whether the Owner needs the app to get
+/// in, so it can't be disabled and the list offers no switch for it — and
+/// `kept`, why the registration endpoint won't register over or delete it.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ClientBody {
@@ -43,9 +44,18 @@ pub(crate) struct ClientBody {
     /// Set while the client is disabled; `null` when it is enabled.
     #[schema(value_type = Option<String>, format = DateTime, required = true)]
     disabled_at: Option<DateTime<Utc>>,
-    /// Whether the Owner needs this app to get in (the host app's client or
-    /// the browser-session client); disabling it is refused.
+    /// The HALO catalog entry the app was registered for (RFC 7591
+    /// `software_id`); `null` when no registration named one.
+    #[schema(required = true)]
+    software_id: Option<String>,
+    /// Whether the Owner needs this app to get in (the host app's client, the
+    /// browser-session client, the Launcher's or the Authorization app's);
+    /// disabling it is refused.
     essential: bool,
+    /// Why the server keeps the app, which the registration endpoint neither
+    /// registers over nor deletes; `null` for an app it does.
+    #[schema(required = true)]
+    kept: Option<KeptClient>,
     /// How long the app's refresh-token families last once it has signed in.
     refresh_policy: RefreshPolicyBody,
 }
@@ -81,7 +91,13 @@ impl From<RefreshPolicy> for RefreshPolicyBody {
 }
 
 impl From<ClientView> for ClientBody {
-    fn from(ClientView { client, essential }: ClientView) -> Self {
+    fn from(
+        ClientView {
+            client,
+            essential,
+            kept,
+        }: ClientView,
+    ) -> Self {
         ClientBody {
             client_id: client.client_id,
             name: client.name,
@@ -91,7 +107,9 @@ impl From<ClientView> for ClientBody {
             allowed_grant_types: client.allowed_grant_types,
             registered_at: client.registered_at,
             disabled_at: client.disabled_at,
+            software_id: client.software_id,
             essential,
+            kept,
             refresh_policy: client.refresh_policy.into(),
         }
     }

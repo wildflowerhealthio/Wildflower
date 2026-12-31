@@ -8,6 +8,7 @@
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs}}
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/domain/essential_client.rs}}
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs}}
+{{#covers apps/host/wildflower-server/authorization-server-rust/src/domain/kept_client.rs}}
 
 A **client** is an app that asks for access to the Owner's FHIR server: a SMART app in a browser, a Pebble companion, the host app. It names itself with a `client_id` on every request. A client that can keep a secret is **confidential** and authenticates with [its credentials](<Client Credentials Explanation.md>); a client that can't (a single-page app, a native app) is **public**.
 
@@ -170,3 +171,15 @@ The host app's client is how the Owner reaches the server at all, the browser-se
 ### `is_host_ensured_client`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs is_host_ensured_client tests="tests::only_the_launcher_s_and_the_authorization_app_s_clients_are_ensured"}}
+
+## `domain::kept_client`
+
+**The server keeps the server-defined clients and the ones the host ensures**: the registration endpoint neither registers over nor deletes them. The Owner's list of clients says which, and why, so the launcher can tell before an add or a remove is refused. Whose client the caller is decides one more refusal, a caller deleting its own client, which no list can say.
+
+### `KeptClient`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/kept_client.rs KeptClient}}
+
+#### `of`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/kept_client.rs KeptClient::of tests="tests::a_client_is_kept_as_the_registration_endpoint_refuses_it"}}

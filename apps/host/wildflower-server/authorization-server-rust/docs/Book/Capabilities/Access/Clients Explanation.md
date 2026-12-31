@@ -6,7 +6,7 @@ The Owner's "Trusted apps" list is every registered [client](<../../Domain/Clien
 
 The [essential clients](<../../Domain/Client Explanation.md#item-is_essential_client>), the host app's, the browser-session client, the Launcher's and the Authorization app's, are how the Owner gets in, so **an essential app can't be disabled**, and the list offers no switch for it. Re-enabling one is allowed, so an essential app disabled by hand in the database can still be recovered.
 
-The launcher adds and removes apps through the registration endpoint (RFC 7591 and 7592). **Registering creates a client, or names one whose registration already covers what is presented; it never changes a registration.** A `client_id` no row holds becomes a client trusted on first use, the same row an Owner's first approval would write. For a `client_id` already registered, a registration within the row's only fills its blanks, an empty `software_id` and a name still equal to the `client_id`; one stepping outside it, or naming another `software_id`, is refused. **Deleting a client ends everything it holds**: its grants, its authorization codes, its code, device and session-widening requests whatever their state, the launch contexts bound to it, its refresh-token families, its live access tokens (its revocation epoch, moved to now before and again after the write), and its row. So a client registered again under the same id inherits nothing, a disable included. The id itself isn't barred: a later request under it at `/oauth/authorize` reaches the Owner as a new app's, as any id with no row does. Registering takes `wildflower/Client.c`, reading one client `wildflower/Client.r` and deleting `wildflower/Client.d`. **A client the server defines is never registered over or deleted**, only read, **nor is one the host ensures** (the Launcher's and the Authorization app's, refused by id whether or not a row holds it), and **no caller deletes its own client**.
+The launcher adds and removes apps through the registration endpoint (RFC 7591 and 7592). **Registering creates a client, or names one whose registration already covers what is presented; it never changes a registration.** A `client_id` no row holds becomes a client trusted on first use, the same row an Owner's first approval would write. For a `client_id` already registered, a registration within the row's only fills its blanks, an empty `software_id` and a name still equal to the `client_id`; one stepping outside it, or naming another `software_id`, is refused. **Deleting a client ends everything it holds**: its grants, its authorization codes, its code, device and session-widening requests whatever their state, the launch contexts bound to it, its refresh-token families, its live access tokens (its revocation epoch, moved to now before and again after the write), and its row. So a client registered again under the same id inherits nothing, a disable included. The id itself isn't barred: a later request under it at `/oauth/authorize` reaches the Owner as a new app's, as any id with no row does. Registering takes `wildflower/Client.c`, reading one client `wildflower/Client.r` and deleting `wildflower/Client.d`. **A client the server defines is never registered over or deleted**, only read, **nor is one the host ensures** (the Launcher's and the Authorization app's, refused by id whether or not a row holds it), and **no caller deletes its own client**. The list marks each client the server keeps that way with why ([`KeptClient`](<../../Domain/Client Explanation.md#item-KeptClient>)), so the launcher can tell before an add or a remove is refused.
 
 ## `domain::capabilities::access::clients`
 
@@ -30,6 +30,8 @@ The launcher adds and removes apps through the registration endpoint (RFC 7591 a
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientView}}
 
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientView::from}}
+
 ### `ClientsReader`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsReader}}
@@ -40,9 +42,9 @@ The launcher adds and removes apps through the registration endpoint (RFC 7591 a
 
 #### `list`
 
-The test names the essential apps by the [crate's own ids](<../Test Fixtures Explanation.md#clients>).
+The test names the essential and the host-ensured apps by the [crate's own ids](<../Test Fixtures Explanation.md#clients>).
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsReader::list tests="tests::list_flags_only_the_essential_clients"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsReader::list tests="tests::list_flags_the_essential_and_the_kept_clients"}}
 
 #### `get`
 

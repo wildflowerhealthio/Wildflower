@@ -1069,6 +1069,36 @@ pub fn owner_revocation_request(token: &str, body: Value) -> Request<Body> {
     )
 }
 
+/// `GET /authorization/clients` as `token`.
+pub async fn list_clients(g: &AuthorizationServer, token: &str) -> axum::response::Response {
+    g.router
+        .clone()
+        .oneshot(build_request(
+            Request::get("/authorization/clients")
+                .header("host", "127.0.0.1")
+                .header("authorization", format!("Bearer {token}")),
+            Body::empty(),
+        ))
+        .await
+        .expect("oneshot")
+}
+
+/// The `GET /authorization/clients` rows, asserting the list itself succeeded.
+pub async fn listed_clients(g: &AuthorizationServer, token: &str) -> Vec<Value> {
+    let res = list_clients(g, token).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    body_json(res.into_body())
+        .await
+        .as_array()
+        .expect("a JSON array")
+        .clone()
+}
+
+/// The row for `client_id` in a `GET /authorization/clients` listing, if listed.
+pub fn find_client<'a>(clients: &'a [Value], client_id: &str) -> Option<&'a Value> {
+    clients.iter().find(|c| c["clientId"] == client_id)
+}
+
 /// `PATCH /authorization/clients/{client_id}` with the raw JSON `body`, as `token`.
 pub async fn patch_client(
     g: &AuthorizationServer,

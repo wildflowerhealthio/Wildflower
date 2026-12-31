@@ -122,7 +122,10 @@ the row is created or widened only when the Owner approves — see
   does the seeding every boot runs.
 
 - **Owner management:** `GET /authorization/clients` lists every row (never the
-  secret hash) with an `essential` flag and its `refreshPolicy`.
+  secret hash) with an `essential` flag, its `refreshPolicy`, its
+  `softwareId`, and `kept`, why the registration endpoint refuses it:
+  `server_defined` or `host_ensured`, as the refusal names it. Each is
+  `null` when there is nothing to say.
   `PATCH /authorization/clients/:clientId` takes one of two bodies and answers
   with the updated row. `{ "refreshPolicy": … }` replaces the whole policy,
   each limit in seconds between one and the ceiling, or `null`.
@@ -255,7 +258,8 @@ each is [trusted on first use](#trust-on-first-use), not server-defined, so a
 copy of the app served elsewhere, such as a PR preview, still signs in under
 the same client through the Owner's warning, and the approval lasts until
 the server next starts. The rule lives in one place, `is_host_ensured_client`,
-which the registrar, the deleter and `is_essential_client` share.
+which the registrar, the deleter and `is_essential_client` share, and
+`GET /authorization/clients` marks both `kept: "host_ensured"`.
 
 ### Trust on first use
 

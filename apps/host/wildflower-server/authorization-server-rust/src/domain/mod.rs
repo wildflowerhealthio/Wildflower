@@ -69,6 +69,9 @@ pub(crate) mod essential_client;
 // The clients the host ensures at every boot, which the registration endpoint
 // can't register over or delete.
 pub(crate) mod host_ensured_client;
+// Why the server keeps a client, which the registration endpoint can't
+// register over or delete, as the Owner's list of clients says it.
+pub(crate) mod kept_client;
 // One authorization request, named by the key its consent surface looks it
 // up by: the host's wire shape for a consent.
 pub mod consent_key;

@@ -1175,6 +1175,99 @@ async fn a_disabled_host_ensured_client_is_enabled_at_boot() {
     );
 }
 
+/// The Owner's list carries the catalog entry a client was registered for,
+/// and why the server keeps each client the registration endpoint refuses,
+/// named as the refusal names it, whether or not the client is essential (the
+/// FHIR server UI's is kept but not essential). A client with neither, such as
+/// a SMART app the migrations seed, carries both as `null`.
+#[tokio::test]
+async fn the_list_names_each_client_s_software_id_and_why_the_server_keeps_it() {
+    let (g, owner_token, _db) = spin_up();
+    let res = register(&g, &owner_token, &catalog_metadata(CATALOG_CLIENT_ID)).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+
+    let clients = listed_clients(&g, &owner_token).await;
+    let listed = |client_id: &str| {
+        find_client(&clients, client_id).unwrap_or_else(|| panic!("{client_id} is listed"))
+    };
+    let registered = listed(CATALOG_CLIENT_ID);
+    assert_eq!(
+        registered,
+        &serde_json::json!({
+            "clientId": CATALOG_CLIENT_ID,
+            "name": "Catalog App",
+            "kind": "public",
+            "redirectUris": ["https://app.example/cb"],
+            "allowedScopes": ["openid", "patient/*.rs"],
+            "allowedGrantTypes": ["authorization_code", "refresh_token"],
+            "registeredAt": registered["registeredAt"],
+            "disabledAt": null,
+            "softwareId": "catalog-entry-1",
+            "essential": false,
+            "kept": null,
+            "refreshPolicy": registered["refreshPolicy"],
+        }),
+    );
+    let launcher = listed(LAUNCHER_CLIENT_ID);
+    assert_eq!(
+        launcher,
+        &serde_json::json!({
+            "clientId": LAUNCHER_CLIENT_ID,
+            "name": "Wildflower Launcher",
+            "kind": "public",
+            "redirectUris": ["https://apps.test/"],
+            "allowedScopes": [
+                "launch",
+                "launch/patient",
+                "wildflower/launch",
+                "system/*.cruds",
+                "wildflower/*.cruds",
+            ],
+            "allowedGrantTypes": ["authorization_code", "refresh_token"],
+            "registeredAt": launcher["registeredAt"],
+            "disabledAt": null,
+            "softwareId": null,
+            "essential": true,
+            "kept": "host_ensured",
+            "refreshPolicy": {
+                "idleTtlSeconds": 7_200,
+                "maxTtlSeconds": null,
+                "endsWithBrowserSession": true,
+            },
+        }),
+    );
+    for (client_id, essential, kept) in [
+        (WILDFLOWER_HOST_APP_CLIENT_ID, true, "server_defined"),
+        (BROWSER_SESSION_CLIENT_ID, true, "server_defined"),
+        (FHIR_UI_CLIENT_ID, false, "server_defined"),
+        (LAUNCHER_CLIENT_ID, true, "host_ensured"),
+        (AUTHORIZATION_APP_CLIENT_ID, true, "host_ensured"),
+    ] {
+        let client = listed(client_id);
+        assert_eq!(
+            (
+                client.get("essential"),
+                client.get("kept"),
+                client.get("softwareId")
+            ),
+            (
+                Some(&Value::from(essential)),
+                Some(&Value::from(kept)),
+                Some(&Value::Null)
+            ),
+            "{client_id}"
+        );
+    }
+    let seeded_smart_app = listed("941de68e6b59eb9dcc32df8ede89e636");
+    assert_eq!(
+        (
+            seeded_smart_app.get("kept"),
+            seeded_smart_app.get("softwareId")
+        ),
+        (Some(&Value::Null), Some(&Value::Null))
+    );
+}
+
 /// A copy of the launcher served elsewhere, such as a PR preview, signs in
 /// under the same client: its new redirect reaches the Owner with a
 /// warning, and approving it adds the redirect to the row until the next
