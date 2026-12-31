@@ -120,9 +120,13 @@ pub(crate) fn schedule_deletion(path: &Path) -> Result<(), DatabaseError> {
 }
 
 /// Whether the database at `path` has a pending-deletion marker.
-#[must_use]
-pub fn is_deletion_pending(path: &Path) -> bool {
-    marker_path(path).exists()
+///
+/// # Errors
+///
+/// Returns an error if the marker can't be looked for, so "can't tell" is never
+/// read as "not pending".
+pub fn is_deletion_pending(path: &Path) -> std::io::Result<bool> {
+    marker_path(path).try_exists()
 }
 
 /// Process every pending-deletion marker in `data_dir`: remove the database it

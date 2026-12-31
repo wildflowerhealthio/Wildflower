@@ -544,7 +544,10 @@ pub async fn set_up(
 /// so a start that fails part-way leaves the deletion pending and the next
 /// start does all of it. Runs before the FHIR API opens the folder.
 fn apply_scheduled_deletions(server_dir: &std::path::Path) -> anyhow::Result<()> {
-    if wildflowerhealthio_databases::is_deletion_pending(&server_dir.join(HEALTH_DATA_DB)) {
+    let health_data_goes =
+        wildflowerhealthio_databases::is_deletion_pending(&server_dir.join(HEALTH_DATA_DB))
+            .context("failed to check whether the health data is scheduled for deletion")?;
+    if health_data_goes {
         remove_dir_if_present(&server_dir.join(FHIR_EXPORTS_DIR))
             .context("failed to remove the deleted health data's exports")?;
     }
@@ -566,11 +569,8 @@ mod tests {
 
     /// A start whose exports removal fails keeps the health data's deletion
     /// pending, so the next start removes both.
-    #[cfg(unix)]
     #[test]
     fn a_failed_exports_removal_is_retried_at_the_next_start() {
-        use std::os::unix::fs::PermissionsExt;
-
         let server_dir = tempfile::tempdir().expect("temp server folder");
         let health_data = server_dir.path().join(HEALTH_DATA_DB);
         std::fs::write(&health_data, b"").expect("write the health data");
@@ -579,32 +579,30 @@ mod tests {
             b"",
         )
         .expect("write the marker");
-        let job_dir = server_dir.path().join(FHIR_EXPORTS_DIR).join("default/job");
-        std::fs::create_dir_all(&job_dir).expect("create a job folder");
-        std::fs::write(job_dir.join("output-Patient-0-1.ndjson"), b"{}").expect("write a part");
+        // A file where the exports folder should be: removing it as a folder
+        // fails, whatever the permissions of the user running the test.
+        let exports_dir = server_dir.path().join(FHIR_EXPORTS_DIR);
+        std::fs::write(&exports_dir, b"").expect("a file takes the folder's place");
 
-        // A job folder whose entries can't be removed fails the exports removal.
-        std::fs::set_permissions(&job_dir, std::fs::Permissions::from_mode(0o500))
-            .expect("make the job folder read-only");
         let first_start = apply_scheduled_deletions(server_dir.path());
-        std::fs::set_permissions(&job_dir, std::fs::Permissions::from_mode(0o700))
-            .expect("make the job folder writable");
 
         assert!(first_start.is_err(), "the first start fails");
         assert!(
-            wildflowerhealthio_databases::is_deletion_pending(&health_data),
+            wildflowerhealthio_databases::is_deletion_pending(&health_data).expect("look"),
             "the health data's deletion is still pending"
         );
+
+        std::fs::remove_file(&exports_dir).expect("the file goes");
+        let job_dir = exports_dir.join("default/job");
+        std::fs::create_dir_all(&job_dir).expect("create a job folder");
+        std::fs::write(job_dir.join("output-Patient-0-1.ndjson"), b"{}").expect("write a part");
 
         apply_scheduled_deletions(server_dir.path()).expect("the next start");
 
         assert!(!health_data.exists(), "the health data is removed");
+        assert!(!exports_dir.exists(), "the exports are removed");
         assert!(
-            !server_dir.path().join(FHIR_EXPORTS_DIR).exists(),
-            "the exports are removed"
-        );
-        assert!(
-            !wildflowerhealthio_databases::is_deletion_pending(&health_data),
+            !wildflowerhealthio_databases::is_deletion_pending(&health_data).expect("look"),
             "nothing is pending"
         );
     }

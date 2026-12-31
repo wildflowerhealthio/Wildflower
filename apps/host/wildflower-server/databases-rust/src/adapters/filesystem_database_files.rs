@@ -132,7 +132,7 @@ fn read_metadata(descriptor: &DatabaseDescriptor, path: &Path) -> DatabaseMetada
         size_bytes,
         table_count,
         modified_at,
-        pending_deletion: crate::files::is_deletion_pending(path),
+        pending_deletion: crate::files::is_deletion_pending(path).unwrap_or(false),
     }
 }
 

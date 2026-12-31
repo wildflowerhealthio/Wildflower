@@ -38,7 +38,8 @@ tracing = "0.1"
 # (tokio-util io) into an axum `Body::from_stream`.
 tokio = { workspace = true, features = ["rt", "fs"] }
 tokio-util = { version = "0.7", features = ["io"] }
-# The export's temp snapshot: a unique name beside the database, removed on drop.
+# The export's temp snapshot: a unique name beside the database, removed once
+# SQLite has written it.
 tempfile = "3"
 # The `DatabaseFiles` port's `read_catalogue_metadata` is `async` behind an
 # `Arc<dyn …>`, which native `async fn` can't do dyn-compatibly — so the port and
