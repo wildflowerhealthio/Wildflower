@@ -129,12 +129,13 @@ template rather than a special case.
   - `HeartRateTrace` and `WorkoutHeartRate` — a lifter's heart rate over a
     whole workout as a watch measures it, and what cuts it into a
     `HeartRateObservation` for each set and each rest `PerformedWorkout`
-    knows, and for each warm-up it is handed (`WarmUpSpans`); `forEachTimedSet`
+    knows, and for each warm-up it is handed (`WarmUpSpansByServiceRequestId`); `forEachTimedSet`
     finds each set's own again, and that of the rest after it. A warm-up is
-    stored only as the heart rate over it, and only when a set of its lift
-    follows: the rest from the lift before ends where it starts, and the rest
-    from its end to the lift's first set is `rest-after` that lift, its `note`
-    saying it follows the warm-up. So the recovery after a lift's last set
+    stored only as the heart rate over it, and only when its lift's first set
+    is timed and no timed set lies from its start to that set, so it can lie
+    in no rest but the one before that set: the rest from the lift before ends
+    where it starts, and the rest from its end to the lift's first set is
+    `rest-after` that lift, its `note` saying it follows the warm-up. So the recovery after a lift's last set
     ends where the next lift's warm-up starts. Nothing is stored for a set
     that isn't timed, a rest that isn't known, or where there is no reading.
     `PlannedWorkout.submit` takes one as `heartRate`, and the warm-ups as
