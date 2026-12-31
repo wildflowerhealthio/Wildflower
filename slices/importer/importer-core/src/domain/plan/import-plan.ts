@@ -117,9 +117,104 @@ const modifyEntries = ({
   }
 }
 
+/**
+ * The terminal entry of `entry`'s record: its own, unless its effective
+ * choice merges it into another incoming record
+ * (`RecordChoice.MergeIntoIncomingRecord`), when it is the terminal entry of
+ * that record. So a chain of merges is followed to its end, and the entry
+ * given back holds a terminal choice or none.
+ *
+ * @returns `None` when the chain names a record `plan` holds no entry for,
+ *   or comes back on itself. Nothing is decided for such a record.
+ *
+ * @remarks
+ * The one place that says every constituent of a record goes where its
+ * terminal constituent goes: their content, id and choice are those of the
+ * terminal one. It is read from the choices each time and stored nowhere, so
+ * no choice leaves a stale answer.
+ */
+const terminalEntryOf = (plan: Type, entry: PlanEntry.Type): Option.Option<PlanEntry.Type> => {
+  /** The entry at the end of the chain from `current`, having passed the entries of `passedKeys`. */
+  const endOfChainFrom = (
+    current: PlanEntry.Type,
+    passedKeys: HashSet.HashSet<RecordKey.Type>
+  ): Option.Option<PlanEntry.Type> =>
+    Option.match(RecordReviewed.nextConstituentOf(current), {
+      onNone: () => Option.some(current),
+      onSome: (nextConstituent) =>
+        HashSet.has(passedKeys, nextConstituent)
+          ? Option.none()
+          : Option.flatMap(get(plan, nextConstituent), (next) =>
+              endOfChainFrom(next, HashSet.add(passedKeys, nextConstituent))
+            ),
+    })
+  return RecordReviewed.isMergedIntoIncoming(entry)
+    ? endOfChainFrom(entry, HashSet.make(RecordKeyed.keyOf(entry)))
+    : Option.some(entry)
+}
+
+/**
+ * The choice that decides what becomes of `entry`'s record: the effective
+ * choice of its terminal entry ({@link terminalEntryOf}), a terminal choice
+ * (`RecordChoice.Terminal`). `None` while that entry has no choice, and when
+ * there is none.
+ */
+const terminalChoiceOf = (
+  plan: Type,
+  entry: PlanEntry.Type
+): Option.Option<RecordChoice.Terminal> =>
+  pipe(
+    terminalEntryOf(plan, entry),
+    Option.flatMap(RecordReviewed.effectiveChoiceOf),
+    Option.filter(RecordChoice.isTerminal)
+  )
+
+/**
+ * Whether nothing is decided for `entry`'s record, which blocks the write:
+ * its terminal entry ({@link terminalEntryOf}) has no effective choice
+ * (`RecordReviewed.isUndecided`), or there is none.
+ */
+const isUndecided = (plan: Type, entry: PlanEntry.Type): boolean =>
+  terminalEntryOf(plan, entry).pipe(
+    Option.map(RecordReviewed.isUndecided),
+    Option.getOrElse(() => true)
+  )
+
+/**
+ * The id `entry`'s record is added under: the one its terminal entry
+ * ({@link terminalEntryOf}) adds its record under (`PlanEntry.idIfAdded`).
+ * `None` when it is not added, and when nothing is decided.
+ *
+ * @remarks
+ * Read off the plan's choices alone, so every record's id is known before
+ * any record lands, and a landed record's choice writes or links under the
+ * same id. A record left out as unneeded keeps this id, though it is
+ * neither written nor linked.
+ */
+const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
+  Option.flatMap(terminalEntryOf(plan, entry), PlanEntry.idIfAdded)
+
+/**
+ * The keys of the records a decision is waited on, each once, in plan
+ * order: for each undecided record ({@link isUndecided}), its terminal
+ * record, where the decision is made, or the record itself when it has none.
+ *
+ * @remarks
+ * So the constituents of one record are one decision, however many of them
+ * are undecided.
+ */
+const keysToDecide = (plan: Type): readonly RecordKey.Type[] =>
+  pipe(
+    plan.entries.filter((entry) => isUndecided(plan, entry)),
+    Arr.map((entry) =>
+      RecordKeyed.keyOf(Option.getOrElse(terminalEntryOf(plan, entry), () => entry))
+    ),
+    Arr.dedupe
+  )
+
 /** The existing record `entry`'s effective choice merges it into; `None` for any other choice and for no choice. */
 const existingResourceIfMergeChosen = (entry: PlanEntry.Type): Option.Option<FhirResourceWithId> =>
-  Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.existingIfMerge)
+  Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.existingRecordOf)
 
 /**
  * Whether `entry`'s effective choice merges it into one of
@@ -172,6 +267,11 @@ const laterInMergeOrder = ({
  * An edit of a merge starts from the existing record with the records
  * ahead of it applied (`resourceEditStartsFrom`), so a change to what one
  * of those contributes moves where the edit starts.
+ *
+ * A record merged into an incoming record contributes nothing here, though
+ * it goes into the existing record its terminal record merges into: it
+ * brings its identifiers alone, which an edit cannot change and
+ * which are added whatever the edit says. So it moves the start of no edit.
  */
 const keysWithEditStartMoved = ({
   before,
@@ -259,5 +359,19 @@ const keysWithEditRemoved = ({
       : Option.none()
   })
 
-export { choose, get, has, keysWithEditRemoved, make, reset, setEdit, withEntries }
+export {
+  choose,
+  get,
+  has,
+  idIfAdded,
+  isUndecided,
+  keysToDecide,
+  keysWithEditRemoved,
+  make,
+  terminalChoiceOf,
+  terminalEntryOf,
+  reset,
+  setEdit,
+  withEntries,
+}
 export type { Type }

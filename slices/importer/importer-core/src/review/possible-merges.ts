@@ -273,7 +273,7 @@ const resourceEditStartsFrom = (
   record: RecordKeyed.Type & RecordReviewed.Type
 ): FhirResource =>
   Option.getOrElse(RecordReviewed.editIfAny(record), () =>
-    RecordReviewed.effectiveChoiceIfMerge(record).pipe(
+    RecordReviewed.effectiveChoiceIfMergeIntoExisting(record).pipe(
       Option.map((merge) => mergedResourceOf(possibleMerges, record, merge)),
       Option.getOrElse(() => IncomingResource.resourceOf(record))
     )

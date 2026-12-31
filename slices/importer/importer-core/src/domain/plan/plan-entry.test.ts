@@ -4,13 +4,27 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   drBrown,
   entryOf,
+  exactMatches,
+  fuzzyMatches,
+  keyByBatchScopedKey,
   reasonHoldingMatchesOf,
+  serverHolding,
+  stored,
+  tyraWire,
+  OTHER_SOURCE,
   prescription,
   samplePlan,
   storedBrown,
   storedTyra,
   tyraA,
 } from '../../testing/import-plan.test-helpers.ts'
+import {
+  entryIn,
+  fromLab,
+  fromPharmacy,
+  storedTyra as storedLabTyra,
+} from '../../testing/incoming-merges.test-helpers.ts'
+import { planOf } from '../../testing/resolve-plan.test-helpers.ts'
 import * as IncomingResource from '../records/incoming-resource.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
@@ -28,6 +42,10 @@ import * as Suggestion from './suggestion.ts'
 
 const prescriptionKey = RecordKeyed.keyOf(prescription)
 const drBrownKey = RecordKeyed.keyOf(drBrown)
+
+/** A merge into the incoming record under the key given `batchScopedKey`. */
+const mergeIntoIncoming = (batchScopedKey: string): RecordChoice.Type =>
+  RecordChoice.MergeIntoIncomingRecord({ nextConstituent: keyByBatchScopedKey(batchScopedKey) })
 
 /** The entry of the record under `key` in `plan`. */
 const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): PlanEntry.Type =>
@@ -86,16 +104,17 @@ describe('PlanEntry.withChoice, withChoiceCleared and withEdit', () => {
 })
 
 describe('PlanEntry.idIfAdded', () => {
-  it('should give the existing record’s id for a merge, the id if saved as new for a record saved as new, and none for one not added', () => {
-    // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges, and Tyra again, not added
+  it('should give the existing record’s id for a merge, the id if saved as new for a record saved as new, and none for one not added or merged into an incoming record', () => {
+    // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges, and Tyra again, not added, then merged into the prescription's record
     const { entries } = samplePlan()
     const [tyra, prescriptionEntry] = entries
     if (tyra === undefined || prescriptionEntry === undefined)
       throw new Error('The sample plan has three records')
     const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
+    const mergedIntoIncoming = PlanEntry.withChoice(tyra, mergeIntoIncoming('rx-2'))
 
     // Act
-    const ids = [...entries, notAdded].map(PlanEntry.idIfAdded)
+    const ids = [...entries, notAdded, mergedIntoIncoming].map(PlanEntry.idIfAdded)
 
     // Assert
     expect(ids).toEqual([
@@ -103,12 +122,13 @@ describe('PlanEntry.idIfAdded', () => {
       Option.some(PlanEntry.idIfSavedAsNew(prescriptionEntry)),
       Option.some('pr-1'),
       Option.none(),
+      Option.none(),
     ])
   })
 })
 
 describe('PlanEntry.keepsEdit', () => {
-  it('should keep an edit between two choices when neither merges, or both merge into one existing record whatever fields each takes', () => {
+  it('should keep an edit between two choices when neither merges, or both merge into one existing record whatever fields each takes, or into one incoming record', () => {
     // Arrange — Dr. Brown with no suggestion, under each choice beside where its edit stands
     const undecided = entryOf([drBrown], (found) =>
       Suggestion.make(Option.none(), reasonHoldingMatchesOf(found))
@@ -128,6 +148,9 @@ describe('PlanEntry.keepsEdit', () => {
         'Dr. Brown merged',
       ],
       [Option.some(RecordChoice.mergeTakingNoField(storedTyra)), 'Tyra merged'],
+      [Option.some(mergeIntoIncoming('lab-brown')), 'the lab’s Dr. Brown merged'],
+      [Option.some(mergeIntoIncoming('lab-brown')), 'the lab’s Dr. Brown merged'],
+      [Option.some(mergeIntoIncoming('rx-brown')), 'the pharmacy’s Dr. Brown merged'],
     ]
     const entries = choices.map(([chosen]) =>
       Option.match(chosen, {
@@ -146,6 +169,54 @@ describe('PlanEntry.keepsEdit', () => {
       choices.map(([, beforePlace]) => choices.map(([, afterPlace]) => beforePlace === afterPlace))
     )
   })
+})
+
+describe('PlanEntry.hasIdentityMatchThatMayBeItsOwn', () => {
+  it.each([
+    { found: 'nothing', searchResult: Option.none(), mayBeItsOwn: false },
+    {
+      found: 'a record carrying its identifier',
+      searchResult: Option.some(exactMatches(storedLabTyra)),
+      mayBeItsOwn: true,
+    },
+    {
+      found: 'a record carrying its identifier that is evidently a stranger, born another day',
+      searchResult: Option.some(
+        exactMatches(
+          stored({
+            ...tyraWire('rx-tyra', { birthDate: '1950-01-01' }, OTHER_SOURCE),
+            id: 'stranger',
+          })
+        )
+      ),
+      mayBeItsOwn: false,
+    },
+    {
+      found: 'a record by name alone',
+      searchResult: Option.some(fuzzyMatches([storedLabTyra, 'probable'])),
+      mayBeItsOwn: false,
+    },
+  ])(
+    'should say whether a match on the server may be the record’s own when it found $found',
+    ({ searchResult, mayBeItsOwn }) => {
+      // Arrange
+      const plan = planOf(
+        [fromLab, fromPharmacy],
+        serverHolding(
+          Option.match(searchResult, {
+            onNone: () => [],
+            onSome: (found) => [[RecordKeyed.keyOf(fromPharmacy), found] as const],
+          })
+        )
+      )
+
+      // Act
+      const hasIt = PlanEntry.hasIdentityMatchThatMayBeItsOwn(entryIn(plan, fromPharmacy))
+
+      // Assert
+      expect(hasIt).toBe(mayBeItsOwn)
+    }
+  )
 })
 
 describe('PlanEntry, an edit when the choice changes', () => {
@@ -176,7 +247,7 @@ describe('PlanEntry, an edit when the choice changes', () => {
     expect(changes.map(({ edit }) => edit)).toEqual(changes.map(() => edited.edit))
   })
 
-  it('should remove the edit when the choice moves into, out of, or between merges', () => {
+  it('should remove the edit when the choice moves into, out of, or between merges, into an existing record or an incoming one', () => {
     // Arrange — the prescription, suggested Save as new, and Dr. Brown, suggested a merge into his stored record, each edited
     const editedPrescription = editedUnder(prescriptionKey)
     const editedBrown = editedUnder(drBrownKey)
@@ -186,6 +257,8 @@ describe('PlanEntry, an edit when the choice changes', () => {
       PlanEntry.withChoice(editedPrescription, RecordChoice.mergeTakingNoField(storedBrown)),
       PlanEntry.withChoice(editedBrown, RecordChoice.DontAdd()),
       PlanEntry.withChoice(editedBrown, RecordChoice.mergeTakingNoField(storedTyra)),
+      PlanEntry.withChoice(editedPrescription, mergeIntoIncoming('rx-2')),
+      PlanEntry.withChoice(editedBrown, mergeIntoIncoming('lab-brown')),
     ]
 
     // Assert

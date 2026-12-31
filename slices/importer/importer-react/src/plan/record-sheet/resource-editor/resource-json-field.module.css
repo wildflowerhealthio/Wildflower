@@ -1,0 +1,20 @@
+/* The text field a record's JSON is shown or edited in. */
+.resource-json-field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 220px;
+  padding: var(--space-5);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  border: 1px solid var(--element-color-border);
+  border-radius: var(--input-border-radius);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-2);
+  line-height: var(--line-height-4);
+  resize: vertical;
+}
+
+/* A field that only shows: on the sunken surface, so it reads apart from one that is edited. */
+.resource-json-field:read-only {
+  background: var(--color-sunken);
+}

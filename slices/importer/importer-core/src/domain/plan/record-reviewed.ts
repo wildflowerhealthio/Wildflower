@@ -8,6 +8,7 @@ import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { type Data, Option } from 'effect'
 
 import * as IncomingResource from '../records/incoming-resource.ts'
+import type * as RecordKey from '../records/record-key.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
@@ -53,7 +54,7 @@ interface Review {
  * them.
  *
  * This is where review ends, never what resolving makes of it: the id the
- * record is written under (`PlanEntry.idIfAdded`), how the plan counts it
+ * record is written under (`ImportPlan.idIfAdded`), how the plan counts it
  * (`PlanResolution.Label`), its resource as resolved and what is written
  * for it are read from the entry and its resolved record. And nothing here
  * changes a review: only an entry does (`PlanEntry.withChoice`,
@@ -90,12 +91,28 @@ const effectiveChoiceOf = (holder: Type): Option.Option<RecordChoice.Type> =>
  * it merges the record into an existing record; `None` for any other choice
  * and for no choice.
  */
-const effectiveChoiceIfMerge = (
+const effectiveChoiceIfMergeIntoExisting = (
   holder: Type
 ): Option.Option<Data.TaggedEnum.Value<RecordChoice.Type, 'MergeIntoExistingRecord'>> =>
   Option.filter(effectiveChoiceOf(holder), RecordChoice.is('MergeIntoExistingRecord'))
 
-/** Whether `holder`'s record has no effective choice ({@link effectiveChoiceOf}), which blocks the write. */
+/**
+ * The key of the next constituent the effective choice of `holder`'s record
+ * ({@link effectiveChoiceOf}) merges it into; `None` for a terminal choice
+ * and for no choice.
+ */
+const nextConstituentOf = (holder: Type): Option.Option<RecordKey.Type> =>
+  Option.flatMap(effectiveChoiceOf(holder), RecordChoice.nextConstituentOf)
+
+/** Whether the effective choice of `holder`'s record merges it into another incoming record. */
+const isMergedIntoIncoming = (holder: Type): boolean => Option.isSome(nextConstituentOf(holder))
+
+/**
+ * Whether `holder`'s record has no effective choice ({@link effectiveChoiceOf}).
+ * Read of an entry alone; whether anything is decided for a record merged
+ * into an incoming record is the plan's `ImportPlan.isUndecided`, which asks
+ * this of its terminal entry.
+ */
 const isUndecided = (holder: Type): boolean => Option.isNone(effectiveChoiceOf(holder))
 
 /** Whether the reviewer chose something other than the suggestion's choice for `holder`'s record. */
@@ -131,12 +148,14 @@ const reviewedResourceOf = (holder: Type): FhirResource =>
 
 export {
   editIfAny,
-  effectiveChoiceIfMerge,
+  effectiveChoiceIfMergeIntoExisting,
   effectiveChoiceOf,
   isAskedOfReviewer,
   isChanged,
   isEdited,
+  isMergedIntoIncoming,
   isUndecided,
+  nextConstituentOf,
   reviewedResourceOf,
   reviewOf,
   suggestedChoiceOf,

@@ -12,22 +12,23 @@ import styles from './go-to-record-button.module.css'
 interface GoToRecordButtonProps {
   /** The plan under review, which finds the record's card. */
   readonly plan: ImportPlan.Type
-  /** The keys of the records that have no choice, in plan order. */
-  readonly undecided: Arr.NonEmptyReadonlyArray<RecordKey.Type>
+  /** The keys of the records a decision is waited on (`ImportPlan.keysToDecide`). */
+  readonly keysToDecide: Arr.NonEmptyReadonlyArray<RecordKey.Type>
 }
 
 /**
- * "2 records need a decision", beside a waiting Import while a record has no
- * choice: why Import waits, and a way to the first such record. Scrolls its
+ * "2 records need a decision", beside a waiting Import while a decision is
+ * still to be made: why Import waits, and a way to the first record to
+ * decide. Scrolls its
  * card into view, smoothly unless the reader asked for reduced motion, and
  * focuses its first radio without a second scroll. It is as wide as the
  * widest count of the plan's records would make it, so a decision made
  * leaves it, and Import beside it, as wide as before.
  */
-const GoToRecordButton = ({ plan, undecided }: GoToRecordButtonProps): JSX.Element => {
+const GoToRecordButton = ({ plan, keysToDecide }: GoToRecordButtonProps): JSX.Element => {
   const handleGoToRecord = (): void => {
     const card = Option.flatMapNullable(
-      manualInspectionRecordCardDomIdOf(plan, undecided[0]),
+      manualInspectionRecordCardDomIdOf(plan, keysToDecide[0]),
       (domId) => document.getElementById(domId)
     )
     if (Option.isNone(card)) return
@@ -47,7 +48,7 @@ const GoToRecordButton = ({ plan, undecided }: GoToRecordButtonProps): JSX.Eleme
         labels: [needsADecisionLabel(1), needsADecisionLabel(widestCountUpTo(plan.entries.length))],
       })}
     >
-      {needsADecisionLabel(undecided.length)}
+      {needsADecisionLabel(keysToDecide.length)}
     </LinkButton>
   )
 }

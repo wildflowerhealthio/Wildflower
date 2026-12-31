@@ -1,9 +1,12 @@
 import { cleanup, screen } from '@testing-library/react'
+import { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
+import { Option } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   incomingRecordOf,
+  mergedPairOf,
   needingDecision,
   newObservationOf,
   planOfEntries,
@@ -31,7 +34,13 @@ describe('SummaryCard', () => {
     const withNoneOpen = reviewedPlanOf(planOfEntries([newObservationOf(0)]))
 
     const shown = [withOpen, withNoneOpen].map((review) => {
-      renderInPlanContexts(<SummaryCard totals={review.totals} batch={review} />)
+      renderInPlanContexts(
+        <SummaryCard
+          totals={review.totals}
+          batch={review}
+          recordsToDecide={ImportPlan.keysToDecide(review.plan).length}
+        />
+      )
       const read = {
         title: screen.getByRole('heading').textContent,
         open: screen.queryByText(openLine(1)) !== null,
@@ -46,13 +55,32 @@ describe('SummaryCard', () => {
     ])
   })
 
+  it('says one open for a record merged into a record that needs a decision', () => {
+    const review = reviewedPlanOf(mergedPairOf(Option.none()).plan)
+
+    renderInPlanContexts(
+      <SummaryCard
+        totals={review.totals}
+        batch={review}
+        recordsToDecide={ImportPlan.keysToDecide(review.plan).length}
+      />
+    )
+
+    expect({
+      // Anchored to a presence: the plan counts both records as open.
+      openRecords: review.totals.overall.byLabel.Open,
+      saysOneOpen: screen.queryByText(openLine(1)) !== null,
+    }).toEqual({ openRecords: 2, saysOneOpen: true })
+  })
+
   it('says aloud that the plan is not imported yet, and importing while its write is in flight', () => {
     const review = reviewedPlanOf(planOfEntries([newObservationOf(0)]))
 
     const kickers = [false, true].map((writeInFlight) => {
-      renderInPlanContexts(<SummaryCard totals={review.totals} batch={review} />, {
-        writeInFlight,
-      })
+      renderInPlanContexts(
+        <SummaryCard totals={review.totals} batch={review} recordsToDecide={0} />,
+        { writeInFlight }
+      )
       const kicker = screen.getByText(writeInFlight ? IMPORTING_PLAN_KICKER : IMPORT_PLAN_KICKER)
       const live = kicker.getAttribute('aria-live')
       cleanup()

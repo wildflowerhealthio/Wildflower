@@ -14,8 +14,6 @@ import {
 import { Array as Arr, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
 import {
-  type ContributionsMemo,
-  type DifferencesMemo,
   ExistingRecord,
   ImportPlan,
   IncomingResource,
@@ -85,8 +83,8 @@ const existingRecordAsReadAgain = (
 /**
  * `reviewerChoice`, made on `earlierEntry`, as it is kept on
  * `entryReadAgain`, the entry of the plan read again for the same record.
- * `mergeSequencesBeforeEntry` is what has accumulated into existing when
- * the record's turn comes.
+ * `planReadAgain` is that plan as suggested, and `mergeSequencesBeforeEntry` is
+ * what has accumulated into existing when the record's turn comes.
  *
  * - A merge is kept, adjusted. It goes into its server record as the plan
  *   read again found it ({@link existingRecordAsReadAgain}). Of its fields taken, it
@@ -96,11 +94,15 @@ const existingRecordAsReadAgain = (
  *   match it lacked ({@link hasNewMatch}): the reviewer chose with that
  *   server record never offered, so they decide again and it is `None`. It is `None` too for a record only its edit,
  *   which is not kept, names a patient of ({@link onlyEditNamesPatient}).
+ * - A merge into an incoming record is kept as it is, unless the plan read
+ *   again holds no record under its key, or the record read again has a
+ *   match it lacked, as for Save as new, or an identity match on the server
+ *   that may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`),
+ *   which is where it goes.
  * - Don't add is kept as it is.
  */
 const keptChoiceOf = (
-  differencesMemo: DifferencesMemo.Type,
-  contributionsMemo: ContributionsMemo.Type,
+  planReadAgain: ImportPlan.Type,
   mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
   earlierEntry: PlanEntry.Type,
   entryReadAgain: PlanEntry.Type,
@@ -110,8 +112,8 @@ const keptChoiceOf = (
     Match.tag('MergeIntoExistingRecord', ({ existing, fieldsTaken }) => {
       const existingAsReadAgain = existingRecordAsReadAgain(entryReadAgain, existing)
       const { differences } = possibleMergeOf(
-        differencesMemo,
-        contributionsMemo,
+        planReadAgain.differencesMemo,
+        planReadAgain.contributionsMemo,
         mergeSequencesBeforeEntry,
         entryReadAgain,
         existingAsReadAgain
@@ -123,6 +125,14 @@ const keptChoiceOf = (
           fieldsTaken: HashSet.intersection(fieldsTaken, fieldsStillDiffering),
         })
       )
+    }),
+    Match.tag('MergeIntoIncomingRecord', ({ nextConstituent }) => {
+      const goesToServerRecord = PlanEntry.hasIdentityMatchThatMayBeItsOwn(entryReadAgain)
+      const hasMatchNotYetOffered = hasNewMatch(earlierEntry, entryReadAgain)
+      const isOtherRecordGone = !ImportPlan.has(planReadAgain, nextConstituent)
+      return goesToServerRecord || hasMatchNotYetOffered || isOtherRecordGone
+        ? Option.none()
+        : Option.some(reviewerChoice)
     }),
     Match.tag('SaveAsNewRecord', () => {
       const hasMatchNotYetOffered = hasNewMatch(earlierEntry, entryReadAgain)
@@ -190,7 +200,10 @@ const onlyEditNamesPatient = ({
  * another record: a health card province changing a Patient's identifier,
  * for example.
  *
- * Don't add is kept as it is, and so is Save as new, but for two records.
+ * A merge into an incoming record is kept, unless its own record is read
+ * again with a match it lacked or with an identity match that may be its
+ * own, or the other record is no longer in the plan. Don't add is kept as
+ * it is, and so is Save as new, but for two records.
  * One is read again with a match it lacked, whatever its grade: the
  * reviewer chose Save as new with that server record never offered, and it
  * may be the record itself, landed by a write that got no answer.
@@ -231,14 +244,7 @@ const keepChoices = ({
     pipe(
       HashMap.get(reviewerChoices, RecordKeyed.keyOf(entryReadAgain)),
       Option.flatMap(({ earlierEntry, reviewerChoice }) =>
-        keptChoiceOf(
-          onto.differencesMemo,
-          onto.contributionsMemo,
-          mergeSequencesBeforeEntry,
-          earlierEntry,
-          entryReadAgain,
-          reviewerChoice
-        )
+        keptChoiceOf(onto, mergeSequencesBeforeEntry, earlierEntry, entryReadAgain, reviewerChoice)
       ),
       Option.map((keptChoice) => PlanEntry.withChoice(entryReadAgain, keptChoice)),
       Option.getOrElse(() => entryReadAgain)

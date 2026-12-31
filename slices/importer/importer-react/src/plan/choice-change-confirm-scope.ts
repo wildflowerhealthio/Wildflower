@@ -12,12 +12,13 @@ import type { ChoiceChangeEvent } from '../use-import-machine.ts'
  */
 type ChoiceChangeConfirmScope = 'Record' | 'Records' | 'RecordsAndLaterRecords'
 
-/** The keys of the records `change` names: its keys, or the one an existing record is picked for. */
+/** The keys of the records `change` names: its keys, the one an existing record is picked for, or those merged into another incoming record. */
 const keysOf = (change: ChoiceChangeEvent): readonly RecordKey.Type[] =>
   Match.valueTags(change, {
     ChoiceMade: ({ keys }) => keys,
     ChoicesReset: ({ keys }) => keys,
     ExistingRecordPicked: ({ key }) => [key],
+    IncomingRecordsMerged: ({ otherConstituents }) => otherConstituents,
   })
 
 /**

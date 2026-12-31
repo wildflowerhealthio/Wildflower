@@ -1,5 +1,10 @@
 import { act, cleanup, type RenderResult, screen, within } from '@testing-library/react'
-import { PlanEntry, RecordChoice, Suggestion } from '@wildflowerhealthio/importer-core/domain'
+import {
+  ImportPlan,
+  PlanEntry,
+  RecordChoice,
+  Suggestion,
+} from '@wildflowerhealthio/importer-core/domain'
 import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
@@ -14,6 +19,7 @@ import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   emptyPickedFile,
   incomingRecordOf,
+  mergedPairOf,
   needingDecision,
   planOfEntries,
   probableMatch,
@@ -240,6 +246,20 @@ describe('WriteSection', () => {
       writeDisabled: true,
       describedByStatus: true,
     })
+  })
+
+  it('counts one decision for a record merged into a record that needs one', () => {
+    const merged = reviewedPlanOf(mergedPairOf(Option.none()).plan)
+
+    renderSection(merged)
+
+    expect({
+      // Anchored to a presence: nothing is decided for either of the two records.
+      undecided: merged.write._tag === 'Blocked' ? merged.write.undecided.length : 0,
+      keysToDecide: ImportPlan.keysToDecide(merged.plan).length,
+      status: screen.getByRole('status').textContent,
+      goToRecord: screen.queryAllByRole('button', { name: needsADecisionLabel(1) }).length,
+    }).toEqual({ undecided: 2, keysToDecide: 1, status: needsADecisionLabel(1), goToRecord: 1 })
   })
 
   it("announces each state from one status line, the card's, there in every state", () => {

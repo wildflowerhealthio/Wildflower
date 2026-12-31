@@ -91,10 +91,23 @@
   border: 0;
 }
 
-/* "Choose another existing record…", on its own line under the options. */
+/* "Choose another record…", on its own line under the options. */
 .manual-inspection-record-card__pick-existing {
   display: block;
   margin-top: var(--space-5);
+}
+
+/* The records merged into this one, under the options. */
+.manual-inspection-record-card__merged-records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.manual-inspection-record-card__merged-title {
+  margin: 0;
+  color: var(--color-neutral-3);
 }
 
 .manual-inspection-record-card__meta {
@@ -102,6 +115,15 @@
   font-size: var(--font-size-2);
   font-weight: var(--font-weight-2);
   color: var(--color-neutral-3);
+}
+
+/* Where a merged record goes with its kept record. */
+.manual-inspection-record-card__merged-into {
+  margin: 0;
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 
 .manual-inspection-record-card__meta--open {
