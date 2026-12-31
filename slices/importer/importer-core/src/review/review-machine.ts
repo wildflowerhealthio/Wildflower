@@ -24,6 +24,7 @@ import {
   type RecordKey,
   RecordReferences,
   RecordReviewed,
+  SamePersonQuestion,
 } from '../domain/index.ts'
 import { applySamePersonAnswer, type SamePersonAnswer } from './apply-same-person-answer.ts'
 import { carryChoicesOver } from './carry-choices-over.ts'
@@ -31,6 +32,7 @@ import { chooseExisting } from './choose-existing.ts'
 import { combineIncomingRecords } from './combine-incoming-records.ts'
 import * as ReferenceTarget from './resolve/reference-target.ts'
 import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.ts'
+import { takeBackSamePersonAnswer } from './take-back-same-person-answer.ts'
 
 /**
  * What the reviewer did.
@@ -45,6 +47,8 @@ import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf }
  *   step: `None` is no edit, and clears one it had.
  * - `SamePersonAnswered`: a `SamePersonQuestion` answered, every choice
  *   `answer` makes in one step (`SamePersonAnswer`).
+ * - `SamePersonAnswerTakenBack`: the answer to the question asking about
+ *   the record under `key` taken back, in one step.
  * - `RecordEditSet`: the record under `key` edited to `edit`, which
  *   replaces its resource as decoded, or its edit removed by `None`.
  * - `WriteAsked`: Write asked.
@@ -59,6 +63,7 @@ type Event = Data.TaggedEnum<{
     readonly editOfTerminal: Option.Option<FhirResource>
   }
   SamePersonAnswered: { readonly answer: SamePersonAnswer }
+  SamePersonAnswerTakenBack: { readonly key: RecordKey.Type }
   RecordEditSet: { readonly key: RecordKey.Type; readonly edit: Option.Option<FhirResource> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   WriteAsked: Record<never, never>
@@ -192,13 +197,16 @@ const applyPlanChanged = ({
  *   (`combineIncomingRecords`).
  * - `SamePersonAnswered`: the plan with the answer's choices
  *   (`applySamePersonAnswer`).
+ * - `SamePersonAnswerTakenBack`: the plan with the answer taken back
+ *   (`takeBackSamePersonAnswer`).
  * - `RecordEditSet`: the plan with the record edited, or its edit removed
  *   (`ImportPlan.setEdit`).
  *
  * @returns `None` when `event` changes no plan: Write asked, an existing
  *   record picked or an edit for a record the plan holds no entry for, a
  *   pick `chooseExisting` refuses, and a combination `combineIncomingRecords`
- *   refuses, and an answer `applySamePersonAnswer` refuses. So does a choice that combines a record into an incoming
+ *   refuses, an answer `applySamePersonAnswer` refuses, and the answer
+ *   taken back to a question no record under its key is in. So does a choice that combines a record into an incoming
  *   record, which only `IncomingRecordsCombined` and `SamePersonAnswered`
  *   make, and an edit of a
  *   record combined into one, which writes nothing of its own.
@@ -222,6 +230,10 @@ const planChangedBy = ({
     IncomingRecordsCombined: (combination) =>
       Either.getRight(combineIncomingRecords(plan, combination)),
     SamePersonAnswered: ({ answer }) => Either.getRight(applySamePersonAnswer(plan, answer)),
+    SamePersonAnswerTakenBack: ({ key }) =>
+      Option.map(SamePersonQuestion.questionAskingAbout(plan, key), (question) =>
+        takeBackSamePersonAnswer(plan, question)
+      ),
     RecordEditSet: ({ key, edit }) =>
       Option.exists(
         ImportPlan.get(plan, key),
@@ -253,7 +265,7 @@ const applyWriteAsked = ({
  * `state` after `event`.
  *
  * - A choice, a reset, an existing record picked, records combined, a
- *   question answered or a record edited: the
+ *   question answered or its answer taken back, or a record edited: the
  *   plan it changes to ({@link planChangedBy}), the choices and edits not
  *   carried over cleared ({@link applyPlanChanged}). One that changes no plan
  *   changes nothing.
