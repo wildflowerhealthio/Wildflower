@@ -33,8 +33,8 @@ const consent: SessionWideningConsent = {
   browserName: 'Firefox on Linux',
   clientId: 'wildflower-strength',
   clientName: 'Wildflower Strength',
-  requestedScopes: ['wildflower/Apps.r'],
-  startingScopes: ['wildflower/Apps.r'],
+  requestedScopes: ['wildflower/RequestLog.r'],
+  startingScopes: ['wildflower/RequestLog.r'],
   missingApprovalScopes: [],
 }
 
@@ -111,7 +111,7 @@ describe('SessionWideningCard', () => {
     expect(sent).toEqual([
       {
         path: '/authorization/session-widenings/widen-1/approve',
-        body: { approvedScopes: ['wildflower/Apps.r'] },
+        body: { approvedScopes: ['wildflower/RequestLog.r'] },
       },
     ])
   })

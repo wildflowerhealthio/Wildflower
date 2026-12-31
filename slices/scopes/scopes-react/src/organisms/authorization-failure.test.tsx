@@ -12,11 +12,13 @@ afterEach(() => {
 
 describe('AuthorizationFailure', () => {
   it('reads each resource scope as a plain-language phrase', () => {
-    // `wildflower/Apps.r` → "read Apps" (verb from `permission.label()`,
+    // `wildflower/RequestLog.r` → "read Request log" (verb from `permission.label()`,
     // record type from `resource.pluralLabel()`); `wildflower/Grant.cd` folds the
     // two verbs the same way the scope form's statements do.
-    render(<AuthorizationFailure missingScopes={['wildflower/Apps.r', 'wildflower/Grant.cd']} />)
-    expect(screen.getByText('read Apps')).toBeTruthy()
+    render(
+      <AuthorizationFailure missingScopes={['wildflower/RequestLog.r', 'wildflower/Grant.cd']} />
+    )
+    expect(screen.getByText('read Request log')).toBeTruthy()
     expect(screen.getByText('create and delete Grants')).toBeTruthy()
   })
 
