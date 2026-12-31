@@ -87,12 +87,11 @@ The OAuth `client_id` is `41525769337d543d1206bfcca47f2e99`
 
 ## Standalone only
 
-No EHR launches it and there is no homescreen tile, so no `apps-rust`
-registration, production or dev. The page is only ever opened from the Pebble
-phone app, so the root URL is the SMART sign-in: `SmartAppRoot`'s standalone
-branch renders the app's `AppLanding` beside the `ConnectMenu`. The OAuth
-callback lands back on the same `index.html`, where the launched branch mounts
-`App`.
+No EHR launches it, and it is in no App Catalog, so it has no home-screen tile.
+The page is only ever opened from the Pebble phone app, so the root URL is the
+SMART sign-in: `SmartAppRoot`'s standalone branch renders the app's `AppLanding`
+beside the `ConnectMenu`. The OAuth callback lands back on the same
+`index.html`, where the launched branch mounts `App`.
 
 ## What the page shows
 
@@ -322,19 +321,19 @@ Strength's scopes without its `launch`, since no EHR launches the page, and
 without writing a `PlanDefinition`: the page reads each lifter's training record
 and writes finished workouts to it as Strength does, and changes no program. That string is what the page's OAuth client (the authorization
 server migrations `0052_seed_watch_lifts_client` and
-`0053_watch_lifts_writes_workouts`) and the debug-only dev client
-(`seed_dev_app_clients` in `authorization-server-rust/src/seeding.rs`) allow,
-exactly; a test there reads `src/config.ts` and pins both clients to it.
+`0053_watch_lifts_writes_workouts`) allows, exactly; a test in
+`authorization-server-rust`'s `src/db/clients.rs` reads `src/config.ts` and pins
+the client to it.
 
 ## Development
 
 `vp run -F @wildflowerhealthio/watch-lifts-web dev` serves on the port
-`dev-app-ports.json` pins for `watch-lifts-dev` (5197), whose debug-only
-client registers `http://localhost:5197/` as its redirect. Open the root and
-connect; append `?return_to=http://localhost:<port>/` to try the handoff
-without a phone. For `pebble emu-app-config` against it, point
-`CONFIGURATION_URL` in
-`apps/watch-lifts/watch-lifts-watchapp/pkjs/src/index.ts` at the dev server.
+`dev-app-ports.json` pins for `watch-lifts-dev` (5197). Open the root and
+connect; a dev build signs in as its own client, whose first sign-in asks the
+Owner, with a warning. Append `?return_to=http://localhost:<port>/` to try the
+handoff without a phone. For `pebble emu-app-config` against it, point
+`CONFIGURATION_URL` in `apps/watch-lifts/watch-lifts-watchapp/pkjs/src/index.ts`
+at the dev server.
 
 `vp test` for this package needs the workspace-local binary
 (`node_modules/.bin/vp`) — the global `vp`'s bundled vitest cannot resolve

@@ -9823,31 +9823,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "wildflowerhealthio-apps"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "axum",
- "diesel",
- "diesel_migrations",
- "http-body-util",
- "rand 0.10.5",
- "serde",
- "serde_json",
- "tokio",
- "tower",
- "tracing",
- "url",
- "utoipa",
- "utoipa-axum",
- "wildflowerhealthio-kitchen-sink",
- "wildflowerhealthio-persistence",
- "wildflowerhealthio-scope-capabilities",
- "wildflowerhealthio-scopes",
- "wildflowerhealthio-shared-structures",
-]
-
-[[package]]
 name = "wildflowerhealthio-authorization-server"
 version = "0.0.0"
 dependencies = [
@@ -10284,6 +10259,7 @@ dependencies = [
  "bytes",
  "chrono",
  "diesel",
+ "diesel_migrations",
  "futures-util",
  "helios-auth",
  "http",
@@ -10310,7 +10286,6 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "url",
- "wildflowerhealthio-apps",
  "wildflowerhealthio-authorization-server",
  "wildflowerhealthio-databases",
  "wildflowerhealthio-fhir-r4",

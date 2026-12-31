@@ -23,8 +23,7 @@ pub mod domain;
 pub mod http;
 // Host/HTTP-seam dependency-inversion traits the domain capabilities call out
 // through (the Owner prompt's republish, token revocation, the start gate); the
-// concrete impls live in `adapters`, on `AuthorizationServerState`. Mirrors
-// apps-rust.
+// concrete impls live in `adapters`, on `AuthorizationServerState`.
 pub(crate) mod ports;
 pub(crate) mod seeding;
 
@@ -54,11 +53,6 @@ use crate::domain::sign_in_redirect::SignInDestinations;
 
 pub use config::AuthorizationServerConfig;
 pub use db::SqliteGrantStore;
-// Debug builds only: the OAuth clients for the first-party apps' vite dev servers
-// (the authorization server half of `wildflowerhealthio_apps::seed_dev_apps`). Gated so a release build
-// contains no code that could write them.
-#[cfg(debug_assertions)]
-pub use seeding::seed_dev_app_clients;
 // The persistence port, re-exported so out-of-crate callers (the host, the
 // integration tests) can open a scope on the concrete `SqliteGrantStore`:
 // `GrantStore` is the seam with its read and write scopes, `GrantTx` the
@@ -89,7 +83,7 @@ pub use live_bindings::{
 pub use ports::{AdmitEveryAuthorizationStart, AuthorizationStartGate};
 // Re-exported so the host can name the pool type at the `setup_authorization_server`
 // call site without a direct diesel dependency; the canonical home is
-// persistence-rust (apps and request-log re-export it the same way).
+// persistence-rust (request-log re-exports it the same way).
 pub use wildflowerhealthio_persistence::DieselPool;
 
 /// `client_id` of the Wildflower host app's OAuth client, seeded at bootstrap
@@ -149,7 +143,7 @@ pub const WILDFLOWER_WIDEST_SCOPES: &[Scope] = &[
 ///
 /// [`WILDFLOWER_WIDEST_SCOPES`] (the owner *identity*) plus `wildflower/launch`,
 /// an owner *capability*. As a *known* scope it is NOT covered by the
-/// `wildflower/*` resource wildcard, so the apps launch surface would `403` the
+/// `wildflower/*` resource wildcard, so `$set-context` would `403` the
 /// Owner without it listed explicitly here. Rendered by [`owner_scopes`].
 pub const OWNER_SCOPES: &[Scope] = &[
     Scope::FhirResource(FhirResourceScope {
@@ -213,8 +207,8 @@ pub struct AuthorizationServer {
     /// server's routes.
     pub state: Arc<AuthorizationServerState>,
     /// Mints the SMART App Launch `launch` values `/oauth/authorize` consumes,
-    /// which the in-process launchers (the apps slice, the host, the FHIR
-    /// server's `$set-context`) hand out for an app's launch URL.
+    /// which the in-process launchers (the host, the FHIR server's
+    /// `$set-context`) hand out for an app's launch URL.
     pub launch_context_minter: LaunchContextMinter,
     /// Mints the one-time codes `/oauth/sign-in` signs the Owner's own browser
     /// in with: for the host, in-process. It also ends the sessions codes

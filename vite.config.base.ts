@@ -81,12 +81,11 @@ interface DevAppServerOptions {
  *
  * @param id - The app's dev id, narrowed to the file's own keys
  * @returns Options to spread into `server` — or into `preview`, for an app
- *   whose "(Dev)" tile launches `vp preview`
+ *   developed against `vp preview`
  *
  * @remarks
  * `strictPort` is not optional: a server that drifted onto the next free port
- * would leave the homescreen's "(Dev)" tile launching whatever holds the
- * pinned one. See `apps/AGENTS.md` for why this is the file's only TS reader.
+ * would sign in from an address the Owner hasn't approved. See `apps/AGENTS.md` for why this is the file's only TS reader.
  *
  * @example
  * ```ts

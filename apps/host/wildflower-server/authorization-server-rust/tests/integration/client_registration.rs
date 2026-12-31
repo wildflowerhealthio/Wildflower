@@ -226,37 +226,37 @@ async fn a_registration_without_a_client_id_is_given_one() {
     assert!(stored_client(&db, CATALOG_CLIENT_ID).is_none());
 }
 
-/// Registering again part of the metadata a migration seeded for a catalog
-/// app, one of its two redirects and its scopes in another order, is `200`
+/// Registering again part of the metadata a migration seeded for an app, its
+/// redirect and its scopes in another order, is `200`
 /// and fills only the blank `software_id`: the seeded name, redirects, scopes
 /// and everything else stay. Another `software_id` afterwards is refused.
 #[tokio::test]
 async fn re_registering_within_a_seeded_client_fills_only_its_software_id() {
-    const MEDICATIONS: &str = "9769f8b274370708d0d3ebb2e3e59b7c";
+    const WATCH_LIFTS: &str = "41525769337d543d1206bfcca47f2e99";
     let (g, owner_token, db) = spin_up();
-    let seeded = stored_client(&db, MEDICATIONS).expect("a migration seeds Medications");
+    let seeded = stored_client(&db, WATCH_LIFTS).expect("a migration seeds WatchLifts");
     let mut scopes = seeded.allowed_scopes.clone();
     scopes.reverse();
     let metadata = serde_json::json!({
-        "client_id": MEDICATIONS,
+        "client_id": WATCH_LIFTS,
         "redirect_uris": [seeded.redirect_uris[0].as_str()],
         "grant_types": ["authorization_code"],
         "token_endpoint_auth_method": "none",
         "client_name": "Renamed",
         "scope": scopes.join(" "),
-        "software_id": "medications-catalog-entry",
+        "software_id": "watch-lifts-catalog-entry",
     });
 
     let res = register(&g, &owner_token, &metadata).await;
     assert_eq!(res.status(), StatusCode::OK);
     let registered = body_json(res.into_body()).await;
-    assert_eq!(registered["software_id"], "medications-catalog-entry");
+    assert_eq!(registered["software_id"], "watch-lifts-catalog-entry");
     assert_eq!(registered["client_name"], seeded.name.as_str());
     let filled = Client {
-        software_id: Some("medications-catalog-entry".to_owned()),
+        software_id: Some("watch-lifts-catalog-entry".to_owned()),
         ..seeded
     };
-    assert_eq!(stored_client(&db, MEDICATIONS).as_ref(), Some(&filled));
+    assert_eq!(stored_client(&db, WATCH_LIFTS).as_ref(), Some(&filled));
 
     let mut repointed = metadata.clone();
     repointed["software_id"] = serde_json::json!("another-catalog-entry");
@@ -266,7 +266,7 @@ async fn re_registering_within_a_seeded_client_fills_only_its_software_id() {
         body_json(res.into_body()).await["error"],
         "invalid_client_metadata"
     );
-    assert_eq!(stored_client(&db, MEDICATIONS), Some(filled));
+    assert_eq!(stored_client(&db, WATCH_LIFTS), Some(filled));
 }
 
 /// Presenting part of a seeded client's registration under another name
@@ -274,20 +274,20 @@ async fn re_registering_within_a_seeded_client_fills_only_its_software_id() {
 /// name, the `client_id` that trust on first use gives, is replaced.
 #[tokio::test]
 async fn a_real_name_is_never_replaced_but_a_placeholder_is() {
-    const MEDICATIONS: &str = "9769f8b274370708d0d3ebb2e3e59b7c";
+    const WATCH_LIFTS: &str = "41525769337d543d1206bfcca47f2e99";
     let (g, owner_token, db) = spin_up();
-    let seeded = stored_client(&db, MEDICATIONS).expect("a migration seeds Medications");
+    let seeded = stored_client(&db, WATCH_LIFTS).expect("a migration seeds WatchLifts");
     let metadata = serde_json::json!({
-        "client_id": MEDICATIONS,
+        "client_id": WATCH_LIFTS,
         "redirect_uris": [seeded.redirect_uris[0].as_str()],
         "grant_types": ["authorization_code"],
         "token_endpoint_auth_method": "none",
         "client_name": "Plots",
-        "scope": "launch",
+        "scope": "openid",
     });
     let res = register(&g, &owner_token, &metadata).await;
     assert_eq!(res.status(), StatusCode::OK);
-    assert_eq!(stored_client(&db, MEDICATIONS), Some(seeded));
+    assert_eq!(stored_client(&db, WATCH_LIFTS), Some(seeded));
 
     let mut unnamed = catalog_metadata(CATALOG_CLIENT_ID);
     unnamed
@@ -1258,12 +1258,9 @@ async fn the_list_names_each_client_s_software_id_and_why_the_server_keeps_it() 
             "{client_id}"
         );
     }
-    let seeded_smart_app = listed("941de68e6b59eb9dcc32df8ede89e636");
+    let seeded_app = listed("41525769337d543d1206bfcca47f2e99");
     assert_eq!(
-        (
-            seeded_smart_app.get("kept"),
-            seeded_smart_app.get("softwareId")
-        ),
+        (seeded_app.get("kept"), seeded_app.get("softwareId")),
         (Some(&Value::Null), Some(&Value::Null))
     );
 }

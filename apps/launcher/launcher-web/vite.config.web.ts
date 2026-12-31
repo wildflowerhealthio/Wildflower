@@ -21,8 +21,6 @@ export default defineConfig({
   // `dev-app-ports.json`: the debug Tauri host links its launcher
   // pages (logout's landing, the 404 link)
   // to the same port (`src-tauri/build.rs` reads that file too), so those
-  // links land here and the OAuth redirect URI stays stable. The launcher has
-  // no homescreen dev tile; `apps-rust/src/dev_seed.rs` reads only the keys
-  // it seeds a row for.
+  // links land here and the OAuth redirect URI stays stable.
   server: devAppServer('launcher-dev'),
 })

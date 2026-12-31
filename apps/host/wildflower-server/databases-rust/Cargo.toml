@@ -10,7 +10,7 @@ publish.workspace = true
 # disk (`DELETE /databases/{id}`), plus a metadata listing (`GET /databases`)
 # for the settings screen. Unlike the other `-rust` slices it owns no store and
 # runs no migrations — it works at the file level on databases other slices own,
-# so the host passes it only the data directory. Layered like `wildflowerhealthio-apps` /
+# so the host passes it only the data directory. Layered like
 # `wildflowerhealthio-request-log`: pure `catalog`/`metadata`/`files` helpers behind the `http`
 # surface; authN comes from the consumer (the authorization server bearer gate) and
 # download/delete are scope-gated per database (`http::scoped`).

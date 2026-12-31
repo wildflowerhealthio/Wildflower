@@ -11,11 +11,10 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  * read is filtered with `patient=`, or unscoped for "All patients" (see
  * `app.tsx`).
  *
- * The seeded OAuth clients carry exactly this set — the production client
- * (the authorization server migration `0020_first_party_apps_pick_the_patient`) and the
- * debug-only dev client (`authorization-server-rust`'s
- * `seed_dev_app_clients`, whose test reads this file) — so a scope added here
- * alone fails `/authorize` against a Wildflower host.
+ * The app's App Catalog entry declares this same set, the scopes the launcher
+ * registers the app with; `app-catalog-web`'s `catalog-registrations.test.ts`
+ * holds the two together. A scope added here alone sends the next sign-in to
+ * the Owner with a warning.
  *
  * The bare `launch` scope is formally EHR-context-only per the SMART App
  * Launch IG (a standalone launch has no EHR context to launch into);
@@ -27,23 +26,13 @@ const MEDICATIONS_SCOPE =
   'launch openid fhirUser system/MedicationRequest.rs system/Medication.rs system/Patient.rs'
 
 /**
- * The OAuth client the build launches as, which depends on how it is served:
+ * The OAuth client the build signs in as:
  *
- * - A **production** build is published to
- *   `https://medications.wildflowerhealth.io/` and launches as the
- *   `medications` tile's client, `9769f8b274370708d0d3ebb2e3e59b7c`, which
- *   registers that absolute Pages URL as its redirect URI.
- * - The **vite dev server** (`vp run -F @wildflowerhealthio/medications-web dev`, on the port
- *   `dev-app-ports.json` pins) launches as the `medications-dev`
- *   tile's client, `4be2ee91360733fdcb99b43a3822de5f` (`authorization-server-rust`'s
- *   `seed_dev_app_clients`), which registers the dev server's loopback root
- *   (`http://localhost:{port}/`) as its redirect.
- *
- * The ids are random (`openssl rand -hex 16`), not the tile ids. Either way
- * `clientId` MUST equal the app row's `client_id`: a launch checks the caller's
- * grant against that client's scopes, and `/authorize` matches the redirect
- * against that client's registered URIs. Changing either id takes a migration
- * (production) or a dev-seed change.
+ * - A **production** build, published to
+ *   `https://medications.wildflowerhealth.io/`, signs in as the client its App
+ *   Catalog entry preassigns.
+ * - The **vite dev server** signs in as a client no server holds in advance:
+ *   its first sign-in asks the Owner, with a warning.
  */
 const MEDICATIONS_CLIENT_ID = import.meta.env.DEV
   ? '4be2ee91360733fdcb99b43a3822de5f'

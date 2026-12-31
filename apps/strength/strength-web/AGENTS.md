@@ -1,9 +1,9 @@
 # AGENTS.md — apps/strength/strength-web
 
 Strength, a SMART-on-FHIR strength-training app published to
-<https://strength.wildflowerhealth.io/> (package `strength-web`), launched
-from the `strength-dev` tile under the vite dev server. See [README.md](./README.md)
-for the boot structure, the reads, the tabs, the writes and the scopes.
+<https://strength.wildflowerhealth.io/> (package `strength-web`). See
+[README.md](./README.md) for the boot structure, the reads, the tabs, the writes
+and the scopes.
 
 `apps/plots/plots-web` is the template: the same one HTML entry, relative
 `base`, build into the package's own `dist/`, `SmartAppRoot` shell with its own
@@ -164,14 +164,9 @@ they cover.
 - **Set ids sort in set order.** `exerciseSetObservationIdOf` zero-pads the
   set index and keeps the id within FHIR's grammar; change it only with its
   property tests.
-- **Scopes match the clients.** `STRENGTH_SCOPE` is the one string both
-  launches request — `system/` only, no `launch/patient`; the `strength` and
-  `strength-dev` tiles' OAuth clients' `allowed_scopes` must equal it
-  (authorization server migrations `0019_seed_lifting_app_client`,
-  `0020_first_party_apps_pick_the_patient` and
-  `0025_rekey_lifting_app_clients`, and `STRENGTH_DEV_SCOPES` in
-  `authorization-server-rust/src/seeding.rs`, whose test reads `src/config.ts`). A
-  change here is a new authorization server migration and a dev-scope edit too.
+- **Scopes match the App Catalog entry.** `STRENGTH_SCOPE` is the one string
+  both launches request — `system/` only, no `launch/patient` — and the
+  entry's scopes must equal it ([Registration](./README.md#registration)).
 
 ## Testing
 

@@ -56,7 +56,7 @@ describe('devAppServer', () => {
         const server = devAppServer(id)
         expect(server.port).toBe(devAppPort(id))
         // `strictPort` is the whole point: a dev server that drifted onto the
-        // next free port would leave the "(Dev)" tile launching something else.
+        // next free port would sign in from an address nobody approved.
         expect(server.strictPort).toBe(true)
         expect(server.host).toBe('0.0.0.0')
       }),

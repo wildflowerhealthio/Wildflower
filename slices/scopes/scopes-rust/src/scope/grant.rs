@@ -247,7 +247,7 @@ mod tests {
         // narrower FHIR read are absent, so both come back in the order asked.
         let grant = Grant::parse(["wildflower/*.cruds"]);
         let required = [
-            Scope::from("wildflower/Apps.r"),
+            Scope::from("wildflower/RequestLog.r"),
             Scope::any_scoped_app_launch(),
             Scope::from("system/Observation.r"),
         ];
@@ -263,7 +263,7 @@ mod tests {
         // Empty requirement is vacuously covered; a fully-covered set is empty.
         assert!(grant.covers_all(&[]));
         assert!(grant.missing_scopes(&[]).is_empty());
-        let covered = [Scope::from("wildflower/Apps.r")];
+        let covered = [Scope::from("wildflower/RequestLog.r")];
         assert!(grant.covers_all(&covered));
         assert!(grant.missing_scopes(&covered).is_empty());
     }

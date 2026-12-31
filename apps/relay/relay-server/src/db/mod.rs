@@ -8,7 +8,7 @@
 //! hourly connection totals) plus the `tunnels`, `claim_codes` and
 //! `connection_totals` query bodies. The diesel `table!` schema lives in
 //! `schema`. Built on Diesel over `wildflowerhealthio_persistence::DieselPool`, mirroring
-//! `apps-rust`'s `SqliteAppsStore`. The domain type the port speaks
+//! `request-log-rust`'s `SqliteRequestLogStore`. The domain type the port speaks
 //! ([`StoredTunnel`](crate::domain::StoredTunnel),
 //! [`StoredClaimCode`](crate::domain::StoredClaimCode)) live in
 //! [`crate::domain`].

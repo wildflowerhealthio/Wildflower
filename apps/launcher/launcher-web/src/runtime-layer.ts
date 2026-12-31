@@ -25,7 +25,7 @@ import type { RunAuthed, RuntimeLayer } from './router-context.ts'
  *   `app-query-runtime.ts`'s `apiTransport` builds it over the page's
  *   session, so it decides the server and how a request authenticates.
  * @param signedInFhirBase - The FHIR base of the session's server, read when
- *   asked for, which the apps slice names the Owner by and launches apps
+ *   asked for, which `apps-core-js` names the Owner by and launches apps
  *   against (`SignedInFhirBase.layerOf` over the session).
  * @param effectTelemetryLayer - The page's Effect telemetry layer, merged
  *   into the runtime so every authed request runs under the page's tracer
