@@ -34,6 +34,7 @@ static int16_t prv_end_height(const Session *session, const LogView *view) {
     case EndAsksToFinish:
     case EndAsksToTakeNewPlan:
     case EndAsksToDiscard:
+    case EndAsksToCancel:
       return LOG_TITLE_HEIGHT;
     case EndHasSetUnderWay:
     case EndHasWarmUpUnderWay:

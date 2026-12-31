@@ -30,6 +30,9 @@ typedef struct {
   LogAsked asked;
   // Which session it is asked of. Only meaningful for AskedToTakeNewPlan.
   uint8_t asked_session_id[SESSION_ID_SIZE];
+  // Whether the line above the plan asked it, which the lifters go back to
+  // when they keep lifting. Only meaningful for AskedToCancel.
+  bool is_asked_from_top;
   // The index of the stop the lifters are at (workout_log_stop).
   uint16_t cursor;
   // Of the line the cursor is at.
@@ -95,6 +98,7 @@ typedef enum {
   ActRefuseWaitingSession,
   ActTakeWaitingSession,
   ActDiscardFinishedWorkouts,
+  ActCancelWorkouts,
 } LogActKind;
 
 typedef struct {

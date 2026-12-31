@@ -129,6 +129,11 @@ bool state_take_back_entry(const Entry *entry, uint32_t now);
 // With no set entered there are no workouts to keep, and a waiting session is
 // taken.
 void state_finish_workouts(void);
+// Drops the workouts under way, every entry and whatever is under way, keeping
+// and sending nothing: a waiting session is taken, and otherwise the session
+// held is left with its workouts not started, as finishing with no set
+// entered leaves it. Does nothing unless workouts are under way.
+void state_cancel_workouts(void);
 
 // Does act through the functions above, in the workouts it was made for.
 // ActNone and ActLeaveApp do nothing. Returns false once the workouts have timed

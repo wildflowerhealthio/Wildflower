@@ -44,6 +44,8 @@ typedef enum {
   LineEntry,
   // The workouts are finished.
   LineFinished,
+  // Cancel the workouts under way: above the plan once they have begun.
+  LineCancelWorkout,
 } LogLineKind;
 
 typedef struct {
@@ -83,6 +85,8 @@ typedef enum {
   EndAsksToDiscard,
   // Nothing to choose: every finished workout is on the phone.
   EndIsOnPhone,
+  // Whether to cancel the workouts under way.
+  EndAsksToCancel,
 } LogEnd;
 
 // What the lifters asked for at the end of the log, that nothing held says:
@@ -93,6 +97,7 @@ typedef enum {
   AskedToFinish,
   AskedToTakeNewPlan,
   AskedToDiscard,
+  AskedToCancel,
 } LogAsked;
 
 typedef enum {
@@ -110,7 +115,8 @@ typedef enum {
   // Asks whether to drop the workouts, first. Always the last choice, so a
   // session that arrives moves nothing.
   ChoiceNewPlan,
-  // Goes on with the workouts, for EndAsksToFinish and EndAsksToTakeNewPlan.
+  // Goes on with the workouts, for EndAsksToFinish, EndAsksToTakeNewPlan and
+  // EndAsksToCancel.
   ChoiceKeepLifting,
   ChoiceTakeNewPlan,
   // Asks whether to, first.
@@ -118,6 +124,10 @@ typedef enum {
   // Goes on waiting for the phone.
   ChoiceKeepWorkouts,
   ChoiceDiscardForGood,
+  // Asks whether to, first: for EndAsksToFinish, as the line above the plan
+  // does.
+  ChoiceCancelWorkout,
+  ChoiceCancelForGood,
 } LogChoiceKind;
 
 typedef struct {
@@ -131,7 +141,8 @@ typedef struct {
 // Room for every line of any session: an entry takes up one of the sets asked
 // for, or a sit-out one of those it leaves out, or is a lifter's one warm-up
 // at an exercise, and each has at most one heading; then the exercise under
-// way with nothing entered there, the plan, the wearer and the finish.
+// way with nothing entered there, the plan, the wearer, and the finish or,
+// while the workouts are under way, the line that cancels them.
 #define WORKOUT_LOG_MAX_LINES \
   (2 * SESSION_MAX_LIFTERS * SESSION_MAX_EXERCISES * (SESSION_MAX_SETS + 1) + 4)
 // Both lifters' warm-ups and sets, or as many exercises, finishing and the new
@@ -148,6 +159,9 @@ typedef struct {
   uint16_t line_count;
   uint8_t choice_count;
   LogEnd end;
+  // The index of the plan's line: 1 under the line that cancels the workouts,
+  // and otherwise 0.
+  uint8_t plan_line;
   // How many places Up and Down stop at in the plan's line, one for each
   // exercise that can be the first on the screen. Before the start the plan is
   // open, those places are the end's, and this is 0.
@@ -186,6 +200,8 @@ typedef struct {
 } LogStop;
 
 // Fills log with the lines, in order:
+//   - the line that cancels the workouts, while they are under way and have
+//     begun: the lifters have got as far as an exercise;
 //   - the plan, once there is a session;
 //   - the wearer, for two lifters once the workouts are started;
 //   - each entry, in the order made (workouts_next_entry), under its exercise's

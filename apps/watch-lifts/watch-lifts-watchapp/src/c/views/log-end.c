@@ -48,6 +48,8 @@ static const char *prv_title(const LogView *view) {
       return "Drop this workout?";
     case EndAsksToDiscard:
       return "Discard for good?";
+    case EndAsksToCancel:
+      return "Cancel workout?";
     case EndWaitsForPlan:
     case EndShowsPlan:
     case EndHasSetUnderWay:
@@ -107,7 +109,7 @@ static void prv_draw_waiting(GContext *ctx, GRect area, uint32_t now) {
     58,
     "Send it from WatchLifts on the phone.",
     FONT_KEY_GOTHIC_18,
-    QUIET_TEXT_COLOR
+    GColorBlack
   );
   for (uint32_t dot = 0; dot < DOTS; dot++) {
     graphics_context_set_fill_color(ctx, dot == now % DOTS ? UNDER_WAY_COLOR : GColorLightGray);
@@ -291,7 +293,7 @@ static void prv_draw_finished_workouts(GContext *ctx, GRect area, const char *wo
       ARRAY_LENGTH(pairs),
       text_line_in(lifter_area, FINISHED_LIFTER_CAP_TOP),
       GColorBlack,
-      s_workouts.received_by_phone[lifter] ? UNDER_WAY_COLOR : QUIET_TEXT_COLOR
+      s_workouts.received_by_phone[lifter] ? GColorDarkGreen : GColorBlack
     );
     lifter_area.origin.y += LOG_FINISHED_LIFTER_HEIGHT;
   }
@@ -301,7 +303,7 @@ static void prv_draw_finished_workouts(GContext *ctx, GRect area, const char *wo
     s_session.lifter_count * LOG_FINISHED_LIFTER_HEIGHT + 8,
     words,
     FONT_KEY_GOTHIC_18,
-    QUIET_TEXT_COLOR
+    GColorBlack
   );
 }
 
@@ -345,6 +347,7 @@ void log_end_draw(GContext *ctx, const LogView *view, GRect area, uint32_t now) 
     case EndAsksToFinish:
     case EndAsksToTakeNewPlan:
     case EndAsksToDiscard:
+    case EndAsksToCancel:
       prv_draw_title(ctx, view, area);
       break;
   }

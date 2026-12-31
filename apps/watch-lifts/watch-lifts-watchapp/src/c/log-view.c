@@ -58,6 +58,7 @@ static void prv_go_to_end(const HeldWorkouts *held, LogAsked asked, LogView *vie
     memcpy(view->asked_session_id, held->waiting_session->id, SESSION_ID_SIZE);
   }
   view->cursor = workout_log_stop_to_come_to(&view->log);
+  view->is_asked_from_top = false;
   view->edit = EditNothing;
   view->ignores_select = false;
   // The wearer question with nobody to offer has nothing for Select to answer.
@@ -93,6 +94,16 @@ static void prv_move_to(LogView *view, uint16_t cursor) {
   view->ignores_select = false;
   if (prv_is_at_unasked_finish(view) || (comes_to_end && prv_is_at_wearer_offered(view))) {
     prv_ignore_select(view);
+  }
+}
+
+// Closes what is asked: to the end of the log with nothing asked, or to the
+// line above the plan where cancelling was asked from there.
+static void prv_close_question(const HeldWorkouts *held, LogView *view) {
+  bool is_back_to_top = view->asked == AskedToCancel && view->is_asked_from_top;
+  prv_go_to_end(held, AskedNothing, view);
+  if (is_back_to_top) {
+    prv_move_to(view, 0);
   }
 }
 
@@ -140,6 +151,9 @@ static LogSelect prv_select_of_choice(LogChoiceKind kind) {
 }
 
 static LogSelect prv_select_of_line(const LogView *view, const LogLine *line) {
+  if (line->kind == LineCancelWorkout) {
+    return SelectAnswers;
+  }
   bool can_change = line->kind == LineEntry || line->kind == LineWearer;
   return can_change && view->log.takes_changes ? SelectChanges : SelectDoesNothing;
 }
@@ -191,8 +205,13 @@ static LogAct prv_choose(const HeldWorkouts *held, const LogChoice *choice, LogV
       if (view->asked == AskedToTakeNewPlan) {
         return (LogAct){ .kind = ActRefuseWaitingSession };
       }
-      prv_go_to_end(held, AskedNothing, view);
+      prv_close_question(held, view);
       break;
+    case ChoiceCancelWorkout:
+      prv_go_to_end(held, AskedToCancel, view);
+      break;
+    case ChoiceCancelForGood:
+      return (LogAct){ .kind = ActCancelWorkouts };
     case ChoiceTakeNewPlan:
       return (LogAct){ .kind = ActTakeWaitingSession };
     case ChoiceDiscard:
@@ -235,6 +254,11 @@ static LogAct prv_press_select(const HeldWorkouts *held, LogView *view) {
     // A copy: the choices change under a question asked.
     LogChoice choice = view->log.choices[stop.index];
     return prv_choose(held, &choice, view);
+  }
+  if (view->log.lines[stop.index].kind == LineCancelWorkout) {
+    prv_go_to_end(held, AskedToCancel, view);
+    view->is_asked_from_top = true;
+    return prv_no_act();
   }
   prv_edit(held, &view->log.lines[stop.index], view);
   return prv_no_act();
@@ -385,7 +409,7 @@ static LogAct prv_press_back(const HeldWorkouts *held, LogView *view) {
   } else if (view->asked == AskedToTakeNewPlan) {
     return (LogAct){ .kind = ActRefuseWaitingSession };
   } else if (view->asked != AskedNothing) {
-    prv_go_to_end(held, AskedNothing, view);
+    prv_close_question(held, view);
   } else if (view->cursor > end) {
     prv_move_to(view, end);
   } else {
