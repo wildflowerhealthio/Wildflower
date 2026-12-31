@@ -50,65 +50,6 @@
   background: var(--card-color-background);
 }
 
-.combine-records-dialog__record {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-  padding: var(--space-5) var(--space-6);
-  cursor: pointer;
-}
-
-.combine-records-dialog__record + .combine-records-dialog__record {
-  border-top: 1px solid var(--color-divider);
-}
-
-.combine-records-dialog__record:has(input:checked) {
-  background: var(--color-accent-9);
-}
-
-.combine-records-dialog__record > input {
-  flex: none;
-  margin-top: var(--space-1);
-}
-
-/* A record that cannot be ticked reads as set aside: its title is muted like its lines. */
-.combine-records-dialog__record--cannot-be-combined {
-  cursor: default;
-}
-
-.combine-records-dialog__record--cannot-be-combined .combine-records-dialog__record-title {
-  color: var(--color-neutral-3);
-}
-
-.combine-records-dialog__record-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.combine-records-dialog__record-title {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  font-size: var(--font-size-4);
-  font-weight: var(--font-weight-2);
-  line-height: var(--line-height-3);
-}
-
-.combine-records-dialog__record-line {
-  font-size: var(--font-size-3);
-  color: var(--color-neutral-3);
-}
-
-/* A file's title on a record's line keeps the line's size. */
-.combine-records-dialog__record-line code {
-  font-size: var(--font-size-3);
-}
-
 /* The combined record's JSON over the records it was made from, and beside them once there is room for two. */
 .combine-records-dialog__combined {
   display: grid;

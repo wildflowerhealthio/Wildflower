@@ -1,0 +1,29 @@
+/* An imported record in a list of records that may be one: its title over the lines said of it. */
+.record-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.record-lines__title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-2);
+  line-height: var(--line-height-3);
+}
+
+.record-lines__line {
+  font-size: var(--font-size-3);
+  color: var(--color-neutral-3);
+}
+
+/* A file's title on a record's line keeps the line's size. */
+.record-lines__line code {
+  font-size: var(--font-size-3);
+}
