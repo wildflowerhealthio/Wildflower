@@ -93,7 +93,10 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
   )
   const selectedFilters = { tags, publisherIds }
   /** Change the search in place, so the page stays where the reader left it. */
-  const narrow = (changed: Partial<ReturnType<typeof Route.useSearch>>, replace = false): void => {
+  const changeSearchInPlace = (
+    changed: Partial<ReturnType<typeof Route.useSearch>>,
+    { replace = false }: { readonly replace?: boolean } = {}
+  ): void => {
     void navigate({
       search: (previous) => ({ ...previous, ...changed }),
       replace,
@@ -108,13 +111,13 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
         publisherCounts={publisherCounts}
         selectedFilters={selectedFilters}
         changeQuery={(typedQuery) => {
-          narrow({ q: typedQuery === '' ? undefined : typedQuery }, true)
+          changeSearchInPlace({ q: typedQuery === '' ? undefined : typedQuery }, { replace: true })
         }}
         toggleTag={(tag) => {
-          narrow({ tag: toggledIn(tags, tag) })
+          changeSearchInPlace({ tag: toggledIn(tags, tag) })
         }}
         togglePublisher={(publisherId) => {
-          narrow({ publisher: toggledIn(publisherIds, publisherId) })
+          changeSearchInPlace({ publisher: toggledIn(publisherIds, publisherId) })
         }}
       />
       <CatalogList

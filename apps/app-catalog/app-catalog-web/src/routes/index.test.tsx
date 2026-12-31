@@ -126,9 +126,10 @@ describe('the catalog list at /', () => {
   it('should keep the page where it is while searching and filtering, and start an opened app at its top', async () => {
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
     const { router } = renderSiteAt('/')
-    const scrollsOnceSettledAt = async (searchStr: string): Promise<number> => {
+    const scrollsOnceSettledAt = async (inSearch: string): Promise<number> => {
       await waitFor(() => {
-        expect(router.state).toMatchObject({ status: 'idle', location: { searchStr } })
+        expect(router.state.status).toBe('idle')
+        expect(router.state.location.searchStr).toContain(inSearch)
       })
       return scrollTo.mock.calls.length
     }
@@ -137,11 +138,11 @@ describe('the catalog list at /', () => {
     const before = await scrollsOnceSettledAt('')
 
     fireEvent.change(field, { target: { value: 'data' } })
-    const afterTyping = await scrollsOnceSettledAt(expect.stringContaining('q=data'))
+    const afterTyping = await scrollsOnceSettledAt('q=data')
     fireEvent.click(screen.getByRole('button', { name: chipName('Fitness') }))
-    const afterTag = await scrollsOnceSettledAt(expect.stringContaining('tag='))
+    const afterTag = await scrollsOnceSettledAt('tag=')
     fireEvent.click(screen.getByRole('button', { name: chipName(publisher?.name ?? '') }))
-    const afterPublisher = await scrollsOnceSettledAt(expect.stringContaining('publisher='))
+    const afterPublisher = await scrollsOnceSettledAt('publisher=')
     await router.navigate({ to: '/app/$id', params: { id: catalog[0]?.id ?? '' } })
     await screen.findByRole('link', { name: 'All apps' })
 
