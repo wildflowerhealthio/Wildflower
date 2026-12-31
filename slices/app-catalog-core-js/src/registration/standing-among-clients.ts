@@ -12,7 +12,11 @@ import {
   standingOfStoredClient,
 } from './catalog-app-standing.ts'
 
-/** What `GET /authorization/clients` says of a client that decides an app's standing. */
+/**
+ * What `GET /authorization/clients` says of a client that decides an app's
+ * standing. Whether the client is turned off is left out on purpose: an app
+ * that is turned off is still set up, and the switch is to go.
+ */
 interface ListedClient {
   readonly clientId: string
   /** The catalog entry it was registered for; `null` when it was registered any other way. */
