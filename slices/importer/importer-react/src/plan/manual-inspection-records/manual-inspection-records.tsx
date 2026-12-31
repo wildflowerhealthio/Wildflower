@@ -1,12 +1,14 @@
+// oxlint-disable import/max-dependencies -- the section lists its two kinds of card and holds the picker they open, each in a folder of its own
 import {
   IncomingResource,
   OnePerRecord,
   RecordReviewed,
   RecordKeyed,
+  SamePersonQuestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf, type Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
-import { type JSX, useRef } from 'react'
+import { type JSX, useMemo, useRef } from 'react'
 
 import { PEOPLE_TYPES } from '../automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
 import { CombineRecordsButton } from '../combine-records-dialog/combine-records-button.tsx'
@@ -15,12 +17,19 @@ import { useExistingRecordPicking } from '../existing-picker/use-existing-record
 import {
   manualInspectionRecordCardDomId,
   recordKeyText,
+  samePersonQuestionCardDomIdOf,
 } from '../manual-inspection-record-card-ids.ts'
 import * as CombinedRecordText from '../wording/combined-record-text.ts'
-import { NEEDS_A_DECISION_HEADING, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
+import {
+  MAY_BE_ONE_PERSON_LINE,
+  NEEDS_A_DECISION_HEADING,
+  NEEDS_A_DECISION_LINE,
+} from '../wording/plan-text.ts'
 import * as ReasonTag from '../wording/reason-tag.ts'
 import * as RecordText from '../wording/record-text.ts'
 import { ManualInspectionRecordCard } from './manual-inspection-record-card/manual-inspection-record-card.tsx'
+import { isDecidedByQuestion } from './same-person-question-card/question-reading.ts'
+import { SamePersonQuestionCard } from './same-person-question-card/same-person-question-card.tsx'
 import styles from './manual-inspection-records.module.css'
 
 /** What {@link ManualInspectionRecords} shows and does. */
@@ -29,8 +38,11 @@ interface ManualInspectionRecordsProps {
 }
 
 /**
- * The records that need a decision, one card each in plan order, under the
- * heading and why they are asked about, then, for a Patient or a
+ * The records that need a decision, under the heading and why they are asked
+ * about: first a card for each question of several that may be one person
+ * (`SamePersonQuestionCard`), then a card each, in plan order, for the
+ * others. A record that waits for a question has no card of its own; one a
+ * question lists for its match on the server does. The heading holds, for a Patient or a
  * Practitioner among them, the link that combines imported records of that
  * type (`CombineRecordsButton`); nothing when no record needs one.
  * Each card is given what the review says of its record (`recordReviewOf`),
@@ -51,6 +63,7 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
     review.plan,
     entriesNeedingDecision
   )
+  const questions = useMemo(() => SamePersonQuestion.questionsOf(review.plan), [review.plan])
   if (entriesNeedingDecision.length === 0) return null
   return (
     <section aria-label={NEEDS_A_DECISION_HEADING} className={styles['manual-inspection-records']}>
@@ -58,7 +71,11 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
         <h2 ref={headingRef} tabIndex={-1} className={styles['manual-inspection-records__title']}>
           {NEEDS_A_DECISION_HEADING}
         </h2>
-        <p className={styles['manual-inspection-records__line']}>{NEEDS_A_DECISION_LINE}</p>
+        <p className={styles['manual-inspection-records__line']}>
+          {entriesNeedingDecision.every(isDecidedByQuestion)
+            ? MAY_BE_ONE_PERSON_LINE
+            : NEEDS_A_DECISION_LINE}
+        </p>
         {Arr.dedupe(entriesNeedingDecision.map(IncomingResource.resourceTypeOf))
           .filter((resourceType) => PEOPLE_TYPES.includes(resourceType))
           .map((resourceType) => (
@@ -70,9 +87,18 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
             />
           ))}
       </div>
+      {questions.map((question) => (
+        <SamePersonQuestionCard
+          key={recordKeyText(RecordKeyed.keyOf(question.records[0].entry))}
+          review={review}
+          question={question}
+          domId={Option.getOrThrow(samePersonQuestionCardDomIdOf(review.plan, question))}
+        />
+      ))}
       {OnePerRecord.inOrder(review.resolution).map((resolved, index) => {
         const recordReview = recordReviewOf(review, resolved)
-        return ReasonTag.isAskedRecordReview(recordReview) ? (
+        return ReasonTag.isAskedRecordReview(recordReview) &&
+          !isDecidedByQuestion(resolved.entry) ? (
           <ManualInspectionRecordCard
             key={recordKeyText(RecordKeyed.keyOf(resolved))}
             recordReview={recordReview}

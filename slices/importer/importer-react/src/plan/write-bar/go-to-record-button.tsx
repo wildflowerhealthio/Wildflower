@@ -4,7 +4,7 @@ import { LinkButton, widestCountUpTo, widestLabel } from '@wildflowerhealthio/re
 import { type Array as Arr, Option } from 'effect'
 import type { JSX } from 'react'
 
-import { manualInspectionRecordCardDomIdOf } from '../manual-inspection-record-card-ids.ts'
+import { cardDomIdOfDecision } from '../manual-inspection-record-card-ids.ts'
 import { decisionsToMakeLabel } from '../wording/plan-text.ts'
 import styles from './go-to-record-button.module.css'
 
@@ -19,17 +19,17 @@ interface GoToRecordButtonProps {
 /**
  * "2 decisions to make", beside a waiting Import while a decision is
  * still to be made: why Import waits, and a way to the first record to
- * decide. Scrolls its
- * card into view, smoothly unless the reader asked for reduced motion, and
- * focuses its first radio without a second scroll. It is as wide as the
+ * decide. Scrolls the card it is decided on into view, its own or its
+ * same-person question's (`cardDomIdOfDecision`), smoothly unless the
+ * reader asked for reduced motion, and focuses the card's first radio, or
+ * its first checkbox that can be ticked, without a second scroll. It is as wide as the
  * widest count of the plan's records would make it, so a decision made
  * leaves it, and Import beside it, as wide as before.
  */
 const GoToRecordButton = ({ plan, keysToDecide }: GoToRecordButtonProps): JSX.Element => {
   const handleGoToRecord = (): void => {
-    const card = Option.flatMapNullable(
-      manualInspectionRecordCardDomIdOf(plan, keysToDecide[0]),
-      (domId) => document.getElementById(domId)
+    const card = Option.flatMapNullable(cardDomIdOfDecision(plan, keysToDecide[0]), (domId) =>
+      document.getElementById(domId)
     )
     if (Option.isNone(card)) return
     card.value.scrollIntoView({
@@ -37,7 +37,7 @@ const GoToRecordButton = ({ plan, keysToDecide }: GoToRecordButtonProps): JSX.El
       block: 'start',
     })
     card.value
-      .querySelector<HTMLInputElement>('input[type="radio"]')
+      .querySelector<HTMLInputElement>('input[type="radio"], input[type="checkbox"]:not(:disabled)')
       ?.focus({ preventScroll: true })
   }
   return (

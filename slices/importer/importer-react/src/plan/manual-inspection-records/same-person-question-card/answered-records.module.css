@@ -1,0 +1,56 @@
+/* The records of a same-person question already decided, a row each that opens the record's sheet, and Change. */
+.answered-records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.answered-records__records {
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  list-style: none;
+}
+
+.answered-records__record + .answered-records__record {
+  border-top: 1px solid var(--color-divider);
+}
+
+.answered-records__open {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-4) var(--space-6);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.answered-records__open:hover:not(:disabled) {
+  background: var(--color-raised);
+}
+
+.answered-records__open:focus-visible {
+  outline: 2px solid var(--color-accent-4);
+  outline-offset: -2px;
+}
+
+.answered-records__open:disabled {
+  cursor: default;
+}
+
+.answered-records__chevron {
+  flex: none;
+  fill: var(--color-neutral-5);
+}
+
+.answered-records__change {
+  align-self: flex-end;
+  min-height: var(--tap-target);
+}

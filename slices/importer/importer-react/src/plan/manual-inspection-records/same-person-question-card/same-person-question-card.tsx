@@ -1,0 +1,148 @@
+import {
+  IncomingResource,
+  RecordKeyed,
+  SamePersonQuestion,
+} from '@wildflowerhealthio/importer-core/domain'
+import type { Review } from '@wildflowerhealthio/importer-core/review'
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
+import { Notice } from '@wildflowerhealthio/react-tundraish'
+import { Array as Arr, Option } from 'effect'
+import { type JSX, useId, useMemo, useRef } from 'react'
+
+import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
+import {
+  answerText,
+  recordsAskedAboutLine,
+  samePersonQuestionTitle,
+  sharedNumberWarning,
+  STILL_TO_ANSWER_HEADING,
+} from '../../wording/same-person-question-text.ts'
+import { AnsweredRecords } from './answered-records.tsx'
+import { AskedRecords } from './asked-records.tsx'
+import {
+  decidedTogetherOf,
+  type Question,
+  recordsByAnswerOf,
+  sharedNumberOfTwoTextOf,
+  sharedNumbersOfTwoPeople,
+  whomOf,
+  whyTickedOf,
+} from './question-reading.ts'
+import styles from './same-person-question-card.module.css'
+
+/** What {@link SamePersonQuestionCard} shows and does. */
+interface SamePersonQuestionCardProps {
+  readonly review: Review
+  /** One of the review's plan's questions (`SamePersonQuestion.questionsOf`). */
+  readonly question: Question
+  /** The card's DOM id, which the write bar scrolls to. */
+  readonly domId: string
+}
+
+/**
+ * One card for all the imported records that may be one person, or one
+ * practitioner: "Are these the same person?", how many they are and whom
+ * they may be, or the answer in words, then a warning for each two that
+ * share a number though they are evidently two people's
+ * (`sharedNumberWarning`), whatever is ticked and once they are kept
+ * separate too. While records wait for an answer it asks about those
+ * (`AskedRecords`); those answered are listed with where they go and
+ * **Change** (`AnsweredRecords`). When an answer leaves some that may still
+ * be one, both are here: the answer first, then those left under a heading
+ * of their own.
+ *
+ * @remarks
+ * Nothing of the card is in the plan before the answer: the ticks are
+ * `AskedRecords`' own, made again when the records asked about change, by a
+ * key of theirs. The answer is not held anywhere either: it is read off the
+ * choices the records have, so a choice made in a record's sheet reads right
+ * here. What an answer takes away hands focus to the title, and the line
+ * under it is announced as it changes. The edge is the warning colour while
+ * records wait.
+ */
+const SamePersonQuestionCard = ({
+  review,
+  question,
+  domId,
+}: SamePersonQuestionCardProps): JSX.Element => {
+  const titleDomId = useId()
+  const stillAskedDomId = useId()
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const { asked, answered } = useMemo(() => recordsByAnswerOf(review, question), [review, question])
+  const tickedAtFirst = useMemo(() => SamePersonQuestion.tickedAtFirstOf(asked), [asked])
+  const sharedNumbers = useMemo(
+    () => sharedNumbersOfTwoPeople(review, question),
+    [review, question]
+  )
+  const resourceType = IncomingResource.resourceTypeOf(question.records[0].entry)
+  const isOpen = asked.length > 0
+  const isPartlyAnswered = isOpen && answered.length > 0
+  const askedLine = recordsAskedAboutLine({
+    count: asked.length,
+    resourceType,
+    whom: isPartlyAnswered ? Option.none() : whomOf(review, asked, tickedAtFirst),
+    whyTicked: whyTickedOf(review, question, asked),
+    isPartlyAnswered,
+  })
+  return (
+    <section
+      id={domId}
+      aria-labelledby={titleDomId}
+      className={cn(
+        styles['same-person-question-card'],
+        isOpen && styles['same-person-question-card--open']
+      )}
+    >
+      <div className={styles['same-person-question-card__heading']}>
+        <h3
+          ref={titleRef}
+          id={titleDomId}
+          tabIndex={-1}
+          className={styles['same-person-question-card__title']}
+        >
+          {samePersonQuestionTitle(resourceType)}
+        </h3>
+        <p aria-live="polite" className={styles['same-person-question-card__line']}>
+          {answered.length === 0 ? askedLine : answerText(decidedTogetherOf(review, answered))}
+        </p>
+      </div>
+      {Arr.isNonEmptyReadonlyArray(sharedNumbers) ? (
+        <Notice tone="warning">
+          {sharedNumberWarning(
+            Arr.map(sharedNumbers, (pair) => sharedNumberOfTwoTextOf(review, pair))
+          )}
+        </Notice>
+      ) : null}
+      {answered.length === 0 ? null : (
+        <AnsweredRecords
+          review={review}
+          answered={answered}
+          labelledBy={titleDomId}
+          fallbackFocus={titleRef}
+        />
+      )}
+      {isPartlyAnswered ? (
+        <div className={styles['same-person-question-card__heading']}>
+          <h4 id={stillAskedDomId} className={styles['same-person-question-card__still-asked']}>
+            {STILL_TO_ANSWER_HEADING}
+          </h4>
+          <p className={styles['same-person-question-card__line']}>{askedLine}</p>
+        </div>
+      ) : null}
+      {isOpen ? (
+        <AskedRecords
+          key={asked.map(({ entry }) => recordKeyText(RecordKeyed.keyOf(entry))).join('\n')}
+          review={review}
+          question={question}
+          asked={asked}
+          tickedAtFirst={tickedAtFirst}
+          sharedNumbers={sharedNumbers}
+          labelledBy={isPartlyAnswered ? stillAskedDomId : titleDomId}
+          fallbackFocus={titleRef}
+        />
+      ) : null}
+    </section>
+  )
+}
+
+export { SamePersonQuestionCard }

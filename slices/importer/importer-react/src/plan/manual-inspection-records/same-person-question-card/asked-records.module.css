@@ -1,0 +1,38 @@
+/* The records of a same-person question that wait for its answer: one card's rows to tick, what is said of the ticks, and the ways to answer. */
+.asked-records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.asked-records__records {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+}
+
+.asked-records__line {
+  margin: 0;
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+  text-wrap: pretty;
+}
+
+.asked-records__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: flex-end;
+}
+
+/* A label with a long name wraps rather than widen the card. */
+.asked-records__buttons > button {
+  min-height: var(--tap-target);
+  height: auto;
+  white-space: normal;
+}
