@@ -563,7 +563,8 @@ Changes must include tests (see [AGENTS.md](../../../AGENTS.md) and the
 - **Import golden pin** — `synthetic-data-core-js`'s
   `src/import-golden/import-golden.test.ts` imports a fixed file of every source
   kind, and one batch of several, headless through `importer-core`'s
-  `importWithSuggestions` onto an empty server, every suggestion taken, and
+  `importWithSuggestions` onto an empty server, every suggestion taken and the
+  records presumed one person combined (`asTickedAtFirst`), and
   compares the result byte for byte with its golden under
   `src/import-golden/__golden__/`: every resource the transaction writes, as
   JSON, the plan's resolved records, one per entry, with their

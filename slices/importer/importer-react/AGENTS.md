@@ -785,7 +785,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     "identifier match, but another birth date" or "identifier match, but
     another name" for one whose one identity match is, "identifier match, but its patient is not a certain match" for
     one whose one identity match is a record of a patient who is not
-    certainly its own, "names no Patient record" for a clinical
+    certainly its own, "matches 2 other imported records" for one that may
+    be one person with them, "names no Patient record" for a clinical
     record that names no patient, else "N name
     matches" and the identity fields no match differs on; "N name matches"
     too after an identity match's part when existing records also match the
@@ -898,7 +899,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     so each change is announced, and says, first that applies: while the files are
     read again under changed settings, "Reading the files again under the
     new settings…", and Import waits; while a record has no choice, how
-    many need a decision ("2 records need a decision", visually hidden,
+    many decisions are to be made ("2 decisions to make", visually hidden,
     since `GoToRecordButton` beside it says the same and scrolls the first
     one's card into view, smoothly unless the reader asked for reduced
     motion, and focuses its first radio), and Import waits; else what the write holds, over the plan's counts, on two
@@ -1453,7 +1454,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       dependencies key in the plan page memo holds the kept record's entry,
       or the combined records' entries.
     - A record combined into one nothing is decided for is one decision, at
-      the kept record: the write bar's "N records need a decision", the
+      the kept record: the write bar's "N decisions to make", the
       record its button goes to, and the summary card's "N open" read
       `ImportPlan.keysToDecide`. A line of counts says "combined" for
       `CombinedIntoNewRecord`, and for `CombinedIntoUndecidedRecord`, a

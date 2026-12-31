@@ -34,7 +34,7 @@ The root entry exports `DicomImage`:
   `dicomImporter.decode` (the equipment clock read in `EQUIPMENT_TIME_ZONE`)
   and imports it as an import of the file does, every suggestion taken onto a
   server that holds nothing (`importer-core`'s `fileSetsOf`, then
-  `importFileSetRecordsWithSuggestions` over its file-set records with `FindCandidates.nothingFound`), drops its `Patient` and files the `ImagingStudy`, `ServiceRequest` and
+  `importFileSetRecordsWithSuggestions` over its file-set records with `FindCandidates.nothingFound` and `asTickedAtFirst`), drops its `Patient` and files the `ImagingStudy`, `ServiceRequest` and
   source-file `DocumentReference` on `subject` (`fhir-r4/resources`'
   `withSubject`).
 
