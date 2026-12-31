@@ -4,9 +4,10 @@ The launcher: the web app that manages a Wildflower server, published at
 <https://launcher.wildflowerhealth.io/>. Its entry, `main-web` (`src/main-web.tsx`), hands
 `session/consented-entry-root.tsx`'s `ConsentedEntryRoot` a `bootApp` that
 redeems any sign-in and then calls `app-root.tsx`'s `buildAppTree`
-(`RenderAppOptions`). It runs cross-origin to its API server and signs in by
-SMART redirect (`sign-in.ts`), including when opened with a SMART launch, as
-the base opens a server's launcher.
+(`RenderAppOptions`), which resolves once the first route has loaded. It runs
+cross-origin to its API server and signs in by SMART redirect (`sign-in.ts`),
+including when opened with a SMART launch, as the base opens a server's
+launcher.
 
 ## Guardrails
 
@@ -57,9 +58,9 @@ the base opens a server's launcher.
   out of the URL and points `?server=` at the server `iss` names
   (`normalizeServerUrl`), over any `?server=` already there. The landing then
   signs in to that server on arrival, as it does for any `?server=`, through
-  `ConnectMenu`'s `autoConnect`, so the insecure-target refusal and the
-  one-sign-in-at-a-time guard apply. Boot holds the launch once per page load
-  (`ehrLaunchIn`, then `sign-in.ts`'s `unsentEhrLaunch`, as
+  `smart-app-react`'s `ConnectProvider`, so the insecure-target refusal and the
+  one-sign-in-at-a-time guard apply and the loading screen stays up meanwhile.
+  Boot holds the launch once per page load (`ehrLaunchIn`, then `sign-in.ts`'s `unsentEhrLaunch`, as
   `RouterContext.ehrLaunch`), and the first sign-in to its server takes it, so
   no other sign-in carries it, even from a landing that mounts again:
   the authorization server accepts a launch once. A sign-in

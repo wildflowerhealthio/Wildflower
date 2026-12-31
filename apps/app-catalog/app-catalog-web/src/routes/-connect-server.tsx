@@ -1,7 +1,7 @@
 import { withLocalNetworkAccessHint } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { Dialog, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
-import { ConnectMenu } from '@wildflowerhealthio/smart-app-react/connect-menu'
+import { ConnectMenu, ConnectProvider } from '@wildflowerhealthio/smart-app-react/connect-menu'
 import { type JSX, type ReactNode, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -51,7 +51,9 @@ function ConnectServerButton({ inline = false, children }: ConnectServerButtonPr
           }}
         >
           {choosing ? (
-            <ConnectMenu target="wildflower" connect={connect} presetGroups={NO_DEMO_SERVERS} />
+            <ConnectProvider connect={connect}>
+              <ConnectMenu target="wildflower" presetGroups={NO_DEMO_SERVERS} />
+            </ConnectProvider>
           ) : null}
         </Dialog>,
         document.body
