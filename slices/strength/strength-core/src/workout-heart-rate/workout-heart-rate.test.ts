@@ -240,7 +240,8 @@ describe('WorkoutHeartRate.observationsOf, with a warm-up', () => {
         pacedSquatsArb,
         pacedSquatsArb,
         fc.integer({ min: 0, max: 400 }),
-        fc.integer({ min: 0, max: 60 }),
+        // Some run backwards, as a clock set back can leave one.
+        fc.integer({ min: -60, max: 60 }),
         // Ten minutes of readings, past the end of any workout drawn.
         fc.array(fc.integer({ min: 40, max: 220 }), { minLength: 120, maxLength: 120 }),
         (pacedSquats, pacedBenchPresses, warmUpStartSeconds, warmUpSeconds, samples) => {
@@ -327,6 +328,14 @@ describe('WorkoutHeartRate.observationsOf, with a warm-up', () => {
       ['Resting after warming up for Squat', 5],
       ['During a set of Squat', 10],
     ])
+  })
+
+  it('should store nothing of a warm-up that ends before it starts', () => {
+    const trace = traceFromStart(everySecondSample)
+
+    expect(
+      observationsOf(squatThenBench(), trace, { 'sr-bench-press': spanFromStart(50, 30) })
+    ).toEqual(observationsOf(squatThenBench(), trace))
   })
 
   it('should store nothing of a warm-up whose first set is not timed, which no set is known to follow', () => {
@@ -480,6 +489,33 @@ describe('WorkoutHeartRate.forEachTimedSet', () => {
     )
   })
 
+  it('should take no rest after another lift’s warm-up for a set’s recovery, though it starts within a sample of the set’s end', () => {
+    // A squat from 0:11 to 0:21, a warm-up for the bench press from 0:22 to
+    // 0:24 and its set at 0:40: the first sample after the squat, at 0:25, is
+    // the rest after the warm-up's.
+    const squatThenWarmUp = performedOnce(
+      afterPacedWorkout({
+        lifterRecord: startedStrongLifts(),
+        pacedSetsByExerciseId: { squat: [timedSet(11, 10)], 'bench-press': [timedSet(19, 10)] },
+      })
+    )
+    const measured = observationsOf(
+      squatThenWarmUp,
+      traceFromStart(Array.from({ length: 12 }, (_, index) => 100 + index)),
+      { 'sr-bench-press': spanFromStart(22, 24) }
+    )
+
+    expect(notesAndSecondsOf(measured).map(([note]) => note)).toEqual([
+      'During a set of Squat',
+      'Resting after warming up for Bench Press',
+      'During a set of Bench Press',
+    ])
+    expect(beatsBySet(squatThenWarmUp, measured)).toEqual([
+      [[103, 104], []],
+      [[108, 109], []],
+    ])
+  })
+
   it('should end the recovery of a lift’s last set where the warm-up for the next starts, and give the warm-up to no set', () => {
     const twoLifts = squatThenBench()
 
@@ -593,6 +629,30 @@ describe('a workout whose heart rate was measured', () => {
     )
 
     expect(PlannedWorkout.resourcesToWriteOf(submitted).map(({ id }) => id)).toContain('hr')
+  })
+
+  it('should refuse a warm-up of an exercise the day does not run, as it refuses sets', () => {
+    const lifterRecord = startedStrongLifts()
+    const start = lifterWorkoutStartAt(0)
+    const at = (seconds: number): DateTime.Utc => DateTime.add(start, { seconds })
+
+    const refused = PlannedWorkout.submit({
+      plannedWorkout: made(PlannedWorkout.make(lifterRecord)),
+      subject: someOrFail(Arr.head(recorded.workoutProcedures)).subject,
+      start,
+      end: at(60),
+      setsByExerciseId: {
+        squat: [{ reps: 5, isClean: true, span: Option.some({ start: at(10), end: at(20) }) }],
+      },
+      warmUpSpansByExerciseId: { deadlift: { start: at(0), end: at(5) } },
+      mintId: (idToMint) => JSON.stringify(idToMint),
+    })
+
+    expect(Either.getLeft(refused)).toEqual(
+      Option.some(
+        new PlannedWorkout.ExerciseNotInPlannedWorkout({ exerciseIds: ['deadlift'], dayLabel: 'A' })
+      )
+    )
   })
 
   it('should have a warm-up written by its exercise, and none for an exercise with no set', () => {
