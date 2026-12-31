@@ -1257,19 +1257,28 @@ const TAKE_OUT_LABEL = 'Change and take out'
 
 /**
  * What a confirm says of records a choice change takes out of combinations
- * whose kept records keep their edits: what stays in those edits and where
- * to take it out, and what goes with the records taken out, their
- * identifiers and the references to them. "What it added to Tyra Banks
- * from a.har stays in that record's JSON: to take that out, edit Tyra Banks
- * from a.har. Its identifiers no longer go with Tyra Banks from a.har, and
- * records that reference it will reference it again."
+ * whose kept records are edited: while those keep their edits
+ * (`isAddedKept`), what stays in them and where to take it out; then what
+ * goes with the records taken out, their identifiers and the references to
+ * them. "What it added to Tyra Banks from a.har stays in that record's
+ * JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no
+ * longer go with Tyra Banks from a.har, and records that reference it will
+ * reference it again."
  */
-const takenOutLine = ({ takenOut, keptRecords }: TakenOutOfCombination): string => {
+const takenOutLine = ({ takenOut, keptRecords, isAddedKept }: TakenOutOfCombination): string => {
   const kept = recordList.format(keptRecords)
   const keptJson = keptRecords.length === 1 ? "that record's" : "those records'"
-  return takenOut === 1
-    ? `What it added to ${kept} stays in ${keptJson} JSON: to take that out, edit ${kept}. Its identifiers no longer go with ${kept}, and records that reference it will reference it again.`
-    : `What they added to ${kept} stays in ${keptJson} JSON: to take that out, edit ${kept}. Their identifiers no longer go with ${kept}, and records that reference them will reference them again.`
+  const isOne = takenOut === 1
+  return [
+    ...(isAddedKept
+      ? [
+          `What ${isOne ? 'it' : 'they'} added to ${kept} stays in ${keptJson} JSON: to take that out, edit ${kept}.`,
+        ]
+      : []),
+    isOne
+      ? `Its identifiers no longer go with ${kept}, and records that reference it will reference it again.`
+      : `Their identifiers no longer go with ${kept}, and records that reference them will reference them again.`,
+  ].join(' ')
 }
 
 /**
@@ -1293,18 +1302,51 @@ const withTakenOut = (line: string, takenOut: Option.Option<TakenOutOfCombinatio
     onSome: (taken) => `${line} ${alsoTakenOutLine(taken)}`,
   })
 
+/** Where {@link editsLostLine} says the reviewer typed: in it, in them, in so many of them, or nothing. */
+const typedInText = ({
+  isTypedInSaid,
+  editsRemoved,
+  combinedJsons,
+}: {
+  readonly isTypedInSaid: boolean
+  readonly editsRemoved: number
+  readonly combinedJsons: number
+}): string => {
+  if (!isTypedInSaid) return ''
+  if (combinedJsons > 0) return ` in ${editsRemoved - combinedJsons} of them`
+  return editsRemoved === 1 ? ' in it' : ' in them'
+}
+
 /**
- * What a confirm before a change that removes several edits says is lost:
- * what was typed in them (`typedIn`, "in them", "in it", or nothing), and,
- * when `combinedJsons` of them are combined records' JSON, which the
- * reviewer may not have typed in, that JSON too.
+ * What a confirm before a change that removes `editsRemoved` edits says is
+ * lost, each edit once: what was typed in those that are not combined
+ * records' JSON ("in it", "in them", or, with `isTypedInSaid` false, just
+ * "What you typed"), and the `combinedJsons` that are, which the reviewer
+ * may not have typed in; that the records stay combined only when every
+ * one of those combinations keeps all its records
+ * (`isEachCombinationKept`), else what is taken out says so.
  */
-const editsLostLine = (typedIn: string, combinedJsons: number): string =>
-  combinedJsons === 0
-    ? `What you typed${typedIn} will be lost.`
-    : `What you typed${typedIn} will be lost, and so will ${
-        combinedJsons === 1 ? "a combined record's JSON" : `${combinedJsons} combined records' JSON`
-      }, though the records stay combined.`
+const editsLostLine = ({
+  editsRemoved,
+  combinedJsons,
+  isEachCombinationKept,
+  isTypedInSaid,
+}: {
+  readonly editsRemoved: number
+  readonly combinedJsons: number
+  readonly isEachCombinationKept: boolean
+  readonly isTypedInSaid: boolean
+}): string => {
+  const typed = editsRemoved - combinedJsons
+  const typedIn = typedInText({ isTypedInSaid, editsRemoved, combinedJsons })
+  const stayCombined = isEachCombinationKept ? ', though the records stay combined' : ''
+  if (combinedJsons === 0) return `What you typed${typedIn} will be lost.`
+  const jsons =
+    combinedJsons === 1 ? "combined record's JSON" : `${combinedJsons} combined records' JSON`
+  return typed === 0
+    ? `The ${jsons} will be lost${stayCombined}.`
+    : `What you typed${typedIn} will be lost, and so will ${combinedJsons === 1 ? 'a' : 'the'} ${jsons}${stayCombined}.`
+}
 
 /**
  * What the confirm says before a choice change, by what it asks about
@@ -1331,9 +1373,9 @@ const editsLostLine = (typedIn: string, combinedJsons: number): string =>
  * were made for the current choices of their records and of the records
  * before them that update the same existing record, so this change removes
  * them. What you typed will be lost." When some of several edits are
- * combined records' JSON, the loss says so ({@link editsLostLine}). When
- * the change also takes records out of combinations whose kept records
- * keep their edits, the line ends saying so ({@link alsoTakenOutLine}).
+ * combined records' JSON, the loss counts them apart ({@link editsLostLine}).
+ * When the change also takes records out of combinations whose kept records
+ * are edited, the line ends saying so ({@link alsoTakenOutLine}).
  *
  * Before one that only takes records out of combinations whose kept
  * records are edited, naming each kept record, since that is where to
@@ -1359,20 +1401,30 @@ const choiceChangeConfirmWording: (scope: ChoiceChangeConfirmScope) => ChoiceCha
       ),
       confirmLabel: 'Change and remove JSON',
     }),
-    Records: ({ editsRemoved, combinedJsons, takenOut }) => ({
+    Records: ({ editsRemoved, combinedJsons, isEachCombinationKept, takenOut }) => {
+      const lost = editsLostLine({
+        editsRemoved,
+        combinedJsons,
+        isEachCombinationKept,
+        isTypedInSaid: true,
+      })
+      return {
+        title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
+        line: withTakenOut(
+          editsRemoved === 1
+            ? `1 of these records has edits made for its current choice, so changing it removes them. ${lost}`
+            : `${editsRemoved} of these records have edits made for their current choice, so changing it removes them. ${lost}`,
+          takenOut
+        ),
+        confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
+      }
+    },
+    RecordsAndLaterRecords: ({ editsRemoved, combinedJsons, isEachCombinationKept, takenOut }) => ({
       title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
       line: withTakenOut(
-        editsRemoved === 1
-          ? `1 of these records has edits made for its current choice, so changing it removes them. ${editsLostLine(' in it', combinedJsons)}`
-          : `${editsRemoved} of these records have edits made for their current choice, so changing it removes them. ${editsLostLine(' in them', combinedJsons)}`,
-        takenOut
-      ),
-      confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
-    }),
-    RecordsAndLaterRecords: ({ editsRemoved, combinedJsons, takenOut }) => ({
-      title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
-      line: withTakenOut(
-        `Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. ${editsLostLine('', combinedJsons)}`,
+        `Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. ${editsLostLine(
+          { editsRemoved, combinedJsons, isEachCombinationKept, isTypedInSaid: false }
+        )}`,
         takenOut
       ),
       confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,

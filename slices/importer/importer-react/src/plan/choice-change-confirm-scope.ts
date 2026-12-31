@@ -15,13 +15,15 @@ import * as CombinedRecordText from './wording/combined-record-text.ts'
 /**
  * Records a choice change takes out of the combinations they are in, whose
  * kept records are edited: how many (`takenOut`), and those kept records,
- * named as a sentence names them, whose edits still hold what the records
- * taken out added. Nothing is removed from those edits; the identifiers of
- * the records taken out no longer go with them.
+ * named as a sentence names them. The identifiers of the records taken out
+ * no longer go with them. While the kept records keep their edits
+ * (`isAddedKept`), those still hold what the records taken out added;
+ * false when the same change removes an edit of one of them.
  */
 interface TakenOutOfCombination {
   readonly takenOut: number
   readonly keptRecords: Arr.NonEmptyReadonlyArray<string>
+  readonly isAddedKept: boolean
 }
 
 /**
@@ -33,9 +35,11 @@ interface TakenOutOfCombination {
  *   changes (`Records`); or of records after them that update the same
  *   existing record, whose edits start from what the changed records bring
  *   to it, and maybe of theirs too (`RecordsAndLaterRecords`). Of several,
- *   `combinedJsons` of the edits removed are combined records' JSON. Each
- *   also says the records the change takes out of combinations whose kept
- *   records keep their edits (`takenOut`), when it takes any.
+ *   `combinedJsons` of the edits removed are combined records' JSON, the
+ *   rest what the reviewer typed, and `isEachCombinationKept` says whether
+ *   every one of those combinations keeps all its records. Each also says
+ *   the records the change takes out of combinations whose kept records
+ *   are edited (`takenOut`), when it takes any.
  * - It removes none, but takes records out of combinations whose kept
  *   records are edited (`TakenOutOfCombination`).
  */
@@ -45,11 +49,13 @@ type ChoiceChangeConfirmScope = Data.TaggedEnum<{
   Records: {
     readonly editsRemoved: number
     readonly combinedJsons: number
+    readonly isEachCombinationKept: boolean
     readonly takenOut: Option.Option<TakenOutOfCombination>
   }
   RecordsAndLaterRecords: {
     readonly editsRemoved: number
     readonly combinedJsons: number
+    readonly isEachCombinationKept: boolean
     readonly takenOut: Option.Option<TakenOutOfCombination>
   }
   TakenOutOfCombination: TakenOutOfCombination
@@ -107,20 +113,21 @@ const editsRemovedScope = ({
   const isOfChangedOnly = editsRemoved.every((removed) =>
     changed.some((key) => RecordKeyed.sameKey(key, removed))
   )
-  const combinedJsons = editsRemoved.filter((key) => isCombinedJson(review, key)).length
-  if (!isOfChangedOnly)
-    return ChoiceChangeConfirmScope.RecordsAndLaterRecords({
-      editsRemoved: editsRemoved.length,
-      combinedJsons,
-      takenOut,
-    })
-  if (changed.length !== 1)
-    return ChoiceChangeConfirmScope.Records({
-      editsRemoved: editsRemoved.length,
-      combinedJsons,
-      takenOut,
-    })
-  return combinedJsons === 0
+  const combinedJsonKeys = editsRemoved.filter((key) => isCombinedJson(review, key))
+  const givenTheirOwnChoice = keysGivenTheirOwnChoiceBy(change)
+  const counts = {
+    editsRemoved: editsRemoved.length,
+    combinedJsons: combinedJsonKeys.length,
+    isEachCombinationKept: combinedJsonKeys.every((kept) =>
+      CombinedRecords.otherConstituentsOf(review.combinedRecords, kept).every(
+        (combined) => !givenTheirOwnChoice.some((key) => RecordKeyed.sameKey(key, combined))
+      )
+    ),
+    takenOut,
+  }
+  if (!isOfChangedOnly) return ChoiceChangeConfirmScope.RecordsAndLaterRecords(counts)
+  if (changed.length !== 1) return ChoiceChangeConfirmScope.Records(counts)
+  return combinedJsonKeys.length === 0
     ? ChoiceChangeConfirmScope.Record({ takenOut })
     : ChoiceChangeConfirmScope.KeptRecord({ takenOut })
 }
@@ -128,12 +135,12 @@ const editsRemovedScope = ({
 /**
  * The records `change` takes out of the combinations they are in
  * ({@link TakenOutOfCombination}), when the kept record of any of those
- * combinations is edited and keeps its edit: how many it takes out of those
- * combinations, and those kept records, each once, in the order of the
- * records taken out. A record is taken out when it is combined into another
- * incoming record and `change` gives it a choice of its own; a kept record
- * among `editsRemoved` loses its edit, which says it. `None` when it takes
- * none out of such a combination.
+ * combinations is edited: how many it takes out of those combinations, and
+ * those kept records, each once, in the order of the records taken out, and
+ * whether they all keep their edits, none being among `editsRemoved`. A
+ * record is taken out when it is combined into another incoming record and
+ * `change` gives it a choice of its own. `None` when it takes none out of
+ * such a combination.
  */
 const takenOutOfCombinationOf = ({
   review,
@@ -148,8 +155,7 @@ const takenOutOfCombinationOf = ({
     ImportPlan.get(review.plan, key).pipe(
       Option.filter(RecordReviewed.isCombinedWithIncoming),
       Option.flatMap((combined) => ImportPlan.terminalEntryOf(review.plan, combined)),
-      Option.filter(RecordReviewed.isEdited),
-      Option.filter((kept) => !editsRemoved.some((removed) => RecordKeyed.sameKey(kept, removed)))
+      Option.filter(RecordReviewed.isEdited)
     )
   )
   return Arr.match(
@@ -164,6 +170,9 @@ const takenOutOfCombinationOf = ({
           keptRecords: Arr.map(keptEntries, (entry) =>
             CombinedRecordText.recordFromFileOf(review.readAt, review, entry)
           ),
+          isAddedKept: keptEntries.every(
+            (kept) => !editsRemoved.some((removed) => RecordKeyed.sameKey(kept, removed))
+          ),
         }),
     }
   )
@@ -173,8 +182,8 @@ const takenOutOfCombinationOf = ({
  * What `change`, a choice change to `review`'s plan that removes the edits
  * of `editsRemoved` (`ReviewMachine.editsRemovedBy`), asks about before it
  * is made: the edits it removes, with the records it also takes out of
- * combinations whose kept records keep their edits, else those records
- * alone; `None` when it asks nothing.
+ * combinations whose kept records are edited, else those records alone;
+ * `None` when it asks nothing.
  */
 const makeConfirmScope = ({
   review,

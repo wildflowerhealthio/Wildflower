@@ -999,12 +999,14 @@ describe('the confirm before a choice change removes edits or takes records out 
         ChoiceChangeConfirmScope.TakenOutOfCombination({
           takenOut: 1,
           keptRecords: ['Tyra Banks from a.har'],
+          isAddedKept: true,
         })
       ),
       choiceChangeConfirmWording(
         ChoiceChangeConfirmScope.TakenOutOfCombination({
           takenOut: 3,
           keptRecords: ['Tyra Banks from a.har', 'Jo Park from c.har'],
+          isAddedKept: true,
         })
       ),
     ]).toEqual([
@@ -1022,13 +1024,18 @@ describe('the confirm before a choice change removes edits or takes records out 
   })
 
   it('says what records taken out of combinations leave and take after the edits a change removes, and that a combined record’s JSON is among several removed', () => {
-    const takenOut = Option.some({ takenOut: 2, keptRecords: ['Tyra Banks from a.har'] as const })
+    const takenOut = Option.some({
+      takenOut: 2,
+      keptRecords: ['Tyra Banks from a.har'] as const,
+      isAddedKept: true,
+    })
     expect([
       choiceChangeConfirmWording(ChoiceChangeConfirmScope.Record({ takenOut })).line,
       choiceChangeConfirmWording(
         ChoiceChangeConfirmScope.Records({
           editsRemoved: 3,
           combinedJsons: 2,
+          isEachCombinationKept: true,
           takenOut: Option.none(),
         })
       ).line,
@@ -1036,6 +1043,7 @@ describe('the confirm before a choice change removes edits or takes records out 
         ChoiceChangeConfirmScope.RecordsAndLaterRecords({
           editsRemoved: 2,
           combinedJsons: 1,
+          isEachCombinationKept: true,
           takenOut: Option.none(),
         })
       ).line,
@@ -1053,6 +1061,7 @@ describe('the confirm before a choice change removes edits or takes records out 
         ChoiceChangeConfirmScope.Records({
           editsRemoved: 1,
           combinedJsons: 0,
+          isEachCombinationKept: true,
           takenOut: Option.none(),
         })
       ),
@@ -1060,6 +1069,7 @@ describe('the confirm before a choice change removes edits or takes records out 
         ChoiceChangeConfirmScope.Records({
           editsRemoved: 2,
           combinedJsons: 0,
+          isEachCombinationKept: true,
           takenOut: Option.none(),
         })
       ),
@@ -1067,6 +1077,7 @@ describe('the confirm before a choice change removes edits or takes records out 
         ChoiceChangeConfirmScope.RecordsAndLaterRecords({
           editsRemoved: 1,
           combinedJsons: 0,
+          isEachCombinationKept: true,
           takenOut: Option.none(),
         })
       ),
