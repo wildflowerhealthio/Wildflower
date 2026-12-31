@@ -241,8 +241,7 @@ pub async fn set_up(
     // BEFORE opening the databases below: the `/databases` DELETE can't remove a
     // file the owning slice holds open, so it drops a marker that we purge here,
     // while nothing has the file open yet.
-    wildflowerhealthio_databases::purge_pending_deletions(&runtime.server_dir)
-        .context("failed to purge scheduled database deletions")?;
+    apply_scheduled_deletions(&runtime.server_dir)?;
 
     let fhir_r4_config = FhirR4Config {
         log_level: "debug".to_string(),
@@ -539,4 +538,74 @@ pub async fn set_up(
         running_certificate,
         bulk_export_worker: fhir_routers.bulk_export_worker,
     })
+}
+
+/// Remove the databases scheduled for deletion in `server_dir`, and with the
+/// health data the exports made from it: the job records that let the export
+/// worker remove them were in it. The exports go first and the marker last,
+/// so a start that fails part-way leaves the deletion pending and the next
+/// start does all of it. Runs before the FHIR API opens the folder.
+fn apply_scheduled_deletions(server_dir: &std::path::Path) -> anyhow::Result<()> {
+    let health_data_goes =
+        wildflowerhealthio_databases::is_deletion_pending(&server_dir.join(HEALTH_DATA_DB))
+            .context("failed to check whether the health data is scheduled for deletion")?;
+    if health_data_goes {
+        remove_dir_if_present(&server_dir.join(FHIR_EXPORTS_DIR))
+            .context("failed to remove the deleted health data's exports")?;
+    }
+    wildflowerhealthio_databases::purge_pending_deletions(server_dir)
+        .context("failed to purge scheduled database deletions")
+}
+
+/// Remove `dir` and everything in it, treating "already gone" as success.
+fn remove_dir_if_present(dir: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(dir) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        result => result,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A start whose exports removal fails keeps the health data's deletion
+    /// pending, so the next start removes both.
+    #[test]
+    fn a_failed_exports_removal_is_retried_at_the_next_start() {
+        let server_dir = tempfile::tempdir().expect("temp server folder");
+        let health_data = server_dir.path().join(HEALTH_DATA_DB);
+        std::fs::write(&health_data, b"").expect("write the health data");
+        std::fs::write(
+            server_dir.path().join("health-data.sqlite.pending-delete"),
+            b"",
+        )
+        .expect("write the marker");
+        // A file where the exports folder should be: removing it as a folder
+        // fails, whatever the permissions of the user running the test.
+        let exports_dir = server_dir.path().join(FHIR_EXPORTS_DIR);
+        std::fs::write(&exports_dir, b"").expect("a file takes the folder's place");
+
+        let first_start = apply_scheduled_deletions(server_dir.path());
+
+        assert!(first_start.is_err(), "the first start fails");
+        assert!(
+            wildflowerhealthio_databases::is_deletion_pending(&health_data).expect("look"),
+            "the health data's deletion is still pending"
+        );
+
+        std::fs::remove_file(&exports_dir).expect("the file goes");
+        let job_dir = exports_dir.join("default/job");
+        std::fs::create_dir_all(&job_dir).expect("create a job folder");
+        std::fs::write(job_dir.join("output-Patient-0-1.ndjson"), b"{}").expect("write a part");
+
+        apply_scheduled_deletions(server_dir.path()).expect("the next start");
+
+        assert!(!health_data.exists(), "the health data is removed");
+        assert!(!exports_dir.exists(), "the exports are removed");
+        assert!(
+            !wildflowerhealthio_databases::is_deletion_pending(&health_data).expect("look"),
+            "nothing is pending"
+        );
+    }
 }

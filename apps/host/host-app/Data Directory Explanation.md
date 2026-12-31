@@ -12,6 +12,7 @@ The host keeps everything it owns under one directory, the data root:
   servers/<domain>/       one folder per server, named by its domain
     wildflower.sqlite
     health-data.sqlite
+    fhir-exports/         the FHIR API's bulk-export and `$sql-export` files
     certificates/         the server's certificates, their keys and history
 ```
 
@@ -42,6 +43,13 @@ whole folder and then its record. A `servers.json` that can't be read is
 logged, and no server runs; the base's `servers_list` answers with the error,
 which the base shows. Every slice that needs a path joins onto the data root or
 the server's folder rather than resolving its own.
+
+Deleting `health-data.sqlite` deletes `fhir-exports/` with it, since every
+export there was made from it. A database download is written beside the
+database as `<stem>.export-<random>.tmp`, and loses that name as soon as it is
+written, so its space is freed when the download ends, however it ends. The
+start that applies the deletions also removes any such file, and its
+`-journal`, that an earlier run left there.
 
 Recordings are the exception: the Recorder resolves its own folder, one the
 user can browse to, which is outside the data root on the desktop and Android

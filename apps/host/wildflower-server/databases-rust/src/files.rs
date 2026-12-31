@@ -19,11 +19,22 @@
 //! the host calls [`purge_pending_deletions`] once at startup — before any
 //! connection opens — to actually remove the file. The settings UI tells the
 //! Owner to restart the app to finish.
+//!
+//! ## Snapshot files
+//!
+//! A download's snapshot is a whole copy of the database. SQLite needs a name to
+//! write it to, so it is written to a temporary file beside the database; then
+//! the name is removed and only the open [`File`] is kept. The operating system
+//! frees the copy when that handle closes, whichever way the download ends. If
+//! the process is killed while SQLite is writing, or the name can't be removed,
+//! the same startup purge removes what was left.
 
+use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use rusqlite::Connection;
+use tempfile::NamedTempFile;
 
 use crate::domain::DatabaseError;
 
@@ -36,9 +47,16 @@ const EXPORT_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 /// filename (e.g. `health-data.sqlite.pending-delete`).
 const MARKER_SUFFIX: &str = ".pending-delete";
 
-/// Write a consistent byte-for-byte snapshot of the database at `path` to a
-/// fresh temporary sibling file, returning its path. The caller streams the
-/// temp file to the client and removes it afterwards.
+/// What follows the database's stem in a snapshot file's name
+/// (`health-data.export-<random>.tmp`).
+const SNAPSHOT_INFIX: &str = ".export-";
+
+/// The end of a snapshot file's name.
+const SNAPSHOT_SUFFIX: &str = ".tmp";
+
+/// Take a consistent snapshot of the database at `path`, as an open file at its
+/// start. The file no longer has a name on disk, so closing it is all the
+/// cleanup there is.
 ///
 /// Uses `VACUUM INTO` rather than a raw file read: the source database has a
 /// live writer (the slice that owns it), and a plain read could capture a torn
@@ -51,20 +69,42 @@ const MARKER_SUFFIX: &str = ".pending-delete";
 /// [`DatabaseError::Infrastructure`] if the source can't be opened or the snapshot
 /// can't be written — an opaque infrastructure failure the HTTP layer renders as
 /// a logged 500.
-pub(crate) fn snapshot_to_temp(path: &Path) -> Result<PathBuf, DatabaseError> {
+pub(crate) fn snapshot_database(path: &Path) -> Result<File, DatabaseError> {
     let conn = Connection::open(path)
         .map_err(|error| DatabaseError::infrastructure("open database for export", error))?;
     conn.busy_timeout(EXPORT_BUSY_TIMEOUT)
         .map_err(|error| DatabaseError::infrastructure("set export busy_timeout", error))?;
 
-    let temp_path = unique_sibling(path, "export");
-    // The temp path is an internally-generated sibling (process id + nanos), so
-    // there is no untrusted input in this statement; escape quotes anyway as a
-    // belt-and-braces measure.
-    let escaped = temp_path.to_string_lossy().replace('\'', "''");
-    conn.execute_batch(&format!("VACUUM INTO '{escaped}'"))
+    let snapshot = create_snapshot_file(path)
+        .map_err(|error| DatabaseError::infrastructure("create snapshot file", error))?;
+    // `VACUUM INTO` accepts a file that exists as long as it is empty, and
+    // writes into it, so `snapshot`'s own handle reads the finished copy.
+    conn.execute("VACUUM INTO ?1", [snapshot.path().to_string_lossy()])
         .map_err(|error| DatabaseError::infrastructure("VACUUM INTO snapshot", error))?;
-    Ok(temp_path)
+    let (snapshot_file, snapshot_path) = snapshot.into_parts();
+    if let Err(error) = snapshot_path.close() {
+        tracing::warn!(%error, "a snapshot file could not be removed; the next start removes it");
+    }
+    Ok(snapshot_file)
+}
+
+/// Create the empty, uniquely named file a snapshot of the database at `path`
+/// is written to, beside it. [`is_snapshot_file_name`] recognises its name.
+fn create_snapshot_file(path: &Path) -> std::io::Result<NamedTempFile> {
+    let mut prefix = path.file_stem().unwrap_or_default().to_owned();
+    prefix.push(SNAPSHOT_INFIX);
+    tempfile::Builder::new()
+        .prefix(&prefix)
+        .suffix(SNAPSHOT_SUFFIX)
+        .tempfile_in(path.parent().unwrap_or(Path::new("")))
+}
+
+/// Whether `name` is a snapshot file's, `<stem>.export-<anything>.tmp`, or that
+/// of the `-journal` SQLite keeps beside it while writing. No database, marker
+/// or database's own sidecar has that shape.
+fn is_snapshot_file_name(name: &str) -> bool {
+    let snapshot_name = name.strip_suffix("-journal").unwrap_or(name);
+    snapshot_name.contains(SNAPSHOT_INFIX) && snapshot_name.ends_with(SNAPSHOT_SUFFIX)
 }
 
 /// Schedule the database at `path` for deletion at the next startup by writing
@@ -80,20 +120,27 @@ pub(crate) fn schedule_deletion(path: &Path) -> Result<(), DatabaseError> {
 }
 
 /// Whether the database at `path` has a pending-deletion marker.
-pub(crate) fn is_deletion_pending(path: &Path) -> bool {
-    marker_path(path).exists()
-}
-
-/// Process every pending-deletion marker in `data_dir`: remove the database it
-/// points at (plus journal sidecars) and then the marker. The host calls this
-/// once at startup, *before* opening any database connection, so the files are
-/// not in use and the removal succeeds on every platform. A missing `data_dir`
-/// (fresh install) is a no-op.
 ///
 /// # Errors
 ///
-/// Returns an error if the directory can't be read or a present file can't be
-/// removed.
+/// Returns an error if the marker can't be looked for, so "can't tell" is never
+/// read as "not pending".
+pub fn is_deletion_pending(path: &Path) -> std::io::Result<bool> {
+    marker_path(path).try_exists()
+}
+
+/// Process every pending-deletion marker in `data_dir`: remove the database it
+/// points at (plus journal sidecars) and then the marker. Also remove every
+/// snapshot file an earlier process left behind. The host calls this once at
+/// startup, *before* opening any database connection or serving a download, so
+/// the files are not in use and the removal succeeds on every platform. A
+/// missing `data_dir` (fresh install) is a no-op.
+///
+/// # Errors
+///
+/// Returns an error if the directory can't be read or a file scheduled for
+/// deletion can't be removed. A leftover snapshot that can't be removed is
+/// logged and left for the next start.
 pub fn purge_pending_deletions(data_dir: &Path) -> std::io::Result<()> {
     let entries = match std::fs::read_dir(data_dir) {
         Ok(entries) => entries,
@@ -106,6 +153,12 @@ pub fn purge_pending_deletions(data_dir: &Path) -> std::io::Result<()> {
         let Some(name) = file_name.to_str() else {
             continue;
         };
+        if is_snapshot_file_name(name) {
+            if let Err(error) = remove_if_present(&entry.path()) {
+                tracing::warn!(%error, name, "a leftover snapshot file could not be removed; the next start tries again");
+            }
+            continue;
+        }
         let Some(db_name) = name.strip_suffix(MARKER_SUFFIX) else {
             continue;
         };
@@ -150,12 +203,75 @@ fn remove_if_present(path: &Path) -> std::io::Result<()> {
     }
 }
 
-/// A unique sibling path of `path` tagged with `tag`, the process id, and a
-/// nanosecond timestamp — so concurrent exports can't collide on the temp file
-/// `VACUUM INTO` writes (it refuses to overwrite an existing target).
-fn unique_sibling(path: &Path, tag: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_nanos());
-    path.with_extension(format!("{tag}-{}-{nanos}.tmp", std::process::id()))
+#[cfg(test)]
+mod tests {
+    use std::io::Read;
+
+    use super::*;
+
+    fn file_names_in(dir: &Path) -> Vec<String> {
+        std::fs::read_dir(dir)
+            .expect("read dir")
+            .map(|entry| entry.expect("entry").file_name().into_string().unwrap())
+            .collect()
+    }
+
+    /// A snapshot an earlier process was killed while writing is removed by the
+    /// startup purge; the databases and their sidecars beside it are not touched.
+    #[test]
+    fn the_startup_purge_removes_leftover_snapshots() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (_, leftover) = create_snapshot_file(&dir.path().join("health-data.sqlite"))
+            .expect("create snapshot file")
+            .keep()
+            .expect("leave the snapshot file behind");
+        let leftover_journal = sidecar(&leftover, "-journal");
+        std::fs::write(&leftover_journal, b"").expect("write leftover journal");
+        let kept = [
+            dir.path().join("health-data.sqlite"),
+            dir.path().join("health-data.sqlite-journal"),
+            dir.path().join("wildflower.sqlite"),
+        ];
+        for path in &kept {
+            std::fs::write(path, b"").expect("write kept file");
+        }
+
+        purge_pending_deletions(dir.path()).expect("purge");
+
+        assert!(!leftover.exists(), "the leftover snapshot is removed");
+        assert!(!leftover_journal.exists(), "its journal is removed");
+        for path in &kept {
+            assert!(path.exists(), "{} is kept", path.display());
+        }
+    }
+
+    /// The snapshot is readable from its start and has no name on disk, so
+    /// there is no file for a download to leave behind.
+    #[test]
+    fn a_snapshot_leaves_nothing_beside_the_database() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let database = dir.path().join("health-data.sqlite");
+        Connection::open(&database)
+            .and_then(|conn| conn.execute_batch("CREATE TABLE t (id INTEGER PRIMARY KEY);"))
+            .expect("seed database");
+
+        let mut snapshot = snapshot_database(&database).expect("snapshot");
+
+        assert_eq!(file_names_in(dir.path()), ["health-data.sqlite"]);
+        let mut contents = Vec::new();
+        snapshot.read_to_end(&mut contents).expect("read snapshot");
+        assert!(contents.starts_with(b"SQLite format 3\0"));
+    }
+
+    /// A snapshot that fails once its file exists removes that file.
+    #[test]
+    fn a_failed_snapshot_leaves_nothing_beside_the_database() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let database = dir.path().join("health-data.sqlite");
+        std::fs::write(&database, b"not a database, so VACUUM INTO fails").expect("write");
+
+        snapshot_database(&database).expect_err("the snapshot fails");
+
+        assert_eq!(file_names_in(dir.path()), ["health-data.sqlite"]);
+    }
 }

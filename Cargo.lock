@@ -9890,7 +9890,6 @@ dependencies = [
  "async-trait",
  "axum",
  "chrono",
- "futures-core",
  "http",
  "http-body-util",
  "rusqlite",
