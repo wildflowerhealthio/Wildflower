@@ -122,6 +122,8 @@ The first-party apps' clients are written by SQL migrations, and every later cha
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/grant_store.rs tests::an_install_already_at_0058_is_given_the_app_catalog_and_keeps_its_choices}}
 
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/grant_store.rs tests::an_install_already_at_0058_that_met_the_app_catalog_is_still_upgraded}}
+
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/grant_store.rs tests::an_install_already_at_0059_keeps_a_data_app_signed_in_for_ten_days}}
 
 #### Reshaping tables

@@ -369,6 +369,81 @@ mod tests {
         }
     }
 
+    /// `0059` works on a server where the App Catalog already signed in, and
+    /// where other clients hold the two catalog entries: the App Catalog's row
+    /// gets its full registration, keeping the Owner's disable, and the others
+    /// lose the entries.
+    #[test]
+    fn an_install_already_at_0058_that_met_the_app_catalog_is_still_upgraded() {
+        use crate::db::clients::clients;
+        use crate::domain::client::{Client, RefreshPolicy};
+
+        const APP_CATALOG: &str = "bd9c825b55b0b3e30e798f0831c8596b";
+        const APP_CATALOG_ENTRY: &str = "06aca74c-62ff-491a-a66f-400c23e5e945";
+        const SERVER_DOCS_ENTRY: &str = "36a8d5fb-cb9e-4353-b0b8-42d98632216a";
+        let migrate_through = |conn: &mut SqliteConnection, version| {
+            wildflowerhealthio_persistence::run_diesel_migrations(
+                conn,
+                MIGRATION_NAMESPACE,
+                MigrationsThrough(version),
+            )
+            .expect("migrate");
+        };
+        let holder_of = |client_id: &str, software_id: &str| Client {
+            software_id: Some(software_id.to_owned()),
+            ..crate::domain::test_fake::client(client_id, &["openid"])
+        };
+        let approved = Client {
+            disabled_at: chrono::DateTime::from_timestamp(2_000, 0),
+            ..crate::domain::test_fake::client(APP_CATALOG, &["openid"])
+        };
+
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        migrate_through(&mut conn, "0058");
+        for row in [
+            approved.clone(),
+            holder_of("first-holder", APP_CATALOG_ENTRY),
+            holder_of("second-holder", SERVER_DOCS_ENTRY),
+        ] {
+            diesel::insert_into(clients::table)
+                .values(row)
+                .execute(&mut conn)
+                .expect("a client at 0058");
+        }
+        migrate_through(&mut conn, "0059");
+
+        let mut stored = |client_id: &str| -> Client {
+            clients::table
+                .find(client_id)
+                .select(Client::as_select())
+                .first(&mut conn)
+                .expect("the row reads back")
+        };
+        let app_catalog = stored(APP_CATALOG);
+        assert_eq!(
+            app_catalog.allowed_scopes,
+            ["openid", "launch", "wildflower/Client.crd"]
+        );
+        assert_eq!(
+            app_catalog.refresh_policy,
+            RefreshPolicy::trusted_on_first_use(&app_catalog.allowed_scopes)
+        );
+        assert_eq!(app_catalog.software_id.as_deref(), Some(APP_CATALOG_ENTRY));
+        assert_eq!(
+            (app_catalog.registered_at, app_catalog.disabled_at),
+            (approved.registered_at, approved.disabled_at)
+        );
+        for holder in ["first-holder", "second-holder"] {
+            assert_eq!(stored(holder).software_id, None, "{holder}");
+        }
+        assert_eq!(
+            stored("664a01e8614050cd82ffe90350b81413")
+                .software_id
+                .as_deref(),
+            Some(SERVER_DOCS_ENTRY)
+        );
+    }
+
     /// `0060` moves a client on an earlier data-app default, a day and a week
     /// or a week and thirty days, to ten and thirty days, and leaves every
     /// other policy as it was.

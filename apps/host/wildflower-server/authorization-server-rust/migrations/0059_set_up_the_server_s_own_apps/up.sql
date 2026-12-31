@@ -11,6 +11,14 @@
 -- Both are trusted on first use, so the registration endpoint can delete
 -- them, and a copy served elsewhere reaches the Owner with a warning.
 
+-- The two catalog entries are the server's to give: any other client holding
+-- one loses it, since a `software_id` is held by one client at most and the
+-- statements below would fail.
+UPDATE clients
+   SET software_id = NULL
+ WHERE software_id IN ('36a8d5fb-cb9e-4353-b0b8-42d98632216a',
+                       '06aca74c-62ff-491a-a66f-400c23e5e945');
+
 -- Server Docs' row was seeded by `0007`. It takes its entry's name and gains
 -- what launching it takes; its redirects, scopes, refresh policy and any
 -- disable stay as they are, and a server whose Owner removed it doesn't get it
@@ -25,7 +33,9 @@ UPDATE clients
 -- The App Catalog reads which apps are set up, and adds and removes them
 -- (`wildflower/Client.crd`). That is a `wildflower/` scope, so its sign-in ends
 -- with the browser session and lasts two hours unused, as
--- `RefreshPolicy::trusted_on_first_use` gives any such client.
+-- `RefreshPolicy::trusted_on_first_use` gives any such client. A row its first
+-- sign-in already created is given this registration, keeping when it was
+-- registered and any disable.
 INSERT INTO clients
     (client_id, name, kind, redirect_uris, allowed_scopes, allowed_grant_types,
      secret_hash, registered_at, disabled_at, registration_source,
@@ -46,4 +56,18 @@ VALUES (
     '06aca74c-62ff-491a-a66f-400c23e5e945',
     'https://app-catalog.wildflowerhealth.io/',
     'https://app-catalog.wildflowerhealth.io/images/icons/app-catalog.png'
-);
+)
+ON CONFLICT (client_id) DO UPDATE
+   SET name = excluded.name,
+       kind = excluded.kind,
+       redirect_uris = excluded.redirect_uris,
+       allowed_scopes = excluded.allowed_scopes,
+       allowed_grant_types = excluded.allowed_grant_types,
+       secret_hash = excluded.secret_hash,
+       registration_source = excluded.registration_source,
+       refresh_idle_ttl_seconds = excluded.refresh_idle_ttl_seconds,
+       refresh_max_ttl_seconds = excluded.refresh_max_ttl_seconds,
+       refresh_ends_with_browser_session = excluded.refresh_ends_with_browser_session,
+       software_id = excluded.software_id,
+       initiate_login_uri = excluded.initiate_login_uri,
+       logo_uri = excluded.logo_uri;
