@@ -92,7 +92,7 @@ describe('App', { timeout: 30_000 }, () => {
     renderApp()
 
     // Assert
-    expect(screen.getByText('Connecting…')).toBeDefined()
+    expect(screen.getByText('Loading…')).toBeDefined()
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
   })
 

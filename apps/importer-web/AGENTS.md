@@ -229,8 +229,8 @@ package's `"."` export as a `source`-only seam) is
 around `<App page={…} />`; `SmartAppRoot` holds every branch behind the telemetry
 consent dialog and owns the `QueryClientProvider` and the chrome gate:
 
-- **`LaunchRequest`** → the launch page (`BrandBar` over `Launching
-  Importer…`), once the visitor has answered, while it starts the sign-in
+- **`LaunchRequest`** → the launch page (`BrandBar` over
+  `Loading…`), once the visitor has answered, while it starts the sign-in
   redirect.
 - **`SignInReturn` or `SelfAddressedSignInReturn`** → `<BrandBar />` (with
   the telemetry status control at its end) + `<App />`.

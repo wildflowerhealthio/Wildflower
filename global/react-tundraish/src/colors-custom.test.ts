@@ -341,8 +341,9 @@ const withoutComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g
 
 /**
  * The custom properties declared on `selector` in `css` (the whole stylesheet
- * unless told otherwise), merged across every rule with that exact selector — the light palette is split over two `:root` blocks, and
- * both are the same cascade target.
+ * unless told otherwise), merged across every rule with that exact selector: the
+ * light palette is split over two `:root` blocks, and both are the same cascade
+ * target.
  */
 const customPropertiesOf = (
   selector: string,

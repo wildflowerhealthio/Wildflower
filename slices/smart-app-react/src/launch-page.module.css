@@ -1,4 +1,8 @@
-/* The padding every SMART app's own page has (its `app.module.css`). */
+/*
+ * The padding every SMART app's own page has (its `app.module.css`), so on a
+ * phone the loading line stays in its column. A wide window centres the app's
+ * page at a width of its own.
+ */
 .launch-page {
   padding: var(--space-9) var(--space-7) var(--space-13);
 }

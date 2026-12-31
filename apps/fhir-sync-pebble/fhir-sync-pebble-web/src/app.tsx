@@ -11,8 +11,7 @@ import type { FhirR4ResourcesRouterContext } from '@wildflowerhealthio/fhir-r4-r
 import { buildSmartRouterContext, type SmartRuntime } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { PebbleSettings } from '@wildflowerhealthio/fhir-sync-pebble-core'
 import { ReturnTargetStore } from '@wildflowerhealthio/pebble-configuration'
-import { PageLoading } from '@wildflowerhealthio/react-tundraish'
-import { SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
+import { LoadingLine, SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
 import { Option } from 'effect'
 import { useMemo, useState, type JSX } from 'react'
 
@@ -109,7 +108,7 @@ const SettingsApp = ({
  */
 const App = (): JSX.Element => (
   <main className={styles['app']}>
-    <SmartHandshakeGate connecting={<PageLoading message="Connecting…" />}>
+    <SmartHandshakeGate connecting={<LoadingLine />}>
       {(runtime) => <ConnectedSettingsApp runtime={runtime} />}
     </SmartHandshakeGate>
   </main>
