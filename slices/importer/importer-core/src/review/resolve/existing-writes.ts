@@ -5,12 +5,12 @@
  *
  * @packageDocumentation
  */
-import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithId, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
-import { Option, pipe, Schema } from 'effect'
+import { Option, pipe } from 'effect'
 
-import { MergeSequence } from '../../domain/index.ts'
+import { MergeSequence, RecordKeyIndex } from '../../domain/index.ts'
 import { type MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
@@ -48,8 +48,6 @@ const gainsLink = (table: ReferenceTable.Type, resource: FhirResourceWithId): bo
     Option.isSome(linkFor(table, heldReference))
   )
 
-const isSameReference = Schema.equivalence(IdentifierAndReference.ReferenceSchema)
-
 /**
  * `resource`, the existing record with its contributions applied, with each
  * unlinked reference `existing`, the record as the server holds it, holds
@@ -72,7 +70,7 @@ const withLinksLanded = (
   const heldByExisting = ResourceReferences.collect(existing).map(({ reference }) => reference)
   return ResourceReferences.mapReferences(resource, (heldReference) =>
     pipe(
-      heldByExisting.some((own) => isSameReference(own, heldReference))
+      heldByExisting.some((own) => RecordKeyIndex.isSameReference(own, heldReference))
         ? linkFor(table, heldReference)
         : Option.none(),
       Option.map((link) => ({ ...heldReference, reference: link })),

@@ -217,7 +217,14 @@ const sharedReferenceOf = (
 ): Option.Option<RecordReferences.SharedReference> =>
   HashMap.get(bySharedReference, LogicalReference.key(unlinkedReference))
 
-const isSameReference = Schema.equivalence(IdentifierAndReference.ReferenceSchema)
+/**
+ * Whether two references are one statement: equal by structure, `display`
+ * and all. A reference equal to one a record holds is that reference, and
+ * is read as that one is.
+ */
+const isSameReference: (self: ReferenceType, that: ReferenceType) => boolean = Schema.equivalence(
+  IdentifierAndReference.ReferenceSchema
+)
 
 /**
  * The references each record's own resource holds, as its file brought it,
@@ -462,6 +469,7 @@ const namedRecordKeysIn = (
   )
 
 export {
+  isSameReference,
   make,
   namedRecordKeysIn,
   namesOneOfSeveralRecords,
