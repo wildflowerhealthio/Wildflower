@@ -1,7 +1,7 @@
 import { withLocalNetworkAccessHint } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { Dialog, LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { ConnectMenu } from '@wildflowerhealthio/smart-app-react/connect-menu'
-import { type JSX, type ReactNode, useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useState } from 'react'
 
 import { useServerConnection } from '../server-session/server-connection.ts'
 
@@ -55,6 +55,16 @@ function SignInAgain({ serverUrl }: SignInAgainProps): JSX.Element {
   const { connect } = useServerConnection()
   const [problem, setProblem] = useState<string>()
   const [leaving, setLeaving] = useState(false)
+  // Back from the server can bring the page back as it was left, mid-leaving.
+  useEffect(() => {
+    const startOver = ({ persisted }: PageTransitionEvent): void => {
+      if (persisted) setLeaving(false)
+    }
+    window.addEventListener('pageshow', startOver)
+    return (): void => {
+      window.removeEventListener('pageshow', startOver)
+    }
+  }, [])
   return (
     <>
       {problem === undefined ? null : <p role="alert">{problem}</p>}

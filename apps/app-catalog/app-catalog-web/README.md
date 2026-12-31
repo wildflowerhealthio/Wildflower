@@ -109,7 +109,8 @@ before it leaves a server that isn't a Wildflower one, and comes back to the
 page it was on. The access token stays in memory and lasts minutes; `?iss=`
 stays in the URL, so a reload signs in again. A request the server refuses as
 no longer signed in offers to sign in again, back to the same page. A failed
-sign-in is said on the list, and a reload doesn't repeat it. Disconnect forgets
+sign-in is said on the list and on an app's page, and neither a reload nor
+coming Back from the server repeats it. Disconnect forgets
 the sign-in.
 
 Signed in (`src/set-up-apps/`):

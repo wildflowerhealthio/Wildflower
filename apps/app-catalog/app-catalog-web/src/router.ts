@@ -22,6 +22,15 @@ const buildRouter = (options: {
     scrollRestoration: true,
   })
 
+/** Takes the server's name (`?iss=`) out of the URL `router` is at. */
+const forgetServer = (router: CatalogRouter): void => {
+  void router.navigate({
+    to: '.',
+    search: (search) => ({ ...search, iss: undefined }),
+    replace: true,
+  })
+}
+
 // The site's is the only router on the page, so registering it types every
 // `<Link to>` and `navigate` against its routes.
 declare module '@tanstack/react-router' {
@@ -30,4 +39,4 @@ declare module '@tanstack/react-router' {
   }
 }
 
-export { buildRouter }
+export { buildRouter, forgetServer }

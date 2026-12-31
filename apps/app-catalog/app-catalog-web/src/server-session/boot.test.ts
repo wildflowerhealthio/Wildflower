@@ -40,6 +40,8 @@ describe('bootPage', () => {
     const { page, boot, asked } = await launchAt(`/pr-7/?iss=${ISS}&launch=nonce-1`)
     expect(boot).toEqual(Boot.Leaving())
     expect(page.left).toHaveLength(1)
+    // Back from the server finds the public catalog.
+    expect(page.url()).toBe('/pr-7/')
     expect(Object.fromEntries(asked)).toMatchObject({
       client_id: APP_CATALOG_CLIENT_ID,
       scope: APP_CATALOG_SCOPE,

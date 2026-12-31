@@ -9,9 +9,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserHistory, RouterProvider } from '@tanstack/react-router'
 import { restoreRedirectedUrl } from '@wildflowerhealthio/branding-core'
 import { addOsColorSchemeListener } from '@wildflowerhealthio/react-tundraish'
+import { Option } from 'effect'
 
-import { buildRouter } from './router.ts'
-import { bootPage } from './server-session/boot.ts'
+import { buildRouter, forgetServer } from './router.ts'
+import { Boot, bootPage, type SettledBoot } from './server-session/boot.ts'
 import { ServerConnectionProvider } from './server-session/server-connection-provider.tsx'
 
 // Complete a GitHub Pages 404 redirect before anything reads the URL — see
@@ -32,13 +33,8 @@ const basepathOf = (moduleUrl: string): string => new URL('..', moduleUrl).pathn
 
 const basepath = basepathOf(import.meta.url)
 
-/**
- * Finishes or starts the sign-in this load asks for, then renders the
- * catalog, unless the page is leaving to sign in.
- */
-const start = async (container: HTMLElement): Promise<void> => {
-  const boot = await bootPage(window, basepath)
-  if (boot._tag === 'Leaving') return
+/** Renders the catalog for what the page's load found. */
+const renderCatalog = (container: HTMLElement, boot: SettledBoot): void => {
   const router = buildRouter({ history: createBrowserHistory(), basepath })
   createRoot(container).render(
     <StrictMode>
@@ -48,11 +44,7 @@ const start = async (container: HTMLElement): Promise<void> => {
           page={window}
           basepath={basepath}
           forgetServerInUrl={() => {
-            void router.navigate({
-              to: '.',
-              search: ({ iss: _iss, ...search }) => ({ ...search, iss: undefined }),
-              replace: true,
-            })
+            forgetServer(router)
           }}
         >
           <RouterProvider router={router} />
@@ -60,6 +52,24 @@ const start = async (container: HTMLElement): Promise<void> => {
       </QueryClientProvider>
     </StrictMode>
   )
+}
+
+/**
+ * Finishes or starts the sign-in this load asks for, then renders the
+ * catalog. A page that is leaving to sign in renders only if the reader comes
+ * Back to it as it was, from the browser's back-forward cache.
+ */
+const start = async (container: HTMLElement): Promise<void> => {
+  const boot = await bootPage(window, basepath)
+  if (boot._tag !== 'Leaving') {
+    renderCatalog(container, boot)
+    return
+  }
+  window.addEventListener('pageshow', ({ persisted }) => {
+    if (persisted && !container.hasChildNodes()) {
+      renderCatalog(container, Boot.SignedOut({ signInProblem: Option.none() }))
+    }
+  })
 }
 
 const container = document.getElementById('root')

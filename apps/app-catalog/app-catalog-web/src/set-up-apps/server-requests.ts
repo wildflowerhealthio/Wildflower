@@ -1,6 +1,12 @@
 /** Requests to the server the page is signed in to, with its sign-in. */
 
-import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from '@effect/platform'
+import {
+  FetchHttpClient,
+  HttpApiError,
+  HttpClient,
+  HttpClientError,
+  HttpClientRequest,
+} from '@effect/platform'
 import { ClientRegistrationHttpApiClient } from '@wildflowerhealthio/app-catalog-core-js/registration'
 import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
@@ -15,7 +21,7 @@ type ServerApi = AuthorizationServerHttpApiClient | ClientRegistrationHttpApiCli
  * The server's endpoints, every request sent under the authorization API
  * `session`'s server advertises and with its bearer. The clients name each path
  * from `/authorization`, that API's own directory, so it is resolved from the
- * one above. No trace headers: the server allows no others across origins.
+ * one above. No trace headers, which would tell the server nothing it uses.
  */
 const serverApiLayer = ({
   accessToken,
@@ -55,8 +61,13 @@ const runOnServer = async <A, E>(
   }
 }
 
-/** Whether `failure` is the server refusing the sign-in itself: expired, or revoked. */
+/**
+ * Whether `failure` is the server refusing the sign-in itself: expired, or
+ * revoked. A `401` is a typed failure from an endpoint that declares it, and a
+ * bare response from one that doesn't.
+ */
 const isSignInRefused = (failure: unknown): boolean =>
-  failure instanceof HttpClientError.ResponseError && failure.response.status === 401
+  failure instanceof HttpApiError.Unauthorized ||
+  (failure instanceof HttpClientError.ResponseError && failure.response.status === 401)
 
 export { isSignInRefused, runOnServer }

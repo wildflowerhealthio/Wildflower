@@ -115,21 +115,31 @@ const fetchServerCatalog = async (
   return decodeCatalog(await response.json())
 }
 
+/** The apps that come with the connected server, and whether they are still being read. */
+interface ServerApps {
+  /** None while no server is connected, or when they can't be read: the public catalog is whole without them. */
+  readonly serverApps: AppCatalog.Catalog
+  readonly isLoading: boolean
+}
+
 /**
- * The apps that come with the connected server, none while the page isn't
- * signed in or when they can't be read: the public catalog is still whole
- * without them.
+ * The apps that come with the connected server. Reading them needs no sign-in,
+ * so they stay when the page's has expired.
  */
-const useServerApps = (): AppCatalog.Catalog => {
-  const session = useSession()
-  const serverUrl = session?.serverUrl ?? ''
-  const { data } = useQuery({
+const useServerApps = (): ServerApps => {
+  const { connection } = useServerConnection()
+  const serverUrl = ServerConnection.$match(connection, {
+    NotConnected: () => '',
+    Connected: ({ session }) => session.serverUrl,
+    Expired: ({ serverUrl: expiredServerUrl }) => expiredServerUrl,
+  })
+  const { data, isLoading } = useQuery({
     queryKey: ['server-catalog', serverUrl],
-    enabled: session !== null,
+    enabled: serverUrl !== '',
     queryFn: ({ signal }) => fetchServerCatalog(serverUrl, signal),
     retry: false,
   })
-  return data ?? []
+  return { serverApps: data ?? [], isLoading }
 }
 
 export { AppChange, useChangeApp, useServerApps, useSetUpApps }

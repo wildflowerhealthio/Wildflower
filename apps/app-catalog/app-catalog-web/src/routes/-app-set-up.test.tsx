@@ -1,10 +1,21 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { Option } from 'effect'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import catalogJson from '../../public/apps.json' with { type: 'json' }
 import { renderSiteAt } from '../render-site.test-helpers.tsx'
 import { APP_CATALOG_CLIENT_ID } from '../server-session/registration.ts'
-import type { AuthorizedRequest } from '../stub-server.test-helpers.ts'
+import { type AuthorizedRequest, SERVER_URL } from '../stub-server.test-helpers.ts'
+
+// jsdom has no modal `<dialog>`: opening and closing one is its `open` attribute.
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function showModal(): void {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function close(): void {
+    this.open = false
+  }
+})
 
 afterEach(() => {
   cleanup()
@@ -20,6 +31,8 @@ const appNamed = (name: string): (typeof catalogJson)[number] => {
 }
 const medications = appNamed('Wildflower Medications')
 const pebble = appNamed('FHIR Sync for Pebble')
+// Its id in the server's own catalog.
+const SERVER_DOCS_ID = '36a8d5fb-cb9e-4353-b0b8-42d98632216a'
 const MEDICATIONS_CLIENT_ID = medications.preassignedCredentials?.clientId ?? ''
 
 /** The part of an app's page about the reader's server. */
@@ -30,6 +43,10 @@ const onYourServer = async (): Promise<ReturnType<typeof within>> =>
 const press = async (name: string): Promise<void> => {
   fireEvent.click(await (await onYourServer()).findByRole('button', { name }))
 }
+
+/** The question asked before the app is removed. */
+const inRemovalQuestion = (): ReturnType<typeof within> =>
+  within(screen.getByRole('dialog', { name: 'Remove Wildflower Medications?' }))
 
 const withoutReads = (requests: readonly AuthorizedRequest[]): readonly AuthorizedRequest[] =>
   requests.filter(({ method }) => method !== 'GET')
@@ -51,6 +68,7 @@ describe('an app’s page, for the reader’s server', () => {
     expect((await (await onYourServer()).findByRole('status')).textContent).toBe(
       `Wildflower Medications is set up on ${HOST}.`
     )
+    expect(document.activeElement).toBe((await onYourServer()).getByRole('status'))
     expect(withoutReads(server.requests)).toEqual([
       {
         method: 'POST',
@@ -74,23 +92,32 @@ describe('an app’s page, for the reader’s server', () => {
     ).toBe('https://launcher.wildflowerhealth.io/?iss=https%3A%2F%2Fhopper.relay.example')
   })
 
-  it('should ask before removing the app, and offer to add it again after', async () => {
+  it('should ask before removing the app, then say it is gone and offer to add it again', async () => {
     const { server } = renderSiteAt(`/app/${medications.id}`, {
       signedIn: true,
       clients: { [MEDICATIONS_CLIENT_ID]: medications.id },
     })
     await press('Remove')
-    await press('Cancel')
+    fireEvent.click(inRemovalQuestion().getByRole('button', { name: 'Cancel' }))
     expect(withoutReads(server.requests)).toEqual([])
     await press('Remove')
-    expect((await onYourServer()).getByText(/signed out everywhere/)).toBeTruthy()
-    await press('Remove')
-    expect(
-      await (await onYourServer()).findByRole('button', { name: `Add to ${HOST}` })
-    ).toBeTruthy()
+    expect(inRemovalQuestion().getByText(/signed out everywhere/)).toBeTruthy()
+    fireEvent.click(inRemovalQuestion().getByRole('button', { name: 'Remove' }))
+    const standing = await screen.findByText(`Wildflower Medications was removed from ${HOST}.`)
+    expect(document.activeElement).toBe(standing)
+    expect((await onYourServer()).getByRole('button', { name: `Add to ${HOST}` })).toBeTruthy()
     expect(withoutReads(server.requests).map(({ method, path }) => `${method} ${path}`)).toEqual([
       `DELETE /authorization/register/${MEDICATIONS_CLIENT_ID}`,
     ])
+  })
+
+  it('should not say an add failed when the server made it and only its answer was lost', async () => {
+    renderSiteAt(`/app/${medications.id}`, { signedIn: true, losesAnswersToChanges: true })
+    await press(`Add to ${HOST}`)
+    expect((await (await onYourServer()).findByRole('status')).textContent).toBe(
+      `Set up on ${HOST}.`
+    )
+    expect((await onYourServer()).queryByRole('alert')).toBeNull()
   })
 
   it('should offer to add an app the reader only signed in to before', async () => {
@@ -142,17 +169,41 @@ describe('an app’s page, for the reader’s server', () => {
     expect((await onYourServer()).getByRole('button', { name: `Add to ${HOST}` })).toBeTruthy()
   })
 
-  it('should offer to sign in again once the server no longer accepts the sign-in, and come back here', async () => {
-    const { page } = renderSiteAt(`/app/${medications.id}`, {
+  it.each(['GET', 'POST'])(
+    'should offer to sign in again once a %s is refused as no longer signed in, and come back here',
+    async (refusedMethod) => {
+      const { page } = renderSiteAt(`/app/${medications.id}`, {
+        signedIn: true,
+        answer: ({ method }) =>
+          method === refusedMethod ? new Response(null, { status: 401 }) : undefined,
+      })
+      if (refusedMethod === 'POST') await press(`Add to ${HOST}`)
+      await press('Sign in again')
+      await waitFor(() => {
+        expect(page.left).toHaveLength(1)
+      })
+      expect([...page.stored.values()].join('')).toContain(`/app/${medications.id}`)
+    }
+  )
+
+  it('should keep the page of an app that came with the server once the sign-in has ended', async () => {
+    renderSiteAt(`/app/${SERVER_DOCS_ID}`, {
       signedIn: true,
-      answer: ({ method }) => (method === 'POST' ? new Response(null, { status: 401 }) : undefined),
+      answer: () => new Response(null, { status: 401 }),
     })
-    await press(`Add to ${HOST}`)
-    await press('Sign in again')
-    await waitFor(() => {
-      expect(page.left).toHaveLength(1)
+    expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeTruthy()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Wildflower Server Docs' })
+    ).toBeTruthy()
+  })
+
+  it('should say why a sign-in failed, above the offer to connect', async () => {
+    renderSiteAt(`/app/${medications.id}`, {
+      signInProblem: { reason: 'It didn’t answer.', serverUrl: Option.some(SERVER_URL) },
     })
-    expect([...page.stored.values()].join('')).toContain(`/app/${medications.id}`)
+    expect(
+      await (await onYourServer()).findByText(`Couldn’t connect ${HOST}. It didn’t answer.`)
+    ).toBeTruthy()
   })
 })
 
@@ -173,12 +224,28 @@ describe('the list, for the reader’s server', () => {
     ])
   })
 
-  it('should be the public catalog again once disconnected', async () => {
-    renderSiteAt('/', { signedIn: true, clients: { [MEDICATIONS_CLIENT_ID]: medications.id } })
+  it('should be the public catalog again once disconnected, with the server out of the URL', async () => {
+    const { router } = renderSiteAt(`/?q=wild&iss=${encodeURIComponent(SERVER_URL)}`, {
+      signedIn: true,
+      clients: { [MEDICATIONS_CLIENT_ID]: medications.id },
+    })
     await screen.findByText('Set up')
+    await router.navigate({ to: '/', search: { q: 'medications' } })
+    expect(router.state.location.search).toEqual({ q: 'medications', iss: SERVER_URL })
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
     expect(await screen.findByRole('button', { name: 'connect your server' })).toBeTruthy()
     expect(screen.queryByText('Set up')).toBeNull()
     expect(screen.queryByText('From your server')).toBeNull()
+    await waitFor(() => {
+      expect(router.state.location.searchStr).toBe('?q=medications')
+    })
   })
+
+  it.each(['/?iss=1', '/?iss=a&iss=b'])(
+    'should still open at %s, which names no server',
+    async (url) => {
+      renderSiteAt(url)
+      expect(await screen.findByRole('link', { name: medications.name })).toBeTruthy()
+    }
+  )
 })

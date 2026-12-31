@@ -4,14 +4,17 @@ import {
   catalogAppStandingAmong,
   type ClientRegistration,
 } from '@wildflowerhealthio/app-catalog-core-js/registration'
-import { type JSX, useState } from 'react'
+import { ConfirmDialog, ErrorBanner } from '@wildflowerhealthio/react-tundraish'
+import { Option } from 'effect'
+import { type JSX, useEffect, useRef, useState } from 'react'
 
 import { APP_CATALOG_CLIENT_ID } from '../server-session/registration.ts'
 import { useServerConnection } from '../server-session/server-connection.ts'
+import type { SignInProblem } from '../server-session/sign-in.ts'
 import { changeFailureNoteOf, readFailureNoteOf } from '../set-up-apps/failure-notes.ts'
 import { AppChange, useChangeApp, useSetUpApps } from '../set-up-apps/set-up-apps.ts'
 import { ConnectServerButton, SignInAgain } from './-connect-server.tsx'
-import { hostOf } from './-server-line.tsx'
+import { hostOf, problemTextOf } from './-server-line.tsx'
 import styles from './-app-set-up.module.css'
 
 /** The launcher, opened on the server at `serverUrl`. */
@@ -46,11 +49,45 @@ interface AppOnServerProps {
   readonly changeApp: ReturnType<typeof useChangeApp>
 }
 
-/** Why the last change failed, if it did. */
-const ChangeFailure = ({ changeApp }: Pick<AppOnServerProps, 'changeApp'>): JSX.Element | null =>
-  changeApp.isError ? (
+/** Props for {@link ChangeFailure}. */
+interface ChangeFailureProps {
+  readonly changeApp: AppOnServerProps['changeApp']
+  /** The change offered here: another's failure says nothing, since the app now stands as it asked. */
+  readonly offered: AppChange['_tag']
+}
+
+/**
+ * Why the change offered here failed, if it was tried. A change whose answer
+ * was lost can have worked all the same, and then the app stands as asked and
+ * the other change is the one offered.
+ */
+const ChangeFailure = ({ changeApp, offered }: ChangeFailureProps): JSX.Element | null =>
+  changeApp.isError && changeApp.variables._tag === offered ? (
     <p role="alert">{changeFailureNoteOf(changeApp.variables, changeApp.error)}</p>
   ) : null
+
+/** Props for {@link StandingLine}. */
+interface StandingLineProps {
+  /** Whether a change the reader just made is what it says. */
+  readonly justChanged: boolean
+  readonly children: string
+}
+
+/**
+ * Where the app stands. A change takes away the button that was pressed, so
+ * the line that says what came of it takes the focus, and is read out.
+ */
+function StandingLine({ justChanged, children }: StandingLineProps): JSX.Element {
+  const line = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (justChanged) line.current?.focus()
+  }, [justChanged])
+  return (
+    <p ref={line} role="status" tabIndex={-1} className={styles['app-set-up__standing']}>
+      {children}
+    </p>
+  )
+}
 
 /** Props for {@link AddApp}. */
 interface AddAppProps extends AppOnServerProps {
@@ -69,12 +106,15 @@ function AddApp({
   const host = hostOf(serverUrl)
   return (
     <>
+      {changeApp.isSuccess && changeApp.variables._tag === 'Remove' ? (
+        <StandingLine justChanged>{`${app.name} was removed from ${host}.`}</StandingLine>
+      ) : null}
       <p>
         {signedInBefore
           ? `You’ve signed in to ${app.name} on ${host} before. Add it so your launcher can open it.`
           : `Adding it lets ${app.name} ask for the access listed below. You still approve it the first time you sign in to it.`}
       </p>
-      <ChangeFailure changeApp={changeApp} />
+      <ChangeFailure changeApp={changeApp} offered="Add" />
       <button
         type="button"
         className="button-2 filled"
@@ -94,52 +134,44 @@ function SetUpApp({ app, clientMetadata, serverUrl, changeApp }: AppOnServerProp
   const [confirming, setConfirming] = useState(false)
   const host = hostOf(serverUrl)
   const justAdded = changeApp.isSuccess && changeApp.variables._tag === 'Add'
+  const stopConfirming = (): void => {
+    setConfirming(false)
+  }
   return (
     <>
-      <p role="status">{justAdded ? `${app.name} is set up on ${host}.` : `Set up on ${host}.`}</p>
+      <StandingLine justChanged={justAdded}>
+        {justAdded ? `${app.name} is set up on ${host}.` : `Set up on ${host}.`}
+      </StandingLine>
       {clientMetadata.client_id === APP_CATALOG_CLIENT_ID ? (
         <p>It’s the app you’re using now, so it can’t be removed from here.</p>
       ) : (
         <>
-          {confirming ? (
-            <p>
-              Remove it? It will be signed out everywhere. Records it saved stay on your server.
-            </p>
-          ) : null}
-          <ChangeFailure changeApp={changeApp} />
+          <ChangeFailure changeApp={changeApp} offered="Remove" />
           <div className={styles['app-set-up__buttons']}>
-            {confirming ? null : <a href={launcherUrlFor(serverUrl)}>Go to your launcher</a>}
+            <a href={launcherUrlFor(serverUrl)}>Go to your launcher</a>
             <button
               type="button"
-              className={confirming ? 'button-2 outline accent-red' : 'button-2 outline'}
-              disabled={changeApp.isPending}
+              className="button-2 outline"
               onClick={() => {
-                if (!confirming) {
-                  setConfirming(true)
-                  return
-                }
-                changeApp.mutate(AppChange.Remove({ clientMetadata }), {
-                  onSettled: () => {
-                    setConfirming(false)
-                  },
-                })
+                setConfirming(true)
               }}
             >
-              {changeApp.isPending ? 'Removing…' : 'Remove'}
+              Remove
             </button>
-            {confirming ? (
-              <button
-                type="button"
-                className="button-2 outline"
-                disabled={changeApp.isPending}
-                onClick={() => {
-                  setConfirming(false)
-                }}
-              >
-                Cancel
-              </button>
-            ) : null}
           </div>
+          <ConfirmDialog
+            open={confirming}
+            title={`Remove ${app.name}?`}
+            confirmLabel={changeApp.isPending ? 'Removing…' : 'Remove'}
+            destructive
+            pending={changeApp.isPending}
+            onConfirm={() => {
+              changeApp.mutate(AppChange.Remove({ clientMetadata }), { onSettled: stopConfirming })
+            }}
+            onCancel={stopConfirming}
+          >
+            It will be signed out everywhere. Records it saved stay on your server.
+          </ConfirmDialog>
         </>
       )}
     </>
@@ -204,13 +236,23 @@ function OnConnectedServer({ app, serverUrl }: OnConnectedServerProps): JSX.Elem
   }
 }
 
+/** Props for {@link WithoutServer}. */
+interface WithoutServerProps {
+  readonly app: AppCatalog.App
+  /** Why a sign-in failed before the page loaded, if one did. */
+  readonly signInProblem: Option.Option<SignInProblem>
+}
+
 /** Offers to connect a server to add `app` to, unless there is nothing to add wherever it goes. */
-function WithoutServer({ app }: { readonly app: AppCatalog.App }): JSX.Element {
+function WithoutServer({ app, signInProblem }: WithoutServerProps): JSX.Element {
   const standing = catalogAppStandingAmong([], app)
   return standing._tag === 'NotAdded' ||
     standing._tag === 'Added' ||
     standing._tag === 'AddedOutsideCatalog' ? (
-    <ConnectServerButton>Connect your server to add it</ConnectServerButton>
+    <>
+      <ErrorBanner error={Option.getOrNull(Option.map(signInProblem, problemTextOf))} />
+      <ConnectServerButton>Connect your server to add it</ConnectServerButton>
+    </>
   ) : (
     <p>{NOTHING_TO_ADD[standing._tag]}</p>
   )
@@ -221,7 +263,9 @@ function AppSetUp({ app }: { readonly app: AppCatalog.App }): JSX.Element {
   const { connection } = useServerConnection()
   return (
     <section className={styles['app-set-up']} aria-label="On your server">
-      {connection._tag === 'NotConnected' ? <WithoutServer app={app} /> : null}
+      {connection._tag === 'NotConnected' ? (
+        <WithoutServer app={app} signInProblem={connection.signInProblem} />
+      ) : null}
       {connection._tag === 'Connected' ? (
         // Keyed by the app, so another app's page starts with no change made.
         <OnConnectedServer key={app.id} app={app} serverUrl={connection.session.serverUrl} />

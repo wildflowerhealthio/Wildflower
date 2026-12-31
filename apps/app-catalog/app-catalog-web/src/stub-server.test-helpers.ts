@@ -32,6 +32,8 @@ interface StubServerOptions {
   readonly clients?: Readonly<Record<string, string | null>>
   /** Answers a request at its authorization API in the server's place; `undefined` leaves it to the server. */
   readonly answer?: (request: AuthorizedRequest) => Response | undefined
+  /** Whether it makes each change but answers that it failed. */
+  readonly losesAnswersToChanges?: boolean
   /** What its SMART configuration says beyond, or instead of, a Wildflower server's. */
   readonly configuration?: Readonly<Record<string, unknown>>
   /** The document the site itself serves as its catalog: the committed one by default. */
@@ -67,6 +69,7 @@ const decodeMetadata = Schema.decodeUnknownSync(
 const stubServer = ({
   clients: startingClients = {},
   answer = () => undefined,
+  losesAnswersToChanges = false,
   configuration = {},
   catalogText = JSON.stringify(catalogJson),
 }: StubServerOptions = {}): StubServer => {
@@ -112,7 +115,10 @@ const stubServer = ({
         body: bodyText === '' ? undefined : JSON.parse(bodyText),
       }
       requests.push(request)
-      return answer(request) ?? answerAuthorized(request)
+      const answered = answer(request) ?? answerAuthorized(request)
+      return losesAnswersToChanges && request.method !== 'GET'
+        ? new Response(null, { status: 502 })
+        : answered
     },
   }
 }

@@ -50,4 +50,4 @@ function ServerLine(): JSX.Element {
   }
 }
 
-export { hostOf, ServerLine }
+export { hostOf, problemTextOf, ServerLine }

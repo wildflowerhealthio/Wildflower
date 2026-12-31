@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { PageLoading } from '@wildflowerhealthio/react-tundraish'
 import { Array, Option } from 'effect'
 import type { JSX } from 'react'
 
@@ -22,7 +23,7 @@ const AppNotListed = (): JSX.Element => (
 /** `/app/<id>`: the app the catalog, or the connected server's own, lists under that id. */
 function AppPage(): JSX.Element {
   const { id } = Route.useParams()
-  const serverApps = useServerApps()
+  const { serverApps, isLoading } = useServerApps()
   return (
     <CatalogRead>
       {(catalog) =>
@@ -33,7 +34,10 @@ function AppPage(): JSX.Element {
               <AppDetails app={app} />
             </>
           )),
-          Option.getOrElse(() => <AppNotListed />)
+          // It may be one of the server's own, which are still on their way.
+          Option.getOrElse(() =>
+            isLoading ? <PageLoading message="Asking your server…" /> : <AppNotListed />
+          )
         )
       }
     </CatalogRead>

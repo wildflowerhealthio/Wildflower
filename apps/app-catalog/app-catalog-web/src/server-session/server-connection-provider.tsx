@@ -2,7 +2,7 @@ import type { SignInWindow } from '@wildflowerhealthio/authorization-core/smart-
 import { Either, Option } from 'effect'
 import { type JSX, type ReactNode, useCallback, useMemo, useState } from 'react'
 
-import { type Boot, routeOf } from './boot.ts'
+import { routeOf, type SettledBoot } from './boot.ts'
 import { ServerConnection, ServerConnectionContext } from './server-connection.ts'
 import { startSignIn } from './sign-in.ts'
 
@@ -14,7 +14,7 @@ interface ConnectionPage extends SignInWindow {
 /** Props for {@link ServerConnectionProvider}. */
 interface ServerConnectionProviderProps {
   /** What the page's load found. */
-  readonly boot: Exclude<Boot, { readonly _tag: 'Leaving' }>
+  readonly boot: SettledBoot
   readonly page: ConnectionPage
   /** The directory the page is served from. */
   readonly basepath: string

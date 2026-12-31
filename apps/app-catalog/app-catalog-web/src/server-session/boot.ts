@@ -35,6 +35,9 @@ type Boot = Data.TaggedEnum<{
 }>
 const Boot = Data.taggedEnum<Boot>()
 
+/** What a load that stays on the page found. */
+type SettledBoot = Exclude<Boot, { readonly _tag: 'Leaving' }>
+
 /** `search` with `?iss=` naming `serverUrl` and no `launch`, which is spent once used. */
 const searchNamingServer = (search: string, serverUrl: string): string => {
   const params = new URLSearchParams(search)
@@ -72,7 +75,8 @@ const underBasepath = (basepath: string, returnTo: string | undefined): URL => {
  * - Back from one that failed: signed out, with why. The answer leaves the
  *   URL, and so does `?iss=`, so a reload doesn't try again by itself.
  * - Opened with a launch (`?iss=`, and `launch` for one from a launcher):
- *   leaves to sign in to the server it names.
+ *   leaves to sign in to the server it names, with the public catalog in its
+ *   place in the history, for a reader who comes Back instead.
  * - Otherwise: signed out.
  */
 const bootPage = async (page: BootPage, basepath: string): Promise<Boot> => {
@@ -127,6 +131,9 @@ const bootPage = async (page: BootPage, basepath: string): Promise<Boot> => {
       })
     },
     onRight: (signInUrl) => {
+      // What Back returns to: the public catalog, not a second sign-in.
+      const settled = underBasepath(basepath, returnTo)
+      page.history.replaceState(null, '', `${settled.pathname}${settled.search}`)
       page.location.assign(signInUrl)
       return Boot.Leaving()
     },
@@ -134,4 +141,4 @@ const bootPage = async (page: BootPage, basepath: string): Promise<Boot> => {
 }
 
 export { Boot, bootPage, ISS_PARAM, routeOf }
-export type { BootPage }
+export type { BootPage, SettledBoot }

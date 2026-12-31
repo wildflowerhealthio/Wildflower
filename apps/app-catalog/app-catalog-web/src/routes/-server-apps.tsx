@@ -8,7 +8,7 @@ import styles from './-server-apps.module.css'
 
 /** The apps that come with the connected server, above the catalog's; nothing when there are none. */
 function ServerApps(): JSX.Element | null {
-  const serverApps = useServerApps()
+  const { serverApps } = useServerApps()
   if (Array.isEmptyReadonlyArray(serverApps)) return null
   return (
     <section className={styles['server-apps']} aria-labelledby="server-apps-title">
