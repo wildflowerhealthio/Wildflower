@@ -53,6 +53,8 @@ interface RowParts extends DecidedRecordReview {
   readonly detail: RowText.RowDetail
   /** Its last line: its reason tag or where it goes with its kept record, for a person its file and how many records reference it, how many are combined into it, and whether it is not needed ({@link reasonLineOf}). */
   readonly reasonLine: string
+  /** How many records are combined into it, which its edit chip reads (`editChipOf`). */
+  readonly recordsCombinedIntoIt: number
   /** The kept record it is combined into, as a sentence names it (`CombinedRecordText.recordFromFileOf`), which its choice names; `None` for a record combined into no imported record. */
   readonly keptRecordNameIfCombined: Option.Option<string>
   /** The existing records it could merge into, each with the title its option names it by. */
@@ -126,34 +128,34 @@ const isPerson = (row: IncomingResource.Type): boolean =>
 /**
  * The last line of `decided`'s row: its reason tag (`ReasonTag.reasonTagOf`),
  * or, for a record combined into an imported record, where it goes
- * (`mergedInto`, `CombinedRecordText.mergedIntoTextOf`); for a person also
+ * (`combinedInto`, `CombinedRecordText.combinedIntoTextOf`); for a person also
  * its file in `batch` and how many records reference it; how many records
- * are combined into it (`mergedRecords`); then whether it is not needed,
+ * are combined into it (`recordsCombinedIntoIt`); then whether it is not needed,
  * which for a person stands in place of the count of referrers
  * (`personReasonLine`).
  */
 const reasonLineOf = ({
   batch,
   decided,
-  mergedInto,
-  mergedRecords,
+  combinedInto,
+  recordsCombinedIntoIt,
 }: {
   readonly batch: Pick<BatchAsRead, 'fileSets'>
   readonly decided: DecidedRecordReview
-  readonly mergedInto: Option.Option<string>
-  readonly mergedRecords: number
+  readonly combinedInto: Option.Option<string>
+  readonly recordsCombinedIntoIt: number
 }): string => {
-  const tag = Option.getOrElse(mergedInto, () => ReasonTag.reasonTagOf(reasonOf(decided)))
+  const tag = Option.getOrElse(combinedInto, () => ReasonTag.reasonTagOf(reasonOf(decided)))
   const isUnneeded = decided.label === 'Unneeded'
   return isPerson(decided.entry)
     ? personReasonLine({
         fileTitle: RecordText.fileTitleOf(batch, decided.entry),
         tag,
-        mergedRecords,
+        recordsCombinedIntoIt,
         referrers: decided.referrers,
         isUnneeded,
       })
-    : recordReasonLine({ tag, mergedRecords, isUnneeded })
+    : recordReasonLine({ tag, recordsCombinedIntoIt, isUnneeded })
 }
 
 /** What the rows are read from: a review's file sets, plan, resolution, possible merges and combined records, and when it was read. */
@@ -191,11 +193,12 @@ const rowFromResolved = (
     reasonLine: reasonLineOf({
       batch: review,
       decided: decidedReview,
-      mergedInto: Option.map(terminalEntryIfCombined, (kept) =>
-        CombinedRecordText.mergedIntoTextOf(review.readAt, review, review.plan, kept)
+      combinedInto: Option.map(terminalEntryIfCombined, (kept) =>
+        CombinedRecordText.combinedIntoTextOf(review.readAt, review, review.plan, kept)
       ),
-      mergedRecords: otherConstituents.length,
+      recordsCombinedIntoIt: otherConstituents.length,
     }),
+    recordsCombinedIntoIt: otherConstituents.length,
     keptRecordNameIfCombined: Option.map(terminalEntryIfCombined, (kept) =>
       CombinedRecordText.recordFromFileOf(review.readAt, review, kept)
     ),

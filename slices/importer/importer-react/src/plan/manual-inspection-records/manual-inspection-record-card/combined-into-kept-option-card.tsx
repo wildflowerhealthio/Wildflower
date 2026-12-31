@@ -4,18 +4,18 @@ import type { DateTime } from 'effect'
 import type { JSX } from 'react'
 
 import { Code } from '../../code.tsx'
-import { IMPORTED_KICKER, MERGE_INTO_IMPORTED_LABEL } from '../../wording/plan-text.ts'
+import { IMPORTED_KICKER, COMBINE_INTO_IMPORTED_LABEL } from '../../wording/plan-text.ts'
 import * as RecordText from '../../wording/record-text.ts'
 import { rowTitleOf } from '../../wording/row-text.ts'
 import { OptionBody } from './option-body.tsx'
 
 /**
  * The option card of the kept record a record is combined into, selected:
- * the kept record, read from its file. Where the merged record goes with
+ * the kept record, read from its file. Where the combined record goes with
  * it is said over the card's options. It is shown only while that is the record's choice, which the
- * merge dialog makes, so selecting it changes nothing.
+ * combine dialog makes, so selecting it changes nothing.
  */
-const MergedIntoKeptOptionCard = ({
+const CombinedIntoKeptOptionCard = ({
   name,
   now,
   fileSets,
@@ -30,10 +30,10 @@ const MergedIntoKeptOptionCard = ({
 }): JSX.Element => (
   <RadioCard
     name={name}
-    value="merge-into-imported"
+    value="combine-with-imported"
     checked
     onSelect={() => {}}
-    label={MERGE_INTO_IMPORTED_LABEL}
+    label={COMBINE_INTO_IMPORTED_LABEL}
   >
     <OptionBody
       kicker={[
@@ -47,4 +47,4 @@ const MergedIntoKeptOptionCard = ({
   </RadioCard>
 )
 
-export { MergedIntoKeptOptionCard }
+export { CombinedIntoKeptOptionCard }

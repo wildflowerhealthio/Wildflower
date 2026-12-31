@@ -1,5 +1,7 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+// oxlint-disable import/max-dependencies -- the dialog over plans built with importer-core's builders, worded by the page's wording, with the evidence fhir-r4 finds
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { EvidenceOfDifferentEntities } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   ImportPlan,
@@ -40,20 +42,27 @@ import {
 import {
   BACK_LABEL,
   CANCEL_LABEL,
-  CANNOT_BE_MERGED_LINE,
-  CHECK_MERGED_RECORD_LABEL,
+  CANNOT_BE_COMBINED_LINE,
+  CHECK_COMBINED_RECORD_LABEL,
+  CLOSE_AND_LOSE_LABEL,
+  differentEntitiesWarning,
   editRemovedByLaterChoiceLine,
   KEPT_RECORD_TAG,
   IDENTIFIERS_CHANGED_MESSAGE,
+  LOSE_TYPED_JSON_QUESTION,
+  LOSE_TYPED_COMBINED_JSON_LINE,
   madeFromLine,
-  MERGE_EXPLANATION,
-  MERGE_RECORDS_LABEL,
-  MERGE_RECORDS_TITLE,
-  MERGED_RECORD_JSON_LABEL,
+  COMBINE_EXPLANATION,
+  COMBINE_RECORDS_LABEL,
+  COMBINE_RECORDS_TITLE,
+  COMBINED_RECORD_JSON_LABEL,
+  NOT_USED_HEADING,
   notCombinedLine,
-  mergedRecordJsonLine,
+  combinedRecordJsonLine,
   combineRecordsLabel,
-  mergeReplacesEditsLine,
+  combinationReplacesEditsLine,
+  COMBINED_RECORD_HEADING,
+  TICK_CHANGE_REPLACES_TYPED_LINE,
   TICK_TWO_OR_MORE_LABEL,
   tickRecordsHeading,
   WhereKeptRecordGoes,
@@ -98,6 +107,7 @@ const renderDialog = (
     <CombineRecordsDialog
       review={reviewedPlanOf(plan)}
       resourceType="Patient"
+      initiallyTickedKeys={[]}
       combineIncomingRecords={combineIncomingRecords}
       onClosed={onClosed}
     />
@@ -105,7 +115,7 @@ const renderDialog = (
   return { combineIncomingRecords, onClosed }
 }
 
-const dialog = (): HTMLElement => screen.getByRole('dialog', { name: MERGE_RECORDS_TITLE })
+const dialog = (): HTMLElement => screen.getByRole('dialog', { name: COMBINE_RECORDS_TITLE })
 
 /** Tick the records named, in that order, and go on to the combined record. */
 const tickAndCheck = async (names: readonly string[]): Promise<void> => {
@@ -113,12 +123,12 @@ const tickAndCheck = async (names: readonly string[]): Promise<void> => {
     // oxlint-disable-next-line no-await-in-loop -- one click after another, as a reviewer ticks
     await userEvent.click(screen.getByRole('checkbox', { name }))
   }
-  await userEvent.click(screen.getByRole('button', { name: CHECK_MERGED_RECORD_LABEL }))
+  await userEvent.click(screen.getByRole('button', { name: CHECK_COMBINED_RECORD_LABEL }))
 }
 
 /** The combined record's JSON field. */
 const combinedJson = (): HTMLTextAreaElement =>
-  screen.getByLabelText<HTMLTextAreaElement>(MERGED_RECORD_JSON_LABEL)
+  screen.getByLabelText<HTMLTextAreaElement>(COMBINED_RECORD_JSON_LABEL)
 
 /** Replace the combined record's JSON with `json`. */
 const typeCombinedJson = async (json: string): Promise<void> => {
@@ -141,6 +151,24 @@ const fieldsOfEdit = (edit: Option.Option<FhirResource>): Option.Option<unknown>
     return { gender, telecom, maritalStatus, identifier }
   })
 
+/**
+ * Press Escape on `dialog` as a browser does: a cancelable `cancel` event,
+ * then the close unless it was refused.
+ */
+const pressEscape = (element: HTMLElement): void => {
+  act(() => {
+    if (
+      fireEvent(element, new Event('cancel', { cancelable: true })) &&
+      element instanceof HTMLDialogElement
+    )
+      element.close()
+  })
+}
+
+/** The confirm asked before closing over typed JSON, if open. */
+const loseTypedConfirm = (): HTMLElement | null =>
+  screen.queryByRole('dialog', { name: LOSE_TYPED_JSON_QUESTION })
+
 stubNativeDialogPerTest()
 
 afterEach(cleanup)
@@ -154,7 +182,7 @@ describe('CombineRecordsDialog', () => {
     }
     const atFirst = {
       heading: screen.getByRole('group', { name: tickRecordsHeading('Patient') }) !== null,
-      explanation: screen.queryByText(MERGE_EXPLANATION) !== null,
+      explanation: screen.queryByText(COMBINE_EXPLANATION) !== null,
       records: within(dialog())
         .getAllByRole('checkbox')
         .map((checkbox) => checkbox.closest('label')?.textContent),
@@ -179,7 +207,7 @@ describe('CombineRecordsDialog', () => {
         goOn: { label: TICK_TWO_OR_MORE_LABEL, disabled: true },
       },
       oneTicked: { label: TICK_TWO_OR_MORE_LABEL, disabled: true },
-      twoTicked: { label: CHECK_MERGED_RECORD_LABEL, disabled: false },
+      twoTicked: { label: CHECK_COMBINED_RECORD_LABEL, disabled: false },
     })
   })
 
@@ -198,18 +226,18 @@ describe('CombineRecordsDialog', () => {
         .map((checkbox) => [checkbox.closest('label')?.textContent, checkbox.disabled])
     ).toEqual([
       [
-        'Tyra Banks1990-01-02 · femaleImported · a.har and b.harSaved as new · 1 record merged into it',
+        'Tyra Banks1990-01-02 · femaleImported · a.har and b.harSaved as new · 1 record combined into it',
         false,
       ],
       ['Tyra Banks1990-01-02Imported · c.harSaved as new', false],
       [
-        `Tyra Banks1990-01-02Imported · d.harGoes into the existing record Tyra Banks${CANNOT_BE_MERGED_LINE}`,
+        `Tyra Banks1990-01-02Imported · d.harGoes into the existing record Tyra Banks${CANNOT_BE_COMBINED_LINE}`,
         true,
       ],
     ])
   })
 
-  it('tags the record the others are merged into Kept once two are ticked, whatever order they were ticked in, and no record before', async () => {
+  it('tags the record the others are combined into Kept once two are ticked, whatever order they were ticked in, and no record before', async () => {
     renderDialog()
     const keptRecords = (): readonly (string | null)[] =>
       within(dialog())
@@ -242,7 +270,7 @@ describe('CombineRecordsDialog', () => {
     expect([describedBy(A), describedBy(B), describedBy('Tyra Banks from d.har')]).toEqual([
       ['1990-01-02 · female', KEPT_RECORD_TAG],
       ['1990-01-02 · other'],
-      ['1990-01-02', CANNOT_BE_MERGED_LINE],
+      ['1990-01-02', CANNOT_BE_COMBINED_LINE],
     ])
   })
 
@@ -259,7 +287,7 @@ describe('CombineRecordsDialog', () => {
     expect({
       line:
         screen.queryByText(
-          mergedRecordJsonLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
+          combinedRecordJsonLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
         ) !== null,
       focused: document.activeElement === combinedJson(),
       seeded: JSON.parse(combinedJson().value) as unknown,
@@ -270,7 +298,10 @@ describe('CombineRecordsDialog', () => {
       seeded: {
         resourceType: 'Patient',
         ...tyraWire(),
-        ...identifiedBy('a-1'),
+        identifier: ['a-1', 'b-2', 'c-3'].map((value) => ({
+          system: `https://${value}.example/id`,
+          value,
+        })),
         gender: 'female',
         telecom: [{ system: 'phone', value: '555-0100' }],
         maritalStatus: { text: 'Married' },
@@ -283,14 +314,14 @@ describe('CombineRecordsDialog', () => {
     })
   })
 
-  it('merges the others into the first in the import with the merged record as its edit, and closes', async () => {
+  it('combines the others into the first in the import with the combined record as its edit, and closes', async () => {
     const { combineIncomingRecords, onClosed } = renderDialog()
 
     await tickAndCheck([B, C, A])
-    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+    await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
 
     expect({
-      merges: combineIncomingRecords.mock.calls.map(
+      combinations: combineIncomingRecords.mock.calls.map(
         ([{ terminal, otherConstituents, editOfTerminal }]) => ({
           terminal,
           otherConstituents,
@@ -299,7 +330,7 @@ describe('CombineRecordsDialog', () => {
       ),
       closed: onClosed.mock.calls.length,
     }).toEqual({
-      merges: [
+      combinations: [
         {
           terminal: RecordKeyed.keyOf(fromA),
           otherConstituents: [RecordKeyed.keyOf(fromB), RecordKeyed.keyOf(fromC)],
@@ -315,12 +346,12 @@ describe('CombineRecordsDialog', () => {
     })
   })
 
-  it('makes the merge with the JSON as the reviewer changed it', async () => {
+  it('makes the combination with the JSON as the reviewer changed it', async () => {
     const { combineIncomingRecords } = renderDialog()
 
     await tickAndCheck([A, B])
     await typeCombinedJson(combinedJson().value.replace('"female"', '"other"'))
-    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+    await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
 
     expect(
       combineIncomingRecords.mock.calls.map(([{ editOfTerminal }]) => fieldsOfEdit(editOfTerminal))
@@ -334,37 +365,37 @@ describe('CombineRecordsDialog', () => {
     ])
   })
 
-  it('makes no edit when the merged record is the kept record as it stands', async () => {
+  it('makes no edit when the combined record is the kept record as it stands', async () => {
     const plain = [tyraFrom('x.har'), tyraFrom('y.har')]
     const { combineIncomingRecords } = renderDialog(planOfEntries(plain))
 
     await tickAndCheck(['Tyra Banks from x.har', 'Tyra Banks from y.har'])
-    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+    await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
 
     expect(combineIncomingRecords.mock.calls.map(([{ editOfTerminal }]) => editOfTerminal)).toEqual(
       [Option.none()]
     )
   })
 
-  it('refuses an edit that changes the identifiers, above the actions, and stays open with nothing merged', async () => {
+  it('refuses an edit that changes the identifiers, above the actions, and stays open with nothing combined', async () => {
     const { combineIncomingRecords, onClosed } = renderDialog()
 
     await tickAndCheck([A, B])
     await typeCombinedJson(combinedJson().value.replace('a-1', 'a-9'))
-    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+    await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
 
     const refusal = within(dialog()).getByRole('alert')
-    const mergeButton = screen.getByRole('button', { name: MERGE_RECORDS_LABEL })
+    const combineButton = screen.getByRole('button', { name: COMBINE_RECORDS_LABEL })
     expect({
       refusalSaysWhy: refusal.textContent.includes(IDENTIFIERS_CHANGED_MESSAGE),
       refusalIsAboveActions:
-        (refusal.compareDocumentPosition(mergeButton) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-      merges: combineIncomingRecords.mock.calls.length,
+        (refusal.compareDocumentPosition(combineButton) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+      combinations: combineIncomingRecords.mock.calls.length,
       closed: onClosed.mock.calls.length,
-    }).toEqual({ refusalSaysWhy: true, refusalIsAboveActions: true, merges: 0, closed: 0 })
+    }).toEqual({ refusalSaysWhy: true, refusalIsAboveActions: true, combinations: 0, closed: 0 })
   })
 
-  it('goes back to the list with the ticks as they were, keeps what was typed while they stay, makes the merged record anew for another selection, and changes nothing on Cancel', async () => {
+  it('goes back to the list with the ticks as they were, keeps what was typed while they stay, makes the combined record anew for another selection, and changes nothing on Cancel', async () => {
     const { combineIncomingRecords, onClosed } = renderDialog()
 
     await tickAndCheck([A, B])
@@ -386,13 +417,13 @@ describe('CombineRecordsDialog', () => {
       tickedOnceBack,
       typedKept,
       hasFocusAgain,
-      merges: combineIncomingRecords.mock.calls.length,
+      combinations: combineIncomingRecords.mock.calls.length,
       closed: onClosed.mock.calls.length,
     }).toEqual({
       tickedOnceBack: [true, true, false],
       typedKept: '{}',
       hasFocusAgain: true,
-      merges: 0,
+      combinations: 0,
       closed: 1,
     })
   })
@@ -408,9 +439,9 @@ describe('CombineRecordsDialog', () => {
 
     await tickAndCheck(['Tyra Banks from x.har', 'Tyra Banks from y.har'])
     const seededFromEdit = combinedJson().value.includes('"other"')
-    const saysEditsReplaced = screen.queryByText(mergeReplacesEditsLine(1)) !== null
+    const saysEditsReplaced = screen.queryByText(combinationReplacesEditsLine(1)) !== null
     await typeCombinedJson(combinedJson().value.replace(/\s*"gender": "other",?/, ''))
-    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+    await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
 
     expect({
       seededFromEdit,
@@ -435,6 +466,8 @@ describe('CombineRecordsDialog', () => {
           withoutEdit: RecordReviewed.reviewedResourceOf(fromA),
           synthesized: RecordReviewed.reviewedResourceOf(fromA),
           isCombined: false,
+          valuesSetAside: [],
+          identifiersAddedByOtherConstituents: [],
         })
       )
     )
@@ -445,13 +478,17 @@ describe('CombineRecordsDialog', () => {
     const said = within(dialog()).getByText(
       notCombinedLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
     )
-    const mergeButton = screen.getByRole('button', { name: MERGE_RECORDS_LABEL })
+    const combineButton = screen.getByRole('button', { name: COMBINE_RECORDS_LABEL })
     expect({
       isAboveActions:
-        (said.compareDocumentPosition(mergeButton) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+        (said.compareDocumentPosition(combineButton) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
       saysMadeFromOthers:
         screen.queryByText(
-          madeFromLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
+          madeFromLine({
+            keptRecord: A,
+            whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+            isAnyValueSetAside: false,
+          })
         ) !== null,
       jsonHasOthersPhone: combinedJson().value.includes('555-0100'),
     }).toEqual({ isAboveActions: true, saysMadeFromOthers: false, jsonHasOthersPhone: false })
@@ -487,10 +524,10 @@ describe('CombineRecordsDialog', () => {
     }
     const { combineIncomingRecords } = renderDialog(plan)
 
-    // Act — merged while undecided, then the server record chosen for the kept record
+    // Act — combined while undecided, then the server record chosen for the kept record
     await tickAndCheck(['Tyra Banks from u.har', B])
-    const mergeButton = screen.getByRole('button', { name: MERGE_RECORDS_LABEL })
-    await userEvent.click(mergeButton)
+    const combineButton = screen.getByRole('button', { name: COMBINE_RECORDS_LABEL })
+    await userEvent.click(combineButton)
     const [combination] = Option.getOrThrow(Arr.head(combineIncomingRecords.mock.calls))
     const combined = Either.getOrThrow(combineIncomingRecordsInPlan(plan, combination))
     const intoServerRecord = ImportPlan.choose(
@@ -511,7 +548,7 @@ describe('CombineRecordsDialog', () => {
     })
   })
 
-  it('makes the merged record once for a selection, however much is typed', async () => {
+  it('makes the combined record once for a selection, however much is typed', async () => {
     renderDialog()
     const madeBefore = vi.mocked(synthesizedCombinationOf).mock.calls.length
 
@@ -525,7 +562,7 @@ describe('CombineRecordsDialog', () => {
     }).toEqual({ madeAtStepTwo: 1, madeSince: 0 })
   })
 
-  it('says the merged record’s JSON replaces the edits of the ticked records, whose edits it was made from', async () => {
+  it('says the combined record’s JSON replaces the edits of the ticked records, whose edits it was made from', async () => {
     const editOfB = Schema.decodeUnknownSync(FhirResourceSchema)(
       tyraWire({ ...identifiedBy('b-2'), birthDate: '1990-01-02', communication: [] })
     )
@@ -539,10 +576,237 @@ describe('CombineRecordsDialog', () => {
     await tickAndCheck([A, B])
 
     expect({
-      says: screen.queryByText(mergeReplacesEditsLine(1)) !== null,
+      says: screen.queryByText(combinationReplacesEditsLine(1)) !== null,
       // The edit of b.har's Tyra took her phone number away, so the combined record has none.
       seededHasPhone: combinedJson().value.includes('555-0100'),
     }).toEqual({ says: true, seededHasPhone: false })
+  })
+
+  it('warns over the actions, then over the JSON, when ticked records have different birth dates, and combines all the same', async () => {
+    const bornLater = tyraFrom('l.har', { birthDate: '1995-07-08' })
+    const bornLaterStill = tyraFrom('m.har', { birthDate: '1999-11-12' })
+    const { combineIncomingRecords } = renderDialog(
+      planOfEntries([fromA, fromB, bornLater, bornLaterStill])
+    )
+    const born = EvidenceOfDifferentEntities.BornOnDifferentDays()
+    const [l, m] = ['Tyra Banks from l.har', 'Tyra Banks from m.har']
+    const warning = differentEntitiesWarning([
+      { record: A, other: l, evidence: born },
+      { record: A, other: m, evidence: born },
+      { record: B, other: l, evidence: born },
+      { record: B, other: m, evidence: born },
+      { record: l, other: m, evidence: born },
+    ])
+    const isWarnedAboveActions = (action: string): boolean => {
+      const said = within(dialog()).queryByText(warning)
+      return (
+        said !== null &&
+        (said.compareDocumentPosition(screen.getByRole('button', { name: action })) &
+          Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0
+      )
+    }
+
+    await userEvent.click(screen.getByRole('checkbox', { name: A }))
+    await userEvent.click(screen.getByRole('checkbox', { name: B }))
+    const warnedForSameBirthDate = within(dialog()).queryByText(/different birth date/u) !== null
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tyra Banks from l.har' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tyra Banks from m.har' }))
+    const warnedOnList = isWarnedAboveActions(CHECK_COMBINED_RECORD_LABEL)
+    await userEvent.click(screen.getByRole('button', { name: CHECK_COMBINED_RECORD_LABEL }))
+    const said = within(dialog())
+      .getAllByText(warning)
+      .find((element) => element.closest('[hidden]') === null)
+    const warnedOverJson =
+      said !== undefined &&
+      (said.compareDocumentPosition(combinedJson()) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
+
+    expect({
+      warnedForSameBirthDate,
+      warnedOnList,
+      warnedOverJson,
+      combined: combineIncomingRecords.mock.calls.map(
+        ([{ otherConstituents }]) => otherConstituents.length
+      ),
+    }).toEqual({
+      warnedForSameBirthDate: false,
+      warnedOnList: true,
+      warnedOverJson: true,
+      combined: [3],
+    })
+  })
+
+  it('warns when two ticked records have different birth dates though the kept record states none', async () => {
+    const noBirthDate = tyraFrom('g.har', { birthDate: undefined })
+    renderDialog(
+      planOfEntries([
+        noBirthDate,
+        tyraFrom('h.har', { birthDate: '1990-01-02' }),
+        tyraFrom('i.har', { birthDate: '1985-06-07' }),
+      ])
+    )
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tyra Banks from g.har' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tyra Banks from h.har' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tyra Banks from i.har' }))
+
+    expect(
+      within(dialog()).queryByText(
+        differentEntitiesWarning([
+          {
+            record: 'Tyra Banks from h.har',
+            other: 'Tyra Banks from i.har',
+            evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
+          },
+        ])
+      ) !== null
+    ).toBe(true)
+  })
+
+  it('closes at once while the JSON is as made, and asks first once something is typed, by Cancel, Escape, its ×, a click outside and an Escape the browser will not let be refused', async () => {
+    const { onClosed } = renderDialog()
+    await tickAndCheck([A, B])
+    pressEscape(dialog())
+    const closedUntyped = onClosed.mock.calls.length
+    cleanup()
+    const typed = renderDialog()
+    await tickAndCheck([A, B])
+    await typeCombinedJson(combinedJson().value.replace('"female"', '"other"'))
+    const typedJson = combinedJson().value
+    const askedBy: Record<string, boolean> = {}
+    const ways: Record<string, () => Promise<void>> = {
+      cancel: () => userEvent.click(screen.getByRole('button', { name: CANCEL_LABEL })),
+      escape: async () => {
+        pressEscape(dialog())
+      },
+      close: () => userEvent.click(within(dialog()).getByRole('button', { name: 'Close' })),
+      outside: async () => {
+        fireEvent.click(dialog(), { target: dialog() })
+      },
+      // What Chromium does on Escape with no click or keystroke since the last refusal.
+      unrefusable: async () => {
+        const element = dialog()
+        act(() => {
+          fireEvent(element, new Event('cancel', { cancelable: false }))
+          if (element instanceof HTMLDialogElement) element.close()
+        })
+      },
+    }
+    for (const [way, close] of Object.entries(ways)) {
+      // oxlint-disable-next-line no-await-in-loop -- one way to close after another, each answered
+      await close()
+      askedBy[way] = loseTypedConfirm() !== null
+      // oxlint-disable-next-line no-await-in-loop -- the reviewer goes back to the JSON
+      await userEvent.click(
+        within(loseTypedConfirm() ?? document.body).getByRole('button', { name: 'Cancel' })
+      )
+    }
+    const keptAfterGoingBack = {
+      json: combinedJson().value === typedJson,
+      closed: typed.onClosed.mock.calls.length,
+      open: dialog().hasAttribute('open'),
+    }
+    await userEvent.click(screen.getByRole('button', { name: CANCEL_LABEL }))
+    const line = within(loseTypedConfirm() ?? document.body).getByText(
+      LOSE_TYPED_COMBINED_JSON_LINE
+    )
+    await userEvent.click(screen.getByRole('button', { name: CLOSE_AND_LOSE_LABEL }))
+
+    expect({
+      closedUntyped,
+      askedBy,
+      keptAfterGoingBack,
+      line: line.textContent,
+      closed: typed.onClosed.mock.calls.length,
+      combinations: typed.combineIncomingRecords.mock.calls.length,
+    }).toEqual({
+      closedUntyped: 1,
+      askedBy: { cancel: true, escape: true, close: true, outside: true, unrefusable: true },
+      keptAfterGoingBack: { json: true, closed: 0, open: true },
+      line: LOSE_TYPED_COMBINED_JSON_LINE,
+      closed: 1,
+      combinations: 0,
+    })
+  })
+
+  it('says over the list’s actions, once the JSON holds what was typed, that a tick change replaces it, and no longer once a tick has changed', async () => {
+    renderDialog()
+    const says = (): boolean =>
+      within(dialog()).queryByText(TICK_CHANGE_REPLACES_TYPED_LINE) !== null
+
+    await tickAndCheck([A, B])
+    await userEvent.click(screen.getByRole('button', { name: BACK_LABEL }))
+    const beforeTyping = says()
+    await tickAndCheck([])
+    await typeCombinedJson('{}')
+    await userEvent.click(screen.getByRole('button', { name: BACK_LABEL }))
+    const onceTyped = says()
+    await userEvent.click(screen.getByRole('checkbox', { name: C }))
+    const onceTickChanged = says()
+
+    expect({ beforeTyping, onceTyped, onceTickChanged }).toEqual({
+      beforeTyping: false,
+      onceTyped: true,
+      onceTickChanged: false,
+    })
+  })
+
+  it('lists, between its lines and the JSON, the values the JSON does not use, naming each record', async () => {
+    renderDialog()
+
+    await tickAndCheck([A, B])
+
+    const list = screen.getByRole('region', { name: NOT_USED_HEADING })
+    expect({
+      lines: within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+      overJson:
+        (list.compareDocumentPosition(combinedJson()) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    }).toEqual({
+      lines: [`gender: female is used; other from ${B} is not.`],
+      overJson: true,
+    })
+  })
+
+  it('heads each step with a heading under the dialog’s title, which names the step', async () => {
+    renderDialog()
+    const headingsOf = (): readonly unknown[] =>
+      within(dialog())
+        .getAllByRole('heading')
+        .filter((heading) => heading.closest('[hidden]') === null)
+        .map((heading) => [heading.tagName, heading.textContent])
+
+    const onList = {
+      headings: headingsOf(),
+      step: screen.getByRole('region', { name: tickRecordsHeading('Patient') }) !== null,
+    }
+    await tickAndCheck([A, B])
+
+    expect({
+      onList,
+      onJson: {
+        headings: headingsOf(),
+        step: screen.getByRole('region', { name: COMBINED_RECORD_HEADING }) !== null,
+      },
+    }).toEqual({
+      onList: {
+        headings: [
+          ['H2', COMBINE_RECORDS_TITLE],
+          ['H3', tickRecordsHeading('Patient')],
+        ],
+        step: true,
+      },
+      onJson: {
+        headings: [
+          ['H2', COMBINE_RECORDS_TITLE],
+          ['H3', COMBINED_RECORD_HEADING],
+          ['H4', NOT_USED_HEADING],
+        ],
+        step: true,
+      },
+    })
   })
 })
 
@@ -565,7 +829,7 @@ describe('CombineRecordsButton', () => {
     return combineIncomingRecords
   }
 
-  it('is offered only while two or more records of the type can be merged', () => {
+  it('is offered only while two or more records of the type can be combined', () => {
     const offered = [
       planOfEntries([fromA, fromB]),
       planOfEntries([fromA]),
@@ -585,29 +849,29 @@ describe('CombineRecordsButton', () => {
     expect(offered).toEqual([true, false, false, false])
   })
 
-  it('opens the merge dialog, merges through the import’s action, and puts focus back on itself', async () => {
+  it('opens the combine dialog, combines through the import’s action, and puts focus back on itself', async () => {
     const combineIncomingRecords = renderButton(planOfEntries([fromA, fromB]))
     const button = screen.getByRole('button', { name: combineRecordsLabel('Patient') })
 
     await userEvent.click(button)
     await tickAndCheck([A, B])
-    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+    await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
 
     expect({
-      merges: combineIncomingRecords.mock.calls.map(([{ terminal, otherConstituents }]) => [
+      combinations: combineIncomingRecords.mock.calls.map(([{ terminal, otherConstituents }]) => [
         terminal,
         otherConstituents,
       ]),
       open: screen.queryAllByRole('dialog').length,
       focused: document.activeElement === button,
     }).toEqual({
-      merges: [[RecordKeyed.keyOf(fromA), [RecordKeyed.keyOf(fromB)]]],
+      combinations: [[RecordKeyed.keyOf(fromA), [RecordKeyed.keyOf(fromB)]]],
       open: 0,
       focused: true,
     })
   })
 
-  it('hands focus to the heading over it when the merge leaves fewer than two records to merge, which takes it away', async () => {
+  it('hands focus to the heading over it when the combination leaves fewer than two records to combine, which takes it away', async () => {
     // Arrange — a page whose combination is applied to the plan it shows
     const Page = (): JSX.Element => {
       const [plan, setPlan] = useState(() => planOfEntries([fromA, fromB]))
@@ -638,7 +902,7 @@ describe('CombineRecordsButton', () => {
     // Act
     await userEvent.click(screen.getByRole('button', { name: combineRecordsLabel('Patient') }))
     await tickAndCheck([A, B])
-    await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
+    await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
 
     // Assert
     expect({

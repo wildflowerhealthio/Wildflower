@@ -1,5 +1,6 @@
 export {
   encodedFieldsOf,
+  hasValue,
   normalizedEncode,
   normalizedFieldsOf,
   SERVER_MANAGED_META_FIELDS,

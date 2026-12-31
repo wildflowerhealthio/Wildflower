@@ -1,7 +1,12 @@
 import { Array as Arr, Option, String as Str } from 'effect'
 
 import type { Displayable } from './human-name-display.ts'
-import { comparableWordOf, isTitleCredentialOrSuffix, partsOf } from './human-name-parts.ts'
+import {
+  comparableWordOf,
+  isTitleCredentialOrSuffix,
+  type Parts,
+  partsOf,
+} from './human-name-parts.ts'
 
 /*
  * A name as two names are compared, and the words of one that can find it
@@ -27,17 +32,24 @@ const comparableWordsOf = (words: readonly string[]): readonly string[] =>
   words.map(comparableWordOf).filter(Str.isNonEmpty)
 
 /**
+ * `parts`, a name's parts as read, as they are compared; `None` when no
+ * family name is left.
+ */
+const comparableOfParts = (parts: Pick<Parts, 'family' | 'given'>): Option.Option<Comparable> =>
+  Option.liftPredicate(
+    {
+      family: comparableWordsOf(parts.family.split(' ')).join(' '),
+      given: comparableWordsOf(parts.given),
+    },
+    ({ family }) => Str.isNonEmpty(family)
+  )
+
+/**
  * `name` as it is compared; `None` when no family name is left, so a name
  * without one is not compared.
  */
 const comparableOf = (name: Named): Option.Option<Comparable> =>
-  partsOf(name).pipe(
-    Option.map(({ family, given }): Comparable => ({
-      family: comparableWordsOf(family.split(' ')).join(' '),
-      given: comparableWordsOf(given),
-    })),
-    Option.filter(({ family }) => Str.isNonEmpty(family))
-  )
+  Option.flatMap(partsOf(name), comparableOfParts)
 
 /** Every name of `names` that can be compared ({@link comparableOf}), in the order of `names`. */
 const comparablesOf = (names: readonly Named[]): readonly Comparable[] =>
@@ -86,6 +98,7 @@ const firstInitialsAgree = (queryName: Comparable, storedName: Comparable): bool
 export {
   anyGivenNameShared,
   comparableOf,
+  comparableOfParts,
   comparablesOf,
   familySearchWordsOf,
   firstInitialsAgree,

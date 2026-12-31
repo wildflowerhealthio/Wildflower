@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   Difference,
-  type ImportPlan,
+  ImportPlan,
   PlanEntry,
   RecordChoice,
   type RecordKey,
@@ -84,6 +84,7 @@ const renderRow = (
   const props: AutomaticChoiceRecordRowProps = {
     row,
     openExistingRecordPicker: vi.fn(),
+    openCombineDialog: Option.none(),
     fallbackFocus: createRef(),
   }
   const { rerender } = renderInPlanContexts(<AutomaticChoiceRecordRow {...props} />, {
@@ -116,6 +117,7 @@ const renderRowIn = (
     <AutomaticChoiceRecordRow
       row={row}
       openExistingRecordPicker={vi.fn()}
+      openCombineDialog={Option.none()}
       fallbackFocus={createRef()}
     />,
     { actions: { makeChoice } }
@@ -256,7 +258,7 @@ describe('AutomaticChoiceRecordRow', () => {
         const { merged, plan } = combinedPairOf(keptChoice)
         renderRowIn(plan, merged)
         const read = {
-          reason: screen.getByText(/Merged into/u).textContent,
+          reason: screen.getByText(/Combined into/u).textContent,
           selected: selectedLabel(),
           options: optionLabels(),
         }
@@ -264,7 +266,7 @@ describe('AutomaticChoiceRecordRow', () => {
         return read
       })
 
-      const options = ['Merge into Tyra Banks from a.har', 'Save as a new record', "Don't add"]
+      const options = ['Combine into Tyra Banks from a.har', 'Save as a new record', "Don't add"]
       expect(rows).toEqual(
         [
           'is saved as new',
@@ -272,8 +274,8 @@ describe('AutomaticChoiceRecordRow', () => {
           'is not added',
           'needs a decision',
         ].map((whereKeptGoes) => ({
-          reason: `b.har · Merged into Tyra Banks from a.har, which ${whereKeptGoes}`,
-          selected: 'Merge into Tyra Banks from a.har',
+          reason: `b.har · Combined into Tyra Banks from a.har, which ${whereKeptGoes}`,
+          selected: 'Combine into Tyra Banks from a.har',
           options,
         }))
       )
@@ -305,9 +307,25 @@ describe('AutomaticChoiceRecordRow', () => {
 
       renderRowIn(plan, fromA)
 
-      expect(screen.getByText(/merged into it/u).textContent).toBe(
-        'a.har · New · no match · 1 record merged into it'
+      expect(screen.getByText(/combined into it/u).textContent).toBe(
+        'a.har · New · no match · 1 record combined into it'
       )
+    })
+
+    it('tags a kept record whose edit is the merged record’s JSON Combined, not Edited', () => {
+      const fromA = tyraFrom('a.har')
+      const fromB = tyraFrom('b.har')
+      const plan = ImportPlan.setEdit(
+        planWithRecordsCombined(planOfEntries([fromA, fromB]), { merged: fromB, kept: fromA }),
+        RecordKeyed.keyOf(fromA),
+        Option.some(RecordReviewed.reviewedResourceOf(fromA))
+      )
+
+      renderRowIn(plan, fromA)
+
+      expect(['Edited', 'Combined'].filter((chip) => screen.queryByText(chip) !== null)).toEqual([
+        'Combined',
+      ])
     })
   })
 })

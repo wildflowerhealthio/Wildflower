@@ -1,4 +1,4 @@
-// oxlint-disable import/max-dependencies -- the dialog lists records and edits one over the plan's values, the review's merge and synthesis and the resource editor's draft, each a module of its own
+// oxlint-disable import/max-dependencies -- the dialog lists records and edits one over the plan's values, the review's combination and synthesis and the resource editor's draft, each a module of its own
 import {
   ImportPlan,
   type PlanEntry,
@@ -11,6 +11,7 @@ import {
   type CombineCandidate,
   combineCandidatesOfType,
   combineIncomingRecords as combineIncomingRecordsInPlan,
+  editOfTerminalFrom,
   type RecordsToCombine,
   recordsToCombineOf,
   type Review,
@@ -18,16 +19,22 @@ import {
   synthesizedCombinationOf,
 } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { Chip, Dialog, Notice, widestLabel } from '@wildflowerhealthio/react-tundraish'
+import {
+  Chip,
+  ConfirmDialog,
+  Dialog,
+  Notice,
+  widestLabel,
+} from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Either, Option } from 'effect'
 import { type JSX, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import type { IncomingRecordsCombination } from '../../use-import-machine.ts'
 import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
 import { EditRefusalBanner } from '../record-sheet/resource-editor/edit-refusal-banner.tsx'
 import {
   editableJsonOf,
-  isSameResource,
   prettyPrintResource,
 } from '../record-sheet/resource-editor/resource-editor-helpers.ts'
 import { ResourceJsonField } from '../record-sheet/resource-editor/resource-json-field.tsx'
@@ -36,45 +43,58 @@ import * as CombinedRecordText from '../wording/combined-record-text.ts'
 import {
   BACK_LABEL,
   CANCEL_LABEL,
-  CANNOT_BE_MERGED_LINE,
-  CHECK_MERGED_RECORD_LABEL,
+  CANNOT_BE_COMBINED_LINE,
+  CHECK_COMBINED_RECORD_LABEL,
+  CLOSE_AND_LOSE_LABEL,
+  differentEntitiesWarning,
   editRemovedByLaterChoiceLine,
   IMPORTED_KICKER,
   KEPT_RECORD_TAG,
   KICKER_SEPARATOR,
+  LOSE_TYPED_JSON_QUESTION,
+  LOSE_TYPED_COMBINED_JSON_LINE,
   MADE_FROM_HEADING,
   madeFromLine,
-  MERGE_EXPLANATION,
-  MERGE_RECORDS_LABEL,
-  MERGE_RECORDS_TITLE,
-  MERGED_RECORD_HEADING,
-  MERGED_RECORD_JSON_LABEL,
+  COMBINE_EXPLANATION,
+  COMBINE_RECORDS_LABEL,
+  COMBINE_RECORDS_TITLE,
+  COMBINED_RECORD_HEADING,
+  COMBINED_RECORD_JSON_LABEL,
   notCombinedLine,
-  mergedIntoItText,
-  mergedRecordJsonLine,
-  mergeRemovesOtherEditsLine,
-  mergeReplacesEditsLine,
+  combinedIntoItText,
+  combinedRecordJsonLine,
+  combinationRemovesOtherEditsLine,
+  combinationReplacesEditsLine,
+  TICK_CHANGE_REPLACES_TYPED_LINE,
   TICK_TWO_OR_MORE_LABEL,
   tickRecordsHeading,
   whereRecordGoesNowText,
 } from '../wording/plan-text.ts'
 import * as RecordText from '../wording/record-text.ts'
 import { personDetailIfAny, rowTitleOf } from '../wording/row-text.ts'
+import {
+  type DifferentEntitiesTicked,
+  differentEntitiesTickedOf,
+} from './different-entities-ticked.ts'
 import { FileTitles } from './file-titles.tsx'
+import { valuesSetAsideLinesOf } from './values-set-aside-lines.ts'
+import { ValuesSetAsideList } from './values-set-aside-list.tsx'
 import styles from './combine-records-dialog.module.css'
 
 /** The review the dialog reads its records off: the instant a name in use is judged at, the file sets that say which files a record is from, and the plan the combination is tried in. */
-type ReviewForMerge = Pick<Review, 'readAt' | 'fileSets' | 'plan'>
+type ReviewForCombination = Pick<Review, 'readAt' | 'fileSets' | 'plan'>
 
 /** What {@link CombineRecordsDialog} lists and does. */
 interface CombineRecordsDialogProps {
-  readonly review: ReviewForMerge
+  readonly review: ReviewForCombination
   /** The type whose imported records it lists: one a person's records have, `Patient` or `Practitioner`. */
   readonly resourceType: string
+  /** The records ticked when it opens: the one whose row opened it, or none. */
+  readonly initiallyTickedKeys: readonly RecordKey.Type[]
   /** Combine the ticked records into the first of them in the import, with the combined record's JSON as its edit when that is one. */
   readonly combineIncomingRecords: (combination: IncomingRecordsCombination) => void
   /**
-   * The dialog has closed, by Merge records, Cancel, Escape or its ×, and
+   * The dialog has closed, by Combine records, Cancel, Escape or its ×, and
    * focus is back on what opened it: the opener unmounts the dialog.
    */
   readonly onClosed: () => void
@@ -90,6 +110,8 @@ interface CombinedRecord extends SynthesizedCombination, RecordsToCombine {
   readonly editedRecords: number
   /** How many other records' edits the combination removes (`ImportPlan.keysWithEditRemoved`). */
   readonly otherEditsRemoved: number
+  /** The ticked records that say they are other entities than the kept one; `None` when none does. */
+  readonly differentEntities: Option.Option<DifferentEntitiesTicked>
 }
 
 /**
@@ -124,6 +146,7 @@ const combinedRecordOf = (
           ...synthesizedCombination,
           keptEntry,
           tickedEntries,
+          differentEntities: differentEntitiesTickedOf(plan, recordsToCombine),
           editedRecords: tickedEntries.filter(RecordReviewed.isEdited).length,
           otherEditsRemoved: ImportPlan.keysWithEditRemoved({
             before: plan,
@@ -134,6 +157,33 @@ const combinedRecordOf = (
       })
     )
   )
+
+/**
+ * The warning that pairs of ticked records say they are different entities
+ * (`differentEntitiesWarning`), each named as a sentence names it. It
+ * warns; the records can still be combined.
+ */
+const DifferentEntitiesNotice = ({
+  review,
+  differentEntities,
+}: {
+  readonly review: ReviewForCombination
+  readonly differentEntities: DifferentEntitiesTicked
+}): JSX.Element => {
+  const named = (entry: PlanEntry.Type): string =>
+    CombinedRecordText.recordFromFileOf(review.readAt, review, entry)
+  return (
+    <Notice tone="warning">
+      {differentEntitiesWarning(
+        Arr.map(differentEntities, ({ record, other, evidence }) => ({
+          record: named(record),
+          other: named(other),
+          evidence,
+        }))
+      )}
+    </Notice>
+  )
+}
 
 /**
  * The first step: every imported record of the type that is combined into no
@@ -151,15 +201,17 @@ const RecordsToTick = ({
   resourceType,
   candidates,
   tickedKeys,
+  headingDomId,
   onToggle,
 }: {
-  readonly review: ReviewForMerge
+  readonly review: ReviewForCombination
   readonly resourceType: string
+  /** The DOM id of the step's heading, which names its checkboxes' group and the step. */
+  readonly headingDomId: string
   readonly candidates: readonly CombineCandidate[]
   readonly tickedKeys: readonly RecordKey.Type[]
   readonly onToggle: (key: RecordKey.Type) => void
 }): JSX.Element => {
-  const headingDomId = useId()
   const reasonDomIdPrefix = useId()
   const detailDomIdPrefix = useId()
   const keptDomIdPrefix = useId()
@@ -174,10 +226,10 @@ const RecordsToTick = ({
   return (
     <>
       <div className={styles['combine-records-dialog__heading']}>
-        <p id={headingDomId} className={styles['combine-records-dialog__title']}>
+        <h3 id={headingDomId} className={styles['combine-records-dialog__title']}>
           {tickRecordsHeading(resourceType)}
-        </p>
-        <p className={styles['combine-records-dialog__line']}>{MERGE_EXPLANATION}</p>
+        </h3>
+        <p className={styles['combine-records-dialog__line']}>{COMBINE_EXPLANATION}</p>
       </div>
       <fieldset
         aria-labelledby={headingDomId}
@@ -259,14 +311,14 @@ const RecordsToTick = ({
                         ImportPlan.terminalChoiceOf(review.plan, entry)
                       )
                     ),
-                    mergedIntoItText(otherConstituents.length),
+                    combinedIntoItText(otherConstituents.length),
                   ]
                     .filter((part) => part !== null)
                     .join(KICKER_SEPARATOR)}
                 </span>
                 {cannotBeCombined ? (
                   <span id={reasonDomId} className={styles['combine-records-dialog__record-line']}>
-                    {CANNOT_BE_MERGED_LINE}
+                    {CANNOT_BE_COMBINED_LINE}
                   </span>
                 ) : null}
               </span>
@@ -279,45 +331,45 @@ const RecordsToTick = ({
 }
 
 /**
- * The second step: the combined record's JSON, edited in place, beside the
+ * The second step: what the combined record's JSON does not use where the
+ * records disagree (`ValuesSetAsideList`), then the JSON, edited in place, beside the
  * ticked records it was made from, each read only as reviewed under its
  * name, one open at a time, at first the first one combined into the kept
  * record, which the combined record's JSON starts from; then what the combination replaces, why an edit is
- * refused, and Back, Cancel and Merge records.
+ * refused, and Back, Cancel and Combine records.
  *
  * @remarks
  * Its draft (`useResourceEditDraft`) is seeded from the synthesized record
  * when the step opens, under the resource editor's rules. The JSON is sent
- * as the kept record's edit; when it is what that record writes with no
- * edit, none is sent, which clears an edit the record had.
+ * as the kept record's edit with its own identifiers alone, the others'
+ * it shows left to the combination (`editOfTerminalFrom`); when that is
+ * what the record writes with no edit, none is sent, which clears an edit
+ * the record had.
  */
 const CombinedRecordStep = ({
   review,
   combinedRecord,
   isShown,
+  onTypedChange,
   onBack,
   onCancel,
-  onMerge,
+  onCombine,
 }: {
-  readonly review: ReviewForMerge
+  readonly review: ReviewForCombination
   readonly combinedRecord: CombinedRecord
   /** Whether the step is the one on screen; while the reviewer is back at the list it stays, hidden, with what they typed. */
   readonly isShown: boolean
+  /** Whether the JSON is other than the combined record it was seeded from: the reviewer typed something that is still there. Called as the JSON changes. */
+  readonly onTypedChange: (isTyped: boolean) => void
   readonly onBack: () => void
   readonly onCancel: () => void
-  readonly onMerge: (combination: IncomingRecordsCombination) => void
+  readonly onCombine: (combination: IncomingRecordsCombination) => void
 }): JSX.Element => {
-  const {
-    synthesized,
-    withoutEdit,
-    isCombined,
-    terminal,
-    otherConstituents,
-    keptEntry,
-    tickedEntries,
-  } = combinedRecord
-  const { text, changeText, refusal, dismissRefusal, tryKeepText } =
+  const { synthesized, isCombined, terminal, otherConstituents, keptEntry, tickedEntries } =
+    combinedRecord
+  const { text, isChangedFromSeed, changeText, refusal, dismissRefusal, tryKeepText } =
     useResourceEditDraft(synthesized)
+  const headingDomId = useId()
   const jsonDomId = useId()
   const linesDomId = useId()
   const sourcesName = useId()
@@ -331,55 +383,90 @@ const CombinedRecordStep = ({
     [review, tickedEntries]
   )
   useLayoutEffect(() => {
-    if (isShown) document.getElementById(jsonDomId)?.focus()
-  }, [jsonDomId, isShown])
+    if (!isShown) return
+    // Focus is in the JSON, but the step opens at its top: on a narrow
+    // screen scrolling to the JSON would cut off the lines and the warning
+    // over it.
+    document.getElementById(jsonDomId)?.focus({ preventScroll: true })
+    const dialog = document.getElementById(headingDomId)?.closest('dialog')
+    if (dialog !== null && dialog !== undefined) dialog.scrollTop = 0
+  }, [jsonDomId, headingDomId, isShown])
   const keptRecord = CombinedRecordText.recordFromFileOf(review.readAt, review, keptEntry)
-  const whereItGoes = CombinedRecordText.whereKeptRecordGoesBy(
-    review.readAt,
-    ImportPlan.terminalChoiceOf(review.plan, keptEntry)
+  const whereItGoes = useMemo(
+    () =>
+      CombinedRecordText.whereKeptRecordGoesBy(
+        review.readAt,
+        ImportPlan.terminalChoiceOf(review.plan, keptEntry)
+      ),
+    [review, keptEntry]
+  )
+  const valuesSetAsideLines = useMemo(
+    () => valuesSetAsideLinesOf(review, { terminal, whereItGoes }, combinedRecord.valuesSetAside),
+    [review, terminal, whereItGoes, combinedRecord]
   )
 
-  const handleMerge = (keepEditedShortenedValues: boolean): void => {
+  const handleCombine = (keepEditedShortenedValues: boolean): void => {
     const decoded = tryKeepText(keepEditedShortenedValues)
     if (Option.isNone(decoded)) return
-    onMerge({
+    onCombine({
       terminal,
       otherConstituents,
-      editOfTerminal: isSameResource(withoutEdit, decoded.value) ? Option.none() : decoded,
+      editOfTerminal: editOfTerminalFrom(combinedRecord, decoded.value),
     })
   }
   const replacedLines = [
     ...(isCombined ? [] : [notCombinedLine({ keptRecord, whereItGoes })]),
     ...(combinedRecord.editedRecords === 0
       ? []
-      : [mergeReplacesEditsLine(combinedRecord.editedRecords)]),
+      : [combinationReplacesEditsLine(combinedRecord.editedRecords)]),
     ...(combinedRecord.otherEditsRemoved === 0
       ? []
-      : [mergeRemovesOtherEditsLine(combinedRecord.otherEditsRemoved)]),
+      : [combinationRemovesOtherEditsLine(combinedRecord.otherEditsRemoved)]),
   ]
   return (
-    <div hidden={!isShown} className={styles['combine-records-dialog__step']}>
+    <section
+      hidden={!isShown}
+      aria-labelledby={headingDomId}
+      className={styles['combine-records-dialog__step']}
+    >
       <div id={linesDomId} className={styles['combine-records-dialog__heading']}>
-        <p className={styles['combine-records-dialog__title']}>{MERGED_RECORD_HEADING}</p>
+        <h3 id={headingDomId} className={styles['combine-records-dialog__title']}>
+          {COMBINED_RECORD_HEADING}
+        </h3>
         <p className={styles['combine-records-dialog__line']}>
-          {mergedRecordJsonLine({ keptRecord, whereItGoes })}
+          {combinedRecordJsonLine({ keptRecord, whereItGoes })}
         </p>
         {isCombined ? (
           <p className={styles['combine-records-dialog__line']}>
-            {madeFromLine({ keptRecord, whereItGoes })}
+            {madeFromLine({
+              keptRecord,
+              whereItGoes,
+              isAnyValueSetAside: Arr.isNonEmptyReadonlyArray(valuesSetAsideLines),
+            })}
           </p>
         ) : null}
         <p className={styles['combine-records-dialog__line']}>
           {editRemovedByLaterChoiceLine({ keptRecord, whereItGoes })}
         </p>
       </div>
+      {combinedRecord.differentEntities.pipe(
+        Option.map((differentEntities) => (
+          <DifferentEntitiesNotice
+            key="different-entities"
+            review={review}
+            differentEntities={differentEntities}
+          />
+        )),
+        Option.getOrNull
+      )}
+      <ValuesSetAsideList lines={valuesSetAsideLines} />
       <div className={styles['combine-records-dialog__combined']}>
         <div className={styles['combine-records-dialog__json']}>
           <label
             htmlFor={jsonDomId}
             className={cn('text-label-2', styles['combine-records-dialog__label'])}
           >
-            {MERGED_RECORD_JSON_LABEL}
+            {COMBINED_RECORD_JSON_LABEL}
           </label>
           <ResourceJsonField
             id={jsonDomId}
@@ -387,6 +474,8 @@ const CombinedRecordStep = ({
             value={text}
             onChange={(event) => {
               changeText(event.target.value)
+              // In the same update, so a close asked for at once already asks first.
+              onTypedChange(isChangedFromSeed(event.target.value))
             }}
             rows={18}
           />
@@ -418,7 +507,7 @@ const CombinedRecordStep = ({
             refusal={shown}
             onGoBack={dismissRefusal}
             onKeepAnyway={() => {
-              handleMerge(true)
+              handleCombine(true)
             }}
           />
         )),
@@ -435,131 +524,194 @@ const CombinedRecordStep = ({
           type="button"
           className="button-3 filled"
           onClick={() => {
-            handleMerge(false)
+            handleCombine(false)
           }}
         >
-          {MERGE_RECORDS_LABEL}
+          {COMBINE_RECORDS_LABEL}
         </button>
       </div>
-    </div>
+    </section>
   )
 }
 
 /**
  * The combine dialog: combine several imported records of one type into
  * one, in two steps. First it lists every record of the type that is
- * combined into no other (importer-core's `combineCandidatesOfType`), a checkbox each;
- * with two or more ticked, **Check the merged record** goes on. Then it
+ * combined into no other (importer-core's `combineCandidatesOfType`), a checkbox each,
+ * the one whose row opened it ticked already;
+ * with two or more ticked, **Check the combined record** goes on. Then it
  * shows one record made from them all as JSON to edit (`synthesizedCombinationOf`)
- * beside the ticked records, and **Merge records** combines the others into
+ * beside the ticked records, and **Combine records** combines the others into
  * the first of them in the import (`recordsToCombineOf`), which is never
  * asked, with the JSON as that record's edit, or no edit when the JSON is
- * what the record writes without one. Cancel, Escape and the × change
- * nothing; Back goes to the list with the ticks as they were.
+ * what the record writes without one. Cancel, Escape, the × and a click
+ * outside change nothing, and ask first ({@link LOSE_TYPED_JSON_QUESTION})
+ * while the JSON holds what the reviewer typed; Back goes to the list with
+ * the ticks as they were.
  *
  * @remarks
  * The combined record is read off the plan once, when the second step opens
  * for a selection ({@link combinedRecordOf}), never as the reviewer types,
  * and its draft is seeded then. Back keeps the step, hidden, with what was
- * typed, and going on shows it again; a tick changed makes it anew. The
- * first checkbox that can be ticked has focus when the dialog opens, and
- * the JSON when the second step does; the `Dialog` puts focus back on what
+ * typed, and going on shows it again; a tick changed makes it anew, which
+ * the list says over its actions while something is typed
+ * ({@link TICK_CHANGE_REPLACES_TYPED_LINE}). The
+ * first checkbox still to tick has focus when the dialog opens and on
+ * Back (the first that can be ticked when all are), and the JSON when the second step does; the `Dialog` puts focus back on what
  * opened it.
  */
 const CombineRecordsDialog = ({
   review,
   resourceType,
+  initiallyTickedKeys,
   combineIncomingRecords,
   onClosed,
 }: CombineRecordsDialogProps): JSX.Element => {
   const { plan } = review
   const [open, setOpen] = useState(true)
-  const [tickedKeys, setTickedKeys] = useState<readonly RecordKey.Type[]>([])
+  const [tickedKeys, setTickedKeys] = useState<readonly RecordKey.Type[]>(initiallyTickedKeys)
   const [combinedRecordIfMade, setCombinedRecordIfMade] = useState<Option.Option<CombinedRecord>>(
     Option.none()
   )
   const [isChecking, setChecking] = useState(false)
+  const [isTyped, setTyped] = useState(false)
+  const [isAskingToClose, setAskingToClose] = useState(false)
   const candidates = useMemo(
     () => combineCandidatesOfType(plan, resourceType),
     [plan, resourceType]
   )
-  const listRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLElement>(null)
+  const listHeadingDomId = useId()
   useLayoutEffect(() => {
     // After the dialog's own layout effect has shown it, which focuses its
     // first control (the ×): the list is where a reviewer starts, and comes
     // back to.
-    if (!isChecking)
-      listRef.current
-        ?.querySelector<HTMLInputElement>('input[type="checkbox"]:not(:disabled)')
-        ?.focus()
+    if (isChecking) return
+    const checkboxes = [
+      ...(listRef.current?.querySelectorAll<HTMLInputElement>(
+        'input[type="checkbox"]:not(:disabled)'
+      ) ?? []),
+    ]
+    const nextToTick = checkboxes.find(({ checked }) => !checked) ?? checkboxes[0]
+    nextToTick?.focus()
   }, [isChecking])
   const canGoOn = tickedKeys.length >= 2
   const close = (): void => {
     setOpen(false)
   }
+  const handleCancel = (): void => {
+    if (isTyped) setAskingToClose(true)
+    else close()
+  }
   return (
-    <Dialog
-      open={open}
-      onClose={onClosed}
-      title={MERGE_RECORDS_TITLE}
-      width={isChecking ? 'screen' : 'column'}
-    >
-      {combinedRecordIfMade.pipe(
-        Option.map((combinedRecord) => (
-          <CombinedRecordStep
-            key="combined-record"
+    <>
+      <Dialog
+        open={open}
+        onClose={onClosed}
+        onCancel={(event) => {
+          if (!isTyped) return
+          event.preventDefault()
+          setAskingToClose(true)
+        }}
+        title={COMBINE_RECORDS_TITLE}
+        width={isChecking ? 'screen' : 'column'}
+      >
+        {combinedRecordIfMade.pipe(
+          Option.map((combinedRecord) => (
+            <CombinedRecordStep
+              key="combined-record"
+              review={review}
+              combinedRecord={combinedRecord}
+              isShown={isChecking}
+              onTypedChange={setTyped}
+              onBack={() => {
+                setChecking(false)
+              }}
+              onCancel={handleCancel}
+              onCombine={(combination) => {
+                combineIncomingRecords(combination)
+                close()
+              }}
+            />
+          )),
+          Option.getOrNull
+        )}
+        <section
+          ref={listRef}
+          hidden={isChecking}
+          aria-labelledby={listHeadingDomId}
+          className={styles['combine-records-dialog__step']}
+        >
+          <RecordsToTick
+            headingDomId={listHeadingDomId}
             review={review}
-            combinedRecord={combinedRecord}
-            isShown={isChecking}
-            onBack={() => {
-              setChecking(false)
-            }}
-            onCancel={close}
-            onMerge={(combination) => {
-              combineIncomingRecords(combination)
-              close()
+            resourceType={resourceType}
+            candidates={candidates}
+            tickedKeys={tickedKeys}
+            onToggle={(key) => {
+              setTickedKeys((ticked) =>
+                ticked.some((tickedKey) => RecordKeyed.sameKey(tickedKey, key))
+                  ? ticked.filter((tickedKey) => !RecordKeyed.sameKey(tickedKey, key))
+                  : [...ticked, key]
+              )
+              // Another selection is another combined record: the one made, and what was typed in it, go.
+              setCombinedRecordIfMade(Option.none())
+              setTyped(false)
             }}
           />
-        )),
-        Option.getOrNull
-      )}
-      <div ref={listRef} hidden={isChecking} className={styles['combine-records-dialog__step']}>
-        <RecordsToTick
-          review={review}
-          resourceType={resourceType}
-          candidates={candidates}
-          tickedKeys={tickedKeys}
-          onToggle={(key) => {
-            setTickedKeys((ticked) =>
-              ticked.some((tickedKey) => RecordKeyed.sameKey(tickedKey, key))
-                ? ticked.filter((tickedKey) => !RecordKeyed.sameKey(tickedKey, key))
-                : [...ticked, key]
-            )
-            // Another selection is another combined record: the one made, and what was typed in it, go.
-            setCombinedRecordIfMade(Option.none())
-          }}
-        />
-        <div className={styles['combine-records-dialog__buttons']}>
-          <button type="button" className="button-3 outline" onClick={close}>
-            {CANCEL_LABEL}
-          </button>
-          <button
-            type="button"
-            className="button-3 filled"
-            disabled={!canGoOn}
-            onClick={() => {
-              if (Option.isNone(combinedRecordIfMade)) {
-                setCombinedRecordIfMade(combinedRecordOf(plan, tickedKeys))
-              }
-              setChecking(true)
-            }}
-            {...widestLabel({ labels: [CHECK_MERGED_RECORD_LABEL, TICK_TWO_OR_MORE_LABEL] })}
-          >
-            {canGoOn ? CHECK_MERGED_RECORD_LABEL : TICK_TWO_OR_MORE_LABEL}
-          </button>
-        </div>
-      </div>
-    </Dialog>
+          {recordsToCombineOf(plan, tickedKeys).pipe(
+            Option.flatMap((recordsToCombine) => differentEntitiesTickedOf(plan, recordsToCombine)),
+            Option.map((differentEntities) => (
+              <DifferentEntitiesNotice
+                key="different-entities"
+                review={review}
+                differentEntities={differentEntities}
+              />
+            )),
+            Option.getOrNull
+          )}
+          {isTyped ? <Notice tone="warning">{TICK_CHANGE_REPLACES_TYPED_LINE}</Notice> : null}
+          <div className={styles['combine-records-dialog__buttons']}>
+            <button type="button" className="button-3 outline" onClick={handleCancel}>
+              {CANCEL_LABEL}
+            </button>
+            <button
+              type="button"
+              className="button-3 filled"
+              disabled={!canGoOn}
+              onClick={() => {
+                if (Option.isNone(combinedRecordIfMade)) {
+                  setCombinedRecordIfMade(combinedRecordOf(plan, tickedKeys))
+                }
+                setChecking(true)
+              }}
+              {...widestLabel({ labels: [CHECK_COMBINED_RECORD_LABEL, TICK_TWO_OR_MORE_LABEL] })}
+            >
+              {canGoOn ? CHECK_COMBINED_RECORD_LABEL : TICK_TWO_OR_MORE_LABEL}
+            </button>
+          </div>
+        </section>
+      </Dialog>
+      <ConfirmDialog
+        open={isAskingToClose}
+        title={LOSE_TYPED_JSON_QUESTION}
+        confirmLabel={CLOSE_AND_LOSE_LABEL}
+        destructive
+        pending={false}
+        onConfirm={() => {
+          // Close the confirm first, so focus goes back into the dialog before the dialog closes and hands it on.
+          flushSync(() => {
+            setAskingToClose(false)
+          })
+          close()
+        }}
+        onCancel={() => {
+          setAskingToClose(false)
+        }}
+      >
+        {LOSE_TYPED_COMBINED_JSON_LINE}
+      </ConfirmDialog>
+    </>
   )
 }
 

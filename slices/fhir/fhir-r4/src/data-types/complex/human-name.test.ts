@@ -716,3 +716,579 @@ const aroundWordArb = fc.oneof(
     )
     .map(([word, upperCased]) => ({ word: upperCased ? word.toUpperCase() : word, isTitle: false }))
 )
+
+/** A name of the wire `fields`, decoded. */
+const nameOf = (fields: object): typeof HumanName.Schema.Type =>
+  Schema.decodeUnknownSync(HumanName.Schema)(fields)
+
+/** `names` as they are written. */
+const writtenNames = (names: readonly (typeof HumanName.Schema.Type)[]): unknown =>
+  names.map((name) => Schema.encodeSync(HumanName.Schema)(name))
+
+describe('isCoveredBy', () => {
+  it('should cover a name by one of the same family whose given names start with its own, ignoring case', () => {
+    expect(
+      HumanName.isCoveredBy(
+        nameOf({ family: 'Okafor', given: ['Nadia'] }),
+        nameOf({ family: 'OKAFOR', given: ['NADIA', 'TOBY'] })
+      )
+    ).toBe(true)
+  })
+
+  it('should not cover a name whose given names are not the first of the other', () => {
+    expect(
+      HumanName.isCoveredBy(
+        nameOf({ family: 'OKAFOR', given: ['TOBY'] }),
+        nameOf({ family: 'OKAFOR', given: ['NADIA', 'TOBY'] })
+      )
+    ).toBe(false)
+  })
+
+  it('should not cover a name by one with fewer given names', () => {
+    expect(
+      HumanName.isCoveredBy(
+        nameOf({ family: 'OKAFOR', given: ['NADIA', 'TOBY'] }),
+        nameOf({ family: 'OKAFOR', given: ['NADIA'] })
+      )
+    ).toBe(false)
+  })
+
+  it('should cover each other two names equal but for their text, prefixes and suffixes', () => {
+    const plain = nameOf({ family: 'HALLORAN', given: ['SIMON'], text: 'SIMON HALLORAN' })
+    const titled = nameOf({ family: 'Halloran ', given: ['Simon'], prefix: ['DR.'], text: 'X' })
+
+    expect([HumanName.isCoveredBy(plain, titled), HumanName.isCoveredBy(titled, plain)]).toEqual([
+      true,
+      true,
+    ])
+  })
+
+  it('should cover a name with no use or period by a current one with them, and not the other way', () => {
+    const plain = nameOf({ family: 'Okafor', given: ['Nadia'] })
+    const official = nameOf({
+      family: 'Okafor',
+      given: ['Nadia'],
+      use: 'official',
+      period: { start: '2010-01-01' },
+    })
+
+    expect([
+      HumanName.isCoveredBy(plain, official),
+      HumanName.isCoveredBy(official, plain),
+    ]).toEqual([true, false])
+  })
+
+  it('should not cover a name with no use or period by a maiden, old or nickname one, nor by one whose period ended', () => {
+    const plain = nameOf({ family: 'Ashford', given: ['Tyra'] })
+    const others = [
+      { use: 'maiden' },
+      { use: 'old' },
+      { use: 'nickname' },
+      { use: 'usual', period: { end: '2010' } },
+    ].map((fields) => nameOf({ family: 'Ashford', given: ['Tyra', 'Jane'], ...fields }))
+
+    expect(others.map((other) => HumanName.isCoveredBy(plain, other))).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ])
+  })
+
+  it('should not cover a name by one of another use or period', () => {
+    expect([
+      HumanName.isCoveredBy(
+        nameOf({ family: 'Okafor', given: ['Nadia'], use: 'official' }),
+        nameOf({ family: 'Okafor', given: ['Nadia'], use: 'old' })
+      ),
+      HumanName.isCoveredBy(
+        nameOf({ family: 'Okafor', given: ['Nadia'], period: { end: '2010-01-01' } }),
+        nameOf({ family: 'Okafor', given: ['Nadia'], period: { end: '2011-01-01' } })
+      ),
+    ]).toEqual([false, false])
+  })
+
+  it('should neither cover nor be covered by a name with no family name, even one whose text reads as one', () => {
+    const textOnly = nameOf({ text: 'Nadia Okafor' })
+    const full = nameOf({ family: 'Okafor', given: ['Nadia'] })
+
+    expect([HumanName.isCoveredBy(textOnly, full), HumanName.isCoveredBy(full, textOnly)]).toEqual([
+      false,
+      false,
+    ])
+  })
+})
+
+describe('withPrefixesAndSuffixesOf', () => {
+  it('should add the credentials the covering name lacks, ignoring case, after its own, but no title when it has one, and keep its text', () => {
+    const covering = nameOf({
+      family: 'HALLORAN',
+      given: ['SIMON', 'PAUL'],
+      prefix: ['Dr.'],
+      text: 'SIMON PAUL HALLORAN',
+    })
+    const covered = nameOf({
+      family: 'HALLORAN',
+      given: ['SIMON'],
+      prefix: ['DR.', 'Prof.'],
+      suffix: ['MD'],
+    })
+
+    expect(writtenNames([HumanName.withPrefixesAndSuffixesOf(covering, covered)])).toEqual(
+      writtenNames([
+        nameOf({
+          family: 'HALLORAN',
+          given: ['SIMON', 'PAUL'],
+          prefix: ['Dr.'],
+          suffix: ['MD'],
+          text: 'SIMON PAUL HALLORAN',
+        }),
+      ])
+    )
+  })
+
+  it('should add the titles and generational suffix of a covered name to a covering name that carries none', () => {
+    const covering = nameOf({ family: 'Smith', given: ['John', 'Paul'], suffix: ['MD'] })
+    const covered = nameOf({
+      family: 'Smith',
+      given: ['John'],
+      prefix: ['Dr'],
+      suffix: ['Jr', 'PhD'],
+    })
+
+    expect(writtenNames([HumanName.withPrefixesAndSuffixesOf(covering, covered)])).toEqual(
+      writtenNames([
+        nameOf({
+          family: 'Smith',
+          given: ['John', 'Paul'],
+          prefix: ['Dr'],
+          suffix: ['MD', 'Jr', 'PhD'],
+        }),
+      ])
+    )
+  })
+})
+
+describe('combinedNamesOf', () => {
+  it("should keep a patient's current and former names, leaving out each the other covers", () => {
+    const names = [
+      { family: 'OKAFOR', given: ['TOBY'], text: 'TOBY OKAFOR' },
+      { family: 'Okafor', given: ['Nadia'] },
+      { family: 'OKAFOR', given: ['NADIA', 'TOBY'], text: 'OKAFOR, NADIA TOBY' },
+      { family: 'OKAFOR', given: ['TOBY'], text: 'OKAFOR TOBY' },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([
+        nameOf({ family: 'OKAFOR', given: ['TOBY'], text: 'TOBY OKAFOR' }),
+        nameOf({ family: 'Okafor', given: ['Nadia', 'TOBY'], text: 'Okafor, Nadia TOBY' }),
+      ])
+    )
+  })
+
+  it("should fold a practitioner's names into the fullest, with the prefix it lacked", () => {
+    const names = [
+      { family: 'HALLORAN', given: ['SIMON', 'PAUL'], text: 'SIMON PAUL HALLORAN' },
+      { family: 'HALLORAN', given: ['SIMON'], text: 'SIMON HALLORAN' },
+      { family: 'HALLORAN', given: ['SIMON'], prefix: ['DR.'], text: 'HALLORAN DR. SIMON' },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([
+        nameOf({
+          family: 'HALLORAN',
+          given: ['SIMON', 'PAUL'],
+          prefix: ['DR.'],
+          text: 'SIMON PAUL HALLORAN',
+        }),
+      ])
+    )
+  })
+
+  it('should keep a covering name in its own place, after a name it covers', () => {
+    const nadia = nameOf({ family: 'Okafor', given: ['Nadia'] })
+    const ann = nameOf({ family: 'Hale', given: ['Ann'] })
+    const nadiaToby = nameOf({ family: 'Okafor', given: ['Nadia', 'Toby'] })
+
+    expect(HumanName.combinedNamesOf([nadia, ann, nadiaToby])).toEqual([ann, nadiaToby])
+  })
+
+  it('should keep every name with no family name, and every name none covers', () => {
+    const names = [{ text: 'Nadia Okafor' }, { text: 'Nadia Okafor' }, { family: 'Hale' }].map(
+      nameOf
+    )
+
+    expect(HumanName.combinedNamesOf(names)).toEqual(names)
+  })
+
+  test('property: every name is covered by a name kept, and no name kept is covered by another kept', () => {
+    const coverableName = fc.record({
+      family: fc.constantFrom('Okafor', 'OKAFOR', 'Hale'),
+      given: fc.subarray(['Nadia', 'Toby', 'NADIA']),
+      use: fc.constantFrom(undefined, 'old'),
+    })
+    fc.assert(
+      fc.property(fc.array(coverableName, { maxLength: 6 }), (wireNames) => {
+        const names = wireNames.map(nameOf)
+        const kept = HumanName.combinedNamesOf(names)
+        expect({
+          everyNameCovered: names.every((name) =>
+            kept.some((keptName) => HumanName.isCoveredBy(name, keptName))
+          ),
+          anyKeptCovered: kept.some((name, index) =>
+            kept.some(
+              (other, otherIndex) => otherIndex !== index && HumanName.isCoveredBy(name, other)
+            )
+          ),
+        }).toEqual({ everyNameCovered: true, anyKeptCovered: false })
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+})
+
+describe('combinedNamesOf, titles and credentials written in the parts', () => {
+  it('should fold a title written in the given names of a name covered into the prefix', () => {
+    const names = [
+      { family: 'HALLORAN', given: ['SIMON', 'PAUL'], text: 'SIMON PAUL HALLORAN' },
+      { family: 'HALLORAN', given: ['DR.', 'SIMON'] },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([
+        nameOf({
+          family: 'HALLORAN',
+          given: ['SIMON', 'PAUL'],
+          prefix: ['DR.'],
+          text: 'SIMON PAUL HALLORAN',
+        }),
+      ])
+    )
+  })
+
+  it('should fold a credential written in the family name of a name covered into the suffix', () => {
+    const names = [
+      { family: 'HALLORAN', given: ['SIMON', 'PAUL'] },
+      { family: 'HALLORAN MD', given: ['SIMON'] },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([nameOf({ family: 'HALLORAN', given: ['SIMON', 'PAUL'], suffix: ['MD'] })])
+    )
+  })
+
+  it('should not add a title the covering name writes in its own parts, whatever its case and dots', () => {
+    const names = [
+      { family: 'HALLORAN', given: ['DR.', 'SIMON', 'PAUL'] },
+      { family: 'HALLORAN', given: ['SIMON'], prefix: ['Dr'] },
+      { family: 'HALLORAN', given: ['Dr.', 'SIMON'] },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([nameOf({ family: 'HALLORAN', given: ['Dr.', 'SIMON', 'PAUL'] })])
+    )
+  })
+
+  it('should take two names that differ only by a title in the parts as one, the earlier standing with the title in its prefix', () => {
+    const plainFirst = [
+      { family: 'HALLORAN', given: ['SIMON'] },
+      { family: 'HALLORAN', given: ['DR.', 'SIMON'] },
+    ].map(nameOf)
+    const titledFirst = plainFirst.toReversed()
+
+    expect([
+      writtenNames(HumanName.combinedNamesOf(plainFirst)),
+      writtenNames(HumanName.combinedNamesOf(titledFirst)),
+    ]).toEqual([
+      writtenNames([nameOf({ family: 'HALLORAN', given: ['SIMON'], prefix: ['DR.'] })]),
+      writtenNames([nameOf({ family: 'HALLORAN', given: ['DR.', 'SIMON'] })]),
+    ])
+  })
+})
+
+describe('combinedNamesOf, words at odds', () => {
+  it('should keep apart two names whose generational suffixes differ, written as suffixes or in the parts', () => {
+    const asSuffixes = [
+      { family: 'Smith', given: ['John'], suffix: ['Sr'] },
+      { family: 'Smith', given: ['John'], suffix: ['Jr'] },
+    ].map(nameOf)
+    const inParts = [
+      { family: 'Smith Sr', given: ['John'] },
+      { family: 'Smith', given: ['John', 'Jr'] },
+    ].map(nameOf)
+
+    expect([HumanName.combinedNamesOf(asSuffixes), HumanName.combinedNamesOf(inParts)]).toEqual([
+      asSuffixes,
+      inParts,
+    ])
+  })
+
+  it('should keep apart two names whose titles have none in common', () => {
+    const names = [
+      { family: 'Smith', given: ['Sam'], prefix: ['Mr'] },
+      { family: 'Smith', given: ['Sam'], prefix: ['Mrs'] },
+    ].map(nameOf)
+
+    expect(HumanName.combinedNamesOf(names)).toEqual(names)
+  })
+
+  it('should fold credentials together, which are never at odds', () => {
+    const names = [
+      { family: 'Halloran', given: ['Simon', 'Paul'], suffix: ['MD'] },
+      { family: 'Halloran', given: ['Simon'], suffix: ['PhD'] },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([
+        nameOf({ family: 'Halloran', given: ['Simon', 'Paul'], suffix: ['MD', 'PhD'] }),
+      ])
+    )
+  })
+
+  it('should make one name with the generational suffix of a name that alone carries one, whichever comes first', () => {
+    const plain = { family: 'Smith', given: ['John'] }
+    const junior = { family: 'Smith', given: ['John'], suffix: ['Jr'] }
+
+    expect([
+      writtenNames(HumanName.combinedNamesOf([plain, junior].map(nameOf))),
+      writtenNames(HumanName.combinedNamesOf([junior, plain].map(nameOf))),
+    ]).toEqual([
+      writtenNames([nameOf({ family: 'Smith', given: ['John'], suffix: ['Jr'] })]),
+      writtenNames([nameOf(junior)]),
+    ])
+  })
+
+  it('should not fold two names at odds into one name that covers both, the second standing in its own place', () => {
+    const names = [
+      { family: 'Smith', given: ['John'] },
+      { family: 'Smith', given: ['John'], suffix: ['Jr'] },
+      { family: 'Smith', given: ['John'], suffix: ['Sr'] },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([
+        nameOf({ family: 'Smith', given: ['John'], suffix: ['Jr'] }),
+        nameOf({ family: 'Smith', given: ['John'], suffix: ['Sr'] }),
+      ])
+    )
+  })
+
+  it('should fold a name that took a generational suffix into one that carries it and more', () => {
+    const names = [
+      { family: 'Okafor' },
+      { family: 'Okafor', suffix: ['Jr'] },
+      { family: 'Okafor', suffix: ['Jr', 'Sr'] },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([nameOf({ family: 'Okafor', suffix: ['Jr', 'Sr'] })])
+    )
+  })
+
+  it('should keep a current name beside a maiden name that would cover it', () => {
+    const names = [
+      { family: 'Ashford', given: ['Tyra'] },
+      { use: 'maiden', family: 'Ashford', given: ['Tyra', 'Jane'], period: { end: '2010' } },
+    ].map(nameOf)
+
+    expect(HumanName.combinedNamesOf(names)).toEqual(names)
+  })
+
+  test('property: combining the names it gives again changes nothing', () => {
+    const someName = fc.record(
+      {
+        family: fc.constantFrom('Okafor', 'OKAFOR', 'Okafor MD', 'Hale'),
+        given: fc.subarray(['Dr.', 'Nadia', 'Toby', 'NADIA', 'Jr']),
+        prefix: fc.subarray(['Dr', 'Mrs', 'Ms']),
+        suffix: fc.subarray(['MD', 'Jr', 'Sr']),
+        use: fc.constantFrom(undefined, 'old', 'official'),
+      },
+      { requiredKeys: ['family', 'given'] }
+    )
+    fc.assert(
+      fc.property(fc.array(someName, { maxLength: 5 }), (wireNames) => {
+        const once = HumanName.combinedNamesOf(wireNames.map(nameOf))
+
+        expect(writtenNames(HumanName.combinedNamesOf(once))).toEqual(writtenNames(once))
+      }),
+      { numRuns: numRunsFor({ base: 200 }) }
+    )
+  })
+})
+
+describe('combinedNamesOf, titles a covering name lacks', () => {
+  it('should keep apart a name with a title the other lacks while the other has one', () => {
+    const withDoctor = [
+      { family: 'Banks', given: ['Tyra', 'Belle'], prefix: ['Mrs'] },
+      { family: 'Banks', given: ['Tyra'], prefix: ['Mrs', 'Dr'] },
+    ].map(nameOf)
+    const withProfessor = [
+      { family: 'Banks', given: ['Tyra', 'Belle'], prefix: ['Dr'] },
+      { family: 'Banks', given: ['Tyra'], prefix: ['Dr', 'Prof'] },
+    ].map(nameOf)
+
+    expect([
+      HumanName.combinedNamesOf(withDoctor),
+      HumanName.combinedNamesOf(withProfessor),
+    ]).toEqual([withDoctor, withProfessor])
+  })
+
+  it('should fold a title into a covering name that carries none, whichever comes first', () => {
+    const doctor = { family: 'Banks', given: ['Tyra'], prefix: ['Dr'] }
+    const fuller = { family: 'Banks', given: ['Tyra', 'Belle'] }
+    const combined = writtenNames([
+      nameOf({ family: 'Banks', given: ['Tyra', 'Belle'], prefix: ['Dr'] }),
+    ])
+
+    expect([
+      writtenNames(HumanName.combinedNamesOf([doctor, fuller].map(nameOf))),
+      writtenNames(HumanName.combinedNamesOf([fuller, doctor].map(nameOf))),
+    ]).toEqual([combined, combined])
+  })
+})
+
+describe('combinedNamesOf, casing', () => {
+  /** What the names of `wireNames` combine into, in the order given and in the reverse. */
+  const combinedEitherWay = (wireNames: readonly object[]): readonly unknown[] =>
+    [wireNames, wireNames.toReversed()].map((ordered) =>
+      writtenNames(HumanName.combinedNamesOf(ordered.map(nameOf)))
+    )
+
+  it('should keep the more detailed casing of two names that differ only in case, in the parts and the text, whichever comes first', () => {
+    const shouted = { family: 'DOE', given: ['JOHN'], text: 'JOHN DOE' }
+    const cased = { family: 'Doe', given: ['John'], text: 'John Doe' }
+    const combined = writtenNames([nameOf(cased)])
+
+    expect(combinedEitherWay([shouted, cased])).toEqual([combined, combined])
+  })
+
+  it('should write each word the covered name cases in its casing, and leave a word only the covering name has', () => {
+    const full = { family: 'OKAFOR', given: ['NADIA', 'TOBY'], text: 'OKAFOR, NADIA TOBY' }
+    const cased = { family: 'Okafor', given: ['Nadia'] }
+    const combined = writtenNames([
+      nameOf({ family: 'Okafor', given: ['Nadia', 'TOBY'], text: 'Okafor, Nadia TOBY' }),
+    ])
+
+    expect(combinedEitherWay([full, cased])).toEqual([combined, combined])
+  })
+
+  it('should prefer the casing that says more inside a word', () => {
+    const plain = { family: "Mcdonald-O'brien", given: ['Deshawn'] }
+    const detailed = { family: "McDonald-O'Brien", given: ['DeShawn'] }
+    const combined = writtenNames([nameOf(detailed)])
+
+    expect(combinedEitherWay([plain, detailed])).toEqual([combined, combined])
+  })
+
+  it('should write a small-letter particle over capitals, whichever comes first', () => {
+    const cruz = [
+      { family: 'DE LA CRUZ', given: ['ANA'], text: 'DE LA CRUZ, ANA' },
+      { family: 'de la Cruz', given: ['Ana'], text: 'de la Cruz, Ana' },
+    ]
+    const damme = [
+      { family: 'VAN DAMME', given: ['JAN', 'PIET'] },
+      { family: 'van Damme', given: ['Jan'] },
+    ]
+    const hooft = [
+      { family: "'T HOOFT", given: ['ANN'] },
+      { family: "'t Hooft", given: ['Ann'] },
+    ]
+
+    expect([cruz, damme, hooft].map(combinedEitherWay)).toEqual(
+      [
+        { family: 'de la Cruz', given: ['Ana'], text: 'de la Cruz, Ana' },
+        { family: 'van Damme', given: ['Jan', 'PIET'] },
+        { family: "'t Hooft", given: ['Ann'] },
+      ].map((combined) => [writtenNames([nameOf(combined)]), writtenNames([nameOf(combined)])])
+    )
+  })
+
+  it('should leave "van" and "Van" as the name that stands writes it, neither saying more', () => {
+    const small = nameOf({ family: 'van Damme', given: ['Jan'] })
+    const capital = nameOf({ family: 'Van Damme', given: ['Jan'] })
+
+    expect([
+      HumanName.combinedNamesOf([small, capital]),
+      HumanName.combinedNamesOf([capital, small]),
+    ]).toEqual([[small], [capital]])
+  })
+
+  it('should take a name that writes a small "c" among capitals as one in capitals, never over the same name cased', () => {
+    const cased = { family: 'McDonald', given: ['John'] }
+    const combined = writtenNames([nameOf(cased)])
+
+    expect(combinedEitherWay([{ family: 'McDONALD', given: ['JOHN'] }, cased])).toEqual([
+      combined,
+      combined,
+    ])
+  })
+
+  it('should read a word with a ß among capitals as capitals', () => {
+    const cased = { family: 'Großmann', given: ['Uwe'] }
+    const combined = writtenNames([nameOf(cased)])
+
+    expect(combinedEitherWay([{ family: 'GROßMANN', given: ['UWE'] }, cased])).toEqual([
+      combined,
+      combined,
+    ])
+  })
+
+  it('should case words written with several to a part or with other marks around them', () => {
+    const cased = { family: 'O`Brien', given: ['William', '(Bill)'], prefix: ['Prof. Dr.'] }
+    const combined = writtenNames([nameOf(cased)])
+
+    expect(
+      combinedEitherWay([
+        { family: 'O`BRIEN', given: ['WILLIAM', '(BILL)'], prefix: ['PROF. DR.'] },
+        cased,
+      ])
+    ).toEqual([combined, combined])
+  })
+
+  it('should case every name that stands and covers the cased one', () => {
+    const names = [
+      { family: 'DOE', given: ['JOHN', 'PAUL'] },
+      { family: 'DOE', given: ['JOHN', 'PETER'] },
+      { family: 'Doe', given: ['John'] },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([
+        nameOf({ family: 'Doe', given: ['John', 'PAUL'] }),
+        nameOf({ family: 'Doe', given: ['John', 'PETER'] }),
+      ])
+    )
+  })
+
+  it('should take an accent with the casing, and never drop one for it', () => {
+    const accentInCased = [
+      { family: 'DOE', given: ['JOSE'] },
+      { family: 'Doe', given: ['José'] },
+    ].map(nameOf)
+    const accentInShouted = [
+      { family: 'DOE', given: ['JOSÉ'] },
+      { family: 'Doe', given: ['Jose'] },
+    ].map(nameOf)
+
+    expect([
+      writtenNames(HumanName.combinedNamesOf(accentInCased)),
+      writtenNames(HumanName.combinedNamesOf(accentInShouted)),
+    ]).toEqual([
+      writtenNames([nameOf({ family: 'Doe', given: ['José'] })]),
+      writtenNames([nameOf({ family: 'Doe', given: ['JOSÉ'] })]),
+    ])
+  })
+
+  it('should case a title, and leave credentials and generational suffixes as written', () => {
+    const names = [
+      { family: 'SMITH', given: ['JOHN'], prefix: ['DR.'], suffix: ['MD', 'III'] },
+      { family: 'Smith', given: ['John'], prefix: ['Dr.'], suffix: ['Md', 'Iii'] },
+    ].map(nameOf)
+
+    expect(writtenNames(HumanName.combinedNamesOf(names))).toEqual(
+      writtenNames([
+        nameOf({ family: 'Smith', given: ['John'], prefix: ['Dr.'], suffix: ['MD', 'III'] }),
+      ])
+    )
+  })
+})

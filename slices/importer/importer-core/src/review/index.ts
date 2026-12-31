@@ -19,8 +19,13 @@ export {
   recordsToCombineOf,
 } from './combine-incoming-records.ts'
 export type { CombineCandidate, RecordsToCombine } from './combine-incoming-records.ts'
-export { synthesizedCombinationOf, synthesizedResourceOf } from './synthesize-combined-resource.ts'
-export type { SynthesizedCombination } from './synthesize-combined-resource.ts'
+export {
+  editOfTerminalFrom,
+  SetAsideReason,
+  synthesizedCombinationOf,
+  synthesizedResourceOf,
+} from './synthesize-combined-resource.ts'
+export type { SynthesizedCombination, ValueSetAside } from './synthesize-combined-resource.ts'
 export {
   possibleMergeIntoPicked,
   possibleMergesOf,

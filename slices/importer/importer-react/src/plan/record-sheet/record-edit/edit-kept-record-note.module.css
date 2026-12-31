@@ -1,4 +1,4 @@
-/* Where to edit in place of a merged record: a line, then the link to the kept record, under the divider a record's edit links sit under. */
+/* Where to edit in place of a combined record: a line, then the link to the kept record, under the divider a record's edit links sit under. */
 .edit-kept-record-note {
   display: flex;
   flex-wrap: wrap;

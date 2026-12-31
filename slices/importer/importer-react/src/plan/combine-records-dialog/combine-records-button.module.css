@@ -1,4 +1,9 @@
-/* The link that opens the combine dialog sits on a heading's line, no larger than the words beside it. */
+/*
+ * The link that opens the combine dialog sits on a heading's line, no
+ * larger than the words beside it, and as tall as a tap needs: its words
+ * centred in that height.
+ */
 .combine-records-button {
+  min-block-size: var(--tap-target);
   font-size: var(--font-size-3);
 }

@@ -135,7 +135,7 @@ describe('ManualInspectionRecords', () => {
         renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(plan)} />)
         const merged = cardOf('b.har')
         const read = {
-          whereItGoes: within(merged).getByText(/^Merged into/u).firstChild?.textContent,
+          whereItGoes: within(merged).getByText(/^Combined into/u).firstChild?.textContent,
           merged: selectionOf(merged),
           keptSaysNotSelected: cardOf('a.har').textContent.includes('Not selected'),
         }
@@ -144,38 +144,38 @@ describe('ManualInspectionRecords', () => {
       })
 
       const combinedIntoKept = {
-        selected: ['Merge into this imported record'],
+        selected: ['Combine into this imported record'],
         saysNotSelected: false,
       }
       expect(cards).toEqual([
         {
           whereItGoes:
-            'Merged into Tyra Banks from a.har, which is saved as new. Choose another option to take this record out of the merge.',
+            'Combined into Tyra Banks from a.har, which is saved as new. Choose another option to take this record out of the combination.',
           merged: combinedIntoKept,
           keptSaysNotSelected: false,
         },
         {
           whereItGoes:
-            'Merged into Tyra Banks from a.har, which goes into the existing record Tyra Banks. Choose another option to take this record out of the merge.',
+            'Combined into Tyra Banks from a.har, which goes into the existing record Tyra Banks. Choose another option to take this record out of the combination.',
           merged: combinedIntoKept,
           keptSaysNotSelected: false,
         },
         {
           whereItGoes:
-            'Merged into Tyra Banks from a.har, which is not added. Choose another option to take this record out of the merge.',
+            'Combined into Tyra Banks from a.har, which is not added. Choose another option to take this record out of the combination.',
           merged: combinedIntoKept,
           keptSaysNotSelected: false,
         },
         {
           whereItGoes:
-            'Merged into Tyra Banks from a.har, which needs a decision. Choose another option to take this record out of the merge.',
+            'Combined into Tyra Banks from a.har, which needs a decision. Choose another option to take this record out of the combination.',
           merged: combinedIntoKept,
           keptSaysNotSelected: true,
         },
       ])
     })
 
-    it('offers no link to change the merge on either card, the kept record’s listing the record merged into it, and offers to merge Patient records over the cards', () => {
+    it('offers no link to change the merge on either card, the kept record’s listing the record combined into it, and offers to merge Patient records over the cards', () => {
       const { plan } = combinedPairOf(Option.none(), { combinedNeedsDecision: true })
       const twoApart = planOfEntries(
         ['a.har', 'b.har'].map((fileName) =>
@@ -195,10 +195,10 @@ describe('ManualInspectionRecords', () => {
       const merged = {
         mergedCardLinks: linksOf(cardOf('b.har')),
         keptCardLinks: linksOf(cardOf('a.har')),
-        combinedIntoKept: within(cardOf('a.har')).getByText('Merged into this record')
+        combinedIntoKept: within(cardOf('a.har')).getByText('Combined into this record')
           .nextElementSibling?.textContent,
         // One record of the two can still be combined, so there is nothing to combine it with.
-        offersToMerge: screen.queryByRole('button', { name: 'Merge Patient records…' }) !== null,
+        offersToMerge: screen.queryByRole('button', { name: 'Combine Patient records…' }) !== null,
       }
       cleanup()
       renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(twoApart)} />)
@@ -206,7 +206,7 @@ describe('ManualInspectionRecords', () => {
       expect({
         merged,
         offersToMergeTwoApart:
-          screen.queryByRole('button', { name: 'Merge Patient records…' }) !== null,
+          screen.queryByRole('button', { name: 'Combine Patient records…' }) !== null,
       }).toEqual({
         merged: {
           mergedCardLinks: ['Choose another existing record…'],
