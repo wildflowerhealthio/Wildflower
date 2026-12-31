@@ -34,7 +34,9 @@ line for each thing that has happened, and at its end what can be chosen now. A
 choice is the log's next stop: Up and Down move through them, Select takes one,
 it becomes a line of the log, and what follows unfolds. No set to come is listed
 but the next. The line at the top has the time and the heart rate. The screen
-is emery's 200 x 228.
+is emery's 200 x 228. Every text is black, or white on solid green, since grey
+is too light to read on the watch's display: what labels a line, or is past,
+is set in regular type beside the bold of what it labels.
 
 | Word               | What it is                                                                                                   | What it is not                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
@@ -107,7 +109,7 @@ and counts, so two quick presses on a set are always two.
    other lifter does meanwhile: "resting 0:40", "next, 105 lb", "done here". A
    warm-up under way is the same with "Warm up" in place of the load and reps.
 8. **"Next exercise"** once one is done, with "Finish early".
-9. **"Every set is done"** over "Finish".
+9. **"Every set is done"** over "Finish and save".
 10. **Finished,** and where each lifter's workout is: "sending" until the phone
     has confirmed it keeps it, then "on the phone"; a lifter who entered no set
     has "no sets" and no workout.
@@ -142,16 +144,30 @@ begins. A lifter's first set with no warm-up is then Down, Select, Select.
 - **Who wears the watch** is asked again by Select, with the wearer chosen, or
   nobody where that is not known, for the sets started from then on.
 - **The plan** is all of it again.
+- **"Cancel workout"**, above the plan once the lifters have got as far as an
+  exercise and until the workouts are finished, is reached by going Up past the
+  plan; the app never opens on it. Select asks "Cancel workout?".
 
 Nothing in the log changes once the workouts are finished.
 
-**Asked first.** "Finish early" asks "Finish with sets left?", "Discard them"
-asks "Discard for good?" and a new plan "Drop this workout?". Each starts on the
-answer that keeps the workouts.
+**Asked first.** "Finish early" asks "Finish with sets left?", over "Keep
+lifting", "Finish and save" and "Cancel workout", which asks "Cancel workout?"
+as the line above the plan does. "Discard them" asks "Discard for good?" and a
+new plan "Drop this workout?". Each starts on the answer that keeps the
+workouts. "Keep lifting", or Back, under "Cancel workout?" goes back to where it
+was asked: the line above the plan, or the end of the log, nothing asked, from
+"Finish with sets left?".
 
-**No run of Selects, however long, finishes, drops or discards anything.**
-Select does nothing until a second has passed without it: when Finish becomes
-the choice with every set done, when anything is asked, when the lifter offered
+**Cancelling** drops the workouts under way, every set, sit-out and warm-up
+entered and a set or warm-up under way, with the heart rate read, and keeps and
+sends nothing (`state_cancel_workouts`). The session held stays, with its
+workouts not started, on the plan; a session waiting is taken in its place, as
+"Take the new plan" takes it. It is what Finish with no set entered does.
+
+**No run of Selects, however long, finishes, drops, cancels or discards
+anything.**
+Select does nothing until a second has passed without it: when "Finish and
+save" becomes the choice with every set done, when anything is asked, when the lifter offered
 as the wearer becomes the choice, when a sit-out or a warm-up is asked about,
 when a question closes without a press, when a warm-up starts or is under way as
 the app opens, and when the answer becomes "sit out", "undo this set?", "undo

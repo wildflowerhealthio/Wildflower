@@ -115,12 +115,15 @@ generic over the settings.
   remembered name for: the cursor is then on no choice. A lifter it offers is
   chosen, so it passes over a Select in the second after the cursor comes to
   them.
-- **No run of fast presses finishes, drops or discards the workouts.** Select is
+- **No run of fast presses finishes, drops, cancels or discards the workouts.** Select is
   passed over when finishing becomes the one thing left to choose and when
   anything is asked, until a second has passed without one (`LogView`'s
   `ignores_select`), and what is asked starts on the answer that keeps the
   workouts. Sitting out and taking an entry back are guarded the same way, since
-  a Down held too long lands on them.
+  a Down held too long lands on them. Cancelling the workouts, from the line
+  above the plan or from "Finish with sets left?", always asks "Cancel workout?"
+  first, and drops them as finishing with no set entered does: nothing is kept
+  or sent.
 - **What arrives moves nothing.** A session that comes during a workout adds the
   last choice and a mark in the top line, and leaves the cursor, the offset and
   the heights as they were (`log-layout.test.ts`).
