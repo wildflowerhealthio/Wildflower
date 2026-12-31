@@ -653,6 +653,7 @@ describe('familySearchWordsOf', () => {
       { text: 'J. BRÖWN MD' },
       { family: 'O', given: ['Ann'] },
       { family: '李', given: ['Min'] },
+      { family: '-', given: ['Ann'] },
     ]
 
     expect(HumanName.familySearchWordsOf(names)).toEqual(['brown-smith', 'brown', '李'])
@@ -1355,6 +1356,62 @@ describe('areNamesAtOdds', () => {
     ],
   ])('should take %o and %o for spellings of one name', (first, second) => {
     expect(atOddsEitherWay([first], [second])).toEqual({ asGiven: false, turnedRound: false })
+  })
+
+  it.each([
+    [
+      { family: 'Smith Jr', given: ['John'] },
+      { family: 'Smith Sr', given: ['John'] },
+    ],
+    [
+      { family: 'Smith', given: ['John', 'Jr'] },
+      { family: 'Smith', given: ['John'], suffix: ['Sr.'] },
+    ],
+    [
+      { family: 'Smith II', given: ['John'] },
+      { family: 'Smith', given: ['John'], suffix: ['III'] },
+    ],
+    [
+      { family: 'Rahman', given: ['Md'] },
+      { family: 'Rahman', given: ['Fatima'] },
+    ],
+  ])('should set %o at odds with %o', (first, second) => {
+    expect(atOddsEitherWay([first], [second])).toEqual({ asGiven: true, turnedRound: true })
+  })
+
+  it('should not set a name with a generational suffix at odds with one that states none, nor with its own written otherwise', () => {
+    const junior = { family: 'Smith', given: ['John'], suffix: ['Jr.'] }
+
+    expect([
+      atOddsEitherWay([junior], [{ family: 'Smith', given: ['John'] }]),
+      atOddsEitherWay([junior], [{ family: 'SMITH JR', given: ['JOHN'] }]),
+    ]).toEqual([
+      { asGiven: false, turnedRound: false },
+      { asGiven: false, turnedRound: false },
+    ])
+  })
+
+  test('property: no record’s names are at odds with themselves, those spelled as a title, credential or suffix included', () => {
+    const word = fc.constantFrom('Ii', 'Md', 'Sr', 'Dr', 'Jr.', 'Banks', 'J.', '李', "O'Brien", '-')
+    const someNames = fc.array(
+      fc.record(
+        {
+          family: word,
+          given: fc.array(word, { maxLength: 2 }),
+          suffix: fc.array(word, { maxLength: 1 }),
+        },
+        { requiredKeys: [] }
+      ),
+      { maxLength: 2 }
+    )
+    fc.assert(
+      fc.property(someNames, (wireNames) => {
+        const names = wireNames.map(nameOf)
+
+        expect(HumanName.areNamesAtOdds(names, names)).toBe(false)
+      }),
+      { numRuns: numRunsFor({ base: 300 }) }
+    )
   })
 
   it('should not take one letter of a script without case for an initial', () => {

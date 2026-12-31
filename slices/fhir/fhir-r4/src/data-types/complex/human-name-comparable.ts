@@ -69,7 +69,9 @@ const hasCase = (word: string): boolean => word.toUpperCase() !== word.toLowerCa
  * letter of a script without case is a name ("李"), not an initial.
  */
 const isSearchableWord = (word: string): boolean =>
-  (word.replaceAll('.', '').length > 1 || !hasCase(word)) && !isTitleCredentialOrSuffix(word)
+  /\p{L}/u.test(word) &&
+  (word.replaceAll('.', '').length > 1 || !hasCase(word)) &&
+  !isTitleCredentialOrSuffix(word)
 
 /**
  * The words of the family names of `names`, as {@link comparablesOf} reads

@@ -13,6 +13,7 @@ import { Array as Arr, FastCheck as fc, HashMap, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  ExistingRecord,
   LogicalReferenceMap,
   FileSetRecord,
   RecordKeyed,
@@ -264,8 +265,13 @@ describe('gradeCandidatesOfImport, the import holding the record’s Patient', (
       undatedTyra
     )
 
-    // Assert
-    expect(matches.map(ResourceMatch.gradeOf)).toEqual(['possible'])
+    // Assert — so a merge into it says that whose weight it is changes
+    expect(
+      matches.map((match) => [
+        ResourceMatch.gradeOf(match),
+        ExistingRecord.mayBeOfDifferentPatient(ExistingRecord.Matched({ basis: match.basis })),
+      ])
+    ).toEqual([['possible', true]])
   })
 
   it('should read a record that names its Patient by the literal the import writes her under', () => {

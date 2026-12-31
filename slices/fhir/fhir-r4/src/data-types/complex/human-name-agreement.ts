@@ -44,7 +44,7 @@ const RANK: { readonly [Tag in Type['_tag']]: number } = {
   GivenOnly: 3,
 }
 
-/** Name agreements, the one that says most first: family and given names, the family name only, a given name only. */
+/** Name agreements, the one that says most first: family and given names, those with no birth date to compare, the family name only, a given name only. */
 const mostAgreementFirst: Order.Order<Type> = Order.mapInput(
   Order.number,
   ({ _tag }: Type) => RANK[_tag]
