@@ -474,8 +474,10 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   names the only one of them the holder's own file set
   (`FileSetMember.takenFrom`) holds, or, when it holds none, the only one it
   names. A file set that has none of them, or several, does not say which.
-  Only a reference the holder's own resource holds is read so: one an edit
-  added is none of its file's saying, and names none of several.
+  Only a reference the holder's own resource holds, that very reference,
+  `display` and all, is read so: one an edit added, copied from another
+  record or typed, is none of its file's saying, and names none of several,
+  though the file holds another by the same number.
 
   **`recordKeyNamedBy(recordKeyIndex, holder, heldReference)`** is the one record a
   reference names, by its literal, else by its logical reference.
@@ -489,8 +491,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   the record Place wrote under it; **`recordKeysUnderSourceUrl(recordKeyIndex,
   url)`**, the records read from a literal or an `Attachment.url` as
   their source URL, none when it is not an absolute URL; and **`recordKeyNamedByLogicalReference(recordKeyIndex,
-  holder, unlinkedReference)`**, the one record it names.
-  **`recordKeysSharing(recordKeyIndex, holder, unlinkedReference)`** are the
+  holder, heldReference)`**, the one record a logical reference names.
+  **`recordKeysSharing(recordKeyIndex, holder, heldReference)`** are the
   records it is one of when it names none, which it lands with once they are
   one.
 
@@ -953,6 +955,9 @@ gives candidates, grading turns them into matches
   beside them with an uncertain server match and no choice: what
   `tickedAtFirstOf` takes to tick a question asked again.
   **`isStillUndecided(entry)`** reads one entry alone.
+  **`isOfResourceTypeAskedAbout(resource)`** is whether a resource is of a
+  type a question asks about, the people of an import: Patients and
+  Practitioners, whose records match one another by name.
   **`referrersLeftUnlinkedOf(plan, question)`** are the entries that name one
   of its records by a number several of them carry, in a file that does not
   say which, and are linked to none as the choices stand: who a settled
@@ -1513,9 +1518,10 @@ each candidate graded once. Suggest gives each record its plan entry.
   only `groupFileSetRecords` calls it. **`identifiersCarriedAmong(records)`** decides once per
   identifier, across the identifiers each record's resource carries, which
   records a reference by it could name (a decoded
-  record beats an implied record, but not for a Patient or a Practitioner:
-  whether someone a file only names is the one another file holds is a
-  same-person question; several left are all contenders, even when
+  record beats an implied record, but not for a type a same-person question
+  asks about (`SamePersonQuestion.isOfResourceTypeAskedAbout`, a Patient or
+  a Practitioner): whether someone a file only names is the one another
+  file holds is asked; several left are all contenders, even when
   one of them is keyed by that
   identifier). **`namedAndSharedOf(carriedIdentifiers)`** parts those with
   one contender, `named`, from those with several, `shared`. Which
@@ -1867,7 +1873,11 @@ Beside it:
   `CombineIntoIncomingRecord` (`ImportPlan.choose`), which removes their own
   edits; the other
   constituents of each of `otherConstituents` come along as they are. A
-  terminal record with a choice keeps it. One with none gets what was
+  terminal record with a choice keeps it: one sent to a server record takes
+  the others there, and one not to be added stays so. One the reviewer saved
+  as new while the server may hold another of them, with nothing decided for
+  it (`SamePersonQuestion.isAskedAboutOnServer`), has that cleared first, as
+  an answer clears it (`planToAnswerOn`). One with none gets what was
   decided for all the constituents, whichever is the terminal one: into the
   one server record any went into, else none while one of them has an
   uncertain server match, else Save as new. Then
@@ -1915,8 +1925,12 @@ Beside it:
   made from it (`recordsToCombineOf`, `synthesizedCombinationOf`). Two
   properties over generated people pin that no order of the files changes
   who is written or whose each result is after an answer, and that whatever
-  the reviewer did before, an open question accepts what it ticks, and an
-  answer leaves fewer records asked about and no more decisions. The
+  the reviewer did before, an open question accepts any ticks of those it
+  asks about (`stillAskedAboutOf`); an answer puts on one record only those
+  ticked together, or one with them already, and leaves fewer records asked
+  about and no more decisions; and each result lands on its own file's
+  person, else on the one record every holder of its number goes into, else
+  on nobody. The
   Review machine and the import with no reviewer both answer through it.
 - **`synthesizedResourceOf(startsFrom, others)`**
   (`synthesize-combined-resource.ts`) — one resource made from several, for
@@ -2448,7 +2462,7 @@ read through the import's record key index (`RecordKeyIndex`,
   the one server record found for each external reference, by
   `LogicalReference.key`. `landReferences` builds one. Landing a reference
   is a read of the index, then of `targets`.
-  **`literalReferenceFor(table, holder, logicalReference)`** is the literal a
+  **`literalReferenceFor(table, holder, heldReference)`** is the literal a
   logical reference lands on: the literal target of the record it names;
   for one of several records', the one literal they all land on, as they do
   once all go into one record;
@@ -2475,9 +2489,10 @@ read through the import's record key index (`RecordKeyIndex`,
   **`writeOfOneExisting(table, mergeSequence)`** is what is written for
   one existing record, a **`Write`** `{ written, references }`: the record
   rebuilt with its contributions applied
-  (`MergeSequence.rebuiltIfChanged`), the unlinked references of its own,
-  and none a contribution brings, given their
-  links, beside the references it holds.
+  (`MergeSequence.rebuiltIfChanged`), the unlinked references the server
+  record holds itself, and none a contribution brings, given their links,
+  beside the references it holds. A field a contribution takes replaces the
+  server record's, so none of its own references is in it.
   An unlinked reference names its target by a type and a qualified
   identifier, with no literal. Its link is the literal the table lands it
   on (`ReferenceTable.literalReferenceFor`). The reference keeps its

@@ -53,6 +53,10 @@ A complex-typed choice slot (`performedPeriod`, `performedRange`, `effectivePeri
 
 fhir-r4 leaves the `code` datatype unregistered, so a non-null `valueCode` (on an `Extension` or any `value[x]`) typechecks and then fails `Schema.encode` with `fhir-r4 datatype "code" is intentionally unregistered`. Write a `valueString`, or a `valueCodeableConcept` when the system matters.
 
+## Name matching reads each list of names once
+
+`HumanName.comparablesOf`, and the reading of name odds beside it (`human-name-odds.ts`), keep what they read of each list of names for as long as that list lives, in a module-level `WeakMap` keyed by the list itself. Matching a batch compares one person's names with every other's who shares a number or a birth date, so each list is read once rather than once per pair. A decoded resource's `name` is never changed in place, so this is invisible. A caller that builds a `readonly HumanName[]`, compares it, then pushes to the same array is given what the list held at first: build a new array instead.
+
 ## See Also
 
 - [Client Capabilities Reference](./Client%20Capabilities%20Reference.md) — where the client narrows or postpones the FHIR R4 spec
