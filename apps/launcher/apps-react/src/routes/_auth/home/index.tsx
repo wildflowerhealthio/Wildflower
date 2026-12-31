@@ -52,7 +52,7 @@ import {
   useCatalogAppChanges,
   useCatalogAppStandings,
 } from '../../../catalog-apps/catalog-app-changes.ts'
-import { changeFailureNoteOf } from '../../../catalog-apps/catalog-app-notes.ts'
+import { changeFailureNoteOf, tookEffect } from '../../../catalog-apps/catalog-app-notes.ts'
 import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
 import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
 import { HomeScreenFollowUpNote } from '../../../catalog-apps/home-screen-follow-up-note.tsx'
@@ -165,7 +165,7 @@ const CheckForNewerVersionButton = (): JSX.Element => (
 /**
  * The first run against a server that keeps no home screen: it writes the
  * default home screen, once, saying so meanwhile. It adds no app to the
- * server: each tile asks to be added when it is first opened.
+ * server: a tile whose app isn't added for its catalog entry asks to add it.
  */
 const SettingUpHomeScreen = (): JSX.Element => {
   const runAuthed = useRunAuthed()
@@ -591,7 +591,17 @@ const HomeTiles = ({
       )}
       <HomeScreenFollowUpNote followUp={catalogAppChanges.homeScreenFollowUp} />
       {lastAdded.pipe(
-        Option.flatMap((entry) => catalogAppChanges.failureOf(entryKeyOf(entry))),
+        Option.flatMap((entry) =>
+          catalogAppChanges.failureOf(entryKeyOf(entry)).pipe(
+            // An add whose answer was lost but which the server made is no failure.
+            Option.filter(
+              (failure) =>
+                !Option.fromNullable(standings.get(entryKeyOf(entry))).pipe(
+                  Option.exists((standing) => tookEffect(failure, standing))
+                )
+            )
+          )
+        ),
         Option.map(changeFailureNoteOf),
         Option.map(({ message, serverSaid }) => (
           <RefusalNotice key="add" message={message} serverSaid={serverSaid} />
@@ -625,6 +635,7 @@ const HomeTiles = ({
                   standing={standingOf(tile)}
                   editing={editing}
                   launchApp={launchTile}
+                  isChanging={catalogAppChanges.isChanging}
                   askToAddApp={(change) => {
                     setChangeToConfirmAdding(Option.some(change))
                   }}
@@ -789,7 +800,8 @@ const AppsHomeBody = ({
               Match.exhaustive
             )
           ),
-          // The first run registers apps, so it waits on the server's support.
+          // A home screen is no use on a server its tiles can't launch from,
+          // so the first run waits on the server's support.
           Option.getOrElse(() =>
             Option.contains(serverHasWhatTheLauncherNeeds, true) ? (
               <SettingUpHomeScreen key="setting-up" />

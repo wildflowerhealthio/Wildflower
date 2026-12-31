@@ -448,6 +448,113 @@ describe('tiles', () => {
     ])
   })
 
+  test('after a first run on a server holding no app, every tile asks to add its app', async () => {
+    const store = homeScreenStore(Option.none())
+    const requests = stubCatalogAndServer([], (request) =>
+      Option.getOrElse(store.answer(request), () => holdingNoClient(request))
+    )
+    renderWithQueryClient(<HomeUnderTest />)
+
+    await waitFor(() => {
+      expect(defaultApps.map(({ app }) => shownTileOf(app.name))).toEqual(
+        defaultApps.map(({ app }) => ({
+          text: `${app.name}Not added to your server yet. Tap to add it.`,
+          opens: 'button',
+        }))
+      )
+    })
+    expect(sent(requests)).not.toContain('POST /authorization/register')
+  })
+
+  test('an app on the server outside the catalog says so in Browse’s words, and a tap asks to add it', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
+    // A client the server set up itself: it holds no catalog id until added.
+    let softwareId: Option.Option<string> = Option.none()
+    const requests = stubCatalogAndServer([], (request) =>
+      Option.getOrElse(store.answer(request), () => {
+        if (request.method === 'POST') softwareId = Option.some(plots.id)
+        return Response.json(
+          Option.match(softwareId, {
+            onNone: () => ({}),
+            onSome: (id) => ({ software_id: id }),
+          })
+        )
+      })
+    )
+    renderWithQueryClient(<HomeUnderTest />)
+
+    await waitFor(() => {
+      expect(shownTileOf('Wildflower Plots')).toEqual({
+        text: 'Wildflower PlotsOn your server already, added outside this catalog. Tap to add it here.',
+        opens: 'button',
+      })
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Add Wildflower Plots' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add' }))
+
+    await screen.findByRole('link', { name: 'Wildflower Plots' })
+    expect(sent(requests).filter((request) => !request.startsWith('GET'))).toEqual([
+      'POST /authorization/register',
+    ])
+  })
+
+  test('an add whose answer is lost shows what the server then holds, not a failure', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
+    let registered = false
+    stubCatalogAndServer([], (request) =>
+      Option.getOrElse(store.answer(request), () => {
+        if (request.method === 'POST') {
+          registered = true
+          return Response.json({}, { status: 502 })
+        }
+        return registered ? Response.json({ software_id: plots.id }) : holdingNoClient(request)
+      })
+    )
+    renderWithQueryClient(<HomeUnderTest />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Wildflower Plots' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add' }))
+
+    await screen.findByRole('link', { name: 'Wildflower Plots' })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('while one app is being added, no other tile asks to add', async () => {
+    const store = homeScreenStore(
+      Option.some(HomeScreen.make([entryOf(plots), entryOf(medications)]))
+    )
+    let answerTheAdd = (): void => {}
+    stubCatalogAndServer([], (request) =>
+      Option.getOrElse(store.answer(request), () =>
+        request.method === 'POST'
+          ? new Promise<Response>((resolve) => {
+              answerTheAdd = () => {
+                resolve(Response.json({ software_id: plots.id }))
+              }
+            })
+          : holdingNoClient(request)
+      )
+    )
+    renderWithQueryClient(<HomeUnderTest />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Wildflower Plots' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Add Wildflower Medications' })).toHaveProperty(
+        'disabled',
+        true
+      )
+    })
+    answerTheAdd()
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Add Wildflower Medications' })).toHaveProperty(
+        'disabled',
+        false
+      )
+    })
+  })
+
   test('an add the server refuses says why above the tiles, and the tile still asks', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
     stubCatalogAndServer([], (request) =>

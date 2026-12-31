@@ -43,7 +43,7 @@ const LAUNCHER_WALKTHROUGH_STEPS: ReadonlyArray<WalkthroughStep> = [
   {
     anchor: LauncherWalkthroughAnchor.appTiles,
     title: 'Apps',
-    body: 'These are the apps on your home screen. Select a tile to open its app.',
+    body: 'These are the apps on your home screen. Select a tile to open its app, or to add it to your server first.',
   },
   {
     anchor: appTileAnchor(WALKTHROUGH_APP_IDS.syntheticDataLoader),

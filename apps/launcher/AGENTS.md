@@ -130,7 +130,7 @@ the host runs, in
     notice puts focus back on its tile. Browse apps
     (`/settings/apps/browse`) lists each catalog's apps with search, at most
     `MOST_APPS_SHOWN_PER_CATALOG` of a catalog at once; each row reads where
-    its entry stands (keyed by the catalog's base URL and the entry's id,
+    its entry stands (keyed by the catalog's base URL and the whole entry,
     shared with the home screen's tiles, `catalog-apps/`) and offers Add,
     which also puts the app on the home screen, Remove, which also takes it
     off, or Add to home screen for an added app the home screen doesn't show;

@@ -208,6 +208,8 @@ interface CatalogAppTileFaceProps {
   readonly catalogEntry: CatalogEntry
   readonly standing: UseQueryResult<CatalogAppStanding>
   readonly launchApp: (launchableApp: LaunchableApp, place: LaunchPlace) => void
+  /** An add or remove is in flight: no tile asks to add meanwhile, one change at a time. */
+  readonly isChanging: boolean
   readonly askToAddApp: (change: CatalogAppChange) => void
 }
 
@@ -215,7 +217,7 @@ interface CatalogAppTileFaceProps {
  * A listed catalog app's tile. It opens the app at once, whatever is known
  * of where it stands: the launch itself says what is wrong. Once its
  * standing is known to be not added (or added outside the catalog), a tap
- * asks to add it; once known that it can't be added here, it says so and a
+ * asks to add it, unless another add or remove is in flight; once known that it can't be added here, it says so and a
  * tap does nothing. A standing read again keeps the last one meanwhile.
  */
 const CatalogAppTileFace = ({
@@ -223,6 +225,7 @@ const CatalogAppTileFace = ({
   catalogEntry,
   standing,
   launchApp,
+  isChanging,
   askToAddApp,
 }: CatalogAppTileFaceProps): JSX.Element => {
   const { app } = catalogEntry
@@ -260,25 +263,36 @@ const CatalogAppTileFace = ({
       )),
       Option.getOrElse(() => stillFace('This app can’t be opened from the launcher.'))
     )
-  const addFace = (clientMetadata: CatalogAppChange['clientMetadata']): JSX.Element => (
+  const addFace = (
+    clientMetadata: CatalogAppChange['clientMetadata'],
+    line: string
+  ): JSX.Element => (
     <button
       type="button"
       className={faceClassName(true)}
       aria-label={`Add ${app.name}`}
+      disabled={isChanging}
       onClick={() => {
         askToAddApp({ ...catalogEntry, clientMetadata })
       }}
       {...walkthroughAnchor(appTileAnchor(app.id))}
     >
-      {face(Option.some('Not added to your server yet. Tap to add it.'))}
+      {face(Option.some(line))}
     </button>
   )
   return Option.fromNullable(standing.data).pipe(
     Option.map((knownStanding) =>
       Match.value(knownStanding).pipe(
         Match.tag('Added', launchFace),
-        Match.tag('NotAdded', 'AddedOutsideCatalog', ({ clientMetadata }) =>
-          addFace(clientMetadata)
+        Match.tag('NotAdded', ({ clientMetadata }) =>
+          addFace(clientMetadata, 'Not added to your server yet. Tap to add it.')
+        ),
+        // Browse's words for the same standing, so the two pages agree.
+        Match.tag('AddedOutsideCatalog', ({ clientMetadata }) =>
+          addFace(
+            clientMetadata,
+            'On your server already, added outside this catalog. Tap to add it here.'
+          )
         ),
         Match.orElse(() =>
           stillFace(
@@ -309,6 +323,8 @@ interface SortableHomeTileProps {
   readonly editing: boolean
   /** Opens a catalog app here or in a new tab, per the click (see {@link launchPlaceFor}). */
   readonly launchApp: (launchableApp: LaunchableApp, place: LaunchPlace) => void
+  /** An add or remove of a catalog app is in flight. */
+  readonly isChanging: boolean
   /** Asks the Owner to confirm adding the tile's app to the server. */
   readonly askToAddApp: (change: CatalogAppChange) => void
   /** Takes the entry found by `entryKey` off the home screen; an app stays added to the server. */
@@ -336,6 +352,7 @@ const SortableHomeTile = ({
   standing,
   editing,
   launchApp,
+  isChanging,
   askToAddApp,
   removeFromHomeScreen,
 }: SortableHomeTileProps): JSX.Element => {
@@ -391,6 +408,7 @@ const SortableHomeTile = ({
             catalogEntry={catalogEntry}
             standing={catalogAppStanding}
             launchApp={launchApp}
+            isChanging={isChanging}
             askToAddApp={askToAddApp}
           />
         )),

@@ -16,7 +16,7 @@ import { saveHomeScreen } from './save-home-screen.ts'
 /**
  * Replaces `storedHomeScreen` with the default home screen of the copy of
  * `catalogSource` this build carries, over the version read, and answers it
- * as stored. Unlike a first run it registers nothing: a tile whose app isn't
+ * as stored. Like a first run it registers nothing: a tile whose app isn't
  * added says so. Fails with `HomeScreenChangedElsewhere` when the server
  * holds a later version.
  */
