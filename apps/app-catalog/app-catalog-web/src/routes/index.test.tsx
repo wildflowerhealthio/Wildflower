@@ -149,6 +149,7 @@ describe('the catalog list at /', () => {
     expect([afterTyping, afterTag, afterPublisher]).toEqual([before, before, before])
     await waitFor(() => {
       expect(scrollTo.mock.calls.length).toBeGreaterThan(before)
+      expect(scrollTo.mock.lastCall?.[0]).toMatchObject({ top: 0 })
     })
   })
 
