@@ -60,8 +60,8 @@ launcher.
   signs in to that server on arrival, as it does for any `?server=`, through
   `smart-app-react`'s `ConnectProvider`, so the insecure-target refusal and the
   one-sign-in-at-a-time guard apply and the loading screen stays up meanwhile.
-  Boot holds the launch once per page load (`ehrLaunchIn`, then `sign-in.ts`'s `unsentEhrLaunch`, as
-  `RouterContext.ehrLaunch`), and the first sign-in to its server takes it, so
+  Boot holds the launch once per page load (`ehrLaunchIn`, then `sign-in.ts`'s
+  `unsentEhrLaunch`, as `RouterContext.ehrLaunch`), and the first sign-in to its server takes it, so
   no other sign-in carries it, even from a landing that mounts again:
   the authorization server accepts a launch once. A sign-in
   that fails on its return leg (a rejected launch among them) points

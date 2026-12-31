@@ -19,7 +19,7 @@ import {
   type ServerPresetGroup,
 } from '@wildflowerhealthio/smart-app-core'
 
-import { type ConnectOrigin, useConnecting } from './connect-context.ts'
+import { type ConnectOrigin, useConnectFlow } from './connect-context.ts'
 import { ConnectProvider } from './connect-provider.tsx'
 import { signInProblem } from './sign-in-problem.ts'
 import styles from './connect-menu.module.css'
@@ -143,8 +143,8 @@ const launchAgainst = (
 
 /** The menu itself, starting its sign-ins in the {@link ConnectProvider} above. */
 const Menu = (props: ConnectMenuProps): JSX.Element => {
-  const connecting = useConnecting()
-  const { state } = connecting
+  const connectFlow = useConnectFlow()
+  const { state } = connectFlow
   const [relayName, setRelayName] = useState('')
   const [freeEntryUrl, setFreeEntryUrl] = useState('')
   const [relayProblem, setRelayProblem] = useState<string | undefined>(undefined)
@@ -160,7 +160,7 @@ const Menu = (props: ConnectMenuProps): JSX.Element => {
     setArrivalProblemShown(false)
     setRelayProblem(undefined)
     setFreeEntryProblem(undefined)
-    connecting.connectTo(serverUrl, from)
+    connectFlow.connectTo(serverUrl, from)
   }
 
   const arrivalProblem = arrivalProblemShown ? props.arrivalProblem : undefined
@@ -293,8 +293,6 @@ const Menu = (props: ConnectMenuProps): JSX.Element => {
 
 export {
   ConnectMenu,
-  // With the menu, so the `./connect-menu` subpath is all a page needs.
-  ConnectProvider,
   type ConnectMenuProps,
   type FhirR4ConnectMenuProps,
   type WildflowerConnectMenuProps,

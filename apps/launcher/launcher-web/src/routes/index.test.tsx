@@ -791,7 +791,7 @@ const pickFreeEntry = async (serverUrl: string): Promise<void> => {
   fireEvent.click(freeEntry.getByRole('button', { name: 'Connect' }))
 }
 
-/** A sign-in start that never settles — the page stays "taking you to sign in". */
+/** A sign-in start that never settles: the page stays on its way out. */
 const pendingStart = (): Promise<SignInStep<string>> => new Promise(() => {})
 
 /**

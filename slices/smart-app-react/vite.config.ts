@@ -11,9 +11,8 @@ export default defineConfig({
     exports: false,
     entry: {
       index: 'src/index.ts',
-      // The menu alone, for a page that sends no telemetry: `index` brings the
-      // app root, and its crash reporter, with it.
-      'connect-menu': 'src/connect-menu.tsx',
+      // For a page that sends no telemetry: see the entry's own comment.
+      'connect-menu': 'src/connect-menu-entry.ts',
     },
   },
   test: {
