@@ -1,0 +1,4 @@
+/* The padding every SMART app's own page has (its `app.module.css`). */
+.launch-page {
+  padding: var(--space-9) var(--space-7) var(--space-13);
+}

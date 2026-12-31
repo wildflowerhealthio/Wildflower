@@ -210,8 +210,8 @@ package, in an order that is load-bearing:
 
 - **A launch waits for the consent answer, then starts once.** On a
   `LaunchRequest` (`iss`, with or without an EHR's `launch`), `SmartAppRoot`
-  renders `LaunchPage` (`Launching <app name>…` under `BrandBar`, the name
-  from `APP_DESCRIPTIONS`) inside the consent gate and a
+  renders `LaunchPage` (`BrandBar` over the `Loading…` line an app shows while
+  it connects, so the two read as one wait) inside the consent gate and a
   `CrashReportingBoundary`, like the other branches, and signs in with
   `redirectForLaunchRequest` once it mounts, handing it the arrival it
   already parsed, so the URL is read for a launch once. A returning visitor's stored answer skips the dialog, so their

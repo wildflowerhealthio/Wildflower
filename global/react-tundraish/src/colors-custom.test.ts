@@ -29,8 +29,9 @@ const STATUS_TOKENS = [
 
 const LIGHT_SELECTOR = ':root'
 const DARK_SELECTOR = ":root[data-color-scheme='dark']"
-/** A page whose script has not written the scheme yet, under a dark OS. */
+/** A page whose script has not written the scheme yet. */
 const DARK_BEFORE_SCRIPT_SELECTOR = ':root:not([data-color-scheme])'
+const DARK_OS_QUERY = '@media (prefers-color-scheme: dark)'
 
 /**
  * The stylesheet's own text, read off disk rather than imported: under Vitest,
@@ -317,7 +318,8 @@ describe('colors-custom.css success tint', () => {
 describe('colors-custom.css canvas before the script runs', () => {
   it('should already be the dark canvas under a dark OS', () => {
     // Arrange
-    const beforeScript = customPropertiesOf(DARK_BEFORE_SCRIPT_SELECTOR)
+    const [underDarkOs = ''] = ruleBodiesOf(withoutComments(source), DARK_OS_QUERY)
+    const beforeScript = customPropertiesOf(DARK_BEFORE_SCRIPT_SELECTOR, underDarkOs)
     const dark = customPropertiesOf(DARK_SELECTOR)
 
     // Assert — the same colour on both sides of the script, so a load in dark
@@ -338,13 +340,16 @@ const seriesTokenNames = (): string[] =>
 const withoutComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, '')
 
 /**
- * The custom properties declared on `selector`, merged across every rule with
- * that exact selector — the light palette is split over two `:root` blocks, and
+ * The custom properties declared on `selector` in `css` (the whole stylesheet
+ * unless told otherwise), merged across every rule with that exact selector — the light palette is split over two `:root` blocks, and
  * both are the same cascade target.
  */
-const customPropertiesOf = (selector: string): Map<string, string> => {
+const customPropertiesOf = (
+  selector: string,
+  css: string = withoutComments(source)
+): Map<string, string> => {
   const declarations = new Map<string, string>()
-  for (const body of ruleBodiesOf(withoutComments(source), selector)) {
+  for (const body of ruleBodiesOf(css, selector)) {
     for (const [, name, value] of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
       if (name !== undefined && value !== undefined) declarations.set(name, value.trim())
     }
