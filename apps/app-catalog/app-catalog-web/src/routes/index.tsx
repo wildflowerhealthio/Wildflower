@@ -123,6 +123,7 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
       <CatalogList
         apps={filter(search(catalog, query), selectedFilters)}
         clearSearchAndFilters={() => {
+          // From the top, since the whole list is back.
           void navigate({ search: {} })
         }}
       />
