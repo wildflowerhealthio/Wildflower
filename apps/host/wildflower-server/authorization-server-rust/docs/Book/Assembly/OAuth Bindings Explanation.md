@@ -92,6 +92,12 @@ The context is built by [`for_server_launcher`](<../Domain/Launch Context Explan
 
 The [OAuth Endpoints](<../Integration Tests/OAuth Endpoints Explanation.md#item-authorize_consumes_a_server_launcher_launch_once>) tests hold it to being consumed once, by whichever client presents it first.
 
+#### `mint_for_software_id`
+
+The FHIR server's `$set-context` mints through it, for the client registered with the HALO catalog entry's id as its `software_id`. The context is built by [`for_client`](<../Domain/Launch Context Explanation.md#item-LaunchContext--for_client>), binding no patient: the Owner's consent card isn't yet told a launch's patient, so a launch bound to one could never be approved.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/live_bindings/oauth.rs LaunchContextMinter::mint_for_software_id}}
+
 ### `SameDeviceSignInCodeMinter`
 
 **How the host signs the Owner's own browser in.** The host, on the device running the server, mints a code and opens `/oauth/sign-in?code=…&next=…` in the browser.

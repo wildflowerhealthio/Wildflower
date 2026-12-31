@@ -11,7 +11,7 @@ import base, { devAppServer } from '../../vite.config.base.ts'
  * list. Node environment: the code under test is filesystem, hashing and
  * string logic, not UI. `vp preview` serves `dist/` for a local look at
  * whatever the last build produced (the stub or the real viewer), on the port
- * the debug-only `ohif-viewer-dev` app row targets.
+ * `dev-app-ports.json` pins.
  */
 export default defineConfig({
   ...base,
@@ -32,8 +32,8 @@ export default defineConfig({
       },
     },
   },
-  // The homescreen's "Imaging (Dev)" tile launches this port, so the preview
-  // server must hold exactly it. Run with `vp run -F @wildflowerhealthio/ohif-viewer-web dev`.
+  // A dev build signs in with a redirect on this port, so the preview server
+  // must hold exactly it. Run with `vp run -F @wildflowerhealthio/ohif-viewer-web dev`.
   preview: devAppServer('ohif-viewer-dev'),
   test: {
     ...base.test,

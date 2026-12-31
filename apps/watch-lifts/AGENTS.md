@@ -8,7 +8,9 @@ is [`watch-lifts-web`](./watch-lifts-web/AGENTS.md). The package beside them,
 the page makes one: from each chosen lifter's Strength record, once signed in,
 or from the lifters' names and weights typed into its table. The lifters enter
 their sets on the watch, in the order they choose, starting and ending each one,
-the watch counts each one's rest and vibrates when it has been long enough, and
+each can warm up before their first set at an exercise, started and ended the
+same way, the watch counts each one's rest and vibrates when it has been long
+enough, and
 the finished workouts go
 to the phone, which keeps them until the page has written them to the lifters'
 records. [Watch Session Explanation](./docs/Watch%20Session%20Explanation.md)
@@ -31,8 +33,10 @@ is the model the parts share.
   together; and that session, `toSession`, on `strength-core`'s common bar
   for its unit, each lifter under a name the watch shows unlike the other's),
   and `WorkoutSubmission` (a waiting finished workout as
-  `PlannedWorkout.submit` takes one, its ids the same on every write; and
-  `submit`, what writing it puts on the record, or why it can't be written).
+  `PlannedWorkout.submit` takes one, its ids the same on every write;
+  `changeSet`, one set's reps and form as the lifter checks them, its time
+  left as it is; and `submit`, what writing it puts on the record, or why it
+  can't be written).
   For the PebbleKit JS, also exported alone as `watch-lifts-core-js/pkjs`:
   `Session` (the session the watch shows, its caps, `make`, `makeOfRecords`,
   `decode`, the watch's `Session` message and the sessions sent),
@@ -92,7 +96,8 @@ generic over the settings.
   are `session.h`'s; the app's `test/session-wire.test.ts` round-trips one
   through the other and compares the caps.
 - **The watch stores the entries and only what they don't say:** the exercise
-  chosen, who has the watch on and the start of the set under way. Whose turn it
+  chosen, who has the watch on and the start of the set or warm-up under way.
+  A warm-up is an entry, before its lifter's first set at the exercise. Whose turn it
   is, the exercise under way and the end are read from them every time
   (`watch-lifts-watchapp/src/c/workouts.c`), so nothing stores a turn or
   advances one. Either lifter can start their set, in turn or not, so the start
@@ -110,12 +115,13 @@ generic over the settings.
   remembered name for: the cursor is then on no choice. A lifter it offers is
   chosen, so it passes over a Select in the second after the cursor comes to
   them.
-- **No run of fast presses finishes, drops or discards the workouts.** Select is
+- **No run of fast presses finishes, drops, cancels or discards the workouts.** Select is
   passed over when finishing becomes the one thing left to choose and when
   anything is asked, until a second has passed without one (`LogView`'s
   `ignores_select`), and what is asked starts on the answer that keeps the
-  workouts. "Sit out" and "take back" are guarded the same way, since a Down held
-  too long lands on them.
+  workouts. Sitting out and taking an entry back are guarded the same way, since
+  a Down held too long lands on them. Cancelling the workouts asks first too:
+  the watchapp README's "Asked first" and "Cancelling" say how.
 - **What arrives moves nothing.** A session that comes during a workout adds the
   last choice and a mark in the top line, and leaves the cursor, the offset and
   the heights as they were (`log-layout.test.ts`).
@@ -126,11 +132,11 @@ generic over the settings.
   over 255 apart, is kept as not known. So is one a clock set back would put
   over another set, and so is the rest before any of these. Such a set goes on
   the record over the whole workout; no rest does.
-- **The watch's plates are `strength-core`'s `BarLoading` in C**
-  (`watch-lifts-watchapp/src/c/bar-loading.c`): the same plates per unit and
-  the same greedy rule. The app's `test/bar-loading.test.ts` holds the two
-  together over every load the wire carries, so change both. The session
-  carries no plates.
+- **The watch's weight a side is `strength-core`'s `BarLoading` in C**
+  (`session_load_per_side` in `watch-lifts-watchapp/src/c/session.c`): half
+  of what the load is over the bar, written to the quarter. The app's
+  `test/bar-loading.test.ts` holds the two together over every load the wire
+  carries, so change both.
 - **The rest is read from the sets too** (`rest.c`), from the end of one to the
   start of the lifter's next, and the one vibration is
   scheduled from it afresh after every change to the workouts
@@ -160,14 +166,16 @@ generic over the settings.
   versions:** the watch's C, the PebbleKit JS, `localStorage` and the page. The
   phone reads every version of the message, and what is added to a finished
   workout's JSON goes beside the fields already there
-  (`setTimesByExerciseIndex` beside `setRepsByExerciseIndex`), so a page or a
-  phone from before it still reads the reps.
+  (`setTimesByExerciseIndex` and `warmUpTimesByExerciseIndex` beside
+  `setRepsByExerciseIndex`), so a page or a phone from before it still reads
+  the reps.
 - **A heart rate never costs a set.** What can't be read of one is no heart
   rate (`heartRate` is `null`), and the reps beside it stand. It is kept as one
   text of hex, two digits a sample, since the page is handed it in its URL.
-- **The heart rate goes on the record cut into sets and rests,** an Observation
-  for each, by `strength-core`'s `WorkoutHeartRate`: the phone and the page pass
-  the whole trace on and decide nothing about it.
+- **The heart rate goes on the record cut into sets, rests and warm-ups,** an
+  Observation for each, by `strength-core`'s `WorkoutHeartRate`: the phone and
+  the page pass the whole trace and the warm-ups' spans on and decide nothing
+  about them.
 - **The heart rate is sampled more often than it is kept.** The app asks for a
   reading every 3 seconds and keeps the latest in each 5 (`heart-rate-trace.c`),
   so one that comes late leaves no gap. Each sample says whose it is, and only

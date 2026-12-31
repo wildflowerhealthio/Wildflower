@@ -41,7 +41,6 @@
     "client-public",
     "client-confidential-symmetric",
     "context-ehr-patient",
-    "sso-openid-connect",
     "wildflower-server"
   ],
   "associated_endpoints": []

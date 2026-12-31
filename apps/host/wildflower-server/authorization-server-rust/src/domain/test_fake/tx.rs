@@ -34,6 +34,22 @@ impl ClientsTx for FakeGrantTx<'_> {
         Ok(self.store.clients.borrow().get(client_id).cloned())
     }
 
+    fn client_ids_with_software_id(
+        &mut self,
+        software_id: &str,
+    ) -> Result<Vec<String>, AuthorizationServerError> {
+        let mut client_ids: Vec<String> = self
+            .store
+            .clients
+            .borrow()
+            .values()
+            .filter(|client| client.software_id.as_deref() == Some(software_id))
+            .map(|client| client.client_id.clone())
+            .collect();
+        client_ids.sort();
+        Ok(client_ids)
+    }
+
     fn is_client_disabled(&mut self, client_id: &str) -> Result<bool, AuthorizationServerError> {
         Ok(self
             .store

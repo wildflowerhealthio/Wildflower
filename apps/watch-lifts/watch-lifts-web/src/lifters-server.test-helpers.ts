@@ -328,11 +328,10 @@ const seedStartedLifter = (
 }
 
 /**
- * Seed a lifter one workout into StrongLifts 5×5, so day B is due: day A
- * performed with no set entered, which holds every load.
+ * Seed a started lifter's day A, on Sep 2, performed with no set entered,
+ * which holds every load: day B is then due.
  */
-const seedLifterDueDayB = (liftersOn: LiftersServer, lifter: SeededLifter): void => {
-  seedStartedLifter(liftersOn, lifter)
+const seedDayAWithNoSets = (liftersOn: LiftersServer, lifter: SeededLifter): void => {
   const start = DateTime.unsafeMake('2026-09-02T17:30:00Z')
   const submitted = made(
     PlannedWorkout.submit({
@@ -354,12 +353,19 @@ const seedLifterDueDayB = (liftersOn: LiftersServer, lifter: SeededLifter): void
   liftersOn.seed(submitted.workoutProcedure)
 }
 
+/** Seed a lifter one workout into StrongLifts 5×5, so day B is due ({@link seedDayAWithNoSets}). */
+const seedLifterDueDayB = (liftersOn: LiftersServer, lifter: SeededLifter): void => {
+  seedStartedLifter(liftersOn, lifter)
+  seedDayAWithNoSets(liftersOn, lifter)
+}
+
 export {
   ADA,
   GRACE,
   liftersServer,
   type LiftersServer,
   MARY,
+  seedDayAWithNoSets,
   seedLifterDueDayB,
   seedPatient,
   seedStartedLifter,

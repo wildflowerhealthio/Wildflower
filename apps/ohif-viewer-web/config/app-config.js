@@ -41,9 +41,9 @@
     )
   }
 
-  // Loopback = dev client, published site = production client: the random ids
-  // of the `ohif-viewer-dev` and `ohif-viewer` tiles' clients. A `?client_id=`
-  // on the launch URL or the SMART Preferences panel still overrides this.
+  // Loopback = a client no server holds in advance, published site = the client
+  // the viewer's App Catalog entry preassigns. A `?client_id=` on the launch
+  // URL or the SMART Preferences panel still overrides this.
   var smartClientId = loopback
     ? 'f9866f7b1d0d8505dc65ef4f749664b5'
     : '941de68e6b59eb9dcc32df8ede89e636'
@@ -80,11 +80,9 @@
           // built-in default (`patient/*.read` plus two `fhircast/` scopes the
           // Wildflower server does not implement). Read-only: the launch
           // Patient plus the ImagingStudy and DocumentReference searches the
-          // FHIR data source issues. MUST equal, element for element and in
-          // order, the `allowed_scopes` of the production client (the authorization server
-          // migration `0009_seed_ohif_viewer_client`) and of the dev client
-          // (`authorization-server-rust/src/seeding.rs`): a
-          // requested scope the client is not allowed fails `/authorize`.
+          // FHIR data source issues. `app-catalog-web`'s
+          // `catalog-registrations.test.ts` holds this string to the scopes of
+          // the viewer's App Catalog entry.
           smartScope:
             'launch openid fhirUser system/Patient.rs system/ImagingStudy.rs system/DocumentReference.rs',
         },

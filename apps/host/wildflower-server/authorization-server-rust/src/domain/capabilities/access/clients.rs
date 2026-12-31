@@ -17,9 +17,11 @@ use crate::domain::client::registration::ClientRegistration;
 use crate::domain::client::{Client, RefreshPolicy};
 use crate::domain::essential_client::is_essential_client;
 use crate::domain::grant_store::{
-    AuthorizationCodesTx as _, AuthorizationRequestsTx as _, ClientsTx as _, GrantsTx as _,
+    AuthorizationCodesTx as _, AuthorizationRequestsTx as _, ClientsTx, GrantsTx as _,
     LaunchContextsTx as _, RefreshTokensTx as _,
 };
+use crate::domain::host_ensured_client::is_host_ensured_client;
+use crate::domain::kept_client::KeptClient;
 use crate::domain::GrantStore;
 use crate::ports::{OwnerApproval, Revocation};
 
@@ -62,15 +64,31 @@ pub(crate) fn clients_deleter_scopes() -> Vec<Scope> {
 
 /// A registered client as the Owner's "Trusted apps" list shows it — the stored
 /// row plus whether it is essential (see [`is_essential_client`]), which
-/// can't be disabled, so the UI offers no switch for it.
+/// can't be disabled, so the UI offers no switch for it, and why the server
+/// keeps it, if it does (see [`KeptClient`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ClientView {
     /// The client's stored registration, disabled or not.
     pub(crate) client: Client,
-    /// Whether the client is essential: the host app's own client or the
-    /// browser-session client, without which the Owner has no way in. An
+    /// Whether the client is essential: the host app's own client, the
+    /// browser-session client, or one the host ensures (the Launcher's, the
+    /// Authorization app's), without which the Owner has no way in. An
     /// essential client can't be disabled.
     pub(crate) essential: bool,
+    /// Why the server keeps the client, which the registration endpoint
+    /// neither registers over nor deletes; `None` for one it does.
+    pub(crate) kept: Option<KeptClient>,
+}
+
+impl From<Client> for ClientView {
+    /// `client`, marked essential or not and kept or not.
+    fn from(client: Client) -> Self {
+        ClientView {
+            essential: is_essential_client(&client.client_id),
+            kept: KeptClient::of(&client),
+            client,
+        }
+    }
 }
 
 /// Read access to registered clients — `GET /authorization/clients` and
@@ -87,16 +105,13 @@ impl<S: GrantStore> ClientsReader<S> {
     }
 
     /// Every registered client, ordered by `client_id`, disabled ones included,
-    /// each marked essential or not.
+    /// each marked essential or not and kept or not.
     pub(crate) fn list(&self) -> Result<Vec<ClientView>, AuthorizationServerError> {
         Ok(self
             .store
             .read(|tx| tx.list_clients())?
             .into_iter()
-            .map(|client| ClientView {
-                essential: is_essential_client(&client.client_id),
-                client,
-            })
+            .map(ClientView::from)
             .collect())
     }
 
@@ -151,8 +166,7 @@ impl<S: GrantStore> ClientsUpdater<S> {
         client_id: &str,
         stamp: Option<DateTime<Utc>>,
     ) -> Result<ClientView, AuthorizationServerError> {
-        let essential = is_essential_client(client_id);
-        if essential && stamp.is_some() {
+        if is_essential_client(client_id) && stamp.is_some() {
             return Err(AuthorizationServerError::EssentialClient {
                 client_id: client_id.to_owned(),
             });
@@ -175,7 +189,7 @@ impl<S: GrantStore> ClientsUpdater<S> {
                 Err(not_found())
             }
         })?;
-        Ok(ClientView { client, essential })
+        Ok(client.into())
     }
 
     /// Replace `client_id`'s refresh policy in one write scope and return the
@@ -200,10 +214,7 @@ impl<S: GrantStore> ClientsUpdater<S> {
             }
             tx.client_by_id(client_id)?.ok_or_else(not_found)
         })?;
-        Ok(ClientView {
-            client,
-            essential: is_essential_client(client_id),
-        })
+        Ok(client.into())
     }
 }
 
@@ -238,24 +249,32 @@ impl<S: GrantStore> ClientsRegistrar<S> {
     ///   filled ([`ClientRegistration::fill_blanks_of`]), and a write that
     ///   would change nothing is skipped.
     ///
-    /// A registration is never widened or narrowed here.
+    /// A registration is never widened or narrowed here, and a `software_id`
+    /// is held by one client at most: `$set-context` launches the client
+    /// registered under it.
     ///
     /// # Errors
     ///
+    /// [`AuthorizationServerError::HostEnsuredClient`] when the `client_id`
+    /// is one the host ensures (see [`is_host_ensured_client`]), refused
+    /// before anything is read;
     /// [`AuthorizationServerError::ServerDefinedClient`] when the row is one
     /// the server defines;
     /// [`AuthorizationServerError::InvalidClientMetadata`] when the
-    /// registration steps outside the row's, or presents another
-    /// `software_id` than the row's. None writes anything.
+    /// registration steps outside the row's, presents another `software_id`
+    /// than the row's, or would give the client a `software_id` another
+    /// client holds. None writes anything.
     pub(crate) fn register(
         &self,
         registration: ClientRegistration,
         now: DateTime<Utc>,
     ) -> Result<RegistrationOutcome, AuthorizationServerError> {
+        refuse_host_ensured_client(&registration.client_id)?;
         self.store
             .write(|tx| match tx.client_by_id(&registration.client_id)? {
                 None => {
                     let client = registration.into_new_client(now);
+                    refuse_software_id_held_by_another(tx, &client)?;
                     tx.insert_client(&client)?;
                     Ok(RegistrationOutcome::Created(client))
                 }
@@ -274,6 +293,7 @@ impl<S: GrantStore> ClientsRegistrar<S> {
                 Some(stored) => {
                     let filled = registration.fill_blanks_of(stored.clone())?;
                     if filled != stored {
+                        refuse_software_id_held_by_another(tx, &filled)?;
                         tx.set_client_name_and_software_id(
                             &filled.client_id,
                             &filled.name,
@@ -284,6 +304,39 @@ impl<S: GrantStore> ClientsRegistrar<S> {
                 }
             })
     }
+}
+
+/// Refuse `client_id` when the host ensures it (see
+/// [`is_host_ensured_client`]): the registration endpoint neither registers
+/// over nor deletes one.
+fn refuse_host_ensured_client(client_id: &str) -> Result<(), AuthorizationServerError> {
+    if is_host_ensured_client(client_id) {
+        return Err(AuthorizationServerError::HostEnsuredClient {
+            client_id: client_id.to_owned(),
+        });
+    }
+    Ok(())
+}
+
+/// Refuse `client` unless no other client holds its `software_id`, read in
+/// the caller's write scope `tx`. A client with no `software_id` passes.
+fn refuse_software_id_held_by_another(
+    tx: &mut impl ClientsTx,
+    client: &Client,
+) -> Result<(), AuthorizationServerError> {
+    let Some(software_id) = client.software_id.as_deref() else {
+        return Ok(());
+    };
+    let held_by_another = tx
+        .client_ids_with_software_id(software_id)?
+        .iter()
+        .any(|client_id| *client_id != client.client_id);
+    if held_by_another {
+        return Err(AuthorizationServerError::InvalidClientMetadata {
+            description: "software_id is registered to another client",
+        });
+    }
+    Ok(())
 }
 
 /// Delete a client — `DELETE /authorization/register/{clientId}` (RFC 7592),
@@ -340,10 +393,12 @@ impl<S: GrantStore> ClientsDeleter<S> {
     /// # Errors
     ///
     /// [`AuthorizationServerError::OwnClient`] when `client_id` is the
-    /// caller's own; [`AuthorizationServerError::ClientNotFound`] when no
-    /// client has `client_id`, or it vanished between the read and the
-    /// delete; [`AuthorizationServerError::ServerDefinedClient`] for a client
-    /// the server defines. None of them deletes anything. A store or
+    /// caller's own; [`AuthorizationServerError::HostEnsuredClient`] when the
+    /// host ensures it (see [`is_host_ensured_client`]);
+    /// [`AuthorizationServerError::ClientNotFound`] when no client has
+    /// `client_id`, or it vanished between the read and the delete;
+    /// [`AuthorizationServerError::ServerDefinedClient`] for a client the
+    /// server defines. None of them deletes anything. A store or
     /// revocation-store failure, after which the delete can be retried.
     pub(crate) fn delete(
         &self,
@@ -356,6 +411,7 @@ impl<S: GrantStore> ClientsDeleter<S> {
                 client_id: client_id.to_owned(),
             });
         }
+        refuse_host_ensured_client(client_id)?;
         let Some(client) = self.store.read(|tx| tx.client_by_id(client_id))? else {
             self.revoke_live_access_tokens(client_id)?;
             return Err(client_not_found(client_id));
@@ -415,10 +471,12 @@ mod tests {
     use crate::domain::client::{AllowedGrantType, RegistrationSource};
     use crate::domain::test_fake::{client, FakeGrantStore, RecordingOwnerApproval};
 
-    /// The host app's own client id, one of the two essential clients.
+    /// The host app's own client id, one of the essential clients.
     const HOST: &str = crate::WILDFLOWER_HOST_APP_CLIENT_ID;
-    /// The browser-session client id, the other essential client.
+    /// The browser-session client id, one of the essential clients.
     const BROWSER_SESSION_CLIENT: &str = crate::BROWSER_SESSION_CLIENT_ID;
+    /// The launcher's client id, one of the two the host ensures.
+    const LAUNCHER: &str = crate::LAUNCHER_CLIENT_ID;
 
     /// A updater over a fresh fake seeded with `rows`; tests reach the fake
     /// through its `store` field to arrange and observe rows.
@@ -466,27 +524,47 @@ mod tests {
         updater.set_disabled_at(client_id, None)
     }
 
-    /// The list returns every client in `client_id` order and marks only the
-    /// host app and the browser-session client essential.
+    /// The list returns every client in `client_id` order, marks only the
+    /// host app, the browser-session client and the host-ensured clients
+    /// essential, and marks each client the server keeps with why: the
+    /// server-defined ones, essential or not, and the launcher's, which the
+    /// host ensures.
     #[test]
-    fn list_flags_only_the_essential_clients() {
+    fn list_flags_the_essential_and_the_kept_clients() {
         let store = FakeGrantStore::default();
-        for id in ["b-app", HOST, BROWSER_SESSION_CLIENT, "a-app"] {
-            store.tx().upsert_client(&client(id, &["openid"])).unwrap();
+        let server_defined = |id: &str| Client {
+            registration_source: RegistrationSource::ServerDefined,
+            ..client(id, &["openid"])
+        };
+        for row in [
+            client("b-app", &["openid"]),
+            server_defined(HOST),
+            server_defined(BROWSER_SESSION_CLIENT),
+            server_defined("c-server-app"),
+            client(LAUNCHER, &["openid"]),
+            client("a-app", &["openid"]),
+        ] {
+            store.tx().upsert_client(&row).unwrap();
         }
 
         let listed = ClientsReader::new(store).list().unwrap();
-        let summary: Vec<(&str, bool)> = listed
+        let summary: Vec<(&str, bool, Option<KeptClient>)> = listed
             .iter()
-            .map(|view| (view.client.client_id.as_str(), view.essential))
+            .map(|view| (view.client.client_id.as_str(), view.essential, view.kept))
             .collect();
         assert_eq!(
             summary,
             vec![
-                ("a-app", false),
-                ("b-app", false),
-                (HOST, true),
-                (BROWSER_SESSION_CLIENT, true)
+                (LAUNCHER, true, Some(KeptClient::HostEnsured)),
+                ("a-app", false, None),
+                ("b-app", false, None),
+                ("c-server-app", false, Some(KeptClient::ServerDefined)),
+                (HOST, true, Some(KeptClient::ServerDefined)),
+                (
+                    BROWSER_SESSION_CLIENT,
+                    true,
+                    Some(KeptClient::ServerDefined)
+                ),
             ]
         );
     }
@@ -506,7 +584,8 @@ mod tests {
             disable(&updater, "app", NOW),
             Ok(ClientView {
                 client: disabled.clone(),
-                essential: false
+                essential: false,
+                kept: None
             })
         );
         assert_eq!(stored(&updater, "app"), disabled);
@@ -515,7 +594,8 @@ mod tests {
             enable(&updater, "app"),
             Ok(ClientView {
                 client: registered.clone(),
-                essential: false
+                essential: false,
+                kept: None
             })
         );
         assert_eq!(stored(&updater, "app"), registered);
@@ -561,7 +641,17 @@ mod tests {
     /// nothing; an enable succeeds and reports it essential.
     #[test]
     fn an_essential_client_cannot_be_disabled_but_can_be_enabled() {
-        for essential_client_id in [HOST, BROWSER_SESSION_CLIENT] {
+        // These rows are trusted on first use, so the host app's and the
+        // browser-session client's are not kept, unlike the seeded ones.
+        for (essential_client_id, kept) in [
+            (HOST, None),
+            (BROWSER_SESSION_CLIENT, None),
+            (crate::LAUNCHER_CLIENT_ID, Some(KeptClient::HostEnsured)),
+            (
+                crate::AUTHORIZATION_APP_CLIENT_ID,
+                Some(KeptClient::HostEnsured),
+            ),
+        ] {
             let essential_client = client(essential_client_id, &["openid"]);
             let updater = updater_with(std::slice::from_ref(&essential_client));
 
@@ -582,7 +672,8 @@ mod tests {
                 enable(&updater, essential_client_id),
                 Ok(ClientView {
                     client: essential_client,
-                    essential: true
+                    essential: true,
+                    kept
                 })
             );
         }
@@ -619,6 +710,7 @@ mod tests {
                         let expected = ClientView {
                             client: Client { disabled_at, ..row.clone() },
                             essential: false,
+                            kept: None,
                         };
                         prop_assert_eq!(result, Ok(expected));
                     }
@@ -661,7 +753,8 @@ mod tests {
                 updater.set_refresh_policy(&row.client_id, refresh_policy),
                 Ok(ClientView {
                     client: changed.clone(),
-                    essential
+                    essential,
+                    kept: None
                 })
             );
             assert_eq!(stored(&updater, &row.client_id), changed);
@@ -822,6 +915,64 @@ mod tests {
         assert_eq!(
             registrar.store.tx().list_clients().unwrap(),
             vec![stored, server_defined]
+        );
+    }
+
+    /// A registration naming a client the host ensures is
+    /// `HostEnsuredClient`, within its row or not, and whether or not the row
+    /// exists; nothing is written.
+    #[test]
+    fn register_refuses_a_host_ensured_client() {
+        let store = FakeGrantStore::default();
+        let launcher = client(crate::LAUNCHER_CLIENT_ID, &["launch"]);
+        store.tx().upsert_client(&launcher).unwrap();
+        let registrar = ClientsRegistrar::new(store);
+
+        for client_id in [
+            crate::LAUNCHER_CLIENT_ID,
+            crate::AUTHORIZATION_APP_CLIENT_ID,
+        ] {
+            assert_eq!(
+                registrar.register(registration_of(client_id, &["launch"]), at(NOW)),
+                Err(AuthorizationServerError::HostEnsuredClient {
+                    client_id: client_id.to_owned()
+                })
+            );
+        }
+        assert_eq!(registrar.store.tx().list_clients().unwrap(), vec![launcher]);
+    }
+
+    /// A `software_id` another client holds is refused, for a new client and
+    /// for one whose blank `software_id` it would fill, and nothing is
+    /// written; a client re-registering with its own is answered as before.
+    #[test]
+    fn register_refuses_a_software_id_another_client_holds() {
+        let store = FakeGrantStore::default();
+        let holder = Client {
+            software_id: Some("catalog-entry".to_owned()),
+            ..client("holder", &["openid"])
+        };
+        let blank = client("blank", &["openid"]);
+        store.tx().upsert_client(&holder).unwrap();
+        store.tx().upsert_client(&blank).unwrap();
+        let registrar = ClientsRegistrar::new(store);
+
+        for client_id in ["newcomer", "blank"] {
+            assert_eq!(
+                registrar.register(registration_of(client_id, &["openid"]), at(NOW)),
+                Err(AuthorizationServerError::InvalidClientMetadata {
+                    description: "software_id is registered to another client",
+                }),
+                "{client_id}"
+            );
+        }
+        assert_eq!(
+            registrar.register(registration_of("holder", &["openid"]), at(NOW)),
+            Ok(RegistrationOutcome::AlreadyRegistered(holder.clone()))
+        );
+        assert_eq!(
+            registrar.store.tx().list_clients().unwrap(),
+            vec![blank, holder]
         );
     }
 
@@ -1082,5 +1233,32 @@ mod tests {
             deleter.store.tx().list_clients().unwrap(),
             vec![server_defined, callers_own]
         );
+    }
+
+    /// A client the host ensures is `HostEnsuredClient`, though it is trusted
+    /// on first use; nothing is revoked, deleted or republished.
+    #[test]
+    fn delete_refuses_a_host_ensured_client() {
+        let store = FakeGrantStore::default();
+        let ensured = [
+            client(crate::LAUNCHER_CLIENT_ID, &["launch"]),
+            client(crate::AUTHORIZATION_APP_CLIENT_ID, &["openid"]),
+        ];
+        for row in &ensured {
+            store.tx().upsert_client(row).unwrap();
+        }
+        let (deleter, revocation, owner_approval) = deleter_over(store);
+
+        for row in &ensured {
+            assert_eq!(
+                deleter.delete("server-docs", &row.client_id, at(NOW)),
+                Err(AuthorizationServerError::HostEnsuredClient {
+                    client_id: row.client_id.clone()
+                })
+            );
+        }
+        assert!(revocation.0.lock().unwrap().is_empty());
+        assert_eq!(owner_approval.count(), 0);
+        assert_eq!(deleter.store.tx().list_clients().unwrap(), ensured);
     }
 }

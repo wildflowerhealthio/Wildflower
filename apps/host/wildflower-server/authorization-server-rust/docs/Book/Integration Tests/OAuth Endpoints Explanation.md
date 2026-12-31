@@ -174,6 +174,24 @@ Relies on [`CacheSuppressed`](<../HTTP/Errors and Wire Shapes Explanation.md#ite
 
 Relies on [`require_form_urlencoded_content_type`](<../HTTP/Routes/Token Endpoint Explanation.md#item-require_form_urlencoded_content_type>).
 
+### `token_exchange_unsupported_grant_type_returns_400_unsupported_grant_type`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/oauth_endpoints.rs token_exchange_unsupported_grant_type_returns_400_unsupported_grant_type}}
+
+Relies on [`TokenPayload`](<../HTTP/Routes/Token Endpoint Explanation.md#item-TokenPayload>).
+
+### `token_exchange_missing_grant_type_returns_400_invalid_request`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/oauth_endpoints.rs token_exchange_missing_grant_type_returns_400_invalid_request}}
+
+Relies on [`TokenRequest::from_request`](<../HTTP/Routes/Token Endpoint Explanation.md#item-TokenRequest--from_request>).
+
+### `token_exchange_empty_grant_type_returns_400_invalid_request`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/oauth_endpoints.rs token_exchange_empty_grant_type_returns_400_invalid_request}}
+
+Relies on [`TokenPayload`](<../HTTP/Routes/Token Endpoint Explanation.md#item-TokenPayload>).
+
 ### `token_exchange_unknown_device_code_returns_400_invalid_grant`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/oauth_endpoints.rs token_exchange_unknown_device_code_returns_400_invalid_grant}}

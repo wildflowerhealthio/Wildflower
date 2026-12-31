@@ -1,61 +1,89 @@
-import { InsufficientScopeSchema } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
-import { Option, Schema } from 'effect'
+import { type QueryClient, skipToken, useQuery } from '@tanstack/react-query'
+import { SetContext } from '@wildflowerhealthio/apps-core-js/http-api-definition'
+import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
+import {
+  type InsufficientScopeSchema,
+  isInsufficientScopeBody,
+} from '@wildflowerhealthio/shared-structures-core/http-api-definition'
+import { Data, Match, Option } from 'effect'
 
 /**
- * A launch failure the home screen names with its own sentence; a scope error
- * renders the `AuthorizationFailure` surface instead (see
- * {@link launchBannerError}).
+ * Why a launch didn't open its app, as Home shows it. Kept in this page's
+ * memory only, under the home-screen entry it is about: the URL carries no
+ * more than the entry's key (`?launchError`), so no link can put words on
+ * Home that the server didn't say.
  */
-const KnownLaunchError = Schema.Struct({
-  error: Schema.Literal('AppNotFound'),
-})
+type LaunchProblem = Data.TaggedEnum<{
+  /** The sign-in lacks a scope: the app's own renderer names it. */
+  NotAllowed: { readonly insufficientScope: typeof InsufficientScopeSchema.Type }
+  /** A plain sentence, and the server's own words beneath it as detail, when it gave any. */
+  Refused: { readonly message: string; readonly serverSaid: Option.Option<string> }
+  /** The app isn't added to the server: its tile offers to add it. */
+  NotAdded: { readonly appName: string }
+}>
+const LaunchProblem = Data.taggedEnum<LaunchProblem>()
 
-/** Friendly sentence per {@link KnownLaunchError} tag. */
-const LAUNCH_ERROR_MESSAGES: Record<Schema.Schema.Type<typeof KnownLaunchError>['error'], string> =
-  {
-    AppNotFound: 'That app is no longer available.',
-  }
-const FALLBACK_LAUNCH_MESSAGE = 'That app couldn’t be launched.'
+/** A refusal with no words from the server. */
+const refused = (message: string): LaunchProblem =>
+  LaunchProblem.Refused({ message, serverSaid: Option.none() })
 
-const isKnownLaunchError = Schema.is(KnownLaunchError)
-const isInsufficientScope = Schema.is(InsufficientScopeSchema)
+/** What a launch of an entry no longer on the home screen, or not openable, shows. */
+const NOT_ON_HOME_SCREEN: LaunchProblem = refused('That app isn’t on your home screen any more.')
 
-/**
- * The JSON error body a launch failure carries to the home screen through
- * `?launchError` — an `InsufficientScope` naming the missing scopes, or an
- * `AppNotFound` — built from the typed client's decoded
- * error (see `-launch.ts`).
- */
-const LaunchErrorBody = Schema.Union(
-  InsufficientScopeSchema,
-  KnownLaunchError,
-  Schema.Struct({ error: Schema.String })
-)
-type LaunchErrorBody = Schema.Schema.Type<typeof LaunchErrorBody>
+/** Why launching the app named `appName` failed with `failure`, what `runAuthed` rejected with. */
+const makeLaunchProblem = (appName: string, failure: unknown): LaunchProblem =>
+  Match.value(unwrapFiberFailure(failure)).pipe(
+    Match.when(isInsufficientScopeBody, (insufficientScope) =>
+      LaunchProblem.NotAllowed({ insufficientScope })
+    ),
+    Match.when(Match.instanceOf(SetContext.AppNotRegistered), () =>
+      LaunchProblem.NotAdded({ appName })
+    ),
+    Match.when(Match.instanceOf(SetContext.SetContextRefused), ({ outcomeText }) =>
+      LaunchProblem.Refused({
+        message: `Your server wouldn’t open ${appName}.`,
+        serverSaid: outcomeText,
+      })
+    ),
+    Match.orElse(() => refused(`Couldn’t open ${appName}. Try again in a moment.`))
+  )
 
-/** The `?launchError` wire: URL-safe base64 (unpadded) of the body as UTF-8 JSON. */
-const LaunchErrorParameter = Schema.compose(
-  Schema.StringFromBase64Url,
-  Schema.parseJson(LaunchErrorBody)
-)
+/** Where the page keeps the last launch problem of the entry `entryKey`. */
+const launchProblemQueryKey = (entryKey: string) => ['launch-problem', entryKey] as const
 
-/** The body as the `?launchError` parameter value. */
-const encodeLaunchError: (body: LaunchErrorBody) => string = Schema.encodeSync(LaunchErrorParameter)
-
-const decodeLaunchError = Schema.decodeUnknownOption(LaunchErrorParameter)
-
-/**
- * The value to hand `ErrorBanner` for a `?launchError` search param: the decoded
- * `InsufficientScope` body (so the app's ambient error renderer shows the
- * `AuthorizationFailure` surface, naming the missing scopes), a friendly message
- * string for any other launch failure, or `null` when there's no param.
- */
-const launchBannerError = (param: string | undefined): unknown => {
-  if (param === undefined || param === '') return null
-  const body = Option.getOrUndefined(decodeLaunchError(param))
-  if (isInsufficientScope(body)) return body
-  if (isKnownLaunchError(body)) return LAUNCH_ERROR_MESSAGES[body.error]
-  return FALLBACK_LAUNCH_MESSAGE
+/** Keeps `problem`, the last launch of the entry `entryKey`'s, in this page's memory. */
+const rememberLaunchProblem = (
+  queryClient: QueryClient,
+  entryKey: string,
+  problem: LaunchProblem
+): void => {
+  queryClient.setQueryData(launchProblemQueryKey(entryKey), problem)
 }
 
-export { encodeLaunchError, launchBannerError, type LaunchErrorBody }
+/** Forgets the launch problem kept for the entry `entryKey`: dismissed, or mended. */
+const forgetLaunchProblem = (queryClient: QueryClient, entryKey: string): void => {
+  queryClient.removeQueries({ queryKey: launchProblemQueryKey(entryKey), exact: true })
+}
+
+/**
+ * The launch problem this page kept for the entry `entryKey`, from
+ * `?launchError`; none for no key, or a key it kept nothing for.
+ */
+const useLaunchProblem = (entryKey: string | undefined): Option.Option<LaunchProblem> => {
+  const { data } = useQuery<LaunchProblem>({
+    queryKey: launchProblemQueryKey(entryKey ?? ''),
+    queryFn: skipToken,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
+  return Option.fromNullable(entryKey === undefined ? undefined : data)
+}
+
+export {
+  forgetLaunchProblem,
+  LaunchProblem,
+  makeLaunchProblem,
+  NOT_ON_HOME_SCREEN,
+  rememberLaunchProblem,
+  useLaunchProblem,
+}

@@ -208,8 +208,10 @@ requests it issued become.
   workout under the program the lifter follows has "Correct" and "Remove"
   under it (`-lifter-workouts.tsx`), and no other workout has either:
   - **Correct** opens `WorkoutCorrectionView` in place of the lists: the
-    workout's sets on the reps recorded, changed with Today's set buttons
-    and reps row, and under them what each decision becomes. "Save" writes
+    workout's sets on the reps recorded, each recorded not clean marked so,
+    changed with Today's set buttons and reps row (marking a set "Not clean"
+    or clearing the mark is a change too), and under them what each decision
+    becomes. "Save" writes
     what `SubmittedWorkout.correct` returns; "Cancel" leaves the workout as
     recorded.
   - **Remove** asks first, saying how many sets come off the record, each
@@ -337,9 +339,9 @@ Today keeps a workout being entered on the device, in `localStorage`: one
 draft per lifter and planned workout
 (`wildflower.strength.workout-draft.<patientId>.<plannedWorkoutKey>`,
 `-workout-draft.ts` in Today's folder), written on every set entered or put
-right (`-drafted-workout-view.tsx`). It holds the reps of each set entered,
-under the `ExerciseRequest` it was entered against, the workout's start, and
-when a set was last entered or put right. `strength-react`'s
+right (`-drafted-workout-view.tsx`). It holds each set entered, its reps and
+whether it was clean, under the `ExerciseRequest` it was entered against, the
+workout's start, and when a set was last entered or put right. `strength-react`'s
 `plannedWorkoutKeyOf` names the planned workout: the training plan definition
 url, the day, and the latest completed workout it follows.
 
@@ -384,12 +386,7 @@ search is scoped with `patient=` (or unscoped for All patients).
 `system/Patient.rs` reads the patients the picker lists and the one named
 under the title. `crus` is create + read + update + search: every write is an
 update to a client-minted id that creates the resource the first time, and the
-app never deletes: a removed workout is marked `entered-in-error`. That one string is what the `strength` tile's OAuth client
-(authorization server migrations `0019_seed_lifting_app_client`,
-`0020_first_party_apps_pick_the_patient` and `0025_rekey_lifting_app_clients`)
-and the debug-only `strength-dev` tile's client (`seed_dev_app_clients` in
-`authorization-server-rust/src/seeding.rs`) allow, exactly; a test there reads
-`src/config.ts` and pins both clients to it.
+app never deletes: a removed workout is marked `entered-in-error`.
 
 ## Where the bundle is served
 
@@ -406,27 +403,12 @@ these four resource types. Nothing ships on device.
 
 ## Registration
 
-`src/config.ts`'s `clientId` is `bdf9fc5cb5a28c6683b49896b0ef8a75` in a
-production build and `8467e680a05f1e92e22864e923144e5a` under the vite dev
-server — random ids (`openssl rand -hex 16`), not the tile ids — and must equal
-the `client_id` of the app row it is launched through — a launch checks the
-caller's grant against that client's scopes, and `/authorize` matches the
-redirect against that client's registered URIs — and its scope string must
-equal the client's allowed scopes.
-
-- **`strength`** is a row (apps migration `0010_seed_lifting_app`, its URL as
-  `0016_launch_first_party_apps_at_root` left it, re-keyed by
-  `0017_rekey_lifting_app` and `0023_rekey_plots_strength_apps`) launching
-  `https://strength.wildflowerhealth.io/?launch={launch}&iss={origin}`.
-  Its public
-  OAuth client (the authorization server migration `0019_seed_lifting_app_client`, its
-  scopes as `0020_first_party_apps_pick_the_patient` left them, re-keyed by
-  `0025_rekey_lifting_app_clients`) redirects to
-  `https://strength.wildflowerhealth.io/`.
-- **`strength-dev`** is seeded in debug builds only, at runtime rather than
-  by a migration: a row on the dev server's port
-  (`apps-rust/src/dev_seed.rs`) and its client, redirecting to
-  `http://localhost:<port>/` (`authorization-server-rust/src/seeding.rs`).
+`src/config.ts` names the OAuth client each build signs in as and the scope
+string, `STRENGTH_SCOPE`. In a production build both are those of the app's
+entry in the [App Catalog](../../app-catalog/AGENTS.md), from which the launcher
+registers the app; `app-catalog-web`'s `catalog-registrations.test.ts` holds
+them to it. How a tile launches the app is in
+[Apps Explanation](../../../docs/Apps/Explanation.md#the-launchers-home-screen).
 
 ## Running locally
 
@@ -435,6 +417,9 @@ vp run -F @wildflowerhealthio/strength-web dev     # strictPort, from dev-app-po
 ```
 
 Open the printed `http://localhost:<port>/`, pick a server on the connect menu,
-sign in, and choose a patient (or All patients) in the app. The port has a single source,
-`dev-app-ports.json` (`strength-dev`): `vite.config.ts` reads it
+sign in, and choose a patient (or All patients) in the app. A dev build signs in
+as its own client, which no Wildflower server holds in advance: its first
+sign-in there asks the Owner, with a warning.
+
+The port has a single source, `dev-app-ports.json`, which `vite.config.ts` reads
 through the shared `devAppServer` helper in the root `vite.config.base.ts`.

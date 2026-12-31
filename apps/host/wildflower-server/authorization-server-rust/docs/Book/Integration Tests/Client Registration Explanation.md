@@ -2,7 +2,7 @@
 
 {{#covers apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs}}
 
-The standard way in for a [client](<../Domain/Client Explanation.md>): the launcher adds an app from the catalog by registering its client at `POST /authorization/register` (RFC 7591), and removes it with `DELETE /authorization/register/{clientId}` (RFC 7592). **A registered client is an ordinary client trusted on first use**: signing in inside its registration shows the Owner no change, and stepping outside it still reaches the Owner with a warning. **A registration is never widened or narrowed here**: presenting metadata outside a stored `client_id`'s registration is refused and changes nothing, and presenting metadata within it only fills its blanks, an empty `software_id` and a placeholder name. **Deleting a client ends everything it holds**, so a code or an approved device request issued before the delete is refused even once the same id is registered again. The server-defined clients are read here, never registered over or deleted, and no caller deletes its own client.
+The standard way in for a [client](<../Domain/Client Explanation.md>): the launcher adds an app from the catalog by registering its client at `POST /authorization/register` (RFC 7591), and removes it with `DELETE /authorization/register/{clientId}` (RFC 7592). **A registered client is an ordinary client trusted on first use**: signing in inside its registration shows the Owner no change, and stepping outside it still reaches the Owner with a warning. **A registration is never widened or narrowed here**: presenting metadata outside a stored `client_id`'s registration is refused and changes nothing, and presenting metadata within it only fills its blanks, an empty `software_id` and a placeholder name. **Deleting a client ends everything it holds**, so a code or an approved device request issued before the delete is refused even once the same id is registered again. The server-defined clients are read here, never registered over or deleted, and no caller deletes its own client. **The Launcher's and the Authorization app's clients, whose registrations the host defines at every boot, are never registered over or deleted here either**, nor disabled, yet stay trusted on first use between boots: a copy of the launcher served elsewhere still signs in under the same client, with the Owner's warning, until the next boot.
 
 The writes go through [`ClientsRegistrar::register`](<../Capabilities/Access/Clients Explanation.md#item-ClientsRegistrar--register>) and [`ClientsDeleter::delete`](<../Capabilities/Access/Clients Explanation.md#item-ClientsDeleter--delete>); the read through [`ClientsReader::get`](<../Capabilities/Access/Clients Explanation.md#item-ClientsReader--get>). The file's own helpers post the [catalog-style metadata](#item-catalog_metadata) and call the three routes.
 
@@ -121,6 +121,44 @@ Removing an app and adding it again is a delete and a registration under the sam
 ### `each_registration_route_refuses_a_request_without_a_token`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs each_registration_route_refuses_a_request_without_a_token}}
+
+### `a_server_defines_its_launcher_s_and_authorization_app_s_clients`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs sign_in_query}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs LAUNCHER_SCOPE_QUERY}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs LAUNCHER_ROOT}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs AUTHORIZATION_APP_ROOT}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs registration_verdict}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_server_defines_its_launcher_s_and_authorization_app_s_clients}}
+
+### `a_host_ensured_client_is_never_registered_over_deleted_or_disabled`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_host_ensured_client_is_never_registered_over_deleted_or_disabled}}
+
+### `the_list_names_each_client_s_software_id_and_why_the_server_keeps_it`
+
+The Owner's list is how the launcher tells, in one request, which catalog entries are added and which clients it can't add or remove. Relies on [`KeptClient::of`](<../Domain/Client Explanation.md#item-KeptClient--of>). Reads the list through [`listed_clients`](<Test Fixtures Explanation.md#item-listed_clients>) and [`find_client`](<Test Fixtures Explanation.md#item-find_client>).
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs the_list_names_each_client_s_software_id_and_why_the_server_keeps_it}}
+
+### `a_disabled_host_ensured_client_is_enabled_at_boot`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_disabled_host_ensured_client_is_enabled_at_boot}}
+
+### `a_launcher_preview_is_approved_with_a_warning_until_the_next_boot`
+
+Restarts through [`restart_with_host_app_urls`](<Test Fixtures Explanation.md#item-restart_with_host_app_urls>) for the second launcher and Authorization app.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_launcher_preview_is_approved_with_a_warning_until_the_next_boot}}
+
+### `the_authorization_app_signs_in_from_a_sub_path_with_no_change`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs the_authorization_app_signs_in_from_a_sub_path_with_no_change}}
 
 ### `each_registration_route_takes_its_own_client_scope`
 

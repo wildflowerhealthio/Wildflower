@@ -12,8 +12,6 @@ use axum::Router;
 use helios_auth::SessionStore;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
-use wildflowerhealthio_apps::ports::LaunchContextMinter;
-use wildflowerhealthio_apps::{setup_apps, AppsConfig};
 use wildflowerhealthio_authorization_server::{
     authorization_server_auth_middleware, setup_authorization_server, AuthorizationServerConfig,
     PendingConsentWatcher, SameDeviceSignInCode, SameDeviceSignInCodeMinter,
@@ -25,7 +23,7 @@ use crate::adapters::access_token_verifier::AuthorizationServerAccessTokenVerifi
 use crate::adapters::acme_certificate::{RunningCertificate, RunningCertificateControl};
 use crate::adapters::authorization_start_limit::AuthorizationStartLimit;
 use crate::adapters::health_probe::ReqwestHealthProbe;
-use crate::adapters::launch_context_minter::AuthorizationServerLaunchContextMinter;
+use crate::adapters::software_id_launch_minter::AuthorizationServerSoftwareIdLaunchMinter;
 use crate::domain::reachability_monitor::ReachabilityMonitor;
 use crate::http::health::ServerHealthChecks;
 use crate::http::middleware::cors::api_cors_layer;
@@ -35,6 +33,7 @@ use crate::http::middleware::tunnel_front::refuse_misdirected_requests;
 use crate::http::tunnel_listener::tls::TunnelTlsAcceptor;
 use crate::http::tunnel_listener::{TunnelListener, TunnelVisitor};
 use crate::http::{not_found, root_fallback};
+use crate::retired_tables::drop_retired_tables;
 use crate::{ServerObservers, WildflowerServerConfig};
 
 // Filenames of the server's SQLite databases in its folder. These
@@ -287,9 +286,9 @@ pub async fn set_up(
 
     // The app-wide diesel r2d2 pool, built once here on the same database file
     // `db` serves the other slices from and shared (cheap `Arc` clone) across
-    // every diesel-backed slice — the authorization server OAuth surface, the apps
-    // surface and the request log's `/requests` surface all run over it rather
-    // than each opening their own. Its connections are NOT
+    // every diesel-backed slice — the authorization server OAuth surface and the
+    // request log's `/requests` surface run over it rather than each opening
+    // their own. Its connections are NOT
     // synchronized with the `Arc<Mutex<rusqlite::Connection>>` the other slices
     // write through: an accepted single-writer file-lock contention trade-off,
     // ridden out by a shared `busy_timeout`. This is where that trade-off is
@@ -300,26 +299,7 @@ pub async fn set_up(
     let diesel_pool = wildflowerhealthio_persistence::open_pool(&db_path)
         .context("failed to open diesel db pool")?;
 
-    // DEBUG BUILDS ONLY: the `…-dev` app rows pointing at the first-party apps'
-    // vite dev servers, plus their matching OAuth clients. The first-party apps
-    // ship as rows served from https://wildflowerhealth.io, which is the
-    // wrong target while developing them — these siblings launch
-    // `http://localhost:<vite port>/` instead. They are a runtime seed rather than
-    // a migration precisely so they cannot exist in a release database (a
-    // migration runs unconditionally); both the seeds and this call site are
-    // `cfg(debug_assertions)`, so release builds contain no code that writes them.
-    // Best-effort: a failure only costs the dev tiles, never startup.
-    #[cfg(debug_assertions)]
-    {
-        if let Err(error) = wildflowerhealthio_apps::seed_dev_apps(diesel_pool.clone()) {
-            tracing::warn!("failed to seed dev app rows: {error:#}");
-        }
-        if let Err(error) =
-            wildflowerhealthio_authorization_server::seed_dev_app_clients(diesel_pool.clone())
-        {
-            tracing::warn!("failed to seed dev app OAuth clients: {error:#}");
-        }
-    }
+    drop_retired_tables(&diesel_pool).context("failed to drop the retired tables")?;
 
     // `setup_authorization_server` publishes its newest pending consent on the
     // host's channel. Starting an authorization request raises the Owner's
@@ -351,6 +331,11 @@ pub async fn set_up(
         Some(Arc::new(AuthorizationServerAccessTokenVerifier {
             verifier: authorization_server.in_process_token_verifier.clone(),
         })),
+        // `$set-context` mints each launch through the authorization server,
+        // for the client registered under the app's `software_id`.
+        Arc::new(AuthorizationServerSoftwareIdLaunchMinter {
+            launch_context_minter: authorization_server.launch_context_minter.clone(),
+        }),
         ui_sessions.clone(),
         authorization_server_auth_middleware(
             authorization_server.state.clone(),
@@ -423,29 +408,6 @@ pub async fn set_up(
         .router
         .layer(authorization_server_auth_layer.clone());
 
-    // The apps surface, behind the authorization server bearer gate (`gated_apps`, below).
-    // `GET /apps` (list), the admin surface (`POST /apps`,
-    // `GET`/`PUT`/`DELETE /apps/{id}`), and `PUT /home-screen` are scope-gated on
-    // `wildflower/Apps.*`. The launch route `POST /apps/{id}` is scope-gated on the
-    // `wildflower/launch` umbrella alone: a SMART app's code is bounded at its
-    // own `/oauth/authorize`, by the launching browser's session.
-    // Every launch resolves `{origin}` to the server's public origin.
-    let apps_config = AppsConfig {
-        public_origin: public_origin.clone(),
-    };
-    // A SMART app's launch URL carries a `launch` value minted through
-    // the authorization server, which its `/oauth/authorize` then consumes.
-    let launch_context_minter: Arc<dyn LaunchContextMinter> =
-        Arc::new(AuthorizationServerLaunchContextMinter {
-            launch_context_minter: authorization_server.launch_context_minter.clone(),
-        });
-
-    let apps = setup_apps(diesel_pool.clone(), &apps_config, launch_context_minter)
-        .context("failed to set up apps")?;
-    // The bearer gate gives every `Scoped<…>` extractor the caller's scope claims,
-    // the launch's `Scoped<AppLauncher>` included.
-    let gated_apps = apps.router.layer(authorization_server_auth_layer.clone());
-
     // The server's `/health`: the shared database pool and the tunnel's
     // state, checked in-process on each request.
     let health_checks = ServerHealthChecks {
@@ -483,7 +445,7 @@ pub async fn set_up(
             wildflowerhealthio_databases::DatabaseDescriptor {
                 id: WILDFLOWER_DB.to_owned(),
                 label: "Wildflower app data".to_owned(),
-                description: "App state — access grants and the apps catalogue."
+                description: "App state — access grants, the apps added to this server and the request log."
                     .to_owned(),
                 read_scope: wildflowerhealthio_scopes::Scope::wildflower_all(wildflowerhealthio_scopes::Permission::READ),
                 delete_scope: wildflowerhealthio_scopes::Scope::wildflower_all(wildflowerhealthio_scopes::Permission::DELETE),
@@ -508,7 +470,6 @@ pub async fn set_up(
                 health_checks,
             )),
         )
-        .merge(gated_apps)
         .merge(gated_databases)
         // No slice claimed the route: the FHIR API when the request is FHIR's,
         // else `404`, pointing a browser at the hosted launcher (the server

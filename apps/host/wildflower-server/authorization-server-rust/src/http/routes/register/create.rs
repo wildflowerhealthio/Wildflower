@@ -344,7 +344,12 @@ impl ClientInformationResponse {
 /// - A client holds it and the metadata steps outside its registration, or
 ///   names another `software_id`: `400 invalid_client_metadata`, and nothing
 ///   changes. A registration is never widened here.
+/// - Another client holds the `software_id`: `400 invalid_client_metadata`,
+///   and nothing changes. `$set-context` launches the one client registered
+///   under a `software_id`.
 /// - The client is server-defined: `403 ServerDefinedClient`.
+/// - The client is one the host ensures, the Launcher's or the Authorization
+///   app's: `403 HostEnsuredClient`, whether or not a row holds it.
 /// - The body isn't the JSON object described: `400 invalid_client_metadata`.
 ///
 /// Acquired through [`LiveClientsRegistrar`] (scope `wildflower/Client.c`).
@@ -357,7 +362,7 @@ impl ClientInformationResponse {
         (status = 201, description = "The client, created", body = ClientInformationResponse),
         (status = 200, description = "The client was already registered; it as stored, its blanks filled", body = ClientInformationResponse),
         (status = 400, description = "RFC 7591 `invalid_redirect_uri` or `invalid_client_metadata`; nothing was written", body = OAuthError),
-        (status = 403, description = "The client is server-defined (this body), or the caller's token lacks `wildflower/Client.c` (the shared insufficient-scope body)", body = ServerDefinedClientBody),
+        (status = 403, description = "The client is server-defined (this body), or one the host ensures (`HostEnsuredClient`, the same shape), or the caller's token lacks `wildflower/Client.c` (the shared insufficient-scope body)", body = ServerDefinedClientBody),
         (status = 500, description = "A store failed; logged, with no body"),
     ),
 )]

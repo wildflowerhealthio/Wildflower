@@ -38,10 +38,15 @@ pub use native_webview_bridge::native_webview_data_plane_emit;
 /// content webview is a Tauri webview that receives `app.emit('bridge', …)`
 /// natively, so those forwarders are `cfg`-gated out.
 ///
+/// On desktop it also disposes the sniffer's webview when the host's `main`
+/// window is destroyed (`sniffer_window::dispose_with_host_window`).
+///
 /// Decode failures inside each handler log at warn; tags this crate
 /// does not care about (sibling slices' bridge traffic) are dropped silently.
 pub fn attach_browser_sniffer(app: &AppHandle) {
     native_webview_bridge::install(app);
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    sniffer_window::dispose_with_host_window(app);
     // The bridge channel is shared across listeners with no automated
     // cross-process tag guard; log this crate's tag set at attach time so
     // the boot log shows who dispatches what. See the effect-messaging-tauri-js

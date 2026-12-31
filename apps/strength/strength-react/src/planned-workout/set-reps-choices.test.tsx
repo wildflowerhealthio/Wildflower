@@ -17,14 +17,16 @@ describe('SetRepsChoices', () => {
         exerciseName="Squat"
         setIndex={0}
         setReps={100_000}
+        isClean
         repsAskedFor={5}
         domId="choices"
         onChoose={onChoose}
+        onChangeClean={vi.fn()}
       />
     )
 
-    // Assert: 0 to 99, the count recorded, and "Not done"
-    expect(screen.getAllByRole('button')).toHaveLength(102)
+    // Assert: 0 to 99, the count recorded, "Not clean" and "Not done"
+    expect(screen.getAllByRole('button')).toHaveLength(103)
     expect(screen.getByRole('button', { name: '100000', pressed: true })).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: '5' }))
     expect(onChoose).toHaveBeenCalledExactlyOnceWith(Option.some(5))
@@ -37,9 +39,11 @@ describe('SetRepsChoices', () => {
         exerciseName="Squat"
         setIndex={0}
         setReps={5}
+        isClean
         repsAskedFor={5}
         domId="choices"
         onChoose={vi.fn()}
+        onChangeClean={vi.fn()}
       />
     )
     const more = screen.getByRole('button', { name: 'More: up to 10 reps' })
@@ -54,4 +58,32 @@ describe('SetRepsChoices', () => {
     expect(isRepeatLeftToBrowser).toBe(false)
     expect(isTabRepeatLeftToBrowser).toBe(true)
   })
+
+  it.each([true, false])(
+    'should press "Not clean" exactly while the set is not clean, and hand back the other on a press (clean: %s)',
+    (isClean) => {
+      // Arrange
+      const onChangeClean = vi.fn()
+      render(
+        <SetRepsChoices
+          exerciseName="Squat"
+          setIndex={2}
+          setReps={5}
+          isClean={isClean}
+          repsAskedFor={5}
+          domId="choices"
+          onChoose={vi.fn()}
+          onChangeClean={onChangeClean}
+        />
+      )
+      const notClean = screen.getByRole('button', { name: 'Not clean' })
+
+      // Act
+      fireEvent.click(notClean)
+
+      // Assert
+      expect(notClean.getAttribute('aria-pressed')).toBe(String(!isClean))
+      expect(onChangeClean).toHaveBeenCalledExactlyOnceWith(!isClean)
+    }
+  )
 })

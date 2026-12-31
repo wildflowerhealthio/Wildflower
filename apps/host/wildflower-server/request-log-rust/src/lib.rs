@@ -7,7 +7,7 @@
 //! each caller class to its row cap ([`domain::request_log`]), and a sweep drops
 //! rows past the 30-day window ([`domain::retention`]) at startup and hourly.
 //!
-//! Layered like `apps-rust`:
+//! Layered:
 //!
 //!  - [`domain`] — the log's types, the
 //!    [`RequestLogStore`](domain::RequestLogStore) persistence port, the
@@ -70,8 +70,7 @@ pub struct RequestLog {
     pub forwarded_request_tx: mpsc::Sender<ForwardedRequest>,
 }
 
-/// Build the request log over the host-owned connection `pool`, mirroring
-/// `apps-rust`'s `setup_apps`. Constructing the store applies the
+/// Build the request log over the host-owned connection `pool`. Constructing the store applies the
 /// embedded request-log migrations once; the writer and the retention sweep
 /// start on the current runtime.
 ///

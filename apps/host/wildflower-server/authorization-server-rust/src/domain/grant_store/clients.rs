@@ -19,6 +19,19 @@ pub trait ClientsTx {
     fn client_by_id(&mut self, client_id: &str)
         -> Result<Option<Client>, AuthorizationServerError>;
 
+    /// The `client_id` of every client registered with `software_id`,
+    /// ordered by `client_id`. Registration and the store keep a
+    /// `software_id` to one client, so there is at most one; a caller that
+    /// needs exactly one still checks.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::Infrastructure`] if the read fails.
+    fn client_ids_with_software_id(
+        &mut self,
+        software_id: &str,
+    ) -> Result<Vec<String>, AuthorizationServerError>;
+
     /// Whether `client_id`'s client is disabled. A client with no row is not:
     /// one trusted on first use has none until the Owner approves it.
     ///

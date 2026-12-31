@@ -3,11 +3,15 @@
  * grid, never under a 56px thumb target. A set not done is an outline; one
  * entered short of the reps asked for turns the danger tint so a failed set
  * reads at a glance. The next set to do has a heavier ring on a soft accent
- * fill, and the set whose reps choices are open a ring around it. Tokens
- * only, so dark mode needs no rule here.
+ * fill, and the set whose reps choices are open a ring around it. A set
+ * that was not clean wears a "!" badge on its top right corner, in the
+ * warning tint and cut out of the page by a ring of its background, so it
+ * reads by its shape and glyph, not colour alone, and never as the red of a
+ * short set. Tokens only, so dark mode needs no rule here.
  */
 
 .set-reps-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -53,4 +57,23 @@
   box-shadow:
     0 0 0 var(--space-1) var(--color-background),
     0 0 0 var(--space-2) var(--color-neutral-1);
+}
+
+.set-reps-button__not-clean {
+  position: absolute;
+  top: calc(-1 * var(--space-3));
+  right: calc(-1 * var(--space-3));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-9);
+  aspect-ratio: 1;
+  border: var(--space-1) solid var(--color-warning);
+  border-radius: 50%;
+  background: var(--color-warning-background);
+  box-shadow: 0 0 0 var(--space-1) var(--color-background);
+  color: var(--color-warning-foreground);
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-4);
+  line-height: 1;
 }

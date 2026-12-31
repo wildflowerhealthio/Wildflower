@@ -8,10 +8,25 @@ static void prv_write_moment(uint32_t moment, uint8_t *bytes) {
   }
 }
 
+static void prv_write_seconds(uint16_t seconds, uint8_t *bytes) {
+  bytes[0] = seconds & 0xff;
+  bytes[1] = seconds >> 8;
+}
+
 static void prv_write_set_time(const EnteredSet *entered_set, uint8_t *bytes) {
-  bytes[0] = entered_set->entered_after_seconds & 0xff;
-  bytes[1] = entered_set->entered_after_seconds >> 8;
+  prv_write_seconds(entered_set->entered_after_seconds, bytes);
   bytes[2] = entered_set->took_seconds;
+}
+
+// Writes nothing for a warm-up not entered, or not timed: the phone has no use
+// for one it can't place. One entered after the last set is written, though
+// the samples stop at that set's entry, so no heart rate is sent over it.
+static void prv_write_warm_up(const EnteredWarmUp *warm_up, uint8_t *bytes) {
+  if (!warm_up->is_entered || warm_up->took_seconds == 0) {
+    return;
+  }
+  prv_write_seconds(warm_up->entered_after_seconds, bytes);
+  prv_write_seconds(warm_up->took_seconds, &bytes[2]);
 }
 
 // Writes lifter's heart rate at the end of the message, and returns how many
@@ -64,6 +79,10 @@ size_t finished_workout_wire_encode(
       bytes[1 + set] = entered_set->reps;
       prv_write_set_time(entered_set, &set_times[set * FINISHED_WORKOUT_WIRE_SET_TIME_SIZE]);
     }
+    prv_write_warm_up(
+      &at_exercise->warm_up,
+      out + FinishedWorkoutWireOffsetWarmUps + exercise * FINISHED_WORKOUT_WIRE_WARM_UP_SIZE
+    );
   }
   return FINISHED_WORKOUT_WIRE_MIN_SIZE +
     prv_write_heart_rate(workouts, heart_rate_trace, lifter, out, capacity);

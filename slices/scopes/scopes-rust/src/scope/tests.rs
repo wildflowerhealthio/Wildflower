@@ -253,8 +253,8 @@ fn intersection_narrows_resource_scopes_part_by_part() {
         some("patient/Observation.r")
     );
     assert_eq!(
-        intersected("wildflower/*.cruds", "wildflower/Apps.r"),
-        some("wildflower/Apps.r")
+        intersected("wildflower/*.cruds", "wildflower/RequestLog.r"),
+        some("wildflower/RequestLog.r")
     );
     // A word side keeps the result a word.
     assert_eq!(
@@ -268,7 +268,7 @@ fn intersection_narrows_resource_scopes_part_by_part() {
         ("user/*.cruds", "patient/Patient.r"),
         ("patient/Patient.c", "patient/Patient.r"),
         ("patient/Patient.r", "patient/Patient.read"),
-        ("system/*.cruds", "wildflower/Apps.r"),
+        ("system/*.cruds", "wildflower/RequestLog.r"),
     ] {
         assert_eq!(intersected(a, b), None, "{a} ∩ {b}");
     }
@@ -287,7 +287,7 @@ fn intersection_of_known_and_unknown_scopes_is_an_identical_twin() {
 #[test]
 fn is_resource_holds_for_fhir_and_wildflower_resource_scopes_only() {
     assert!(Scope::from("patient/Patient.r").is_resource());
-    assert!(Scope::from("wildflower/Apps.r").is_resource());
+    assert!(Scope::from("wildflower/RequestLog.r").is_resource());
     assert!(!Scope::from("wildflower/launch").is_resource());
     assert!(!Scope::from("openid").is_resource());
     assert!(!Scope::from("a_stray_unknown").is_resource());

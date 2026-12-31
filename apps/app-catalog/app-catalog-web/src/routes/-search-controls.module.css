@@ -5,6 +5,31 @@
   margin: var(--space-8) 0;
 }
 
+/* On a phone the chips wait behind the Filter button; from 768px they always show. */
+.search-controls__filter-toggle {
+  align-self: flex-start;
+}
+
+.search-controls__filters {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.search-controls__filters[data-open='true'] {
+  display: flex;
+}
+
+@media (min-width: 768px) {
+  .search-controls__filter-toggle {
+    display: none;
+  }
+
+  .search-controls__filters {
+    display: flex;
+  }
+}
+
 /* A wrapping row of chips under its legend. */
 .search-controls__chips {
   display: flex;

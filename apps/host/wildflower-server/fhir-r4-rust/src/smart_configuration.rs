@@ -133,7 +133,6 @@ fn build_smart_configuration(
             "client-public",
             "client-confidential-symmetric",
             "context-ehr-patient",
-            "sso-openid-connect",
             WILDFLOWER_SERVER_CAPABILITY,
         ],
         associated_endpoints: vec![],
@@ -247,6 +246,13 @@ mod tests {
         assert!(doc.grant_types_supported.contains(&"authorization_code"));
         assert!(doc.response_types_supported.contains(&"code"));
         assert!(doc.code_challenge_methods_supported.contains(&"S256"));
+    }
+
+    /// The token response carries no `id_token`, so the document does not
+    /// offer SMART's OpenID Connect profile.
+    #[test]
+    fn discovery_doc_does_not_advertise_openid_connect_sign_in() {
+        assert!(!document().capabilities.contains(&"sso-openid-connect"));
     }
 
     #[test]

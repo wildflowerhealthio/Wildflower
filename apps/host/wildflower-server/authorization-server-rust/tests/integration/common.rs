@@ -9,8 +9,8 @@ pub use std::sync::Arc;
 pub use tokio::sync::watch;
 pub use wildflowerhealthio_authorization_server::{
     setup_authorization_server, AdmitEveryAuthorizationStart, AuthorizationServer,
-    AuthorizationServerConfig, AuthorizationStartGate, BROWSER_SESSION_CLIENT_ID,
-    WILDFLOWER_HOST_APP_CLIENT_ID,
+    AuthorizationServerConfig, AuthorizationStartGate, AUTHORIZATION_APP_CLIENT_ID,
+    BROWSER_SESSION_CLIENT_ID, LAUNCHER_CLIENT_ID, WILDFLOWER_HOST_APP_CLIENT_ID,
 };
 
 /// A refresh policy with no limit of its own and no tie to a browser
@@ -41,6 +41,21 @@ pub const LAUNCHER_URL: &str = "https://apps.test/launcher?theme=dark";
 /// The page the host opens this server's Authorization app at, which isn't
 /// under the hosted one.
 pub const AUTHORIZATION_URL: &str = "https://manage.test/authorization/";
+
+/// The pages the host opens a server's launcher and Authorization app at.
+pub struct HostAppUrls {
+    /// The page the host opens launches in.
+    pub launcher_url: &'static str,
+    /// The page the host opens the Authorization app at.
+    pub authorization_url: &'static str,
+}
+
+/// [`LAUNCHER_URL`] and [`AUTHORIZATION_URL`], which [`spin_up`] and
+/// [`restart`] configure.
+pub const HOST_APP_URLS: HostAppUrls = HostAppUrls {
+    launcher_url: LAUNCHER_URL,
+    authorization_url: AUTHORIZATION_URL,
+};
 pub use chrono::{Duration, Utc};
 pub use serde_json::Value;
 pub use tower::ServiceExt;
@@ -135,6 +150,7 @@ pub fn spin_up_with_authorization_start_gate(
         pending_consent_tx,
         authorization_start_gate,
         &[],
+        &HOST_APP_URLS,
     );
     let mut db = TestDb {
         pool,
@@ -156,26 +172,39 @@ pub fn restart(
     db: &TestDb,
     open_views_sign_in_codes: &[SameDeviceSignInCode],
 ) -> AuthorizationServer {
+    restart_with_host_app_urls(db, open_views_sign_in_codes, &HOST_APP_URLS)
+}
+
+/// [`restart`], with the host opening the server's launcher and
+/// Authorization app at `host_app_urls`, as after the Owner chose others.
+pub fn restart_with_host_app_urls(
+    db: &TestDb,
+    open_views_sign_in_codes: &[SameDeviceSignInCode],
+    host_app_urls: &HostAppUrls,
+) -> AuthorizationServer {
     set_up_over(
         db.pool.clone(),
         db.revocation_conn.clone(),
         watch::channel::<Option<OwnerPrompt>>(None).0,
         Arc::new(AdmitEveryAuthorizationStart),
         open_views_sign_in_codes,
+        host_app_urls,
     )
 }
 
 /// Set up the authorization server over `pool` and the revocation database
 /// `revocation_conn`, publishing its Owner prompt on `pending_consent_tx`,
 /// asking `authorization_start_gate` whether a request may start an
-/// authorization request, and keeping the sessions
-/// `open_views_sign_in_codes` signed in.
+/// authorization request, keeping the sessions `open_views_sign_in_codes`
+/// signed in, and opening the launcher and Authorization app at
+/// `host_app_urls`.
 fn set_up_over(
     pool: DieselPool,
     revocation_conn: Connection,
     pending_consent_tx: watch::Sender<Option<OwnerPrompt>>,
     authorization_start_gate: Arc<dyn AuthorizationStartGate>,
     open_views_sign_in_codes: &[SameDeviceSignInCode],
+    host_app_urls: &HostAppUrls,
 ) -> AuthorizationServer {
     let config = AuthorizationServerConfig {
         server_origin: Url::parse(SERVER_ORIGIN).expect("SERVER_ORIGIN is a valid URL"),
@@ -185,8 +214,9 @@ fn set_up_over(
         launcher_base: LauncherBase::parse(LAUNCHER_BASE).expect("LAUNCHER_BASE is a valid URL"),
         authorization_app_base: AuthorizationAppBase::parse(AUTHORIZATION_APP_BASE)
             .expect("AUTHORIZATION_APP_BASE is a valid URL"),
-        launcher_url: Url::parse(LAUNCHER_URL).expect("LAUNCHER_URL is a valid URL"),
-        authorization_url: Url::parse(AUTHORIZATION_URL).expect("AUTHORIZATION_URL is a valid URL"),
+        launcher_url: Url::parse(host_app_urls.launcher_url).expect("a valid launcher URL"),
+        authorization_url: Url::parse(host_app_urls.authorization_url)
+            .expect("a valid Authorization app URL"),
     };
     let revocation_store =
         wildflowerhealthio_token_revocation::RevocationStore::new(revocation_conn)
@@ -1037,6 +1067,36 @@ pub fn owner_revocation_request(token: &str, body: Value) -> Request<Body> {
             .header("content-type", "application/json"),
         Body::from(body.to_string()),
     )
+}
+
+/// `GET /authorization/clients` as `token`.
+pub async fn list_clients(g: &AuthorizationServer, token: &str) -> axum::response::Response {
+    g.router
+        .clone()
+        .oneshot(build_request(
+            Request::get("/authorization/clients")
+                .header("host", "127.0.0.1")
+                .header("authorization", format!("Bearer {token}")),
+            Body::empty(),
+        ))
+        .await
+        .expect("oneshot")
+}
+
+/// The `GET /authorization/clients` rows, asserting the list itself succeeded.
+pub async fn listed_clients(g: &AuthorizationServer, token: &str) -> Vec<Value> {
+    let res = list_clients(g, token).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    body_json(res.into_body())
+        .await
+        .as_array()
+        .expect("a JSON array")
+        .clone()
+}
+
+/// The row for `client_id` in a `GET /authorization/clients` listing, if listed.
+pub fn find_client<'a>(clients: &'a [Value], client_id: &str) -> Option<&'a Value> {
+    clients.iter().find(|c| c["clientId"] == client_id)
 }
 
 /// `PATCH /authorization/clients/{client_id}` with the raw JSON `body`, as `token`.

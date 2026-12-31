@@ -1,6 +1,7 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { PlannedWorkout, StrongLifts5x5, SubmittedWorkout } from '@wildflowerhealthio/strength-core'
 import {
+  cleanUntimedSetsOf,
   made,
   latestSubmittedWorkoutOf,
   startedLifterRecord,
@@ -27,7 +28,7 @@ describe('workoutCorrectionIdMinter', () => {
       subject: SUBJECT,
       start,
       end: DateTime.addDuration(start, '1 hour'),
-      setsByExerciseId: PlannedWorkout.untimedSetsOf({ squat: [5, 5] }),
+      setsByExerciseId: cleanUntimedSetsOf({ squat: [5, 5] }),
       mintId: workoutIdMinter(plannedWorkout),
     })
   )

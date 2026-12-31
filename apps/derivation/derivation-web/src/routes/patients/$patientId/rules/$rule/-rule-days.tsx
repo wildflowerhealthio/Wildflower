@@ -1,4 +1,4 @@
-import { unreadStoredCountOf } from '@wildflowerhealthio/derivation-react'
+import { unreadStoredAtCountOf, unreadStoredCountOf } from '@wildflowerhealthio/derivation-react'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { Array as Arr, Option, pipe } from 'effect'
 import { type JSX, useId } from 'react'
@@ -80,9 +80,7 @@ function RuleDays({
                   shownMonth={shownMonth}
                   later={Arr.get(months, shownIndex - 1)}
                   earlier={Arr.get(months, shownIndex + 1)}
-                  unreadSavedOn={(day) =>
-                    unreadStoredCountOf(derivation, patientId, read.stored, Option.some([day]))
-                  }
+                  unreadSavedAt={(ids) => unreadStoredAtCountOf(read.stored, ids)}
                 />
               )),
               Option.getOrElse(() => (

@@ -39,44 +39,14 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  *   issues neither today, so a server that gates update-as-create on `create`
  *   accepts the writes and the set has room to grow without a scope change.
  *
- * `clientId` depends on how this build is being served, because the two ways it
- * is served are two different registrations:
+ * A **production** build, published to `https://importer.wildflowerhealth.io/`,
+ * signs in as the client its App Catalog entry preassigns. The **vite dev
+ * server** signs in as a client no server holds in advance: its first sign-in
+ * asks the Owner, with a warning.
  *
- * - A **production** build is published to
- *   `https://importer.wildflowerhealth.io/` and launches as the `importer`
- *   tile's client, `165cd26573e5ac72378e6ad2d2198330` (seeded by
- *   `0008_seed_wildflower_importer_client`, re-keyed by
- *   `0028_rekey_site_app_clients`), which registers that absolute Pages URL as
- *   a redirect URI.
- * - The **vite dev server** (`vp run -F @wildflowerhealthio/importer-web dev`, on the port
- *   `dev-app-ports.json` pins) is launched through the debug-only
- *   `importer-dev` row (`apps-rust`'s `seed_dev_apps`) and its client,
- *   `57268ff88aea38d6a22de56ae53e2c28` (`authorization-server-rust`'s
- *   `seed_dev_app_clients`), which registers the
- *   dev server's loopback root (`http://localhost:{port}/`) as its redirect.
- *
- * The ids are random (`openssl rand -hex 16`), not the tile ids. Either way
- * `clientId` MUST equal the app row's `client_id`: a launch checks
- * the caller's grant against that client's scopes, and `/authorize` matches the
- * redirect against that client's registered URIs.
- *
- * The scope string MUST equal the `allowed_scopes` JSON array the
- * `authorization-server-rust` migrations seed for the Importer's client — originally
- * `0008_seed_wildflower_importer_client`, widened by
- * `0009_widen_importer_client_write_scopes` (broadens every type to `.cruds` and
- * adds `Practitioner`, `DiagnosticReport`, `Medication`, `MedicationRequest`,
- * `MedicationDispense`, `ServiceRequest`, and `ImagingStudy` writes;
- * `0015_repair_importer_client_write_scopes` re-applies it on an install that
- * skipped it) — element
- * for element: a scope the app requests but the client is not allowed fails the
- * authorize step. Nothing enforces that across the TS/Rust boundary, so the
- * pairing is pinned here, in the migration's own comment, and in
- * [AGENTS.md](../AGENTS.md); the Rust assertion in `authorization-server-rust`'s
- * `clients.rs` mirrors it on the other side. A **dev** build authorizes against
- * the `importer-dev` tile's client instead (the `clientId` selected above), whose
- * `allowed_scopes` live in `authorization-server-rust`'s `seed_dev_app_clients` and carry
- * this same set — widen that copy in step too, or `/authorize` fails only under
- * `vp run -F @wildflowerhealthio/importer-web dev`.
+ * The entry declares this same scope string; `app-catalog-web`'s
+ * `catalog-registrations.test.ts` holds the two together. A scope added here
+ * alone sends the next sign-in to the Owner with a warning.
  *
  * The app root authorizes with it for every launch it starts: one its URL
  * carries (`iss` / `launch`, read off the URL by the app root) and the standalone

@@ -1,22 +1,26 @@
-import { AppsHttpApiClient } from '@wildflowerhealthio/apps-core-js/clients'
-import { Schemas } from '@wildflowerhealthio/apps-core-js/http-api-definition'
-import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
-import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
-import { Effect, Either, Schema } from 'effect'
+import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
+import { launchCatalogApp } from '@wildflowerhealthio/apps-core-js'
+import { Either, Option } from 'effect'
 
 import type { RunAuthed } from '../../../router-context.ts'
-import { encodeLaunchError, type LaunchErrorBody } from './-launch-error.ts'
+import { type LaunchProblem, makeLaunchProblem } from './-launch-error.ts'
 
-/** A launch's answer: the URL for this page to navigate to. */
-type LaunchTarget = Schema.Schema.Type<typeof Schemas.LaunchTargetSchema>
+/** A catalog app the launcher can open: its entry gives a launch URL. */
+interface LaunchableApp {
+  readonly app: AppCatalog.App
+  readonly launchUrl: string
+}
+
+/** `app` as one the launcher can open, if its entry gives a launch URL. */
+const launchableAppOf = (app: AppCatalog.App): Option.Option<LaunchableApp> =>
+  Option.fromNullable(app.launchUrl).pipe(Option.map((launchUrl) => ({ app, launchUrl })))
 
 /**
  * What {@link launchApp} needs to launch an app and follow the result.
  *
- * - `runAuthed`: runs the typed `POST /apps/{id}` with the owner bearer attached
- *   — the launch is scope-gated server-side, so it can't be a raw `fetch`.
- * - `navigate`: moves the tab to the launch URL the server answered with.
- *   Injected so a test can observe it.
+ * - `runAuthed`: runs `$set-context` with the Owner's bearer attached.
+ * - `navigate`: moves the tab to the URL that opens the app. Injected so a
+ *   test can observe it.
  */
 interface LaunchContext {
   readonly runAuthed: RunAuthed
@@ -24,54 +28,21 @@ interface LaunchContext {
 }
 
 /**
- * Launch the app `appId` through `AppsHttpApiClient.LaunchApp` and navigate to
- * the URL the launch answers with. A failure is caught and returned as an
- * encoded `?launchError` body (see {@link postLaunch}), not thrown to the
- * caller.
- *
- * Returns `right` once the page is navigating, or that body on failure, for
- * the caller to reflect into the home route's search (so the banner names the
- * missing scopes for a `403`).
+ * Launches `launchableApp` through `$set-context` and navigates to the URL
+ * that opens it. A failure is not thrown: it is answered as the problem to
+ * show, and nothing navigates. Answers `right` once the page is navigating.
  */
-const launchApp = async (ctx: LaunchContext, appId: string): Promise<Either.Either<void, string>> =>
-  Either.map(await postLaunch(ctx.runAuthed, appId), (target) => {
-    ctx.navigate(target.url)
-  })
-
-const isAppNotFound = Schema.is(Schemas.AppNotFoundSchema)
-
-/**
- * Classify a rejected launch into the {@link LaunchErrorBody} the home banner
- * reads. `runAuthed` rejects with a `FiberFailure`, so unwrap it first.
- */
-const launchErrorBody = (error: unknown): LaunchErrorBody => {
-  const cause = unwrapFiberFailure(error)
-  // `LaunchApp` declares the shared `403 InsufficientScope`, so it decodes with the
-  // `missingScopes` the banner names; a declared `404` decodes to `AppNotFound`.
-  if (isInsufficientScopeBody(cause)) {
-    return { error: 'InsufficientScope', missingScopes: cause.missingScopes }
-  }
-  if (isAppNotFound(cause)) return { error: 'AppNotFound' }
-  return { error: 'LaunchFailed' }
-}
-
-/**
- * Run the launch: on success the launch target it answers with, else the
- * encoded launch-error body.
- */
-const postLaunch = async (
-  runAuthed: RunAuthed,
-  id: string
-): Promise<Either.Either<LaunchTarget, string>> => {
+const launchApp = async (
+  { runAuthed, navigate }: LaunchContext,
+  { app, launchUrl }: LaunchableApp
+): Promise<Either.Either<void, LaunchProblem>> => {
   try {
-    const target = await runAuthed(
-      Effect.flatMap(AppsHttpApiClient, (c) => c.apps.LaunchApp({ path: { id } }))
-    )
-    return Either.right(target)
-  } catch (error: unknown) {
-    return Either.left(encodeLaunchError(launchErrorBody(error)))
+    navigate(await runAuthed(launchCatalogApp({ appId: app.id, launchUrl })))
+    return Either.void
+  } catch (failure: unknown) {
+    return Either.left(makeLaunchProblem(app.name, failure))
   }
 }
 
-export { launchApp }
-export type { LaunchContext }
+export { launchableAppOf, launchApp }
+export type { LaunchableApp, LaunchContext }

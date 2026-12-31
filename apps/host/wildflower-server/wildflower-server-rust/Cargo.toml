@@ -5,7 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 # The Wildflower server: `serve` composes every server slice (the authorization server, FHIR R4,
-# OHIF, tunnel, request log, apps, databases) into the API and serves
+# OHIF, tunnel, request log, databases) into the API and serves
 # it on the tunnel listener, its only listener, over TLS with a certificate
 # it orders itself, until its shutdown token is cancelled, with its `/health` and the reachability monitor that reads it
 # through the public origin. No `tauri` dependency —
@@ -99,7 +99,8 @@ async-trait = "0.1"
 chrono = { workspace = true, features = ["clock", "serde"] }
 # The `server` `/health` check's `SELECT 1` on the shared diesel pool.
 diesel.workspace = true
-wildflowerhealthio-apps = { path = "../apps-rust" }
+# The migrations that drop retired slices' tables (see `src/retired_tables.rs`).
+diesel_migrations.workspace = true
 wildflowerhealthio-databases = { path = "../databases-rust" }
 wildflowerhealthio-fhir-r4 = { path = "../fhir-r4-rust" }
 wildflowerhealthio-authorization-server = { path = "../authorization-server-rust" }

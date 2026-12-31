@@ -202,17 +202,17 @@ mod tests {
                 sid: "sid-1".to_owned(),
                 client_id: "app".to_owned(),
                 browser_name: "Firefox on Linux".to_owned(),
-                requested_scopes: vec!["wildflower/Apps.r".to_owned()],
+                requested_scopes: vec!["wildflower/RequestLog.r".to_owned()],
                 ttl: Duration::minutes(5),
             },
             at(0),
         )
     }
 
-    /// An approval of `wildflower/Apps.r`.
+    /// An approval of `wildflower/RequestLog.r`.
     fn approval() -> SessionWideningApproval {
         SessionWideningApproval {
-            granted_scopes: vec!["wildflower/Apps.r".to_owned()],
+            granted_scopes: vec!["wildflower/RequestLog.r".to_owned()],
         }
     }
 

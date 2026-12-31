@@ -248,6 +248,21 @@
   --color-span-3: #008300; /* green */
   --color-span-4: #2a78d6; /* blue */
   --color-span-5: #e34948; /* red */
+
+  /*
+   * Ordered series slots — series in an order (the sets of a lift), red to
+   * purple, a seventh taking slot 1 again. Separate from the series slots,
+   * which say no order. Neighbours, 6↔1 included, step in lightness so each
+   * pair stays apart for normal and colour-blind vision; the ochre sits below
+   * 3:1 on the card, so these are always named in a legend. Slot 5 is the
+   * `--color-accent-6` step.
+   */
+  --color-ordered-1: #b3132d; /* red */
+  --color-ordered-2: #de5a18; /* orange */
+  --color-ordered-3: #c7a01e; /* ochre */
+  --color-ordered-4: #1f8f2a; /* green */
+  --color-ordered-5: #5680e6; /* blue — the `--color-accent-6` step */
+  --color-ordered-6: #6a2ea6; /* purple */
 }
 
 /* Narrow the `:root` `color-scheme: light dark` default down to the resolved
@@ -378,6 +393,15 @@
   --color-span-3: #008300; /* green */
   --color-span-4: #3987e5; /* blue */
   --color-span-5: #e66767; /* red */
+
+  /* Ordered series slots, dark: lighter steps of the same six for the dark
+   * card; all six clear 3:1. */
+  --color-ordered-1: #d63a48; /* red */
+  --color-ordered-2: #f27a2c; /* orange */
+  --color-ordered-3: #ecc53c; /* yellow */
+  --color-ordered-4: #4cb85a; /* green */
+  --color-ordered-5: #4479e0; /* blue */
+  --color-ordered-6: #c08ef5; /* purple */
 }
 
 /*

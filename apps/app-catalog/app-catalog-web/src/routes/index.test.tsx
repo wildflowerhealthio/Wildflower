@@ -97,6 +97,23 @@ describe('the catalog list at /', () => {
     })
   })
 
+  it('should open and close the filters from the Filter button, which says how many are on', async () => {
+    renderSiteAt('/?tag=fitness&tag=vitals')
+    const filterButton = await screen.findByRole('button', { name: 'Filter (2 on)' })
+    // What the button names, which the stylesheet shows by `data-open` on a phone.
+    const filters = document.getElementById(filterButton.getAttribute('aria-controls') ?? '')
+    const shown = (): readonly unknown[] => [
+      filterButton.getAttribute('aria-expanded'),
+      filters?.dataset['open'],
+    ]
+    expect(filters?.contains(screen.getByRole('button', { name: chipName('Fitness') }))).toBe(true)
+    expect(shown()).toEqual(['false', 'false'])
+    fireEvent.click(filterButton)
+    expect(shown()).toEqual(['true', 'true'])
+    fireEvent.click(filterButton)
+    expect(shown()).toEqual(['false', 'false'])
+  })
+
   it('should list only the apps of a publisher once its chip is pressed', async () => {
     renderSiteAt('/')
     fireEvent.click(await screen.findByRole('button', { name: chipName('The MITRE Corporation') }))

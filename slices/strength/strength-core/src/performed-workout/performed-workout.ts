@@ -81,9 +81,10 @@ interface PlacedSet {
 }
 
 /**
- * The time from the end of one set to the start of a later one; `None` when
- * they overlap or `workoutSpans` has another set under way between them, as
- * on a record of two lifts done in turns: the lifter was not resting.
+ * The time from `from` to `to`, as from the end of one set, or the start of a
+ * warm-up, to the start of a later set; `None` when `to` is earlier, or
+ * `workoutSpans` has a set under way between them, as on a record of two lifts
+ * done in turns: the lifter was not resting.
  */
 const uninterruptedTimeBetween = (
   workoutSpans: readonly ExerciseSetObservation.Span[],
@@ -256,9 +257,13 @@ const forEachCompleted = (history: LiftProgress.History): readonly Type[] => {
   )
 }
 
-/** Reps completed in a set. */
+/** Reps completed in a set, clean or not. */
 const repsOf = ({ exerciseSetObservation }: PerformedSet): number =>
   ExerciseSetObservation.repsOf(exerciseSetObservation)
+
+/** Whether every rep of a set was made with clean form (`ExerciseSetObservation.isClean`). */
+const isClean = ({ exerciseSetObservation }: PerformedSet): boolean =>
+  ExerciseSetObservation.isClean(exerciseSetObservation)
 
 /** When the lifter rested just before a timed set, from the end of the set before it; `None` when that isn't known. */
 const restSpanBefore = ({
@@ -320,6 +325,7 @@ const firstShortSetWithRest = ({ performedSets }: PerformedLift): Option.Option<
 export {
   firstShortSetWithRest,
   forEachCompleted,
+  isClean,
   isTimed,
   lengthIfTimed,
   repsOf,
@@ -328,5 +334,6 @@ export {
   restSpanBefore,
   TimeBefore,
   tookOf,
+  uninterruptedTimeBetween,
 }
 export type { Outcome, PerformedLift, PerformedSet, SetTiming, Type }

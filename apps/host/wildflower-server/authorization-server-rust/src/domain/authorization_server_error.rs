@@ -68,6 +68,14 @@ pub enum AuthorizationServerError {
         /// The server-defined client the caller named.
         client_id: String,
     },
+    /// The client is one the host ensures at every boot (the Launcher's, the
+    /// Authorization app's) — the registration endpoint's **403**: it can't
+    /// register over one or delete one, so the Owner's way in stays. Nothing
+    /// is written when it is raised.
+    HostEnsuredClient {
+        /// The host-ensured client the caller named.
+        client_id: String,
+    },
     /// The caller asked the registration endpoint to delete its own client —
     /// a **403**: an app can't delete itself into a "new app" warning.
     /// Nothing is written when it is raised.
@@ -188,6 +196,12 @@ impl std::fmt::Display for AuthorizationServerError {
                 write!(
                     f,
                     "the server-defined client {client_id} cannot be registered over or deleted"
+                )
+            }
+            AuthorizationServerError::HostEnsuredClient { client_id } => {
+                write!(
+                    f,
+                    "the host-ensured client {client_id} cannot be registered over or deleted"
                 )
             }
             AuthorizationServerError::OwnClient { client_id } => {

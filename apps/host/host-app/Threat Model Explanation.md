@@ -13,20 +13,27 @@ Everything lives under one data root, laid out in the
 encrypted by the app: no SQLCipher, no keychain or keystore, no stronghold.
 Protection is the OS sandbox plus file modes.
 
-| File                                  | Holds                                                                                                              | Mode                |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------- |
-| `servers/<domain>/health-data.sqlite` | Every FHIR record; HFS settings and export jobs                                                                    | default             |
-| `servers/<domain>/fhir-exports/`      | Bulk-export NDJSON and `$sql-export` files                                                                         | default             |
-| `servers/<domain>/wildflower.sqlite`  | RSA signing key (private components, plaintext), grants, token hashes, browser sessions, request log, app registry | default             |
-| `servers/<domain>/certificates/`      | The TLS private key (PKCS#8), chain and history                                                                    | 0700 on Unix        |
-| `acme-account/`                       | The ACME account key per CA, shared by the install                                                                 | 0700 on Unix        |
-| `servers.json`                        | Each server's tunnel token in plaintext, relay pin, run policy                                                     | 0600                |
-| webview `localStorage`                | The telemetry consent answer                                                                                       | platform            |
-| `Wildflower Recordings/` (outside)    | `.har` recordings, response bodies unanonymized                                                                    | user-visible folder |
+| File                                  | Holds                                                                                                                 | Mode                |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `servers/<domain>/health-data.sqlite` | Every FHIR record; HFS settings and export jobs                                                                       | default             |
+| `servers/<domain>/fhir-exports/`      | Bulk-export NDJSON and `$sql-export` files                                                                            | default             |
+| `servers/<domain>/wildflower.sqlite`  | RSA signing key (private components, plaintext), grants, token hashes, browser sessions, registered apps, request log | default             |
+| `servers/<domain>/certificates/`      | The TLS private key (PKCS#8), chain and history                                                                       | 0700 on Unix        |
+| `acme-account/`                       | The ACME account key per CA, shared by the install                                                                    | 0700 on Unix        |
+| `servers.json`                        | Each server's tunnel token in plaintext, relay pin, run policy                                                        | 0600                |
+| webview `localStorage`                | The telemetry consent answer                                                                                          | platform            |
+| `Wildflower Recordings/` (outside)    | `.har` recordings, response bodies unanonymized                                                                       | 0600 on macOS/Linux |
 
 The data root itself is its user's only (mode 0700) on macOS, Linux and
 Android, so the files written under it with the default mode are out of other
-accounts' reach.
+accounts' reach. The recordings live outside it, in a folder the person can
+find and open. On macOS and Linux each recording is created readable by its
+owner only (mode 0600), and so are the folder and any missing parent of it
+when the app creates them (mode 0700). A folder that already exists keeps its
+mode, and a recording keeps the mode it was created with, so recordings saved
+earlier are as they were. In a folder other accounts can list, they see the
+recordings' names, which carry the portal's host. On Android and iOS
+recordings keep the platform's defaults.
 
 What the platform adds, and what it does not:
 
@@ -40,8 +47,8 @@ What the platform adds, and what it does not:
 - **macOS.** The App Store build is sandboxed; the Developer ID build is
   not. Both keep the data under the user's Library.
 - **Windows and Linux.** The user account is the boundary: on Linux through
-  the data root's mode, on Windows through the ACLs its files inherit from
-  the data root.
+  the modes of the data root and of each recording, on Windows through the
+  ACLs files inherit from their folder.
 
 A device compromise, a readable backup, or a copy of the `Documents` folder
 is therefore a full compromise: records, the signing key, the TLS key and

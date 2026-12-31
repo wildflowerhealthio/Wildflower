@@ -26,6 +26,14 @@ Sets the server up again over the same databases, as a start of a new run does, 
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs restart}}
 
+### `restart_with_host_app_urls`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs restart_with_host_app_urls}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs HostAppUrls}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs HOST_APP_URLS}}
+
 ### `set_up_over`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs set_up_over}}
@@ -206,6 +214,18 @@ These walk an authorization-code request through the pages a browser and the Own
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs owner_revocation_request}}
 
+### `list_clients`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs list_clients}}
+
+### `listed_clients`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs listed_clients}}
+
+### `find_client`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs find_client}}
+
 ### `patch_client`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs patch_client}}
@@ -385,18 +405,6 @@ The helpers of [Same-Device Sign-In](<Same Device Sign In Explanation.md>).
 ## `integration::client_management`
 
 The helpers of [Client Management](<Client Management Explanation.md>).
-
-### `list_clients`
-
-{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_management.rs list_clients}}
-
-### `listed_clients`
-
-{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_management.rs listed_clients}}
-
-### `find_client`
-
-{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_management.rs find_client}}
 
 ### `stored_disabled_at`
 

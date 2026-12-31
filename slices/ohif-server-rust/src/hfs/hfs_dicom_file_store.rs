@@ -6,6 +6,7 @@ use base64::Engine;
 use bytes::Bytes;
 use serde_json::Value;
 use tower::ServiceExt;
+use wildflowerhealthio_shared_structures::fhir_id::is_fhir_id;
 
 use crate::domain::{DicomFile, DicomFileError, DicomFileStore};
 
@@ -103,16 +104,6 @@ impl DicomFileStore for HfsDicomFileStore {
     }
 }
 
-/// Whether `id` matches the FHIR `id` grammar `[A-Za-z0-9\-\.]{1,64}` — the
-/// allowlist that keeps a percent-decoded path segment (`/`, `?`, `#`, spaces)
-/// from re-targeting or breaking the HFS sub-request URI.
-fn is_fhir_id(id: &str) -> bool {
-    (1..=64).contains(&id.len())
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'.')
-}
-
 /// Re-drive HFS's router with an in-process `GET`, forwarding the bearer token.
 async fn delegate_get(
     router: &Router,
@@ -159,21 +150,4 @@ async fn read_json(response: axum::response::Response) -> Result<Value, DicomFil
         context: "parse sub-response JSON",
         source: err.to_string(),
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::is_fhir_id;
-
-    #[test]
-    fn fhir_ids_are_alphanumerics_dashes_and_dots_up_to_64() {
-        assert!(is_fhir_id("doc-1.2"));
-        assert!(is_fhir_id(&"a".repeat(64)));
-        assert!(!is_fhir_id(""));
-        assert!(!is_fhir_id(&"a".repeat(65)));
-        assert!(!is_fhir_id("doc-1/_history/1"));
-        assert!(!is_fhir_id("doc-1?_summary=true"));
-        assert!(!is_fhir_id("doc-1#fragment"));
-        assert!(!is_fhir_id("doc_1"));
-    }
 }

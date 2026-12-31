@@ -30,6 +30,7 @@ import {
   failedRepsArb,
   issuePathsOf,
   made,
+  notCleanOf,
   trainingPlanDefinitionArb,
   trainingPlanDefinitionExerciseAndRequestArb,
   performedWorkoutAt,
@@ -489,6 +490,89 @@ describe('ExerciseRequest.isMetBy', () => {
         ([exerciseRequest, [expected, reps]]) => {
           expect(ExerciseRequest.isMetBy(exerciseRequest, attemptOf(exerciseRequest, reps))).toBe(
             expected
+          )
+        }
+      ),
+      { numRuns: RUNS }
+    )
+  })
+
+  /** The one attempt `reps` make at `exerciseRequest`, its set at `notCleanSetIndex` not clean. */
+  const attemptWithSetNotClean = (
+    exerciseRequest: ExerciseRequest.Type,
+    reps: readonly number[],
+    notCleanSetIndex: number
+  ): ExerciseRequest.Attempt => {
+    const attempt = attemptOf(exerciseRequest, reps)
+    const { workoutProcedure } = attempt
+    return {
+      workoutProcedure,
+      exerciseSetObservations: Arr.map(
+        attempt.exerciseSetObservations,
+        (exerciseSetObservation, setIndex) =>
+          setIndex === notCleanSetIndex
+            ? notCleanOf({ exerciseRequest, workoutProcedure, exerciseSetObservation })
+            : exerciseSetObservation
+      ),
+    }
+  }
+
+  it('should not be met by five fives with the third not clean, a set that failed without falling short', () => {
+    // Arrange
+    const squat = squatAt(135)
+    const attempt = attemptWithSetNotClean(squat, [5, 5, 5, 5, 5], 2)
+    const exerciseSetObservation = attempt.exerciseSetObservations[2]
+    if (exerciseSetObservation === undefined) throw new Error('a third set')
+    const third = { exerciseSetObservation, setIndex: 2 }
+
+    // Assert
+    expect(ExerciseRequest.isMetBy(squat, attempt)).toBe(false)
+    expect(ExerciseRequest.isShortSet(squat, third)).toBe(false)
+    expect(ExerciseRequest.isFailedSet(squat, third)).toBe(true)
+  })
+
+  it('should fail a met attempt once any one set it asks for is not clean, and never for a set past those', () => {
+    fc.assert(
+      fc.property(
+        exerciseRequestArb.chain((exerciseRequest) =>
+          fc.tuple(fc.constant(exerciseRequest), successfulRepsArb(exerciseRequest), fc.nat())
+        ),
+        ([exerciseRequest, reps, anyIndex]) => {
+          // Arrange
+          const notCleanSetIndex = anyIndex % reps.length
+          const isAskedFor = notCleanSetIndex < ExerciseRequest.setsOf(exerciseRequest)
+
+          // Act
+          const attempt = attemptWithSetNotClean(exerciseRequest, reps, notCleanSetIndex)
+
+          // Assert
+          expect(ExerciseRequest.isMetBy(exerciseRequest, attempt)).toBe(!isAskedFor)
+          expect(
+            attempt.exerciseSetObservations.map((exerciseSetObservation, setIndex) =>
+              ExerciseRequest.isFailedSet(exerciseRequest, { exerciseSetObservation, setIndex })
+            )
+          ).toEqual(reps.map((_, setIndex) => isAskedFor && setIndex === notCleanSetIndex))
+        }
+      ),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('should fail a clean set exactly when it fell short', () => {
+    fc.assert(
+      fc.property(
+        exerciseRequestArb.chain((exerciseRequest) =>
+          fc.tuple(
+            fc.constant(exerciseRequest),
+            fc.oneof(successfulRepsArb(exerciseRequest), failedRepsArb(exerciseRequest))
+          )
+        ),
+        ([exerciseRequest, reps]) => {
+          const sets = attemptOf(exerciseRequest, reps).exerciseSetObservations.map(
+            (exerciseSetObservation, setIndex) => ({ exerciseSetObservation, setIndex })
+          )
+          expect(sets.map((set) => ExerciseRequest.isFailedSet(exerciseRequest, set))).toEqual(
+            sets.map((set) => ExerciseRequest.isShortSet(exerciseRequest, set))
           )
         }
       ),

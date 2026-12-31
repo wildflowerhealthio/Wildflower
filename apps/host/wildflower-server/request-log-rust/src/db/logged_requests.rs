@@ -7,7 +7,6 @@
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use diesel::dsl::max;
 use diesel::prelude::*;
 use diesel::sql_types::{BigInt, Integer, Nullable, Text, TimestamptzSqlite};
 use wildflowerhealthio_persistence::PooledDieselConnection;
@@ -226,9 +225,9 @@ pub(super) fn insert_requests(
     Ok(())
 }
 
-/// Delete `caller_class`'s rows at least `row_cap` ids behind its newest one.
-/// Reads the class's newest id and deletes below it in one transaction, each
-/// through the class's partial index on `id`. Backs
+/// Delete `caller_class`'s rows beyond its `row_cap` newest. Reads the id of
+/// the class's newest row past the cap and deletes the class's rows at or
+/// below it, in one transaction. Backs
 /// [`SqliteRequestLogStore::delete_requests_beyond_cap`](crate::db::SqliteRequestLogStore).
 ///
 /// # Errors
@@ -242,33 +241,39 @@ pub(super) fn delete_requests_beyond_cap(
     conn.transaction::<_, diesel::result::Error, _>(|conn| match caller_class {
         CallerClass::Verified => {
             let in_class = logged_requests::client_id.is_not_null();
-            let newest_id: Option<i64> = logged_requests::table
+            let newest_id_past_cap: Option<i64> = logged_requests::table
                 .filter(in_class)
-                .select(max(logged_requests::id))
-                .first(conn)?;
-            let Some(newest_id) = newest_id else {
+                .select(logged_requests::id)
+                .order(logged_requests::id.desc())
+                .offset(row_cap)
+                .first(conn)
+                .optional()?;
+            let Some(newest_id_past_cap) = newest_id_past_cap else {
                 return Ok(0);
             };
             diesel::delete(
                 logged_requests::table
                     .filter(in_class)
-                    .filter(logged_requests::id.le(newest_id - row_cap)),
+                    .filter(logged_requests::id.le(newest_id_past_cap)),
             )
             .execute(conn)
         }
         CallerClass::Unverified => {
             let in_class = logged_requests::client_id.is_null();
-            let newest_id: Option<i64> = logged_requests::table
+            let newest_id_past_cap: Option<i64> = logged_requests::table
                 .filter(in_class)
-                .select(max(logged_requests::id))
-                .first(conn)?;
-            let Some(newest_id) = newest_id else {
+                .select(logged_requests::id)
+                .order(logged_requests::id.desc())
+                .offset(row_cap)
+                .first(conn)
+                .optional()?;
+            let Some(newest_id_past_cap) = newest_id_past_cap else {
                 return Ok(0);
             };
             diesel::delete(
                 logged_requests::table
                     .filter(in_class)
-                    .filter(logged_requests::id.le(newest_id - row_cap)),
+                    .filter(logged_requests::id.le(newest_id_past_cap)),
             )
             .execute(conn)
         }
@@ -518,6 +523,57 @@ mod tests {
         assert_eq!(
             rows(&store).iter().map(|(id, _)| *id).collect::<Vec<_>>(),
             vec![2, 5, 6, 7]
+        );
+    }
+
+    /// The verified cap counts verified rows, not ids: unverified rows between
+    /// them don't push a verified row out while the class is within its cap.
+    #[test]
+    fn the_verified_cap_counts_verified_rows_past_unverified_ones() {
+        let store = store();
+        let now = SystemTime::now();
+        // id 1 verified, 2–6 unverified, 7 verified.
+        let mut requests = vec![forwarded_request(Some("lifting"), now)];
+        requests.extend((0..5).map(|_| forwarded_request(None, now)));
+        requests.push(forwarded_request(Some("lifting"), now));
+        store.insert_requests(&requests).expect("insert");
+
+        assert_eq!(
+            store
+                .delete_requests_beyond_cap(CallerClass::Verified, 3)
+                .expect("trim"),
+            0
+        );
+        assert_eq!(
+            rows(&store).len(),
+            7,
+            "two verified rows sit within a cap of 3"
+        );
+    }
+
+    /// The unverified cap counts unverified rows, not ids: verified rows
+    /// between them don't push an unverified row out while the class is within
+    /// its cap.
+    #[test]
+    fn the_unverified_cap_counts_unverified_rows_past_verified_ones() {
+        let store = store();
+        let now = SystemTime::now();
+        // id 1 unverified, 2–6 verified, 7 unverified.
+        let mut requests = vec![forwarded_request(None, now)];
+        requests.extend((0..5).map(|_| forwarded_request(Some("lifting"), now)));
+        requests.push(forwarded_request(None, now));
+        store.insert_requests(&requests).expect("insert");
+
+        assert_eq!(
+            store
+                .delete_requests_beyond_cap(CallerClass::Unverified, 3)
+                .expect("trim"),
+            0
+        );
+        assert_eq!(
+            rows(&store).len(),
+            7,
+            "two unverified rows sit within a cap of 3"
         );
     }
 

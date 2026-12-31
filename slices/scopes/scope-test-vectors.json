@@ -21,7 +21,6 @@
     },
     { "scope": "wildflower/*.rs", "kind": "wildflower", "rendered": "wildflower/*.rs" },
     { "scope": "wildflower/Token.d", "kind": "wildflower", "rendered": "wildflower/Token.d" },
-    { "scope": "wildflower/Apps.r", "kind": "wildflower", "rendered": "wildflower/Apps.r" },
     {
       "scope": "wildflower/Client.cruds",
       "kind": "wildflower",
@@ -102,11 +101,22 @@
     { "allowed": "wildflower/Grant.cruds", "requested": "system/Grant.r", "covers": false },
     { "allowed": "wildflower/*.cruds", "requested": "wildflower/Token.d", "covers": true },
     { "allowed": "wildflower/Token.cruds", "requested": "wildflower/Token.d", "covers": true },
-    { "allowed": "wildflower/*.cruds", "requested": "wildflower/Apps.r", "covers": true },
-    { "allowed": "wildflower/Apps.cruds", "requested": "wildflower/Apps.r", "covers": true },
-    { "allowed": "wildflower/Apps.cruds", "requested": "wildflower/Grant.r", "covers": false },
+    {
+      "allowed": "wildflower/RequestLog.cruds",
+      "requested": "wildflower/RequestLog.r",
+      "covers": true
+    },
+    {
+      "allowed": "wildflower/RequestLog.cruds",
+      "requested": "wildflower/Grant.r",
+      "covers": false
+    },
     { "allowed": "wildflower/*.cruds", "requested": "wildflower/RequestLog.r", "covers": true },
-    { "allowed": "wildflower/Apps.cruds", "requested": "wildflower/RequestLog.r", "covers": false },
+    {
+      "allowed": "wildflower/Client.cruds",
+      "requested": "wildflower/RequestLog.r",
+      "covers": false
+    },
     { "allowed": "wildflower/*.rd", "requested": "wildflower/BrowserSession.d", "covers": true },
     {
       "allowed": "wildflower/Grant.cruds",

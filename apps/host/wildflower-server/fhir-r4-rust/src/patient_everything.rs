@@ -15,6 +15,10 @@
 //! exactly as it would for a direct `GET /Patient/{id}` — a token that can't read
 //! the Patient gets the same `401`/`403` here, propagated verbatim.
 //!
+//! The `{id}` goes into each sub-request's path, so the handler takes only an
+//! id of FHIR's grammar ([`is_fhir_id`]); any other names no Patient and
+//! answers `404` with no sub-request.
+//!
 //! **In-process re-drive invariant:** see [`crate::delegate`] — this handler's
 //! delegated reads (the primary Patient, each related-type search) go through
 //! [`crate::delegate::delegate_get`] and [`crate::delegate::read_json`].
@@ -60,8 +64,9 @@ use axum::response::{IntoResponse, Json, Response};
 use axum::Router;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use wildflowerhealthio_shared_structures::fhir_id::is_fhir_id;
 
-use crate::delegate::{delegate_get, read_json};
+use crate::delegate::{delegate_get, not_found, read_json};
 
 /// Upper bound on bytes buffered from a single delegated search *page* body.
 /// Pages are bounded by HFS's `max_page_size`, so one body stays well under
@@ -134,6 +139,12 @@ pub(crate) async fn patient_everything_handler(
     headers: HeaderMap,
 ) -> Response {
     let fhir_base = &state.fhir_base;
+
+    // The id arrives percent-decoded and goes into each sub-request's path, so
+    // only an id of FHIR's grammar reaches one: any other names no Patient.
+    if !is_fhir_id(&id) {
+        return not_found(&format!("{id:?} is not a FHIR resource id"));
+    }
 
     // 1. Read the primary Patient by delegating to HFS. Any non-200 (`404` for a
     //    missing patient, `401`/`403` when scopes are lacking, `503`, …) is

@@ -79,10 +79,12 @@ void side_bar_draw(GContext *ctx, const LogView *view, const LogLayout *layout, 
     log_view_select(view)
   );
   bool changes_answer = log_view_changes_answer(view);
-  if (changes_answer || view->cursor > 0) {
+  // Up and Down do nothing while a warm-up is under way.
+  bool moves = view->log.end != EndHasWarmUpUnderWay;
+  if (changes_answer || (moves && view->cursor > 0)) {
     prv_draw_arrow(ctx, GPoint(center, bar.origin.y + ARROW_FROM_EDGE), -1);
   }
-  if (changes_answer || view->cursor + 1 < workout_log_stop_count(&view->log)) {
+  if (changes_answer || (moves && view->cursor + 1 < workout_log_stop_count(&view->log))) {
     prv_draw_arrow(ctx, GPoint(center, bar.origin.y + bar.size.h - ARROW_FROM_EDGE), 1);
   }
 }

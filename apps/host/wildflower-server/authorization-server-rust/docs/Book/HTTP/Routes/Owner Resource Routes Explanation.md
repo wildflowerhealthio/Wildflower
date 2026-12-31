@@ -57,7 +57,7 @@ The [Smoke](<../../Integration Tests/Smoke Explanation.md>), [Grant Flows](<../.
 
 ### `list_all`
 
-The list comes from the [clients reader](<../../Capabilities/Access/Clients Explanation.md>)'s [`list`](<../../Capabilities/Access/Clients Explanation.md#item-ClientsReader--list>), as [`ClientView`](<../../Capabilities/Access/Clients Explanation.md#item-ClientView>)s. The secret's hash never leaves the server, and the essential apps (see [`is_essential_client`](<../../Domain/Client Explanation.md#item-is_essential_client>)) are marked so the list offers no switch for them.
+The list comes from the [clients reader](<../../Capabilities/Access/Clients Explanation.md>)'s [`list`](<../../Capabilities/Access/Clients Explanation.md#item-ClientsReader--list>), as [`ClientView`](<../../Capabilities/Access/Clients Explanation.md#item-ClientView>)s. The secret's hash never leaves the server, and the essential apps (see [`is_essential_client`](<../../Domain/Client Explanation.md#item-is_essential_client>)) are marked so the list offers no switch for them. **Each app also says whether the registration endpoint will refuse to register over or delete it, and why**: `kept` is `server_defined` or `host_ensured`, as the refusal names it, and `null` for an app it won't refuse. An app registered for a HALO catalog entry carries it as `softwareId`, `null` for any other. `PATCH` answers with the same body.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/clients/list_all.rs ClientBody}}
 
@@ -135,7 +135,7 @@ The handler reads through the [clients reader](<../../Capabilities/Access/Client
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/delete_by_id.rs handle_delete_client}}
 
-The [Client Registration](<../../Integration Tests/Client Registration Explanation.md>) tests hold these routes to registering under a presented or a minted id, reading back through the `registration_client_uri`, a registered client signing in with no change shown, filling only a seeded client's blanks, refusing metadata outside a registration or contradicting itself and the RFCs' error codes, ignoring unknown metadata, the input limits, no `PUT`, no caching, no route without a token, the delete cascade with a code, a device request and an access token outliving neither a delete nor a registration again, the caller's own client, the server-defined clients and the three scopes.
+The [Client Registration](<../../Integration Tests/Client Registration Explanation.md>) tests hold these routes to registering under a presented or a minted id, reading back through the `registration_client_uri`, a registered client signing in with no change shown, filling only a seeded client's blanks, refusing metadata outside a registration or contradicting itself and the RFCs' error codes, ignoring unknown metadata, the input limits, no `PUT`, no caching, no route without a token, the delete cascade with a code, a device request and an access token outliving neither a delete nor a registration again, the caller's own client, the server-defined clients, the clients the host ensures (and a preview of the launcher signing in under its client) and the three scopes.
 
 ## `http::routes::browser_sessions`
 

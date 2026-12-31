@@ -122,7 +122,10 @@ the row is created or widened only when the Owner approves — see
   does the seeding every boot runs.
 
 - **Owner management:** `GET /authorization/clients` lists every row (never the
-  secret hash) with an `essential` flag and its `refreshPolicy`.
+  secret hash) with an `essential` flag, its `refreshPolicy`, its
+  `softwareId`, and `kept`, why the registration endpoint refuses it:
+  `server_defined` or `host_ensured`, as the refusal names it. Each is
+  `null` when there is nothing to say.
   `PATCH /authorization/clients/:clientId` takes one of two bodies and answers
   with the updated row. `{ "refreshPolicy": … }` replaces the whole policy,
   each limit in seconds between one and the ceiling, or `null`.
@@ -196,7 +199,9 @@ the row is created or widened only when the Owner approves — see
   `response_types` other than `code` for the `authorization_code` grant and
   none without it, or `offline_access` without `refresh_token`. A
   server-defined client is read here but never registered over or deleted
-  (`403 ServerDefinedClient`), and no caller deletes its own client (`403
+  (`403 ServerDefinedClient`), nor is the Launcher's or the Authorization
+  app's client, which the host ensures at every boot (`403
+  HostEnsuredClient`), and no caller deletes its own client (`403
   OwnClient`). The routes take `wildflower/Client.c`, `.r` and `.d`, which
   the Owner's browser sessions, the Launcher, the Server API Console and any
   client approved on first use with `wildflower/*.cruds` hold.
@@ -220,18 +225,41 @@ Both are [essential clients](#essential-client), which can't be disabled.
 
 A client the Owner can't lose without being stuck: the
 [Wildflower host app](#wildflower-host-app)'s, which is how
-the Owner reaches the server at all, and the browser-session client
+the Owner reaches the server at all, the browser-session client
 (`BROWSER_SESSION_CLIENT_ID`), which every [browser session](#browser-session)'s
-token is issued to. Disabling either would leave the Owner no way in, so a
+token is issued to, and the two [host-ensured clients](#host-ensured-client),
+the Launcher's and the Authorization app's. Disabling any would leave the
+Owner no way in, so a
 `PATCH /authorization/clients/:clientId` that sets a `disabledAt` on one is
 refused with a `409 EssentialClient`, and nothing is written. Re-enabling one
 stays allowed, so an essential client disabled out of band (direct SQL) can be
 recovered; while the browser-session client is disabled that way,
 `/oauth/sign-in` signs no browser in and `/oauth/pair` starts no
-[browser pairing](#browser-pairing). `GET /authorization/clients` flags both
-`essential`, and the "Trusted Apps" list offers them no switch. The rule lives
+[browser pairing](#browser-pairing). `GET /authorization/clients` flags each
+`essential`, and the "Trusted Apps" list offers it no switch. The rule lives
 in one place, `is_essential_client`, which the client reader and disabler
 share.
+
+### Host-ensured client
+
+A client the host ensures at every boot: the Launcher's
+(`LAUNCHER_CLIENT_ID`) and the Wildflower Authorization app's
+(`AUTHORIZATION_APP_CLIENT_ID`), the Owner's way in from a browser. Every
+boot sets each row's registration to exactly what the host defines: one
+redirect, the folder of the page the server is configured to open the app
+at (what the app presents when opened there), the app's own scopes, and the
+authorization-code and refresh grants. It inserts a missing row, enables a
+disabled one, drops what an approval added since the last boot, and widens
+the scopes with no approval when a build asks for more. Both are
+[essential](#essential-client), so `PATCH` can't disable them (`409
+EssentialClient`), and the registration endpoint refuses to register over or
+delete either, with or without a row (`403 HostEnsuredClient`). Between boots
+each is [trusted on first use](#trust-on-first-use), not server-defined, so a
+copy of the app served elsewhere, such as a PR preview, still signs in under
+the same client through the Owner's warning, and the approval lasts until
+the server next starts. The rule lives in one place, `is_host_ensured_client`,
+which the registrar, the deleter and `is_essential_client` share, and
+`GET /authorization/clients` marks both `kept: "host_ensured"`.
 
 ### Trust on first use
 
@@ -349,7 +377,7 @@ went on for the same app before (a row in
 ### LaunchContext
 
 One SMART App Launch `launch` value this server handed out, and what it
-binds. An in-process launcher (the apps slice's `POST /apps/{id}`, the base's
+binds. An in-process launcher (the FHIR server's `$set-context`, the base's
 Launch) mints it through the authorization server's `LaunchContextMinter` and puts it in the
 app's launch URL; the app forwards it to `/oauth/authorize`.
 
@@ -1315,7 +1343,8 @@ The standard OAuth 2.0 grant for browser-redirect flows. `/oauth/authorize`
 requires `response_type=code` (RFC 6749 §4.1.1 makes the parameter
 REQUIRED; `code` is the only value we implement — anything else is
 rejected as `unsupported_response_type`). The `/oauth/token`
-endpoint dispatches on `grant_type`; the `authorization_code` branch
+endpoint dispatches on `grant_type` (a grant type it does not take is
+`unsupported_grant_type`, an empty or missing one `invalid_request`); the `authorization_code` branch
 verifies PKCE + redirect_uri + client_id match the issued code, then
 mints a JWT.
 
