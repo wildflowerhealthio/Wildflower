@@ -109,7 +109,7 @@ const DatabasesView = ({
       <p className="text-body-3">
         Download a copy of a database to keep, or delete it from this device. Deleting your health
         data erases your clinical records here; deleting the app database resets access grants and
-        the apps catalogue.
+        the apps added to this server.
       </p>
 
       {hasPendingDeletion ? (
