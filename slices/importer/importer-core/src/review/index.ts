@@ -19,6 +19,7 @@ export {
   recordsToCombineOf,
 } from './combine-incoming-records.ts'
 export type { CombineCandidate, RecordsToCombine } from './combine-incoming-records.ts'
+export { applySamePersonAnswer, type SamePersonAnswer } from './apply-same-person-answer.ts'
 export {
   editOfTerminalFrom,
   SetAsideReason,

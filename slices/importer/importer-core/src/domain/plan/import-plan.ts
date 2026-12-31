@@ -96,10 +96,6 @@ const withEntries = (plan: Type, entries: readonly PlanEntry.Type[]): Type => ({
 const get = (plan: Type, key: RecordKey.Type): Option.Option<PlanEntry.Type> =>
   Arr.findFirst(plan.entries, (entry) => RecordKeyed.sameKey(entry, key))
 
-/** Whether `plan` holds an entry for the record under `key`. */
-const has = (plan: Type, key: RecordKey.Type): boolean =>
-  Arr.some(plan.entries, (entry) => RecordKeyed.sameKey(entry, key))
-
 /** `plan` with each entry of a record under one of `keys` replaced by what `modify` makes of it. */
 const modifyEntries = ({
   plan,
@@ -367,7 +363,6 @@ const keysWithEditRemoved = ({
 export {
   choose,
   get,
-  has,
   idIfAdded,
   isUndecided,
   keysToDecide,

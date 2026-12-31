@@ -17,6 +17,7 @@ import {
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
+  SamePersonQuestion,
 } from '../domain/index.ts'
 
 /**
@@ -142,16 +143,19 @@ const entryInCombination = (entry: PlanEntry.Type): Either.Either<PlanEntry.Type
 /**
  * `plan` with each record under one of `otherConstituents` combined into the
  * one under `terminal`, and that one's edit made `editOfTerminal`. It is
- * one choice for the other constituents and one edit, each made as any
- * other is:
+ * a choice for the other constituents, one for a terminal record that needs
+ * it, and one edit, each made as any other is:
  *
  * 1. The records under `otherConstituents` are combined into the one under
  *    `terminal` (`ImportPlan.choose` with `CombineIntoIncomingRecord`). That
  *    removes their own edits, as any choice that changes the record a record
- *    goes into does, by a merge or a combination. The terminal record keeps
- *    the choice it has, and the other constituents of each of
- *    `otherConstituents` come along as they are.
- * 2. The terminal record's edit is `editOfTerminal` from then on
+ *    goes into does, by a merge or a combination. The other constituents of
+ *    each of `otherConstituents` come along as they are.
+ * 2. A terminal record that waited only on a same-person question
+ *    (`SamePersonQuestion.isStillUndecided`) is saved as new: with who it is
+ *    said, nothing else of it is open. Any other keeps the choice it has, or
+ *    none: one with an uncertain server match is still asked about.
+ * 3. The terminal record's edit is `editOfTerminal` from then on
  *    (`ImportPlan.setEdit`): `Some` sets it, and `None` clears the one it
  *    had.
  *
@@ -189,15 +193,15 @@ const combineIncomingRecords = (
       return yield* Either.left(CombineRefusal.UndefinedForConstituents({ record: terminal }))
     }
     yield* Either.all(otherConstituents.map((key) => entryToCombine(plan, terminalEntry, key)))
-    return ImportPlan.setEdit(
-      ImportPlan.choose(
-        plan,
-        otherConstituents,
-        RecordChoice.CombineIntoIncomingRecord({ nextConstituent: terminal })
-      ),
-      terminal,
-      editOfTerminal
+    const withOtherConstituentsCombined = ImportPlan.choose(
+      plan,
+      otherConstituents,
+      RecordChoice.CombineIntoIncomingRecord({ nextConstituent: terminal })
     )
+    const withTerminalDecided = SamePersonQuestion.isStillUndecided(terminalEntry)
+      ? ImportPlan.choose(withOtherConstituentsCombined, [terminal], RecordChoice.SaveAsNewRecord())
+      : withOtherConstituentsCombined
+    return ImportPlan.setEdit(withTerminalDecided, terminal, editOfTerminal)
   })
 
 export { combineCandidatesOfType, combineIncomingRecords, CombineRefusal, recordsToCombineOf }

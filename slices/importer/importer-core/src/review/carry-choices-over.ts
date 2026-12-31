@@ -23,6 +23,7 @@ import {
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
+  SamePersonQuestion,
 } from '../domain/index.ts'
 import { type MergeSequencesByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
 import { otherRecordCollidingWith } from './choose-existing.ts'
@@ -98,12 +99,12 @@ const existingRecordIn = (
  *   `fromEntry` lacked ({@link hasNewMatch}): the reviewer chose with that
  *   server record never offered, so they decide again and it is `None`. It
  *   is `None` too for a record only its edit, which is not carried over,
- *   names a patient of ({@link onlyEditNamesPatient}).
- * - A combination into an incoming record is carried over as it is, unless
- *   `toPlan` holds no record under its key, or `toEntry` has a match
- *   `fromEntry` lacked, as for Save as new, or an identity match on the
- *   server that may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`),
- *   which is where it goes.
+ *   names a patient of ({@link onlyEditNamesPatient}), and for one `toPlan`
+ *   asks about in a same-person question
+ *   (`Suggestion.MatchesIncomingRecords`): which people the files hold can
+ *   change with their settings, so who is one person is asked afresh.
+ * - A combination into an incoming record is never carried over. Its content
+ *   is in an edit, and no edit is carried over.
  * - Don't add is carried over as it is.
  */
 const choiceCarriedOverOf = ({
@@ -142,15 +143,10 @@ const choiceCarriedOverOf = ({
         })
       )
     }),
-    Match.tag('CombineIntoIncomingRecord', ({ nextConstituent }) => {
-      const goesToServerRecord = PlanEntry.hasIdentityMatchThatMayBeItsOwn(toEntry)
-      const hasMatchNotYetOffered = hasNewMatch({ fromEntry, toEntry })
-      const isOtherRecordGone = !ImportPlan.has(toPlan, nextConstituent)
-      return goesToServerRecord || hasMatchNotYetOffered || isOtherRecordGone
-        ? Option.none()
-        : Option.some(choice)
-    }),
+    Match.tag('CombineIntoIncomingRecord', () => Option.none()),
     Match.tag('SaveAsNewRecord', () => {
+      if (SamePersonQuestion.isStillUndecided(toEntry)) return Option.none()
+
       const hasMatchNotYetOffered = hasNewMatch({ fromEntry, toEntry })
       if (hasMatchNotYetOffered) return Option.none()
 
@@ -223,14 +219,16 @@ const onlyEditNamesPatient = ({
  * makes it another record: a health card province changing a Patient's
  * identifier, for example.
  *
- * A combination into an incoming record is carried over, unless its own record is
- * read again with a match it lacked or with an identity match that may be
- * its own, or the other record is no longer in the plan. Don't add is
- * carried over as it is, and so is Save as new, but for two records.
- * One is read again with a match it lacked, whatever its grade: the
+ * A combination into an incoming record is not carried over: its content is
+ * in the terminal record's edit, which is not either. So a same-person
+ * question starts afresh: where its records still match, they are asked
+ * about again. Don't add is
+ * carried over as it is, and so is Save as new, but for three records.
+ * One is asked about in a same-person question of `onto`, so that keeping
+ * it separate is asked again too. One is read again with a match it lacked, whatever its grade: the
  * reviewer chose Save as new with that server record never offered, and it
  * may be the record itself, landed by a write that got no answer.
- * The other names a patient only in the reviewer's edit, which is not
+ * One names a patient only in the reviewer's edit, which is not
  * carried over: saving it as new would write it on no patient. That choice
  * is not carried over, the entry has `onto`'s suggestion, and its key is in
  * `keysOfChoicesNotCarriedOver`. A merge carried over can be adjusted. It
