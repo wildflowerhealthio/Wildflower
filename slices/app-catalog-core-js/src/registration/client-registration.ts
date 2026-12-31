@@ -84,6 +84,17 @@ const ServerDefinedClientSchema = Schema.Struct({
 })
 type ServerDefinedClient = typeof ServerDefinedClientSchema.Type
 
+/**
+ * `403` for a client the host ensures each time it starts (the launcher's,
+ * the Authorization app's), which can be neither registered over nor deleted
+ * here.
+ */
+const HostEnsuredClientSchema = Schema.Struct({
+  error: Schema.Literal('HostEnsuredClient'),
+  clientId: Schema.String,
+})
+type HostEnsuredClient = typeof HostEnsuredClientSchema.Type
+
 /** `403` for deleting the client the caller's own token was issued to. */
 const OwnClientSchema = Schema.Struct({
   error: Schema.Literal('OwnClient'),
@@ -125,6 +136,7 @@ const httpApiGroup = HttpApiGroup.make('client-registration', { topLevel: false 
       .addSuccess(ClientInformationSchema, { status: 200 })
       .addError(RegistrationRefusedSchema, { status: 400 })
       .addError(ServerDefinedClientSchema, { status: 403 })
+      .addError(HostEnsuredClientSchema, { status: 403 })
       .addError(InsufficientScopeSchema, { status: 403 })
   )
   .add(
@@ -139,6 +151,7 @@ const httpApiGroup = HttpApiGroup.make('client-registration', { topLevel: false 
       .setPath(ClientIdPathSchema)
       .addSuccess(HttpApiSchema.NoContent)
       .addError(ServerDefinedClientSchema, { status: 403 })
+      .addError(HostEnsuredClientSchema, { status: 403 })
       .addError(OwnClientSchema, { status: 403 })
       .addError(InsufficientScopeSchema, { status: 403 })
       .addError(ClientNotFoundSchema, { status: 404 })
@@ -150,6 +163,7 @@ export {
   ClientInformationSchema,
   ClientMetadataSchema,
   ClientNotFoundSchema,
+  HostEnsuredClientSchema,
   httpApiGroup,
   OwnClientSchema,
   RegistrationRefusedSchema,
@@ -159,6 +173,7 @@ export type {
   ClientInformation,
   ClientMetadata,
   ClientNotFound,
+  HostEnsuredClient,
   OwnClient,
   RegistrationRefused,
   ServerDefinedClient,
