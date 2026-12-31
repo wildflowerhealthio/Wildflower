@@ -31,9 +31,9 @@ import * as ResourceMatch from './resource-match.ts'
  * that holds:
  *
  * - what the two say of themselves
- *   (`EvidenceOfDifferentEntities.betweenResources`): `BornOnDifferentDays`
+ *   (`EvidenceOfDifferentEntities.betweenResources`): `BirthDatesAtOdds`
  *   for two Patients born on different days;
- * - `OfDifferentPatients`: the caller gave the stored Patients matched to
+ * - `PatientsAtOdds`: the caller gave the stored Patients matched to
  *   the patient `queryResource` names (`PatientOfQuery.MatchedTo`),
  *   `stored` names none of them (`gradeOfPatientMatch` is `None`), and the
  *   two name their patients differently as written
@@ -65,7 +65,7 @@ const evidenceOfDifferentEntitiesBetween = ({
   return EvidenceOfDifferentEntities.betweenResources(queryResource, stored).pipe(
     Option.orElse(() =>
       namesAnUnmatchedPatientDifferently
-        ? Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())
+        ? Option.some(EvidenceOfDifferentEntities.PatientsAtOdds())
         : Option.none()
     )
   )

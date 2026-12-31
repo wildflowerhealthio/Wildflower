@@ -106,7 +106,7 @@ const ofAnotherPatient = (
     .filter(({ basis }) =>
       Option.exists(
         MatchBasis.evidenceOfDifferentEntitiesOf(basis),
-        EvidenceOfDifferentEntities.$is('OfDifferentPatients')
+        EvidenceOfDifferentEntities.$is('PatientsAtOdds')
       )
     )
     .map(({ resource }) => literalReferenceOf(resource))
@@ -307,7 +307,7 @@ describe('gradeCandidatesOfImport, a patient number two Patients of the import c
           ResourceMatch.gradeOf(match),
           Option.map(MatchBasis.evidenceOfDifferentEntitiesOf(match.basis), ({ _tag }) => _tag),
         ])
-    ).toEqual([['Observation/o-1', 'possible', Option.some('OfDifferentPatients')]])
+    ).toEqual([['Observation/o-1', 'possible', Option.some('PatientsAtOdds')]])
   })
 })
 
@@ -587,7 +587,7 @@ describe('gradeCandidatesOfRecord', () => {
       certain: RecordWithMatches.certainMatchOf(knowingPatient),
     }).toEqual({
       knowingNothing: [Option.none()],
-      knowingPatient: [Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())],
+      knowingPatient: [Option.some(EvidenceOfDifferentEntities.PatientsAtOdds())],
       certain: Option.none(),
     })
   })

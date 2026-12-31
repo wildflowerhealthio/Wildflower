@@ -15,33 +15,33 @@ import * as Patient from '../resources/patient/patient.ts'
  * What says two resources that share an identifier are different entities.
  *
  * @remarks
- * - `BornOnDifferentDays`: they are Patients who each state a birth date,
+ * - `BirthDatesAtOdds`: they are Patients who each state a birth date,
  *   and the dates differ (`Patient.areBornOnDifferentDays`).
- * - `OfDifferentPatients`: they are records of different patients
+ * - `PatientsAtOdds`: they are records of different patients
  *   (`MatchBasis.evidenceOfDifferentEntitiesOf`).
  */
 type Type = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  BornOnDifferentDays: Record<never, never>
+  BirthDatesAtOdds: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  OfDifferentPatients: Record<never, never>
+  PatientsAtOdds: Record<never, never>
 }>
 
-const { BornOnDifferentDays, OfDifferentPatients, $is, $match } = Data.taggedEnum<Type>()
+const { BirthDatesAtOdds, PatientsAtOdds, $is, $match } = Data.taggedEnum<Type>()
 
 /**
  * What `queryResource` and `stored` say of themselves that makes them
- * different entities: `BornOnDifferentDays` for two Patients born on
+ * different entities: `BirthDatesAtOdds` for two Patients born on
  * different days (`Patient.areBornOnDifferentDays`), else `None`. Evidence
- * that takes more than the two resources to find (`OfDifferentPatients`)
+ * that takes more than the two resources to find (`PatientsAtOdds`)
  * is not found here.
  */
 const betweenResources = (queryResource: FhirResource, stored: FhirResource): Option.Option<Type> =>
   queryResource.resourceType === 'Patient' &&
   stored.resourceType === 'Patient' &&
   Patient.areBornOnDifferentDays(queryResource, stored)
-    ? Option.some(BornOnDifferentDays())
+    ? Option.some(BirthDatesAtOdds())
     : Option.none()
 
-export { $is, $match, betweenResources, BornOnDifferentDays, OfDifferentPatients }
+export { $is, $match, betweenResources, BirthDatesAtOdds, PatientsAtOdds }
 export type { Type }

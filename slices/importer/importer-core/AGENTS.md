@@ -631,7 +631,7 @@ gives candidates, grading turns them into matches
   what it is a match on, `None` for one the reviewer chose;
   **`hasEvidenceOfDifferentPatients(knownBy)`** whether that basis holds
   evidence that the two are records of different patients
-  (`EvidenceOfDifferentEntities.OfDifferentPatients`); and
+  (`EvidenceOfDifferentEntities.PatientsAtOdds`); and
   **`gradeIfMatched(knownBy)`** the grade its basis gives, `None` for one
   the reviewer chose.
 

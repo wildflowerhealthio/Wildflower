@@ -120,7 +120,7 @@ describe('gradeOfPatientMatchBetween', () => {
   const possiblyHer = MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() })
 
   const bornAnotherDay = byIdentifier({
-    evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BornOnDifferentDays()),
+    evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BirthDatesAtOdds()),
   })
 
   it.each([

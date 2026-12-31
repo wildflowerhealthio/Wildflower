@@ -90,7 +90,7 @@ describe('DifferencesMemo.differencesOf, from a record of another patient', () =
       gradeOfPatientMatch: Option.none(),
     }),
   })
-  const ofAnotherPatient = Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())
+  const ofAnotherPatient = Option.some(EvidenceOfDifferentEntities.PatientsAtOdds())
 
   it('should have the patient among the differences, though the two references read alike, of the record itself and of it with fields changed', () => {
     // Arrange

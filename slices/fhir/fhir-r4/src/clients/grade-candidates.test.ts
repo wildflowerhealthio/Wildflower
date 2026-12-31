@@ -52,7 +52,7 @@ describe('gradeCandidatesByIdentifier', () => {
     // Assert
     const hersCertainly = { gradeOfPatientMatch: Option.some<'certain'>('certain') }
     const ofAnotherPatient = {
-      evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
+      evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
     }
     expect(graded).toEqual({
       onlyHers: [[byIdentifier(hersCertainly), 'certain']],
@@ -100,7 +100,7 @@ describe('gradeCandidatesByIdentifier', () => {
     ).toEqual([
       [
         byIdentifier({ gradeOfPatientMatch: Option.some('possible') }),
-        Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
+        Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
         'possible',
       ],
     ])
@@ -159,7 +159,7 @@ describe('gradeCandidatesByIdentifier', () => {
     // Assert
     expect(graded.map(({ basis }) => basis)).toEqual([
       byIdentifier({
-        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
       }),
     ])
   })
@@ -187,7 +187,7 @@ describe('gradeCandidatesByIdentifier', () => {
       [
         byIdentifier({ gradeOfPatientMatch: Option.some('possible') }),
         'possible',
-        Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
+        Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
       ],
     ])
   })

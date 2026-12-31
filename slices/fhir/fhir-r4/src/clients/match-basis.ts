@@ -64,7 +64,7 @@ const gradeOfNameAgreement: (nameAgreement: HumanNameAgreement.Type) => MatchGra
   })
 
 /**
- * `OfDifferentPatients` when `gradeOfPatientMatch` does not presume the two
+ * `PatientsAtOdds` when `gradeOfPatientMatch` does not presume the two
  * patients one (`MatchGrade.isPresumedMatch`); `None` when it does, and
  * when no patients were compared.
  */
@@ -73,7 +73,7 @@ const evidenceOfDifferentPatientsIn = (
 ): Option.Option<EvidenceOfDifferentEntities.Type> =>
   gradeOfPatientMatch.pipe(
     Option.filter((grade) => !MatchGrade.isPresumedMatch(grade)),
-    Option.as(EvidenceOfDifferentEntities.OfDifferentPatients())
+    Option.as(EvidenceOfDifferentEntities.PatientsAtOdds())
   )
 
 /**

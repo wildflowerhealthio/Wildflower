@@ -44,13 +44,13 @@ const basisOf: (knownBy: KnownBy) => Option.Option<MatchBasis.Type> = $match({
 /**
  * Whether what an existing record known by `knownBy` is a match of the
  * incoming record on ({@link basisOf}) holds evidence that the two are
- * records of different patients (`EvidenceOfDifferentEntities.OfDifferentPatients`).
+ * records of different patients (`EvidenceOfDifferentEntities.PatientsAtOdds`).
  * `false` for one the reviewer chose, which nothing matched.
  */
 const hasEvidenceOfDifferentPatients = (knownBy: KnownBy): boolean =>
   basisOf(knownBy).pipe(
     Option.flatMap(MatchBasis.evidenceOfDifferentEntitiesOf),
-    Option.exists(EvidenceOfDifferentEntities.$is('OfDifferentPatients'))
+    Option.exists(EvidenceOfDifferentEntities.$is('PatientsAtOdds'))
   )
 
 /**

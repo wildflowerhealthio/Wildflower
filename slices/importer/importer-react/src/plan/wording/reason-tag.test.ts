@@ -177,12 +177,12 @@ describe('ReasonTag.decisionReasonOf', () => {
   it('says of a record’s one identity match the evidence that it is another entity’s, else that its patient is not a certain match', () => {
     expect([
       reasonOfOneIdentityMatch({
-        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
       }),
       reasonOfOneIdentityMatch({ gradeOfPatientMatch: Option.some('probable') }),
     ]).toEqual([
       DecisionReason.IdentityMatchOfDifferentEntity({
-        evidence: EvidenceOfDifferentEntities.OfDifferentPatients(),
+        evidence: EvidenceOfDifferentEntities.PatientsAtOdds(),
         matchesByNameOnly: 0,
       }),
       DecisionReason.IdentityMatchOfPatientNotCertain(),
@@ -196,7 +196,7 @@ describe('ReasonTag.decisionReasonOf', () => {
       basis: MatchBasis.ByIdentifier({
         recordsWithIdentifier: 1,
         nameAgreement: Option.none(),
-        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BornOnDifferentDays()),
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BirthDatesAtOdds()),
         gradeOfPatientMatch: Option.none(),
       }),
     }
@@ -223,7 +223,7 @@ describe('ReasonTag.decisionReasonOf', () => {
     // Assert
     expect(reason).toEqual(
       DecisionReason.IdentityMatchOfDifferentEntity({
-        evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
+        evidence: EvidenceOfDifferentEntities.BirthDatesAtOdds(),
         matchesByNameOnly: 1,
       })
     )

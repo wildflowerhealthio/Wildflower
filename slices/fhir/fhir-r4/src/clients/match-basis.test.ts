@@ -121,9 +121,7 @@ describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
     expect([
       MatchBasis.evidenceOfDifferentEntitiesOf(
         byIdentifier({
-          evidenceOfDifferentEntities: Option.some(
-            EvidenceOfDifferentEntities.BornOnDifferentDays()
-          ),
+          evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BirthDatesAtOdds()),
         })
       ),
       MatchBasis.evidenceOfDifferentEntitiesOf(byIdentifier({})),
@@ -131,7 +129,7 @@ describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
         MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() })
       ),
     ]).toEqual([
-      Option.some(EvidenceOfDifferentEntities.BornOnDifferentDays()),
+      Option.some(EvidenceOfDifferentEntities.BirthDatesAtOdds()),
       Option.none(),
       Option.none(),
     ])
@@ -148,7 +146,7 @@ describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
     ).toEqual([
       ['certain', Option.none()],
       ['probable', Option.none()],
-      ['possible', Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())],
+      ['possible', Option.some(EvidenceOfDifferentEntities.PatientsAtOdds())],
     ])
   })
 })
@@ -178,8 +176,8 @@ const nameAgreementArbitrary: fc.Arbitrary<HumanNameAgreement.Type> = fc.constan
 )
 
 const evidenceArbitrary: fc.Arbitrary<EvidenceOfDifferentEntities.Type> = fc.constantFrom(
-  EvidenceOfDifferentEntities.BornOnDifferentDays(),
-  EvidenceOfDifferentEntities.OfDifferentPatients()
+  EvidenceOfDifferentEntities.BirthDatesAtOdds(),
+  EvidenceOfDifferentEntities.PatientsAtOdds()
 )
 
 /** The grades a match takes: `certainly-not` is given by nothing. */
