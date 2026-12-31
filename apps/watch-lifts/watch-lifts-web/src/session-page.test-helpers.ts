@@ -38,10 +38,13 @@ const mountSessionPage = (
     returnTo = ReturnTarget.DEFAULT,
     chosenLifters = chosenLiftersStarting([]),
     waiting = [],
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   }: {
     readonly returnTo?: string
     readonly chosenLifters?: ChosenLiftersStore
     readonly waiting?: ReadonlyArray<FinishedWorkout.Waiting>
+    /** The client the page's reads are cached in; by default one that keeps nothing fresh and retries nothing. */
+    readonly queryClient?: QueryClient
   } = {}
 ): ReturnType<typeof vi.fn<(url: string) => void>> => {
   const navigate = vi.fn<(url: string) => void>()
@@ -52,7 +55,7 @@ const mountSessionPage = (
   render(
     createElement(
       QueryClientProvider,
-      { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+      { client: queryClient },
       createElement(
         SmartRuntimeContext,
         { value: runtime },

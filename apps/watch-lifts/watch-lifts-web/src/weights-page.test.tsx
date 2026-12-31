@@ -164,7 +164,8 @@ describe('WeightsPage', () => {
     const navigate = renderPage(PhoneSettings.configurationUrl(PAGE_URL, SAVED, waiting))
     const salks = screen.getByRole('heading', { name: /^Salk, / }).closest('article')
     if (salks === null) throw new Error('no workout headed Salk')
-    const removedStatus = 'Will be removed from this phone when you press Done.'
+    const removedStatus =
+      'Will be removed from this phone when you press “Done, without saving the weights”. “Save to watch” keeps it on the phone.'
 
     // Assert — the reps to enter by hand, and nothing to hand back yet
     expect(
@@ -179,7 +180,7 @@ describe('WeightsPage', () => {
       'Overhead Press | 75 lb No sets entered',
       'Deadlift | 185 lb No sets entered',
     ])
-    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Done/ })).toBeNull()
 
     // Act — removed, kept after all
     await user.click(within(salks).getByRole('button', { name: 'Remove from this phone' }))
@@ -188,7 +189,7 @@ describe('WeightsPage', () => {
 
     // Assert
     expect(within(salks).queryByText(removedStatus)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Done/ })).toBeNull()
 
     // Act — saving the table keeps it on the phone
     await user.click(screen.getByRole('button', { name: 'Save to watch' }))
@@ -196,10 +197,19 @@ describe('WeightsPage', () => {
 
     // Act — removed, then Done
     await user.click(within(salks).getByRole('button', { name: 'Remove from this phone' }))
-    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.click(screen.getByRole('button', { name: 'Done, without saving the weights' }))
 
     // Assert
     expect(keptAfter(navigate, waiting).waiting).toStrictEqual([])
+  })
+
+  it('should say when finished workouts on the phone could not be read', () => {
+    // Act
+    renderPage(`${PAGE_URL}#${PhoneSettings.WAITING_PARAM}=${encodeURIComponent('[1]')}`)
+
+    // Assert
+    expect(screen.getByRole('heading', { name: 'Finished workouts' })).toBeDefined()
+    expect(screen.getByText(/could not be read, so they are not listed here/)).toBeDefined()
   })
 
   it('should refuse to send the weights anywhere but the Pebble app', () => {
