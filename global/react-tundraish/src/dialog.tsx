@@ -22,7 +22,10 @@ type DialogProps = {
   /**
    * A dismissable dialog is asked to close: ESC, its × or a backdrop click,
    * each a cancelable `cancel` event. `preventDefault` keeps it open, so a
-   * consumer with something to lose can ask first.
+   * consumer with something to lose can ask first. A browser may close the
+   * dialog without letting it be refused (Chromium does on ESC when there
+   * has been no click or keystroke since the last refusal): it is then asked
+   * once the dialog has closed, and a refusal shows the dialog again.
    */
   readonly onCancel?: (event: SyntheticEvent<HTMLDialogElement>) => void
   readonly title?: ReactNode
@@ -52,6 +55,10 @@ type DialogProps = {
   readonly dismissable?: boolean
 }
 
+/** Ask a dialog's `onCancel` whether `node` may close, as a cancelable `cancel` event: true unless it is refused. */
+const isCloseAllowed = (node: HTMLDialogElement): boolean =>
+  node.dispatchEvent(new Event('cancel', { cancelable: true }))
+
 const Dialog = ({
   open,
   onClose,
@@ -65,6 +72,8 @@ const Dialog = ({
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const previouslyFocusedRef = useRef<HTMLElement | null>(null)
+  /** Whether the close under way was asked for and not refused: a `cancel` `onCancel` let through. */
+  const isCloseAllowedRef = useRef(false)
 
   /**
    * Close as ESC does: a cancelable `cancel` event first, which `onCancel`
@@ -72,7 +81,7 @@ const Dialog = ({
    */
   const requestClose = (): void => {
     const node = ref.current
-    if (node?.dispatchEvent(new Event('cancel', { cancelable: true })) === true) node.close()
+    if (node !== null && isCloseAllowed(node)) node.close()
   }
 
   useLayoutEffect(() => {
@@ -106,6 +115,16 @@ const Dialog = ({
           if (ref.current?.open === false) ref.current.showModal()
           return
         }
+        // A close no `cancel` was let through for, while the consumer still
+        // holds the dialog open: the browser closed it without letting it be
+        // refused. Ask now, and show it again if the answer is no.
+        const node = ref.current
+        const wasAllowed = isCloseAllowedRef.current
+        if (open && !wasAllowed && node !== null && !isCloseAllowed(node)) {
+          node.showModal()
+          return
+        }
+        isCloseAllowedRef.current = false
         previouslyFocusedRef.current?.focus()
         previouslyFocusedRef.current = null
         onClose()
@@ -119,7 +138,14 @@ const Dialog = ({
           event.preventDefault()
           return
         }
+        // A close request the browser will not let be refused: the close
+        // that follows asks instead.
+        if (!event.cancelable) {
+          isCloseAllowedRef.current = false
+          return
+        }
         onCancel?.(event)
+        isCloseAllowedRef.current = !event.isDefaultPrevented()
       }}
       onClick={(event) => {
         // Backdrop click closes only when dismissable, as ESC does.
