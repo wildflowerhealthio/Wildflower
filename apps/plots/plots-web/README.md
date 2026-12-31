@@ -129,29 +129,12 @@ device.
 
 ## Registration
 
-`src/config.ts`'s `clientId` is the `plots` tile's client,
-`474e103de61f9141c4b640d59bfa130e`, in a production build and the
-`plots-dev` tile's, `e7efc7c805f5f8f640bb3b3d48a2d7aa`, under the vite
-dev server (random ids, not the tile ids). Each must equal the `client_id` of
-the app row it is launched through — a launch checks the caller's grant against
-that client's scopes, and `/authorize` matches the redirect against that
-client's registered URIs — and its scope string must equal the client's allowed
-scopes; `authorization-server-rust`'s `seeding.rs` test reads `config.ts` to hold both
-clients to it.
-
-- **`plots`** is a row (apps migration
-  `0015_seed_health_viewer_app`, its URL as
-  `0016_launch_first_party_apps_at_root` left it, re-keyed by
-  `0019_rekey_site_apps` and `0023_rekey_plots_strength_apps`) launching
-  `https://plots.wildflowerhealth.io/?launch={launch}&iss={origin}`.
-  Its public OAuth
-  client (the authorization server migration `0022_seed_health_viewer_app_client`, re-keyed by
-  `0028_rekey_site_app_clients`) redirects to
-  `https://plots.wildflowerhealth.io/`.
-- **`plots-dev`** is seeded in debug builds only, at runtime rather
-  than by a migration: a row on the dev server's port
-  (`apps-rust/src/dev_seed.rs`) and its client, redirecting to
-  `http://localhost:<port>/` (`authorization-server-rust/src/seeding.rs`).
+`src/config.ts` names the OAuth client each build signs in as and the scope
+string, `PLOTS_SCOPE`. In a production build both are those of the app's entry
+in the [App Catalog](../../app-catalog/AGENTS.md), from which the launcher
+registers the app; `app-catalog-web`'s `catalog-registrations.test.ts` holds
+them to it. How a tile launches the app is in
+[Apps Explanation](../../../docs/Apps/Explanation.md#the-launchers-home-screen).
 
 ## Running locally
 
@@ -159,20 +142,12 @@ clients to it.
 vp run -F @wildflowerhealthio/plots-web dev     # strictPort, from dev-app-ports.json
 ```
 
-**Standalone**: open the printed `http://localhost:<port>/`, pick a server on the
-connect menu (the SMART Health IT sandbox works), sign in, and choose a patient
-(or All patients) in the app.
+Open the printed `http://localhost:<port>/`, pick a server on the connect menu
+(a Wildflower server, or the SMART Health IT sandbox), sign in, and choose a
+patient (or All patients) in the app.
 
-**From a Wildflower host**: debug builds of the host seed a
-`plots-dev` row on that port plus its own OAuth client
-(`apps-rust`'s `seed_dev_apps` / `authorization-server-rust`'s `seed_dev_app_clients`),
-so the homescreen carries a "Plots (Dev)" tile that launches whatever is
-serving that port — the vite dev server when it is up, nothing when it is down.
-A launch with a patient in context opens on that patient. The port has a
-single source, `dev-app-ports.json`: `vite.config.ts` reads it through the shared
-`devAppServer` helper in the root `vite.config.base.ts` and `apps-rust` embeds
-it, so the dev server and the row cannot drift.
+A dev build signs in as its own client, which no Wildflower server holds in
+advance: its first sign-in there asks the Owner, with a warning.
 
-The seed only ever writes rows it owns. If an app you uploaded already holds the
-`plots-dev` id, the seed logs a warning and leaves it untouched
-rather than adopting it — you get no dev tile until that app is renamed.
+The port has a single source, `dev-app-ports.json`, which `vite.config.ts` reads
+through the shared `devAppServer` helper in the root `vite.config.base.ts`.

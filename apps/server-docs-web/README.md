@@ -5,13 +5,12 @@ The static API console published at
 [Scalar](https://scalar.com) reference for the Wildflower server's HTTP API,
 pointed at whichever running server the reader chooses.
 
-It documents five slices, one sidebar group each, from the **committed OpenAPI
+It documents four slices, one sidebar group each, from the **committed OpenAPI
 snapshots**:
 
 | Sidebar group            | Snapshot                                                                                                |
 | ------------------------ | ------------------------------------------------------------------------------------------------------- |
 | Wildflower Authorization | `apps/host/wildflower-server/authorization-server-rust/openapi/authorization-server-oauth.openapi.json` |
-| Apps                     | `apps/host/wildflower-server/apps-rust/openapi/apps.openapi.json`                                       |
 | Databases                | `apps/host/wildflower-server/databases-rust/openapi/databases.openapi.json`                             |
 | Request log              | `apps/host/wildflower-server/request-log-rust/openapi/request-log.openapi.json`                         |
 | FHIR R4                  | `slices/fhir/fhir-r4/openapi/fhir-r4.openapi.json`                                                      |
@@ -113,7 +112,7 @@ The server bar's **Sign in** button runs a SMART standalone launch against the
 target, so "send request" works with a real token instead of one pasted in by
 hand. A pick from the connect choices runs the same sign-in once it has written
 `?server=`, unless this page cannot reach the server (see the end of "Sign-in
-works from wherever the console is served").
+works only from the published console").
 
 ### The flow
 
@@ -149,13 +148,10 @@ back-forward cache as it left, its **Sign in** button disabled and the status
 line asking the server how to sign in. On that restore (`pageshow` with
 `persisted`) the button and status line start over.
 
-The client is registered by
-`apps/host/wildflower-server/authorization-server-rust/migrations/0007_seed_wildflower_server_docs_client`
-re-keyed to that random id by `0028_rekey_site_app_clients`, and given its
-own origin's redirect by `0037_add_app_origin_redirect_uris`;
-`src/smart-client.ts` is the browser-side reading of that row's `client_id` and
-`allowed_scopes`, and must match them. The **redirect URI is not read from
-there** — see below.
+The client is defined by the server, from the console's entry in the server's
+own app catalog (`wildflower-server-rust/catalog/apps.json`), and
+`src/smart-client.ts` is the browser-side copy of that entry's client id and
+redirect, held to it by a test.
 
 Every fallible step of that is typed: the pure validation (discovery metadata,
 the `state` round trip, the token response) returns an `Either` with a tagged
@@ -165,13 +161,13 @@ not a return leg" is an `Option`, not a failure. `main.ts` is the only place an
 Effect is run: one handler renders any error's `reason` on the status line.
 
 Scalar's own OAuth2 support is deliberately **not** used. It authorizes
-per-document, so a five-slice console would ask the reader to sign in five times;
+per-document, so a four-slice console would ask the reader to sign in four times;
 it drives the flow through a popup whose location it polls, which would boot a
 second copy of this bundle inside the popup; and it generates `state` with
 `Math.random`. The flow above is a few hundred lines of dependency-free code in
 `authorization-core/smart-client` (`smart-discovery.ts`, `pkce.ts`,
 `authorization-flow.ts`, `sign-in.ts`), all unit-tested there and shared with the
-hosted launcher, and it puts one token into all five documents through Scalar's
+hosted launcher, and it puts one token into all four documents through Scalar's
 `authentication` configuration block. This console supplies the app-specific
 half — client id, scopes and the `sessionStorage` key the retained sign-in
 request is namespaced under — from `src/smart-client.ts`, and derives its
@@ -205,24 +201,17 @@ deleted the moment the console comes back, before the code is redeemed. Any
 refresh token the server returns is discarded: there is no session to refresh
 into.
 
-### Sign-in works from wherever the console is served
+### Sign-in works only from the published console
 
-The console does not carry a list of addresses it is allowed to sign in from.
-It **derives** its `redirect_uri` from where the page is being served, with
-`authorization-core/smart-client`'s `redirectUriForPage` — the page's own directory
-URL, which is what the SMART apps (`apps/medications/medications-web`,
-`apps/importer-web`) do too. One build
-therefore signs in from the published site, from a PR preview under
-`https://server-docs.wildflowerhealth.io/pr-<n>/`,
-and from `vp run -F @wildflowerhealthio/server-docs-web dev`, with nothing to keep in step.
-
-`/oauth/authorize` still matches `redirect_uri` by exact string equality, and
-the seed carries only the published URL. The other addresses are **not**
-rejected: for every client but the host app's, an unregistered redirect
-reaches the Owner's consent prompt as a "this redirect is new" warning, and
-approving it adds the entry to the client row (`authorization-server-rust`'s
-`domain/client/presented_change.rs`). The Owner's consent is the gate — which is
-the honest one, since a static page cannot know what a given server's row holds.
+The console **derives** its `redirect_uri` from where the page is being served,
+with `authorization-core/smart-client`'s `redirectUriForPage` — the page's own
+directory URL, which is what the SMART apps (`apps/medications/medications-web`,
+`apps/importer-web`) do too. `/oauth/authorize` matches it by exact string
+equality, and the server defines the console's client with the published URL
+alone. A server-defined registration is never widened by an approval, so a PR
+preview under `https://server-docs.wildflowerhealth.io/pr-<n>/` or a local dev
+server is refused at `/oauth/authorize`; browse the reference there with
+**Launch without a server**, or paste a token into Scalar's token field.
 
 Two properties make the derivation safe to rely on, both pinned by tests in
 `authorization-core`:
@@ -239,7 +228,7 @@ Because the derived redirect URI carries no query string, `?server=` cannot ride
 back in the URL: it travels in the retained sign-in request and is restored
 when the console returns.
 
-One consequence worth knowing when using a preview: a page served over https
+One consequence worth knowing: a page served over https
 pointed at a plaintext non-loopback server does not sign in, and the status
 line says why as soon as the server is chosen, because the browser blocks
 every request to it.

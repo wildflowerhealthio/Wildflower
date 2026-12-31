@@ -13,8 +13,7 @@ too.
 ## Packages
 
 - [`medications-web`](./medications-web/README.md) — the app, which composes the
-  three features around a SMART shell. Its homescreen tile is `medications`
-  (`medications-dev` in a debug build).
+  three features around a SMART shell.
 - `medication-interaction-core-js` — the pure interaction layer. The compact
   bundled-file schema (`DdinterFile`: a drug table plus
   `[indexA, indexB, severityCode]` triples) and its decoder to an

@@ -9,15 +9,22 @@ only it composes. Rust-only, no `-core`.
 
 - **`wildflower-server-rust`** — `set_up(config, host, observers)` opens the
   host's databases, sets up every server slice (the authorization server, FHIR R4, OHIF,
-  request log, apps, databases), gates them into one inner router, starts the
+  request log, databases), gates them into one inner router, starts the
   tunnel and the reachability monitor, and binds no port;
   `WildflowerServer::serve(shutdown)` serves the tunnel listener until
   `shutdown` is cancelled. It derives the server's public origin from its domain once
-  and hands it to fhir-r4-rust (HFS's `base_url`), apps (every launch's origin) and the
+  and hands it to fhir-r4-rust (HFS's `base_url`) and the
   tunnel front. The root fallback is here too (`http/root_fallback.rs`): a request
   no slice route claims goes to the FHIR API when `fhir-r4-rust`'s
   `is_fhir_r4_route` says it is FHIR's, and gets the unmatched-route `404`
   otherwise.
+  - **The server's own app catalog** (`http/server_catalog.rs`) is
+    `catalog/apps.json`, served as committed at `GET /apps` to anyone. Each
+    entry is also where the authorization server's client for that app comes
+    from (`server_defined_apps`), so an app is added or changed in that one
+    file. `apps-core-js` and `server-docs-web` hold tests that read it.
+  - **Retired tables** (`retired_tables.rs`): a slice's tables are dropped
+    here once its crate is gone, continuing its migration namespace.
   - **One listener.** The **tunnel listener** is the server's only listener,
     so while the relay can't be reached nothing can reach the server, in
     development too. The tunnel has no route on the server and binds no
@@ -190,8 +197,8 @@ only it composes. Rust-only, no `-core`.
     `CertificateAuthority`, `CertificateState` with the
     `ObservedCertificate` a run derives it from, and
     `CertificateHistoryEntry`;
-    `adapters/` ports implemented here (apps' `LaunchContextMinter` and
-    fhir-r4's `SoftwareIdLaunchMinter` from the authorization server, the authorization
+    `adapters/` ports implemented here (fhir-r4's
+    `SoftwareIdLaunchMinter` from the authorization server, the authorization
     server's `AuthorizationStartGate` as the limit on starting
     authorization requests over kitchen-sink's `RateLimiter`, the monitor's
     `HealthProbe` over reqwest), the device certificate over rustls-acme

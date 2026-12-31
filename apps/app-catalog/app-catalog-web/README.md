@@ -38,22 +38,18 @@ expectations go unmet:
    Health publisher and contacts the other entries carry, its menu name from
    `branding-core`'s `HEADER_NAV_GROUPS` as `name`, its `APP_DESCRIPTIONS`
    tagline as `descriptionShort` and paragraphs (joined by a space) as
-   `description`, its landing page as `helpUrl`, and the site's privacy
-   policy and terms, with `type: "smart-app"` and `contentLanguage: "en-CA"`.
-   Its OAuth client goes in `preassignedCredentials`,
-   copied field for field from the row the authorization server's migrations
-   seed, with `registrationModes: ["preassigned"]`. `eligibilityCriteria`
-   says who the app is for, naming the resources it reads in parentheses
-   rather than FHIR or Wildflower. Another publisher's app whose client the
-   migrations seed carries that client the same way, less any grant HALO
-   has no value for (the device grant); its other fields come from what its
-   own project publishes.
-3. Run the tests that hold it: `vp test` here (`src/catalog.test.ts` decodes
-   the file and checks each Wildflower app against `branding-core`), and
-   `cargo test -p wildflowerhealthio-authorization-server
-   app_catalog_preassigns_clients_as_seeded`, which checks each
-   `preassignedCredentials`, and each Wildflower app's `launchUrl`, against
-   the seeded client.
+   `description`, its landing page as `helpUrl`, and the site's privacy policy
+   and terms, with `type: "smart-app"` and `contentLanguage: "en-CA"`. Its OAuth
+   client goes in `preassignedCredentials`, with
+   `registrationModes: ["preassigned"]`, and its `scopes` are those its config
+   requests: the launcher registers the app from them. `eligibilityCriteria`
+   says who the app is for, naming the resources it reads in parentheses rather
+   than FHIR or Wildflower. Another publisher's app takes its fields from what
+   its own project publishes.
+3. List a Wildflower app's config in `src/catalog-registrations.test.ts`, then
+   run `vp test` here: that test checks the entry's client id and scopes
+   against the config, and `src/catalog.test.ts` decodes the file and checks
+   each Wildflower app against `branding-core`.
 
 ## The page
 

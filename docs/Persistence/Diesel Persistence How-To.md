@@ -12,7 +12,7 @@ Explanation](./Shared%20Diesel%20Pool%20Explanation.md) first. The pool and
 migration primitives live in `persistence-rust`
 (`open_pool` / `open_in_memory_pool` / `DieselPool` in
 `persistence-rust/src/diesel_pool.rs`, `run_diesel_migrations` in
-`persistence-rust/src/namespaced_migrations.rs`); `apps` and
+`persistence-rust/src/namespaced_migrations.rs`); `request-log` and
 `authorization-server` are the worked examples.
 
 ## Which diesel
@@ -53,9 +53,8 @@ Two gotchas that bite every `serialize_as` field:
 
 - **`serialize_as` converts via `Into`, which consumes the value**, so diesel
   generates no borrowed `Insertable` impl for the row struct — `.values(&model)`
-  won't compile; pass an owned value — `.values(model.clone())`, or the owned
-  `AppRegistration` `apps-rust/src/db/apps_store.rs`'s `insert_app` builds for
-  its `AppUrlColumn` field.
+  won't compile; pass an owned value — `.values(model.clone())`, as
+  `authorization-server-rust/src/db/clients.rs`'s `insert_client` does.
 - **The newtype must be `pub`** (E0446): it appears in the public
   `Queryable`/`Insertable` impls the row type's derives generate, so it must be
   at least as visible as the row type.
@@ -166,7 +165,7 @@ version)` in `diesel_slice_migrations`, applying each migration and its
 bookkeeping row in one transaction. Call it with a per-slice constant:
 
 ```rust
-// apps-rust/src/db/apps_store.rs
+// request-log-rust/src/db/request_log_store.rs
 wildflowerhealthio_persistence::run_diesel_migrations(&mut conn, MIGRATION_NAMESPACE, MIGRATIONS)
 ```
 

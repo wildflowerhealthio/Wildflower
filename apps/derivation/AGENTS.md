@@ -9,10 +9,9 @@ is in the state it is in.
 
 ## Packages
 
-- **[`derivation-web`](./derivation-web/AGENTS.md)** — the app: the SMART
-  shell (`SmartAppRoot`, its router, `config.ts`) at
-  <https://derivation.wildflowerhealth.io/> (tile `derivation`), and the
-  three pages below.
+- **[`derivation-web`](./derivation-web/AGENTS.md)** — the app: the SMART shell
+  (`SmartAppRoot`, its router, `config.ts`) at
+  <https://derivation.wildflowerhealth.io/>, and the three pages below.
 
 ## Pages
 

@@ -2,7 +2,7 @@ import type { SmartRegistration } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
 
 /**
- * The scopes the OAuth clients registered for this page allow: Strength's
+ * The scopes the OAuth client registered for this page allows: Strength's
  * (`strength-web`'s `STRENGTH_SCOPE`) without writing a program, enough to
  * read each lifter's training record and write a finished workout to it as
  * Strength does.
@@ -19,9 +19,9 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  * No bare `launch`, which Strength asks for: that scope is EHR-launch-only,
  * and no EHR launches this page.
  *
- * The string MUST equal the clients' `allowed_scopes` element for element. A
- * test in `authorization-server-rust`'s `seeding.rs` reads this file and pins
- * both clients to it.
+ * The string MUST equal the client's `allowed_scopes` element for element. A
+ * test in `authorization-server-rust`'s `db/clients.rs` reads this file and
+ * pins the production client to it.
  */
 const WATCH_LIFTS_SCOPE =
   'openid fhirUser system/Patient.rs system/PlanDefinition.rs system/ServiceRequest.crus system/Procedure.crus system/Observation.crus'
@@ -36,9 +36,8 @@ const WATCH_LIFTS_SCOPE =
 const WATCH_LIFTS_CLIENT_ID = '41525769337d543d1206bfcca47f2e99'
 
 /**
- * The debug-only client the vite dev server authorizes as
- * (`authorization-server-rust`'s `seed_dev_app_clients`), which registers
- * `http://localhost:{port}/` on the port `dev-app-ports.json` pins.
+ * The client the vite dev server signs in as. No server holds it in advance, so
+ * its first sign-in asks the Owner, with a warning.
  */
 const WATCH_LIFTS_DEV_CLIENT_ID = '36d72f27a60c98d9fbda9f8f7f1476dc'
 

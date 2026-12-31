@@ -36,7 +36,7 @@ import { RETAINED_SIGN_IN_REQUEST_KEY, CLIENT_ID, REGISTERED_REDIRECT_URI } from
 
 /**
  * Boots the static Wildflower server-docs console: a Scalar API reference over
- * the five committed slice snapshots, targeted at whichever running server the
+ * the four committed slice snapshots, targeted at whichever running server the
  * `?server=` parameter names, optionally signed in to that server as the
  * console's SMART client (see `smart-client.ts` and `sign-in.ts`). With no
  * `?server=` it has no target: it shows the connect choices
@@ -104,8 +104,8 @@ let session: Session | undefined
 
 /**
  * The `redirect_uri` this copy returns to — its own directory URL, derived from
- * where the page is served (see "Sign-in works from wherever the console is
- * served" in the README). The fallback is unreachable from a page a browser
+ * where the page is served (see "Sign-in works only from the published console"
+ * in the README). The fallback is unreachable from a page a browser
  * would run this script on, and the published URI is harmless if it ever is.
  */
 const redirectUri = redirectUriForPage(window.location.href) ?? REGISTERED_REDIRECT_URI

@@ -4,9 +4,7 @@
 
 **Some rows must exist before anyone can ask for anything**: a key to sign tokens with, the server's own clients, and the clients of the Owner's way in from a browser. Seeding writes them at every boot, and is safe to run again. The signing key is inserted only when no key is active, and never rotated. The server's own clients are **upserted**: rewritten to match the code every boot, so their registrations follow the host's configuration and a store written by another build is corrected. The Launcher's and the Authorization app's clients are [ensured](<../Domain/Client Explanation.md#item-is_host_ensured_client>): **the host defines their registrations too**, for the launcher and Authorization app it is configured with, though between boots they are trusted on first use, so what the Owner approves for them (a preview's redirect) lasts until the next boot. An upsert keeps a row's registration time, any disable the Owner set, and its [refresh policy](<../Domain/Client Explanation.md#item-RefreshPolicy>): each client is inserted with its policy, and from then on only the Owner changes it. Migration `0050` gave the rows that already existed the same policies, and a test holds the two together.
 
-The bundled SMART sample apps' clients are static, so a migration seeds them instead (`0003_seed_sample_clients`). Seeding in code is kept for what depends on the running host: the configured scopes and origin, and a freshly generated key.
-
-A debug build also seeds a client for each first-party app's local dev server. Release builds contain no code that could write them.
+**No app a public catalog lists is seeded.** Its client is created when the Owner adds the app from the launcher, or approves its first sign-in. An app the server's own catalog lists is the server's to define, so its client is upserted with the server's others.
 
 ## `seeding`
 
@@ -33,6 +31,12 @@ The host app's and the browser-session [clients](<Setup Explanation.md#the-serve
 **The FHIR server's web UI signs its users in here** with the authorization-code flow, so its client follows the server's origin.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs ensure_fhir_ui_client tests="tests::seeds_the_fhir_ui_client_for_this_servers_origin tests::the_clients_seeding_rewrites_are_server_defined"}}
+
+#### `ensure_server_defined_app_client`
+
+**An app the server's own catalog lists is ready to launch with nobody adding it.** The host reads each app's registration out of the catalog it serves ([`ServerDefinedApp`](<Setup Explanation.md#item-ServerDefinedApp>)), so the entry a launcher reads and the client the server holds are one definition. The client is held under the entry's id, which is what [`$set-context`](<../Capabilities/OAuth/Launch Contexts Explanation.md>) launches it by: a client that was registered under that id first loses it.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs ensure_server_defined_app_client tests="tests::an_app_the_server_defines_holds_its_catalog_entry_after_every_boot"}}
 
 #### `ensure_launcher_client`
 
@@ -80,39 +84,4 @@ Migration `0050` seeds the same policies for these clients where their rows alre
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs AUTHORIZATION_APP_REFRESH_POLICY}}
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs DATA_APP_REFRESH_POLICY}}
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs FHIR_SYNC_PEBBLE_REFRESH_POLICY}}
-
-### `seed_dev_app_clients`
-
-**Debug builds only: a client for each first-party app's local dev server.** The first-party apps ship from the published site, and their clients register its redirect. A debug build also gets a dev tile per app, whose launch URL points at the app's vite dev server on `localhost`, and that launch needs a client whose redirect is that exact loopback address. Each dev client is a separate client under its own id, because adding a plaintext loopback redirect to the production client would register it on a client a public website uses.
-
-- **Ports come from the shared `dev-app-ports.json`**, embedded at compile time. The apps' dev seed and each app's `vite.config.ts` read the same file, so a redirect can't drift off the port its dev server listens on.
-- **The redirect is the origin root**, except the OHIF viewer's, whose launch lands on `/fhir-viewer`, since redirect matching is exact.
-- **Scopes mirror each app's production client**, which is what a dev build of the app asks for.
-- **It is code, not a migration**, because migrations run in release databases too. The function, and its one call in the Tauri host, are compiled only into debug builds.
-- **It upserts**, so a change to a definition lands on the next boot. They are trusted on first use, like any app the Owner approved.
-- **Each is inserted with its production client's refresh policy**, as migration `0050` gives a dev client that already exists.
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs seed_dev_app_clients}}
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs DEV_APP_PORTS_JSON}}
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs DevAppPorts}}
-
-#### The scopes each dev client is allowed
-
-Each app's test reads the app's own `config.ts`, the one place the app writes its scope string and client ids. A scope added on one side alone fails here, rather than at `/authorize` on a real device.
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs PLOTS_DEV_SCOPES tests="tests::seeds_the_plots_dev_client_with_the_apps_own_scopes"}}
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs SYNTHETIC_DATA_DEV_SCOPES tests="tests::seeds_the_synthetic_data_dev_client_with_the_apps_own_scopes"}}
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs MEDICATIONS_DEV_SCOPES tests="tests::seeds_the_medications_dev_client_with_the_apps_own_scopes"}}
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs STRENGTH_DEV_SCOPES tests="tests::seeds_the_strength_dev_client_with_the_apps_own_scopes"}}
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs ASSISTANT_DEV_SCOPES tests="tests::seeds_the_assistant_dev_client_with_the_apps_own_scopes"}}
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs DERIVATION_DEV_SCOPES tests="tests::seeds_the_derivation_dev_client_with_the_apps_own_scopes"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs SERVER_DEFINED_APP_REFRESH_POLICY}}

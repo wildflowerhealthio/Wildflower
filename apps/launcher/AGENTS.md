@@ -3,7 +3,7 @@
 The **launcher**: the web app that manages a Wildflower server, published at
 <https://launcher.wildflowerhealth.io/>, and the packages beside it that only
 the launcher uses: the TypeScript halves of the server features it manages
-(databases, the request log, the app registry). The app itself is
+(databases, the request log) and its apps. The app itself is
 [`launcher-web`](./launcher-web/AGENTS.md).
 
 Where a feature also has a server half, its Rust crate lives with the server
@@ -21,13 +21,13 @@ the host runs, in
 - [`apps-core-js`](./apps-core-js) and [`apps-react`](./apps-react) — the
   launcher's apps: the HALO catalogs it offers them from, adding and removing
   one at the server, the Owner's home screen as the server keeps it, and
-  launching. `apps-core-js` still holds the old app registry's `HttpApi`
-  definition and clients, held to
-  `apps/host/wildflower-server/apps-rust/openapi/apps.openapi.json` by its drift
-  test, until the registry is deleted (#2037); the launcher no longer calls it.
-  - **Catalogs** (`catalogs/`): `readCatalogs` takes the list of catalogs as a
-    value, each a `CatalogSource` (its base URL and, if it has one, the
-    undecoded copy of it this build carries), and reads each `GET [base]apps`
+  launching.
+  - **Catalogs** (`catalogs/`): `readLauncherCatalogs` reads Wildflower's App
+    Catalog, then the signed-in server's own (`readServerCatalog`), looked for
+    at `GET [FHIR base]/apps`; a server that refuses it (4xx) publishes none,
+    and adds no section to Browse apps. `readCatalog` reads one
+    `CatalogSource` (its base URL and, if it has one, the
+    undecoded copy of it this build carries) at `GET [base]apps`
     over `catalogTransport`, a CORS simple request: a `fetch` with no
     credentials and no headers at all, so never the session's bearer nor the
     `traceparent` and `b3` headers `HttpClient` propagates by default
@@ -46,7 +46,10 @@ the host runs, in
     catalog `id`), or that the entry asks for none in advance or can't be sent;
     `readCatalogAppStanding` answers where the app stands
     (`CatalogAppStanding`), read by `GET /authorization/register/{clientId}`
-    (`readStoredClient`, the one place that decides it), and `addCatalogApp`
+    (`readStoredClient`, the one place that decides it): an app whose client
+    the server says it keeps (`wildflower_kept`) comes with the server, ready
+    to open with nothing to add or remove.
+    `addCatalogApp`
     and `removeCatalogApp` take the metadata a standing carries and answer
     where it then stands. `whatAddingTrustsOf` reads, from that same
     metadata, what Add's confirmation shows. An app whose scopes lack `launch`
@@ -83,8 +86,9 @@ the host runs, in
     reads the home screen again. `setUpHomeScreen` is the first run, whenever
     no home screen is found: it creates the default home screen, Wildflower
     Health's launchable apps in the bundled copy
-    (`AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID`), and adds no app to the
-    server; the live catalog never comes into it. Any app holding a
+    (`AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID`), then those in the server's
+    own catalog, and adds no app to the server; the public catalog is not read
+    live for it. Any app holding a
     wildcard scope can read and write this resource (#2039).
   - **Launching** (`launch/`): `launchCatalogApp` posts HALO's `$set-context`
     with the app's catalog `id` as `appID` and answers its `launchUrl` with
@@ -133,7 +137,8 @@ the host runs, in
     its entry stands (keyed by the catalog's base URL and the whole entry,
     shared with the home screen's tiles, `catalog-apps/`) and offers Add,
     which also puts the app on the home screen, Remove, which also takes it
-    off, or Add to home screen for an added app the home screen doesn't show;
+    off, or Add to home screen for an added app the home screen doesn't show,
+    the only one offered for an app that comes with the server;
     one change at a time, each button named with the app. Add asks first,
     showing what it trusts the app with (`AddAppDialog`, from the metadata it
     sends, never the catalog's prose). A refusal shows on the row as an
