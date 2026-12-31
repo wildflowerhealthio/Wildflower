@@ -357,3 +357,13 @@ describe('removeCatalogApp', () => {
     expect(outcome).toEqual(Either.left(body))
   })
 })
+
+describe('a 404 that is not ClientNotFound', () => {
+  it('is a failed read, not an app that isn’t added', async () => {
+    const { outcome } = await runAgainst(readCatalogAppStanding(medications), {
+      status: 404,
+      body: { resourceType: 'OperationOutcome', issue: [] },
+    })
+    expect(Either.isLeft(outcome)).toBe(true)
+  })
+})

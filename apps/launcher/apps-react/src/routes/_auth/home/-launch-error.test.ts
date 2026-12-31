@@ -1,46 +1,48 @@
+import { SetContext } from '@wildflowerhealthio/apps-core-js/http-api-definition'
+import { Option } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { encodeLaunchError, launchBannerError } from './-launch-error.ts'
+import { LaunchProblem, makeLaunchProblem } from './-launch-error.ts'
 
-describe('launch-error encoding', () => {
-  test('an InsufficientScope body round-trips so the banner can name the scopes', () => {
-    const body = { error: 'InsufficientScope', missingScopes: ['wildflower/Grant.d'] } as const
-
-    // The decoded body is returned verbatim (the app's ambient renderer turns it
-    // into the AuthorizationFailure surface), not flattened to a message.
-    expect(launchBannerError(encodeLaunchError(body))).toEqual(body)
+describe('makeLaunchProblem', () => {
+  test('a refusal is a plain sentence naming the app, the server’s words kept as detail', () => {
+    expect([
+      makeLaunchProblem(
+        'Wildflower Medications',
+        new SetContext.SetContextRefused({
+          outcomeText: Option.some('No app with this `appID` is registered on this server.'),
+        })
+      ),
+      makeLaunchProblem(
+        'Wildflower Medications',
+        new SetContext.SetContextRefused({ outcomeText: Option.none() })
+      ),
+    ]).toEqual([
+      LaunchProblem.Refused({
+        message: 'Your server wouldn’t open Wildflower Medications.',
+        serverSaid: Option.some('No app with this `appID` is registered on this server.'),
+      }),
+      LaunchProblem.Refused({
+        message: 'Your server wouldn’t open Wildflower Medications.',
+        serverSaid: Option.none(),
+      }),
+    ])
   })
 
-  test('a non-scope tag reads as a friendly message', () => {
-    expect(launchBannerError(encodeLaunchError({ error: 'AppNotFound' }))).toBe(
-      'That app is no longer available.'
-    )
-  })
-
-  test('an unknown tag falls back to the generic launch message', () => {
-    expect(launchBannerError(encodeLaunchError({ error: 'Whatever' }))).toBe(
-      'That app couldn’t be launched.'
-    )
-  })
-
-  test('no param → null; a malformed param → the generic message', () => {
-    expect(launchBannerError(undefined)).toBeNull()
-    expect(launchBannerError('')).toBeNull()
-    expect(launchBannerError('not-valid-base64-json!!')).toBe('That app couldn’t be launched.')
-  })
-
-  test('a tag naming an inherited object key still reads as the generic message', () => {
-    // The tag comes from a URL, so it must never index past the known tags into
-    // `Object.prototype` (which would hand the banner an object, not a sentence).
-    for (const error of ['__proto__', 'constructor', 'toString']) {
-      expect(launchBannerError(encodeLaunchError({ error }))).toBe('That app couldn’t be launched.')
+  test('a sign-in without the scope names it; any other failure has a sentence of its own', () => {
+    const insufficientScope = {
+      error: 'InsufficientScope' as const,
+      missingScopes: ['wildflower/launch'],
     }
-  })
-
-  test('base64 JSON that is not a launch-error body reads as the generic message', () => {
-    for (const value of [null, {}, { error: 42 }]) {
-      const param = btoa(JSON.stringify(value)).replace(/=+$/, '')
-      expect(launchBannerError(param)).toBe('That app couldn’t be launched.')
-    }
+    expect([
+      makeLaunchProblem('Wildflower Plots', insufficientScope),
+      makeLaunchProblem('Wildflower Plots', new Error('network')),
+    ]).toEqual([
+      LaunchProblem.NotAllowed({ insufficientScope }),
+      LaunchProblem.Refused({
+        message: 'Couldn’t open Wildflower Plots. Try again in a moment.',
+        serverSaid: Option.none(),
+      }),
+    ])
   })
 })

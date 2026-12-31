@@ -1,11 +1,11 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { CatalogAppStanding } from '@wildflowerhealthio/apps-core-js'
+import { CatalogAppStanding, HomeScreenChangedElsewhere } from '@wildflowerhealthio/apps-core-js'
 import { ClientRegistration } from '@wildflowerhealthio/apps-core-js/http-api-definition'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Match, Option, Schema } from 'effect'
 
-import { CatalogAppChangeFailure } from './-catalog-app-changes.ts'
+import { CatalogAppChangeFailure } from './catalog-app-changes.ts'
 
 const isRegistrationRefused = Schema.is(ClientRegistration.RegistrationRefusedSchema)
 const isServerDefinedClient = Schema.is(ClientRegistration.ServerDefinedClientSchema)
@@ -67,6 +67,20 @@ const readingMessageOf = (standing: UseQueryResult<CatalogAppStanding>): Option.
     Match.exhaustive
   )
 
+/**
+ * What a Browse apps row says about its app, as read so far: where it
+ * stands, and, for an added app the home screen doesn't show, that too.
+ */
+const noteForBrowseRow = (
+  standing: UseQueryResult<CatalogAppStanding>,
+  onHomeScreen: Option.Option<boolean>
+): Option.Option<string> =>
+  standing.status === 'success' &&
+  CatalogAppStanding.$is('Added')(standing.data) &&
+  Option.contains(onHomeScreen, false)
+    ? Option.some('Added, but not on your home screen.')
+    : readingMessageOf(standing)
+
 const noDetail = (message: string): ChangeFailureNote => ({ message, serverSaid: Option.none() })
 
 /** Why an add failed with `failure`, for the Owner. */
@@ -88,6 +102,11 @@ const addFailureNoteOf = (failure: unknown): ChangeFailureNote =>
 /** Why a remove failed with `failure`, for the Owner. */
 const removeFailureNoteOf = (failure: unknown): ChangeFailureNote =>
   Match.value(unwrapFiberFailure(failure)).pipe(
+    Match.when(Match.instanceOf(HomeScreenChangedElsewhere), () =>
+      noDetail(
+        'Couldn’t remove it: your home screen was changed in another tab or on another device. Try again.'
+      )
+    ),
     Match.when(isServerDefinedClient, () =>
       noDetail('This app can’t be removed here: your server sets it up itself.')
     ),
@@ -118,5 +137,5 @@ const tookEffect = (
   standing.data !== undefined &&
   CatalogAppStanding.$is(failure._tag === 'AddFailed' ? 'Added' : 'NotAdded')(standing.data)
 
-export { changeFailureNoteOf, readIsForbidden, readingMessageOf, tookEffect }
+export { noteForBrowseRow, changeFailureNoteOf, readIsForbidden, readingMessageOf, tookEffect }
 export type { ChangeFailureNote }

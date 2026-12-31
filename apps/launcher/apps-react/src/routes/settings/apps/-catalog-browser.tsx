@@ -1,25 +1,37 @@
-import type { UseQueryResult } from '@tanstack/react-query'
+import { type UseQueryResult, useQuery } from '@tanstack/react-query'
 import { type AppCatalog, search } from '@wildflowerhealthio/app-catalog-core-js'
-import type { CatalogAppStanding } from '@wildflowerhealthio/apps-core-js'
-import { CatalogReading, launchUrlOf, whatAddingTrustsOf } from '@wildflowerhealthio/apps-core-js'
+import {
+  type CatalogAppStanding,
+  CatalogReading,
+  HomeScreen,
+  HomeScreenText,
+} from '@wildflowerhealthio/apps-core-js'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { ConfirmDialog, Dialog, TextField } from '@wildflowerhealthio/react-tundraish'
+import { ConfirmDialog, TextField } from '@wildflowerhealthio/react-tundraish'
 import { Array, Match, Option, String } from 'effect'
 import { type JSX, useEffect, useRef, useState } from 'react'
 
+import { AddAppDialog } from '../../../catalog-apps/add-app-dialog.tsx'
 import {
   type CatalogAppChange,
   type CatalogAppChanges,
+  type CatalogEntry,
   entryKeyOf,
+  homeScreenEntryOf,
   useCatalogAppChanges,
   useCatalogAppStandings,
-} from './-catalog-app-changes.ts'
+} from '../../../catalog-apps/catalog-app-changes.ts'
+import { CatalogAppIcon } from '../../../catalog-apps/catalog-app-icon.tsx'
 import {
+  noteForBrowseRow,
   changeFailureNoteOf,
   readIsForbidden,
-  readingMessageOf,
   tookEffect,
-} from './-catalog-app-notes.ts'
+} from '../../../catalog-apps/catalog-app-notes.ts'
+import { HomeScreenFollowUpNote } from '../../../catalog-apps/home-screen-follow-up-note.tsx'
+import { homeScreenQueryOptions } from '../../../home-screen/home-screen-query.ts'
+import { HomeScreenSaveNotice } from '../../../home-screen/home-screen-save-notice.tsx'
+import { useRunAuthed } from '../../../router-context.ts'
 import styles from './-catalog-browser.module.css'
 
 /**
@@ -41,6 +53,8 @@ interface CatalogAppActionsProps {
   readonly app: AppCatalog.App
   readonly catalogBaseUrl: URL
   readonly standing: UseQueryResult<CatalogAppStanding>
+  /** Whether the home screen shows the app, once the home screen is read. */
+  readonly onHomeScreen: Option.Option<boolean>
   readonly catalogAppChanges: CatalogAppChanges
   /** Asks the Owner to confirm adding the app, showing what the change sends. */
   readonly askToAddApp: (change: CatalogAppChange) => void
@@ -50,17 +64,19 @@ interface CatalogAppActionsProps {
 
 /**
  * What a row offers for its app, by where it stands: Add for an app not
- * added, or added outside the catalog; Remove for one on the server; Try
- * again for a read that failed other than for permission; nothing otherwise.
- * Each button's accessible name carries the app's name. Every button waits
- * while any add or remove is in flight.
+ * added, or added outside the catalog; Remove for one on the server, and Add
+ * to home screen besides when the home screen doesn't show it; Try again for
+ * a read that failed other than for permission; nothing otherwise. Each
+ * button's accessible name carries the app's name. Every button waits while
+ * any change is in flight.
  */
 function CatalogAppActions({
   entryKey,
   app,
   catalogBaseUrl,
   standing,
-  catalogAppChanges: { isChanging, entryKeyBeingAdded, entryKeyBeingRemoved },
+  onHomeScreen,
+  catalogAppChanges: { isChanging, entryKeyBeingAdded, entryKeyBeingRemoved, putOnHomeScreen },
   askToAddApp,
   askToRemoveApp,
 }: CatalogAppActionsProps): JSX.Element | null {
@@ -126,9 +142,26 @@ function CatalogAppActions({
             {removeButtonFor({ catalogBaseUrl, app, clientMetadata })}
           </>
         )),
-        Match.tag('Added', ({ clientMetadata }) =>
-          removeButtonFor({ catalogBaseUrl, app, clientMetadata })
-        ),
+        Match.tag('Added', ({ clientMetadata }) => (
+          <>
+            {Option.contains(onHomeScreen, false) ? (
+              <button
+                key="home-screen"
+                type="button"
+                className="button-3 outline"
+                data-action="home-screen"
+                aria-label={`Add ${app.name} to home screen`}
+                disabled={isChanging}
+                onClick={() => {
+                  putOnHomeScreen({ catalogBaseUrl, app })
+                }}
+              >
+                Add to home screen
+              </button>
+            ) : null}
+            {removeButtonFor({ catalogBaseUrl, app, clientMetadata })}
+          </>
+        )),
         Match.orElse(() => null)
       )
     ),
@@ -140,6 +173,7 @@ function CatalogAppActions({
 interface CatalogAppNoteProps {
   readonly entryKey: string
   readonly standing: UseQueryResult<CatalogAppStanding>
+  readonly onHomeScreen: Option.Option<boolean>
   readonly catalogAppChanges: CatalogAppChanges
 }
 
@@ -152,6 +186,7 @@ interface CatalogAppNoteProps {
 function CatalogAppNote({
   entryKey,
   standing,
+  onHomeScreen,
   catalogAppChanges,
 }: CatalogAppNoteProps): JSX.Element | null {
   return catalogAppChanges.failureOf(entryKey).pipe(
@@ -176,7 +211,7 @@ function CatalogAppNote({
         </span>
       ),
       onNone: () =>
-        readingMessageOf(standing).pipe(
+        noteForBrowseRow(standing, onHomeScreen).pipe(
           Option.map((message) => (
             <span key="standing" className={styles['catalog-browser__note']}>
               {message}
@@ -188,42 +223,12 @@ function CatalogAppNote({
   )
 }
 
-/**
- * An app's icon, loaded from the host the catalog names, which sees the
- * reader's IP address; it is sent no referrer. An icon that does not load as
- * an image leaves a plain square of the same size, not the browser's broken
- * image. The failure is remembered for the URL that failed, so a row whose
- * icon URL changes tries the new one.
- */
-function CatalogAppIcon({ iconUrl }: { readonly iconUrl: string }): JSX.Element {
-  const [failedIconUrl, setFailedIconUrl] = useState(Option.none<string>())
-  if (Option.contains(failedIconUrl, iconUrl)) {
-    return (
-      <span
-        className={cn(styles['catalog-browser__icon'], styles['catalog-browser__icon--missing'])}
-      />
-    )
-  }
-  return (
-    <img
-      className={styles['catalog-browser__icon']}
-      src={iconUrl}
-      alt=""
-      referrerPolicy="no-referrer"
-      loading="lazy"
-      decoding="async"
-      onError={() => {
-        setFailedIconUrl(Option.some(iconUrl))
-      }}
-    />
-  )
-}
-
 /** Props for {@link CatalogAppRow}. */
 interface CatalogAppRowProps {
   readonly catalogBaseUrl: URL
   readonly app: AppCatalog.App
   readonly standing: UseQueryResult<CatalogAppStanding>
+  readonly onHomeScreen: Option.Option<boolean>
   readonly catalogAppChanges: CatalogAppChanges
   readonly askToAddApp: (change: CatalogAppChange) => void
   readonly askToRemoveApp: (change: CatalogAppChange) => void
@@ -250,6 +255,7 @@ function CatalogAppRow({
   catalogBaseUrl,
   app,
   standing,
+  onHomeScreen,
   catalogAppChanges,
   askToAddApp,
   askToRemoveApp,
@@ -281,7 +287,10 @@ function CatalogAppRow({
   )
   return (
     <li ref={rowRef} className={styles['catalog-browser__app']}>
-      <CatalogAppIcon iconUrl={app.iconUrl} />
+      <CatalogAppIcon
+        iconUrl={Option.some(app.iconUrl)}
+        className={styles['catalog-browser__icon']}
+      />
       <div className={styles['catalog-browser__app-text']}>
         <span className={styles['catalog-browser__app-name']}>
           {Option.fromNullable(app.helpUrl).pipe(
@@ -304,6 +313,7 @@ function CatalogAppRow({
         <CatalogAppNote
           entryKey={entryKey}
           standing={standing}
+          onHomeScreen={onHomeScreen}
           catalogAppChanges={catalogAppChanges}
         />
       </div>
@@ -313,6 +323,7 @@ function CatalogAppRow({
           app={app}
           catalogBaseUrl={catalogBaseUrl}
           standing={standing}
+          onHomeScreen={onHomeScreen}
           catalogAppChanges={catalogAppChanges}
           askToAddApp={askToAddApp}
           askToRemoveApp={askToRemoveApp}
@@ -328,6 +339,8 @@ interface FoundAppsProps {
   /** The apps of one catalog the search found, in the catalog's order. */
   readonly apps: AppCatalog.Catalog
   readonly query: string
+  /** Whether the home screen shows an entry's app, once the home screen is read. */
+  readonly onHomeScreenOf: (entry: CatalogEntry) => Option.Option<boolean>
   readonly catalogAppChanges: CatalogAppChanges
   readonly askToAddApp: (change: CatalogAppChange) => void
   readonly askToRemoveApp: (change: CatalogAppChange) => void
@@ -342,13 +355,13 @@ function FoundApps({
   catalogBaseUrl,
   apps,
   query,
+  onHomeScreenOf,
   catalogAppChanges,
   askToAddApp,
   askToRemoveApp,
 }: FoundAppsProps): JSX.Element {
-  const shownAppsWithStandings = useCatalogAppStandings(
-    catalogBaseUrl,
-    Array.take(apps, MOST_APPS_SHOWN_PER_CATALOG)
+  const shownEntriesWithStandings = useCatalogAppStandings(
+    Array.map(Array.take(apps, MOST_APPS_SHOWN_PER_CATALOG), (app) => ({ catalogBaseUrl, app }))
   )
   if (!Array.isNonEmptyReadonlyArray(apps)) {
     return (
@@ -367,122 +380,19 @@ function FoundApps({
         </p>
       ) : null}
       <ul className={styles['catalog-browser__apps']}>
-        {shownAppsWithStandings.map(([app, standing]) => (
+        {shownEntriesWithStandings.map(([entry, standing]) => (
           <CatalogAppRow
-            key={app.id}
+            key={entry.app.id}
             catalogBaseUrl={catalogBaseUrl}
-            app={app}
+            app={entry.app}
             standing={standing}
+            onHomeScreen={onHomeScreenOf(entry)}
             catalogAppChanges={catalogAppChanges}
             askToAddApp={askToAddApp}
             askToRemoveApp={askToRemoveApp}
           />
         ))}
       </ul>
-    </>
-  )
-}
-
-/** Props for {@link AddAppDialog}. */
-interface AddAppDialogProps {
-  /** The add to confirm; the dialog is open while there is one. */
-  readonly changeToConfirm: Option.Option<CatalogAppChange>
-  readonly confirmAdding: (change: CatalogAppChange) => void
-  readonly cancelAdding: () => void
-}
-
-/**
- * Asks the Owner to confirm adding an app, saying what adding trusts it
- * with, read from the metadata Add will send: where it may send them back
- * after sign-in (each host, and where it starts from when that is none of
- * them), what it may ask for, and that the server won't ask again whether it
- * is a new app. The catalog's own prose is not shown: it is what an entry
- * dressed up as another app would get right.
- */
-function AddAppDialog({
-  changeToConfirm,
-  confirmAdding,
-  cancelAdding,
-}: AddAppDialogProps): JSX.Element {
-  // Stays mounted, as `ConfirmDialog` does: `Dialog` puts focus back on the
-  // pressed button only when it closes, never when it is unmounted open.
-  return (
-    <Dialog
-      open={Option.isSome(changeToConfirm)}
-      onClose={cancelAdding}
-      title={changeToConfirm.pipe(
-        Option.map(({ app }) => `Add ${app.name}?`),
-        Option.getOrElse(() => '')
-      )}
-    >
-      {changeToConfirm.pipe(
-        Option.map((change) => (
-          <AddAppQuestion
-            key="question"
-            change={change}
-            confirmAdding={() => {
-              confirmAdding(change)
-            }}
-            cancelAdding={cancelAdding}
-          />
-        )),
-        Option.getOrNull
-      )}
-    </Dialog>
-  )
-}
-
-/** Props for {@link AddAppQuestion}. */
-interface AddAppQuestionProps {
-  readonly change: CatalogAppChange
-  readonly confirmAdding: () => void
-  readonly cancelAdding: () => void
-}
-
-/** What adding `change`'s app trusts it with, over Add and Cancel. */
-function AddAppQuestion({ change, confirmAdding, cancelAdding }: AddAppQuestionProps): JSX.Element {
-  const { app, clientMetadata } = change
-  const { returnHosts, launchHostIfElsewhere, scopePhrases } = whatAddingTrustsOf(
-    launchUrlOf(app),
-    clientMetadata
-  )
-  return (
-    <>
-      <div className={styles['catalog-browser__dialog-body']}>
-        <p className="text-body-2">After you sign in to it, it will send you back to:</p>
-        <ul className={styles['catalog-browser__dialog-list']}>
-          {returnHosts.map((host) => (
-            <li key={host}>{host}</li>
-          ))}
-        </ul>
-        {launchHostIfElsewhere.pipe(
-          Option.map((launchHost) => (
-            <p key="elsewhere" className="text-body-2">
-              It starts from {launchHost}, which isn’t one of these.
-            </p>
-          )),
-          Option.getOrNull
-        )}
-        {Array.isNonEmptyReadonlyArray(scopePhrases) ? (
-          <>
-            <p className="text-body-2">It will be able to ask for:</p>
-            <ul className={styles['catalog-browser__dialog-list']}>
-              {scopePhrases.map((phrase) => (
-                <li key={phrase}>{phrase}</li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-        <p className="text-body-2">Your server won’t ask you again whether this is a new app.</p>
-      </div>
-      <div className={styles['catalog-browser__dialog-buttons']}>
-        <button type="button" className="button-2 filled" onClick={confirmAdding}>
-          Add
-        </button>
-        <button type="button" className="button-2 outline" onClick={cancelAdding}>
-          Cancel
-        </button>
-      </div>
     </>
   )
 }
@@ -513,6 +423,7 @@ interface CatalogSectionProps {
   readonly namesCatalog: boolean
   readonly isReading: boolean
   readonly readAgain: () => void
+  readonly onHomeScreenOf: (entry: CatalogEntry) => Option.Option<boolean>
   readonly catalogAppChanges: CatalogAppChanges
   readonly askToAddApp: (change: CatalogAppChange) => void
   readonly askToRemoveApp: (change: CatalogAppChange) => void
@@ -528,6 +439,7 @@ function CatalogSection({
   namesCatalog,
   isReading,
   readAgain,
+  onHomeScreenOf,
   catalogAppChanges,
   askToAddApp,
   askToRemoveApp,
@@ -537,6 +449,7 @@ function CatalogSection({
       catalogBaseUrl={catalogReading.baseUrl}
       apps={search(apps, query)}
       query={query}
+      onHomeScreenOf={onHomeScreenOf}
       catalogAppChanges={catalogAppChanges}
       askToAddApp={askToAddApp}
       askToRemoveApp={askToRemoveApp}
@@ -600,6 +513,19 @@ function CatalogBrowser({
 }: CatalogBrowserProps): JSX.Element {
   const [query, setQuery] = useState('')
   const catalogAppChanges = useCatalogAppChanges()
+  const { data: storedHomeScreen } = useQuery(homeScreenQueryOptions(useRunAuthed()))
+  // Not known while the home screen is read, or when this build can't read it.
+  const onHomeScreenOf = (entry: CatalogEntry): Option.Option<boolean> =>
+    Option.fromNullable(storedHomeScreen).pipe(
+      Option.flatMap(
+        Option.match({
+          onNone: () => Option.some(HomeScreen.make([])),
+          onSome: ({ text }) =>
+            HomeScreenText.$is('Readable')(text) ? Option.some(text.homeScreen) : Option.none(),
+        })
+      ),
+      Option.map((homeScreen) => HomeScreen.showsCatalogApp(homeScreen, homeScreenEntryOf(entry)))
+    )
   const [changeToConfirmAdding, setChangeToConfirmAdding] = useState(
     Option.none<CatalogAppChange>()
   )
@@ -617,9 +543,10 @@ function CatalogBrowser({
     <div className={styles['catalog-browser']}>
       <p className="text-body-3">
         Apps that can work with your server. Catalogs are lists of apps that other people publish.
-        Adding an app here lets it sign in to your server. To put it on your home screen, use Apps
-        in Settings.
+        Adding an app here lets it sign in to your server and puts it on your home screen.
       </p>
+      <HomeScreenSaveNotice saveFailure={catalogAppChanges.homeScreenSaveFailure} />
+      <HomeScreenFollowUpNote followUp={catalogAppChanges.homeScreenFollowUp} />
       {hasAppsToSearch ? (
         <search>
           <TextField
@@ -641,6 +568,7 @@ function CatalogBrowser({
           namesCatalog={catalogReadings.length > 1}
           isReading={isReading}
           readAgain={readAgain}
+          onHomeScreenOf={onHomeScreenOf}
           catalogAppChanges={catalogAppChanges}
           askToAddApp={askToAddApp}
           askToRemoveApp={askToRemoveApp}

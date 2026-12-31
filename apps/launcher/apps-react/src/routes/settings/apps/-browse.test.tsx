@@ -1,8 +1,9 @@
 import { HttpClientError, HttpClientRequest } from '@effect/platform'
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { AppCatalog, search } from '@wildflowerhealthio/app-catalog-core-js'
 import { CatalogReading, WILDFLOWER_CATALOG_SOURCE } from '@wildflowerhealthio/apps-core-js'
-import { Array, Option, Schema } from 'effect'
+import { Array, Match, Option, Schema } from 'effect'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
@@ -24,16 +25,17 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   }
 })
 
+import { serverSupportQueryOptions } from '../../../server-support-query.ts'
 import {
   holdingNoClient,
   renderWithQueryClient,
   requestedUrlOf,
   stubCatalogAndServer,
   testRunAuthed,
-} from './-browse.test-helpers.tsx'
+} from '../../../stub-server.test-helpers.tsx'
 import { CatalogBrowser, MOST_APPS_SHOWN_PER_CATALOG } from './-catalog-browser.tsx'
 import { BrowseAppsScreen } from './browse.tsx'
-import styles from './-catalog-browser.module.css'
+import iconStyles from '../../../catalog-apps/catalog-app-icon.module.css'
 
 routeContext.runAuthed = testRunAuthed
 
@@ -46,8 +48,15 @@ const liveApps: AppCatalog.Catalog = Array.take(bundledApps, 2)
 
 const WILDFLOWER_CATALOG_NAME = 'app-catalog.wildflowerhealth.io'
 
+/** Renders the page over a server already known to have what the launcher needs. */
 const renderScreen = (): void => {
-  renderWithQueryClient(<BrowseAppsScreen />)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  queryClient.setQueryData(serverSupportQueryOptions(testRunAuthed).queryKey, true)
+  render(
+    <QueryClientProvider client={queryClient}>
+      <BrowseAppsScreen />
+    </QueryClientProvider>
+  )
 }
 
 /** Where each listed app's row links, in the page's order. */
@@ -176,6 +185,27 @@ describe('<BrowseAppsScreen>', () => {
     expect(screen.queryByRole('list')).toBeNull()
     expect(screen.getByText('No apps match your search.')).toBeTruthy()
   })
+
+  test('over a server without what the launcher needs, says it needs an update and reads no app’s standing', async () => {
+    window.sessionStorage.clear()
+    // A server that advertises neither registration nor `$set-context`.
+    const serverRequests = stubCatalogAndServer(liveApps, (request) =>
+      Match.value(request.path).pipe(
+        Match.when('/metadata', () =>
+          Response.json({ resourceType: 'CapabilityStatement', rest: [] })
+        ),
+        Match.when('/.well-known/smart-configuration', () => Response.json({})),
+        Match.orElse(() => holdingNoClient(request))
+      )
+    )
+    renderWithQueryClient(<BrowseAppsScreen />)
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Your server needs an update before the launcher can show your apps. Update it, then reload this page.'
+    )
+    expect(screen.queryByRole('list')).toBeNull()
+    expect(serverRequests.filter(({ path }) => path.startsWith('/authorization/'))).toEqual([])
+  })
 })
 
 describe('<CatalogBrowser>', () => {
@@ -266,7 +296,7 @@ describe('<CatalogBrowser>', () => {
     fireEvent.error(brokenIcon)
 
     expect(brokenRow?.querySelector('img')).toBeNull()
-    expect(brokenRow?.querySelector(`.${styles['catalog-browser__icon--missing']}`)).not.toBeNull()
+    expect(brokenRow?.querySelector(`.${iconStyles['catalog-app-icon--missing']}`)).not.toBeNull()
     expect(loadedRow?.querySelector('img')?.getAttribute('src')).toBe(liveApps[1]?.iconUrl)
   })
 

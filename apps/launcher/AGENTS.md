@@ -19,78 +19,131 @@ the host runs, in
   mounts the settings and route fragments of the packages it composes
   (`routes.config.ts`).
 - [`apps-core-js`](./apps-core-js) and [`apps-react`](./apps-react) — the
-  TypeScript half of the app registry, whose server half is
-  [`apps-rust`](../host/wildflower-server/apps-rust/AGENTS.md). `apps-core-js` is the
-  registry's `HttpApi` definition and clients, held to
-  `apps/host/wildflower-server/apps-rust/openapi/apps.openapi.json` by its drift test.
-  Its root export reads the HALO app catalogs the launcher offers apps
-  from (`catalogs/`): `readCatalogs` takes the list of catalogs as a value,
-  each a `CatalogSource` (its base URL and, if it has one, the undecoded
-  copy of it this build carries), and reads each `GET [base]apps` over
-  `catalogTransport`, a CORS simple request: a `fetch` with no credentials
-  and no headers at all, so never the session's bearer nor the `traceparent`
-  and `b3` headers `HttpClient` propagates by default (`withTracerPropagation(false)`),
-  either of which would send a preflight GitHub Pages refuses. It is shared
-  by every catalog because HALO's `GET /apps` is public. A catalog that cannot be fetched or decoded gives its bundled
-  copy, decoded only then, or reads as unreadable when it has none or the
-  copy does not decode, while the others are read as usual.
-  `WILDFLOWER_CATALOG_SOURCE` is Wildflower's App Catalog; the build inlines
-  `apps/app-catalog/app-catalog-web/public/apps.json`, imported by path, as
-  committed when the launcher was built.
-  It also adds and removes a catalog app at the authorization server's client
-  registration endpoint (`catalog-app-registration/`), over the session's
-  transport with its bearer: `requestedRegistrationOf` is the RFC 7591
-  metadata an entry's `preassignedCredentials` ask for (`software_id` its
-  catalog `id`), or that the entry asks for none in advance (no
-  credentials) or can't be sent (no redirect URI, or a client id of `.` or
-  `..`); `readCatalogAppStanding` answers where the app stands
-  (`CatalogAppStanding`), and `addCatalogApp` and `removeCatalogApp` take the
-  metadata a standing carries and answer where it then stands.
-  `whatAddingTrustsOf` reads, from that same metadata, what Add's
-  confirmation shows: the hosts the app returns the Owner to, the host it
-  starts from when it is none of them, and its scopes in words
-  (`app-catalog-core-js`'s `scopePhraseOf`). Until the home screen is
-  kept on the server, its clients are the only record of what is added: an
-  app is added when a client holds its client id, registered for its catalog
-  `id` or for none, read by `GET /authorization/register/{clientId}` because
-  `GET /authorization/clients` carries no `software_id` (`readStoredClient`,
-  the one place that decides it). An app whose scopes lack `launch` starts
-  from its own app and is not read. The endpoint's
-  `HttpApi` (`http-api-definition/client-registration.ts`,
-  `ClientRegistrationHttpApiClient`) is defined here, under no drift test;
-  it belongs in `authorization-core`, under that package's drift test.
-  `apps-react` is the homescreen and the `/settings/apps` pages, among them
-  `/settings/apps/browse` (`browse.tsx`, reached from Settings → Apps'
-  Browse apps row): the apps of each catalog, searched with
-  `app-catalog-core-js`'s `search`, at most `MOST_APPS_SHOWN_PER_CATALOG`
-  of a catalog at once, each row's name linking to the app's `helpUrl`. It says
-  whether each list is the current one or the one that came with this
-  version of the launcher, and names each catalog by host and path when it
-  shows more than one. Each row reads where its catalog entry stands (keyed by
-  the catalog's base URL and the entry's id) and offers Add or Remove by it
-  (`-catalog-app-changes.ts`, `-catalog-app-notes.ts`), one change at a
-  time, each button named with the app for a screen reader; a read counts as
-  current for ten seconds and is redone when the window regains focus, and a
-  change cancels a read in flight. Add asks first, showing what it trusts
-  the app with (`AddAppDialog`, from the metadata it sends, never the
-  catalog's prose), because a registered app's first sign-in no longer
-  warns the Owner; Remove asks first too. A refusal shows on
-  the row, outside the name's link and before the buttons, as an alert in
-  the danger colour (the row's other text keeps its own), in the Owner's
-  words, the server's `error_description` beneath as detail, never retried.
-  When a change settles, focus moves to the row's remaining action, or its
-  name's link; a row that goes while its change is in flight drops that. The rows are the page's own markup, not `ItemList`: the name
-  wraps instead of truncating, and below 768px the buttons sit under the
-  text. Adding there does not put an app on the homescreen, which still
-  comes from the app registry, and the page says so. Browsing loads each app's icon from the host the
-  catalog names, which sees the reader's IP address; icons are sent no
-  referrer, and one that does not load as an image leaves a plain square. It has no tag chips: the launcher has no toggle chip. The
-  homescreen shows the launcher's walkthrough (`-home-walkthrough.ts`, on
-  `walkthrough-react`) on a first visit, and again when Settings' Show
-  walkthrough again opens it with `?walkthrough=show`; its steps point at the
-  controls carrying `walkthroughAnchor`, and at the tiles of the Synthetic Data
-  Loader, Importer, Medications and Plots by their registration ids
-  (`appTileAnchor`).
+  launcher's apps: the HALO catalogs it offers them from, adding and removing
+  one at the server, the Owner's home screen as the server keeps it, and
+  launching. `apps-core-js` still holds the old app registry's `HttpApi`
+  definition and clients, held to
+  `apps/host/wildflower-server/apps-rust/openapi/apps.openapi.json` by its drift
+  test, until the registry is deleted (#2037); the launcher no longer calls it.
+  - **Catalogs** (`catalogs/`): `readCatalogs` takes the list of catalogs as a
+    value, each a `CatalogSource` (its base URL and, if it has one, the
+    undecoded copy of it this build carries), and reads each `GET [base]apps`
+    over `catalogTransport`, a CORS simple request: a `fetch` with no
+    credentials and no headers at all, so never the session's bearer nor the
+    `traceparent` and `b3` headers `HttpClient` propagates by default
+    (`withTracerPropagation(false)`), either of which would send a preflight
+    GitHub Pages refuses. It is shared by every catalog because HALO's
+    `GET /apps` is public. A catalog that cannot be fetched or decoded gives
+    its bundled copy, decoded only then, or reads as unreadable when it has none
+    or the copy does not decode. `WILDFLOWER_CATALOG_SOURCE` is Wildflower's
+    App Catalog; the build inlines
+    `apps/app-catalog/app-catalog-web/public/apps.json`, imported by path, as
+    committed when the launcher was built.
+  - **Adding and removing** (`catalog-app-registration/`), at the
+    authorization server's client registration endpoint over the session's
+    transport with its bearer: `requestedRegistrationOf` is the RFC 7591
+    metadata an entry's `preassignedCredentials` ask for (`software_id` its
+    catalog `id`), or that the entry asks for none in advance or can't be sent;
+    `readCatalogAppStanding` answers where the app stands
+    (`CatalogAppStanding`), read by `GET /authorization/register/{clientId}`
+    (`readStoredClient`, the one place that decides it), and `addCatalogApp`
+    and `removeCatalogApp` take the metadata a standing carries and answer
+    where it then stands. `whatAddingTrustsOf` reads, from that same
+    metadata, what Add's confirmation shows. An app whose scopes lack `launch`
+    starts from its own app and is not read. The registration calls use the
+    fixed path `/authorization/register` on the session's server, not the
+    advertised URL: the transport sends the bearer only with server-relative
+    requests. The endpoint's `HttpApi`
+    (`http-api-definition/client-registration.ts`) is defined here, under no
+    drift test; it belongs in `authorization-core`, under that package's
+    drift test.
+  - **The home screen** (`home-screen/`) is one `Basic` the launcher owns on
+    the signed-in server, kept as SMART App State: `code`
+    `https://launcher.wildflowerhealth.io|home-screen` (the published
+    origin, so a preview and production share it), `subject` the absolute
+    `<FHIR base>/Person/owner`, and the home screen as versioned JSON in one
+    extension's `valueString` (`home-screen-payload.ts`): an ordered list of
+    catalog apps (catalog base URL, catalog `id`, and a last-known `name`
+    shown only once no catalog lists the app) and bookmarks (minted id,
+    name, optional subtitle, `https` URL). Other launchers, newer ones
+    among them, write the same resource, so: at this build's version each
+    entry is read on its own, and an entry or property it doesn't understand
+    is kept and written back in place; a later version is read-only;
+    only text that is no home screen at all is damaged, and only that may be
+    replaced (`startNewHomeScreen`, after a confirmation); a write changes
+    only the home screen's `valueString` and sends every other field and
+    extension back as read (`rewriteHomeScreenResource`). An entry's key is
+    its catalog and `id` together, or a bookmark's id (`entryKeyOf`).
+    `readHomeScreen` searches by code and subject and uses the lowest id
+    should there be several; `saveHomeScreen` writes over the version read
+    (`PUT /Basic/{id}` with `If-Match` built from `meta.versionId`, since the
+    `ETag` header can't be read cross-origin), or creates the first with
+    `If-None-Exist`, failing with `HomeScreenChangedElsewhere` on a `412` or
+    when a create finds one; a write whose answer holds no stored resource
+    reads the home screen again. `setUpHomeScreen` is the first run, whenever
+    no home screen is found: it creates the default home screen, Wildflower
+    Health's launchable apps in the bundled copy
+    (`AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID`), and adds no app to the
+    server; the live catalog never comes into it. Any app holding a
+    wildcard scope can read and write this resource (#2039).
+  - **Launching** (`launch/`): `launchCatalogApp` posts HALO's `$set-context`
+    with the app's catalog `id` as `appID` and answers its `launchUrl` with
+    `iss` (the signed-in FHIR base, `SignedInFhirBase`, which the composing app
+    provides) and the minted `launch` added, nothing else.
+  - **What the server serves** (`server-support.ts`): `readServerSupport`
+    reads the SMART configuration's `registration_endpoint` and the
+    CapabilityStatement's `set-context` operation; a server advertising
+    both has what the launcher needs. Read once a page
+    (`apps-react`'s `server-support-query.ts`); a yes is remembered in the
+    tab's `sessionStorage` for that FHIR base, a no is asked again on the
+    next load. A call that fails later is only that call's failure.
+  - `apps-react` is the home screen and the `/settings/apps` pages. The
+    home screen (`routes/_auth/home/`) shows the stored home screen's tiles
+    in its order as soon as it is read, without waiting on what the server
+    advertises; only the first run waits on that. A server that doesn't
+    advertise what the launcher needs gets one state saying it needs an
+    update, the same on Settings → Apps and Browse apps, and nothing is
+    read of its apps or written. A first run (`home-screen/first-run.ts`,
+    wherever it starts) says "Setting up your home screen…"; a tile whose
+    app the server doesn't hold asks to add it. One rule,
+    `homeScreenCanBeChanged`, decides whether any page offers to change the
+    home screen: one a newer launcher saved shows only that, with a quiet
+    "Check for a newer version"; a damaged one offers Start a new home
+    screen, which asks first. A catalog app's tile takes its name, icon and
+    short description (cut at two lines) from the catalog and opens at once
+    (`-launch.ts`, here or in a new tab, or through `/home/launch/$id` keyed
+    by the entry's key); once its app is known not to be added, a tap asks
+    to add it with Add's confirmation; an app no catalog lists offers Remove.
+    A bookmark is a plain link. A refused launch shows the outcome's text
+    under a plain sentence and goes nowhere; the problem is kept in the
+    page's memory, the URL carrying only the entry's key, so no link can put
+    words on Home. Every change to the home screen on a page goes through
+    one queue (`home-screen/home-screen-changes.ts`), each over the one
+    before; a change from Browse or Settings with no home screen yet sets
+    one up first; a failed write reads the home screen again; a change made
+    elsewhere first is re-read and the Owner told. Arranging and Settings say
+    how many entries from a newer launcher are hidden. Settings → Apps lists
+    the home screen's entries under Browse apps; its "+" adds a bookmark, and
+    a bookmark's page edits or removes it, focus then going to the list's
+    heading. Removing a tile in edit mode is announced in a live region of
+    its own (dnd-kit's takes only drag announcements); Dismiss on a launch
+    notice puts focus back on its tile. Browse apps
+    (`/settings/apps/browse`) lists each catalog's apps with search, at most
+    `MOST_APPS_SHOWN_PER_CATALOG` of a catalog at once; each row reads where
+    its entry stands (keyed by the catalog's base URL and the whole entry,
+    shared with the home screen's tiles, `catalog-apps/`) and offers Add,
+    which also puts the app on the home screen, Remove, which also takes it
+    off, or Add to home screen for an added app the home screen doesn't show;
+    one change at a time, each button named with the app. Add asks first,
+    showing what it trusts the app with (`AddAppDialog`, from the metadata it
+    sends, never the catalog's prose). A refusal shows on the row as an
+    alert, the server's `error_description` beneath. Browsing loads each
+    app's icon from the host the catalog names, which sees the reader's IP
+    address; icons are sent no referrer. The launcher's walkthrough
+    (`-home-walkthrough.ts`) points at the controls carrying
+    `walkthroughAnchor` and at the tiles of the Synthetic Data Loader,
+    Importer, Medications and Plots by their catalog ids (`appTileAnchor`),
+    each on the home screen a first run writes.
 - `databases/` — `databases-core-js`, the `/databases` `HttpApi` and client,
   and `databases-react`, the `/settings/databases` screen.
 - `request-log/` — `request-log-core-js`, the `/requests` `HttpApi` and client,

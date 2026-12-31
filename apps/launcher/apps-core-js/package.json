@@ -38,6 +38,8 @@
     "@effect/platform": "catalog:",
     "@types/node": "catalog:",
     "@wildflowerhealthio/app-catalog-core-js": "workspace:*",
+    "@wildflowerhealthio/branding-core": "workspace:*",
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/shared-structures-core": "workspace:*",
     "effect": "catalog:",
@@ -49,6 +51,8 @@
   "peerDependencies": {
     "@effect/platform": "catalog:",
     "@wildflowerhealthio/app-catalog-core-js": "workspace:*",
+    "@wildflowerhealthio/branding-core": "workspace:*",
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/shared-structures-core": "workspace:*",
     "effect": "catalog:"
