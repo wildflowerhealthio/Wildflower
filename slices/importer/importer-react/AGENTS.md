@@ -692,7 +692,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       and lose changes** or Cancel back to the text, an Escape the browser
       will not let be refused included (react-tundraish's `Dialog` asks
       once it has closed and shows it again, with the record sheet under
-      it when the browser closed that too). The text is the
+      it when the browser closed that too, and focus back in the text). The text is the
       resource as it is written, encoded through `FhirResourceSchema` and
       pretty-printed, seeded once when the editor mounts. It leaves out
       each field, at any depth, that holds null or an empty array and that
@@ -1197,16 +1197,25 @@ The importer has no HTTP wire union to derive, so there is no separate
     what those records added and is where to edit it out: "Take this
     record out of the combination?", "What it added to Tyra Banks from a.har
     stays in that record's JSON: to take that out, edit Tyra Banks from
-    a.har. Its identifiers no longer go with Tyra Banks from a.har, and
-    records that reference it will reference it again.", **Change and
-    take out**; for several, "Take 2 records out of their combinations?" and
-    "What they added to …". A change that removes edits and also takes
-    records out of combinations whose kept records keep their edits says
-    both: its line ends "This change also takes a record out of its
-    combination with Tyra Banks from a.har." and the take-out line. When
-    some of several edits removed are combined records' JSON, the loss
-    reads "What you typed in them will be lost, and so will a combined
-    record's JSON, though the records stay combined." The change is made only on its yes, once
+    a.har. Its identifiers no longer go with Tyra Banks from a.har: they
+    go with it where it is written, and records that reference it
+    reference it there.", **Change and take out**; for several, "Take 2
+    records out of their combinations?" and "What they added to …". The
+    identifiers sentence follows where the change sends the records: for
+    Don't add, "… It is not added, so neither are its identifiers, and
+    records that reference it keep a reference by identifier only, or no
+    reference to it."; for a reset to no decision, "… wait on its own
+    decision"; for several going to different places, "… go where its own
+    choice sends it". A change that removes edits and also takes records
+    out of combinations whose kept records are edited says both: its line
+    ends "This change also takes a record out of its combination with
+    Tyra Banks from a.har." and the take-out line, without what stays when
+    the kept record's JSON goes too. The loss counts each edit once, what
+    was typed apart from combined records' JSON: "The combined record's
+    JSON will be lost." or "What you typed in 1 of them will be lost, and
+    so will a combined record's JSON", adding "though the records stay
+    combined" only when every one of those combinations keeps its records.
+    The change is made only on its yes, once
     the confirm has closed, and the action then resolves as the screen's
     does (`Changed`), so its caller can move focus; Cancel changes nothing
     and resolves `Cancelled`. So no control knows of the confirm: the row's select
@@ -1358,7 +1367,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       nor a family name; a name that is the one its record goes by is
       said once, as the record: "covers Tyra Banks from a.har"), and each value whole as
       JSON under **Show values** when one is an object or cut short, two
-      values from one record labelled by what the line shows of each; past
+      values from one record labelled by what the line shows of each, and
+      numbered, "(1)", "(2)", when those read alike; past
       five lines the first four show and the rest fold under "Show all
       N". Then the combined record's JSON to edit ("Combined record JSON",
       `ResourceJsonField` over a `useResourceEditDraft`) and, beside it or
@@ -1392,7 +1402,9 @@ The importer has no HTTP wire union to derive, so there is no separate
       JSON will be lost." (**Close and lose changes**), a `ConfirmDialog` beside
       the dialog; an Escape the browser closes the dialog on without letting
       it be refused asks the same once it has closed, and shows the dialog
-      again (react-tundraish's `Dialog`); the step tells the dialog, as the JSON changes, whether
+      again with focus back in the JSON (react-tundraish's `Dialog`); an
+      Escape the browser applies to the confirm and the dialog together
+      closes the confirm only; the step tells the dialog, as the JSON changes, whether
       it holds what was typed (`isChangedFromSeed`). The combined record is read off the
       plan once per selection, when the second step opens
       (`synthesizedCombinationOf`), never as the reviewer types. Focus is on the
