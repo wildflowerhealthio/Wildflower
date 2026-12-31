@@ -55,7 +55,8 @@ expectations go unmet:
    [`slices/branding/icons`](../../../slices/branding/icons/README.md), which
    says how to draw one that belongs with the rest, and copied to
    `public/images/icons/`, never edited here. Another publisher's app keeps the
-   icon its publisher hosts.
+   icon its publisher hosts; where that icon doesn't load, the publisher's own
+   logo, unaltered, is a 512×512 PNG here.
 4. Add two or three screenshots, listed in `screenshots` right after
    `iconUrl`, the most telling first. Each is a file at
    `public/images/screenshots/<app>/<what-it-shows>.png`, published at
@@ -75,8 +76,8 @@ expectations go unmet:
      account, address, token or server's name is in sight.
 5. Run the tests that hold it: `vp test` here (`src/catalog.test.ts` decodes
    the file, checks each Wildflower app against `branding-core`, and checks
-   that every app's screenshots, and each Wildflower app's own icon, are files
-   here), and
+   that every app's screenshots, and every icon served from here, are files
+   here, with no two Wildflower apps sharing one), and
    `cargo test -p wildflowerhealthio-authorization-server
    app_catalog_preassigns_clients_as_seeded`, which checks each
    `preassignedCredentials`, and each Wildflower app's `launchUrl`, against

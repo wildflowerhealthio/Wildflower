@@ -132,6 +132,13 @@ describe('public/apps.json', () => {
     expect(new Set(wildflowerIconUrls).size).toBe(wildflowerIconUrls.length)
   })
 
+  it('should publish every icon it serves from this site', () => {
+    const hostedIconUrls = decodeCatalog()
+      .map(({ iconUrl }) => iconUrl)
+      .filter((iconUrl) => new URL(iconUrl).origin === CATALOG_ORIGIN)
+    expect(PUBLISHED_ICONS).toEqual(expect.arrayContaining(hostedIconUrls))
+  })
+
   it.each(decodeCatalog())(
     'should show screenshots of $name, each a file this site publishes',
     ({ screenshots = [] }) => {
