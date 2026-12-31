@@ -106,20 +106,17 @@ const existingRecordIn = (
  *   which is where it goes.
  * - Don't add is carried over as it is.
  *
- * SKETCH (#1470). Two things change:
- * - A match `fromEntry` lacked ({@link hasNewMatch}) is one on the server or
- *   one with another record of the import. So "Keep separate" is carried
- *   over, and a record that gains a match nobody was asked about is asked
- *   about again.
- * - A combination is not carried over when its terminal record has gained
- *   an identity match on the server that may be its own: each of the
- *   others is asked about again, with that server record offered
- *   (`SamePersonQuestion.existingRecordsOffered`).
- *
- * To decide (question 1 of the PR): a combination carried over loses the
- * JSON the reviewer checked, as every edit is lost on a read again. We
- * propose that a combination whose terminal record was edited is not
- * carried over, and its question is asked again.
+ * SKETCH (#1470). Combinations and their questions start again on a read
+ * again:
+ * - A combination is never carried over. Its records have what `toPlan`
+ *   suggests, so the question is asked again where it still stands, with the
+ *   ticks made afresh. The JSON checked for it is dropped with it, as every
+ *   edit is, so no combination is left without its content.
+ * - Save as new is not carried over for a record `toPlan` asks about in a
+ *   question (`Suggestion.MatchesIncomingRecords`), so "Keep separate" is
+ *   asked again too: which people a file holds can change with its settings.
+ * - The page says so where it says which choices were not kept
+ *   (`keysOfChoicesNotCarriedOver`).
  */
 const choiceCarriedOverOf = ({
   choice,

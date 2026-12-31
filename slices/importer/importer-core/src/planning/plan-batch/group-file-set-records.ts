@@ -37,6 +37,10 @@ interface Grouped {
  * import says it is for ({@link settleMedicationDispenseSubjects}), and the
  * references are read off the records alone.
  *
+ * SKETCH (#1470). Nothing in this function changes: file-set records with
+ * equal keys still become one, and equal keys now say only that they are
+ * copies of one source record (`RecordKey.Type`).
+ *
  * The record key index made here is the import's only one, made once per read
  * and passed on to the plan in the record references
  * (`RecordReferences.Type`'s `recordKeyIndex`). It is made before the fills'

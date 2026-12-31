@@ -28,6 +28,20 @@ import * as RecordKeyed from './record-keyed.ts'
  * file-set-scoped key), so it is unique within the batch, means nothing
  * outside it, and no other file-set record shares it.
  *
+ * SKETCH (#1470). Equal keys come to mean one thing: the same record of one
+ * source, read more than once. `ByIdentifier` is keyed by the record's
+ * `sourceRecordId`, not by whichever identifier it lists first, and is
+ * renamed `BySourceRecordId`. A record with neither that nor a source URL is
+ * keyed by its batch-scoped key, so it is a record of its own in every file.
+ *
+ * So Group joins copies of one record, and nothing else. Whether different
+ * records are one person is asked, in one place (`SamePersonQuestion`), on
+ * what matching says of their numbers, names and birth dates.
+ *
+ * An implied record keeps its key: what the reference naming it says, its
+ * identifier. It is a mention, with nothing in it but that and a name. See
+ * question 1 of the PR for doctors.
+ *
  * @remarks
  * Structurally equal (`Data`), so it keys a `HashMap` or a `HashSet`. The
  * source URL is held as its `href`, since two `URL`s are never equal.

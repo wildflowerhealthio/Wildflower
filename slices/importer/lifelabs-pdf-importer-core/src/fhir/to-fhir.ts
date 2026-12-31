@@ -107,6 +107,15 @@ const latestReportByPatientKey = (
  * @remarks
  * Every report is its own `DiagnosticReport`, keyed by the `Lab No` it
  * prints, and each of its rows an `Observation` keyed under that `Lab No`.
+ * SKETCH (#1470). A report's and a result's `sourceRecordId` is its key, as
+ * now. A Patient has none, whether it is keyed by a health card number or by
+ * a printed name and birth date: two PDFs' Patients are two records, and one
+ * question. Inside one PDF, reports with the same card, name and birth date
+ * stay one Patient, written from the latest report. Reports with the same
+ * card and another name or birth date become a Patient each. Their results
+ * must then say which, so a record can name another of its file by its
+ * file-set-scoped key where an identifier would name both.
+ *
  * The reports handed in print distinct `Lab No`s — the parse reads one report
  * per `Lab No` — so every record has its own key, and so its own file-set-scoped key.
  */

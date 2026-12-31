@@ -182,6 +182,17 @@ const naturalOrderName = (pn: PersonName.Type): string =>
  * name alone when the header states no valid birth date, as LifeLabs keys a
  * report that prints no number.
  */
+// SKETCH (#1470). The study's Patient has a `sourceRecordId` only when the
+// file states its Patient ID's issuer as a URI: that hospital's own number.
+// With no such issuer every hospital's numbers share one system
+// (`DicomIdentifierSystem.PatientId`), and with no Patient ID there is only a
+// name, so those Patients are asked about.
+//
+// A name with no birth date is no longer written as an identifier. Matching
+// takes a shared identifier as certain, so two patients of one name are
+// merged on the server today with nobody asked. Without it they match by
+// name only, which is asked. Such a Patient is asked about again on each
+// import.
 const patientIdentifierOf = (header: DicomHeader.Type): Option.Option<IssuedIdentifier> => {
   if (header.patientId !== undefined) {
     return Option.some(

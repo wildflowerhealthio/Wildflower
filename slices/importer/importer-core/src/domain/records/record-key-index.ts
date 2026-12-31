@@ -317,6 +317,21 @@ const recordKeyNamedBy = (
   )
 
 /**
+ * SKETCH (#1470). A reference is looked up in its holder's own file set
+ * first: `recordKeyNamedBy` takes the holder's file set
+ * (`FileSetMember.takenFrom`), and a logical reference names the record of
+ * that file set with the identifier when exactly one has it, before the
+ * import's one owner of it is asked for. So a lab's results are on that
+ * lab file's own Patient though four files carry the health card number,
+ * and they go where that Patient goes: into the one record once combined,
+ * or with it when kept separate. A reference to a person no record of its
+ * own file set is stays as it is today: the owner, else one of several.
+ *
+ * The index gains `byLogicalReferenceInFileSet`, and `reachableFrom` counts
+ * those records too.
+ */
+
+/**
  * Whether `heldReference` names one of several records of the import, so
  * which is not known: it names none ({@link recordKeyNamedBy}), and its
  * logical reference is by an identifier several records carry and none

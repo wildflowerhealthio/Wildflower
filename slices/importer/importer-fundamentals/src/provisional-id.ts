@@ -54,6 +54,13 @@ const derived = (
  * The provisional id of `resource`: {@link derived} from its key when it is keyed;
  * `Minted` by `mintId` when it is keyless.
  *
+ * SKETCH (#1470). Derived from its `sourceRecordId`, and minted for a record
+ * with none. So two files' Patients with one health card number have two
+ * ids, where today both would derive the same one. A record imported twice
+ * is still found by its identifiers. What is lost: a write that landed but
+ * got no answer, tried again without reading again, saves such a Patient
+ * twice, as it does any keyless record.
+ *
  * @param mintId - Mints the id of a keyless record; random outside tests
  */
 const make = (resource: FhirResourceWithoutId, mintId: () => string): Type =>
