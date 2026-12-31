@@ -47,7 +47,7 @@ import { takeBackSamePersonAnswer } from './take-back-same-person-answer.ts'
  *   step: `None` is no edit, and clears one it had.
  * - `SamePersonAnswered`: a `SamePersonQuestion` answered, every choice
  *   `answer` makes in one step (`SamePersonAnswer`).
- * - `SamePersonAnswerTakenBack`: the answer to the question asking about
+ * - `SamePersonAnswerTakenBack`: every answer to the question asking about
  *   the record under `key` taken back, in one step.
  * - `RecordEditSet`: the record under `key` edited to `edit`, which
  *   replaces its resource as decoded, or its edit removed by `None`.
@@ -197,8 +197,8 @@ const applyPlanChanged = ({
  *   (`combineIncomingRecords`).
  * - `SamePersonAnswered`: the plan with the answer's choices
  *   (`applySamePersonAnswer`).
- * - `SamePersonAnswerTakenBack`: the plan with the answer taken back
- *   (`takeBackSamePersonAnswer`).
+ * - `SamePersonAnswerTakenBack`: the plan with every answer to the question
+ *   taken back (`takeBackSamePersonAnswer`).
  * - `RecordEditSet`: the plan with the record edited, or its edit removed
  *   (`ImportPlan.setEdit`).
  *
