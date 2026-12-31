@@ -23,6 +23,12 @@ interface PageServices {
   readonly navigate: (url: string) => void
 }
 
+/** Props for {@link SessionPage}. */
+interface SessionPageProps extends PageServices {
+  /** Told whether any save is under way, each time that changes. */
+  readonly onSaveUnderWayChange: (isSaveUnderWay: boolean) => void
+}
+
 /**
  * The page the Pebble phone app shows once the user has signed in: the
  * finished workouts written to the lifters' records, who is lifting next and
@@ -30,7 +36,12 @@ interface PageServices {
  * page was opened with a `return_to` that is not the Pebble app, a refusal,
  * with nothing written and no send.
  */
-const SessionPage = ({ openedPage, chosenLifters, navigate }: PageServices): JSX.Element => {
+const SessionPage = ({
+  openedPage,
+  chosenLifters,
+  navigate,
+  onSaveUnderWayChange,
+}: SessionPageProps): JSX.Element => {
   const [{ returnTarget, waitingWorkouts }] = useState(() => openedPage.recall())
   return (
     <>
@@ -46,6 +57,7 @@ const SessionPage = ({ openedPage, chosenLifters, navigate }: PageServices): JSX
             returnTarget={target}
             chosenLifters={chosenLifters}
             navigate={navigate}
+            onSaveUnderWayChange={onSaveUnderWayChange}
           />
         ),
       })}
@@ -53,4 +65,4 @@ const SessionPage = ({ openedPage, chosenLifters, navigate }: PageServices): JSX
   )
 }
 
-export { SessionPage, type PageServices }
+export { SessionPage, type PageServices, type SessionPageProps }

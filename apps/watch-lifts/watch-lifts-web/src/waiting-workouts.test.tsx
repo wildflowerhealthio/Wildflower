@@ -1,13 +1,18 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { answerStatus, neverAnswer } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
+import { buildSmartQueryClient } from '@wildflowerhealthio/fhir-r4-react/smart'
+import {
+  answerInTurn,
+  answerStatus,
+  neverAnswer,
+} from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
 import { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
 import {
   type FinishedWorkout,
   PhoneSettings,
   type Session,
 } from '@wildflowerhealthio/watch-lifts-core-js'
-import { Schema } from 'effect'
+import { Deferred, Effect, Schema } from 'effect'
 import { afterEach, describe, expect, it, type vi } from 'vite-plus/test'
 
 import {
@@ -427,6 +432,9 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
     expect(
       within(adas).getByRole('button', { name: 'Bench Press set 2: 5 reps, not clean' })
     ).toBeDefined()
+    // The sets can't be changed now: a change would not be on the record the next try finds.
+    const setButtons = within(adas).getAllByRole('button', { name: / set \d+: / })
+    expect(setButtons.every((setButton) => setButton.hasAttribute('disabled'))).toBe(true)
     expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
     expect(mainButtons()).toStrictEqual(['Try saving again'])
 
@@ -517,20 +525,56 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
     const user = userEvent.setup()
     const liftersOn = serverWithBoth()
     liftersOn.answerWritesBy('storingUnanswered')
-    mountSessionPage(liftersOn, { waiting: [finishedBy(0)] })
-    await saveWorkoutOf(user, 'Ada')
-    // The sets can't be changed now: a change would not be on the record the next try finds.
-    const setButtons = within(await workoutOf('Ada')).getAllByRole('button', { name: / set \d+: / })
-    expect(setButtons.every((setButton) => setButton.hasAttribute('disabled'))).toBe(true)
+    const waiting = [finishedBy(0)]
+    const navigate = mountSessionPage(liftersOn, { waiting })
 
     // Act
-    await saveWorkoutOf(user, 'Ada')
+    const adas = await saveWorkoutOf(user, 'Ada')
+
+    // Assert — found by the check after the save, with nothing to try again
+    expect(
+      await within(adas).findByText("Saved to Ada's record earlier.", undefined, SETTLED)
+    ).toBeDefined()
+    expect(within(adas).queryByRole('button', { name: 'Try saving again' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(liftersOn.submittedBundleTypes).toHaveLength(1)
+    expect(keptAfter(navigate, waiting).waiting).toStrictEqual([])
+  })
+
+  it('should say a save is under way while it runs, and when it has settled', async () => {
+    // Arrange — the save's first read held until the test lets it answer
+    const user = userEvent.setup()
+    const liftersOn = serverWithBoth()
+    const reported: boolean[] = []
+    mountSessionPage(liftersOn, {
+      waiting: [finishedBy(0)],
+      onSaveUnderWayChange: (isSaveUnderWay) => {
+        reported.push(isSaveUnderWay)
+      },
+    })
+    const adas = await workoutOf('Ada')
+    const held = Effect.runSync(Deferred.make<void>())
+    liftersOn.answerReadOf(`Procedure/wl-${SESSION_ID}-0`, (request) =>
+      Effect.zipRight(Deferred.await(held), answerStatus(404)(request))
+    )
+
+    // Act
+    await user.click(within(adas).getByRole('button', { name: "Save to Ada's record" }))
+
+    // Assert
+    expect(await within(adas).findByRole('button', { name: 'Saving…' })).toBeDefined()
+    expect(reported.at(-1)).toBe(true)
+
+    // Act
+    Effect.runSync(Deferred.succeed(held, undefined))
 
     // Assert
     expect(
-      await screen.findByText("Saved to Ada's record earlier.", undefined, SETTLED)
+      await within(adas).findByText("Saved to Ada's record.", undefined, SETTLED)
     ).toBeDefined()
-    expect(liftersOn.submittedBundleTypes).toHaveLength(1)
+    await waitFor(() => {
+      expect(reported.at(-1)).toBe(false)
+    }, SETTLED)
   })
 
   it('should say why one the record has moved past is not written, and leave the phone only when removed', async () => {
@@ -664,7 +708,7 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
 
     // Assert — the later one waits
     expect(within(dayB).getByText("Save Ada's earlier workout above first.")).toBeDefined()
-    expect(within(dayB).queryByRole('button')).toBeNull()
+    expect(within(dayB).queryByRole('button', { name: /^Save to/ })).toBeNull()
 
     // Act
     await user.click(within(dayA).getByRole('button', { name: "Save to Ada's record" }))
@@ -755,29 +799,92 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
     expect(screen.getByRole('button', { name: 'Send to watch' })).toBeDefined()
   })
 
-  it('should stay on the phone when one removed is found failed on the check after a save', async () => {
-    // Arrange — one refused and removed beside a later one to save
+  it('should stay saved when the check after its save fails to read an earlier one', async () => {
+    // Arrange — day A refused, the record having moved past it; day B to save
     const user = userEvent.setup()
     const liftersOn = liftersServer()
     seedLifterDueDayB(liftersOn, ADA)
     const waiting = [finishedBy(0), adasDayBAtFirstLoads()]
     const navigate = mountSessionPage(liftersOn, { waiting })
-    await user.click(await screen.findByRole('button', { name: 'Remove from this phone' }, SETTLED))
-    expect(screen.getByRole('button', { name: 'Done' })).toBeDefined()
+    const [dayA, dayB] = await adasWorkouts()
+    if (dayA === undefined || dayB === undefined) throw new Error('two workouts of Ada')
+    expect(within(dayA).getByText(/the workout Ada is due has changed/)).toBeDefined()
 
-    // Act
+    // Act — day B saved, and the check after it fails to read day A
     liftersOn.answerReadOf(`Procedure/wl-${SESSION_ID}-0`, answerStatus(403))
-    await user.click(screen.getByRole('button', { name: "Save to Ada's record" }))
+    await user.click(within(dayB).getByRole('button', { name: "Save to Ada's record" }))
 
     // Assert
     expect(
-      await screen.findByText(/still on this phone\. The server answered 403/, undefined, SETTLED)
+      await within(dayA).findByText(
+        /still on this phone\. The server answered 403/,
+        undefined,
+        SETTLED
+      )
     ).toBeDefined()
-    expect(screen.getByText("Saved to Ada's record.")).toBeDefined()
+    expect(within(dayB).getByText("Saved to Ada's record.")).toBeDefined()
     await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(
       keptAfter(navigate, waiting).waiting.map(({ finishedWorkout }) => finishedWorkout.sessionId)
     ).toStrictEqual([SESSION_ID])
+  })
+
+  it("should keep a later workout waiting while the check after the earlier one's save runs", async () => {
+    // Arrange — day B's read on the check after day A's save never comes back
+    const user = userEvent.setup()
+    const liftersOn = serverWithBoth()
+    mountSessionPage(liftersOn, { waiting: [finishedBy(0), adasDayB()] })
+    const [dayA, dayB] = await adasWorkouts()
+    if (dayA === undefined || dayB === undefined) throw new Error('two workouts of Ada')
+    liftersOn.answerReadOf(`Procedure/wl-${adasDayB().finishedWorkout.sessionId}-0`, neverAnswer)
+
+    // Act
+    await user.click(within(dayA).getByRole('button', { name: "Save to Ada's record" }))
+
+    // Assert — day A written, day B still waiting, not shown as its check before the save found it
+    expect(
+      await within(dayA).findByText("Saved to Ada's record.", undefined, SETTLED)
+    ).toBeDefined()
+    expect(within(dayB).getByText("Save Ada's earlier workout above first.")).toBeDefined()
+    expect(within(dayB).queryByRole('button', { name: /^Save to/ })).toBeNull()
+  })
+
+  it("should check the lifter's workouts again after a save whose answer was lost, and offer the later one", async () => {
+    // Arrange — day B waits for day A, whose save is stored with its answer lost
+    const user = userEvent.setup()
+    const liftersOn = serverWithBoth()
+    const waiting = [finishedBy(0), adasDayB()]
+    const navigate = mountSessionPage(liftersOn, { waiting })
+    const [dayA, dayB] = await adasWorkouts()
+    if (dayA === undefined || dayB === undefined) throw new Error('two workouts of Ada')
+    expect(within(dayB).getByText("Save Ada's earlier workout above first.")).toBeDefined()
+    liftersOn.answerWritesBy('storingUnanswered')
+
+    // Act
+    await user.click(within(dayA).getByRole('button', { name: "Save to Ada's record" }))
+
+    // Assert — day A found on the record, nothing left to remove; day B to save
+    expect(
+      await within(dayA).findByText("Saved to Ada's record earlier.", undefined, SETTLED)
+    ).toBeDefined()
+    expect(within(dayA).queryByRole('button', { name: 'Remove from this phone' })).toBeNull()
+    const saveDayB = await within(dayB).findByRole(
+      'button',
+      { name: "Save to Ada's record" },
+      SETTLED
+    )
+
+    // Act
+    liftersOn.answerWritesBy('storing')
+    await user.click(saveDayB)
+    expect(
+      await within(dayB).findByText("Saved to Ada's record.", undefined, SETTLED)
+    ).toBeDefined()
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+
+    // Assert — both forgotten by the phone, each written once
+    expect(keptAfter(navigate, waiting).waiting).toStrictEqual([])
+    expect(liftersOn.submittedBundleTypes).toHaveLength(2)
   })
 
   it("should be saved though another lifter's program does not decode", async () => {
@@ -835,5 +942,296 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
     // Assert
     expect(await screen.findByText(/not the Pebble app/)).toBeDefined()
     expect(liftersOn.server.requests).toStrictEqual([])
+  })
+
+  describe('removed from the phone', () => {
+    const REMOVED_STATUS = 'Will be removed from this phone when you send a session or press Done.'
+
+    /** Press the workout's "Remove from this phone", or its "Keep on this phone". */
+    const toggleRemoved = async (
+      user: ReturnType<typeof userEvent.setup>,
+      article: HTMLElement
+    ): Promise<void> => {
+      await user.click(
+        within(article).getByRole('button', { name: /^(Remove from|Keep on) this phone$/ })
+      )
+    }
+
+    /** Ada's day A again, done two days later under another session: a test run before it was the first. */
+    const adasDayAAgain = (): FinishedWorkout.Waiting => {
+      const sessionId = 'aaaaaaaaaaaaaaaa'
+      const { session, finishedWorkout } = finishedBy(0)
+      return {
+        session: { ...session, id: sessionId },
+        finishedWorkout: {
+          ...finishedWorkout,
+          sessionId,
+          startedAt: STARTED_AT + 2 * 86_400,
+          endedAt: STARTED_AT + 2 * 86_400 + 3600,
+        },
+      }
+    }
+
+    it('should forget an unsaved workout removed at Done, writing nothing, and offer the next workout meanwhile', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const liftersOn = serverWithBoth()
+      const waiting = [finishedBy(0)]
+      const navigate = mountSessionPage(liftersOn, {
+        waiting,
+        chosenLifters: chosenLiftersStarting(['ada']),
+      })
+      const adas = await workoutOf('Ada')
+      expect(mainButtons()).toStrictEqual(["Save to Ada's record"])
+
+      // Act
+      await toggleRemoved(user, adas)
+
+      // Assert — said, its reps shown to enter by hand, and the page goes on without it
+      expect(within(adas).getByText(REMOVED_STATUS)).toBeDefined()
+      expect(rowsOf(adas)[3]).toBe('Barbell Row | 65 lb 5/5/5/5/3')
+      expect(within(adas).queryByRole('button', { name: /^Save to/ })).toBeNull()
+      expect(await screen.findByRole('button', { name: 'Send to watch' }, SETTLED)).toBeDefined()
+      expect(mainButtons()).toStrictEqual(['Done'])
+
+      // Act — kept after all
+      await toggleRemoved(user, adas)
+
+      // Assert — as it was
+      expect(within(adas).queryByText(REMOVED_STATUS)).toBeNull()
+      expect(mainButtons()).toStrictEqual(["Save to Ada's record"])
+      expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Send to watch' })).toBeNull()
+
+      // Act
+      await toggleRemoved(user, adas)
+      await user.click(screen.getByRole('button', { name: 'Done' }))
+
+      // Assert
+      expect(keptAfter(navigate, waiting).waiting).toStrictEqual([])
+      expect(liftersOn.submittedBundleTypes).toStrictEqual([])
+    })
+
+    it('should keep the sets as changed through a removal, and save them once kept after all', async () => {
+      // Arrange — the last row set a rep more
+      const user = userEvent.setup()
+      const liftersOn = serverWithBoth()
+      mountSessionPage(liftersOn, { waiting: [finishedBy(0)] })
+      const adas = await workoutOf('Ada')
+      await user.click(within(adas).getByRole('button', { name: 'Barbell Row set 5: 3 reps' }))
+      await user.click(within(adas).getByRole('button', { name: 'One rep more' }))
+
+      // Act
+      await toggleRemoved(user, adas)
+
+      // Assert — the reps as changed
+      expect(rowsOf(adas)[3]).toBe('Barbell Row | 65 lb 5/5/5/5/4')
+
+      // Act
+      await toggleRemoved(user, adas)
+      await saveWorkoutOf(user, 'Ada')
+
+      // Assert
+      expect(within(adas).getByText("Saved to Ada's record.")).toBeDefined()
+      expect(setsStored(liftersOn)).toContainEqual({
+        id: `wl-${SESSION_ID}-0-2-04`,
+        reps: 4,
+        isClean: true,
+      })
+    })
+
+    it("should let the lifter's later workout be saved, and the next offered, while an earlier one is removed", async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const liftersOn = serverWithBoth()
+      const waiting = [finishedBy(0), adasDayAAgain()]
+      const navigate = mountSessionPage(liftersOn, {
+        waiting,
+        chosenLifters: chosenLiftersStarting(['ada']),
+      })
+      const [testRun, real] = await adasWorkouts()
+      if (testRun === undefined || real === undefined) throw new Error('two workouts of Ada')
+      expect(within(real).getByText("Save Ada's earlier workout above first.")).toBeDefined()
+
+      // Act
+      await toggleRemoved(user, testRun)
+
+      // Assert — the later one to save, and the main button
+      expect(within(real).queryByText("Save Ada's earlier workout above first.")).toBeNull()
+      expect(mainButtons()).toStrictEqual(["Save to Ada's record"])
+      expect(
+        screen.getByText('The next workout is shown once the finished workout above is saved.')
+      ).toBeDefined()
+
+      // Act — kept after all, then removed again
+      await toggleRemoved(user, testRun)
+      expect(within(real).getByText("Save Ada's earlier workout above first.")).toBeDefined()
+      expect(
+        screen.getByText('The next workout is shown once the finished workouts above are saved.')
+      ).toBeDefined()
+      await toggleRemoved(user, testRun)
+      await user.click(within(real).getByRole('button', { name: "Save to Ada's record" }))
+
+      // Assert — the later one saved, the next workout offered, Done the main button
+      expect(
+        await within(real).findByText("Saved to Ada's record.", undefined, SETTLED)
+      ).toBeDefined()
+      expect(
+        await screen.findByRole('heading', { name: 'Next workout: day B' }, SETTLED)
+      ).toBeDefined()
+      expect(mainButtons()).toStrictEqual(['Done'])
+
+      // Act
+      await user.click(screen.getByRole('button', { name: 'Done' }))
+
+      // Assert — both gone from the phone, only the later one written
+      expect(keptAfter(navigate, waiting).waiting).toStrictEqual([])
+      expect(liftersOn.storedOf('Procedure')).toMatchObject([{ id: 'wl-aaaaaaaaaaaaaaaa-0' }])
+    })
+
+    it('should stay saved when an earlier one whose save failed is kept after all', async () => {
+      // Arrange — the earlier one's save failed, and it is removed; the later one saved
+      const user = userEvent.setup()
+      const liftersOn = serverWithBoth()
+      mountSessionPage(liftersOn, { waiting: [finishedBy(0), adasDayAAgain()] })
+      const [testRun, real] = await adasWorkouts()
+      if (testRun === undefined || real === undefined) throw new Error('two workouts of Ada')
+      liftersOn.answerWritesBy('refusing')
+      await user.click(within(testRun).getByRole('button', { name: "Save to Ada's record" }))
+      expect(await within(testRun).findByText(/Not saved yet/, undefined, SETTLED)).toBeDefined()
+      await toggleRemoved(user, testRun)
+      liftersOn.answerWritesBy('storing')
+      await user.click(within(real).getByRole('button', { name: "Save to Ada's record" }))
+      expect(
+        await within(real).findByText("Saved to Ada's record.", undefined, SETTLED)
+      ).toBeDefined()
+
+      // Act
+      await toggleRemoved(user, testRun)
+
+      // Assert
+      expect(within(real).getByText("Saved to Ada's record.")).toBeDefined()
+      expect(within(real).queryByText("Save Ada's earlier workout above first.")).toBeNull()
+    })
+
+    it('should read the record again for the next workout after a save that may have reached it', async () => {
+      // Arrange — the next workout shown, and its record cached, while Ada's was removed;
+      // the page's own client, which keeps a read fresh for minutes
+      const user = userEvent.setup()
+      const liftersOn = serverWithBoth()
+      mountSessionPage(liftersOn, {
+        waiting: [finishedBy(0)],
+        chosenLifters: chosenLiftersStarting(['ada']),
+        queryClient: buildSmartQueryClient(),
+      })
+      const adas = await workoutOf('Ada')
+      await toggleRemoved(user, adas)
+      expect(
+        await screen.findByRole('heading', { name: 'Next workout: day A' }, SETTLED)
+      ).toBeDefined()
+      await toggleRemoved(user, adas)
+
+      // Act — saved, the answer lost and the check after it unable to read it; then removed again
+      liftersOn.answerWritesBy('storingUnanswered')
+      liftersOn.answerReadOf(
+        `Procedure/wl-${SESSION_ID}-0`,
+        answerInTurn(answerStatus(404), answerStatus(403))
+      )
+      await saveWorkoutOf(user, 'Ada')
+      await toggleRemoved(user, adas)
+
+      // Assert — the workout just stored decides the next
+      expect(
+        await screen.findByRole('heading', { name: 'Next workout: day B' }, SETTLED)
+      ).toBeDefined()
+    })
+
+    it('should not be removed, nor kept after all, while a save is under way', async () => {
+      // Arrange — Grace's removed; Ada's save, whose first read never comes back
+      const user = userEvent.setup()
+      const liftersOn = serverWithBoth()
+      mountSessionPage(liftersOn, { waiting: [finishedBy(0), finishedBy(1)] })
+      const adas = await workoutOf('Ada')
+      const graces = await workoutOf('Grace')
+      await toggleRemoved(user, graces)
+      liftersOn.answerReadOf(`Procedure/wl-${SESSION_ID}-0`, neverAnswer)
+
+      // Act
+      await user.click(within(adas).getByRole('button', { name: "Save to Ada's record" }))
+
+      // Assert
+      expect(await within(adas).findByRole('button', { name: 'Saving…' })).toBeDefined()
+      expect(within(adas).getByRole('button', { name: 'Remove from this phone' })).toHaveProperty(
+        'disabled',
+        true
+      )
+      expect(within(graces).getByRole('button', { name: 'Keep on this phone' })).toHaveProperty(
+        'disabled',
+        true
+      )
+      expect(mainButtons()).toStrictEqual(['Saving…'])
+    })
+
+    it('should take one whose check failed off the phone, with "Try again" and its warning gone', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const liftersOn = serverWithBoth()
+      liftersOn.answerReadOf(`Procedure/wl-${SESSION_ID}-0`, answerStatus(403))
+      const waiting = [finishedBy(0)]
+      const navigate = mountSessionPage(liftersOn, { waiting })
+      const warning =
+        'Until it is saved, the session offered below may be the workout already done.'
+      expect(await screen.findByText(warning, undefined, SETTLED)).toBeDefined()
+      expect(mainButtons()).toStrictEqual(['Try again'])
+
+      // Act
+      await toggleRemoved(user, await workoutOf('Ada'))
+
+      // Assert
+      expect(screen.queryByText(warning)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+      expect(mainButtons()).toStrictEqual(['Done'])
+
+      // Act
+      await user.click(screen.getByRole('button', { name: 'Done' }))
+
+      // Assert
+      expect(keptAfter(navigate, waiting).waiting).toStrictEqual([])
+      expect(liftersOn.submittedBundleTypes).toStrictEqual([])
+    })
+
+    it('should say one whose save failed may be on the record, and write it no more', async () => {
+      // Arrange — the save stored, its answer lost, and the check after it unable to read it
+      const user = userEvent.setup()
+      const liftersOn = serverWithBoth()
+      const waiting = [finishedBy(0)]
+      const navigate = mountSessionPage(liftersOn, { waiting })
+      await workoutOf('Ada')
+      liftersOn.answerWritesBy('storingUnanswered')
+      liftersOn.answerReadOf(
+        `Procedure/wl-${SESSION_ID}-0`,
+        answerInTurn(answerStatus(404), answerStatus(403))
+      )
+      const adas = await saveWorkoutOf(user, 'Ada')
+      expect(mainButtons()).toStrictEqual(['Try saving again'])
+
+      // Act
+      await toggleRemoved(user, adas)
+
+      // Assert
+      expect(
+        within(adas).getByText(
+          `${REMOVED_STATUS} The save that failed may have reached Ada's record: look there first.`
+        )
+      ).toBeDefined()
+      expect(mainButtons()).toStrictEqual(['Done'])
+
+      // Act
+      await user.click(screen.getByRole('button', { name: 'Done' }))
+
+      // Assert
+      expect(keptAfter(navigate, waiting).waiting).toStrictEqual([])
+      expect(liftersOn.submittedBundleTypes).toStrictEqual(['transaction'])
+    })
   })
 })
