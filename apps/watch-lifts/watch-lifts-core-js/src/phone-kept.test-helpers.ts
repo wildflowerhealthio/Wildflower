@@ -22,7 +22,7 @@ const setTimeArbitrary: fc.Arbitrary<FinishedWorkout.SetTime | null> = fc.option
   })
 )
 
-/** A heart rate the watch sent, some samples without a reading, or none. */
+/** A warm-up's time, as the watch sends one, or none. */
 const warmUpTimeArbitrary: fc.Arbitrary<FinishedWorkout.WarmUpTime | null> = fc.option(
   fc.record({
     enteredAt: fc.nat({ max: 0xffffffff }),
@@ -30,6 +30,7 @@ const warmUpTimeArbitrary: fc.Arbitrary<FinishedWorkout.WarmUpTime | null> = fc.
   })
 )
 
+/** A heart rate the watch sent, some samples without a reading, or none. */
 const heartRateArbitrary: fc.Arbitrary<FinishedWorkout.HeartRate | null> = fc.option(
   fc.record({
     everySeconds: fc.integer({ min: 1, max: 255 }),

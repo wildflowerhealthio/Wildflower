@@ -390,7 +390,8 @@ interface PlayedPress {
  * How long the set or warm-up under way, ended at `now` and entered at
  * `enteredAfterSeconds`, is kept as having taken: 0, not known, under 5 seconds
  * or over 255, an hour for a warm-up, and when a clock set back moved its
- * entry or put its start before the last set's entry or the workouts' start.
+ * entry or put its start before the entry of the last set or warm-up, the
+ * timed entries, or the workouts' start.
  */
 const tookSecondsOf = (
   { entries, startedSet }: ModelWorkouts,
@@ -400,11 +401,13 @@ const tookSecondsOf = (
   if (startedSet === null || enteredAfterSeconds !== now - STARTED_AT) {
     return 0
   }
-  const lastSetAfterSeconds =
-    entries.findLast(({ kind }) => kind === 'set')?.enteredAfterSeconds ?? 0
+  const lastTimedAfterSeconds =
+    entries.findLast(({ kind }) => kind !== 'sit-out')?.enteredAfterSeconds ?? 0
   const seconds = now - startedSet.at
   const maxSeconds = startedSet.isWarmUp ? 60 * 60 : 255
-  return startedSet.at - STARTED_AT >= lastSetAfterSeconds && seconds >= 5 && seconds <= maxSeconds
+  return startedSet.at - STARTED_AT >= lastTimedAfterSeconds &&
+    seconds >= 5 &&
+    seconds <= maxSeconds
     ? seconds
     : 0
 }

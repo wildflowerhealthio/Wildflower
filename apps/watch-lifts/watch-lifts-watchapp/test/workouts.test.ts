@@ -802,6 +802,33 @@ describe('a warm-up', () => {
     ])
   })
 
+  it('should leave a set, or another warm-up, started before a warm-up ended by a clock set back with its time not known', () => {
+    // A warm-up entered at 300 seconds; the clock set back 100, the first set
+    // started at 210 and ended at 320, after the warm-up's entry.
+    const afterWarmUp = [
+      `start ${STARTED_AT}`,
+      `start-warm-up-of 0 ${STARTED_AT + 10}`,
+      `enter-warm-up ${STARTED_AT + 300}`,
+    ]
+
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        ...afterWarmUp,
+        `start-set-of 0 ${STARTED_AT + 210}`,
+        `enter 5 ${STARTED_AT + 320}`,
+        'facts 0 0 0',
+      ]).at(-1)
+    ).toBe('0 its-lifter')
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        ...afterWarmUp,
+        `start-warm-up-of 1 ${STARTED_AT + 210}`,
+        `enter-warm-up ${STARTED_AT + 320}`,
+        'last-entry',
+      ]).at(-1)
+    ).toBe('warm-up 0 1 0')
+  })
+
   it('should be kept with how long it took up to an hour, and as not known past it or under 5 seconds', () => {
     const tookAfter = (seconds: number): string | undefined =>
       runScenario(PAIR_AT_SQUAT, [
