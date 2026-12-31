@@ -1,7 +1,7 @@
 {
   "name": "@wildflowerhealthio/react-tundraish",
   "version": "0.0.0",
-  "description": "Tundra-CSS-styled React DOM component primitives and attribute-driven color-scheme helpers (no prefers-color-scheme CSS fallback).",
+  "description": "Tundra-CSS-styled React DOM component primitives and attribute-driven color-scheme helpers.",
   "keywords": [
     "design-system",
     "react",

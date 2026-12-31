@@ -142,9 +142,12 @@ describe('404.html page', () => {
       ),
       'utf8'
     )
-    const canvases = [...palette.matchAll(/--color-canvas:\s*(#[0-9a-f]{3,8})/gi)].map(
-      ([, hex]) => hex ?? ''
-    )
+    // The dark one is declared twice: for the page before its script runs, and after.
+    const canvases = [
+      ...new Set(
+        [...palette.matchAll(/--color-canvas:\s*(#[0-9a-f]{3,8})/gi)].map(([, hex]) => hex ?? '')
+      ),
+    ]
     expect(canvases).toHaveLength(2)
     const [light, dark] = canvases
     const [base, darkBlock] = notFoundPage.split('@media (prefers-color-scheme: dark)')
