@@ -40,11 +40,12 @@ type Type = TextKeyedMap.Type<FhirResourceWithId, Write>
  * unlinked reference gains one. It names its target by a type and a
  * qualified identifier alone, with no literal
  * (`LogicalReference.tryFromReference`). `None` for any other reference,
- * and for an unlinked one the table lands on a stub or nowhere.
+ * and for an unlinked one the table lands on a stub or nowhere. A server
+ * record is in no file set, so nothing but the import says what it names.
  */
 const linkFor = (table: ReferenceTable.Type, heldReference: ReferenceType): Option.Option<string> =>
   Option.flatMap(LogicalReference.tryFromReference(heldReference), (unlinkedReference) =>
-    ReferenceTable.literalReferenceFor(table, unlinkedReference)
+    ReferenceTable.literalReferenceFor(table, Option.none(), unlinkedReference)
   )
 
 /** Whether `table` links a reference of `resource`: one of its unlinked references gains a link ({@link linkFor}). */

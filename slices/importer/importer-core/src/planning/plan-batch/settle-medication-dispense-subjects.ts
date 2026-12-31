@@ -37,15 +37,16 @@ const { InImport, OutsideImport } = Data.taggedEnum<PersonNamed>()
 const isContained = ({ reference }: ReferenceType): boolean => reference?.startsWith('#') ?? false
 
 /**
- * Who `reference` names, or `None` when it names no one that another record's
- * reference could be compared with.
+ * Who `reference`, held by the copy `holder`, names, or `None` when it names
+ * no one that another record's reference could be compared with.
  */
 const personNamedBy = (
   recordKeyIndex: RecordKeyIndex.Type,
+  holder: FileSetRecord.Type,
   reference: ReferenceType
 ): Option.Option<PersonNamed> => {
   // The usual case: the person's own record was picked too, in any file.
-  const recordKey = RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, reference)
+  const recordKey = RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, Option.some(holder), reference)
   if (Option.isSome(recordKey)) return Option.some(InImport({ recordKey: recordKey.value }))
 
   // No file holds them, and the source gives their identifier: a Shoppers
@@ -69,11 +70,46 @@ const personNamedBy = (
   return Option.some(OutsideImport({ referenceText: JSON.stringify(reference.reference) }))
 }
 
-/** A `subject` one copy of a record states, beside who it names ({@link personNamedBy}). */
+/**
+ * A `subject` one copy of a record states, beside who it names
+ * ({@link personNamedBy}), and `sharedReference`, its logical reference when
+ * several records of the import share it, so that which it names depends on
+ * the file it is stated in.
+ */
 interface StatedSubject {
   readonly subject: ReferenceType
   readonly person: Option.Option<PersonNamed>
+  readonly sharedReference: Option.Option<LogicalReference.Key>
 }
+
+/** The key of `reference`'s logical reference when several records of the import share it. */
+const sharedReferenceIn = (
+  recordKeyIndex: RecordKeyIndex.Type,
+  reference: ReferenceType
+): Option.Option<LogicalReference.Key> =>
+  LogicalReference.tryFromReference(reference).pipe(
+    Option.filter((logicalReference) =>
+      Arr.isNonEmptyReadonlyArray(
+        RecordKeyIndex.recordKeysSharing(recordKeyIndex, Option.none(), logicalReference)
+      )
+    ),
+    Option.map(LogicalReference.key)
+  )
+
+/**
+ * Whether two stated subjects name one person: who they name is equal, or
+ * they are one reference several records share. The same number stated in two
+ * files is no sign of two people, though each file's own record is meant by
+ * it.
+ */
+const nameOnePerson = (first: StatedSubject, second: StatedSubject): boolean =>
+  Equal.equals(first.person, second.person) ||
+  (Option.isSome(first.sharedReference) &&
+    Equal.equals(first.sharedReference, second.sharedReference))
+
+/** Whether `stated` names someone this import holds a record of. */
+const isInImport = ({ person }: StatedSubject): boolean =>
+  Option.exists(person, ({ _tag }) => _tag === 'InImport')
 
 /** The subjects each record's copies state, by the record's key, from the least to the most prevailing copy (`IncomingRecord.leastToMostPrevailing`). A record no copy of which states one is absent. */
 type StatedSubjectsByRecord = HashMap.HashMap<
@@ -106,7 +142,8 @@ const statedSubjectsOf = (
     Option.map(Option.fromNullable(fileSetRecord.resource.subject), (subject) => ({
       recordKey: RecordKeyed.keyOf(fileSetRecord),
       subject,
-      person: personNamedBy(recordKeyIndex, subject),
+      person: personNamedBy(recordKeyIndex, fileSetRecord, subject),
+      sharedReference: sharedReferenceIn(recordKeyIndex, subject),
     }))
   )
   return HashMap.fromIterable(
@@ -116,14 +153,28 @@ const statedSubjectsOf = (
   )
 }
 
+/** A reference to a prescription, beside the copy of a fill that holds it. */
+interface HeldPrescription {
+  readonly holder: FileSetRecord.Type
+  readonly prescription: ReferenceType
+}
+
 /** The prescriptions `dispenses`, the copies of any number of fills, name for each fill, by the fill's key. */
 const authorizingPrescriptionsOf = (
   dispenses: readonly FileSetRecordOf<'MedicationDispense'>[]
-): HashMap.HashMap<RecordKey.Type, readonly ReferenceType[]> =>
+): HashMap.HashMap<RecordKey.Type, readonly HeldPrescription[]> =>
   HashMap.fromIterable(
     groupInOrder(dispenses, RecordKeyed.keyOf).map(
       ({ key, items: copies }) =>
-        [key, copies.flatMap(({ resource }) => resource.authorizingPrescription)] as const
+        [
+          key,
+          copies.flatMap((copy) =>
+            copy.resource.authorizingPrescription.map((prescription) => ({
+              holder: copy,
+              prescription,
+            }))
+          ),
+        ] as const
     )
   )
 
@@ -134,18 +185,18 @@ const subjectsNamingSomeone = (
 
 /**
  * The last of `statedSubjects`, as the copy that prevails spells it, when
- * there is one and they all name the same person; `None` otherwise.
+ * there is one and they all name the same person ({@link nameOnePerson});
+ * `None` otherwise. When some of them name someone the import holds a record
+ * of, it is the last of those: the others say less of who it is.
  */
 const subjectIfAllNameOnePerson = (
   statedSubjects: readonly StatedSubject[]
-): Option.Option<ReferenceType> =>
-  pipe(
-    Arr.last(statedSubjects),
-    Option.filter((last) =>
-      statedSubjects.every(({ person }) => Equal.equals(person, last.person))
-    ),
-    Option.map(({ subject }) => subject)
+): Option.Option<StatedSubject> =>
+  statedSubjects.every((first, index) =>
+    statedSubjects.slice(index + 1).every((second) => nameOnePerson(first, second))
   )
+    ? Option.orElse(Arr.findLast(statedSubjects, isInImport), () => Arr.last(statedSubjects))
+    : Option.none()
 
 /**
  * The `subject` of the prescriptions a fill names, when they agree on one
@@ -166,17 +217,17 @@ const subjectIfAllNameOnePerson = (
 const subjectIfPrescriptionsAgree = (
   recordKeyIndex: RecordKeyIndex.Type,
   prescriptionSubjects: StatedSubjectsByRecord,
-  authorizingPrescriptions: readonly ReferenceType[]
-): Option.Option<ReferenceType> => {
-  const couldBeAnyOfSeveral = (prescription: ReferenceType): boolean =>
-    RecordKeyIndex.namesOneOfSeveralRecords(recordKeyIndex, prescription)
+  authorizingPrescriptions: readonly HeldPrescription[]
+): Option.Option<StatedSubject> => {
+  const couldBeAnyOfSeveral = ({ holder, prescription }: HeldPrescription): boolean =>
+    RecordKeyIndex.namesOneOfSeveralRecords(recordKeyIndex, Option.some(holder), prescription)
   if (authorizingPrescriptions.some(couldBeAnyOfSeveral)) return Option.none()
 
   return pipe(
     authorizingPrescriptions,
-    Arr.filterMap((prescription) =>
+    Arr.filterMap(({ holder, prescription }) =>
       pipe(
-        RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, prescription),
+        RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, Option.some(holder), prescription),
         Option.flatMap((recordKey) => HashMap.get(prescriptionSubjects, recordKey)),
         Option.map(subjectsNamingSomeone)
       )
@@ -185,6 +236,31 @@ const subjectIfPrescriptionsAgree = (
     Option.map(Arr.flatten),
     Option.filter(Arr.some(({ subject }) => subject.type === 'Patient')),
     Option.flatMap(subjectIfAllNameOnePerson)
+  )
+}
+
+/**
+ * The subject `stated` as `fill` holds it, so that it names there who it
+ * named in the copy or the prescription that states it: as it is spelled
+ * when it does; else with the literal Place wrote that person's record under
+ * beside it, as when they share a number with someone and only the file it
+ * was stated in says which it means.
+ */
+const subjectAsHeldBy = (
+  recordKeyIndex: RecordKeyIndex.Type,
+  provisionalLiteralByKey: HashMap.HashMap<RecordKey.Type, string>,
+  fill: IncomingRecord.Type,
+  { subject, person }: StatedSubject
+): ReferenceType => {
+  const recordKeyMeant = Option.flatMap(person, (named) =>
+    named._tag === 'InImport' ? Option.some(named.recordKey) : Option.none()
+  )
+  const recordKeyNamed = RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, Option.some(fill), subject)
+  return pipe(
+    Option.filter(recordKeyMeant, () => !Equal.equals(recordKeyMeant, recordKeyNamed)),
+    Option.flatMap((key) => HashMap.get(provisionalLiteralByKey, key)),
+    Option.map((provisionalLiteral) => ({ ...subject, reference: provisionalLiteral })),
+    Option.getOrElse(() => subject)
   )
 }
 
@@ -207,8 +283,6 @@ const subjectIfPrescriptionsAgree = (
  * nothing can compare with its prescriptions'. Any record but a fill is as it
  * was.
  *
- * @param identifierOwners - Each identifier `records` carry, beside its owner
- *   (`identifierOwnersOf`)
  * @param recordKeyIndex - The record key index of `records`
  * @param fileSetRecords - Every file-set record of the import, in plan order
  * @param records - The records they are (`IncomingRecord.incomingRecordsOf`)
@@ -242,19 +316,29 @@ const settleMedicationDispenseSubjects = (
   const fillSubjects = statedSubjectsOf(recordKeyIndex, dispenses)
   const authorizingPrescriptions = authorizingPrescriptionsOf(dispenses)
   const prescriptionSubjects = statedSubjectsOf(recordKeyIndex, prescriptions)
+  const provisionalLiteralByKey = HashMap.fromIterable(
+    records.map(
+      (record) => [RecordKeyed.keyOf(record), IncomingRecord.provisionalLiteralOf(record)] as const
+    )
+  )
   return records.map((record) => {
     if (record.resource.resourceType !== 'MedicationDispense') return record
 
+    /** The fill on the person `stated` names, or on no one. */
+    const onSubject = (stated: Option.Option<StatedSubject>): IncomingRecord.Type =>
+      IncomingRecord.withMedicationDispenseSubject(
+        record,
+        Option.map(stated, (statedSubject) =>
+          subjectAsHeldBy(recordKeyIndex, provisionalLiteralByKey, record, statedSubject)
+        )
+      )
     const statedSubjects = Option.getOrElse(
       HashMap.get(fillSubjects, RecordKeyed.keyOf(record)),
       (): readonly StatedSubject[] => []
     )
     const namingSomeone = subjectsNamingSomeone(statedSubjects)
     if (Arr.isNonEmptyReadonlyArray(namingSomeone)) {
-      return IncomingRecord.withMedicationDispenseSubject(
-        record,
-        subjectIfAllNameOnePerson(namingSomeone)
-      )
+      return onSubject(subjectIfAllNameOnePerson(namingSomeone))
     }
 
     if (statedSubjects.some(({ subject }) => isContained(subject))) return record
@@ -264,11 +348,7 @@ const settleMedicationDispenseSubjects = (
       prescriptionSubjects,
       Option.getOrElse(HashMap.get(authorizingPrescriptions, RecordKeyed.keyOf(record)), () => [])
     )
-    const lastStatedSubject = Option.map(Arr.last(statedSubjects), ({ subject }) => subject)
-    return IncomingRecord.withMedicationDispenseSubject(
-      record,
-      Option.orElse(prescribedSubject, () => lastStatedSubject)
-    )
+    return onSubject(Option.orElse(prescribedSubject, () => Arr.last(statedSubjects)))
   })
 }
 

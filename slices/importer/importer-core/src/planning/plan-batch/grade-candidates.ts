@@ -74,6 +74,15 @@ interface RecordAwaitingItsPatient {
   readonly incomingPatientReference: ReferenceType
 }
 
+/** What the import knows a record's patient by: which records its references name, what is matched to each, and the reference `record` names its patient by. */
+interface PatientNamedByRecord {
+  readonly recordKeyIndex: RecordKeyIndex.Type
+  readonly recordsNamingNoPatient: HashMap.HashMap<RecordKey.Type, RecordWithMatches.Type>
+  readonly externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
+  readonly record: IncomingRecord.Type
+  readonly incomingPatientReference: ReferenceType
+}
+
 /**
  * The server Patients matched to the patient `incomingPatientReference`
  * names, each on its basis: the matches of the record of the import it
@@ -85,14 +94,14 @@ const serverPatientsMatchedTo = ({
   recordKeyIndex,
   recordsNamingNoPatient,
   externalReferenceTargetMatches,
+  record,
   incomingPatientReference,
-}: {
-  readonly recordKeyIndex: RecordKeyIndex.Type
-  readonly recordsNamingNoPatient: HashMap.HashMap<RecordKey.Type, RecordWithMatches.Type>
-  readonly externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
-  readonly incomingPatientReference: ReferenceType
-}): readonly ResourceMatch.Type[] =>
-  RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, incomingPatientReference).pipe(
+}: PatientNamedByRecord): readonly ResourceMatch.Type[] =>
+  RecordKeyIndex.recordKeyNamedBy(
+    recordKeyIndex,
+    Option.some(record),
+    incomingPatientReference
+  ).pipe(
     Option.flatMap((key) => HashMap.get(recordsNamingNoPatient, key)),
     Option.map(({ matches }) => matches),
     Option.orElse(() =>
@@ -108,18 +117,17 @@ const serverPatientsMatchedTo = ({
 /**
  * What the import knows of the patient `incomingPatientReference` names
  * (`PatientOfQuery`): `OneOfSeveral` when it names one of several Patients
- * of the import, by a number they share and none owns
- * (`RecordKeyIndex.namesOneOfSeveralRecords`), so which is not known; else
+ * of the import, by a number they share, and the record's own file set does
+ * not say which (`RecordKeyIndex.namesOneOfSeveralRecords`), so which is not known; else
  * `MatchedTo` the server Patients matched to the one it names
  * ({@link serverPatientsMatchedTo}).
  */
-const patientOfRecordNamedBy = (given: {
-  readonly recordKeyIndex: RecordKeyIndex.Type
-  readonly recordsNamingNoPatient: HashMap.HashMap<RecordKey.Type, RecordWithMatches.Type>
-  readonly externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
-  readonly incomingPatientReference: ReferenceType
-}): PatientOfQuery.Type =>
-  RecordKeyIndex.namesOneOfSeveralRecords(given.recordKeyIndex, given.incomingPatientReference)
+const patientOfRecordNamedBy = (given: PatientNamedByRecord): PatientOfQuery.Type =>
+  RecordKeyIndex.namesOneOfSeveralRecords(
+    given.recordKeyIndex,
+    Option.some(given.record),
+    given.incomingPatientReference
+  )
     ? PatientOfQuery.OneOfSeveral()
     : PatientOfQuery.MatchedTo({ storedPatients: serverPatientsMatchedTo(given) })
 
@@ -269,6 +277,7 @@ const gradeCandidatesOfImport = ({
           recordKeyIndex,
           recordsNamingNoPatient,
           externalReferenceTargetMatches,
+          record: recordWithCandidates.record,
           incomingPatientReference,
         })
       ),

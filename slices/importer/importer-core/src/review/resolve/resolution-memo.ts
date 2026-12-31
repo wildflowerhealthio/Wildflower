@@ -31,8 +31,10 @@ import * as ReferenceTarget from './reference-target.ts'
 /**
  * The memo of one plan's resolution at one instant.
  *
- * - `reachableRecordKeysFound`: by a resource, the keys of the records it can
- *   reach ({@link reachableRecordKeysOf}).
+ * - `reachableRecordKeysFound`: by a resource, then the record that holds it
+ *   when one does, the keys of the records it can reach
+ *   ({@link reachableRecordKeysOf}). `namedRecordKeysFound`, held the same
+ *   way: the key of the record each of its references names.
  * - `canonicalTargetsByRecord`: by a record, its canonical targets: the
  *   one object kept for every target of the record that says the same
  *   thing ({@link canonicalTargetOf}).
@@ -77,11 +79,11 @@ interface Type {
   readonly resolvesAt: DateTime.DateTime
   readonly recordKeyIndex: RecordKeyIndex.Type
   readonly reachableRecordKeysFound: WeakTupleMap.Type<
-    readonly [FhirResource],
+    readonly [FhirResource, ...IncomingRecord.Type[]],
     readonly RecordKey.Type[]
   >
   readonly namedRecordKeysFound: WeakTupleMap.Type<
-    readonly [FhirResource],
+    readonly [FhirResource, IncomingRecord.Type],
     RecordKeyIndex.NamedRecordKeys
   >
   readonly canonicalTargetsByRecord: WeakTupleMap.Type<
@@ -143,20 +145,33 @@ const of = (resolvesAt: DateTime.DateTime, plan: ImportPlan.Type): Type => ({
  * The keys of the records `resource` can reach
  * (`RecordKeyIndex.reachableFrom`): the ones `memo` holds for it.
  * When it holds none, they are found and held there.
+ *
+ * @param holder - The record of the import that holds it; `None` for a
+ *   server record's own
  */
-const reachableRecordKeysOf = (memo: Type, resource: FhirResource): readonly RecordKey.Type[] =>
-  WeakTupleMap.getOrInsertComputed(memo.reachableRecordKeysFound, [resource], () =>
-    RecordKeyIndex.reachableFrom(memo.recordKeyIndex, resource)
+const reachableRecordKeysOf = (
+  memo: Type,
+  holder: Option.Option<IncomingRecord.Type>,
+  resource: FhirResource
+): readonly RecordKey.Type[] =>
+  WeakTupleMap.getOrInsertComputed(
+    memo.reachableRecordKeysFound,
+    [resource, ...Option.toArray(holder)],
+    () => RecordKeyIndex.reachableFrom(memo.recordKeyIndex, holder, resource)
   )
 
 /**
- * The key of the record each reference of `resource` names, by its path
- * (`RecordKeyIndex.namedRecordKeysIn`): the ones `memo` holds for it.
+ * The key of the record each reference of `resource`, held by `holder`,
+ * names, by its path (`RecordKeyIndex.namedRecordKeysIn`): the ones `memo` holds for it.
  * When it holds none, they are found and held there.
  */
-const namedRecordKeysOf = (memo: Type, resource: FhirResource): RecordKeyIndex.NamedRecordKeys =>
-  WeakTupleMap.getOrInsertComputed(memo.namedRecordKeysFound, [resource], () =>
-    RecordKeyIndex.namedRecordKeysIn(memo.recordKeyIndex, resource)
+const namedRecordKeysOf = (
+  memo: Type,
+  holder: IncomingRecord.Type,
+  resource: FhirResource
+): RecordKeyIndex.NamedRecordKeys =>
+  WeakTupleMap.getOrInsertComputed(memo.namedRecordKeysFound, [resource, holder], () =>
+    RecordKeyIndex.namedRecordKeysIn(memo.recordKeyIndex, Option.some(holder), resource)
   )
 
 /**
@@ -269,15 +284,16 @@ const forPlan = (memo: Type, plan: ImportPlan.Type, table: ReferenceTable.Type):
 })
 
 /**
- * The target of each record `resource` can reach
+ * The target of each record `resource`, held by `holder`, can reach
  * ({@link reachableRecordKeysOf}), in the plan's reference table, which
  * holds one for every record of the plan.
  */
 const reachableTargetsOf = (
   { memo, table }: ForPlan,
+  holder: Option.Option<IncomingRecord.Type>,
   resource: FhirResource
 ): readonly ReferenceTarget.Type[] =>
-  Arr.filterMap(reachableRecordKeysOf(memo, resource), (key) =>
+  Arr.filterMap(reachableRecordKeysOf(memo, holder, resource), (key) =>
     OnePerRecord.get(table.targets, key)
   )
 
@@ -293,19 +309,20 @@ const landedRecordOf = (
   entry: PlanEntry.Type
 ): PlanResolution.LandedRecord => {
   const reviewed = RecordReviewed.reviewedResourceOf(entry)
+  const holder = Option.some(entry.record)
   return WeakTupleMap.getOrInsertComputed(
     memoForPlan.memo.landedRecordsFound,
     [
       entry,
       ...terminalEntryIfAnother(memoForPlan.plan, entry),
-      ...reachableTargetsOf(memoForPlan, reviewed),
+      ...reachableTargetsOf(memoForPlan, holder, reviewed),
     ],
     () =>
       PlanResolution.makeLandedRecord(
         entry,
         ImportPlan.terminalEntryOf(memoForPlan.plan, entry),
-        namedRecordKeysOf(memoForPlan.memo, reviewed),
-        ReferenceTable.resolve(memoForPlan.table, reviewed)
+        namedRecordKeysOf(memoForPlan.memo, entry.record, reviewed),
+        ReferenceTable.resolve(memoForPlan.table, holder, reviewed)
       )
   )
 }
@@ -322,7 +339,10 @@ const writeOfMergeSequence = (
 ): Option.Option<ExistingWrites.Write> =>
   WeakTupleMap.getOrInsertComputed(
     memoForPlan.memo.existingWritesFound,
-    [...mergeSequence, ...reachableTargetsOf(memoForPlan, MergeSequence.existingOf(mergeSequence))],
+    [
+      ...mergeSequence,
+      ...reachableTargetsOf(memoForPlan, Option.none(), MergeSequence.existingOf(mergeSequence)),
+    ],
     () => ExistingWrites.writeOfOneExisting(memoForPlan.table, mergeSequence)
   )
 

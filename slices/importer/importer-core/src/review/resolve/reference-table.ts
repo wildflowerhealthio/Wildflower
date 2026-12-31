@@ -116,6 +116,7 @@ const withProvisionalLiteralsLanded = <TResource extends FhirResource>(
  */
 const withStubDisplays = <TResource extends FhirResource>(
   table: Type,
+  holder: RecordKeyIndex.Holder,
   resource: TResource
 ): TResource =>
   ResourceReferences.mapReferences(resource, (heldReference) =>
@@ -123,7 +124,11 @@ const withStubDisplays = <TResource extends FhirResource>(
       Option.liftPredicate(heldReference, ({ display }) => display === null),
       Option.flatMap(LogicalReference.tryFromReference),
       Option.flatMap((unlinkedReference) =>
-        RecordKeyIndex.recordKeyNamedByLogicalReference(table.recordKeyIndex, unlinkedReference)
+        RecordKeyIndex.recordKeyNamedByLogicalReference(
+          table.recordKeyIndex,
+          holder,
+          unlinkedReference
+        )
       ),
       Option.flatMap((key) => OnePerRecord.get(table.targets, key)),
       Option.flatMap(ReferenceTarget.displayIfStub),
@@ -150,34 +155,60 @@ const withSourceLanded = <TResource extends FhirResource>(
     Option.getOrElse(() => resource)
   )
 
-/**
- * The literal reference `table` lands `logicalReference` on: when it names
- * a record, that record's literal target; otherwise the link of the
- * external reference it is. `None` when it lands on a stub or nowhere.
- */
-const literalReferenceFor = (
+/** The one literal every record of `recordKeys` lands on; `None` when one of them lands on none, or they land on several. */
+const literalReferenceOfAll = (
   table: Type,
-  logicalReference: LogicalReference.Type
+  recordKeys: Arr.NonEmptyReadonlyArray<RecordKey.Type>
 ): Option.Option<string> =>
-  RecordKeyIndex.recordKeyNamedByLogicalReference(table.recordKeyIndex, logicalReference).pipe(
-    Option.match({
-      onSome: (key) => literalReferenceOfRecord(table, key),
-      onNone: () => HashMap.get(table.externalLinks, LogicalReference.key(logicalReference)),
-    })
+  Option.all(recordKeys.map((key) => literalReferenceOfRecord(table, key))).pipe(
+    Option.flatMap((literalReferences) => onlyElement(Arr.dedupe(literalReferences)))
   )
 
 /**
- * The literal `heldReference` lands on: for a literal reference, its
+ * The literal reference `table` lands `logicalReference`, held by `holder`,
+ * on. `None` when it lands on a stub or nowhere.
+ *
+ * - It names a record: that record's literal target.
+ * - It is one of several records': the one literal they all land on, as they
+ *   do once all go into one record ({@link literalReferenceOfAll}). While
+ *   they do not, it stays as written.
+ * - Else the link of the external reference it is.
+ */
+const literalReferenceFor = (
+  table: Type,
+  holder: RecordKeyIndex.Holder,
+  logicalReference: LogicalReference.Type
+): Option.Option<string> => {
+  const recordKeyNamed = RecordKeyIndex.recordKeyNamedByLogicalReference(
+    table.recordKeyIndex,
+    holder,
+    logicalReference
+  )
+  if (Option.isSome(recordKeyNamed)) return literalReferenceOfRecord(table, recordKeyNamed.value)
+
+  const recordKeysSharing = RecordKeyIndex.recordKeysSharing(
+    table.recordKeyIndex,
+    holder,
+    logicalReference
+  )
+  return Arr.isNonEmptyReadonlyArray(recordKeysSharing)
+    ? literalReferenceOfAll(table, recordKeysSharing)
+    : HashMap.get(table.externalLinks, LogicalReference.key(logicalReference))
+}
+
+/**
+ * The literal `heldReference`, held by `holder`, lands on: for a literal reference, its
  * literal as a source URL ({@link literalReferenceForSourceUrl}); for a
  * logical one, {@link literalReferenceFor}. `None` for any other reference.
  */
 const literalReferenceIfLanded = (
   table: Type,
+  holder: RecordKeyIndex.Holder,
   heldReference: ReferenceType
 ): Option.Option<string> =>
   heldReference.reference === null
     ? Option.flatMap(LogicalReference.tryFromReference(heldReference), (unlinkedReference) =>
-        literalReferenceFor(table, unlinkedReference)
+        literalReferenceFor(table, holder, unlinkedReference)
       )
     : literalReferenceForSourceUrl(table, heldReference.reference)
 
@@ -189,18 +220,22 @@ const literalReferenceIfLanded = (
  */
 const withLiteralsLanded = <TResource extends FhirResource>(
   table: Type,
+  holder: RecordKeyIndex.Holder,
   resource: TResource
 ): TResource =>
   ResourceAttachments.mapUrls(
     ReferenceRewrite.apply(
       resource,
-      ReferenceRewrite.fromLookup((heldReference) => literalReferenceIfLanded(table, heldReference))
+      ReferenceRewrite.fromLookup((heldReference) =>
+        literalReferenceIfLanded(table, holder, heldReference)
+      )
     ),
     (url) => Option.getOrElse(literalReferenceForSourceUrl(table, url), () => url)
   )
 
 /**
- * `resource` with its references resolved by `table`, in four passes:
+ * `resource`, held by `holder`, with its references resolved by `table`, in
+ * four passes:
  *
  * 1. Each reference by a record's provisional literal lands where the
  *    record's target says.
@@ -213,12 +248,17 @@ const withLiteralsLanded = <TResource extends FhirResource>(
  *
  * Every other reference stays as it is.
  */
-const resolve = <TResource extends FhirResource>(table: Type, resource: TResource): TResource =>
+const resolve = <TResource extends FhirResource>(
+  table: Type,
+  holder: RecordKeyIndex.Holder,
+  resource: TResource
+): TResource =>
   withSourceLanded(
     table,
     withLiteralsLanded(
       table,
-      withStubDisplays(table, withProvisionalLiteralsLanded(table, resource))
+      holder,
+      withStubDisplays(table, holder, withProvisionalLiteralsLanded(table, resource))
     )
   )
 

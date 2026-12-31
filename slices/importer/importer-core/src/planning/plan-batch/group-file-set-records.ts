@@ -10,12 +10,7 @@ import {
   RecordKeyIndex,
   type RecordReferences,
 } from '../../domain/index.ts'
-import {
-  ambiguousIdentifiersAmong,
-  identifierOwnersOf,
-  locateReferences,
-  ownedIdentifiersAmong,
-} from './locate-references.ts'
+import { identifiersCarriedAmong, locateReferences, namedAndSharedOf } from './locate-references.ts'
 import { settleMedicationDispenseSubjects } from './settle-medication-dispense-subjects.ts'
 
 /** An import's records, in plan order, beside the references between them. */
@@ -46,12 +41,11 @@ interface Grouped {
 const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Grouped => {
   /** The records with each fill's `subject` still as its prevailing copy states it. */
   const recordsWithSubjectsAsStated = IncomingRecord.incomingRecordsOf(fileSetRecords)
-  const identifierOwners = identifierOwnersOf(recordsWithSubjectsAsStated)
-  const recordKeyIndex = RecordKeyIndex.make(
-    recordsWithSubjectsAsStated,
-    ownedIdentifiersAmong(identifierOwners),
-    ambiguousIdentifiersAmong(identifierOwners)
-  )
+  const namedAndShared = namedAndSharedOf(identifiersCarriedAmong(recordsWithSubjectsAsStated))
+  const recordKeyIndex = RecordKeyIndex.make({
+    records: recordsWithSubjectsAsStated,
+    ...namedAndShared,
+  })
   const records = settleMedicationDispenseSubjects(
     recordKeyIndex,
     fileSetRecords,
@@ -59,7 +53,7 @@ const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Gro
   )
   return {
     records,
-    recordReferences: locateReferences(identifierOwners, recordKeyIndex, records),
+    recordReferences: locateReferences(namedAndShared, recordKeyIndex, records),
   }
 }
 

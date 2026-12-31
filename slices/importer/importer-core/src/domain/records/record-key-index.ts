@@ -20,8 +20,9 @@ import {
   onlyElement,
   TextKeyedMap,
 } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Function, HashMap, HashSet, Option } from 'effect'
+import { Array as Arr, Function, HashMap, Option } from 'effect'
 
+import * as FileSetMember from './file-set-member.ts'
 import * as IncomingRecord from './incoming-record.ts'
 import * as IncomingResource from './incoming-resource.ts'
 import type * as RecordKey from './record-key.ts'
@@ -38,12 +39,13 @@ import type * as RecordReferences from './record-references.ts'
  */
 type RecordKeysBy<IndexKey> = TextKeyedMap.Type<IndexKey, Arr.NonEmptyReadonlyArray<RecordKey.Type>>
 
-/** The record keys `recordKeysBy` holds under each of `indexKeys`, one index key's after another's. */
-const recordKeysUnderEach = <IndexKey>(
-  recordKeysBy: RecordKeysBy<IndexKey>,
-  indexKeys: readonly IndexKey[]
-): readonly RecordKey.Type[] =>
-  indexKeys.flatMap((indexKey) => TextKeyedMap.listAt(recordKeysBy, indexKey))
+/**
+ * Who holds a reference, as a reference is read from there: a record of the
+ * import, or `None` for one of none, as a server record is. A logical
+ * reference is read from a record as its file set means it
+ * (`FileSetMember.takenFrom`).
+ */
+type Holder = Option.Option<FileSetMember.Type>
 
 /**
  * The keys of an import's records by everything a reference, an
@@ -52,22 +54,26 @@ const recordKeysUnderEach = <IndexKey>(
  * choices, so these do not either.
  *
  * @remarks
- * An identifier gives the keys of the records it names, whatever their
- * type. A logical reference gives the key of the one record the import
- * names by it (`RecordReferences.Type`'s `named`).
+ * A logical reference gives the key of the one record the import names by it
+ * (`RecordReferences.Type`'s `named`), or what several share it
+ * ({@link recordKeyNamedByLogicalReference} says which it names then).
  */
 interface Type {
   /** Under each provisional literal, the key of the one record Place wrote under it. */
   readonly byProvisionalLiteral: HashMap.HashMap<string, RecordKey.Type>
-  readonly byIdentifier: RecordKeysBy<IdentifierAndReference.QualifiedIdentifierType>
+  /** The logical references by each identifier the records carry: one for each type of record that carries it. */
+  readonly byIdentifier: TextKeyedMap.Type<
+    IdentifierAndReference.QualifiedIdentifierType,
+    Arr.NonEmptyReadonlyArray<LogicalReference.Type>
+  >
   readonly bySourceUrl: RecordKeysBy<URL>
   /** The key of the record each logical reference names, by `LogicalReference.key`. */
   readonly byLogicalReference: HashMap.HashMap<LogicalReference.Key, RecordKey.Type>
-  /**
-   * The logical references that name one of several records and so none:
-   * by an identifier several records carry and none owns.
-   */
-  readonly ambiguousLogicalReferences: HashSet.HashSet<LogicalReference.Key>
+  /** The logical references several records share, by `LogicalReference.key` (`RecordReferences.Type`'s `shared`). */
+  readonly bySharedReference: HashMap.HashMap<
+    LogicalReference.Key,
+    RecordReferences.SharedReference
+  >
   /** Each record's key identifier, by its key; a record with none is absent. */
   readonly keyIdentifiers: HashMap.HashMap<
     RecordKey.Type,
@@ -143,26 +149,27 @@ const sourceUrlTextOf = ({ href }: URL): string => href
 
 /**
  * The record key index of an import's `records`, in plan order, and of
- * `named`, the record each logical reference by an identifier names
- * (`RecordReferences.Type`'s): the keys of the records by each
- * provisional literal, identifier and source URL that names them, and each
- * record's key identifier.
- *
- * @param ambiguousLogicalReferences - The logical references by an
- *   identifier several records carry and none owns
+ * `named` and `shared`, the record or records each logical reference by an
+ * identifier they carry could name (`RecordReferences.Type`'s): the keys of
+ * the records by each provisional literal, identifier and source URL that
+ * names them, and each record's key identifier.
  *
  * @throws When two records share a provisional literal ({@link onlyRecordKeyUnder}).
  */
-const make = (
-  records: readonly IncomingRecord.Type[],
-  named: readonly RecordReferences.NamedRecord[],
-  ambiguousLogicalReferences: HashSet.HashSet<LogicalReference.Key>
-): Type => ({
+const make = ({
+  records,
+  named,
+  shared,
+}: {
+  readonly records: readonly IncomingRecord.Type[]
+  readonly named: readonly RecordReferences.NamedRecord[]
+  readonly shared: readonly RecordReferences.SharedReference[]
+}): Type => ({
   byProvisionalLiteral: recordKeyByProvisionalLiteral(records),
   byIdentifier: TextKeyedMap.fromGroupedEntries({
     textOf: identifierTextOf,
-    entries: named.map(
-      ({ logicalReference, key }) => [logicalReference.identifier[0], key] as const
+    entries: [...named, ...shared].map(
+      ({ logicalReference }) => [logicalReference.identifier[0], logicalReference] as const
     ),
   }),
   bySourceUrl: TextKeyedMap.fromGroupedEntries({
@@ -177,7 +184,12 @@ const make = (
   byLogicalReference: HashMap.fromIterable(
     named.map(({ logicalReference, key }) => [LogicalReference.key(logicalReference), key] as const)
   ),
-  ambiguousLogicalReferences,
+  bySharedReference: HashMap.fromIterable(
+    shared.map(
+      (sharedReference) =>
+        [LogicalReference.key(sharedReference.logicalReference), sharedReference] as const
+    )
+  ),
   keyIdentifiers: HashMap.fromIterable(
     Arr.filterMap(records, (record) =>
       Option.map(
@@ -211,15 +223,60 @@ const recordKeysUnderSourceUrl = ({ bySourceUrl }: Type, url: string): readonly 
         Option.getOrElse(() => [])
       )
 
-/** The key of the one record the import names by `unlinkedReference` (`RecordReferences.Type`'s `named`). */
-const recordKeyNamedByLogicalReference = (
-  { byLogicalReference }: Type,
+/** The records that share `unlinkedReference`, when several do; `None` when at most one record of the import could be the one it names. */
+const sharedReferenceOf = (
+  { bySharedReference }: Type,
   unlinkedReference: LogicalReference.Type
-): Option.Option<RecordKey.Type> =>
-  HashMap.get(byLogicalReference, LogicalReference.key(unlinkedReference))
+): Option.Option<RecordReferences.SharedReference> =>
+  HashMap.get(bySharedReference, LogicalReference.key(unlinkedReference))
 
 /**
- * The keys of the records `resource` can reach, each once. Its references
+ * The key of the record `unlinkedReference` names, held by `holder`: the one
+ * record of the import it could name (`RecordReferences.Type`'s `named`),
+ * and, when several share it, the only one of them the holder's own file set
+ * holds. `None` when the import holds no such record, and when several share
+ * it and the holder's file set holds none of them, or more than one.
+ *
+ * @remarks
+ * A file means its own record by a number it writes on both. So four labs'
+ * results that name their patient by one health card number are each on
+ * that lab's own Patient, and go where it goes. A file that names a person
+ * only other files hold says nothing of which of them it means.
+ */
+const recordKeyNamedByLogicalReference = (
+  recordKeyIndex: Type,
+  holder: Holder,
+  unlinkedReference: LogicalReference.Type
+): Option.Option<RecordKey.Type> =>
+  HashMap.get(recordKeyIndex.byLogicalReference, LogicalReference.key(unlinkedReference)).pipe(
+    Option.orElse(() =>
+      Option.flatMap(
+        Option.all([sharedReferenceOf(recordKeyIndex, unlinkedReference), holder]),
+        ([{ keyByFileSet }, recordHolding]) =>
+          HashMap.get(keyByFileSet, FileSetMember.takenFrom(recordHolding))
+      )
+    )
+  )
+
+/**
+ * The keys of the records `unlinkedReference`, held by `holder`, is one of:
+ * when it names none ({@link recordKeyNamedByLogicalReference}) and several
+ * share it, those, at least two. None otherwise.
+ */
+const recordKeysSharing = (
+  recordKeyIndex: Type,
+  holder: Holder,
+  unlinkedReference: LogicalReference.Type
+): readonly RecordKey.Type[] =>
+  Option.isSome(recordKeyNamedByLogicalReference(recordKeyIndex, holder, unlinkedReference))
+    ? []
+    : Option.match(sharedReferenceOf(recordKeyIndex, unlinkedReference), {
+        onNone: () => [],
+        onSome: ({ keys }) => keys,
+      })
+
+/**
+ * The keys of the records `resource`, held by `holder`, can reach, each once. Its references
  * can reach records, and so can its attachments' URLs and its
  * `meta.source`.
  *
@@ -228,7 +285,8 @@ const recordKeyNamedByLogicalReference = (
  *   record's key identifier names, whatever their type: a reference that
  *   lands on that record's stub is looked up again by that identifier,
  *   under the reference's own type.
- * - A reference's identifier, when qualified, can name records.
+ * - A reference's identifier, when qualified, can name a record, or be
+ *   shared by several, each then reached.
  * - An attachment's URL can be a record's source URL.
  * - `meta.source` can be a record's provisional literal.
  *
@@ -242,9 +300,11 @@ const recordKeyNamedByLogicalReference = (
  * can be more than the ones it names (`RecordReferences.Type`'s `named`).
  */
 const reachableFrom = (
-  { byProvisionalLiteral, byIdentifier, bySourceUrl, keyIdentifiers }: Type,
+  recordKeyIndex: Type,
+  holder: Holder,
   resource: FhirResource
 ): readonly RecordKey.Type[] => {
+  const { byProvisionalLiteral, byIdentifier, bySourceUrl, keyIdentifiers } = recordKeyIndex
   const references = ResourceReferences.collect(resource).map(({ reference }) => reference)
   const referenceLiterals = Arr.filterMap(references, ({ reference: literal }) =>
     Option.fromNullable(literal)
@@ -260,18 +320,30 @@ const reachableFrom = (
     [...referenceLiterals, ...ResourceAttachments.collectUrls(resource)],
     (text) => Option.fromNullable(URL.parse(text))
   )
+  /** The keys of the records a reference by one of `identifiers` could land on, whatever its type. */
+  const recordKeysByEach = (
+    identifiers: readonly IdentifierAndReference.QualifiedIdentifierType[]
+  ): readonly RecordKey.Type[] =>
+    identifiers
+      .flatMap((identifier) => TextKeyedMap.listAt(byIdentifier, identifier))
+      .flatMap((logicalReference) => [
+        ...Option.toArray(
+          recordKeyNamedByLogicalReference(recordKeyIndex, holder, logicalReference)
+        ),
+        ...recordKeysSharing(recordKeyIndex, holder, logicalReference),
+      ])
   /** `key`, then the keys of the records its record's key identifier names. */
   const withKeyIdentifierNames = (key: RecordKey.Type): readonly RecordKey.Type[] => [
     key,
-    ...recordKeysUnderEach(byIdentifier, Option.toArray(HashMap.get(keyIdentifiers, key))),
+    ...recordKeysByEach(Option.toArray(HashMap.get(keyIdentifiers, key))),
   ]
   return dedupeInOrderBy(
     [
       ...Arr.filterMap(possibleProvisionalLiterals, (provisionalLiteral) =>
         HashMap.get(byProvisionalLiteral, provisionalLiteral)
       ).flatMap(withKeyIdentifierNames),
-      ...recordKeysUnderEach(byIdentifier, referenceIdentifiers),
-      ...recordKeysUnderEach(bySourceUrl, possibleSourceUrls),
+      ...recordKeysByEach(referenceIdentifiers),
+      ...possibleSourceUrls.flatMap((sourceUrl) => TextKeyedMap.listAt(bySourceUrl, sourceUrl)),
     ],
     Function.identity
   )
@@ -290,19 +362,20 @@ const recordKeyUnderLiteral = (
   )
 
 /**
- * The key of the record of the import `heldReference` names, as a record
+ * The key of the record of the import `heldReference` names, as `holder`
  * holds it before it is resolved: by its literal
- * ({@link recordKeyUnderLiteral}), else by its logical reference, the
- * record the import names by it. `None` when it names none of them.
+ * ({@link recordKeyUnderLiteral}), else by its logical reference
+ * ({@link recordKeyNamedByLogicalReference}). `None` when it names none of
+ * them.
  *
  * @remarks
  * It reads the index as the reference table does when it lands a
  * reference (`ReferenceTable.resolve`), so the record a reference names is
- * the one it is resolved to. Several records can carry one identifier: the
- * import names at most one of them by it.
+ * the one it is resolved to.
  */
 const recordKeyNamedBy = (
   recordKeyIndex: Type,
+  holder: Holder,
   heldReference: ReferenceType
 ): Option.Option<RecordKey.Type> =>
   Option.fromNullable(heldReference.reference).pipe(
@@ -310,32 +383,41 @@ const recordKeyNamedBy = (
     Option.orElse(() =>
       LogicalReference.tryFromReference(heldReference).pipe(
         Option.flatMap((unlinkedReference) =>
-          recordKeyNamedByLogicalReference(recordKeyIndex, unlinkedReference)
+          recordKeyNamedByLogicalReference(recordKeyIndex, holder, unlinkedReference)
         )
       )
     )
   )
 
 /**
- * Whether `heldReference` names one of several records of the import, so
- * which is not known: it names none ({@link recordKeyNamedBy}), and its
- * logical reference is by an identifier several records carry and none
- * owns.
+ * Whether `heldReference`, held by `holder`, names one of several records of
+ * the import, so which is not known: it names none
+ * ({@link recordKeyNamedBy}), and several share its logical reference
+ * ({@link recordKeysSharing}).
  */
-const namesOneOfSeveralRecords = (recordKeyIndex: Type, heldReference: ReferenceType): boolean =>
-  Option.isNone(recordKeyNamedBy(recordKeyIndex, heldReference)) &&
-  Option.exists(LogicalReference.tryFromReference(heldReference), (unlinkedReference) =>
-    HashSet.has(recordKeyIndex.ambiguousLogicalReferences, LogicalReference.key(unlinkedReference))
+const namesOneOfSeveralRecords = (
+  recordKeyIndex: Type,
+  holder: Holder,
+  heldReference: ReferenceType
+): boolean =>
+  Option.isNone(recordKeyNamedBy(recordKeyIndex, holder, heldReference)) &&
+  Option.exists(
+    LogicalReference.tryFromReference(heldReference),
+    (unlinkedReference) => recordKeysSharing(recordKeyIndex, holder, unlinkedReference).length > 0
   )
 
 /** The key of the record of the import named by each reference of a resource that names one, by the reference's path. */
 type NamedRecordKeys = HashMap.HashMap<string, RecordKey.Type>
 
-/** The key of the record each reference of `resource` names ({@link recordKeyNamedBy}), by its path. */
-const namedRecordKeysIn = (recordKeyIndex: Type, resource: FhirResource): NamedRecordKeys =>
+/** The key of the record each reference of `resource`, held by `holder`, names ({@link recordKeyNamedBy}), by its path. */
+const namedRecordKeysIn = (
+  recordKeyIndex: Type,
+  holder: Holder,
+  resource: FhirResource
+): NamedRecordKeys =>
   HashMap.fromIterable(
     Arr.filterMap(ResourceReferences.collect(resource), ({ path, reference }) =>
-      Option.map(recordKeyNamedBy(recordKeyIndex, reference), (key) => [path, key] as const)
+      Option.map(recordKeyNamedBy(recordKeyIndex, holder, reference), (key) => [path, key] as const)
     )
   )
 
@@ -346,7 +428,8 @@ export {
   reachableFrom,
   recordKeyNamedBy,
   recordKeyNamedByLogicalReference,
+  recordKeysSharing,
   recordKeyUnderProvisionalLiteral,
   recordKeysUnderSourceUrl,
 }
-export type { NamedRecordKeys, Type }
+export type { Holder, NamedRecordKeys, Type }

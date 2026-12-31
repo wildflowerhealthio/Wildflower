@@ -5,8 +5,10 @@
  * @packageDocumentation
  */
 import type { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import type { FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { type Array as Arr, HashMap, Option } from 'effect'
 
+import type { FormatKind } from '../../formats/index.ts'
 import type * as RecordKeyIndex from './record-key-index.ts'
 import type * as RecordKey from './record-key.ts'
 
@@ -14,6 +16,17 @@ import type * as RecordKey from './record-key.ts'
 interface NamedRecord {
   readonly logicalReference: LogicalReference.Type
   readonly key: RecordKey.Type
+}
+
+/**
+ * A logical reference by an identifier several records of an import carry:
+ * `keys`, the records it could name, at least two, and `keyByFileSet`, the
+ * one of them each file set that holds only one means by it.
+ */
+interface SharedReference {
+  readonly logicalReference: LogicalReference.Type
+  readonly keys: Arr.NonEmptyReadonlyArray<RecordKey.Type>
+  readonly keyByFileSet: HashMap.HashMap<FileSetId.Type<FormatKind>, RecordKey.Type>
 }
 
 /**
@@ -32,10 +45,18 @@ interface Type {
   readonly referrers: HashMap.HashMap<RecordKey.Type, Arr.NonEmptyReadonlyArray<RecordKey.Type>>
   /**
    * Each logical reference by a qualified identifier a record of the import
-   * carries that names one of them, beside its key: one per identifier, in
-   * the order the identifiers are first carried.
+   * carries that could name one of them alone, beside its key: one per
+   * identifier, in the order the identifiers are first carried.
    */
   readonly named: readonly NamedRecord[]
+  /**
+   * Each logical reference by a qualified identifier that could name several
+   * of them, in the same order. A record's own file set says which it means
+   * (`RecordKeyIndex.recordKeyNamedByLogicalReference`); one no file set
+   * says it of lands once they all go into one record
+   * (`ReferenceTable.resolve`).
+   */
+  readonly shared: readonly SharedReference[]
   /**
    * Each distinct external reference, in record order: an unlinked reference
    * a record's resource holds that points outside the import, since no
@@ -44,7 +65,7 @@ interface Type {
   readonly external: readonly LogicalReference.Type[]
   /**
    * The import's record key index, made once per read
-   * (`RecordKeyIndex.make` of the records and `named`): the one
+   * (`RecordKeyIndex.make` of the records, `named` and `shared`): the one
    * `referrers` were read through, and the one Resolve reads what a
    * reference names through.
    */
@@ -52,13 +73,14 @@ interface Type {
 }
 
 /**
- * The record references of each record's `referrers`, `named` records and
- * `external` references, beside the `recordKeyIndex` the referrers were
+ * The record references of each record's `referrers`, `named` records, and
+ * `shared` and `external` references, beside the `recordKeyIndex` the referrers were
  * read through.
  */
-const make = ({ referrers, named, external, recordKeyIndex }: Type): Type => ({
+const make = ({ referrers, named, shared, external, recordKeyIndex }: Type): Type => ({
   referrers,
   named,
+  shared,
   external,
   recordKeyIndex,
 })
@@ -75,4 +97,4 @@ const referrersOf = (recordReferences: Type, key: RecordKey.Type): readonly Reco
   HashMap.get(recordReferences.referrers, key).pipe(Option.getOrElse(() => []))
 
 export { isReferenced, make, referrersOf }
-export type { NamedRecord, Type }
+export type { NamedRecord, SharedReference, Type }
