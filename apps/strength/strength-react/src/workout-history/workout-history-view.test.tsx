@@ -24,7 +24,7 @@ import {
   submittedSetsOf,
   withSubmitted,
 } from '@wildflowerhealthio/strength-core/test-helpers'
-import { Array as Arr, Duration, FastCheck as fc, Option } from 'effect'
+import { Array as Arr, DateTime, Duration, FastCheck as fc, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ChangeableLatestWorkout } from './latest-workout-change.ts'
@@ -110,6 +110,57 @@ describe('WorkoutHistoryView', () => {
     ).toEqual([[], ['1', '113', '80']])
     // Nothing was measured by the bench press.
     expect(screen.queryByRole('region', { name: 'Bench Press heart rate' })).toBeNull()
+  })
+
+  it('should end the recovery of a lift’s last set where the warm-up for the next starts, and draw the warm-up as no set', async () => {
+    // A squat set of a minute; a warm-up for the bench press from 2:00 to
+    // 3:00, then its set at 5:00. Down from 120 after the squat to 109 by the
+    // warm-up, 140 during it, 80 after it.
+    const lifterRecord = afterPacedWorkout({
+      lifterRecord: strongLifts,
+      pacedSetsByExerciseId: {
+        squat: [{ reps: 5, restSeconds: 0, tookSeconds: 60, isTimed: true }],
+        'bench-press': [{ reps: 5, restSeconds: 240, tookSeconds: 60, isTimed: true }],
+      },
+    })
+    const start = WorkoutProcedure.startOf(
+      someOrFail(Arr.head(PerformedWorkout.forEachCompleted(lifterRecord))).workoutProcedure
+    )
+    const beatsAt = (sample: number): number => {
+      if (sample < 12) return 100 + sample
+      if (sample < 24) return 132 - sample
+      if (sample < 36) return 140
+      return sample < 60 ? 80 : 100
+    }
+    render(
+      <WorkoutHistoryView
+        {...historyProps(
+          withHeartRate(
+            lifterRecord,
+            Array.from({ length: 72 }, (_, sample) => beatsAt(sample)),
+            {
+              'sr-bench-press': {
+                start: DateTime.add(start, { seconds: 120 }),
+                end: DateTime.add(start, { seconds: 180 }),
+              },
+            }
+          )
+        )}
+      />
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: /Workout A/ }))
+
+    const rowsOf = (exerciseName: string): readonly (readonly (string | null)[])[] =>
+      within(screen.getByRole('region', { name: `${exerciseName} heart rate` }))
+        .getAllByRole('row')
+        .map((row) =>
+          within(row)
+            .queryAllByRole('cell')
+            .map(({ textContent }) => textContent)
+        )
+    expect(rowsOf('Squat')).toEqual([[], ['1', '120', '109']])
+    expect(rowsOf('Bench Press')).toEqual([[], ['1', '100', '–']])
   })
 
   it('should leave out the chart of the rests when no rest was measured', async () => {
@@ -666,8 +717,15 @@ const valueTicksOf = (figure: HTMLElement): readonly (string | null)[] =>
     ({ textContent }) => textContent
   )
 
-/** `lifterRecord` with the heart rate of its first workout, `beats` from its start, one every 5 seconds. */
-const withHeartRate = (lifterRecord: LifterRecord, beats: readonly number[]): LifterRecord => {
+/**
+ * `lifterRecord` with the heart rate of its first workout, `beats` from its
+ * start, one every 5 seconds, and over the warm-ups of `warmUpSpans`.
+ */
+const withHeartRate = (
+  lifterRecord: LifterRecord,
+  beats: readonly number[],
+  warmUpSpans: WorkoutHeartRate.WarmUpSpansByServiceRequestId = {}
+): LifterRecord => {
   const performedWorkout = someOrFail(Arr.head(PerformedWorkout.forEachCompleted(lifterRecord)))
   return {
     ...lifterRecord,
@@ -682,7 +740,7 @@ const withHeartRate = (lifterRecord: LifterRecord, beats: readonly number[]): Li
           mintId: (index) => `hr-${index}`,
         },
         performedWorkout,
-        warmUpSpans: {},
+        warmUpSpans,
       })
     ),
   }
