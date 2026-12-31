@@ -117,10 +117,18 @@ void log_view_refresh(const HeldWorkouts *held, LogView *view) {
   LogEnd end_before = view->log.end;
   view->starts_ignoring_select = false;
   bool is_at_end = view->cursor >= workout_log_first_stop_of_end(&view->log);
+  uint8_t plan_line_before = view->log.plan_line;
   if (view->asked == AskedToTakeNewPlan && !prv_waits_as_asked(held, view)) {
     view->asked = AskedNothing;
   }
   workout_log_make(held, view->asked, &view->log);
+  // The line above the plan comes or goes, as when the workouts time out: the
+  // cursor stays on its line, and from that one goes to the plan.
+  if (!is_at_end && view->log.plan_line != plan_line_before) {
+    view->cursor = view->cursor < plan_line_before
+      ? view->log.plan_line
+      : (uint16_t)(view->cursor - plan_line_before + view->log.plan_line);
+  }
   if (view->log.end == end_before) {
     uint16_t last_stop = (uint16_t)(workout_log_stop_count(&view->log) - 1);
     if (view->cursor > last_stop) {
@@ -398,7 +406,9 @@ static void prv_move_to_heading_before(LogView *view) {
   if (line > 0 && workout_log_heading_over(&view->log, (uint16_t)(line - 1), &heading)) {
     prv_move_to(view, workout_log_stop_of_line(&view->log, heading));
   } else {
-    prv_move_to(view, 0);
+    // Short of the line above the plan: the plan is where the log is read from.
+    uint16_t plan = view->log.plan_line;
+    prv_move_to(view, view->cursor < plan ? view->cursor : plan);
   }
 }
 
