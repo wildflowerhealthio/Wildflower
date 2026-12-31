@@ -19,6 +19,7 @@ import {
   noneTickedAsTwoDifferText,
   recordsAskedAboutLine,
   samePersonQuestionTitle,
+  leftToDecideNotAsText,
   savedAsNewNotAsText,
   sharedIdentifierWarning,
   tickToUseExistingText,
@@ -260,6 +261,20 @@ describe('savedAsNewNotAsText', () => {
       'This is saved as a new record.',
       'This is saved as a new record, not as Tyra Banks, already on the server.',
       'This is saved as a new record, not as Tyra Banks, 1990-04-02 or Tyra Banks, 1962-11-30, already on the server.',
+    ])
+  })
+})
+
+describe('leftToDecideNotAsText', () => {
+  it('says the combined record is none of the existing records offered, and needs a decision on its own card', () => {
+    expect([
+      leftToDecideNotAsText([]),
+      leftToDecideNotAsText(['Tyra Banks']),
+      leftToDecideNotAsText(['Tyra Banks, 1990-04-02', 'Tyra Banks, 1962-11-30']),
+    ]).toEqual([
+      'A record combined into it may already be on the server: it needs a decision on its own card.',
+      'This is not Tyra Banks, already on the server, but a record combined into it may be another: it needs a decision on its own card.',
+      'This is not Tyra Banks, 1990-04-02 or Tyra Banks, 1962-11-30, already on the server, but a record combined into it may be another: it needs a decision on its own card.',
     ])
   })
 })

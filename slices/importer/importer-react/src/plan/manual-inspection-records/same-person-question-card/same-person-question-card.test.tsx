@@ -7,6 +7,7 @@ import { type FhirResourceWithId, FhirResourceSchema } from '@wildflowerhealthio
 import { ImportPlan, RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import {
   applySamePersonAnswer,
+  combineIncomingRecords,
   editOfTerminalFrom,
   OnePerson,
   recordsToCombineOf,
@@ -966,7 +967,7 @@ describe('SamePersonQuestionCard', () => {
       ])
     })
 
-    it('lists that record, once decided on its own card, as one that cannot be ticked, saying where it goes, and asks of the other alone', async () => {
+    it('lists that record, once decided on its own card, as one that cannot be ticked, saying where it goes, and asks of the other alone, no longer offering the server record it said it is not', async () => {
       // Arrange
       renderQuestion(found)
       const clinicCard = screen.getByRole('region', {
@@ -994,7 +995,7 @@ describe('SamePersonQuestionCard', () => {
           'T Banks | No birth date | Imported · dentist.har | Same identifier',
         ],
         canTick: [false, true],
-        answers: [KEEP_SEPARATE_LABEL, 'Use the existing record Tyra Banks (disabled)'],
+        answers: [KEEP_SEPARATE_LABEL],
       })
     })
 
@@ -1089,6 +1090,97 @@ describe('SamePersonQuestionCard', () => {
       expect({ line: linesOf(card())[0], decisionsToMake: decisionsToMake() }).toEqual({
         line: '2 records are combined into one, which goes into the existing record Tyra Banks.',
         decisionsToMake: null,
+      })
+    })
+
+    it('hands focus to the question’s title, which says where they go, when Save as new on the kept record’s card takes that card away', async () => {
+      // Arrange
+      renderQuestion(found)
+      await combineByHand(['dentist.har', 'clinic.har'])
+
+      // Act
+      await userEvent.click(within(keptCard()).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
+
+      // Assert
+      expect({
+        cards: cardTitles(),
+        line: linesOf(card())[0],
+        focused: document.activeElement,
+      }).toEqual({
+        cards: ['Same person: T Banks'],
+        line: '2 records are combined into one, which is saved as new.',
+        focused: within(card()).getByRole('heading', { level: 3 }),
+      })
+    })
+  })
+
+  describe('with a record from outside the question combined by hand into one it asks about, which the server may hold as another', () => {
+    /** The server's Patient `id`, named `given` `family`. */
+    const storedPatient = (id: string, given: string, family: string): FhirResourceWithId =>
+      storedOf({ resourceType: 'Patient', id, name: [{ family, given: [given] }] })
+    const nadia: Found = [
+      personIn('export.har', { family: 'Okafor', given: ['Nadia'], birthDate: '1985-01-01' })[0],
+      fuzzyMatches(probableMatch(storedPatient('s-9', 'Nadia', 'Okafor'))),
+    ]
+    const found: readonly Found[] = [
+      [
+        personIn('clinic.har', { birthDate: '1990-04-02', chart: 'C-9' })[0],
+        fuzzyMatches(probableMatch(storedPatient('s-1', 'Tyra', 'Banks'))),
+      ],
+      personIn('dentist.har', { given: ['T'], chart: 'C-9' }),
+      nadia,
+    ]
+    const [clinic] = found
+    if (clinic === undefined) throw new Error('The clinic’s Tyra is imported')
+    /** The import, with the export's Nadia combined by hand into the clinic's Tyra. */
+    const nadiaCombinedByHand = (): ImportPlan.Type =>
+      Either.getOrThrow(
+        combineIncomingRecords(suggestedPlanOf(found), {
+          terminal: keyOfFound(clinic),
+          otherConstituents: [keyOfFound(nadia)],
+          editOfTerminal: Option.none(),
+        })
+      )
+
+    it('says before Combine, above its buttons, that the combined record is not the server record offered and needs a decision, then says so of it once answered, never that it is saved as new', async () => {
+      // Arrange
+      renderPlan(nadiaCombinedByHand())
+      await userEvent.click(button(CHECK_COMBINED_RECORD_LABEL))
+      const dialog = screen.getByRole('dialog')
+      const aboveButtons = within(dialog).getByText(/^This is not/u)
+      const isAboveButtons =
+        (aboveButtons.compareDocumentPosition(
+          within(dialog).getByRole('button', { name: COMBINE_RECORDS_LABEL })
+        ) &
+          Node.DOCUMENT_POSITION_FOLLOWING) >
+        0
+      const said = aboveButtons.textContent
+
+      // Act
+      await userEvent.click(within(dialog).getByRole('button', { name: COMBINE_RECORDS_LABEL }))
+
+      // Assert
+      expect({
+        said,
+        isAboveButtons,
+        cards: cardTitles(),
+        line: linesOf(card())[0],
+        where: recordsAnswered().map((line) => line.split(' | ').at(-1)),
+        decisionsToMake: decisionsToMake()?.textContent,
+      }).toEqual({
+        said: 'This is not Tyra Banks, already on the server, but a record combined into it may be another: it needs a decision on its own card.',
+        isAboveButtons: true,
+        cards: [
+          'Same person: Tyra Banks',
+          'Select a Patient record for Tyra Banks from clinic.harCombined',
+          'Select a Patient record for Nadia Okafor from export.har',
+        ],
+        line: '3 records are combined into one, which needs a decision.',
+        where: [
+          'Needs a decision · 2 records combined into it',
+          'Combined into Tyra Banks from clinic.har, which needs a decision',
+        ],
+        decisionsToMake: decisionsToMakeLabel(1),
       })
     })
   })
