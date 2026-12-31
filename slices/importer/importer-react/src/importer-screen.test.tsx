@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { DicomIdentifierSystem, sharedStudyNote } from '@wildflowerhealthio/dicom-importer-core'
+import { HealthCardIdentifier } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { RunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
@@ -2637,6 +2638,95 @@ describe('ImporterScreen', () => {
       expect({ toWrite: statusLine(), written: writes().length - firstImport }).toEqual({
         toWrite: ALL_SAME_AS_EXISTING_SENTENCE,
         written: 0,
+      })
+    })
+  })
+
+  describe('asking whether imported records are one person', () => {
+    stubNativeDialogPerTest()
+
+    it('asks once about the Patients of four files, goes to that question from the write bar, and writes the three said to be one as one Patient and their namesake as another', async () => {
+      // Arrange — three captures of one Tyra Banks and one of her namesake, nothing stored
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      const healthCard = (value: string): object => ({
+        identifier: [{ system: HealthCardIdentifier.HealthCardNumberSystem.ON, value }],
+      })
+      const captureOf = (fileName: string, patient: object): File =>
+        harOf(
+          tyraBanksHar({ baseUrl: `https://${fileName}.example/r4`, patientId: fileName }, patient),
+          `${fileName}.har`
+        )
+
+      // Act — to the question from the write bar, tick the pharmacy's too, combine, import
+      await readFiles([
+        captureOf('pharmacy', {
+          birthDate: undefined,
+          telecom: [{ system: 'phone', value: '555-0100' }],
+        }),
+        captureOf('lab', {
+          ...healthCard('1234567890'),
+          name: [{ family: 'BANKS', given: ['TYRA'] }],
+        }),
+        captureOf('clinic', { ...healthCard('1234567890'), gender: 'female' }),
+        captureOf('other-lab', { ...healthCard('8870123456'), birthDate: '1962-11-30' }),
+      ])
+      await userEvent.click(await screen.findByRole('button', { name: decisionsToMakeLabel(1) }))
+      const question = screen.getByRole('region', { name: 'Are these the same person?' })
+      const goneTo = {
+        isTheQuestion: scrollIntoView.mock.contexts.every((element) => element === question),
+        focused: document.activeElement?.getAttribute('aria-label'),
+      }
+      await userEvent.click(
+        within(question).getByRole('checkbox', { name: 'Tyra Banks from pharmacy.har' })
+      )
+      await userEvent.click(
+        within(question).getByRole('button', { name: CHECK_COMBINED_RECORD_LABEL })
+      )
+      await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
+      await waitFor(() => {
+        expect(within(question).queryAllByRole('checkbox')).toEqual([])
+      })
+      await userEvent.click(writeButton())
+      await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL })
+
+      // Assert
+      const written = writes().filter(isResourceWrite)
+      const patients = written
+        .filter(({ url }) => url.includes('/Patient/'))
+        .map((write) => ({
+          id: idFromUrl(write.url),
+          ...Schema.decodeUnknownSync(
+            Schema.Struct({
+              birthDate: Schema.String,
+              gender: Schema.optional(Schema.NullOr(Schema.String)),
+              telecom: Schema.optionalWith(Schema.Array(Schema.Struct({ value: Schema.String })), {
+                default: () => [],
+              }),
+            })
+          )(JSON.parse(write.body)),
+        }))
+      const subjects = written
+        .filter(({ url }) => url.includes('/Observation/'))
+        .map(
+          (write) =>
+            Schema.decodeUnknownSync(
+              Schema.Struct({ subject: Schema.Struct({ reference: Schema.String }) })
+            )(JSON.parse(write.body)).subject.reference
+        )
+      expect({
+        goneTo,
+        patients: patients.map(({ id: _id, ...patient }) => patient),
+        observationsOn: patients.map(
+          ({ id }) => subjects.filter((reference) => reference === `Patient/${id}`).length
+        ),
+      }).toEqual({
+        goneTo: { isTheQuestion: true, focused: 'Tyra Banks from pharmacy.har' },
+        patients: [
+          { birthDate: '1990-01-02', gender: 'female', telecom: [{ value: '555-0100' }] },
+          { birthDate: '1962-11-30', gender: undefined, telecom: [] },
+        ],
+        observationsOn: [6, 2],
       })
     })
   })

@@ -1004,6 +1004,26 @@ describe('the record editor’s text', () => {
 })
 
 describe('the confirm before a choice change removes edits or takes records out of combinations', () => {
+  it('says what taking back an answer loses: the combined records’ JSON, and other edits', () => {
+    expect(
+      [
+        { editsRemoved: 1, combinedJsons: 1 },
+        { editsRemoved: 3, combinedJsons: 2 },
+      ].map((lost) => choiceChangeConfirmWording(ChoiceChangeConfirmScope.SamePersonAnswer(lost)))
+    ).toEqual([
+      {
+        title: 'Change your answer?',
+        line: "You are asked about these records again. The combined record's JSON, and any change you made to it, will be lost.",
+        confirmLabel: 'Change answer',
+      },
+      {
+        title: 'Change your answer?',
+        line: 'You are asked about these records again. The JSON of 2 combined records, and any change you made to it, will be lost. So will your edits to 1 other record.',
+        confirmLabel: 'Change answer',
+      },
+    ])
+  })
+
   it('speaks of the combined record’s JSON for a record with records combined into it, which stay combined', () => {
     expect(
       choiceChangeConfirmWording(ChoiceChangeConfirmScope.KeptRecord({ takenOut: Option.none() }))

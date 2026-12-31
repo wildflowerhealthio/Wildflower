@@ -558,6 +558,68 @@ describe('ImportActionsProvider', () => {
       made: changeChoices.mock.calls.length,
     }).toEqual({ same: true, asked: true, made: 0 })
   })
+
+  it('answers a same-person question at once, asking nothing', async () => {
+    // Arrange
+    const { plan, newEntry } = editedPlan()
+    const changeChoices = changeChoicesChanging()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
+    const answer = { combination: Option.none(), savedAsNew: [RecordKeyed.keyOf(newEntry)] }
+
+    // Act
+    const outcome = await providedActions().answerSamePersonQuestion(answer)
+
+    // Assert
+    expect({
+      outcome,
+      made: changeChoices.mock.calls,
+      asked: screen.queryByRole('dialog') !== null,
+    }).toEqual({
+      outcome: 'Changed',
+      made: [[ReviewMachine.Event.SamePersonAnswered(answer)]],
+      asked: false,
+    })
+  })
+
+  it('takes an answer back once the reviewer agrees to lose the combined record’s JSON: the reset, then the JSON removed', async () => {
+    // Arrange
+    const { plan, kept, merged } = combinedTyrasPlan(true)
+    const changeChoices = changeChoicesChanging()
+    const setRecordEdit = vi.fn<ImportActions['setRecordEdit']>()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices, setRecordEdit }))
+    const decided = [kept, ...merged].map((entry) => RecordKeyed.keyOf(entry))
+    /** Take the answer back, and press the button `named` of the confirm it asks. */
+    const takeBackAnswering = async (named: string): Promise<ChoiceChangeOutcome> => {
+      let outcome: Promise<ChoiceChangeOutcome> | undefined
+      act(() => {
+        outcome = providedActions().takeBackSamePersonAnswer({
+          decided,
+          combinedJsons: [RecordKeyed.keyOf(kept)],
+        })
+      })
+      await userEvent.click(screen.getByRole('button', { name: named }))
+      if (outcome === undefined) throw new Error('The action was called')
+      return outcome
+    }
+
+    // Act
+    const cancelled = await takeBackAnswering('Cancel')
+    const madeOnceCancelled = changeChoices.mock.calls.length
+    const agreed = await takeBackAnswering('Change answer')
+
+    // Assert
+    expect({
+      outcomes: [cancelled, agreed],
+      madeOnceCancelled,
+      made: changeChoices.mock.calls,
+      editsRemoved: setRecordEdit.mock.calls,
+    }).toEqual({
+      outcomes: ['Cancelled', 'Changed'],
+      madeOnceCancelled: 0,
+      made: [[ReviewMachine.Event.ChoicesReset({ keys: decided })]],
+      editsRemoved: [[RecordKeyed.keyOf(kept), Option.none()]],
+    })
+  })
 })
 
 describe('ImportActionsProvider: a change that lands many records’ references elsewhere', () => {
