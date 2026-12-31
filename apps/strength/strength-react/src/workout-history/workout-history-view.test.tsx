@@ -724,7 +724,7 @@ const valueTicksOf = (figure: HTMLElement): readonly (string | null)[] =>
 const withHeartRate = (
   lifterRecord: LifterRecord,
   beats: readonly number[],
-  warmUpSpans: WorkoutHeartRate.WarmUpSpans = {}
+  warmUpSpans: WorkoutHeartRate.WarmUpSpansByServiceRequestId = {}
 ): LifterRecord => {
   const performedWorkout = someOrFail(Arr.head(PerformedWorkout.forEachCompleted(lifterRecord)))
   return {
