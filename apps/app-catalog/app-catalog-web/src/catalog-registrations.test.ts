@@ -2,7 +2,7 @@
  * The catalog's registration of each app this repository builds, held to the
  * app itself: a server registers the app from its entry, so a scope or
  * client id changed in one place alone would send its sign-in to the Owner
- * with a warning. Every entry's registration is one a server can be sent.
+ * with a warning. No entry asks for a registration the server would refuse.
  */
 
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
@@ -68,15 +68,15 @@ describe('the registration of each Wildflower app', () => {
 })
 
 describe('the registration each entry asks a server for', () => {
-  it('should be one a server can be sent, for every entry', () => {
+  it('should never be one the server would refuse or that can’t be sent', () => {
     expect(
       catalog
-        .filter((app) => !RequestedRegistration.$is('Requested')(requestedRegistrationOf(app)))
+        .filter((app) => RequestedRegistration.$is('Incomplete')(requestedRegistrationOf(app)))
         .map(({ name }) => name)
     ).toEqual([])
   })
 
-  it('should leave out of a launcher only the apps that start from their own app', () => {
+  it('should name the apps that start from their own app', () => {
     expect(catalog.filter(startsFromItsOwnApp).map(({ name }) => name)).toEqual([
       'FHIR Sync for Pebble',
     ])

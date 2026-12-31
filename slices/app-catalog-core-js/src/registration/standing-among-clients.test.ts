@@ -31,7 +31,7 @@ describe('catalogAppStandingAmong', () => {
     const held = [{ clientId, softwareId: medications.id }]
     expect([
       catalogAppStandingAmong(held, pebble),
-      catalogAppStandingAmong(held, withoutCredentials),
+      catalogAppStandingAmong(held, { ...withoutCredentials, id: medications.id }),
       catalogAppStandingAmong(held, {
         ...medications,
         preassignedCredentials: {

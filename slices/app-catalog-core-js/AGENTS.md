@@ -29,9 +29,8 @@ which offers apps from the catalogs it reads and adds them
   `requestedRegistrationOf` is the client metadata an entry's
   `preassignedCredentials` ask for (`software_id` its catalog `id`, with its
   launch page and icon; the server keeps those sent when the app was added,
-  and adding it again fills only those it lacks, so a launcher shows and opens
-  an added app from what was sent then, without the catalog), or that the entry
-  asks for none in advance or can't be sent. `addFailureReasonOf` and
+  and adding it again fills only those it lacks), or that the entry asks for
+  none in advance, or for one the server would refuse or that can't be sent. `addFailureReasonOf` and
   `removeFailureReasonOf` say why an add or a remove failed, one wording for
   each refusal, which each app phrases its notice around.
   `readCatalogAppStanding` answers where the app stands

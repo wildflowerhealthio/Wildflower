@@ -22,9 +22,9 @@ which the launcher reads catalogs with too.
 - **The catalog is a committed file, decoded by a test.** Every edit goes
   through `public/apps.json`; `src/catalog.test.ts` holds Wildflower Health's
   entries to `branding-core`, and `src/catalog-registrations.test.ts` holds each
-  one's client id and scopes to the app's own config, and every entry to a
-  registration a server can be sent: the launcher registers an app from its
-  entry
+  one's client id and scopes to the app's own config, and holds that no entry
+  asks for a registration the server would refuse or that can't be sent: the
+  launcher registers an app from its entry
   ([Apps Explanation](../../docs/Apps/Explanation.md#the-launchers-home-screen)).
 - **No telemetry.** The site is a public page, so it asks no consent question
   and reports nothing. It imports `ConnectMenu` from
