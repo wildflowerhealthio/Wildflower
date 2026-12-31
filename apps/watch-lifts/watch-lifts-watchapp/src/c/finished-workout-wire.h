@@ -26,7 +26,8 @@
 //   [216..239] the lifter's warm-up at each exercise, by index,
 //              FINISHED_WORKOUT_WIRE_WARM_UP_SIZE bytes: its
 //              entered_after_seconds, then its took_seconds, each low byte
-//              first; all 0 where they entered none, or its time is not known
+//              first; all 0 where they entered none, or its time is not known.
+//              One after the last set is sent too, and has no sample over it
 //   [240]      HEART_RATE_TRACE_PERIOD_SECONDS
 //   [241..242] how many heart rate samples follow, low byte first: 0 for a
 //              lifter who never had the watch on

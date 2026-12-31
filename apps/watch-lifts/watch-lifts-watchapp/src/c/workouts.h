@@ -23,7 +23,8 @@
 // is it for one whose entry was moved a second on (entered_after_seconds), as
 // one made in the same second as another entry is, nor for one the watch's
 // clock was set back around. So a set of a known time lies within the workouts,
-// started no sooner than the set before it was entered.
+// started no sooner than the set or warm-up before it was entered; and so does
+// a warm-up of a known time.
 #define SET_MIN_TOOK_SECONDS 5
 #define SET_MAX_TOOK_SECONDS 255
 // How many seconds a warm-up can be kept as having taken: longer than a set
@@ -58,7 +59,8 @@ typedef struct {
 
 // A lifter's warm-up before their first set at one exercise: started and ended
 // on the watch as a set is, with nothing counted in it. Not one of the sets:
-// the heart rate over it is all that goes on the record.
+// it is no workout, and goes to the phone only as its end and how long it
+// took.
 typedef struct {
   bool is_entered;
   // When it was ended, as EnteredSet's entered_after_seconds.

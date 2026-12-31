@@ -446,13 +446,36 @@ static uint16_t prv_entered_after_seconds(
   return after_start;
 }
 
+// When the latest set or warm-up standing was entered, in seconds since the
+// epoch: the end of the last time either lifter was timed, as far as a set or
+// warm-up can have been. started_at when none is.
+static uint32_t prv_last_set_or_warm_up_entered_at(const Workouts *workouts) {
+  uint16_t last_after_seconds = 0;
+  for (uint8_t lifter = 0; lifter < SESSION_MAX_LIFTERS; lifter++) {
+    for (uint8_t exercise = 0; exercise < SESSION_MAX_EXERCISES; exercise++) {
+      const WorkoutExercise *at_exercise = &workouts->workouts[lifter].exercises[exercise];
+      if (
+        at_exercise->warm_up.is_entered &&
+        at_exercise->warm_up.entered_after_seconds > last_after_seconds
+      ) {
+        last_after_seconds = at_exercise->warm_up.entered_after_seconds;
+      }
+    }
+  }
+  uint32_t last_set_entered_at = workouts_ended_at(workouts);
+  uint32_t last_warm_up_entered_at = workouts->started_at + last_after_seconds;
+  return last_warm_up_entered_at > last_set_entered_at ? last_warm_up_entered_at
+                                                       : last_set_entered_at;
+}
+
 // How long started_set, a set or a warm-up ended at now, took, entered at
 // entered_after_seconds, or 0 for one whose time is not known:
 // SET_MIN_TOOK_SECONDS and max_took_seconds say which. So does an entry moved
 // to later than now, because another was made in the same second or the clock
 // was set back, and a clock set back that leaves it ended before its start or
-// started before the set before it was entered: to keep how long it took would
-// then say it was done when it wasn't.
+// started before the last set or warm-up before it was entered: to keep how
+// long it took would then say it was done when it wasn't, over time another
+// was.
 static uint16_t prv_took_seconds(
   const Workouts *workouts,
   const StartedSet *started_set,
@@ -464,7 +487,7 @@ static uint16_t prv_took_seconds(
   uint32_t max_took_seconds =
     started_set->is_warm_up ? WARM_UP_MAX_TOOK_SECONDS : SET_MAX_TOOK_SECONDS;
   bool is_entered_now = workouts->started_at + entered_after_seconds == now;
-  bool is_known = is_entered_now && started_at >= workouts_ended_at(workouts) &&
+  bool is_known = is_entered_now && started_at >= prv_last_set_or_warm_up_entered_at(workouts) &&
     seconds >= SET_MIN_TOOK_SECONDS && seconds <= max_took_seconds;
   return is_known ? (uint16_t)seconds : 0;
 }

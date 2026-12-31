@@ -19,7 +19,8 @@ static void prv_write_set_time(const EnteredSet *entered_set, uint8_t *bytes) {
 }
 
 // Writes nothing for a warm-up not entered, or not timed: the phone has no use
-// for one it can't place.
+// for one it can't place. One entered after the last set is written, though
+// the samples stop at that set's entry, so no heart rate is sent over it.
 static void prv_write_warm_up(const EnteredWarmUp *warm_up, uint8_t *bytes) {
   if (!warm_up->is_entered || warm_up->took_seconds == 0) {
     return;
