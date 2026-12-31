@@ -111,8 +111,8 @@ describe('log_layout_make', () => {
   it('should open the set the cursor is on, and more for its reps being changed', () => {
     const upTwo: ReadonlyArray<Button> = [...started, ...aSet, ...aFirstSet, 'up', 'up']
 
-    expect(layoutAfter(upTwo).heights.slice(0, 5)).toEqual([25, 25, 25, 78, 25])
-    expect(layoutAfter([...upTwo, 'select']).heights.slice(0, 5)).toEqual([25, 25, 25, 92, 25])
+    expect(layoutAfter(upTwo).heights.slice(0, 6)).toEqual([25, 25, 25, 25, 78, 25])
+    expect(layoutAfter([...upTwo, 'select']).heights.slice(0, 6)).toEqual([25, 25, 25, 25, 92, 25])
   })
 
   it("should have a warm-up's card where the lifters arrive, its line opened shorter than a set's, and as tall as one changed", () => {
@@ -121,8 +121,10 @@ describe('log_layout_make', () => {
 
     expect(arrival.highlightHeight).toBe(74)
     expect(layoutAfter([...arrived, 'select']).heights.at(-1)).toBe(116 + 28)
-    expect(layoutAfter([...warmedUp, 'up']).heights.slice(0, 4)).toEqual([25, 25, 25, 56])
-    expect(layoutAfter([...warmedUp, 'up', 'select']).heights.slice(0, 4)).toEqual([25, 25, 25, 92])
+    expect(layoutAfter([...warmedUp, 'up']).heights.slice(0, 5)).toEqual([25, 25, 25, 25, 56])
+    expect(layoutAfter([...warmedUp, 'up', 'select']).heights.slice(0, 5)).toEqual([
+      25, 25, 25, 25, 92,
+    ])
   })
 
   it('should have what the cursor is on in sight under the top line, after any presses', () => {

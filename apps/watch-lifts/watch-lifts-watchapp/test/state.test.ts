@@ -571,6 +571,49 @@ describe('the workouts', () => {
     ])
   })
 
+  it.each([
+    ['a set', `start-set ${STARTED_AT + 70}`],
+    ['a warm-up', `start-warm-up-of 1 ${STARTED_AT + 70}`],
+  ])(
+    'should drop the workouts with %s under way when cancelled, keeping the session and nothing else, after a restart too',
+    (_, underWay) => {
+      const results = runScenario([
+        `arrive ${wireText(SESSION)}`,
+        ...startAndEnter(1),
+        `heart-rate 120 ${STARTED_AT + 65}`,
+        'persist-heart-rate',
+        'changed',
+        underWay,
+        'changed',
+        'cancel-workouts',
+        'changed',
+        'started-set',
+        'workouts',
+        'rest-vibration',
+        'restart',
+        'workouts',
+        `keys`,
+      ])
+
+      expect(results.slice(-10)).toEqual([
+        expect.stringMatching(/started$/),
+        String(PERSIST_KEY_WORKOUTS_PROGRESS),
+        'cancelled',
+        `-${PERSIST_KEY_WORKOUTS_PROGRESS} -${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER} -${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} -${PERSIST_KEY_HEART_RATE}`,
+        'none',
+        expect.stringMatching(/^not-started 0 /),
+        'none',
+        `held ${wireText(SESSION)}`,
+        expect.stringMatching(/^not-started 0 /),
+        expect.not.stringMatching(
+          new RegExp(
+            `\\b(${PERSIST_KEY_WORKOUTS_PROGRESS}|${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER}|${PERSIST_KEY_HEART_RATE})\\b`
+          )
+        ),
+      ])
+    }
+  )
+
   it('should keep a set under way across a restart, its time running on', () => {
     const results = runScenario([
       `arrive ${wireText(SESSION)}`,
