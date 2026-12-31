@@ -5,12 +5,12 @@
  *
  * @packageDocumentation
  */
-import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference, type ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithId, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
-import { HashSet, Option, pipe } from 'effect'
+import { Option, pipe, Schema } from 'effect'
 
-import { Contribution, MergeSequence } from '../../domain/index.ts'
+import { MergeSequence } from '../../domain/index.ts'
 import { type MergeSequencesByExistingRecord } from '../../merging/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
@@ -48,36 +48,33 @@ const gainsLink = (table: ReferenceTable.Type, resource: FhirResourceWithId): bo
     Option.isSome(linkFor(table, heldReference))
   )
 
-/** The top-level field of a resource the reference at `path` is in. */
-const topLevelFieldOf = (path: string): string => path.split(/[.[]/u)[0] ?? path
+const isSameReference = Schema.equivalence(IdentifierAndReference.ReferenceSchema)
 
 /**
- * `resource`, the existing record with `mergeSequence` applied, with each
- * unlinked reference it holds of its own given its link ({@link linkFor}).
- * Each keeps its `type`, `identifier` and `display`, and every other
- * reference stays as it is. So the links are completed, and nothing the
- * server record says is replaced.
+ * `resource`, the existing record with its contributions applied, with each
+ * unlinked reference `existing`, the record as the server holds it, holds
+ * itself given its link ({@link linkFor}). Each keeps its `type`,
+ * `identifier` and `display`, and every other reference stays as it is. So
+ * the links are completed, and nothing the server record says is replaced.
  *
  * @remarks
  * A reference a contribution brings is landed already, as the record that
  * holds it means it, and is left as that landed it: one left unlinked is on
- * nobody, whoever's its identifier is besides.
+ * nobody, whoever's its identifier is besides. One equal to a reference the
+ * server record holds is that statement, and is linked as the server
+ * record's is.
  */
 const withLinksLanded = (
   table: ReferenceTable.Type,
-  mergeSequence: MergeSequence.Type,
+  existing: FhirResourceWithId,
   resource: FhirResourceWithId
 ): FhirResourceWithId => {
-  const isBroughtIn = (field: string): boolean =>
-    mergeSequence.some(
-      Contribution.match({
-        Rewrite: () => true,
-        TakenFields: ({ fieldsTaken }) => HashSet.has(fieldsTaken, field),
-      })
-    )
-  return ResourceReferences.mapReferences(resource, (heldReference, path) =>
+  const heldByExisting = ResourceReferences.collect(existing).map(({ reference }) => reference)
+  return ResourceReferences.mapReferences(resource, (heldReference) =>
     pipe(
-      isBroughtIn(topLevelFieldOf(path)) ? Option.none() : linkFor(table, heldReference),
+      heldByExisting.some((own) => isSameReference(own, heldReference))
+        ? linkFor(table, heldReference)
+        : Option.none(),
       Option.map((link) => ({ ...heldReference, reference: link })),
       Option.getOrElse(() => heldReference)
     )
@@ -114,7 +111,9 @@ const writeOfOneExisting = (
         gainsLink(table, existing)
       )
     ),
-    Option.map((toWrite) => withLinksLanded(table, mergeSequence, toWrite)),
+    Option.map((toWrite) =>
+      withLinksLanded(table, MergeSequence.existingOf(mergeSequence), toWrite)
+    ),
     Option.map((written) => ({ written, references: ResourceReferences.collect(written) }))
   )
 
