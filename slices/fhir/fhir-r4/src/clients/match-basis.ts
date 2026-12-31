@@ -10,7 +10,7 @@
 import { Data, Match, Option } from 'effect'
 
 import { HumanNameAgreement } from '../data-types/index.ts'
-import * as EvidenceOfDifferentEntities from './evidence-of-different-entities.ts'
+import type * as EvidenceOfDifferentEntities from './evidence-of-different-entities.ts'
 import * as MatchGrade from './match-grade.ts'
 
 /**
@@ -29,15 +29,14 @@ import * as MatchGrade from './match-grade.ts'
  *   its type has no name-matching rule, the query carries no resource, or
  *   the names agree on nothing.
  * - `evidenceOfDifferentEntities`: what says the two are not of one entity
- *   (`EvidenceOfDifferentEntities.Type`), but for what
- *   `gradeOfPatientMatch` says; `None` when nothing else does. Everything
- *   that says so is {@link evidenceOfDifferentEntitiesOf}'s to give.
+ *   (`EvidenceOfDifferentEntities.Type`); `None` when nothing does.
  * - `gradeOfPatientMatch`: for two records that each name a patient, how
  *   sure it is that the two patients are one (`gradeOfPatientMatchBetween`);
  *   `None` when that was not asked, or the stored record names no stored
  *   Patient matched to the query's patient. A grade that does not presume
- *   them one (`MatchGrade.isPresumedMatch`) says the two are records of
- *   different patients.
+ *   them one (`MatchGrade.isPresumedMatch`) says that whose record it is is
+ *   not known; only `evidenceOfDifferentEntities` says that it is someone
+ *   else's.
  *
  * `ByNameOnly` (`ResourceMatch.search`'s name stage): the stored resource
  * answers to no identifier of the query, and its names agree with the
@@ -64,32 +63,14 @@ const gradeOfNameAgreement: (nameAgreement: HumanNameAgreement.Type) => MatchGra
   })
 
 /**
- * `PatientsAtOdds` when `gradeOfPatientMatch` does not presume the two
- * patients one (`MatchGrade.isPresumedMatch`); `None` when it does, and
- * when no patients were compared.
- */
-const evidenceOfDifferentPatientsIn = (
-  gradeOfPatientMatch: Option.Option<MatchGrade.Type>
-): Option.Option<EvidenceOfDifferentEntities.Type> =>
-  gradeOfPatientMatch.pipe(
-    Option.filter((grade) => !MatchGrade.isPresumedMatch(grade)),
-    Option.as(EvidenceOfDifferentEntities.PatientsAtOdds())
-  )
-
-/**
  * What says the stored resource of a match on `basis` and the query's are
  * different entities; `None` when nothing does, and for a match by name
- * only. For a match by identifier it is its `evidenceOfDifferentEntities`,
- * else what its `gradeOfPatientMatch` says
- * ({@link evidenceOfDifferentPatientsIn}).
+ * only.
  */
 const evidenceOfDifferentEntitiesOf: (
   basis: Type
 ) => Option.Option<EvidenceOfDifferentEntities.Type> = $match({
-  ByIdentifier: ({ evidenceOfDifferentEntities, gradeOfPatientMatch }) =>
-    evidenceOfDifferentEntities.pipe(
-      Option.orElse(() => evidenceOfDifferentPatientsIn(gradeOfPatientMatch))
-    ),
+  ByIdentifier: ({ evidenceOfDifferentEntities }) => evidenceOfDifferentEntities,
   ByNameOnly: () => Option.none(),
 })
 

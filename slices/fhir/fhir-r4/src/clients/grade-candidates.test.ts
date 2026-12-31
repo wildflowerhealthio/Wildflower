@@ -80,7 +80,7 @@ describe('gradeCandidatesByIdentifier', () => {
     ])
   })
 
-  it("should hold only the grade for a record whose patient is only possibly the query's patient, and read it as another patient's", () => {
+  it("should grade a record whose patient is only possibly the query's patient possible, with no evidence that it is another's", () => {
     // Arrange
     const tyra = knownAs([
       [stored(P_7), MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() })],
@@ -98,11 +98,29 @@ describe('gradeCandidatesByIdentifier', () => {
         MatchBasis.gradeOf(basis),
       ])
     ).toEqual([
-      [
-        byIdentifier({ gradeOfPatientMatch: Option.some('possible') }),
-        Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
-        'possible',
-      ],
+      [byIdentifier({ gradeOfPatientMatch: Option.some('possible') }), Option.none(), 'possible'],
+    ])
+  })
+
+  it("should hold the patients at odds when the stored record's patient was matched to the query's and is evidently someone else", () => {
+    // Arrange
+    const bornAnotherDay = byIdentifier({
+      evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BirthDatesAtOdds()),
+    })
+    const strangers = stored(weightOf('Patient/p-7'))
+
+    // Act
+    const bases = basesOf(
+      [strangers],
+      PatientOfQuery.MatchedTo({ storedPatients: knownAs([[stored(P_7), bornAnotherDay]]) })
+    )
+
+    // Assert
+    expect(bases).toEqual([
+      byIdentifier({
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
+        gradeOfPatientMatch: Option.some('possible'),
+      }),
     ])
   })
 
@@ -164,7 +182,7 @@ describe('gradeCandidatesByIdentifier', () => {
     ])
   })
 
-  it("should grade the match between the two patients possible, so the record another patient's, when which patient the query names is not known, though the stored record names its patient as the query does", () => {
+  it('should grade the match between the two patients possible, with no evidence that they are two, when which patient the query names is not known, though the stored record names its patient as the query does', () => {
     // Arrange
     const namedAlike = stored(weightOf('Patient/tyra'))
 
@@ -184,11 +202,7 @@ describe('gradeCandidatesByIdentifier', () => {
         MatchBasis.evidenceOfDifferentEntitiesOf(match.basis),
       ])
     ).toEqual([
-      [
-        byIdentifier({ gradeOfPatientMatch: Option.some('possible') }),
-        'possible',
-        Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
-      ],
+      [byIdentifier({ gradeOfPatientMatch: Option.some('possible') }), 'possible', Option.none()],
     ])
   })
 

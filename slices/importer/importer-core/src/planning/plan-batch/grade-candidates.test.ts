@@ -173,22 +173,10 @@ describe('gradeCandidatesOfImport, the import holding the record’s Patient', (
       ResourceMatch.NothingFound(),
       { reference: 'Patient/p-1' },
     ],
-    ['the literal of a match only possible by name', possiblyByName, { reference: 'Patient/p-1' }],
-    ['an identifier a match only possible by name carries', possiblyByName, namesakeByIdentifier],
     ['her match born another day', bornAnotherDay, { reference: 'Patient/p-1' }],
     [
       'her match born another day, by the identifier the two share',
       bornAnotherDay,
-      patientNamedBy('tyra'),
-    ],
-    [
-      'her match born another day, by a number her match born her day carries too',
-      exactMatches(tyraBornOn('1990-01-02', 'p-1'), tyraBornOn('1950-06-07', 'p-2')),
-      patientNamedBy('tyra'),
-    ],
-    [
-      'her match born another day, found first, by a number her match born her day carries too',
-      exactMatches(tyraBornOn('1950-06-07', 'p-2'), tyraBornOn('1990-01-02', 'p-1')),
       patientNamedBy('tyra'),
     ],
     [
@@ -199,6 +187,39 @@ describe('gradeCandidatesOfImport, the import holding the record’s Patient', (
   ])('should give the server record when it names %s', (_, foundForTyra, storedSubject) => {
     expect(isWeightOfAnother(patientNamedBy('tyra'), storedSubject, foundForTyra)).toBe(true)
   })
+
+  it.each([
+    ['the literal of a match only possible by name', possiblyByName, { reference: 'Patient/p-1' }],
+    ['an identifier a match only possible by name carries', possiblyByName, namesakeByIdentifier],
+    [
+      'her match born another day, by a number her match born her day carries too',
+      exactMatches(tyraBornOn('1990-01-02', 'p-1'), tyraBornOn('1950-06-07', 'p-2')),
+      patientNamedBy('tyra'),
+    ],
+    [
+      'her match born another day, found first, by a number her match born her day carries too',
+      exactMatches(tyraBornOn('1950-06-07', 'p-2'), tyraBornOn('1990-01-02', 'p-1')),
+      patientNamedBy('tyra'),
+    ],
+  ])(
+    'should grade the server record possible, with nothing saying it is another patient’s, when it names %s',
+    (_, foundForTyra, storedSubject) => {
+      // Act
+      const matches = matchedTo(
+        { ...weightWire, subject: patientNamedBy('tyra') },
+        exactMatches(stored({ ...weightWire, id: 'o-1', subject: storedSubject })),
+        Option.some(foundForTyra)
+      )
+
+      // Assert
+      expect(
+        matches.map((match) => [
+          ResourceMatch.gradeOf(match),
+          MatchBasis.evidenceOfDifferentEntitiesOf(match.basis),
+        ])
+      ).toEqual([['possible', Option.none()]])
+    }
+  )
 
   it.each([
     { howMatched: 'by her identifier, alone', foundForTyra: byIdentifier, grade: 'certain' },
@@ -273,7 +294,7 @@ describe('gradeCandidatesOfImport, a patient number two Patients of the import c
       key
     )
 
-  it('should grade a server record possible, another patient’s, for a record naming its patient by that number, though the server record names its patient the same way', () => {
+  it('should grade a server record possible, with nothing saying it is another patient’s, for a record naming its patient by that number, though the server record names its patient the same way', () => {
     // Arrange — neither Patient owns 123, so which of them the weight names is not known
     const incomingWeight = fileSetRecordOf(
       detached({ ...weightWire, subject: patientNamedBy('123') }),
@@ -307,7 +328,7 @@ describe('gradeCandidatesOfImport, a patient number two Patients of the import c
           ResourceMatch.gradeOf(match),
           Option.map(MatchBasis.evidenceOfDifferentEntitiesOf(match.basis), ({ _tag }) => _tag),
         ])
-    ).toEqual([['Observation/o-1', 'possible', Option.some('PatientsAtOdds')]])
+    ).toEqual([['Observation/o-1', 'possible', Option.none()]])
   })
 })
 

@@ -1,6 +1,7 @@
 import {
   EvidenceOfDifferentEntities,
   MatchBasis,
+  type MatchGrade,
   type ResourceMatch,
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
@@ -77,17 +78,18 @@ describe('DifferencesMemo.differencesOf, from a record of another patient', () =
   const weight = incomingRecordOfFileSetRecords([fileSetRecordOf(detached(weightWire), 'weight')])
   const storedWeight = stored({ ...weightWire, id: 'o-1' })
 
-  /** `resource` matched as the only record under the weight's number, with `evidenceOfDifferentEntities`. */
+  /** `resource` matched as the only record under the weight's number, with `evidenceOfDifferentEntities` and `gradeOfPatientMatch`. */
   const matchWith = (
     resource: FhirResourceWithId,
-    evidenceOfDifferentEntities: Option.Option<EvidenceOfDifferentEntities.Type>
+    evidenceOfDifferentEntities: Option.Option<EvidenceOfDifferentEntities.Type>,
+    gradeOfPatientMatch: Option.Option<MatchGrade.Type> = Option.none()
   ): ResourceMatch.Type => ({
     resource,
     basis: MatchBasis.ByIdentifier({
       recordsWithIdentifier: 1,
       nameAgreement: Option.none(),
       evidenceOfDifferentEntities,
-      gradeOfPatientMatch: Option.none(),
+      gradeOfPatientMatch,
     }),
   })
   const ofAnotherPatient = Option.some(EvidenceOfDifferentEntities.PatientsAtOdds())
@@ -121,6 +123,24 @@ describe('DifferencesMemo.differencesOf, from a record of another patient', () =
         Difference.Overwrites({ field: 'subject' }),
       ],
     })
+  })
+
+  it('should have it when whose the server record is is not known, and not when its patient is presumed the record’s', () => {
+    const differencesKnowing = (grade: MatchGrade.Type): readonly Difference.Type[] =>
+      DifferencesMemo.differencesOf(
+        DifferencesMemo.make([
+          RecordWithMatches.make(weight, [
+            matchWith(storedWeight, Option.none(), Option.some(grade)),
+          ]),
+        ]),
+        IncomingResource.resourceOf(weight),
+        storedWeight
+      )
+
+    expect({
+      possible: differencesKnowing('possible'),
+      probable: differencesKnowing('probable'),
+    }).toEqual({ possible: [Difference.Overwrites({ field: 'subject' })], probable: [] })
   })
 
   it('should not have it for a match with no such evidence, another server record, or an edit of the record', () => {

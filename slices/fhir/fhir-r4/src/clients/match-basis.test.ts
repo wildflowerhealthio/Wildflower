@@ -135,7 +135,7 @@ describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
     ])
   })
 
-  it("should take two records for different patients' when their patients are only possibly one, and not when they are presumed one", () => {
+  it('should read no evidence off how sure it is that two records are of one patient, however unsure', () => {
     expect(
       GRADES_GIVEN.map((gradeOfPatientMatch) => [
         gradeOfPatientMatch,
@@ -146,7 +146,7 @@ describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
     ).toEqual([
       ['certain', Option.none()],
       ['probable', Option.none()],
-      ['possible', Option.some(EvidenceOfDifferentEntities.PatientsAtOdds())],
+      ['possible', Option.none()],
     ])
   })
 })

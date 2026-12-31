@@ -12,13 +12,16 @@ import type { FhirResource } from '../resources/fhir-resource.ts'
 import * as Patient from '../resources/patient/patient.ts'
 
 /**
- * What says two resources that share an identifier are different entities.
+ * What says two resources that share an identifier are different entities:
+ * what the two state that cannot both be true of one. A fact one of them
+ * leaves out is never at odds.
  *
  * @remarks
  * - `BirthDatesAtOdds`: they are Patients who each state a birth date,
  *   and the dates differ (`Patient.areBornOnDifferentDays`).
- * - `PatientsAtOdds`: they are records of different patients
- *   (`MatchBasis.evidenceOfDifferentEntitiesOf`).
+ * - `PatientsAtOdds`: they are records of patients who are evidently two
+ *   people (`gradeCandidatesByIdentifier`). Not when whose record one of
+ *   them is is only not known.
  */
 type Type = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
