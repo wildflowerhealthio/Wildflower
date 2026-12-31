@@ -35,7 +35,7 @@ import {
   exactMatches,
   fuzzyMatches,
   incomingRecordOf,
-  mergedPairOf,
+  combinedPairOf,
   planOfEntries,
   probableMatch,
   reviewedPlanOf,
@@ -57,7 +57,7 @@ import { RecordSheet } from './record-sheet.tsx'
  * reference a record by field, and the references a record makes, a
  * reference to a record of the import showing that record; then its JSON
  * editor: an edit kept, changed and removed, and an edit refused; then a
- * record merged into another imported record, and its kept record.
+ * record combined into another imported record, and its kept record.
  */
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
@@ -74,7 +74,7 @@ afterEach(() => {
 /** `review` after `event`, as the Review machine gives it. */
 const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
   const outcome = ReviewMachine.apply({
-    state: { review, choicesNotKept: [], editsNotKept: [] },
+    state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     event,
   })
   return outcome._tag === 'Continues' ? outcome.destination.review : review
@@ -1328,7 +1328,7 @@ describe('RecordSheet of merged records', () => {
   }
 
   it('shows a merged record as merged into its kept record, says where it goes, and offers no edit but says where to edit', () => {
-    const { merged, plan } = mergedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
+    const { merged, plan } = combinedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
 
     renderSheetIn(plan, RecordKeyed.keyOf(merged))
 
@@ -1359,8 +1359,8 @@ describe('RecordSheet of merged records', () => {
     })
   })
 
-  it('follows a merged record’s one link, to its kept record, where to edit, and lists there the records merged into it', async () => {
-    const { merged, plan } = mergedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
+  it('follows a merged record’s one link, to its kept record, where to edit, and lists there the records combined into it', async () => {
+    const { merged, plan } = combinedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
     renderSheetIn(plan, RecordKeyed.keyOf(merged))
     /** The sheet's links that name a record. */
     const recordLinks = (): readonly (string | null)[] =>

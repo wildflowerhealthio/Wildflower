@@ -6,7 +6,7 @@ import styles from './edit-kept-record-note.module.css'
 
 /** What {@link EditKeptRecordNote} names and does. */
 interface EditKeptRecordNoteProps {
-  /** The kept record as a sentence names it (`MergedRecordText.recordFromFileOf`). */
+  /** The kept record as a sentence names it (`CombinedRecordText.recordFromFileOf`). */
   readonly keptRecord: string
   /** Show the kept record in the sheet, where its JSON is edited. */
   readonly openKeptRecord: () => void

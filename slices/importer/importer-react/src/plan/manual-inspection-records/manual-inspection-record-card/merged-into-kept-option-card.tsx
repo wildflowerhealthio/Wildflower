@@ -10,7 +10,7 @@ import { rowTitleOf } from '../../wording/row-text.ts'
 import { OptionBody } from './option-body.tsx'
 
 /**
- * The option card of the kept record a record is merged into, selected:
+ * The option card of the kept record a record is combined into, selected:
  * the kept record, read from its file. Where the merged record goes with
  * it is said over the card's options. It is shown only while that is the record's choice, which the
  * merge dialog makes, so selecting it changes nothing.
@@ -25,7 +25,7 @@ const MergedIntoKeptOptionCard = ({
   readonly now: DateTime.Zoned
   /** The file sets of the batch, whose titles say which file the kept record is from. */
   readonly fileSets: BatchAsRead['fileSets']
-  /** The entry of the kept record (`RecordReview`'s `terminalEntryIfMerged`). */
+  /** The entry of the kept record (`RecordReview`'s `terminalEntryIfCombined`). */
   readonly kept: PlanEntry.Type
 }): JSX.Element => (
   <RadioCard

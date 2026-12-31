@@ -4,6 +4,16 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { ImportWrite, PlanResolution } from '../../review/index.ts'
 import {
+  entryIn,
+  fromClinic,
+  fromLab,
+  fromPharmacy,
+  labResult,
+  pharmacyIntoLab,
+  storedTyra as storedLabTyra,
+  withCombination,
+} from '../../testing/combined-records.test-helpers.ts'
+import {
   afterSteps,
   drBrown,
   earlierIntoSharedTyra,
@@ -21,16 +31,6 @@ import {
   tyraA,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import {
-  entryIn,
-  fromClinic,
-  fromLab,
-  fromPharmacy,
-  labResult,
-  pharmacyIntoLab,
-  storedTyra as storedLabTyra,
-  withMerge,
-} from '../../testing/incoming-merges.test-helpers.ts'
 import { planOf, resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import type * as FileSetRecord from '../records/file-set-record.ts'
 import * as OnePerRecord from '../records/one-per-record.ts'
@@ -113,8 +113,8 @@ describe('ImportPlan.idIfAdded', () => {
 })
 
 describe('ImportPlan.terminalEntryOf, terminalChoiceOf, isUndecided and idIfAdded', () => {
-  it('should read a record merged into another through the terminal one, and every other record through itself', () => {
-    // Arrange — the pharmacy's Tyra merged into the lab's, the lab's saved as new, then not added
+  it('should read a record combined into another through the terminal one, and every other record through itself', () => {
+    // Arrange — the pharmacy's Tyra combined into the lab's, the lab's saved as new, then not added
     const plan = pharmacyIntoLab()
     const notAdded = ImportPlan.choose(plan, [RecordKeyed.keyOf(fromLab)], RecordChoice.DontAdd())
 
@@ -174,13 +174,13 @@ describe('ImportPlan.terminalEntryOf, terminalChoiceOf, isUndecided and idIfAdde
   ])(
     'should give none when the chain $chain, which leaves the record undecided and blocks the write',
     ({ choices }) => {
-      // Arrange — merges made by choice alone, which the page never offers
+      // Arrange — combinations made by choice alone, which the page never offers
       const plan = choices.reduce(
         (chosen, [fileSetRecord, nextConstituent]) =>
           ImportPlan.choose(
             chosen,
             [RecordKeyed.keyOf(fileSetRecord)],
-            RecordChoice.MergeIntoIncomingRecord({ nextConstituent })
+            RecordChoice.CombineIntoIncomingRecord({ nextConstituent })
           ),
         planOf([fromLab, fromPharmacy])
       )
@@ -228,10 +228,14 @@ describe('ImportPlan.keysToDecide', () => {
       )
     )
 
-  it('should give one key, that of the terminal record, for an undecided record with two merged into it', () => {
-    // Arrange — the pharmacy's and the clinic's Tyra merged into the lab's, which is asked of the reviewer
-    const plan = withMerge(
-      withMerge(planAsking([fromLab, fromPharmacy, fromClinic], [fromLab]), fromPharmacy, fromLab),
+  it('should give one key, that of the terminal record, for an undecided record with two other constituents', () => {
+    // Arrange — the pharmacy's and the clinic's Tyra combined into the lab's, which is asked of the reviewer
+    const plan = withCombination(
+      withCombination(
+        planAsking([fromLab, fromPharmacy, fromClinic], [fromLab]),
+        fromPharmacy,
+        fromLab
+      ),
       fromClinic,
       fromLab
     )
@@ -244,8 +248,8 @@ describe('ImportPlan.keysToDecide', () => {
   })
 
   it('should give each undecided record once, in plan order, at the place of the first record it leaves undecided', () => {
-    // Arrange — the pharmacy's Tyra, first in the plan, merged into the lab's, last; the lab's and the clinic's asked of the reviewer
-    const plan = withMerge(
+    // Arrange — the pharmacy's Tyra, first in the plan, combined into the lab's, last; the lab's and the clinic's asked of the reviewer
+    const plan = withCombination(
       planAsking([fromPharmacy, fromClinic, fromLab], [fromLab, fromClinic]),
       fromPharmacy,
       fromLab
@@ -259,15 +263,15 @@ describe('ImportPlan.keysToDecide', () => {
   })
 
   it('should give a record on a chain that comes back on itself its own key', () => {
-    // Arrange — merges made by choice alone, which the page never offers
+    // Arrange — combinations made by choice alone, which the page never offers
     const plan = ImportPlan.choose(
       ImportPlan.choose(
         planOf([fromLab, fromPharmacy]),
         [RecordKeyed.keyOf(fromPharmacy)],
-        RecordChoice.MergeIntoIncomingRecord({ nextConstituent: RecordKeyed.keyOf(fromLab) })
+        RecordChoice.CombineIntoIncomingRecord({ nextConstituent: RecordKeyed.keyOf(fromLab) })
       ),
       [RecordKeyed.keyOf(fromLab)],
-      RecordChoice.MergeIntoIncomingRecord({ nextConstituent: RecordKeyed.keyOf(fromPharmacy) })
+      RecordChoice.CombineIntoIncomingRecord({ nextConstituent: RecordKeyed.keyOf(fromPharmacy) })
     )
 
     // Act
@@ -277,7 +281,7 @@ describe('ImportPlan.keysToDecide', () => {
     expect(keys).toEqual([RecordKeyed.keyOf(fromLab), RecordKeyed.keyOf(fromPharmacy)])
   })
 
-  it('should give none when every record is decided, merged ones included', () => {
+  it('should give none when every record is decided, combined ones included', () => {
     // Arrange
     const plan = pharmacyIntoLab()
 

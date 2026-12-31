@@ -1,3 +1,4 @@
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -17,13 +18,17 @@ import {
   sourceFileFormat,
 } from '../testing/plan-import.test-helpers.ts'
 import { plannedBatchOf } from '../testing/planned-batch.test-helpers.ts'
-import { otherRecordCollidingWith } from './choose-existing.ts'
+import { carryChoicesOver } from './carry-choices-over.ts'
+import { chooseExisting, otherRecordCollidingWith } from './choose-existing.ts'
 import * as ReviewMachine from './review-machine.ts'
+import { reviewOf } from './review.ts'
 
 /**
  * Covers an existing record picked that sits under another record's derived
  * id, through `planImport` and the Review machine's `ExistingRecordPicked`:
  * the pick is refused for any record but the one the server record is of.
+ * And a merge into such a server record, carried over to a plan read again
+ * once the server no longer holds it.
  */
 
 /** Ada's Patient: another person, keyed by her own identifier. */
@@ -43,11 +48,16 @@ const keyUnder = (plan: ImportPlan.Type, id: string): RecordKey.Type =>
   )
 
 describe('an existing record picked under another record’s derived id', () => {
-  /** Tyra and Ada planned against an empty server, so both are saved as new, and the keys of the two. */
+  /**
+   * Tyra and Ada planned against an empty server, so both are saved as new,
+   * the keys of the two, and the plan of the same two against a server
+   * holding `onServer`.
+   */
   const planOfTyraAndAda = async (): Promise<{
     readonly plan: ImportPlan.Type
     readonly tyra: RecordKey.Type
     readonly ada: RecordKey.Type
+    readonly planAgainst: (onServer: readonly FhirResourceWithId[]) => Promise<ImportPlan.Type>
   }> => {
     const fileSetRecords = await Effect.runPromise(
       placedFileSetRecordsOf(
@@ -58,15 +68,22 @@ describe('an existing record picked under another record’s derived id', () => 
         ])
       )
     )
-    const { result: plan } = await runAgainst(
-      planImport(
-        fileSetRecords,
-        FindCandidates.findCandidatesOnServer,
-        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
-      ),
-      []
-    )
+    const planAgainst = async (
+      onServer: readonly FhirResourceWithId[]
+    ): Promise<ImportPlan.Type> => {
+      const { result } = await runAgainst(
+        planImport(
+          fileSetRecords,
+          FindCandidates.findCandidatesOnServer,
+          FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+        ),
+        onServer
+      )
+      return result
+    }
+    const plan = await planAgainst([])
     return {
+      planAgainst,
       plan,
       tyra: keyUnder(plan, tyraDerivedId),
       ada: keyUnder(plan, derivedId('Patient', 'ada')),
@@ -117,5 +134,31 @@ describe('an existing record picked under another record’s derived id', () => 
         (entry) => ImportPlan.idIfAdded(picked.destination.review.plan, entry)
       ),
     }).toEqual({ collidingRecord: Option.none(), tyraAddedUnder: Option.some(tyraDerivedId) })
+  })
+
+  it('should not carry over a merge into a server record that, once deleted, another record would be saved as new under the id of', async () => {
+    // Arrange — Tyra matches her own record on the server and Ada is merged into it; then it is deleted
+    const { tyra, ada, planAgainst } = await planOfTyraAndAda()
+    const from = Option.getOrThrow(
+      chooseExisting(await planAgainst([tyraSinceWritten]), ada, tyraSinceWritten)
+    )
+    const onto = await planAgainst([])
+
+    // Act
+    const { plan, keysOfChoicesNotCarriedOver } = carryChoicesOver({ from, onto })
+    const review = reviewOf(plannedBatchOf(plan))
+
+    // Assert — the plan has a write, each of the two under her own id
+    expect({
+      keysOfChoicesNotCarriedOver,
+      addedUnder: [tyra, ada].map((key) =>
+        Option.flatMap(ImportPlan.get(review.plan, key), (entry) =>
+          ImportPlan.idIfAdded(review.plan, entry)
+        )
+      ),
+    }).toEqual({
+      keysOfChoicesNotCarriedOver: [ada],
+      addedUnder: [Option.some(tyraDerivedId), Option.some(derivedId('Patient', 'ada'))],
+    })
   })
 })

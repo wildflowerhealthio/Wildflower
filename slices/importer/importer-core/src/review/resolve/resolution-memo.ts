@@ -49,12 +49,12 @@ import * as ReferenceTarget from './reference-target.ts'
  *   reach, what is written for it. A contribution is never a target, so
  *   where the one list ends and the other starts is never in doubt.
  * - `newRecordWritesFound`: by the landed record of a record saved as new,
- *   then those of the records merged into it in merge order, what is written
+ *   then those of the records combined into it in merge order, what is written
  *   for it when they add an identifier.
  * - `resolvedRecordsFound`: each record resolved, by its landed record and
  *   what is written for the record it is written as, when something is: the
  *   server record it goes into, or its own new record with the identifiers
- *   of the records merged into it.
+ *   of the records combined into it.
  * - `unneededRecordsFound`: each record resolved as unneeded, by its landed
  *   record. It is a table of its own: a record left out as unneeded and one
  *   that links to its existing record with nothing written are both held
@@ -162,24 +162,23 @@ const namedRecordKeysOf = (memo: Type, resource: FhirResource): RecordKeyIndex.N
 /**
  * The terminal entry of `entry`'s record in `plan`
  * (`ImportPlan.terminalEntryOf`) when that is another entry: none for a
- * record merged into no incoming record, and when there is none.
+ * record combined into no incoming record, and when there is none.
  *
  * @remarks
- * What a key gains for a record merged into an incoming record: what
+ * What a key gains for a record combined into an incoming record: what
  * becomes of it is read from that other entry, which can change while its
- * own stays the same object. A merged record with no terminal entry gains
- * nothing, and nothing is decided for it whatever else the plan
- * holds, so its own entry is still all its key needs.
+ * own stays the same object. A combined record with no terminal entry gains
+ * nothing, and nothing is decided for it whatever else the plan holds, so its own entry is still all its key needs.
  */
 const terminalEntryIfAnother = (
   plan: ImportPlan.Type,
   entry: PlanEntry.Type
 ): readonly PlanEntry.Type[] =>
-  RecordReviewed.isMergedIntoIncoming(entry)
+  RecordReviewed.isCombinedIntoIncoming(entry)
     ? Option.toArray(ImportPlan.terminalEntryOf(plan, entry))
     : NO_OTHER_ENTRY
 
-/** No terminal entry but the record's own: one list, so reading it for a record merged into none makes nothing. */
+/** No terminal entry but the record's own: one list, so reading it for a record combined into none makes nothing. */
 const NO_OTHER_ENTRY: readonly PlanEntry.Type[] = []
 
 /**
@@ -329,23 +328,23 @@ const writeOfMergeSequence = (
 
 /**
  * What is written for the record saved as new that landed as `newRecord`
- * once the records that landed as `mergedIn` are merged into it
+ * once the records that landed as `combinedIn` are combined into it
  * (`NewRecordWrites.writeOf`); `None` when they add no identifier, and when
  * `newRecord` is not saved as new. It is the one the memo holds for them
  * (`newRecordWritesFound`).
  *
- * @param mergedIn - The landed records merged into it, in merge order
+ * @param combinedIn - The landed records combined into it, in merge order
  */
 const newRecordWriteOf = (
   { memo }: ForPlan,
   newRecord: PlanResolution.LandedRecord,
-  mergedIn: readonly PlanResolution.LandedRecord[]
+  combinedIn: readonly PlanResolution.LandedRecord[]
 ): Option.Option<NewRecordWrites.Write> =>
-  WeakTupleMap.getOrInsertComputed(memo.newRecordWritesFound, [newRecord, ...mergedIn], () =>
+  WeakTupleMap.getOrInsertComputed(memo.newRecordWritesFound, [newRecord, ...combinedIn], () =>
     Option.flatMap(PlanResolution.newRecordIfSavedAsNew(newRecord), (savedAsNew) =>
       NewRecordWrites.writeOf(
         savedAsNew,
-        Arr.filterMap(mergedIn, PlanResolution.mergeIntoNewOf).map(
+        Arr.filterMap(combinedIn, PlanResolution.combinationIntoNewOf).map(
           ({ resolvedResource }) => resolvedResource
         )
       )

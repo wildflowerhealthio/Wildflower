@@ -78,7 +78,7 @@ const summaryOf = (suggestion: Suggestion.Type): unknown => ({
           use: literalReferenceOf(existing),
           fieldsTaken: [...HashSet.values(fieldsTaken)].toSorted(),
         }),
-        MergeIntoIncomingRecord: () => 'merge into incoming',
+        CombineIntoIncomingRecord: () => 'combination into incoming',
         SaveAsNewRecord: () => 'save as new',
         DontAdd: () => "don't add",
       })

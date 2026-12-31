@@ -3,6 +3,7 @@ import { HashMap, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { RecordKeyed } from '../../domain/index.ts'
+import { fromLab } from '../../testing/combined-records.test-helpers.ts'
 import {
   detached,
   OTHER_SOURCE,
@@ -10,12 +11,11 @@ import {
   stored,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import { fromLab } from '../../testing/incoming-merges.test-helpers.ts'
 import * as NewRecordWrites from './new-record-writes.ts'
 
 /**
  * Covers what is written for a record saved as new once other incoming
- * records are merged into it: its own new record carrying their
+ * records are combined into it: its own new record carrying their
  * identifiers too, and nothing else of them.
  */
 
@@ -31,9 +31,9 @@ const identifiersOf = (resource: FhirResourceWithId): readonly unknown[] =>
     : []
 
 describe('NewRecordWrites.withIdentifiersOf', () => {
-  it('should add each qualified identifier the records merged in carry and it lacks, its own first, then theirs in merge order, once each', () => {
+  it('should add each qualified identifier the records combined in carry and it lacks, its own first, then theirs in merge order, once each', () => {
     // Arrange — the pharmacy's Tyra brings its own identifier and the lab's again, the clinic's its own and one with no system
-    const mergedIn = [
+    const combinedIn = [
       detached({
         ...tyraWire('rx-tyra', { telecom: [{ system: 'phone', value: '555-0100' }] }, OTHER_SOURCE),
         identifier: [
@@ -48,7 +48,7 @@ describe('NewRecordWrites.withIdentifiersOf', () => {
     ]
 
     // Act
-    const written = NewRecordWrites.withIdentifiersOf(newTyra, mergedIn)
+    const written = NewRecordWrites.withIdentifiersOf(newTyra, combinedIn)
 
     // Assert
     expect({ ...written, identifier: identifiersOf(written) }).toEqual({
@@ -61,7 +61,7 @@ describe('NewRecordWrites.withIdentifiersOf', () => {
     })
   })
 
-  it('should give back the new record itself when the records merged in add no identifier, and for a type with no identifier element', () => {
+  it('should give back the new record itself when the records combined in add no identifier, and for a type with no identifier element', () => {
     // Arrange
     const binary = stored({ resourceType: 'Binary', id: 'b-new', contentType: 'text/plain' })
     const otherBinary = detached({ resourceType: 'Binary', contentType: 'text/csv' })

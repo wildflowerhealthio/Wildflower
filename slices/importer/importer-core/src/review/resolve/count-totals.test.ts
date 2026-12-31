@@ -50,7 +50,7 @@ describe('countTotals', () => {
         byLabel: {
           Create: 1,
           Update: 2,
-          MergedIntoNewRecord: 0,
+          CombinedIntoNewRecord: 0,
           LinkToExisting: 0,
           DontAdd: 0,
           Open: 0,
@@ -65,7 +65,7 @@ describe('countTotals', () => {
             byLabel: {
               Create: 1,
               Update: 2,
-              MergedIntoNewRecord: 0,
+              CombinedIntoNewRecord: 0,
               LinkToExisting: 0,
               DontAdd: 0,
               Open: 0,
@@ -80,7 +80,7 @@ describe('countTotals', () => {
             byLabel: {
               Create: 0,
               Update: 1,
-              MergedIntoNewRecord: 0,
+              CombinedIntoNewRecord: 0,
               LinkToExisting: 0,
               DontAdd: 0,
               Open: 0,
@@ -138,7 +138,7 @@ describe('countTotals', () => {
     expect(overall.byLabel).toEqual({
       Create: 0,
       Update: 1,
-      MergedIntoNewRecord: 0,
+      CombinedIntoNewRecord: 0,
       LinkToExisting: 0,
       DontAdd: 1,
       Open: 0,

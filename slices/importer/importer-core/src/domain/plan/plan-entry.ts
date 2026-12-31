@@ -183,14 +183,15 @@ const idIfSavedAsNew = (entry: Type): string => {
 /**
  * Whether an edit made under `before`'s effective choice
  * (`RecordReviewed.effectiveChoiceOf`) still stands under
- * `after`'s, one entry under two choices: it does when both merge into the
- * same record (`RecordChoice.mergesIntoSameRecord`), whatever fields each
- * takes, or neither merges. No choice merges into nothing, as don't add
- * does.
+ * `after`'s, one entry under two choices: it does when both go into the
+ * same record, by a merge or a combination
+ * (`RecordChoice.mergesIntoSameRecord`), whatever fields each takes, or
+ * neither goes into another record. No choice goes into nothing, as don't
+ * add does.
  *
  * @remarks
- * So a merge into an incoming record removes the record's edit: nothing is
- * written for the record from then on.
+ * So a combination into an incoming record removes the record's edit:
+ * nothing is written for the record from then on.
  */
 const keepsEdit = (before: Type, after: Type): boolean => {
   const choiceBefore = Option.getOrElse(
@@ -257,12 +258,12 @@ const reviewedResourceIfChosen = (entry: Type, choice: RecordChoice.Type): FhirR
  * The id `entry`'s effective choice (`RecordReviewed.effectiveChoiceOf`)
  * adds its record under: the existing record's for merge into existing,
  * its id if saved as new ({@link idIfSavedAsNew}) for save as new. `None` for
- * don't add, for no choice, and for a merge into an incoming record, which
- * adds nothing of the entry's own.
+ * don't add, for no choice, and for a combination into an incoming record,
+ * which adds nothing of the entry's own.
  *
  * @remarks
  * Read off the entry alone. Resolve reads the plan's `ImportPlan.idIfAdded`,
- * which asks this of the record's terminal entry, so a record merged into
+ * which asks this of the record's terminal entry, so a record combined into
  * an incoming record has the id its terminal record is added under.
  */
 const idIfAdded = (entry: Type): Option.Option<string> =>
@@ -270,7 +271,7 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
     RecordReviewed.effectiveChoiceOf(entry),
     RecordChoice.match({
       MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-      MergeIntoIncomingRecord: () => Option.none(),
+      CombineIntoIncomingRecord: () => Option.none(),
       SaveAsNewRecord: () => Option.some(idIfSavedAsNew(entry)),
       DontAdd: () => Option.none(),
     })

@@ -10,13 +10,13 @@ import { Option } from 'effect'
 import type { JSX } from 'react'
 
 import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
-import * as MergedRecordText from '../wording/merged-record-text.ts'
+import * as CombinedRecordText from '../wording/combined-record-text.ts'
 import * as RecordText from '../wording/record-text.ts'
 import type { ReferencedRecords } from '../wording/row-text.ts'
 import { ChangedFieldsSection } from './changed-fields/changed-fields-section.tsx'
+import { CombinedRecordsSection } from './combined-records/combined-records-section.tsx'
 import { WrittenReferenceDetails } from './details/written-reference-details.tsx'
 import { IncomingReferenceCountsSection } from './incoming-reference-counts/incoming-reference-counts-section.tsx'
-import { MergedRecordsSection } from './merged-records/merged-records-section.tsx'
 import { OutgoingReferencesSection } from './outgoing-references/outgoing-references-section.tsx'
 import { RecordChoiceSection } from './record-choice/record-choice-section.tsx'
 import { EditKeptRecordNote } from './record-edit/edit-kept-record-note.tsx'
@@ -52,7 +52,7 @@ interface RecordSheetProps {
  * choice, in a `Dialog` titled by the record's FHIR resource type. Top to
  * bottom: its heading (`RecordSheetHeading`); **On import**, its choice
  * (`RecordChoiceSection`); **Merged into this record**, the records merged
- * into a kept record (`MergedRecordsSection`); **Changed fields**,
+ * into a kept record (`CombinedRecordsSection`); **Changed fields**,
  * **Referencing records**, **Referenced by** and **References**; the links
  * into its JSON editor
  * (`RecordEditLinks`); and its Details (`WrittenReferenceDetails`). Each
@@ -83,7 +83,7 @@ const RecordSheet = ({
     openResourceEditor,
     resourceEditor,
     handleSwitchActiveRecord: handleFollowReference,
-    keptEntryIfMerged,
+    keptEntryIfCombined,
     otherConstituents,
   } = useRecordSheetModel(switchActiveRecord, review, referencedRecords, resolved)
   return (
@@ -101,7 +101,7 @@ const RecordSheet = ({
             resolved={resolved}
             openExistingRecordPicker={openExistingRecordPicker}
           />
-          <MergedRecordsSection
+          <CombinedRecordsSection
             now={review.readAt}
             batch={review}
             otherConstituents={otherConstituents}
@@ -124,11 +124,11 @@ const RecordSheet = ({
             openResourceEditor={openResourceEditor}
             titleRef={recordSheetTitleRef}
           />
-          {keptEntryIfMerged.pipe(
+          {keptEntryIfCombined.pipe(
             Option.map((kept) => (
               <EditKeptRecordNote
                 key="edit-kept-record"
-                keptRecord={MergedRecordText.recordFromFileOf(review.readAt, review, kept)}
+                keptRecord={CombinedRecordText.recordFromFileOf(review.readAt, review, kept)}
                 openKeptRecord={() => {
                   handleFollowReference(RecordKeyed.keyOf(kept))
                 }}

@@ -30,7 +30,7 @@ import {
   type FormatSettings,
 } from '@wildflowerhealthio/importer-core/formats'
 import {
-  mergeIncomingRecords,
+  combineIncomingRecords,
   type Review,
   ReviewMachine,
 } from '@wildflowerhealthio/importer-core/review'
@@ -255,28 +255,28 @@ const tyraMatchedByIdentifier = (fileName: string, stored: FhirResourceWithId): 
 }
 
 /**
- * `plan` once the record of `merged` is merged into that of `kept`, with no
- * edit made (`mergeIncomingRecords`).
+ * `plan` once the record of `merged` is combined into that of `kept`, with no
+ * edit made (`combineIncomingRecords`).
  *
- * @throws When the one cannot be merged into the other.
+ * @throws When the one cannot be combined into the other.
  */
-const planWithRecordsMerged = (
+const planWithRecordsCombined = (
   plan: ImportPlan.Type,
   { merged, kept }: { readonly merged: RecordKeyed.Type; readonly kept: RecordKeyed.Type }
 ): ImportPlan.Type =>
   Either.getOrThrow(
-    mergeIncomingRecords(plan, {
+    combineIncomingRecords(plan, {
       otherConstituents: [RecordKeyed.keyOf(merged)],
       terminal: RecordKeyed.keyOf(kept),
       editOfTerminal: Option.none(),
     })
   )
 
-/** The stored Tyra the kept record of {@link mergedPairOf} matches by name. */
+/** The stored Tyra the kept record of {@link combinedPairOf} matches by name. */
 const STORED_TYRA = storedOf({ ...tyraWire(), id: 's-1' })
 
 /**
- * Where a kept record goes, as the page says it of a record merged into it
+ * Where a kept record goes, as the page says it of a record combined into it
  * (`mergedIntoText`), beside the choice of the kept record that sends it
  * there: `None` for one nothing is decided for.
  */
@@ -290,8 +290,8 @@ const KEPT_CHOICES: readonly (readonly [string, Option.Option<RecordChoice.Type>
   ['needs a decision', Option.none()],
 ]
 
-/** Two imported Tyras, one merged into the other, and the plan that holds them so. */
-interface MergedPair {
+/** Two imported Tyras, one combined into the other, and the plan that holds them so. */
+interface CombinedPair {
   /** The kept record's entry as `plan` holds it: `a.har`'s Tyra, which needs a decision. */
   readonly kept: PlanEntry.Type
   /** The merged record's entry as `plan` holds it: `b.har`'s Tyra. */
@@ -301,29 +301,29 @@ interface MergedPair {
 
 /**
  * `a.har`'s Tyra, matched by name to {@link STORED_TYRA} so it needs a
- * decision, with `keptChoice` made, and `b.har`'s Tyra merged into it:
+ * decision, with `keptChoice` made, and `b.har`'s Tyra combined into it:
  * decided automatically, or needing a decision too when
- * `mergedNeedsDecision`, with `mergedFields` over its wire.
+ * `combinedNeedsDecision`, with `mergedFields` over its wire.
  */
-const mergedPairOf = (
+const combinedPairOf = (
   keptChoice: Option.Option<RecordChoice.Type>,
   {
-    mergedNeedsDecision = false,
+    combinedNeedsDecision = false,
     mergedFields = {},
-  }: { readonly mergedNeedsDecision?: boolean; readonly mergedFields?: object } = {}
-): MergedPair => {
+  }: { readonly combinedNeedsDecision?: boolean; readonly mergedFields?: object } = {}
+): CombinedPair => {
   const kept = needingDecision(incomingRecordOf(tyraWire(), 'Tyra Banks', 'a.har'), [
     probableMatch(STORED_TYRA),
   ])
-  const merged = mergedNeedsDecision
+  const merged = combinedNeedsDecision
     ? needingDecision(incomingRecordOf(tyraWire(mergedFields), 'Tyra Banks', 'b.har'), [
         probableMatch(STORED_TYRA),
       ])
     : tyraFrom('b.har', mergedFields)
-  const mergedPlan = planWithRecordsMerged(planOfEntries([kept, merged]), { merged, kept })
+  const combinedPlan = planWithRecordsCombined(planOfEntries([kept, merged]), { merged, kept })
   const plan = Option.match(keptChoice, {
-    onNone: () => mergedPlan,
-    onSome: (choice) => ImportPlan.choose(mergedPlan, [RecordKeyed.keyOf(kept)], choice),
+    onNone: () => combinedPlan,
+    onSome: (choice) => ImportPlan.choose(combinedPlan, [RecordKeyed.keyOf(kept)], choice),
   })
   return { kept: entryIn(plan, kept), merged: entryIn(plan, merged), plan }
 }
@@ -519,8 +519,8 @@ export {
   emptyPickedFile,
   entryIn,
   KEPT_CHOICES,
-  mergedPairOf,
-  planWithRecordsMerged,
+  combinedPairOf,
+  planWithRecordsCombined,
   STORED_TYRA,
   tyraFrom,
   tyraMatchedByIdentifier,

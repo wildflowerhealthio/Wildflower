@@ -39,14 +39,14 @@ interface ReviewedPlanProps {
  * whether the write is in flight (`WriteInFlightContext`), true at
  * Writing, to the components under the page that read it with
  * `useWriteInFlight`. At Writing the page still says the choices and
- * edits the last read again did not keep, from the Review machine's
+ * edits the last read again did not carry over, from the Review machine's
  * state the write was asked from.
  */
 const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Element =>
   Match.value(phase).pipe(
     Match.tagsExhaustive({
       Reviewing: ({
-        reviewing: { review, choicesNotKept, editsNotKept },
+        reviewing: { review, choicesNotCarriedOver, editsNotCarriedOver },
         requestedSettings,
         readAgain,
         lastReadAgainFailure,
@@ -63,13 +63,13 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
               isReadingAgain: Option.isSome(readAgain),
               lastReadAgainFailure,
             })}
-            choicesNotKept={choicesNotKept.length}
-            editsNotKept={editsNotKept.length}
+            choicesNotCarriedOver={choicesNotCarriedOver.length}
+            editsNotCarriedOver={editsNotCarriedOver.length}
           />
         </WriteInFlightContext>
       ),
       Writing: ({
-        reviewing: { review, choicesNotKept, editsNotKept },
+        reviewing: { review, choicesNotCarriedOver, editsNotCarriedOver },
         requestedSettings,
         lastReadAgainFailure,
       }) => (
@@ -84,8 +84,8 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
               isReadingAgain: false,
               lastReadAgainFailure,
             })}
-            choicesNotKept={choicesNotKept.length}
-            editsNotKept={editsNotKept.length}
+            choicesNotCarriedOver={choicesNotCarriedOver.length}
+            editsNotCarriedOver={editsNotCarriedOver.length}
           />
         </WriteInFlightContext>
       ),

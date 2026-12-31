@@ -183,7 +183,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     import. What changes with a
     choice or a phase stays a prop: the review, the plan, the rows, groups
     and entries, the possible merges, the settings, their status, the
-    choices and edits not kept and the write's failure. Rows and cards are memoised over props equal in value, and a
+    choices and edits not carried over and the write's failure. Rows and cards are memoised over props equal in value, and a
     context whose value changed with a choice would render every row and
     card that reads it again; the actions object is the same from render to
     render, so reading it renders none again. Whether the write is in
@@ -281,14 +281,14 @@ The importer has no HTTP wire union to derive, so there is no separate
   `resource-type-group/` and `automatic-choice-record-row/`), `record-sheet/`
   (one folder per section of the sheet, `details/` among them),
   `existing-picker/` (the existing-record picker, its search, its query and
-  the hook three parts open it with), `merge-records-dialog/` (the merge
+  the hook three parts open it with), `combine-records-dialog/` (the merge
   dialog and the link that opens it) and `wording/` (the words shared across
   them). Logic or a component more than one folder reads sits in the nearest
   folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
   `file-set-lines.ts`, `file-set-title.ts`,
   `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
   `differences-tray.tsx`, `field-value.tsx`, `fold-line.tsx`, `code.tsx`,
-  `merged-records-list.tsx`
+  `combined-records-list.tsx`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
   logic (its state, handlers and labels) inline. A hook sits beside a
@@ -366,9 +366,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     flight (`WriteInFlightContext`): `false` at Reviewing, `true` at
     Writing. At Reviewing the
     page's `writeFailure` is the phase's `lastWriteFailure`. At Reviewing
-    and Writing its `choicesNotKept` is the count of the Review machine's
-    `choicesNotKept`, and its `editsNotKept` the count of the machine's
-    `editsNotKept`, so the lines stay through a write asked right after a
+    and Writing its `choicesNotCarriedOver` is the count of the Review machine's
+    `choicesNotCarriedOver`, and its `editsNotCarriedOver` the count of the machine's
+    `editsNotCarriedOver`, so the lines stay through a write asked right after a
     read again. At Writing it has no write failure.
     `settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
     lastReadAgainFailure })` gives the page's `SettingsStatus`:
@@ -440,7 +440,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `AttentionNeeded` a line in its section, `Routine` folded in its
     section; the notices, the sections and each section filter the notes
     by it (`FileSetNote.is`). It gives the Import these
-    records section the write's failure, the settings status and the choices and edits not kept, and the records
+    records section the write's failure, the settings status and the choices and edits not carried over, and the records
     decided automatically the settings. It puts the record sheet's host
     (`record-sheet/record-sheet-host.tsx`) around the cards, the Import these
     records section and the records decided automatically, and gives the
@@ -820,7 +820,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     one.
   - `write-bar/write-section.tsx` — `WriteSection`, the **Import these
     records** section, over the review, the write's failure, the settings'
-    status and the choices and edits not kept. Its heading, then, while there is an Import, its line ("The
+    status and the choices and edits not carried over. Its heading, then, while there is an Import, its line ("The
     records are written to the server together. If the server refuses any
     one of them, none are written."); then, full width, four lines, each in
     its own file in `write-bar/` and each only when it has something to
@@ -858,12 +858,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     settings for chest.dcm were not applied." when none failed under the
     requested settings. It ends "The import plan
     shown was read under the settings before, and Import writes that
-    plan.". `NotKeptLines` is the choices the last
-    read again could not keep, as a plain muted line ("2 choices were not
+    plan.". `NotCarriedOverLines` is the choices the last
+    read again could not carry over, as a plain muted line ("2 choices were not
     kept when the files were read again under the new settings."), and the
-    edits it did not keep, as another ("1 edit was
+    edits it did not carry over, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
-    again keeps no edit. The two sit in a live region (`aria-live="polite"`)
+    again carries no edit over. The two sit in a live region (`aria-live="polite"`)
     that is always there and takes no room while they say nothing, so each
     is announced as it comes. When nothing would be written the section ends in
     `NothingToWriteSentence`, a sentence alone with no Import and no bar,
@@ -1242,17 +1242,17 @@ The importer has no HTTP wire union to derive, so there is no separate
     `openExistingRecordPicker`).
   - **Merging imported records.** Several imported records of one person
     are merged in the merge dialog, and from then on the page shows them as
-    one kept record and the records merged into it.
-    - `merge-records-dialog/merge-records-button.tsx` — `MergeRecordsButton`,
+    one kept record and the records combined into it.
+    - `combine-records-dialog/combine-records-button.tsx` — `CombineRecordsButton`,
       "Merge Patient records…": a link in the heading of a Patient or
       Practitioner group of the people's section (the group's `menu` slot),
       and under the Needs a decision heading for a type with a card there.
       It is offered only while two or more records of the type can be
-      merged (importer-core's `mergeCandidatesOfType`), holds whether its
+      merged (importer-core's `combineCandidatesOfType`), holds whether its
       dialog is open, and merges through the import's
-      `mergeIncomingRecords` (`useImportActions`), which the provider
+      `combineIncomingRecords` (`useImportActions`), which the provider
       delivers without asking: the dialog says what the merge replaces.
-    - `merge-records-dialog/merge-records-dialog.tsx` — `MergeRecordsDialog`,
+    - `combine-records-dialog/combine-records-dialog.tsx` — `CombineRecordsDialog`,
       a `Dialog` titled "Merge imported records", in two steps, the first as
       wide as the page's other pickers (`width="column"`), the second the
       screen's. First,
@@ -1262,11 +1262,11 @@ The importer has no HTTP wire union to derive, so there is no separate
       picker lists its own: its title, for a Patient its birth date and
       gender (`RowText.personDetailIfAny`, which tell two people of one
       name apart), "Imported" and each of its files in a chip (those of
-      the records merged into it too, `file-titles.tsx`), where it goes now
+      the records combined into it too, `file-titles.tsx`), where it goes now
       ("Saved as new", "Goes into the existing record …", "Not added",
       "Needs a decision"), and how many records are merged into it. Once
       two or more are ticked, the record the others are merged into is
-      tagged "Kept" (`recordsToMergeOf`). A record with an identifier
+      tagged "Kept" (`recordsToCombineOf`). A record with an identifier
       match on the server that may be its own is listed but cannot be
       ticked, and says why and what to choose instead, which its checkbox
       announces (`aria-describedby`). The action reads "Tick two or more records",
@@ -1291,8 +1291,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       replaces edits of
       ticked records, and why an edit is refused (the resource editor's
       rules, so the identifiers cannot be changed). **Merge records**
-      delivers one `IncomingRecordsMerged`: the first ticked record in the
-      import is the kept one (`recordsToMergeOf`; the reviewer is never
+      delivers one `IncomingRecordsCombined`: the first ticked record in the
+      import is the kept one (`recordsToCombineOf`; the reviewer is never
       asked), the others are merged into it, and the JSON is its edit; when
       the JSON is what that record writes with no edit, none is sent, which
       clears an edit it had. Back goes to the list with the ticks as they
@@ -1300,14 +1300,14 @@ The importer has no HTTP wire union to derive, so there is no separate
       shows it again; a tick changed makes the merged record anew. Cancel,
       Escape and the × change nothing. The merged record is read off the
       plan once per selection, when the second step opens
-      (`synthesizedMergeOf`), never as the reviewer types. Focus is on the
+      (`synthesizedCombinationOf`), never as the reviewer types. Focus is on the
       first checkbox that can be ticked, then on the JSON, and back on the
       link when the dialog closes; a merge that leaves fewer than two
       records to merge takes the link away, and focus then goes to the
       heading over it (`fallbackFocus`).
     - A merged record's row says where it goes in its reason line, in place
       of its tag ("Merged into Tyra Banks from a.har, which is saved as
-      new", `wording/merged-record-text.ts`' `mergedIntoTextOf`, read off
+      new", `wording/combined-record-text.ts`' `mergedIntoTextOf`, read off
       `ImportPlan.terminalChoiceOf`: "…which goes into the existing record
       …", "…which is not added", "…which needs a decision"), and shows that
       choice first in its select ("Merge into Tyra Banks from a.har", there to show:
@@ -1326,17 +1326,17 @@ The importer has no HTTP wire union to derive, so there is no separate
       the kept record, a link that shows it in the sheet, is where to
       edit. Any other choice takes a
       record out of the merge; nothing changes which record is kept.
-    - A kept record's row counts the records merged into it ("1 record
+    - A kept record's row counts the records combined into it ("1 record
       merged into it"), and its card and sheet list them under "Merged into
-      this record" (`merged-records-list.tsx`,
-      `record-sheet/merged-records/merged-records-section.tsx`). A row's
+      this record" (`combined-records-list.tsx`,
+      `record-sheet/combined-records/combined-records-section.tsx`). A row's
       dependencies key in the plan page memo holds the kept record's entry,
       or the merged records' entries.
     - A record merged into one nothing is decided for is one decision, at
       the kept record: the write bar's "N records need a decision", the
       record its button goes to, and the summary card's "N open" read
       `ImportPlan.keysToDecide`. A line of counts says "merged" for
-      `MergedIntoNewRecord`, which the summary card and the written counts
+      `CombinedIntoNewRecord`, which the summary card and the written counts
       leave out.
     - `resource-editor/use-resource-edit-draft.ts` — `useResourceEditDraft`,
       the draft of an edit of one resource (its text, seeded once, the
@@ -1344,11 +1344,11 @@ The importer has no HTTP wire union to derive, so there is no separate
       resource editor and the merge dialog both hold, and
       `resource-json-field.tsx`' `ResourceJsonField`, the mono `<textarea>`
       both show it in.
-    - Their tests: `merge-records-dialog/merge-records-dialog.test.tsx`
+    - Their tests: `combine-records-dialog/combine-records-dialog.test.tsx`
       (the two steps, the record that cannot be ticked, the seed JSON for
       three records, an edit, the event, no edit when nothing is added, a
       refused identifier change, Back and Cancel, the merged record made
-      once per selection, and the link); `wording/merged-record-text.test.ts`;
+      once per selection, and the link); `wording/combined-record-text.test.ts`;
       the rows', cards' and sheet's tests for each choice a kept record can
       have; and in `importer-screen.test.tsx` three files of one person
       merged into one written Patient that the same files then match.
@@ -1993,7 +1993,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   JSON edited in its sheet's editor, its row then Edited with the detail as
   edited, and the transaction carrying the edit; the edit removed in the
   sheet and the record written as decoded; a read again under another time
-  zone not keeping an edit, said above the write bar until the next
+  zone not carrying an edit over, said above the write bar until the next
   choice), the existing-record picker (a Patient with no birth date, which
   no search matches, merged into a server Patient picked from every
   existing Patient through the row's link, its select listing choices
@@ -2064,7 +2064,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
 - `importer-screen.settings-keys.test.tsx` replaces the DICOM decode with
   one that keys each file's Patient by the equipment time zone (no format a
   jsdom test can read changes a key with a setting), and pins that a time
-  zone change says the choice it could not keep above the write bar, keeps
+  zone change says the choice it could not carry over above the write bar, keeps
   the other, and stops saying so at the next choice.
 - `plan/wording/plan-text.test.ts` pins the page's sentences as whole values (the editor's refusals, each write failure's and a file's settings' among them), and as a property that a file set's line
   leaves out exactly its zero parts and its parts sum to its records; `plan/wording/record-text.test.ts` pins the file title
@@ -2158,7 +2158,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   sets every record of a group from its menu, the rows not shown and those
   folded included;
   `plan/write-bar/write-section.test.tsx` renders what the Import these
-  records section, its bar and the lines above it say for each state, that the bar's status line and the lines not kept are announced from live regions there before they change, that nothing is docked while the card is in the window or below it, that the same content docks once it is scrolled past with its own descriptions and no second live region, inert while it fades out and gone with its height on the root once the fade ends, and that it hands focus to the card's Import as it leaves, `plan/summary-card/summary-card.test.tsx`
+  records section, its bar and the lines above it say for each state, that the bar's status line and the lines of what was not carried over are announced from live regions there before they change, that nothing is docked while the card is in the window or below it, that the same content docks once it is scrolled past with its own descriptions and no second live region, inert while it fades out and gone with its height on the root once the fade ends, and that it hands focus to the card's Import as it leaves, `plan/summary-card/summary-card.test.tsx`
   the summary's title and open count and `summary-files.test.ts` its file
   lines and picked-file count, and
   `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per

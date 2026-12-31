@@ -290,7 +290,7 @@ under `defaultSettings`. Settings are **pre-decode input**, and each file set
 holds its own: the shell mounts the format's `SettingsPicker` in each file
 set's Settings on the import plan page, and a change re-runs `decode` on that
 file set's own picked files from their retained bytes, keeping the reviewer's
-choices (`keepChoices`). A file set a setting makes unreadable (a LifeLabs
+choices (`carryChoicesOver`). A file set a setting makes unreadable (a LifeLabs
 report whose health card is read as another province's) stays on the page,
 with its Settings, so the reviewer can put it right.
 Anything the user should be able to change about _how_ a file decodes is a

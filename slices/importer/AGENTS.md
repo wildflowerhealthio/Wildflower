@@ -65,9 +65,9 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Incoming / existing**: the two sides of a merge, always this pair. The
   incoming record is the one merged in; the existing record is the server
   record it goes into.
-- **Merge into an incoming record**: two records of the import said to be
-  one (`RecordChoice.MergeIntoIncomingRecord`). It merges identity alone
-  and takes no field. Records merged together are the **constituents** of
+- **Combination into an incoming record**: two records of the import said to be
+  one (`RecordChoice.CombineIntoIncomingRecord`). It combines identity
+  alone and takes no field. Records combined together are the **constituents** of
   one record; one of them is **terminal** (`ImportPlan.terminalEntryOf`),
   and its choice decides where they all go.
 - **Contribution**: what one incoming record brings to the existing record
@@ -86,8 +86,9 @@ Part of the offline FHIR HAR importer epic (#489).
   A search's **candidates** are something else: the server records Find on
   server found that may be of the same entity as a record. A **match** is a
   candidate once the import has graded it.
-- **Keeping choices**: the reviewer's choices on a plan kept on the plan of
-  the same batch read again under other settings (`keepChoices`).
+- **Carrying choices over**: the reviewer's choices on a plan carried over
+  onto the plan of
+  the same batch read again under other settings (`carryChoicesOver`).
 - **Decode diagnostic question**: one thing asked about the files a decode was
   given, which no file format promises, answered with counts under words,
   never a value from a file (`decode-diagnostics`' `DecodeDiagnosticQuestion`). It
@@ -270,13 +271,13 @@ sits above `http-extraction` and below every binding.
   change on the import plan page (the LifeLabs or DICOM time zone, the
   LifeLabs health card province) is one file set's: it reads that file set
   again from its own picked files (`readFileSetAgain`), plans the batch
-  again and keeps the reviewer's choices on the new plan (`keepChoices`) —
+  again and carries the reviewer's choices over onto the new plan (`carryChoicesOver`) —
   still the read half.
 - **Identity is decided by the import plan, never by a format.** The file-set records
   several files bring of one entity become one incoming record, with one entry in
   the plan (`RecordKey` says when). Its candidates are found once on the server (`FindCandidates.findCandidatesOnServer`),
   and its entry holds one choice (save as new, merge into an existing
-  record, merge into another incoming record, or don't add) that every
+  record, combine into another incoming record, or don't add) that every
   reference to it lands on when the plan
   is resolved. No format links
   anything itself: a format's job is to make each resource name its

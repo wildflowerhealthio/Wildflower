@@ -632,7 +632,7 @@ const LABEL_WORDING = {
     isCountedOnSummaryCard: false,
     referencedState: 'Not needed',
   },
-  MergedIntoNewRecord: {
+  CombinedIntoNewRecord: {
     countWord: 'merged',
     isCountedOnSummaryCard: false,
     referencedState: 'Merged',
@@ -1309,7 +1309,7 @@ const EDIT_KEPT_RECORD_LINE =
   'This record has nothing of its own to edit while it is merged: only its identifiers go with the record it is merged into, wherever that goes. To change what is written, edit'
 
 /** The action on a group of people's records, and on Needs a decision, that opens the merge dialog for the records of `resourceType`: "Merge Patient records…". */
-const mergeRecordsLabel = (resourceType: string): string => `Merge ${resourceType} records…`
+const combineRecordsLabel = (resourceType: string): string => `Merge ${resourceType} records…`
 
 /** The title of the merge dialog. */
 const MERGE_RECORDS_TITLE = 'Merge imported records'
@@ -1526,20 +1526,20 @@ const shortenedValuesEditedMessage = (paths: readonly string[]): string =>
 
 /**
  * Said, above the write bar, of the reviewer's edits a read again did not
- * keep: "2 edits were not kept: the files were read again under the new
+ * carry over: "2 edits were not kept: the files were read again under the new
  * settings."
  */
-const editsNotKeptLine = (edits: number): string =>
+const editsNotCarriedOverLine = (edits: number): string =>
   `${countOf(edits, 'edit')} ${edits === 1 ? 'was' : 'were'} not kept: the files were read again under the new settings.`
 
 /**
  * Said, above the write bar, of the reviewer's choices a read again could
- * not keep: a record's key changed, the server now holds a record the
- * reviewer chose to save as new, or such a record names no patient without
- * its edit. "2 choices were not kept when
- * the files were read again under the new settings."
+ * not carry over (`carryChoicesOver`): a record's key changed, for example,
+ * or the server now holds a record the reviewer chose to save as new.
+ * "2 choices were not kept when the files were read again under the new
+ * settings."
  */
-const choicesNotKeptLine = (choices: number): string =>
+const choicesNotCarriedOverLine = (choices: number): string =>
   `${countOf(choices, 'choice')} ${choices === 1 ? 'was' : 'were'} not kept when the files were read again under the new settings.`
 
 /** The line under the complete heading: "47 new, 2 updated, 65 linked." */
@@ -1580,7 +1580,7 @@ export {
   MERGE_INTO_IMPORTED_LABEL,
   MERGE_RECORDS_LABEL,
   MERGE_RECORDS_TITLE,
-  mergeRecordsLabel,
+  combineRecordsLabel,
   tickRecordsHeading,
   MERGE_EXPLANATION,
   whereRecordGoesNowText,
@@ -1605,7 +1605,7 @@ export {
   mergeRemovesOtherEditsLine,
   recordFromFileText,
   WhereKeptRecordGoes,
-  choicesNotKeptLine,
+  choicesNotCarriedOverLine,
   EDITED_CHIP,
   EDIT_JSON_LABEL,
   CHANGE_EDIT_LABEL,
@@ -1626,7 +1626,7 @@ export {
   editNotValidMessage,
   shortenedValuesEditedMessage,
   editConsequenceOf,
-  editsNotKeptLine,
+  editsNotCarriedOverLine,
   COMPLETE_HEADING,
   completeLine,
   createAllLabel,

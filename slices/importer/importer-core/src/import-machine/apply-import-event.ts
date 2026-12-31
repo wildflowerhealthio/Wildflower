@@ -84,7 +84,7 @@ const applySettingsChangedAtWriting = ({
  * A read again was asked at Reviewing: a read again starts under each file
  * set's requested settings (`PlanningMachine.startReadingFilesAgain`). It
  * overtakes a read again under way, which is aborted, and clears the
- * choices not kept and the last read again's failure.
+ * choices not carried over and the last read again's failure.
  */
 const applyReadAgainAsked = ({
   state,

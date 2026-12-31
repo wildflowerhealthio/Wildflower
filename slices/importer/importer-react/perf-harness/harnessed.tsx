@@ -45,8 +45,8 @@ const actionsOf = (show: (state: ReviewMachine.State) => void): ImportActions =>
     pickFiles: notInHarness('pickFiles'),
     ...choiceActionsOf(changeChoices),
     changeChoices,
-    mergeIncomingRecords: (merge) =>
-      changeChoices(ReviewMachine.Event.IncomingRecordsMerged(merge)),
+    combineIncomingRecords: (combination) =>
+      changeChoices(ReviewMachine.Event.IncomingRecordsCombined(combination)),
     setRecordEdit: (key, edit) => step(ReviewMachine.Event.RecordEditSet({ key, edit })),
     changeSettings: notInHarness('changeSettings'),
     askToReadAgain: notInHarness('askToReadAgain'),
@@ -80,8 +80,8 @@ const Harnessed = ({
           writeFailure={Option.none()}
           requestedSettings={RequestedSettings.empty}
           settingsStatus={SETTINGS_APPLIED}
-          choicesNotKept={state.choicesNotKept.length}
-          editsNotKept={state.editsNotKept.length}
+          choicesNotCarriedOver={state.choicesNotCarriedOver.length}
+          editsNotCarriedOver={state.editsNotCarriedOver.length}
         />
       </WriteInFlightContext>
     </ImportActionsProvider>

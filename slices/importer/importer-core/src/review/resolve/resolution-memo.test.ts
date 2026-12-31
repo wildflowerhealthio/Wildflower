@@ -14,6 +14,14 @@ import {
   OnePerRecord,
 } from '../../domain/index.ts'
 import {
+  fromClinic,
+  fromLab,
+  fromPharmacy,
+  labResult,
+  pharmacyResult,
+  withCombination,
+} from '../../testing/combined-records.test-helpers.ts'
+import {
   fileSetRecordOf,
   detached,
   drBrown,
@@ -26,14 +34,6 @@ import {
   tyraA as tyra,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import {
-  fromClinic,
-  fromLab,
-  fromPharmacy,
-  labResult,
-  pharmacyResult,
-  withMerge,
-} from '../../testing/incoming-merges.test-helpers.ts'
 import { NOW, planWith, resolutionOf, resolvedOf } from '../../testing/resolve-plan.test-helpers.ts'
 import {
   afterPlanStep,
@@ -41,7 +41,7 @@ import {
   type GeneratedImport,
   generatedImportArbitrary,
   generatedPlanOf,
-  mergeHeavyPlanStepArbitrary,
+  combineHeavyPlanStepArbitrary,
   planStepArbitrary,
 } from './generated-import.test-helpers.ts'
 import * as PlanResolution from './plan-resolution.ts'
@@ -635,7 +635,7 @@ const LIST_END = {}
  * a server record that something is written for, beside them: each record
  * merging there with something written for it, by the same, and where each
  * record the server record can reach lands. When it is saved as new, each
- * record merged into it that is not left out as unneeded, by the same: one
+ * of its other constituents not left out as unneeded, by the same: one
  * left out brings it no identifier. First of all, whether it is left out
  * as unneeded: that is read from the whole plan's writes, and an unneeded
  * record is never the object the same record is when something names it.
@@ -655,7 +655,7 @@ const resolvedFromOf = (
     ...reachableTargetsIn(memo, plan, RecordReviewed.reviewedResourceOf(merging)),
     LIST_END,
   ]
-  const fromRecordsMergedIn = resolvedInPlanOrder
+  const fromOtherConstituents = resolvedInPlanOrder
     .filter(
       (other) =>
         other.entry !== entry &&
@@ -665,13 +665,13 @@ const resolvedFromOf = (
           (terminal) => terminal === entry
         )
     )
-    .flatMap(({ entry: merged }) => fromEntry(merged))
+    .flatMap(({ entry: otherConstituent }) => fromEntry(otherConstituent))
   return Option.match(
     Option.filter(mergedIntoOf(plan, entry), () =>
       Option.isSome(PlanResolution.writtenOf(resolved))
     ),
     {
-      onNone: () => [isUnneeded, ...fromEntry(entry), ...fromRecordsMergedIn],
+      onNone: () => [isUnneeded, ...fromEntry(entry), ...fromOtherConstituents],
       onSome: (storedLiteral) => [
         isUnneeded,
         ...fromEntry(entry),
@@ -730,7 +730,7 @@ const expectSoundThroughOneMemo = (plans: Arr.NonEmptyReadonlyArray<ImportPlan.T
   expect(changedIdentity.map(({ entry }) => entry.record.designation)).toEqual([])
 }
 
-/** The three Tyras of the incoming merges' tests and a result of two of them, on an empty server. */
+/** The three Tyras of the combined records' tests and a result of two of them, on an empty server. */
 const THREE_TYRAS: GeneratedImport = {
   fileSetRecords: [fromLab, fromPharmacy, fromClinic, labResult, pharmacyResult],
   server: {
@@ -753,8 +753,8 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
   it.each([
     { steps: 'the reviewer’s steps', stepArbitrary: planStepArbitrary },
     {
-      steps: 'steps that mostly merge incoming records, two or three at once',
-      stepArbitrary: mergeHeavyPlanStepArbitrary,
+      steps: 'steps that mostly combine incoming records, two or three at once',
+      stepArbitrary: combineHeavyPlanStepArbitrary,
     },
   ])(
     'should resolve each plan as a new memo resolves it, and keep as the same object every record resolved from the same objects as at any earlier step, over $steps',
@@ -776,10 +776,10 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
     }
   )
 
-  it('should resolve as a new memo does when incoming records are merged, two and three at once, merged on into others and taken out again', () => {
+  it('should resolve as a new memo does when incoming records are combined, two and three at once, combined on into others and taken out again', () => {
     fc.assert(
       fc.property(
-        fc.array(mergeHeavyPlanStepArbitrary, { minLength: 1, maxLength: 12 }),
+        fc.array(combineHeavyPlanStepArbitrary, { minLength: 1, maxLength: 12 }),
         (steps) => {
           // Arrange
           const plans = Arr.scan(steps, generatedPlanOf(THREE_TYRAS), afterPlanStep)
@@ -792,11 +792,11 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
     )
   })
 
-  it('should resolve a chain of merges as a new memo does as each link is made, changed and undone', () => {
+  it('should resolve a chain of combinations as a new memo does as each link is made, changed and undone', () => {
     // Arrange — the pharmacy's Tyra into the lab's, the lab's into the clinic's, the lab's saved as new again, and the clinic's not added
     const suggested = generatedPlanOf(THREE_TYRAS)
-    const intoLab = withMerge(suggested, fromPharmacy, fromLab)
-    const intoClinic = withMerge(intoLab, fromLab, fromClinic)
+    const intoLab = withCombination(suggested, fromPharmacy, fromLab)
+    const intoClinic = withCombination(intoLab, fromLab, fromClinic)
     const labSavedAgain = ImportPlan.choose(
       intoClinic,
       [keyOf(fromLab)],
