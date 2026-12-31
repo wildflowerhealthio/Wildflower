@@ -103,6 +103,7 @@ which this doc assumes rather than repeats.
   stays but brings nothing back: a request to an unregistered redirect
   always goes to the Owner with the warning. Only direct access to
   `wildflower.sqlite` removes or disables one, until the next boot.
+
 - **What a launch minted by `$set-context` gives.** The FHIR server's
   `$set-context` mints a SMART launch for the one client registered under a
   `software_id`. It takes `wildflower/launch`, which no wildcard covers:
