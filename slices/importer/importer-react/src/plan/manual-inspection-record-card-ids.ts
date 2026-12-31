@@ -47,12 +47,15 @@ const samePersonQuestionCardDomIdOf = (
 /**
  * The DOM id of the card where the record of `plan` under `key` is decided:
  * its question's while it waits for that answer
- * (`SamePersonQuestion.isStillUndecided`), else its own.
+ * (`SamePersonQuestion.stillUndecidedOf`), else its own.
  */
 const cardDomIdOfDecision = (plan: ImportPlan.Type, key: RecordKey.Type): Option.Option<string> =>
-  Arr.findFirst(plan.entries, (entry) => RecordKeyed.sameKey(entry, key)).pipe(
-    Option.filter(SamePersonQuestion.isStillUndecided),
-    Option.flatMap(() => SamePersonQuestion.questionAskingAbout(plan, key)),
+  SamePersonQuestion.questionAskingAbout(plan, key).pipe(
+    Option.filter((question) =>
+      SamePersonQuestion.stillUndecidedOf(plan, question).some((entry) =>
+        RecordKeyed.sameKey(entry, key)
+      )
+    ),
     Option.flatMap((question) => samePersonQuestionCardDomIdOf(plan, question)),
     Option.orElse(() => manualInspectionRecordCardDomIdOf(plan, key))
   )

@@ -21,6 +21,7 @@ import {
 import {
   CombinedRecords,
   CombineRefusal,
+  type RecordReview,
   type Review,
 } from '@wildflowerhealthio/importer-core/review'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
@@ -83,6 +84,16 @@ const recordsByAnswerOf = (review: ReviewOfQuestion, question: Question): Record
   )
   return { asked, answered }
 }
+
+/**
+ * Whether the record `recordReview` is of has a card of its own: one not
+ * decided by a question, and one that is but has server records it may be
+ * (its `possibleMerges`), which only a record others are combined into has,
+ * from those of them the server may hold. Which of those it is is asked
+ * there, once who it is has been answered.
+ */
+const hasCardOfItsOwn = ({ entry, possibleMerges }: RecordReview): boolean =>
+  !isDecidedByQuestion(entry) || possibleMerges.length > 0
 
 /** Whether `title` is written all in capitals. */
 const isAllCapitals = (title: string): boolean => title === title.toUpperCase()
@@ -450,6 +461,7 @@ export {
   canBeTicked,
   decidedTogetherOf,
   differencesOf,
+  hasCardOfItsOwn,
   isDecidedByQuestion,
   keysDecidedByAnswer,
   recordsByAnswerOf,
