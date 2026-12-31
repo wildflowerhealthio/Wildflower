@@ -1,13 +1,24 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
-import { ImportPlan, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import { ImportPlan, RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import {
+  combineIncomingRecords,
+  editOfTerminalFrom,
   recordsToCombineOf,
   synthesizedCombinationOf,
 } from '@wildflowerhealthio/importer-core/review'
 import { Either, Option } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { planOfEntries, reviewedPlanOf, tyraFrom } from '../plan.test-helpers.ts'
+import {
+  incomingRecordOf,
+  needingDecision,
+  planOfEntries,
+  probableMatch,
+  reviewedPlanOf,
+  STORED_TYRA,
+  tyraFrom,
+  tyraWire,
+} from '../plan.test-helpers.ts'
 import * as CombinedRecordText from '../wording/combined-record-text.ts'
 import { NOT_USED_HEADING, SHOW_VALUES_LABEL, showAllLabel } from '../wording/plan-text.ts'
 import { type ValuesSetAsideLine, valuesSetAsideLinesOf } from './values-set-aside-lines.ts'
@@ -15,11 +26,13 @@ import { ValuesSetAsideList } from './values-set-aside-list.tsx'
 
 afterEach(cleanup)
 
-/** The lines of the values set aside when the Tyras of `entries` are combined, the first kept. */
-const linesOf = (entries: Parameters<typeof planOfEntries>[0]): readonly ValuesSetAsideLine[] => {
-  const plan = planOfEntries(entries)
+/** The lines of the values set aside when the records of `records` in `plan` are combined, the first kept. */
+const linesOfPlan = (
+  plan: ImportPlan.Type,
+  records: readonly RecordKeyed.Type[]
+): readonly ValuesSetAsideLine[] => {
   const recordsToCombine = Option.getOrThrow(
-    recordsToCombineOf(plan, entries.map(RecordKeyed.keyOf))
+    recordsToCombineOf(plan, records.map(RecordKeyed.keyOf))
   )
   const { valuesSetAside } = Either.getOrThrow(synthesizedCombinationOf(plan, recordsToCombine))
   const review = reviewedPlanOf(plan)
@@ -34,6 +47,30 @@ const linesOf = (entries: Parameters<typeof planOfEntries>[0]): readonly ValuesS
     review,
     { terminal: recordsToCombine.terminal, whereItGoes },
     valuesSetAside
+  )
+}
+
+/** The lines of the values set aside when the Tyras of `entries` are combined, the first kept. */
+const linesOf = (entries: Parameters<typeof planOfEntries>[0]): readonly ValuesSetAsideLine[] =>
+  linesOfPlan(planOfEntries(entries), entries)
+
+/** `plan` once the records of `records` are combined, the first kept, with the combined record's JSON as its edit, as the dialog sends it. */
+const planCombinedAsDialogDoes = (
+  plan: ImportPlan.Type,
+  records: readonly RecordKeyed.Type[]
+): ImportPlan.Type => {
+  const recordsToCombine = Option.getOrThrow(
+    recordsToCombineOf(plan, records.map(RecordKeyed.keyOf))
+  )
+  const synthesizedCombination = Either.getOrThrow(synthesizedCombinationOf(plan, recordsToCombine))
+  return Either.getOrThrow(
+    combineIncomingRecords(plan, {
+      ...recordsToCombine,
+      editOfTerminal: editOfTerminalFrom(
+        synthesizedCombination,
+        synthesizedCombination.synthesized
+      ),
+    })
   )
 }
 
@@ -72,6 +109,75 @@ describe('valuesSetAsideLinesOf', () => {
 
     expect(lines.map(({ text }) => text)).toEqual([
       'name: Ms Tyra Belle Banks is used, and covers Tyra Banks from a.har.',
+    ])
+  })
+
+  it('names a record with records combined into it by them too, as what it states is their combined JSON', () => {
+    // Arrange — u.har states no gender; v.har's male goes into u.har's combined JSON
+    const fromA = tyraFrom('a.har', { gender: 'female' })
+    const fromU = tyraFrom('u.har')
+    const fromV = tyraFrom('v.har', { gender: 'male' })
+    const plan = planCombinedAsDialogDoes(planOfEntries([fromA, fromU, fromV]), [fromU, fromV])
+
+    // Act
+    const lines = linesOfPlan(plan, [fromA, fromU])
+
+    // Assert
+    expect(lines.map(({ text }) => text)).toEqual([
+      'gender: female is used; male from Tyra Banks from u.har and the records combined into it is not.',
+    ])
+  })
+
+  it('names the kept record by what it writes into the existing record it goes into', () => {
+    // Arrange — a.har's Tyra goes into the stored Tyra; b.har's fuller name covers hers
+    const kept = needingDecision(incomingRecordOf(tyraWire(), 'Tyra Banks', 'a.har'), [
+      probableMatch(STORED_TYRA),
+    ])
+    const fromB = tyraFrom('b.har', { name: [{ family: 'Banks', given: ['Tyra', 'Belle'] }] })
+    const plan = ImportPlan.choose(
+      planOfEntries([kept, fromB]),
+      [RecordKeyed.keyOf(kept)],
+      RecordChoice.mergeTakingNoField(STORED_TYRA)
+    )
+
+    // Act
+    const lines = linesOfPlan(plan, [kept, fromB])
+
+    // Assert
+    expect(lines.map(({ text }) => text)).toEqual([
+      'name: Tyra Belle Banks is used, and covers Tyra Banks from a.har as it goes into the existing record Tyra Banks.',
+    ])
+  })
+
+  it('names two values one record states on one line apart under Show values, each by its own key', () => {
+    const lines = linesOf([
+      tyraFrom('k.har', {
+        name: [{ text: 'Tyra Belle Banks', family: 'Banks', given: ['Tyra', 'Belle'] }],
+      }),
+      tyraFrom('l.har', {
+        name: [
+          { family: 'Banks', given: ['Tyra'], prefix: ['Dr'] },
+          { family: 'BANKS', given: ['TYRA'] },
+        ],
+      }),
+    ])
+
+    expect(
+      lines.map(({ text, wholeValues }) => ({
+        text,
+        wholeValues: Option.map(wholeValues, (values) =>
+          values.map(({ key, label }) => [key, label])
+        ),
+      }))
+    ).toEqual([
+      {
+        text: 'name: Dr Tyra Belle Banks is used, and covers Dr Tyra Banks from Tyra Banks from l.har and TYRA BANKS from Tyra Banks from l.har.',
+        wholeValues: Option.some([
+          ['used', 'Used'],
+          ['set-aside-0', 'From Tyra Banks from l.har: Dr Tyra Banks'],
+          ['set-aside-1', 'From Tyra Banks from l.har: TYRA BANKS'],
+        ]),
+      },
     ])
   })
 

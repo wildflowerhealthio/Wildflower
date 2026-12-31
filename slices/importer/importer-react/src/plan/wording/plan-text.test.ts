@@ -982,8 +982,8 @@ describe('the record editor’s text', () => {
   })
 })
 
-describe('the confirm before a choice change removes edits or takes records out of merges', () => {
-  it('speaks of the merged record’s JSON for a record with records combined into it, which stay merged', () => {
+describe('the confirm before a choice change removes edits or takes records out of combinations', () => {
+  it('speaks of the combined record’s JSON for a record with records combined into it, which stay combined', () => {
     expect(
       choiceChangeConfirmWording(ChoiceChangeConfirmScope.KeptRecord({ takenOut: Option.none() }))
     ).toEqual({
@@ -993,7 +993,7 @@ describe('the confirm before a choice change removes edits or takes records out 
     })
   })
 
-  it('names the kept records whose JSON keeps what records taken out of their merges added, for one record and several, out of one merge and several', () => {
+  it('says what stays with the kept records and what goes with the records taken out of their combinations, for one record and several, out of one combination and several', () => {
     expect([
       choiceChangeConfirmWording(
         ChoiceChangeConfirmScope.TakenOutOfCombination({
@@ -1010,14 +1010,39 @@ describe('the confirm before a choice change removes edits or takes records out 
     ]).toEqual([
       {
         title: 'Take this record out of the combination?',
-        line: "What it added to Tyra Banks from a.har stays in that record's JSON. Nothing is removed from it: to take out what this record added, edit Tyra Banks from a.har.",
+        line: "What it added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har, and records that reference it will reference it again.",
         confirmLabel: 'Change and take out',
       },
       {
         title: 'Take 3 records out of their combinations?',
-        line: "What they added to Tyra Banks from a.har and Jo Park from c.har stays in those records' JSON. Nothing is removed from it: to take out what these records added, edit Tyra Banks from a.har and Jo Park from c.har.",
+        line: "What they added to Tyra Banks from a.har and Jo Park from c.har stays in those records' JSON: to take that out, edit Tyra Banks from a.har and Jo Park from c.har. Their identifiers no longer go with Tyra Banks from a.har and Jo Park from c.har, and records that reference them will reference them again.",
         confirmLabel: 'Change and take out',
       },
+    ])
+  })
+
+  it('says what records taken out of combinations leave and take after the edits a change removes, and that a combined record’s JSON is among several removed', () => {
+    const takenOut = Option.some({ takenOut: 2, keptRecords: ['Tyra Banks from a.har'] as const })
+    expect([
+      choiceChangeConfirmWording(ChoiceChangeConfirmScope.Record({ takenOut })).line,
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.Records({
+          editsRemoved: 3,
+          combinedJsons: 2,
+          takenOut: Option.none(),
+        })
+      ).line,
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.RecordsAndLaterRecords({
+          editsRemoved: 2,
+          combinedJsons: 1,
+          takenOut: Option.none(),
+        })
+      ).line,
+    ]).toEqual([
+      "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost. This change also takes 2 records out of their combinations with Tyra Banks from a.har. What they added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Their identifiers no longer go with Tyra Banks from a.har, and records that reference them will reference them again.",
+      "3 of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost, and so will 2 combined records' JSON, though the records stay combined.",
+      "Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost, and so will a combined record's JSON, though the records stay combined.",
     ])
   })
 
@@ -1319,7 +1344,7 @@ describe('combined records', () => {
     expect([editChipOf(0), editChipOf(1)]).toEqual(['Edited', 'Combined'])
   })
 
-  it('says where a merged record goes by where its kept record goes, in one sentence with four endings', () => {
+  it('says where a combined record goes by where its kept record goes, in one sentence with four endings', () => {
     const kept = 'Tyra Banks from a.har'
     expect(
       [
@@ -1336,7 +1361,7 @@ describe('combined records', () => {
     ])
   })
 
-  it('counts the records merged into a kept record on its row, before its referrers, and says nothing of none', () => {
+  it('counts the records combined into a kept record on its row, before its referrers, and says nothing of none', () => {
     expect([
       recordReasonLine({ tag: 'New · no match', recordsCombinedIntoIt: 2, isUnneeded: false }),
       personReasonLine({
@@ -1352,7 +1377,7 @@ describe('combined records', () => {
     ])
   })
 
-  it('counts merged records among a line of counts, and not on the summary card or in what a write writes', () => {
+  it('counts combined records among a line of counts, and not on the summary card or in what a write writes', () => {
     const counts = countsOf({ Create: 1, CombinedIntoNewRecord: 2 })
     expect({
       groupLine: recordGroupLine(counts),
@@ -1365,7 +1390,7 @@ describe('combined records', () => {
     })
   })
 
-  it('names the merge dialog, its two steps and what each says, in words true wherever the merged record goes', () => {
+  it('names the combine dialog, its two steps and what each says, in words true wherever the combined record goes', () => {
     expect([
       COMBINE_WITH_IMPORTED_LABEL,
       combineIntoImportedOptionLabel('Tyra Banks from a.har'),
@@ -1444,7 +1469,7 @@ describe('combined records', () => {
     ])
   })
 
-  it('says where a record goes now on its line of the list, and where the merged record goes over its JSON', () => {
+  it('says where a record goes now on its line of the list, and where the combined record goes over its JSON', () => {
     const wheres = [
       WhereKeptRecordGoes.SavedAsNew(),
       WhereKeptRecordGoes.IntoServerRecord({ serverRecordTitle: 'T. Banks' }),

@@ -129,13 +129,17 @@ describe('FieldValueText.shownValueOfWire', () => {
 })
 
 describe('FieldValueText.shownEntryOfWire', () => {
-  it('says one entry of a list as the list of it reads, a name in full with its titles and suffixes, a scalar as itself, and an extension or a value that does not read as compact JSON', () => {
+  it('says one entry of a list as the list of it reads, a name from its parts with its titles and suffixes, else its text, a scalar as itself, and an extension or a value that does not read as compact JSON', () => {
     expect(
       (
         [
           ['name', { family: 'Banks', given: ['Tyra'], use: 'official' }],
           ['name', { family: 'Banks', given: ['Tyra'], prefix: ['Dr.'], suffix: ['Jr'] }],
-          ['name', { text: 'Dr. T. Banks', family: 'Banks', prefix: ['Dr.'] }],
+          [
+            'name',
+            { text: 'Tyra Belle Banks', family: 'Banks', given: ['Tyra', 'Belle'], prefix: ['Dr'] },
+          ],
+          ['name', { text: 'T. Banks' }],
           ['telecom', { system: 'phone', value: '555-0100' }],
           ['gender', 'female'],
           ['extension', { url: 'https://example.org/x', valueString: 'y' }],
@@ -145,7 +149,8 @@ describe('FieldValueText.shownEntryOfWire', () => {
     ).toEqual([
       { text: 'Tyra Banks (official)', whole: Option.none() },
       { text: 'Dr. Tyra Banks Jr', whole: Option.none() },
-      { text: 'Dr. T. Banks', whole: Option.none() },
+      { text: 'Dr Tyra Belle Banks', whole: Option.none() },
+      { text: 'T. Banks', whole: Option.none() },
       { text: 'phone 555-0100', whole: Option.none() },
       { text: 'female', whole: Option.none() },
       { text: '{"url":"https://example.org/x","valueString":"y"}', whole: Option.none() },

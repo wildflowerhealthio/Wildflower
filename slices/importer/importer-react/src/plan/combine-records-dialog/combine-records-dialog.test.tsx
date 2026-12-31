@@ -236,7 +236,7 @@ describe('CombineRecordsDialog', () => {
     ])
   })
 
-  it('tags the record the others are merged into Kept once two are ticked, whatever order they were ticked in, and no record before', async () => {
+  it('tags the record the others are combined into Kept once two are ticked, whatever order they were ticked in, and no record before', async () => {
     renderDialog()
     const keptRecords = (): readonly (string | null)[] =>
       within(dialog())
@@ -313,7 +313,7 @@ describe('CombineRecordsDialog', () => {
     })
   })
 
-  it('merges the others into the first in the import with the merged record as its edit, and closes', async () => {
+  it('combines the others into the first in the import with the combined record as its edit, and closes', async () => {
     const { combineIncomingRecords, onClosed } = renderDialog()
 
     await tickAndCheck([B, C, A])
@@ -345,7 +345,7 @@ describe('CombineRecordsDialog', () => {
     })
   })
 
-  it('makes the merge with the JSON as the reviewer changed it', async () => {
+  it('makes the combination with the JSON as the reviewer changed it', async () => {
     const { combineIncomingRecords } = renderDialog()
 
     await tickAndCheck([A, B])
@@ -364,7 +364,7 @@ describe('CombineRecordsDialog', () => {
     ])
   })
 
-  it('makes no edit when the merged record is the kept record as it stands', async () => {
+  it('makes no edit when the combined record is the kept record as it stands', async () => {
     const plain = [tyraFrom('x.har'), tyraFrom('y.har')]
     const { combineIncomingRecords } = renderDialog(planOfEntries(plain))
 
@@ -376,7 +376,7 @@ describe('CombineRecordsDialog', () => {
     )
   })
 
-  it('refuses an edit that changes the identifiers, above the actions, and stays open with nothing merged', async () => {
+  it('refuses an edit that changes the identifiers, above the actions, and stays open with nothing combined', async () => {
     const { combineIncomingRecords, onClosed } = renderDialog()
 
     await tickAndCheck([A, B])
@@ -394,7 +394,7 @@ describe('CombineRecordsDialog', () => {
     }).toEqual({ refusalSaysWhy: true, refusalIsAboveActions: true, merges: 0, closed: 0 })
   })
 
-  it('goes back to the list with the ticks as they were, keeps what was typed while they stay, makes the merged record anew for another selection, and changes nothing on Cancel', async () => {
+  it('goes back to the list with the ticks as they were, keeps what was typed while they stay, makes the combined record anew for another selection, and changes nothing on Cancel', async () => {
     const { combineIncomingRecords, onClosed } = renderDialog()
 
     await tickAndCheck([A, B])
@@ -547,7 +547,7 @@ describe('CombineRecordsDialog', () => {
     })
   })
 
-  it('makes the merged record once for a selection, however much is typed', async () => {
+  it('makes the combined record once for a selection, however much is typed', async () => {
     renderDialog()
     const madeBefore = vi.mocked(synthesizedCombinationOf).mock.calls.length
 
@@ -561,7 +561,7 @@ describe('CombineRecordsDialog', () => {
     }).toEqual({ madeAtStepTwo: 1, madeSince: 0 })
   })
 
-  it('says the merged record’s JSON replaces the edits of the ticked records, whose edits it was made from', async () => {
+  it('says the combined record’s JSON replaces the edits of the ticked records, whose edits it was made from', async () => {
     const editOfB = Schema.decodeUnknownSync(FhirResourceSchema)(
       tyraWire({ ...identifiedBy('b-2'), birthDate: '1990-01-02', communication: [] })
     )
@@ -581,7 +581,7 @@ describe('CombineRecordsDialog', () => {
     }).toEqual({ says: true, seededHasPhone: false })
   })
 
-  it('warns over the actions, then over the JSON, when a ticked record has another birth date than the kept one, and merges all the same', async () => {
+  it('warns over the actions, then over the JSON, when ticked records have different birth dates, and combines all the same', async () => {
     const bornLater = tyraFrom('l.har', { birthDate: '1995-07-08' })
     const bornLaterStill = tyraFrom('m.har', { birthDate: '1999-11-12' })
     const { combineIncomingRecords } = renderDialog(
@@ -636,7 +636,34 @@ describe('CombineRecordsDialog', () => {
     })
   })
 
-  it('closes at once while the JSON is as made, and asks first once something is typed, by Cancel, Escape, its × and a click outside', async () => {
+  it('warns when two ticked records have different birth dates though the kept record states none', async () => {
+    const noBirthDate = tyraFrom('g.har', { birthDate: undefined })
+    renderDialog(
+      planOfEntries([
+        noBirthDate,
+        tyraFrom('h.har', { birthDate: '1990-01-02' }),
+        tyraFrom('i.har', { birthDate: '1985-06-07' }),
+      ])
+    )
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tyra Banks from g.har' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tyra Banks from h.har' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tyra Banks from i.har' }))
+
+    expect(
+      within(dialog()).queryByText(
+        differentEntitiesWarning([
+          {
+            record: 'Tyra Banks from h.har',
+            other: 'Tyra Banks from i.har',
+            evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
+          },
+        ])
+      ) !== null
+    ).toBe(true)
+  })
+
+  it('closes at once while the JSON is as made, and asks first once something is typed, by Cancel, Escape, its ×, a click outside and an Escape the browser will not let be refused', async () => {
     const { onClosed } = renderDialog()
     await tickAndCheck([A, B])
     pressEscape(dialog())
@@ -656,6 +683,14 @@ describe('CombineRecordsDialog', () => {
       outside: async () => {
         fireEvent.click(dialog(), { target: dialog() })
       },
+      // What Chromium does on Escape with no click or keystroke since the last refusal.
+      unrefusable: async () => {
+        const element = dialog()
+        act(() => {
+          fireEvent(element, new Event('cancel', { cancelable: false }))
+          if (element instanceof HTMLDialogElement) element.close()
+        })
+      },
     }
     for (const [way, close] of Object.entries(ways)) {
       // oxlint-disable-next-line no-await-in-loop -- one way to close after another, each answered
@@ -669,6 +704,7 @@ describe('CombineRecordsDialog', () => {
     const keptAfterGoingBack = {
       json: combinedJson().value === typedJson,
       closed: typed.onClosed.mock.calls.length,
+      open: dialog().hasAttribute('open'),
     }
     await userEvent.click(screen.getByRole('button', { name: CANCEL_LABEL }))
     const line = within(loseTypedConfirm() ?? document.body).getByText(
@@ -685,8 +721,8 @@ describe('CombineRecordsDialog', () => {
       merges: typed.combineIncomingRecords.mock.calls.length,
     }).toEqual({
       closedUntyped: 1,
-      askedBy: { cancel: true, escape: true, close: true, outside: true },
-      keptAfterGoingBack: { json: true, closed: 0 },
+      askedBy: { cancel: true, escape: true, close: true, outside: true, unrefusable: true },
+      keptAfterGoingBack: { json: true, closed: 0, open: true },
       line: LOSE_TYPED_COMBINED_JSON_LINE,
       closed: 1,
       merges: 0,
@@ -792,7 +828,7 @@ describe('CombineRecordsButton', () => {
     return combineIncomingRecords
   }
 
-  it('is offered only while two or more records of the type can be merged', () => {
+  it('is offered only while two or more records of the type can be combined', () => {
     const offered = [
       planOfEntries([fromA, fromB]),
       planOfEntries([fromA]),
@@ -812,7 +848,7 @@ describe('CombineRecordsButton', () => {
     expect(offered).toEqual([true, false, false, false])
   })
 
-  it('opens the merge dialog, merges through the import’s action, and puts focus back on itself', async () => {
+  it('opens the combine dialog, combines through the import’s action, and puts focus back on itself', async () => {
     const combineIncomingRecords = renderButton(planOfEntries([fromA, fromB]))
     const button = screen.getByRole('button', { name: combineRecordsLabel('Patient') })
 
@@ -834,7 +870,7 @@ describe('CombineRecordsButton', () => {
     })
   })
 
-  it('hands focus to the heading over it when the merge leaves fewer than two records to merge, which takes it away', async () => {
+  it('hands focus to the heading over it when the combination leaves fewer than two records to combine, which takes it away', async () => {
     // Arrange — a page whose combination is applied to the plan it shows
     const Page = (): JSX.Element => {
       const [plan, setPlan] = useState(() => planOfEntries([fromA, fromB]))

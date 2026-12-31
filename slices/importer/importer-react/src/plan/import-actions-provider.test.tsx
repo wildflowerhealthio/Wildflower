@@ -370,7 +370,7 @@ describe('ImportActionsProvider', () => {
     }).toEqual({ outcomes: ['Cancelled', 'Cancelled'], changes: 0 })
   })
 
-  it('asks before taking a record out of a merge whose kept record is edited, naming the kept record, and asks nothing when it is not', async () => {
+  it('asks before taking a record out of a combination whose kept record is edited, naming the kept record, and asks nothing when it is not', async () => {
     // Arrange
     const edited = combinedTyrasPlan(true)
     const [first, second] = edited.merged
@@ -378,7 +378,7 @@ describe('ImportActionsProvider', () => {
     const { providedActions } = renderHost(edited.plan, importActionsOf({ changeChoices }))
     const confirm = (name: string): HTMLElement => screen.getByRole('dialog', { name })
 
-    // Act — one taken out, then both, then one out of a merge with no edit
+    // Act — one taken out, then both, then one out of a combination with no edit
     act(() => {
       void providedActions().makeChoice([RecordKeyed.keyOf(first)], RecordChoice.SaveAsNewRecord())
     })
@@ -416,15 +416,15 @@ describe('ImportActionsProvider', () => {
         made: uneditedChanges.mock.calls.length,
       },
     }).toEqual({
-      one: "What it added to Tyra Banks from a.har stays in that record's JSON. Nothing is removed from it: to take out what this record added, edit Tyra Banks from a.har.",
+      one: "What it added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har, and records that reference it will reference it again.",
       madeOnTakeOut: 1,
-      both: "What they added to Tyra Banks from a.har stays in that record's JSON. Nothing is removed from it: to take out what these records added, edit Tyra Banks from a.har.",
+      both: "What they added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Their identifiers no longer go with Tyra Banks from a.har, and records that reference them will reference them again.",
       unedited: { outcome: 'Changed', asked: false, made: 1 },
     })
   })
 
-  it('words a change of a kept record’s choice that removes its edit as removing the merged record’s JSON, which keeps the records merged', () => {
-    // Arrange — the kept record saved as new, its edit the merged record's JSON; picking an existing record for it removes that edit
+  it('words a change of a kept record’s choice that removes its edit as removing the combined record’s JSON, which keeps the records combined', () => {
+    // Arrange — the kept record saved as new, its edit the combined record's JSON; picking an existing record for it removes that edit
     const { plan, kept } = combinedTyrasPlan(true)
     const { providedActions } = renderHost(plan, importActionsOf())
 
@@ -441,6 +441,56 @@ describe('ImportActionsProvider', () => {
     }).toEqual({
       line: "This record's JSON holds what combining put together from the records combined into it, and any changes made to it. It was made for this record's current choice, so changing it removes it. The records stay combined.",
       action: true,
+    })
+  })
+
+  it('says both when a change removes an edit and takes a record out of a combination whose kept record keeps its edit, and says a combined record’s JSON is among several edits removed', () => {
+    // Arrange — a.har's Tyra kept and edited, b.har's and c.har's combined into her; d.har's Tyra edited
+    const { plan: combined, kept, merged } = combinedTyrasPlan(true)
+    const editedD = tyraFrom('d.har')
+    const plan = ImportPlan.setEdit(
+      Either.getOrThrow(
+        combineIncomingRecords(planOfEntries([kept, ...merged, editedD]), {
+          terminal: RecordKeyed.keyOf(kept),
+          otherConstituents: merged.map(RecordKeyed.keyOf),
+          editOfTerminal: ImportPlan.get(combined, RecordKeyed.keyOf(kept)).pipe(
+            Option.flatMap((entry) => entry.edit)
+          ),
+        })
+      ),
+      RecordKeyed.keyOf(editedD),
+      Option.some(IncomingResource.resourceOf(editedD))
+    )
+    const { providedActions } = renderHost(plan, importActionsOf())
+    const lineOf = (title: string): string | null =>
+      within(screen.getByRole('dialog', { name: title })).getByText(/^1 of these|^2 of these/u)
+        .textContent
+
+    // Act — b.har's Tyra out of the combination beside d.har's edit; then the kept record beside d.har
+    act(() => {
+      void providedActions().makeChoice(
+        [RecordKeyed.keyOf(merged[0]), RecordKeyed.keyOf(editedD)],
+        RecordChoice.mergeTakingNoField(STORED_TYRA)
+      )
+    })
+    const withTakenOut = lineOf('Remove your edits to 1 record?')
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    })
+    act(() => {
+      void providedActions().makeChoice(
+        [RecordKeyed.keyOf(kept), RecordKeyed.keyOf(editedD)],
+        RecordChoice.mergeTakingNoField(STORED_TYRA)
+      )
+    })
+    const withCombinedJson = lineOf('Remove your edits to 2 records?')
+
+    // Assert
+    expect({ withTakenOut, withCombinedJson }).toEqual({
+      withTakenOut:
+        "1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost. This change also takes a record out of its combination with Tyra Banks from a.har. What it added to Tyra Banks from a.har stays in that record's JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no longer go with Tyra Banks from a.har, and records that reference it will reference it again.",
+      withCombinedJson:
+        "2 of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost, and so will a combined record's JSON, though the records stay combined.",
     })
   })
 

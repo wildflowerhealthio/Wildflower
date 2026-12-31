@@ -87,6 +87,13 @@ const ControlledDialogNonDismissable = ({
   )
 }
 
+/** The dialog named "Edit". */
+const editDialog = (): HTMLDialogElement => {
+  const dialog = screen.getByRole('dialog', { name: 'Edit' })
+  if (!(dialog instanceof HTMLDialogElement)) throw new Error('expected a <dialog>')
+  return dialog
+}
+
 describe('Dialog', () => {
   it('calls showModal when transitioning from closed to open', () => {
     // Arrange
@@ -221,6 +228,113 @@ describe('Dialog', () => {
       closed: 0,
       open: true,
     })
+  })
+
+  it('asks onCancel once the browser closes it without letting it be refused, and shows itself again when refused', () => {
+    // Arrange
+    const onClose = vi.fn()
+    const asked: boolean[] = []
+    render(
+      <Dialog
+        open={true}
+        title="Edit"
+        onClose={onClose}
+        onCancel={(event) => {
+          asked.push(event.cancelable)
+          event.preventDefault()
+        }}
+      >
+        Body
+      </Dialog>
+    )
+    const dialog = editDialog()
+
+    // Act — what Chromium does on ESC with no click or keystroke since the
+    // last refusal: a cancel that cannot be refused, then the close.
+    fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: false }))
+    act(() => {
+      dialog.close()
+    })
+
+    // Assert
+    expect({ asked, closed: onClose.mock.calls.length, open: dialog.hasAttribute('open') }).toEqual(
+      { asked: [true], closed: 0, open: true }
+    )
+  })
+
+  it('closes, calling onClose once, when the browser closes it and onCancel lets it', () => {
+    // Arrange
+    const onClose = vi.fn()
+    const onCancel = vi.fn()
+    render(
+      <Dialog open={true} title="Edit" onClose={onClose} onCancel={onCancel}>
+        Body
+      </Dialog>
+    )
+    const dialog = editDialog()
+
+    // Act
+    act(() => {
+      dialog.close()
+    })
+
+    // Assert
+    expect({
+      asked: onCancel.mock.calls.length,
+      closed: onClose.mock.calls.length,
+      open: dialog.hasAttribute('open'),
+    }).toEqual({ asked: 1, closed: 1, open: false })
+  })
+
+  it('shows itself again under a dialog shown over it that refused, when the browser closes both without letting them be refused', () => {
+    // Arrange — a sheet, and an editor shown over it that has something to lose
+    const sheetClosed = vi.fn()
+    const editorClosed = vi.fn()
+    render(
+      <>
+        <Dialog open={true} title="Sheet" onClose={sheetClosed}>
+          Sheet
+        </Dialog>
+        <Dialog
+          open={true}
+          title="Editor"
+          onClose={editorClosed}
+          onCancel={(event) => {
+            event.preventDefault()
+          }}
+        >
+          Editor
+        </Dialog>
+      </>
+    )
+    const [sheet, editor] = ['Sheet', 'Editor'].map((name) => {
+      const dialog = screen.getByRole('dialog', { name })
+      if (!(dialog instanceof HTMLDialogElement)) throw new Error('expected a <dialog>')
+      return dialog
+    })
+    if (sheet === undefined || editor === undefined) throw new Error('expected two dialogs')
+    const shown: string[] = []
+    // oxlint-disable-next-line typescript/unbound-method -- called on its element below
+    const showModal = HTMLDialogElement.prototype.showModal
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (
+      this: HTMLDialogElement
+    ) {
+      shown.push(this === sheet ? 'sheet' : 'editor')
+      showModal.call(this)
+    })
+
+    // Act — what Chromium does with dialogs opened without a click or keystroke between: the topmost closes first
+    act(() => {
+      editor.close()
+      sheet.close()
+    })
+
+    // Assert — the editor shows again, then the sheet, then the editor over it once more
+    expect({
+      open: [sheet.hasAttribute('open'), editor.hasAttribute('open')],
+      closed: [sheetClosed.mock.calls.length, editorClosed.mock.calls.length],
+      shown,
+    }).toEqual({ open: [true, true], closed: [0, 0], shown: ['editor', 'sheet', 'editor'] })
   })
 
   it('names the × close button "Close" for assistive tech', () => {
