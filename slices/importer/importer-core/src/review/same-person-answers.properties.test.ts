@@ -1,8 +1,19 @@
+import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Either, FastCheck as fc, Option, Order, pipe } from 'effect'
+import {
+  Array as Arr,
+  Either,
+  Equal,
+  Equivalence,
+  FastCheck as fc,
+  Option,
+  Order,
+  pipe,
+} from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  FileSetMember,
   type FileSetRecord,
   ImportPlan,
   RecordChoice,
@@ -295,57 +306,174 @@ const afterStep = (plan: ImportPlan.Type, { act, index, option }: Step): ImportP
   return Either.getOrElse(answered(plan, question, onePerson), () => plan)
 }
 
+/** Whether the record at `position` is picked by `mask`, a number read as bits. */
+const isPickedByMask = (mask: number, position: number): boolean =>
+  Math.floor(mask / 2 ** position) % 2 === 1
+
+/** The literal the record of `fileSetRecord` is written under in `plan`, its terminal record's or the server record's; `None` when it is not added. */
+const literalWhereAddedIn = (
+  plan: ImportPlan.Type,
+  fileSetRecord: FileSetRecord.Type
+): Option.Option<string> =>
+  pipe(
+    ImportPlan.get(plan, keyOf(fileSetRecord)),
+    Option.flatMap((entry) => ImportPlan.idIfAdded(plan, entry)),
+    Option.map((id) => `${fileSetRecord.resource.resourceType}/${id}`)
+  )
+
+/**
+ * Where each result of `generated` should land in `plan`: on the person its
+ * own file holds or names; for one by a card number in a file that holds
+ * nobody, on the one literal every Patient carrying that number is written
+ * under. `None` where it should land on nobody: that person, or one of
+ * those, is not added, or they are written under several.
+ */
+const expectedLandingsIn = (
+  plan: ImportPlan.Type,
+  { people, results }: GeneratedPeople
+): readonly (readonly [FileSetRecord.Type, Option.Option<string>])[] =>
+  results.map((result) => {
+    const ownPerson = people.find((person) =>
+      Equal.equals(FileSetMember.takenFrom(person), FileSetMember.takenFrom(result))
+    )
+    if (ownPerson !== undefined) return [result, literalWhereAddedIn(plan, ownPerson)] as const
+    const card =
+      result.resource.resourceType === 'Observation'
+        ? result.resource.subject?.identifier?.value
+        : undefined
+    const holders = people.filter(
+      (person) =>
+        person.resource.resourceType === 'Patient' &&
+        person.resource.identifier.some(({ value }) => value === card)
+    )
+    const landings = Option.all(holders.map((holder) => literalWhereAddedIn(plan, holder)))
+    return [
+      result,
+      Option.flatMap(landings, (literals) => onlyElement(Arr.dedupe(literals))),
+    ] as const
+  })
+
+/** A tick mask ({@link isPickedByMask}) that ticks every record a question can ask about. */
+const ALL_TICKED = 2 ** 6 - 1
+
+/** The questions of `plan` with a record that still waits for the answer. */
+const openQuestionsOf = (plan: ImportPlan.Type): readonly SamePersonQuestion.Type[] =>
+  SamePersonQuestion.questionsOf(plan).filter(
+    (question) => SamePersonQuestion.stillUndecidedOf(plan, question).length > 0
+  )
+
 describe('Same-person questions, whatever the reviewer did before', () => {
-  it('should accept what each open question ticks, and each answer should leave fewer records asked about and no more decisions', () => {
+  it('should accept any ticks of an open question, put on one record only those ticked together, and land each result on its own file’s person, else on the one record a number names, else on nobody', () => {
     fc.assert(
       fc.property(
         generatedPeopleArbitrary,
         fc.array(stepArbitrary, { maxLength: 8 }),
-        ({ people, results, heldByName }, steps) => {
-          // Arrange
-          const plan = Arr.reduce(
+        fc.nat(),
+        fc.oneof(fc.constant(ALL_TICKED), fc.nat({ max: ALL_TICKED })),
+        (generated, steps, questionIndex, tickMask) => {
+          // Arrange — the last plan along the steps with a question open
+          const plans = Arr.scan(
             steps,
-            planOnServer([...people, ...results], heldByName),
+            planOnServer([...generated.people, ...generated.results], generated.heldByName),
             afterStep
           )
+          const lastOpen = Arr.findLast(plans, (plan) => openQuestionsOf(plan).length > 0)
+          if (Option.isNone(lastOpen)) return
+          const plan = lastOpen.value
+          const openQuestions = openQuestionsOf(plan)
+          const question = openQuestions[questionIndex % openQuestions.length]
+          if (question === undefined) return
+          const ticked = SamePersonQuestion.stillAskedAboutOf(plan, question)
+            .filter((_, position) => isPickedByMask(tickMask, position))
+            .map(({ entry }) => keyOf(entry))
           const stillAsked = (inPlan: ImportPlan.Type): number =>
-            SamePersonQuestion.questionsOf(inPlan).flatMap((question) =>
-              SamePersonQuestion.stillUndecidedOf(inPlan, question)
+            SamePersonQuestion.questionsOf(inPlan).flatMap((asked) =>
+              SamePersonQuestion.stillUndecidedOf(inPlan, asked)
             ).length
+          /** Where the record under `key` is written in `inPlan`, or which record it is one with, by its terminal record's designation. */
+          const placeIn = (inPlan: ImportPlan.Type, key: RecordKey.Type): Option.Option<string> =>
+            Option.flatMap(ImportPlan.get(inPlan, key), (entry) =>
+              Option.orElse(
+                Option.map(
+                  ImportPlan.idIfAdded(inPlan, entry),
+                  (id) => `${entry.record.resource.resourceType}/${id}`
+                ),
+                () =>
+                  Option.map(
+                    ImportPlan.terminalEntryOf(inPlan, entry),
+                    (terminal) => `one with ${RecordDesignation.designationOf(terminal)}`
+                  )
+              )
+            )
+
+          /** Whether two places are one: both known, and equal. */
+          const isOnOneRecord = (
+            first: Option.Option<string>,
+            second: Option.Option<string>
+          ): boolean =>
+            Option.isSome(first) && Option.getEquivalence(Equivalence.string)(first, second)
+
+          /** Whether the record under `key` is one of those said to be one: ticked, or one with a ticked record already. */
+          const isSaidToBeOne = (key: RecordKey.Type): boolean =>
+            ticked.length > 1 &&
+            ticked.some(
+              (tickedKey) =>
+                RecordKeyed.sameKey(tickedKey, key) ||
+                isOnOneRecord(placeIn(plan, tickedKey), placeIn(plan, key))
+            )
 
           // Act
-          const outcomes = SamePersonQuestion.questionsOf(plan)
-            .filter((question) => SamePersonQuestion.stillUndecidedOf(plan, question).length > 0)
-            .flatMap((question) => {
-              const ticked = SamePersonQuestion.tickedAtFirstOf(
-                SamePersonQuestion.stillAskedAboutOf(plan, question)
-              )
-              return [[], ...(ticked.length > 0 ? [ticked] : [])].map((onePerson) =>
-                Either.match(answered(plan, question, onePerson), {
-                  onLeft: (refusal) => ({ refusal }),
-                  onRight: (after) => ({
-                    asksOfFewer: stillAsked(after) < stillAsked(plan),
-                    isAnotherDecision:
-                      ImportPlan.keysToDecide(after).length > ImportPlan.keysToDecide(plan).length,
-                    isOpenWhenKeptSeparate:
-                      onePerson.length === 0 &&
-                      SamePersonQuestion.stillUndecidedOf(after, question).length > 0,
-                  }),
-                })
-              )
-            })
+          const after = answered(plan, question, ticked)
 
           // Assert
-          expect(outcomes).toEqual(
-            outcomes.map(() => ({
+          const keys = question.records.map(({ entry }) => keyOf(entry))
+          const resolution = Either.map(after, resolutionOf)
+          expect(
+            Either.map(Either.all([after, resolution]), ([answeredPlan, answeredResolution]) => ({
+              asksOfFewer: stillAsked(answeredPlan) < stillAsked(plan),
+              isAnotherDecision:
+                ImportPlan.keysToDecide(answeredPlan).length > ImportPlan.keysToDecide(plan).length,
+              isOpenWhenKeptSeparate:
+                ticked.length < 2 &&
+                SamePersonQuestion.stillUndecidedOf(answeredPlan, question).length > 0,
+              joinedUnticked: keys.flatMap((first, position) =>
+                keys
+                  .slice(position + 1)
+                  .filter(
+                    (second) =>
+                      isOnOneRecord(placeIn(answeredPlan, first), placeIn(answeredPlan, second)) &&
+                      !(isSaidToBeOne(first) && isSaidToBeOne(second)) &&
+                      !isOnOneRecord(placeIn(plan, first), placeIn(plan, second))
+                  )
+              ),
+              landings: expectedLandingsIn(answeredPlan, generated).map(([result, expected]) => {
+                const landed = resolvedOf(answeredResolution, result).resolvedReferences.map(
+                  ({ reference }) => reference.reference
+                )
+                return Option.match(expected, {
+                  onSome: (literal) => landed.every((reference) => reference === literal),
+                  onNone: () =>
+                    landed.every(
+                      (reference) =>
+                        !generated.people.some((person) =>
+                          Option.contains(literalWhereAddedIn(answeredPlan, person), reference)
+                        )
+                    ),
+                })
+              }),
+            }))
+          ).toEqual(
+            Either.right({
               asksOfFewer: true,
               isAnotherDecision: false,
               isOpenWhenKeptSeparate: false,
-            }))
+              joinedUnticked: [],
+              landings: generated.results.map(() => true),
+            })
           )
         }
       ),
-      { numRuns: numRunsFor({ base: 200 }) }
+      { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 })

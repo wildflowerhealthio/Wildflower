@@ -28,7 +28,11 @@ import {
 } from '../testing/same-person.test-helpers.ts'
 import { applySamePersonAnswer } from './apply-same-person-answer.ts'
 import { chooseExisting } from './choose-existing.ts'
-import { CombineRefusal, recordsToCombineOf } from './combine-incoming-records.ts'
+import {
+  combineIncomingRecords,
+  CombineRefusal,
+  recordsToCombineOf,
+} from './combine-incoming-records.ts'
 import { possibleMergesOf, possibleMergesOfRecord } from './possible-merges.ts'
 import { editOfTerminalFrom, synthesizedCombinationOf } from './synthesize-combined-resource.ts'
 
@@ -265,6 +269,23 @@ describe('A reference a combination copies', () => {
     // Act & Assert
     expect(generalPractitionersOf(plan)).toEqual([null])
   })
+
+  it('should stay unlinked when its own file does not say whom it means, though the kept record’s file holds one by the same number', () => {
+    // Arrange — c.har holds no doctor; the kept record's a.har holds Zed and names him by the number
+    const naming = (display: string): object => [{ ...generalPractitioner[0], display }]
+    const youngInD = doctorSeven('d.har', 'Young')
+    const people = [
+      tyraIn('a.har', { generalPractitioner: naming('Dr Zed') }),
+      tyraIn('c.har', { generalPractitioner: naming('Dr Young') }),
+    ]
+    const plan = saidToBeOne(
+      keptSeparate(planOf([...people, zed, youngInD]), [zed, youngInD]),
+      people
+    )
+
+    // Act & Assert
+    expect(generalPractitionersOf(plan)).toEqual([literalOf(zed), null])
+  })
 })
 
 describe('One person, of whom one record has an uncertain server match', () => {
@@ -352,6 +373,70 @@ describe('One person, of whom one record has an uncertain server match', () => {
     expect(answered).toEqual(
       Either.left(CombineRefusal.GoesToExistingRecord({ record: keyOf(other) }))
     )
+  })
+})
+
+describe('A record of an uncertain server match combined by hand into one already decided', () => {
+  const storedTyra = stored({ resourceType: 'Patient', id: 'p-1' })
+  const uncertain = personIn('uncertain.har', { birthDate: BORN, healthCard: '1234' })
+  const decided = personIn('decided.har', { birthDate: BORN, healthCard: '1234' })
+  const people = [decided, uncertain]
+  const server = serverHolding([[keyOf(uncertain), fuzzyMatches([storedTyra, 'possible'])]])
+  const combinedByHand = (plan: ImportPlan.Type): ImportPlan.Type =>
+    Either.getOrThrow(
+      combineIncomingRecords(plan, {
+        terminal: keyOf(decided),
+        otherConstituents: [keyOf(uncertain)],
+        editOfTerminal: Option.none(),
+      })
+    )
+
+  it('should ask which server record they are, as an answer does, when the kept record was saved as new', () => {
+    // Arrange
+    const savedAsNew = ImportPlan.choose(
+      planOf(people, server),
+      [keyOf(decided)],
+      RecordChoice.SaveAsNewRecord()
+    )
+
+    // Act
+    const asked = [combinedByHand(savedAsNew), saidToBeOne(savedAsNew, people)].map(
+      ImportPlan.keysToDecide
+    )
+
+    // Assert
+    expect(asked).toEqual([[keyOf(decided)], [keyOf(decided)]])
+  })
+
+  it('should take them all to the server record the kept record was sent to', () => {
+    // Arrange
+    const sent = Option.getOrThrow(
+      chooseExisting(planOf(people, server), keyOf(decided), storedTyra)
+    )
+
+    // Act
+    const plan = combinedByHand(sent)
+
+    // Assert
+    expect(labelsOf(plan, people)).toEqual(['Update', 'Update'])
+  })
+
+  it('should add neither when the kept record was not to be added', () => {
+    // Arrange
+    const notAdding = ImportPlan.choose(
+      planOf(people, server),
+      [keyOf(decided)],
+      RecordChoice.DontAdd()
+    )
+
+    // Act
+    const plan = combinedByHand(notAdding)
+
+    // Assert
+    expect({
+      chosen: Option.flatMap(ImportPlan.get(plan, keyOf(decided)), ({ chosen }) => chosen),
+      keysToDecide: ImportPlan.keysToDecide(plan),
+    }).toEqual({ chosen: Option.some(RecordChoice.DontAdd()), keysToDecide: [] })
   })
 })
 

@@ -947,10 +947,15 @@ describe('combineCandidatesOfType', () => {
     // Assert
     expect({
       refusals: combineCandidatesOfType(plan, 'Patient').map(({ refusal }) => refusal),
-      addedUnder: ImportPlan.idIfAdded(combined, entryIn(combined, fromPharmacy)),
+      combinedInto: Option.map(
+        ImportPlan.terminalEntryOf(combined, entryIn(combined, fromPharmacy)),
+        keyOf
+      ),
+      askedAboutOnServer: ImportPlan.keysToDecide(combined),
     }).toEqual({
       refusals: [Option.none(), Option.none()],
-      addedUnder: Option.some(fromLab.provisionalId.id),
+      combinedInto: Option.some(keyOf(fromLab)),
+      askedAboutOnServer: [keyOf(fromLab)],
     })
   })
 
