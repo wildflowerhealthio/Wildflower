@@ -27,6 +27,7 @@ import { Array as Arr, Data, Match, Number as Num, Option, String as Str, Struct
 import type {
   ChoiceChangeConfirmScope,
   TakenOutOfCombination,
+  WhereTakenOutGo,
 } from '../choice-change-confirm-scope.ts'
 import type * as ExistingRecordQuery from '../existing-picker/existing-record-query.ts'
 import type { FileSetTitle } from '../file-set-title.ts'
@@ -1256,16 +1257,42 @@ const CHANGE_AND_REMOVE_EDITS_LABEL = 'Change and remove edits'
 const TAKE_OUT_LABEL = 'Change and take out'
 
 /**
+ * Where the identifiers of records taken out of a combination with `kept`,
+ * and the references to them, go, by where the records go (`goTo`): with
+ * them where they are written; not added with them, records that reference
+ * them keeping what they keep of a record not added ({@link dontAddOutcome}'s
+ * words); waiting on their own decision; or, for several going to different
+ * places, where each one's choice sends it.
+ */
+const takenOutIdentifiersLine = (kept: string, isOne: boolean, goTo: WhereTakenOutGo): string => {
+  const [its, it, Its] = isOne ? ['its', 'it', 'Its'] : ['their', 'them', 'Their']
+  const noLonger = `${Its} identifiers no longer go with ${kept}`
+  const lines: { readonly [Place in WhereTakenOutGo]: string } = {
+    Written: `${noLonger}: they go with ${it} where ${isOne ? 'it is' : 'they are'} written, and records that reference ${it} reference ${it} there.`,
+    NotAdded: `${noLonger}. ${isOne ? 'It is' : 'They are'} not added, so neither are ${its} identifiers, and records that reference ${it} keep a reference by identifier only, or no reference to ${it}.`,
+    Undecided: `${noLonger}: they and the references to ${it} wait on ${isOne ? 'its own decision' : 'their own decisions'}.`,
+    Several: `${noLonger}: each record's identifiers, and the references to it, go where its own choice sends it.`,
+  }
+  return lines[goTo]
+}
+
+/**
  * What a confirm says of records a choice change takes out of combinations
  * whose kept records are edited: while those keep their edits
- * (`isAddedKept`), what stays in them and where to take it out; then what
- * goes with the records taken out, their identifiers and the references to
- * them. "What it added to Tyra Banks from a.har stays in that record's
- * JSON: to take that out, edit Tyra Banks from a.har. Its identifiers no
- * longer go with Tyra Banks from a.har, and records that reference it will
- * reference it again."
+ * (`isAddedKept`), what stays in them and where to take it out; then where
+ * the identifiers of the records taken out, and the references to them, go
+ * ({@link takenOutIdentifiersLine}). "What it added to Tyra Banks from a.har
+ * stays in that record's JSON: to take that out, edit Tyra Banks from
+ * a.har. Its identifiers no longer go with Tyra Banks from a.har: they go
+ * with it where it is written, and records that reference it reference it
+ * there."
  */
-const takenOutLine = ({ takenOut, keptRecords, isAddedKept }: TakenOutOfCombination): string => {
+const takenOutLine = ({
+  takenOut,
+  keptRecords,
+  isAddedKept,
+  goTo,
+}: TakenOutOfCombination): string => {
   const kept = recordList.format(keptRecords)
   const keptJson = keptRecords.length === 1 ? "that record's" : "those records'"
   const isOne = takenOut === 1
@@ -1275,9 +1302,7 @@ const takenOutLine = ({ takenOut, keptRecords, isAddedKept }: TakenOutOfCombinat
           `What ${isOne ? 'it' : 'they'} added to ${kept} stays in ${keptJson} JSON: to take that out, edit ${kept}.`,
         ]
       : []),
-    isOne
-      ? `Its identifiers no longer go with ${kept}, and records that reference it will reference it again.`
-      : `Their identifiers no longer go with ${kept}, and records that reference them will reference them again.`,
+    takenOutIdentifiersLine(kept, isOne, goTo),
   ].join(' ')
 }
 

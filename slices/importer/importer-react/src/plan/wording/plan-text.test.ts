@@ -25,7 +25,10 @@ import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-import
 import { Array as Arr, DateTime, FastCheck as fc, Option, Record as Rec, Struct } from 'effect'
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 
-import { ChoiceChangeConfirmScope } from '../choice-change-confirm-scope.ts'
+import {
+  ChoiceChangeConfirmScope,
+  type TakenOutOfCombination,
+} from '../choice-change-confirm-scope.ts'
 import type { FileSetTitle } from '../file-set-title.ts'
 import { incomingRecordOf, READ_AT, storedOf, tyraWire } from '../plan.test-helpers.ts'
 import {
@@ -1000,6 +1003,7 @@ describe('the confirm before a choice change removes edits or takes records out 
           takenOut: 1,
           keptRecords: ['Tyra Banks from a.har'],
           isAddedKept: true,
+          goTo: 'Written',
         })
       ),
       choiceChangeConfirmWording(
@@ -1007,6 +1011,7 @@ describe('the confirm before a choice change removes edits or takes records out 
           takenOut: 3,
           keptRecords: ['Tyra Banks from a.har', 'Jo Park from c.har'],
           isAddedKept: true,
+          goTo: 'Written',
         })
       ),
     ]).toEqual([
@@ -1024,10 +1029,11 @@ describe('the confirm before a choice change removes edits or takes records out 
   })
 
   it('says what records taken out of combinations leave and take after the edits a change removes, and that a combined record’s JSON is among several removed', () => {
-    const takenOut = Option.some({
+    const takenOut = Option.some<TakenOutOfCombination>({
       takenOut: 2,
-      keptRecords: ['Tyra Banks from a.har'] as const,
+      keptRecords: ['Tyra Banks from a.har'],
       isAddedKept: true,
+      goTo: 'Written',
     })
     expect([
       choiceChangeConfirmWording(ChoiceChangeConfirmScope.Record({ takenOut })).line,

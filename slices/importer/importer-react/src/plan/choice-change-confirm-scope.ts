@@ -13,17 +13,28 @@ import type { ChoiceChangeEvent } from '../use-import-machine.ts'
 import * as CombinedRecordText from './wording/combined-record-text.ts'
 
 /**
+ * Where records taken out of a combination go next, with their identifiers
+ * and the references to them: written, saved as new or into an existing
+ * record (`Written`); not added (`NotAdded`); waiting on a decision of
+ * their own (`Undecided`); or, of several, not all to one of those
+ * (`Several`).
+ */
+type WhereTakenOutGo = 'Written' | 'NotAdded' | 'Undecided' | 'Several'
+
+/**
  * Records a choice change takes out of the combinations they are in, whose
- * kept records are edited: how many (`takenOut`), and those kept records,
- * named as a sentence names them. The identifiers of the records taken out
- * no longer go with them. While the kept records keep their edits
- * (`isAddedKept`), those still hold what the records taken out added;
- * false when the same change removes an edit of one of them.
+ * kept records are edited: how many (`takenOut`), those kept records,
+ * named as a sentence names them, and where the records taken out go
+ * (`goTo`). The identifiers of the records taken out no longer go with the
+ * kept records. While the kept records keep their edits (`isAddedKept`),
+ * those still hold what the records taken out added; false when the same
+ * change removes an edit of one of them.
  */
 interface TakenOutOfCombination {
   readonly takenOut: number
   readonly keptRecords: Arr.NonEmptyReadonlyArray<string>
   readonly isAddedKept: boolean
+  readonly goTo: WhereTakenOutGo
 }
 
 /**
@@ -91,6 +102,28 @@ const keysGivenTheirOwnChoiceBy = (change: ChoiceChangeEvent): readonly RecordKe
 const isCombinedJson = (review: Pick<Review, 'combinedRecords'>, key: RecordKey.Type): boolean =>
   Arr.isNonEmptyReadonlyArray(CombinedRecords.otherConstituentsOf(review.combinedRecords, key))
 
+/** Where a choice sends a record taken out of a combination; `None` for none, a record left to its decision. */
+const whereChoiceSends = (choice: Option.Option<RecordChoice.Type>): WhereTakenOutGo =>
+  Option.match(choice, {
+    onNone: () => 'Undecided',
+    onSome: (chosen) =>
+      Match.valueTags(chosen, {
+        SaveAsNewRecord: (): WhereTakenOutGo => 'Written',
+        MergeIntoExistingRecord: (): WhereTakenOutGo => 'Written',
+        DontAdd: (): WhereTakenOutGo => 'NotAdded',
+        CombineWithIncomingRecord: (): WhereTakenOutGo => 'Undecided',
+      }),
+  })
+
+/** Where `change` sends `entry`, a record it takes out of a combination: by its choice, or for a reset by its suggestion. */
+const whereTakenOutGoes = (change: ChoiceChangeEvent, entry: PlanEntry.Type): WhereTakenOutGo =>
+  Match.valueTags(change, {
+    ChoiceMade: ({ choice }) => whereChoiceSends(Option.some(choice)),
+    ChoicesReset: () => whereChoiceSends(RecordReviewed.suggestedChoiceOf(entry)),
+    ExistingRecordPicked: (): WhereTakenOutGo => 'Written',
+    IncomingRecordsCombined: (): WhereTakenOutGo => 'Undecided',
+  })
+
 /**
  * Which edits removed `change` asks about, `editsRemoved`: when every one
  * is of a record it names, by how many it names, and for one, whether
@@ -151,13 +184,22 @@ const takenOutOfCombinationOf = ({
   readonly change: ChoiceChangeEvent
   readonly editsRemoved: readonly RecordKey.Type[]
 }): Option.Option<TakenOutOfCombination> => {
-  const editedKeptEntries = Arr.filterMap(keysGivenTheirOwnChoiceBy(change), (key) =>
+  const takenOutOfEdited = Arr.filterMap(keysGivenTheirOwnChoiceBy(change), (key) =>
     ImportPlan.get(review.plan, key).pipe(
       Option.filter(RecordReviewed.isCombinedWithIncoming),
-      Option.flatMap((combined) => ImportPlan.terminalEntryOf(review.plan, combined)),
-      Option.filter(RecordReviewed.isEdited)
+      Option.flatMap((combined) =>
+        ImportPlan.terminalEntryOf(review.plan, combined).pipe(
+          Option.filter(RecordReviewed.isEdited),
+          Option.map((kept) => ({ kept, goes: whereTakenOutGoes(change, combined) }))
+        )
+      )
     )
   )
+  const editedKeptEntries = takenOutOfEdited.map(({ kept }) => kept)
+  const goTo = Arr.match(Arr.dedupe(takenOutOfEdited.map(({ goes }) => goes)), {
+    onEmpty: (): WhereTakenOutGo => 'Several',
+    onNonEmpty: (places) => (places.length === 1 ? places[0] : 'Several'),
+  })
   return Arr.match(
     Arr.dedupeWith(editedKeptEntries, (left: PlanEntry.Type, right: PlanEntry.Type) =>
       RecordKeyed.sameKey(left, right)
@@ -173,6 +215,7 @@ const takenOutOfCombinationOf = ({
           isAddedKept: keptEntries.every(
             (kept) => !editsRemoved.some((removed) => RecordKeyed.sameKey(kept, removed))
           ),
+          goTo,
         }),
     }
   )
@@ -203,4 +246,4 @@ const makeConfirmScope = ({
 }
 
 export { ChoiceChangeConfirmScope, makeConfirmScope }
-export type { TakenOutOfCombination }
+export type { TakenOutOfCombination, WhereTakenOutGo }
