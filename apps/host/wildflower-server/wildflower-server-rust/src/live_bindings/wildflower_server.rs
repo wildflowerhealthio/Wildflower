@@ -299,15 +299,6 @@ pub async fn set_up(
     let diesel_pool = wildflowerhealthio_persistence::open_pool(&db_path)
         .context("failed to open diesel db pool")?;
 
-    // DEBUG BUILDS ONLY: the OAuth clients of the first-party apps' vite dev
-    // servers. Best-effort: a failure only costs them, never startup.
-    #[cfg(debug_assertions)]
-    if let Err(error) =
-        wildflowerhealthio_authorization_server::seed_dev_app_clients(diesel_pool.clone())
-    {
-        tracing::warn!("failed to seed dev app OAuth clients: {error:#}");
-    }
-
     drop_retired_tables(&diesel_pool).context("failed to drop the retired tables")?;
 
     // `setup_authorization_server` publishes its newest pending consent on the

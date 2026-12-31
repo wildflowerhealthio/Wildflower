@@ -5,7 +5,7 @@
 //! revocation store's concrete type. The real implementations live in
 //! `crate::adapters`, on
 //! [`AuthorizationServerState`](crate::http::AuthorizationServerState); tests
-//! wire in-memory fakes. Mirrors `apps-rust`'s `ports/`.
+//! wire in-memory fakes.
 //!
 //!  - [`OwnerApproval`] — ask the Owner: republish the
 //!    [`OwnerPrompt`](crate::OwnerPrompt) to the host after any transition
