@@ -152,12 +152,12 @@ export {
   /**
    * Re-exported from `authorization-core/smart-client`, like `normalizeServerUrl`:
    * why an https page cannot reach a plain-http, non-loopback server, which
-   * `connect-menu.tsx` checks a pick against before it connects.
+   * `connect-provider.tsx` checks a server against before it connects.
    */
   insecureTargetReason,
   /**
    * Re-exported from `authorization-core/smart-client`, which owns the one
-   * implementation, so `connect-menu.tsx` and the apps canonicalise a picked
+   * implementation, so the connect menu and the apps canonicalise a picked
    * FHIR server base exactly as the docs console canonicalises `?server=`.
    */
   normalizeServerUrl,
