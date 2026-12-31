@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { TRAINING_RECORD_KEY } from './training-record.ts'
 import {
   checkWaitingWorkouts,
+  inTurn,
   isOnRecord,
   saveSubmission,
   type WaitingWorkoutWrite,
@@ -16,9 +17,9 @@ import {
 /** The writes of the waiting workouts, as the page holds them. */
 interface WaitingWorkoutWrites {
   /**
-   * Where each waiting workout stands, once its lifter's have been checked:
-   * those an earlier visit wrote last, and the others in the order performed.
-   * A save moves none of them.
+   * Where each waiting workout stands, once its lifter's have been checked
+   * and taken in turn ({@link inTurn}): those an earlier visit wrote last, and
+   * the others in the order performed. A save or a removal moves none of them.
    */
   readonly writes: ReadonlyArray<WaitingWorkoutWrite>
   /** Whether a lifter's workouts are being checked for the first time. */
@@ -59,9 +60,11 @@ interface Saved {
 
 /**
  * Checks the `waiting` workouts against the lifters' records as the page
- * opens, writing nothing, the lifters side by side and each lifter's own in
- * turn ({@link checkWaitingWorkouts}); and saves each at its lifter's press
- * ({@link saveSubmission}).
+ * opens, writing nothing, the lifters side by side and each lifter's own one
+ * after another ({@link checkWaitingWorkouts}); and saves each at its lifter's
+ * press ({@link saveSubmission}). Those `removed` from the phone hold no later
+ * one back: each is checked on its own, so a removal, or keeping one after
+ * all, reads nothing again.
  *
  * @remarks
  * The checks are held as queries: the page's opening starts them, and a query
@@ -72,7 +75,8 @@ interface Saved {
  * waiting.
  */
 const useWaitingWorkoutWrites = (
-  waiting: ReadonlyArray<FinishedWorkout.Waiting>
+  waiting: ReadonlyArray<FinishedWorkout.Waiting>,
+  removed: ReadonlyArray<FinishedWorkout.Id>
 ): WaitingWorkoutWrites => {
   const runSmart = useRunSmart()
   const queryClient = useQueryClient()
@@ -145,21 +149,25 @@ const useWaitingWorkoutWrites = (
     })
   }
 
-  const checked = checks.flatMap(({ data }) => data ?? [])
+  const isRemoved = (id: FinishedWorkout.Id): boolean =>
+    removed.some((removedId) => FinishedWorkout.hasId(removedId, id))
+  const withSaved = (checkedWrite: WaitingWorkoutWrite): WaitingWorkoutWrite =>
+    pipe(
+      savedOf(FinishedWorkout.idOf(checkedWrite.waiting.finishedWorkout)),
+      Option.map((workoutWrite) => ({ waiting: checkedWrite.waiting, workoutWrite })),
+      Option.getOrElse(() => checkedWrite)
+    )
+  const writesInTurn = checks.flatMap(({ data }) =>
+    inTurn((data ?? []).map(withSaved), { isRemoved, isSaving })
+  )
   const isWrittenEarlier = ({
     waiting: { finishedWorkout },
     workoutWrite,
   }: WaitingWorkoutWrite): boolean =>
     isOnRecord(workoutWrite) && Option.isNone(savedOf(FinishedWorkout.idOf(finishedWorkout)))
-  const [toWrite, writtenEarlier] = Arr.partition(checked, isWrittenEarlier)
+  const [toWrite, writtenEarlier] = Arr.partition(writesInTurn, isWrittenEarlier)
   return {
-    writes: [...toWrite, ...writtenEarlier].map((checkedWrite) =>
-      pipe(
-        savedOf(FinishedWorkout.idOf(checkedWrite.waiting.finishedWorkout)),
-        Option.map((workoutWrite) => ({ waiting: checkedWrite.waiting, workoutWrite })),
-        Option.getOrElse(() => checkedWrite)
-      )
-    ),
+    writes: [...toWrite, ...writtenEarlier],
     isChecking: checks.some(({ isPending }) => isPending),
     error: checks.find(({ error }) => error !== null)?.error ?? saveError,
     retry,

@@ -9,7 +9,7 @@ import { LifterChoice } from './lifter-choice.tsx'
 import { PageAction } from './page-action.tsx'
 import { useWaitingWorkoutWrites } from './use-waiting-workout-writes.ts'
 import { WaitingWorkoutArticle } from './waiting-workout-article.tsx'
-import { isOnRecord, isUnsaved } from './write-waiting-workouts.ts'
+import { isOnRecord, isUnsaved, type WaitingWorkoutWrite } from './write-waiting-workouts.ts'
 import styles from './signed-in-session.module.css'
 
 /** Props for {@link SignedInSession}. */
@@ -39,12 +39,15 @@ interface SignedInSessionProps {
  * those saved on the record and says so.
  *
  * A workout that is not saved comes before any an earlier visit saved, so the
- * screen the page opens on shows it. The page's main button is the one that
- * finishes with these workouts, while there is one: the first save while any
- * is unsaved, "Try again" while a check failed, else "Done", since a workout
- * just saved is followed by going home and not by the next one. Otherwise it
- * is the send. When a check or a save broke without an outcome none is:
- * whether that workout is saved is not known.
+ * screen the page opens on shows it. One not on the record can be removed from
+ * the phone, at the next hand-back; until then it can be kept after all, and
+ * while it stays removed the page goes on as if it were not there. The page's
+ * main button is the one that finishes with these workouts, while there is
+ * one: the first save while any is unsaved, "Try again" while a check
+ * failed, else "Done", since a workout just saved is followed by going home
+ * and not by the next one. Otherwise it is the send. When a check or a save
+ * broke without an outcome none is: whether that workout is saved is not
+ * known.
  */
 const SignedInSession = ({
   waitingWorkouts: { waiting, undecodable },
@@ -52,25 +55,24 @@ const SignedInSession = ({
   chosenLifters,
   navigate,
 }: SignedInSessionProps): JSX.Element => {
-  const { writes, isChecking, error, retry, isRetrying, isSaving, isSavingAny, save } =
-    useWaitingWorkoutWrites(waiting)
   const [removed, setRemoved] = useState<ReadonlyArray<FinishedWorkout.Id>>([])
-  const isRemoved = (id: FinishedWorkout.Id): boolean =>
-    removed.some((removedId) => FinishedWorkout.hasId(removedId, id))
-  const onRecord = writes
-    .filter(({ workoutWrite }) => isOnRecord(workoutWrite))
+  const { writes, isChecking, error, retry, isRetrying, isSaving, isSavingAny, save } =
+    useWaitingWorkoutWrites(waiting, removed)
+  // One found on the record since it was removed is saved, not removed.
+  const isRemoved = ({
+    waiting: { finishedWorkout },
+    workoutWrite,
+  }: WaitingWorkoutWrite): boolean =>
+    !isOnRecord(workoutWrite) &&
+    removed.some((removedId) => FinishedWorkout.hasId(removedId, finishedWorkout))
+  const doneWith = writes
+    .filter((waitingWrite) => isOnRecord(waitingWrite.workoutWrite) || isRemoved(waitingWrite))
     .map(({ waiting: { finishedWorkout } }) => finishedWorkout)
-  // Only a refused workout can be removed: a retry may since have found it
-  // failed instead, and it is then still to be written.
-  const refusedAndRemoved = writes
-    .filter(({ workoutWrite }) => workoutWrite._tag === 'Refused')
-    .map(({ waiting: { finishedWorkout } }) => finishedWorkout)
-    .filter(isRemoved)
-  const doneWith = [...onRecord, ...refusedAndRemoved]
   const canHandBackNow = doneWith.length > 0
-  const hasFailed = writes.some(({ workoutWrite }) => workoutWrite._tag === 'Failed')
-  const unsavedCount = writes.filter(({ workoutWrite }) => isUnsaved(workoutWrite)).length
-  const firstToSave = writes.find(({ workoutWrite }) => workoutWrite._tag === 'Unsaved')
+  const onPhone = writes.filter((waitingWrite) => !isRemoved(waitingWrite))
+  const hasFailed = onPhone.some(({ workoutWrite }) => workoutWrite._tag === 'Failed')
+  const unsavedCount = onPhone.filter(({ workoutWrite }) => isUnsaved(workoutWrite)).length
+  const firstToSave = onPhone.find(({ workoutWrite }) => workoutWrite._tag === 'Unsaved')
 
   return (
     <>
@@ -89,7 +91,9 @@ const SignedInSession = ({
                 <WaitingWorkoutArticle
                   key={`${id.sessionId}-${id.lifterIndex}`}
                   waitingWorkoutWrite={waitingWorkoutWrite}
-                  isRemoved={isRemoved(id)}
+                  isRemoved={isRemoved(waitingWorkoutWrite)}
+                  // A save under way might be this one's, or rely on its removal.
+                  canChangeRemoval={!isSavingAny}
                   onRemovedChange={(isNowRemoved) => {
                     setRemoved((before) =>
                       isNowRemoved
