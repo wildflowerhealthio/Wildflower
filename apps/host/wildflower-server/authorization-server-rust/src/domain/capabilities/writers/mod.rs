@@ -79,13 +79,16 @@ mod tests {
     ];
 
     /// Where a [`CLIENT_REGISTRATION_CALLS`] call may appear: the client
-    /// capabilities, and the `SQLite` adapter, port and in-memory fake that
-    /// implement and declare the methods.
+    /// capabilities, the `SQLite` adapter, port and in-memory fake that
+    /// implement and declare the methods, and the boot-time seeding, which
+    /// registers each app the server defines under its catalog entry, from
+    /// configuration.
     const CLIENT_REGISTRATION_ALLOWED_PREFIXES: &[&str] = &[
         "domain/capabilities/access/clients.rs",
         "db/",
         "domain/grant_store/",
         "domain/test_fake/",
+        "seeding.rs",
     ];
 
     /// Where a privileged call may legitimately appear: the writers themselves,

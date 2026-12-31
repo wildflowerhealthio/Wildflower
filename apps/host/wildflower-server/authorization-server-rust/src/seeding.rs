@@ -1,7 +1,8 @@
 //! First-boot seeding for the grant store: the signing key, the essential
 //! clients (the host app's client and the browser-session client), the FHIR
-//! server UI's client, and the clients of the launcher and the Authorization
-//! app the server is configured with. Safe to call on every boot — the
+//! server UI's client, the clients of the apps the server's own catalog lists,
+//! and the clients of the launcher and the Authorization app the server is
+//! configured with. Safe to call on every boot — the
 //! signing key is inserted only when none exists (never rotated), and every
 //! client is re-applied as an upsert so its registration always matches the
 //! host's configuration, correcting any drift in the stored rows: the
@@ -27,7 +28,7 @@ use crate::domain::client::{
 use crate::domain::grant_store::{ClientsTx, SigningKeysTx};
 use crate::domain::signing_key::SigningKey;
 use crate::domain::GrantStore as _;
-use crate::AuthorizationServerConfig;
+use crate::{AuthorizationServerConfig, ServerDefinedApp};
 
 /// The host app's client: a device paired once, so tied to no browser session
 /// and with no idle limit; only the ceiling ends its families.
@@ -49,6 +50,15 @@ pub(crate) const BROWSER_SESSION_CLIENT_REFRESH_POLICY: RefreshPolicy = RefreshP
 /// The FHIR server UI's client: like the Launcher, it ends with the browser
 /// session that signed it in and lasts two hours unused.
 pub(crate) const FHIR_UI_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
+    idle_ttl: Some(Duration::hours(2)),
+    max_ttl: None,
+    ends_with_browser_session: true,
+};
+
+/// The client of an app the server's own catalog lists: like the FHIR server
+/// UI's, it ends with the browser session that signed it in and lasts two
+/// hours unused.
+pub(crate) const SERVER_DEFINED_APP_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
     idle_ttl: Some(Duration::hours(2)),
     max_ttl: None,
     ends_with_browser_session: true,
@@ -100,8 +110,8 @@ pub(crate) const AUTHORIZATION_APP_SCOPES: &[&str] = &[
 /// Wrap the host-owned connection `pool` in a grant store (applying
 /// migrations)
 /// and run the runtime-derived first-boot seeding steps from `config` — the
-/// signing key, the essential clients, the FHIR server UI's client, and the
-/// clients of the launcher and the Authorization app the server is
+/// signing key, the essential clients, the FHIR server UI's client, the
+/// clients of the apps the server defines, and the clients of the launcher and the Authorization app the server is
 /// configured with. Safe to call on every boot.
 ///
 /// # Errors
@@ -131,6 +141,10 @@ pub fn open_and_seed_store(
             .context("failed to seed the essential clients")?;
         ensure_fhir_ui_client(tx, &config.fhir_ui_client_id, &config.server_origin)
             .context("failed to seed the FHIR server UI client")?;
+        for app in &config.server_defined_apps {
+            ensure_server_defined_app_client(tx, app)
+                .with_context(|| format!("failed to seed {}'s client", app.name))?;
+        }
         ensure_launcher_client(tx, &config.launcher_url)
             .context("failed to ensure the launcher's client")?;
         ensure_authorization_app_client(tx, &config.authorization_url)
@@ -318,6 +332,63 @@ fn ensure_fhir_ui_client(
     Ok(())
 }
 
+/// The client of an app the server's own catalog lists: public (PKCE, no
+/// secret), with exactly `app`'s registration, server-defined and registered
+/// under its catalog entry. Upserted on every boot, like
+/// [`ensure_essential_clients`]. The entry's id is the server's to give: a
+/// client registered under it otherwise loses it, since one client at most
+/// holds a `software_id`.
+fn ensure_server_defined_app_client(
+    tx: &mut impl ClientsTx,
+    app: &ServerDefinedApp,
+) -> anyhow::Result<()> {
+    let ServerDefinedApp {
+        client_id,
+        software_id,
+        name,
+        redirect_uris,
+        allowed_scopes,
+        allowed_grant_types,
+    } = app.clone();
+    for holder_id in tx
+        .client_ids_with_software_id(&software_id)
+        .context("read the catalog entry's holders")?
+    {
+        if holder_id == client_id {
+            continue;
+        }
+        let holder = tx
+            .client_by_id(&holder_id)
+            .context("read the catalog entry's holder")?
+            .context("the catalog entry's holder vanished during seeding")?;
+        tx.set_client_name_and_software_id(&holder_id, &holder.name, None)
+            .context("release the catalog entry")?;
+    }
+    let client = Client {
+        client_id,
+        name,
+        kind: ClientKind::Public,
+        redirect_uris,
+        allowed_scopes,
+        allowed_grant_types,
+        secret_hash: None,
+        registered_at: Utc::now(),
+        disabled_at: None,
+        registration_source: RegistrationSource::ServerDefined,
+        software_id: Some(software_id),
+        refresh_policy: SERVER_DEFINED_APP_REFRESH_POLICY,
+    };
+    tx.upsert_client(&client).context("upsert the client")?;
+    // The upsert keeps a stored row's `software_id`.
+    tx.set_client_name_and_software_id(
+        &client.client_id,
+        &client.name,
+        client.software_id.as_deref(),
+    )
+    .context("register the client under its catalog entry")?;
+    Ok(())
+}
+
 /// Insert `candidate`, generated before the scope opened, as the active
 /// signing key if none is active; otherwise leave the existing keys alone.
 /// Idempotent — safe to call on every boot.
@@ -414,6 +485,7 @@ mod tests {
             launcher_url: Url::parse("https://launcher.wildflowerhealth.io/").expect("url"),
             authorization_url: Url::parse("https://authorization.wildflowerhealth.io/")
                 .expect("url"),
+            server_defined_apps: vec![],
         }
     }
 
@@ -476,6 +548,82 @@ mod tests {
                 "{client_id}"
             );
         }
+    }
+
+    /// An app the server defines gets its client on every boot, exactly as
+    /// configured, server-defined and under its catalog entry, whether the row
+    /// is new or one a migration seeded with another registration; a client
+    /// the entry was registered to otherwise loses it. The Owner's disable and
+    /// refresh policy are kept.
+    #[test]
+    fn an_app_the_server_defines_holds_its_catalog_entry_after_every_boot() {
+        // The Server Docs row, which `0007` seeds with two redirects.
+        const SERVER_DOCS: &str = "664a01e8614050cd82ffe90350b81413";
+        let app = |client_id: &str, software_id: &str| ServerDefinedApp {
+            client_id: client_id.to_owned(),
+            software_id: software_id.to_owned(),
+            name: "Docs".to_owned(),
+            redirect_uris: vec![Url::parse("https://docs.example/").expect("url")],
+            allowed_scopes: vec!["launch".to_owned(), "wildflower/*.cruds".to_owned()],
+            allowed_grant_types: vec![AllowedGrantType::AuthorizationCode],
+        };
+        let pool =
+            wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
+        let store = SqliteGrantStore::new(pool.clone()).expect("open grant store");
+        let squatter = Client {
+            software_id: Some("docs-entry".to_owned()),
+            ..crate::domain::test_fake::client("squatter", &["openid"])
+        };
+        store
+            .write(|tx| tx.insert_client(&squatter))
+            .expect("another client under the entry");
+        let config = AuthorizationServerConfig {
+            server_defined_apps: vec![app(SERVER_DOCS, "docs-entry"), app("new-app", "new-entry")],
+            ..config_with(&crate::default_host_app_client_scopes())
+        };
+        open_and_seed_store(pool.clone(), &config).expect("first boot");
+        let disabled_at = chrono::DateTime::from_timestamp(1_000, 0);
+        store
+            .write(|tx| tx.set_client_disabled(SERVER_DOCS, disabled_at))
+            .expect("the Owner disables it");
+        open_and_seed_store(pool, &config).expect("next boot");
+
+        let stored = |client_id: &str| {
+            store
+                .read(|tx| tx.client_by_id(client_id))
+                .expect("query client")
+                .expect("row present")
+        };
+        for (client_id, software_id, disabled_at) in [
+            (SERVER_DOCS, "docs-entry", disabled_at),
+            ("new-app", "new-entry", None),
+        ] {
+            let client = stored(client_id);
+            assert_eq!(
+                client,
+                Client {
+                    client_id: client_id.to_owned(),
+                    name: "Docs".to_owned(),
+                    kind: ClientKind::Public,
+                    redirect_uris: vec![Url::parse("https://docs.example/").expect("url")],
+                    allowed_scopes: vec!["launch".to_owned(), "wildflower/*.cruds".to_owned()],
+                    allowed_grant_types: vec![AllowedGrantType::AuthorizationCode],
+                    secret_hash: None,
+                    registered_at: client.registered_at,
+                    disabled_at,
+                    registration_source: RegistrationSource::ServerDefined,
+                    software_id: Some(software_id.to_owned()),
+                    refresh_policy: SERVER_DEFINED_APP_REFRESH_POLICY,
+                },
+            );
+        }
+        assert_eq!(
+            stored("squatter"),
+            Client {
+                software_id: None,
+                ..squatter
+            }
+        );
     }
 
     /// Seeding inserts each client it owns with that client's refresh

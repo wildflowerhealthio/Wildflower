@@ -17,6 +17,7 @@ use crate::domain::capabilities::{RegistrationOutcome, Scoped};
 use crate::domain::client::registration::{mint_client_id, ClientRegistration};
 use crate::domain::client::{AllowedGrantType, Client, ClientKind};
 use crate::domain::client_redirect::{is_https_or_loopback, parse_redirect_uri};
+use crate::domain::kept_client::KeptClient;
 use crate::http::errors::ServerDefinedClientBody;
 use crate::http::extractors::RegistrationEndpoint;
 use crate::http::wire_representations::OAuthError;
@@ -339,6 +340,11 @@ pub(crate) struct ClientInformationResponse {
     /// was registered any other way.
     #[serde(skip_serializing_if = "Option::is_none")]
     software_id: Option<String>,
+    /// A Wildflower extension field: why the server keeps the client, as the
+    /// client list's `kept` says it, so it can be neither registered over nor
+    /// deleted here; absent for a client that can be.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wildflower_kept: Option<KeptClient>,
     /// The client's configuration endpoint, where it is read and deleted.
     registration_client_uri: String,
 }
@@ -350,6 +356,7 @@ impl ClientInformationResponse {
         ClientInformationResponse {
             registration_client_uri: registration_endpoint
                 .registration_client_uri(&client.client_id),
+            wildflower_kept: KeptClient::of(&client),
             client_id_issued_at: client.registered_at.timestamp(),
             token_endpoint_auth_method: match client.kind {
                 ClientKind::Public => "none",

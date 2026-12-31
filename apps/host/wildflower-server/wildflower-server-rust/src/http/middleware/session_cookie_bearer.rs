@@ -410,6 +410,7 @@ mod tests {
                     .expect("launcher URL"),
                 authorization_url: url::Url::parse("https://authorization.test/authorization/")
                     .expect("authorization URL"),
+                server_defined_apps: vec![],
             };
             let authorization_server = setup_authorization_server(
                 pool.clone(),

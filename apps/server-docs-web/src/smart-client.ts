@@ -3,16 +3,13 @@
  * page's identity is written down.
  *
  * The console signs in as the **public PKCE client
- * `664a01e8614050cd82ffe90350b81413`**, seeded into every Wildflower server by
- * `apps/host/wildflower-server/authorization-server-rust/migrations/0007_seed_wildflower_server_docs_client`
- * (as `server-docs`), re-keyed to that random id by
- * `0028_rekey_site_app_clients`, and given its own origin's redirect by
- * `0037_add_app_origin_redirect_uris`.
- * {@link CLIENT_ID} MUST equal that migration's row: the server clamps the
- * request to the row's `allowed_scopes`, so a value that drifts from the seed
- * fails the flow at `/oauth/authorize` rather than degrading quietly. The
- * migration is the authority; this module is the browser-side reading of it
- * (the same arrangement `apps/importer-web/src/config.ts` uses).
+ * `664a01e8614050cd82ffe90350b81413`**, which every Wildflower server defines
+ * from the console's entry in its own app catalog
+ * (`apps/host/wildflower-server/wildflower-server-rust/catalog/apps.json`).
+ * The registration is the server's, so a request outside it (another scope,
+ * another redirect) is refused at `/oauth/authorize` rather than put to the
+ * Owner: a test holds this module to the entry, and a copy of the console
+ * served anywhere else, a PR preview included, can't sign in.
  *
  * The **redirect URI is not written down here** — it is derived from where the
  * page is served, by `authorization-core/smart-client`'s `redirectUriForPage`.
@@ -21,12 +18,12 @@
  * vocabulary `STANDALONE_LAUNCH_SCOPES` in `authorization-core/smart-client`.
  */
 
-/** The `client_id` the seeded row registers. */
+/** The `client_id` the server defines the console's client under. */
 const CLIENT_ID = '664a01e8614050cd82ffe90350b81413'
 
 /**
  * The redirect URI of the **published** console, on its own origin, and the
- * first entry of the seeded row. Every other copy derives its own.
+ * one the server registers. Every other copy derives its own.
  */
 const REGISTERED_REDIRECT_URI = 'https://server-docs.wildflowerhealth.io/'
 

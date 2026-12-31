@@ -164,6 +164,7 @@ pub(crate) fn test_authorization_server() -> TestAuthorizationServer {
             .unwrap(),
             launcher_url: Url::parse(LAUNCHER).unwrap(),
             authorization_url: Url::parse(AUTHORIZATION).unwrap(),
+            server_defined_apps: vec![],
         },
         pending_consent_tx,
         Arc::new(AdmitEveryAuthorizationStart),

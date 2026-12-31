@@ -51,7 +51,7 @@ use crate::domain::last_seen_throttle::LastSeenThrottle;
 use crate::domain::same_device_sign_in_codes::SameDeviceSignInCodes;
 use crate::domain::sign_in_redirect::SignInDestinations;
 
-pub use config::AuthorizationServerConfig;
+pub use config::{AuthorizationServerConfig, ServerDefinedApp};
 pub use db::SqliteGrantStore;
 // The persistence port, re-exported so out-of-crate callers (the host, the
 // integration tests) can open a scope on the concrete `SqliteGrantStore`:

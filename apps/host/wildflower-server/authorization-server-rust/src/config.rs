@@ -5,6 +5,8 @@ use url::Url;
 use wildflowerhealthio_shared_structures::authorization_app::AuthorizationAppBase;
 use wildflowerhealthio_shared_structures::launcher::LauncherBase;
 
+use crate::domain::client::AllowedGrantType;
+
 /// What the host tells the server about itself, passed to
 /// [`crate::setup_authorization_server`]. The live Tauri app reads most of it
 /// from `tauri-shared-config.json` and the server's record; standalone and test
@@ -52,4 +54,28 @@ pub struct AuthorizationServerConfig {
     /// browser signed in at `/oauth/sign-in` may be sent on to. The live Tauri
     /// app sources it from the server's record.
     pub authorization_url: Url,
+
+    /// The apps the server defines itself, those its own app catalog lists.
+    /// Each one's client is seeded on every boot with a server-defined
+    /// registration, so `$set-context` launches it without the Owner adding
+    /// it, and nobody can register over or delete it.
+    pub server_defined_apps: Vec<ServerDefinedApp>,
+}
+
+/// The registration of an app the server defines itself, as its entry in the
+/// server's app catalog publishes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerDefinedApp {
+    /// The `client_id` the app compiles in.
+    pub client_id: String,
+    /// The catalog entry's `id`, which `$set-context` launches the app by.
+    pub software_id: String,
+    /// What the consent card calls the app.
+    pub name: String,
+    /// The addresses the app returns to from its sign-in.
+    pub redirect_uris: Vec<Url>,
+    /// Everything the app may ask for.
+    pub allowed_scopes: Vec<String>,
+    /// The grants the app may use at `/oauth/token`.
+    pub allowed_grant_types: Vec<AllowedGrantType>,
 }

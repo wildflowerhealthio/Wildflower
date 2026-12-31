@@ -1412,6 +1412,110 @@ async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
     server.shut_down().await;
 }
 
+/// The server's own app catalog is `GET /apps`, answered to anyone and
+/// readable from any origin. Server Docs, the app it lists, launches through
+/// `$set-context` with nobody having added it, and its client, which the
+/// registration endpoint says the server keeps, can't be deleted there. The
+/// app registry's other routes are gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_server_s_own_catalog_lists_server_docs_ready_to_launch() {
+    let server = UiServer::start().await;
+    let tunnel = &server.tunnel;
+    let launcher = client_token(
+        server.server_dir.path(),
+        SERVER_ORIGIN,
+        &[
+            "wildflower/*.cruds".to_owned(),
+            "wildflower/launch".to_owned(),
+        ],
+    );
+    let with_launcher_token = |method: Method, path: &str| {
+        request(method, path).header(header::AUTHORIZATION, format!("Bearer {launcher}"))
+    };
+
+    let catalog = tunnel
+        .send(
+            request(Method::GET, "/apps")
+                .header(header::ORIGIN, "https://launcher.example")
+                .body(Full::default())
+                .expect("a request"),
+        )
+        .await;
+    assert_eq!(catalog.status, StatusCode::OK);
+    assert!(
+        catalog
+            .headers
+            .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+        "a launcher on another origin reads it"
+    );
+    let catalog = catalog.json();
+    let [server_docs] = catalog.as_array().expect("a catalog").as_slice() else {
+        panic!("the catalog lists one app: {catalog}");
+    };
+    assert_eq!(server_docs["name"], "Wildflower Server Docs");
+    let client_id = server_docs["preassignedCredentials"]["clientId"]
+        .as_str()
+        .expect("a clientId");
+
+    let launched = tunnel
+        .send(with_json(
+            with_launcher_token(Method::POST, "/$set-context"),
+            &serde_json::json!({
+                "resourceType": "Parameters",
+                "parameter": [{ "name": "appID", "valueString": server_docs["id"] }],
+            }),
+        ))
+        .await;
+    assert_eq!(launched.status, StatusCode::OK, "{}", launched.text());
+
+    let registration_path = format!("/authorization/register/{client_id}");
+    let registration = tunnel
+        .send(
+            with_launcher_token(Method::GET, &registration_path)
+                .body(Full::default())
+                .expect("a request"),
+        )
+        .await
+        .json();
+    assert_eq!(
+        (
+            &registration["software_id"],
+            &registration["wildflower_kept"]
+        ),
+        (&server_docs["id"], &serde_json::json!("server_defined"))
+    );
+    let deleted = tunnel
+        .send(
+            with_launcher_token(Method::DELETE, &registration_path)
+                .body(Full::default())
+                .expect("a request"),
+        )
+        .await;
+    assert_eq!(
+        (deleted.status, deleted.json()["error"].clone()),
+        (
+            StatusCode::FORBIDDEN,
+            serde_json::json!("ServerDefinedClient")
+        )
+    );
+
+    for (method, path) in [
+        (Method::POST, "/apps/server-docs"),
+        (Method::PUT, "/home-screen"),
+    ] {
+        let gone = tunnel
+            .send(
+                with_launcher_token(method.clone(), path)
+                    .body(Full::default())
+                    .expect("a request"),
+            )
+            .await;
+        assert_eq!(gone.status, StatusCode::NOT_FOUND, "{method} {path}");
+    }
+
+    server.shut_down().await;
+}
+
 /// The server ensures a client for the launcher and the Authorization app
 /// its host configured, each returning to its app's root, and a token
 /// holding every `wildflower/` scope, as the launcher's does, can't delete

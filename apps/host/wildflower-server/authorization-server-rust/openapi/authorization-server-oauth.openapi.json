@@ -2485,6 +2485,17 @@
             ],
             "description": "The HALO catalog entry the client was registered for; absent when it\nwas registered any other way."
           },
+          "wildflower_kept": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KeptClient",
+                "description": "A Wildflower extension field: why the server keeps the client, as the\nclient list's `kept` says it, so it can be neither registered over nor\ndeleted here; absent for a client that can be."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "registration_client_uri": {
             "type": "string",
             "description": "The client's configuration endpoint, where it is read and deleted."

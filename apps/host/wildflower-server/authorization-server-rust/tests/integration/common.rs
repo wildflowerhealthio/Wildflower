@@ -217,6 +217,7 @@ fn set_up_over(
         launcher_url: Url::parse(host_app_urls.launcher_url).expect("a valid launcher URL"),
         authorization_url: Url::parse(host_app_urls.authorization_url)
             .expect("a valid Authorization app URL"),
+        server_defined_apps: vec![],
     };
     let revocation_store =
         wildflowerhealthio_token_revocation::RevocationStore::new(revocation_conn)

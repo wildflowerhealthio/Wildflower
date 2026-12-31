@@ -47,6 +47,7 @@ fn set_up_authorization_server(
         launcher_url: Url::parse("https://launcher.test/launcher/").expect("launcher URL"),
         authorization_url: Url::parse("https://authorization.test/authorization/")
             .expect("authorization URL"),
+        server_defined_apps: vec![],
     };
     let (pending_consent_tx, _pending_consent_rx) = watch::channel::<Option<OwnerPrompt>>(None);
     let revocation_store = wildflowerhealthio_token_revocation::RevocationStore::new(
