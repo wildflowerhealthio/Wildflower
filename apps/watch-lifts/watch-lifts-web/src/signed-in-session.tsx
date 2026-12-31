@@ -2,7 +2,7 @@ import { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { LoadingLine } from '@wildflowerhealthio/smart-app-react'
 import { FinishedWorkout, PhoneSettings } from '@wildflowerhealthio/watch-lifts-core-js'
-import { useState, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 
 import type { ChosenLiftersStore } from './chosen-lifters-store.ts'
 import { LifterChoice } from './lifter-choice.tsx'
@@ -22,6 +22,8 @@ interface SignedInSessionProps {
   readonly chosenLifters: ChosenLiftersStore
   /** Leaves the page for the hand-off URL. */
   readonly navigate: (url: string) => void
+  /** Told whether any save is under way, each time that changes. */
+  readonly onSaveUnderWayChange: (isSaveUnderWay: boolean) => void
 }
 
 /**
@@ -54,10 +56,14 @@ const SignedInSession = ({
   returnTarget,
   chosenLifters,
   navigate,
+  onSaveUnderWayChange,
 }: SignedInSessionProps): JSX.Element => {
   const [removed, setRemoved] = useState<ReadonlyArray<FinishedWorkout.Id>>([])
   const { writes, isChecking, error, retry, isRetrying, isSaving, isSavingAny, save } =
     useWaitingWorkoutWrites(waiting, removed)
+  useEffect(() => {
+    onSaveUnderWayChange(isSavingAny)
+  }, [isSavingAny, onSaveUnderWayChange])
   // One found on the record since it was removed is saved, not removed.
   const isRemoved = ({
     waiting: { finishedWorkout },

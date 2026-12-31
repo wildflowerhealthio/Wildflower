@@ -1,3 +1,4 @@
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { SmartAppRoot } from '@wildflowerhealthio/smart-app-react'
 import { useState, type JSX } from 'react'
 
@@ -30,17 +31,28 @@ interface AppRootProps {
  * because it reads the sign-in's return out of the URL once, on mount: a
  * second mount would find a bare visit and show the connect menu again.
  *
+ * The switch waits while a save is under way on the signed-in page: the
+ * table hands back and leaves, which could cut the save off before it
+ * reaches the server.
+ *
  * Its telemetry goes to the app's own Sentry project (`smartAppTelemetry`),
  * and only once the visitor consents to it.
  */
 function AppRoot({ page, search }: AppRootProps): JSX.Element {
   const [typingWeights, setTypingWeights] = useState(false)
+  const [isSaveUnderWay, setIsSaveUnderWay] = useState(false)
   return (
     <>
+      {isSaveUnderWay && (
+        <p className={cn(styles['app-root__switch'], 'text-body-3')} role="status">
+          A workout is being saved. Typing the weights waits until it is done.
+        </p>
+      )}
       <p className={styles['app-root__switch']}>
         <button
           type="button"
           className={styles['app-root__switch-button']}
+          disabled={isSaveUnderWay}
           onClick={(): void => {
             setTypingWeights((typing) => !typing)
           }}
@@ -56,7 +68,7 @@ function AppRoot({ page, search }: AppRootProps): JSX.Element {
           telemetry={smartAppTelemetry}
           search={search}
         >
-          <App page={page} />
+          <App page={page} onSaveUnderWayChange={setIsSaveUnderWay} />
         </SmartAppRoot>
       </div>
     </>
