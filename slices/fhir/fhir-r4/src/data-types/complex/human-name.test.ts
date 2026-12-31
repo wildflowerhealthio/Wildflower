@@ -1103,3 +1103,34 @@ describe('combinedNamesOf, words at odds', () => {
     )
   })
 })
+
+describe('combinedNamesOf, titles a covering name lacks', () => {
+  it('should keep apart a name with a title the other lacks while the other has one', () => {
+    const withDoctor = [
+      { family: 'Banks', given: ['Tyra', 'Belle'], prefix: ['Mrs'] },
+      { family: 'Banks', given: ['Tyra'], prefix: ['Mrs', 'Dr'] },
+    ].map(nameOf)
+    const withProfessor = [
+      { family: 'Banks', given: ['Tyra', 'Belle'], prefix: ['Dr'] },
+      { family: 'Banks', given: ['Tyra'], prefix: ['Dr', 'Prof'] },
+    ].map(nameOf)
+
+    expect([
+      HumanName.combinedNamesOf(withDoctor),
+      HumanName.combinedNamesOf(withProfessor),
+    ]).toEqual([withDoctor, withProfessor])
+  })
+
+  it('should fold a title into a covering name that carries none, whichever comes first', () => {
+    const doctor = { family: 'Banks', given: ['Tyra'], prefix: ['Dr'] }
+    const fuller = { family: 'Banks', given: ['Tyra', 'Belle'] }
+    const combined = writtenNames([
+      nameOf({ family: 'Banks', given: ['Tyra', 'Belle'], prefix: ['Dr'] }),
+    ])
+
+    expect([
+      writtenNames(HumanName.combinedNamesOf([doctor, fuller].map(nameOf))),
+      writtenNames(HumanName.combinedNamesOf([fuller, doctor].map(nameOf))),
+    ]).toEqual([combined, combined])
+  })
+})

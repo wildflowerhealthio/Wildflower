@@ -768,6 +768,40 @@ describe('synthesizedCombinationOf, the identifiers', () => {
       ],
     })
   })
+
+  it('should say an identifier with no system is set aside for a record combined earlier in a chain, naming that record', () => {
+    // Arrange — the clinic's Tyra, with a loose number, combined into the pharmacy's first
+    const clinic = tyraFrom('clinic.har', 'clinic-tyra', {
+      identifier: [{ system: SOURCE, value: 'clinic-tyra' }, { value: 'loose-2' }],
+    })
+    const plan = Either.getOrThrow(
+      combineIncomingRecords(planOf([fromLab, fromPharmacy, clinic]), {
+        ...constituentsInOrder([fromPharmacy, clinic]),
+        editOfTerminal: Option.none(),
+      })
+    )
+
+    // Act — the pharmacy's Tyra, and the clinic's with her, into the lab's
+    const combination = Either.getOrThrow(
+      synthesizedCombinationOf(plan, constituentsInOrder([fromLab, fromPharmacy]))
+    )
+
+    // Assert
+    expect({
+      shown: identifiersOf(combination.synthesized).map(({ value }) => value),
+      valuesSetAside: combination.valuesSetAside.filter(({ field }) => field === 'identifier'),
+    }).toEqual({
+      shown: ['lab-tyra', 'rx-tyra', 'clinic-tyra'],
+      valuesSetAside: [
+        {
+          record: keyOf(clinic),
+          field: 'identifier',
+          value: { value: 'loose-2' },
+          reason: SetAsideReason.IdentifierWithoutSystemOrValue(),
+        },
+      ],
+    })
+  })
 })
 
 describe('synthesizedCombinationOf, names that stay apart', () => {
