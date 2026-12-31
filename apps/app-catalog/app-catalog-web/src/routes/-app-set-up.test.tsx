@@ -230,7 +230,7 @@ describe('an app’s page, for the reader’s server', () => {
         { error: 'InsufficientScope', missingScopes: ['wildflower/Client.c'] },
         { status: 403 }
       ),
-      'Your sign-in isn’t allowed to add apps. Sign in again and allow it.',
+      'Your sign-in here isn’t allowed to add apps to your server. Sign in again and allow it.',
     ],
     [
       'to try again, for anything else',
@@ -245,6 +245,26 @@ describe('an app’s page, for the reader’s server', () => {
     await press(`Add to ${HOST}`)
     expect((await (await onYourServer()).findByRole('alert')).textContent).toBe(message)
     expect((await onYourServer()).getByRole('button', { name: `Add to ${HOST}` })).toBeTruthy()
+  })
+
+  it('should say why the server refused a remove, and offer it again', async () => {
+    renderSiteAt(`/app/${medications.id}`, {
+      signedIn: true,
+      clients: { [MEDICATIONS_CLIENT_ID]: medications.id },
+      answer: ({ method }) =>
+        method === 'DELETE'
+          ? Response.json(
+              { error: 'HostEnsuredClient', clientId: MEDICATIONS_CLIENT_ID },
+              { status: 403 }
+            )
+          : undefined,
+    })
+    await press('Remove')
+    fireEvent.click(inRemovalQuestion().getByRole('button', { name: 'Remove' }))
+    expect((await (await onYourServer()).findByRole('alert')).textContent).toBe(
+      'This app can’t be removed here: your server sets it up itself each time it starts.'
+    )
+    expect((await onYourServer()).getByRole('button', { name: 'Remove' })).toBeTruthy()
   })
 
   it.each(['GET', 'POST'])(

@@ -2,10 +2,15 @@
  * The catalog's registration of each app this repository builds, held to the
  * app itself: a server registers the app from its entry, so a scope or
  * client id changed in one place alone would send its sign-in to the Owner
- * with a warning.
+ * with a warning. Every entry's registration is one a server can be sent.
  */
 
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
+import {
+  RequestedRegistration,
+  requestedRegistrationOf,
+  startsFromItsOwnApp,
+} from '@wildflowerhealthio/app-catalog-core-js/registration'
 import { Array, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -38,8 +43,10 @@ const CONFIG_BY_APP_NAME: Readonly<Record<string, string>> = {
   'Wildflower Imaging (OHIF)': ohifConfig,
 }
 
+const catalog = Schema.decodeUnknownSync(AppCatalog.Catalog)(catalogJson)
+
 const wildflowerApps = Array.filter(
-  Schema.decodeUnknownSync(AppCatalog.Catalog)(catalogJson),
+  catalog,
   ({ publisher }) => publisher.id === AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID
 )
 
@@ -58,6 +65,22 @@ describe('the registration of each Wildflower app', () => {
       expect(config).toContain(`'${scopes?.join(' ')}'`)
     }
   )
+})
+
+describe('the registration each entry asks a server for', () => {
+  it('should be one a server can be sent, for every entry', () => {
+    expect(
+      catalog
+        .filter((app) => !RequestedRegistration.$is('Requested')(requestedRegistrationOf(app)))
+        .map(({ name }) => name)
+    ).toEqual([])
+  })
+
+  it('should leave out of a launcher only the apps that start from their own app', () => {
+    expect(catalog.filter(startsFromItsOwnApp).map(({ name }) => name)).toEqual([
+      'FHIR Sync for Pebble',
+    ])
+  })
 })
 
 describe('the catalog a Wildflower server publishes of its own apps', () => {
