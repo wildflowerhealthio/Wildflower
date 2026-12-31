@@ -1,39 +1,16 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import {
+  addFailureReasonOf,
   CatalogAppStanding,
-  ClientRegistration,
+  type ChangeFailureReason,
+  removeFailureReasonOf,
 } from '@wildflowerhealthio/app-catalog-core-js/registration'
 import { HomeScreenChangedElsewhere } from '@wildflowerhealthio/apps-core-js'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
-import { Match, Option, Schema } from 'effect'
+import { Match, Option } from 'effect'
 
 import { CatalogAppChangeFailure } from './catalog-app-changes.ts'
-
-const isRegistrationRefused = Schema.is(ClientRegistration.RegistrationRefusedSchema)
-const isServerDefinedClient = Schema.is(ClientRegistration.ServerDefinedClientSchema)
-const isOwnClient = Schema.is(ClientRegistration.OwnClientSchema)
-
-/** Why an add or remove failed, for the Owner, and the server's own words beneath as detail. */
-interface ChangeFailureNote {
-  readonly message: string
-  /** The server's `error_description`, written for the app's developer. */
-  readonly serverSaid: Option.Option<string>
-}
-
-/** What the server's refusal of a registration means for the Owner, by its RFC 7591 code. */
-const REGISTRATION_REFUSAL_MESSAGES: Readonly<
-  Record<ClientRegistration.RegistrationRefused['error'], string>
-> = {
-  invalid_redirect_uri:
-    'Your server wouldn’t add it: its catalog entry doesn’t give a safe address to return you to after signing in. The app’s publisher can correct the entry.',
-  // One code for causes the launcher can't tell apart: the entry asks for
-  // something the server never accepts, or it disagrees with the client
-  // already under this app's id. So no advice; the server's own words follow
-  // as detail.
-  invalid_client_metadata:
-    'Your server wouldn’t add it: it didn’t accept this app’s catalog entry.',
-}
 
 /** What the row says about where its app stands, if anything. */
 const standingMessageOf = (standing: CatalogAppStanding): Option.Option<string> =>
@@ -84,48 +61,21 @@ const noteForBrowseRow = (
     ? Option.some('Added, but not on your home screen.')
     : readingMessageOf(standing)
 
-const noDetail = (message: string): ChangeFailureNote => ({ message, serverSaid: Option.none() })
-
-/** Why an add failed with `failure`, for the Owner. */
-const addFailureNoteOf = (failure: unknown): ChangeFailureNote =>
-  Match.value(unwrapFiberFailure(failure)).pipe(
-    Match.when(isRegistrationRefused, ({ error, error_description: serverSaid }) => ({
-      message: REGISTRATION_REFUSAL_MESSAGES[error],
-      serverSaid,
-    })),
-    Match.when(isServerDefinedClient, () =>
-      noDetail('This app can’t be added here: your server sets it up itself.')
-    ),
-    Match.when(isInsufficientScopeBody, () =>
-      noDetail('Your sign-in here isn’t allowed to add apps to your server.')
-    ),
-    Match.orElse(() => noDetail('Couldn’t add it. Try again in a moment.'))
-  )
-
 /** Why a remove failed with `failure`, for the Owner. */
-const removeFailureNoteOf = (failure: unknown): ChangeFailureNote =>
+const removeFailureNoteOf = (failure: unknown): ChangeFailureReason =>
   Match.value(unwrapFiberFailure(failure)).pipe(
-    Match.when(Match.instanceOf(HomeScreenChangedElsewhere), () =>
-      noDetail(
-        'Couldn’t remove it: your home screen was changed in another tab or on another device. Try again.'
-      )
-    ),
-    Match.when(isServerDefinedClient, () =>
-      noDetail('This app can’t be removed here: your server sets it up itself.')
-    ),
-    Match.when(isOwnClient, () =>
-      noDetail('This app can’t be removed here: it’s the app you’re using now.')
-    ),
-    Match.when(isInsufficientScopeBody, () =>
-      noDetail('Your sign-in here isn’t allowed to remove apps from your server.')
-    ),
-    Match.orElse(() => noDetail('Couldn’t remove it. Try again in a moment.'))
+    Match.when(Match.instanceOf(HomeScreenChangedElsewhere), () => ({
+      message:
+        'Couldn’t remove it: your home screen was changed in another tab or on another device. Try again.',
+      serverSaid: Option.none(),
+    })),
+    Match.orElse(removeFailureReasonOf)
   )
 
 /** Why an add or remove failed, for the Owner. */
-const changeFailureNoteOf: (failure: CatalogAppChangeFailure) => ChangeFailureNote =
+const changeFailureNoteOf: (failure: CatalogAppChangeFailure) => ChangeFailureReason =
   CatalogAppChangeFailure.$match({
-    AddFailed: ({ failure }) => addFailureNoteOf(failure),
+    AddFailed: ({ failure }) => addFailureReasonOf(unwrapFiberFailure(failure)),
     RemoveFailed: ({ failure }) => removeFailureNoteOf(failure),
   })
 
@@ -141,4 +91,3 @@ const tookEffect = (
   CatalogAppStanding.$is(failure._tag === 'AddFailed' ? 'Added' : 'NotAdded')(standing.data)
 
 export { noteForBrowseRow, changeFailureNoteOf, readIsForbidden, readingMessageOf, tookEffect }
-export type { ChangeFailureNote }
