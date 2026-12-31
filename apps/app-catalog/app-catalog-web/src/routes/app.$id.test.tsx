@@ -1,0 +1,76 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+
+import catalogJson from '../../public/apps.json' with { type: 'json' }
+import { buildRouter } from '../router.ts'
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+/** Renders the site at `url`, its catalog answered as committed. */
+const renderSiteAt = (url: string): ReturnType<typeof buildRouter> => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(catalogJson))
+  const router = buildRouter({
+    history: createMemoryHistory({ initialEntries: [url] }),
+    basepath: '/',
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  )
+  return router
+}
+
+/** The page's own content: the site's header and footer link to the apps and policies too. */
+const inMain = (): ReturnType<typeof within> => within(screen.getByRole('main'))
+
+const [medications] = catalogJson
+if (medications === undefined) throw new Error('apps.json lists no app')
+
+describe('an app’s page at /app/<id>', () => {
+  it('should show what the catalog says of the app', async () => {
+    renderSiteAt(`/app/${medications.id}`)
+    expect(
+      (await screen.findByRole('heading', { level: 1, name: medications.name })).textContent
+    ).toBe(medications.name)
+    expect(document.title).toBe('Wildflower Medications · Wildflower App Catalog')
+    for (const text of [
+      medications.descriptionShort,
+      medications.description,
+      medications.eligibilityCriteria,
+      'read and search Patient demographics, for everyone on your server',
+    ]) {
+      expect(screen.getByText(text)).toBeTruthy()
+    }
+    expect(
+      within(screen.getByRole('list', { name: 'Screenshots of Wildflower Medications' }))
+        .getAllByRole('img')
+        .map((image) => image.getAttribute('src'))
+    ).toEqual(medications.screenshots)
+    expect(inMain().getByRole('link', { name: 'Privacy policy' }).getAttribute('href')).toBe(
+      medications.privacyPolicyUrl
+    )
+  })
+
+  it('should open from the app’s name in the list, and go back to the list', async () => {
+    const router = renderSiteAt('/')
+    await screen.findByRole('main')
+    fireEvent.click(await inMain().findByRole('link', { name: medications.name }))
+    fireEvent.click(await screen.findByRole('link', { name: 'All apps' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Wildflower App Catalog' })
+    ).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('should say so when the catalog lists no app with the id', async () => {
+    renderSiteAt('/app/00000000-0000-4000-8000-000000000000')
+    expect(await screen.findByRole('heading', { level: 1, name: 'App not found' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'See all apps' })).toBeTruthy()
+  })
+})

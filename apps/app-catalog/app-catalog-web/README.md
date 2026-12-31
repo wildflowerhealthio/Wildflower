@@ -86,6 +86,12 @@ with how many apps each holds, and the apps found, each with its icon, name,
 one-line description, tags and publisher, linking to `app/<id>`. When nothing
 is found it says so and offers to clear the search and filters.
 
+`/app/<id>` is one app's page: its icon, name and publisher, its short
+description, its screenshots, what it does, who it is for, what it asks to
+access in words (`app-catalog-core-js`'s `requestedAccessOf`, records first and
+what its sign-in needs folded beneath), and its policies and contacts. An id
+the catalog doesn't list says so and links back to the list.
+
 ### Reading the catalog
 
 The page reads the catalog as any HALO client does: `useCatalog()`

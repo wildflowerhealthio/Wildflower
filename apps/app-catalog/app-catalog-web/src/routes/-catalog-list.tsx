@@ -1,4 +1,4 @@
-import { useRouter } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Array, Option, pipe } from 'effect'
 import type { JSX } from 'react'
@@ -7,12 +7,13 @@ import styles from './-catalog-list.module.css'
 
 /** One app of the list: its icon, name, one-line description, tags and publisher. */
 function CatalogListApp({ app }: { readonly app: AppCatalog.App }): JSX.Element {
-  const { basepath } = useRouter()
   return (
     <li className={styles['catalog-list__app']}>
       <img className={styles['catalog-list__icon']} src={app.iconUrl} alt="" />
       <h2 className={styles['catalog-list__name']}>
-        <a href={`${basepath}app/${app.id}`}>{app.name}</a>
+        <Link to="/app/$id" params={{ id: app.id }}>
+          {app.name}
+        </Link>
       </h2>
       <p className={styles['catalog-list__description']}>{app.descriptionShort}</p>
       {pipe(
