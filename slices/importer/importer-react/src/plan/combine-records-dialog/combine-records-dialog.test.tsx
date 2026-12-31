@@ -587,19 +587,15 @@ describe('CombineRecordsDialog', () => {
     const { combineIncomingRecords } = renderDialog(
       planOfEntries([fromA, fromB, bornLater, bornLaterStill])
     )
-    const warning = differentEntitiesWarning({
-      keptRecord: A,
-      others: [
-        {
-          record: 'Tyra Banks from l.har',
-          evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
-        },
-        {
-          record: 'Tyra Banks from m.har',
-          evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
-        },
-      ],
-    })
+    const born = EvidenceOfDifferentEntities.BornOnDifferentDays()
+    const [l, m] = ['Tyra Banks from l.har', 'Tyra Banks from m.har']
+    const warning = differentEntitiesWarning([
+      { record: A, other: l, evidence: born },
+      { record: A, other: m, evidence: born },
+      { record: B, other: l, evidence: born },
+      { record: B, other: m, evidence: born },
+      { record: l, other: m, evidence: born },
+    ])
     const isWarnedAboveActions = (action: string): boolean => {
       const said = within(dialog()).queryByText(warning)
       return (

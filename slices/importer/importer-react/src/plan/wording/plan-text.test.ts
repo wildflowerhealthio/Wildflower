@@ -1277,26 +1277,23 @@ describe('values the combined record’s JSON does not use', () => {
 })
 
 describe('combined records', () => {
-  it('warns that ticked records are other people than the kept one, a sentence for each kind of evidence, singular for one', () => {
+  it('warns that pairs of ticked records are different people, naming each pair once, a sentence for each record and kind of evidence, singular for one', () => {
     const born = EvidenceOfDifferentEntities.BornOnDifferentDays()
     const ofOthers = EvidenceOfDifferentEntities.OfDifferentPatients()
-    const keptRecord = 'Tyra Banks from a.har'
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((file) => `Tyra Banks from ${file}.har`)
     expect([
-      differentEntitiesWarning({
-        keptRecord,
-        others: [{ record: 'Tyra Banks from b.har', evidence: born }],
-      }),
-      differentEntitiesWarning({
-        keptRecord,
-        others: [
-          { record: 'Tyra Banks from b.har', evidence: born },
-          { record: 'Tyra Banks from c.har', evidence: born },
-          { record: 'Tyra Banks from d.har', evidence: ofOthers },
-        ],
-      }),
+      differentEntitiesWarning([{ record: a, other: b, evidence: born }]),
+      differentEntitiesWarning([
+        { record: a, other: b, evidence: born },
+        { record: a, other: c, evidence: born },
+        { record: a, other: d, evidence: ofOthers },
+        { record: b, other: c, evidence: born },
+      ]),
+      differentEntitiesWarning([{ record: b, other: c, evidence: born }]),
     ]).toEqual([
       'Tyra Banks from a.har and Tyra Banks from b.har have different birth dates. Combine them only if they are the same person.',
-      'Tyra Banks from a.har has a different birth date from Tyra Banks from b.har and Tyra Banks from c.har. Tyra Banks from a.har and Tyra Banks from d.har are records of different patients. Combine them only if they are all the same person.',
+      'Tyra Banks from a.har has a different birth date from Tyra Banks from b.har and Tyra Banks from c.har. Tyra Banks from a.har and Tyra Banks from d.har are records of different patients. Tyra Banks from b.har and Tyra Banks from c.har have different birth dates. Combine them only if they are all the same person.',
+      'Tyra Banks from b.har and Tyra Banks from c.har have different birth dates. Combine them only if they are the same person.',
     ])
   })
 

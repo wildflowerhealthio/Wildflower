@@ -1400,62 +1400,64 @@ const COMBINE_EXPLANATION =
 /** The tag on the first ticked record of the combine dialog's list once two or more are ticked: the others are combined into it. */
 const KEPT_RECORD_TAG = 'Kept'
 
-/** A ticked record of the combine dialog that says it is another entity than the kept record, as a sentence names it, and what says so. */
-interface DifferentEntityText {
+/** Two ticked records of the combine dialog that say they are different entities, as a sentence names them, and what says so. */
+interface DifferentEntitiesText {
   readonly record: string
+  readonly other: string
   readonly evidence: EvidenceOfDifferentEntities.Type
 }
 
 /**
- * What `evidence` says of the kept record and `records`: "Tyra Banks from
- * a.har and Tyra Banks from b.har have different birth dates."; of
- * several, "Tyra Banks from a.har has a different birth date from Tyra
- * Banks from b.har and Tyra Banks from c.har."
+ * What `evidence` says of `record` and `others`: "Tyra Banks from a.har and
+ * Tyra Banks from b.har have different birth dates."; of several, "Tyra
+ * Banks from a.har has a different birth date from Tyra Banks from b.har
+ * and Tyra Banks from c.har."
  */
 const differentEntitiesSentence = (
-  keptRecord: string,
+  record: string,
   evidence: EvidenceOfDifferentEntities.Type,
-  records: Arr.NonEmptyReadonlyArray<string>
+  others: Arr.NonEmptyReadonlyArray<string>
 ): string => {
-  const [record, ...more] = records
+  const [other, ...more] = others
   const isOne = more.length === 0
   return EvidenceOfDifferentEntities.$match(evidence, {
     BornOnDifferentDays: () =>
       isOne
-        ? `${keptRecord} and ${record} have different birth dates.`
-        : `${keptRecord} has a different birth date from ${recordList.format(records)}.`,
+        ? `${record} and ${other} have different birth dates.`
+        : `${record} has a different birth date from ${recordList.format(others)}.`,
     OfDifferentPatients: () =>
       isOne
-        ? `${keptRecord} and ${record} are records of different patients.`
-        : `${keptRecord} is a record of a different patient from ${recordList.format(records)}.`,
+        ? `${record} and ${other} are records of different patients.`
+        : `${record} is a record of a different patient from ${recordList.format(others)}.`,
   })
 }
 
 /**
  * Said in the combine dialog, over the first step's actions and over the
- * second step's JSON, when ticked records say they are other entities than
- * the kept record: what says so, a sentence for each kind of evidence, and
- * that the combination is the reviewer's to make. It warns; the records can
- * still be combined. "Tyra Banks from a.har and Tyra Banks from b.har have different
- * birth dates. Combine them only if they are the same person."; of several,
- * "…Combine them only if they are all the same person."
+ * second step's JSON, when pairs of ticked records say they are different
+ * entities: what says so, and that the combination is the reviewer's to
+ * make. It warns; the records can still be combined. Each pair is named
+ * once: the pairs with the same first record and the same evidence share a
+ * sentence ({@link differentEntitiesSentence}), in the order they come.
+ * "Tyra Banks from a.har and Tyra Banks from b.har have different birth
+ * dates. Combine them only if they are the same person."; of more than two
+ * records, "…Combine them only if they are all the same person."
  */
-const differentEntitiesWarning = ({
-  keptRecord,
-  others,
-}: {
-  readonly keptRecord: string
-  readonly others: Arr.NonEmptyReadonlyArray<DifferentEntityText>
-}): string =>
+const differentEntitiesWarning = (
+  pairs: Arr.NonEmptyReadonlyArray<DifferentEntitiesText>
+): string =>
   [
-    ...Object.values(Arr.groupBy(others, ({ evidence }) => evidence._tag)).map((sameEvidence) =>
-      differentEntitiesSentence(
-        keptRecord,
-        Arr.headNonEmpty(sameEvidence).evidence,
-        Arr.map(sameEvidence, ({ record }) => record)
+    ...Object.values(
+      Arr.groupBy(pairs, ({ record, evidence }) => JSON.stringify([record, evidence._tag]))
+    ).map((sameRecordAndEvidence) => {
+      const { record, evidence } = Arr.headNonEmpty(sameRecordAndEvidence)
+      return differentEntitiesSentence(
+        record,
+        evidence,
+        Arr.map(sameRecordAndEvidence, ({ other }) => other)
       )
-    ),
-    others.length === 1
+    }),
+    new Set(pairs.flatMap(({ record, other }) => [record, other])).size === 2
       ? 'Combine them only if they are the same person.'
       : 'Combine them only if they are all the same person.',
   ].join(' ')

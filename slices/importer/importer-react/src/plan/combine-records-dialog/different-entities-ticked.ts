@@ -1,7 +1,7 @@
 /**
- * Different entities ticked: which of the records ticked in the combine
- * dialog say of themselves that they are another entity than the kept
- * record, and how.
+ * Different entities ticked: which pairs of the records ticked in the
+ * combine dialog say of themselves that they are different entities, and
+ * how.
  *
  * @packageDocumentation
  */
@@ -14,47 +14,46 @@ import {
 import type { RecordsToCombine } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option, pipe } from 'effect'
 
-/** A ticked record that says it is another entity than the kept record, and what says so. */
-interface DifferentEntity {
-  readonly entry: PlanEntry.Type
+/** Two ticked records that say they are different entities, in the order they are ticked, and what says so. */
+interface DifferentEntities {
+  readonly record: PlanEntry.Type
+  readonly other: PlanEntry.Type
   readonly evidence: EvidenceOfDifferentEntities.Type
 }
 
-/** The kept record of a combination, and the ticked records that say they are other entities than it. */
-interface DifferentEntitiesTicked {
-  readonly kept: PlanEntry.Type
-  readonly others: Arr.NonEmptyReadonlyArray<DifferentEntity>
-}
+/** Each pair of ticked records that say they are different entities, in the order they are ticked. */
+type DifferentEntitiesTicked = Arr.NonEmptyReadonlyArray<DifferentEntities>
 
 /**
- * The records of `recordsToMerge` that say they are other entities than
- * the one the others are combined into, each compared with it as reviewed
+ * Each pair of the records of `recordsToCombine`, the kept record first and
+ * then the others in the order they are ticked, that say they are
+ * different entities, each compared with the other as reviewed
  * (`EvidenceOfDifferentEntities.betweenResources`: for Patients, birth
- * dates on different days); `None` when none does.
+ * dates on different days); `None` when none do. Every pair is compared,
+ * so two records born on different days are found though the kept record
+ * states no birth date.
  */
 const differentEntitiesTickedOf = (
   plan: ImportPlan.Type,
   { terminal, otherConstituents }: RecordsToCombine
-): Option.Option<DifferentEntitiesTicked> =>
-  Option.flatMap(ImportPlan.get(plan, terminal), (kept) =>
-    pipe(
-      Arr.filterMap(otherConstituents, (key) =>
-        Option.flatMap(ImportPlan.get(plan, key), (entry) =>
-          Option.map(
-            EvidenceOfDifferentEntities.betweenResources(
-              RecordReviewed.reviewedResourceOf(kept),
-              RecordReviewed.reviewedResourceOf(entry)
-            ),
-            (evidence): DifferentEntity => ({ entry, evidence })
-          )
+): Option.Option<DifferentEntitiesTicked> => {
+  const ticked = Arr.filterMap([terminal, ...otherConstituents], (key) => ImportPlan.get(plan, key))
+  return pipe(
+    ticked,
+    Arr.flatMap((record, index) =>
+      Arr.filterMap(ticked.slice(index + 1), (other) =>
+        Option.map(
+          EvidenceOfDifferentEntities.betweenResources(
+            RecordReviewed.reviewedResourceOf(record),
+            RecordReviewed.reviewedResourceOf(other)
+          ),
+          (evidence): DifferentEntities => ({ record, other, evidence })
         )
-      ),
-      Arr.match({
-        onEmpty: () => Option.none(),
-        onNonEmpty: (others) => Option.some<DifferentEntitiesTicked>({ kept, others }),
-      })
-    )
+      )
+    ),
+    Arr.match({ onEmpty: () => Option.none(), onNonEmpty: Option.some })
   )
+}
 
 export { differentEntitiesTickedOf }
-export type { DifferentEntitiesTicked, DifferentEntity }
+export type { DifferentEntities, DifferentEntitiesTicked }

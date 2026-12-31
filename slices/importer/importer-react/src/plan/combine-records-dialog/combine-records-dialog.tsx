@@ -157,27 +157,31 @@ const combinedRecordOf = (
   )
 
 /**
- * The warning that ticked records say they are other entities than the
- * kept record (`differentEntitiesWarning`), each named as a sentence names
- * it. It warns; the records can still be combined.
+ * The warning that pairs of ticked records say they are different entities
+ * (`differentEntitiesWarning`), each named as a sentence names it. It
+ * warns; the records can still be combined.
  */
 const DifferentEntitiesNotice = ({
   review,
-  differentEntities: { kept, others },
+  differentEntities,
 }: {
   readonly review: ReviewForCombination
   readonly differentEntities: DifferentEntitiesTicked
-}): JSX.Element => (
-  <Notice tone="warning">
-    {differentEntitiesWarning({
-      keptRecord: CombinedRecordText.recordFromFileOf(review.readAt, review, kept),
-      others: Arr.map(others, ({ entry, evidence }) => ({
-        record: CombinedRecordText.recordFromFileOf(review.readAt, review, entry),
-        evidence,
-      })),
-    })}
-  </Notice>
-)
+}): JSX.Element => {
+  const named = (entry: PlanEntry.Type): string =>
+    CombinedRecordText.recordFromFileOf(review.readAt, review, entry)
+  return (
+    <Notice tone="warning">
+      {differentEntitiesWarning(
+        Arr.map(differentEntities, ({ record, other, evidence }) => ({
+          record: named(record),
+          other: named(other),
+          evidence,
+        }))
+      )}
+    </Notice>
+  )
+}
 
 /**
  * The first step: every imported record of the type that is combined with no
