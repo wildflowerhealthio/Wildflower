@@ -8,7 +8,9 @@ is [`watch-lifts-web`](./watch-lifts-web/AGENTS.md). The package beside them,
 the page makes one: from each chosen lifter's Strength record, once signed in,
 or from the lifters' names and weights typed into its table. The lifters enter
 their sets on the watch, in the order they choose, starting and ending each one,
-the watch counts each one's rest and vibrates when it has been long enough, and
+each can warm up before their first set at an exercise, started and ended the
+same way, the watch counts each one's rest and vibrates when it has been long
+enough, and
 the finished workouts go
 to the phone, which keeps them until the page has written them to the lifters'
 records. [Watch Session Explanation](./docs/Watch%20Session%20Explanation.md)
@@ -94,7 +96,8 @@ generic over the settings.
   are `session.h`'s; the app's `test/session-wire.test.ts` round-trips one
   through the other and compares the caps.
 - **The watch stores the entries and only what they don't say:** the exercise
-  chosen, who has the watch on and the start of the set under way. Whose turn it
+  chosen, who has the watch on and the start of the set or warm-up under way.
+  A warm-up is an entry, before its lifter's first set at the exercise. Whose turn it
   is, the exercise under way and the end are read from them every time
   (`watch-lifts-watchapp/src/c/workouts.c`), so nothing stores a turn or
   advances one. Either lifter can start their set, in turn or not, so the start
@@ -162,8 +165,9 @@ generic over the settings.
   versions:** the watch's C, the PebbleKit JS, `localStorage` and the page. The
   phone reads every version of the message, and what is added to a finished
   workout's JSON goes beside the fields already there
-  (`setTimesByExerciseIndex` beside `setRepsByExerciseIndex`), so a page or a
-  phone from before it still reads the reps.
+  (`setTimesByExerciseIndex` and `warmUpTimesByExerciseIndex` beside
+  `setRepsByExerciseIndex`), so a page or a phone from before it still reads
+  the reps.
 - **A heart rate never costs a set.** What can't be read of one is no heart
   rate (`heartRate` is `null`), and the reps beside it stand. It is kept as one
   text of hex, two digits a sample, since the page is handed it in its URL.
