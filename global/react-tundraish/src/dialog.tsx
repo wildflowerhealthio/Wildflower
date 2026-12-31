@@ -24,8 +24,10 @@ type DialogProps = {
    * each a cancelable `cancel` event. `preventDefault` keeps it open, so a
    * consumer with something to lose can ask first. A browser may close the
    * dialog without letting it be refused (Chromium does on ESC when there
-   * has been no click or keystroke since the last refusal): it is then asked
-   * once the dialog has closed, and a refusal shows the dialog again.
+   * has been no click or keystroke since the last refusal, and may close
+   * dialogs opened since together): it is then asked once the dialog has
+   * closed, and a refusal shows the dialog again. A dialog closed so while
+   * one shown over it is still open shows again too, under it.
    */
   readonly onCancel?: (event: SyntheticEvent<HTMLDialogElement>) => void
   readonly title?: ReactNode
@@ -53,6 +55,36 @@ type DialogProps = {
    * `false` closes it.
    */
   readonly dismissable?: boolean
+}
+
+/** The dialogs shown, in the order they were shown: of those still open, the last is on top. */
+let shownInOrder: readonly HTMLDialogElement[] = []
+
+/** Show `node` as a modal dialog, on top of every other. */
+const showOnTop = (node: HTMLDialogElement): void => {
+  node.showModal()
+  shownInOrder = [...shownInOrder.filter((shown) => shown !== node && shown.isConnected), node]
+}
+
+/** The dialogs shown after `node` that are still open: those over it. */
+const openOver = (node: HTMLDialogElement): readonly HTMLDialogElement[] =>
+  shownInOrder.slice(shownInOrder.indexOf(node) + 1).filter((shown) => shown.open)
+
+/** Dialogs closed only to be shown again on top ({@link showAgainUnder}): their next `close` is not a close. */
+const reshown = new WeakSet<HTMLDialogElement>()
+
+/**
+ * Show `node` again under `over`, the dialogs that were open over it:
+ * showing it puts it on top, so each of those is closed and shown again,
+ * in the order they were, its `close` ignored.
+ */
+const showAgainUnder = (node: HTMLDialogElement, over: readonly HTMLDialogElement[]): void => {
+  showOnTop(node)
+  for (const dialog of over) {
+    reshown.add(dialog)
+    dialog.close()
+    showOnTop(dialog)
+  }
 }
 
 /** Ask a dialog's `onCancel` whether `node` may close, as a cancelable `cancel` event: true unless it is refused. */
@@ -90,7 +122,7 @@ const Dialog = ({
     if (open && !node.open) {
       previouslyFocusedRef.current =
         document.activeElement instanceof HTMLElement ? document.activeElement : null
-      node.showModal()
+      showOnTop(node)
     } else if (!open && node.open) {
       node.close()
     }
@@ -107,22 +139,29 @@ const Dialog = ({
         // A dialog nested in this one closed: React passes its `close` up
         // the component tree, though the DOM event does not bubble.
         if (event.target !== event.currentTarget) return
+        // Closed only to be shown again on top of the dialog it is in.
+        if (reshown.delete(event.currentTarget)) return
         // A blocking dialog the browser closed on its own, while the
         // consumer still holds it open: show it again, as if nothing
         // happened. `open` here is this render's prop, so a close the
         // consumer asked for (`open` now false) passes through.
         if (!dismissable && open) {
-          if (ref.current?.open === false) ref.current.showModal()
+          if (ref.current?.open === false) showOnTop(ref.current)
           return
         }
         // A close no `cancel` was let through for, while the consumer still
         // holds the dialog open: the browser closed it without letting it be
-        // refused. Ask now, and show it again if the answer is no.
+        // refused, maybe with the dialogs over it. Show it again, under
+        // them, if one of those is still open (it refused, and showed
+        // again), or if asked now the answer is no.
         const node = ref.current
         const wasAllowed = isCloseAllowedRef.current
-        if (open && !wasAllowed && node !== null && !isCloseAllowed(node)) {
-          node.showModal()
-          return
+        if (open && !wasAllowed && node !== null) {
+          const over = openOver(node)
+          if (over.length > 0 || !isCloseAllowed(node)) {
+            showAgainUnder(node, over)
+            return
+          }
         }
         isCloseAllowedRef.current = false
         previouslyFocusedRef.current?.focus()
