@@ -92,8 +92,8 @@ describe('bootPage', () => {
     expect(page.url()).toBe('/pr-7/app/some-id?q=x')
   })
 
-  it('should say why a sign-in failed, and not try again on a reload', async () => {
-    const { page, asked } = await launchAt(`/pr-7/?iss=${ISS}`)
+  it('should say why a sign-in failed where it was started, and not try again on a reload', async () => {
+    const { page, asked } = await launchAt(`/pr-7/app/some-id?q=x&iss=${ISS}`)
     page.navigate(`/pr-7/?error=access_denied&state=${asked.get('state')}&iss=${ISS}`)
     const boot = await bootPage(page, '/pr-7/')
     expect(
@@ -101,7 +101,7 @@ describe('bootPage', () => {
         ? Option.map(boot.signInProblem, ({ serverUrl }) => serverUrl)
         : boot._tag
     ).toEqual(Option.some(Option.some(SERVER_URL)))
-    expect(page.url()).toBe('/pr-7/')
+    expect(page.url()).toBe('/pr-7/app/some-id?q=x')
     expect(waitsOnServer(page)).toBe(false)
   })
 

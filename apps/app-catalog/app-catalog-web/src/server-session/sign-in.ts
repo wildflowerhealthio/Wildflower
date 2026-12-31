@@ -131,6 +131,12 @@ const startSignIn = (
     (signInStarting) => Effect.runPromise(signInStarting, { signal: calledOff })
   )
 
+/** A sign-in the browser came back from without a session: why, and the route it was started from, where that is known. */
+interface FailedSignIn {
+  readonly signInProblem: SignInProblem
+  readonly returnTo: string | undefined
+}
+
 /** A sign-in the browser came back from: the session, and the route it was started from. */
 interface FinishedSignIn {
   readonly session: ServerSession
@@ -145,14 +151,17 @@ const finishSignIn = (
   page: SignInWindow,
   basepath: string,
   search: string
-): Promise<Either.Either<Option.Option<FinishedSignIn>, SignInProblem>> =>
+): Promise<Either.Either<Option.Option<FinishedSignIn>, FailedSignIn>> =>
   Effect.gen(function* () {
     // Read first: finishing drops the request in progress, which alone says
-    // which server a failed sign-in was to.
-    const serverUrl = yield* peekRetainedSignInRequest.pipe(
-      Effect.map(Option.map(({ smartServer }) => smartServer.fhirBaseUrl)),
-      Effect.orElseSucceed(() => Option.none<string>())
-    )
+    // which server a failed sign-in was to, and from which route.
+    const started = yield* peekRetainedSignInRequest.pipe(Effect.orElseSucceed(() => Option.none()))
+    const serverUrl = Option.map(started, ({ smartServer }) => smartServer.fhirBaseUrl)
+    const startedFrom = Option.getOrUndefined(started)?.returnTo
+    const failedFor = (reason: string): FailedSignIn => ({
+      signInProblem: { reason, serverUrl },
+      returnTo: startedFrom,
+    })
     return yield* completeSignIn(search, signInRegistration(page.location.href, basepath)).pipe(
       Effect.flatMap(
         Option.match({
@@ -169,13 +178,10 @@ const finishSignIn = (
             ),
         })
       ),
-      Effect.mapError((error: SignInError | AppsCannotBeSetUp) => ({
-        reason: error.reason,
-        serverUrl,
-      })),
+      Effect.mapError((error: SignInError | AppsCannotBeSetUp) => failedFor(error.reason)),
       Effect.timeoutFail({
         duration: SERVER_TIMEOUT,
-        onTimeout: () => ({ reason: TOOK_TOO_LONG, serverUrl }),
+        onTimeout: () => failedFor(TOOK_TOO_LONG),
       })
     )
   }).pipe(
@@ -185,4 +191,4 @@ const finishSignIn = (
   )
 
 export { finishSignIn, startSignIn }
-export type { FinishedSignIn, ServerSession, SignInProblem, SignInStart }
+export type { FailedSignIn, FinishedSignIn, ServerSession, SignInProblem, SignInStart }

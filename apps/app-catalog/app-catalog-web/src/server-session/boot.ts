@@ -98,7 +98,8 @@ const waitsOnServer = (page: BootPage): boolean =>
  *
  * - Back from a sign-in that worked: signed in, at the route it was started
  *   from, and the tab remembers the server.
- * - Back from one that failed: signed out, with why.
+ * - Back from one that failed: signed out, with why, at the route it was
+ *   started from.
  * - Opened with a launch (`?iss=`, and `launch` for one from a launcher), or
  *   reloaded while signed in: leaves to sign in, with the public catalog in its
  *   place in the history, for a reader who comes Back instead.
@@ -119,8 +120,8 @@ const bootPage = async (page: BootPage, basepath: string): Promise<Boot> => {
     )
     const finished = await finishSignIn(page, basepath, search)
     return Either.match(finished, {
-      onLeft: (signInProblem) => {
-        settleAt(answeredRoute)
+      onLeft: ({ signInProblem, returnTo }) => {
+        settleAt(returnTo ?? answeredRoute)
         return Boot.SignedOut({ signInProblem: Option.some(signInProblem) })
       },
       onRight: Option.match({

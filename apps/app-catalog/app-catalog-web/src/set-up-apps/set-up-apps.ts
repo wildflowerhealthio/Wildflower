@@ -66,6 +66,10 @@ const useSetUpApps = (): UseQueryResult<readonly ListedClient[]> => {
       !isSignInRefused(failure) &&
       !isInsufficientScopeBody(failure) &&
       failureCount < RETRIES_AFTER_A_FAILED_READ,
+    // A read the sign-in may not make fails the same until the reader signs
+    // in again, and reading again would take that offer off the page meanwhile.
+    refetchOnWindowFocus: ({ state }) => !isInsufficientScopeBody(state.error),
+    refetchOnReconnect: ({ state }) => !isInsufficientScopeBody(state.error),
   })
 }
 
