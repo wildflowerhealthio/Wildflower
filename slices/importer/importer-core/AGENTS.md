@@ -1801,7 +1801,7 @@ Its events:
   where they go, combined as new or into one server record, and which other
   records it saves as new. One step, so no question is left half answered.
   Nothing changes when the answer is refused.
-- `SamePersonAnswerTakenBack { key }`: the answer to the question asking
+- `SamePersonAnswerTakenBack { key }`: every answer to the question asking
   about the record under `key` taken back, the plan
   `takeBackSamePersonAnswer` gives, in one step. Nothing changes when no
   question asks about it.
@@ -1936,7 +1936,11 @@ Beside it:
   `CombinedAsNew { terminal, otherConstituents, editOfTerminal }`, combined
   (`combineIncomingRecords`) with the terminal record saved as new, though
   one of them has an uncertain server match: the question offered those
-  server records, so combining says it is none of them; or
+  server records, so combining says it is none of them. A record combined
+  by hand into one of them, which no question about them asks about, was
+  offered no server record, so while the server may hold it
+  (`SamePersonQuestion.isAskedAboutOnServer`) the terminal record is left
+  undecided, and which server record they all are is asked at it; or
   `IntoExistingRecord { records, existing }`, each record merged into the
   server record (`chooseExisting`), in merge order. It is all or nothing:
   the first `CombineRefusal`, and nothing saved as new, when it is refused.
@@ -1955,7 +1959,8 @@ Beside it:
   made from it (`recordsToCombineOf`, `synthesizedCombinationOf`). Two
   properties over generated people pin that no order of the files changes
   who is written or whose each result is after an answer, and that whatever
-  the reviewer did before, an open question accepts any ticks of those it
+  the reviewer did before (choices, resets, picks, combinations by hand,
+  answers and answers taken back), an open question accepts any ticks of those it
   asks about (`stillAskedAboutOf`); an answer puts on one record only those
   ticked together, or one with them already, and leaves fewer records asked
   about and no more decisions; and each result lands on its own file's
@@ -1965,25 +1970,33 @@ Beside it:
   each of those answers. The
   Review machine and the import with no reviewer both answer through it.
 - **`takeBackSamePersonAnswer(plan, question)`**
-  (`take-back-same-person-answer.ts`) — the plan with a question's answer
-  taken back in one step, so it asks the question again as it did before.
+  (`take-back-same-person-answer.ts`) — the plan with every answer to a
+  question taken back in one step, so it asks the question again as before
+  any answer, with the same first ticks: when one answer left records asked
+  and a later one answered them, both are taken back.
   Nothing holds which choices an answer made, so they are read off the plan:
   a record of the question is taken back, to its suggestion
   (`ImportPlan.reset`), when the answer decides it
   (`SamePersonQuestion.isDecidedByAnswer`), when it is in one combination
   with another record of the question, or when it goes into the server
   record such a record goes into; each record one of them was combined into
-  loses its edit, the combined record's. Any other record of the question
-  has a server match of its own and was decided on its own card, and is
-  left as it is. Where the plan cannot tell the two apart: a record with a
-  server match the answer sent into a server record with no record the
-  answer decides beside it stays there, and one sent there on its own card
-  before an answer sent such a record there too is taken back with it. The
+  loses its edit, the combined record's. An edit the reviewer made to that
+  record before the answer is in the combined record's edit, so it is lost
+  too, and `ReviewMachine.editsRemovedBy` names it. Any other record of the
+  question has a server match of its own and was decided on its own card,
+  and is left as it is. Where the plan cannot tell an answer's choices from
+  others: a record with a server match the answer sent into a server record
+  with no record the answer decides beside it stays there; one sent there on
+  its own card before an answer sent such a record there too is taken back
+  with it; and a choice made by hand for a record the answer decides is
+  taken back as an answer's is. The
   Review machine calls it for `SamePersonAnswerTakenBack`. Its tests pin,
   for an answer that combines as new, one into a server record and one that
   keeps them separate, that taking it back asks the question again with
-  the same first ticks, and that a record decided on its own card and never
-  ticked keeps its choice.
+  the same first ticks; that a record decided on its own card and never
+  ticked keeps its choice; that two answers to one question are both taken
+  back; that the kept record's earlier edit is cleared and named among the
+  edits removed; and each of the three cases the plan cannot tell apart.
 - **`synthesizedResourceOf(startsFrom, others)`**
   (`synthesize-combined-resource.ts`) — one resource made from several, for
   the reviewer to start an edit from: `startsFrom` with, from each of
@@ -2030,7 +2043,12 @@ Beside it:
   constituent's resource as reviewed in order, each reference in it that
   names a record of the import there and would not name that one in the
   terminal record's file with the literal Place wrote that record under
-  (`valuesSetAside` shows a value as its record states it). It carries every identifier
+  (`valuesSetAside` shows a value as its record states it). A reference
+  the start holds that names no record in the terminal record's file is
+  linked as the first other constituent whose own file says whom that very
+  reference means, when one holds it too, so a reference two records hold
+  is held once, linked as the file that says whom it means states it,
+  whichever record is kept; none gains a link no file states. It carries every identifier
   the combination writes: its own, then those of each other constituent,
   combined with it straight or through another, in merge order, by the
   write's own rule (`NewRecordWrites.withIdentifiersOf`), so the reviewer
