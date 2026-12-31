@@ -124,13 +124,14 @@ template rather than a special case.
     `Procedure`. It names no set, since a set's id is its place and a
     correction moves the sets after it; its `effectivePeriod` says which set,
     rest or warm-up it was. `traceOf` reads the readings back, `isOfHeartRate`
-    tells one from a set, and `isOverRest` and `isOverWarmUp` tell its kind
-    by its component.
+    tells one from a set, `isOverRest` and `isOverWarmUp` tell its kind
+    by its component, and `isOfExercise` which exercise that names.
   - `HeartRateTrace` and `WorkoutHeartRate` — a lifter's heart rate over a
     whole workout as a watch measures it, and what cuts it into a
     `HeartRateObservation` for each set and each rest `PerformedWorkout`
     knows, and for each warm-up it is handed (`WarmUpSpansByServiceRequestId`); `forEachTimedSet`
-    finds each set's own again, and that of the rest after it. A warm-up is
+    finds each set's own again, and that of the rest after it, a rest after
+    the set's own lift. A warm-up is
     stored only as the heart rate over it, and only when its lift's first set
     is timed and no timed set lies from its start to that set, so it can lie
     in no rest but the one before that set: the rest from the lift before ends
