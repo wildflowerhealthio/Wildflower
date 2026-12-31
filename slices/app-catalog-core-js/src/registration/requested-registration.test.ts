@@ -1,19 +1,16 @@
-import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array, FastCheck as fc, Option, Schema } from 'effect'
+import { Array, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
+import { AppCatalog } from '../index.ts'
 
-import { ClientRegistration } from '../http-api-definition/index.ts'
-import {
-  RequestedRegistration,
-  requestedRegistrationOf,
-  WILDFLOWER_CATALOG_SOURCE,
-} from '../index.ts'
+import * as ClientRegistration from './client-registration.ts'
+import { RequestedRegistration, requestedRegistrationOf } from './index.ts'
+
+// Wildflower's own catalog, as published.
+import publishedCatalogJson from '../../../../apps/app-catalog/app-catalog-web/public/apps.json' with { type: 'json' }
 
 /** The catalog this build carries: every entry is a real one. */
-const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
-  Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
-)
+const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(publishedCatalogJson)
 
 const encodeClientMetadata = Schema.encodeSync(ClientRegistration.ClientMetadataSchema)
 

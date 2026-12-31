@@ -1,11 +1,7 @@
 import { type UseQueryResult, useQuery } from '@tanstack/react-query'
 import { type AppCatalog, search } from '@wildflowerhealthio/app-catalog-core-js'
-import {
-  type CatalogAppStanding,
-  CatalogReading,
-  HomeScreen,
-  HomeScreenText,
-} from '@wildflowerhealthio/apps-core-js'
+import type { CatalogAppStanding } from '@wildflowerhealthio/app-catalog-core-js/registration'
+import { CatalogReading, HomeScreen, HomeScreenText } from '@wildflowerhealthio/apps-core-js'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ConfirmDialog, TextField } from '@wildflowerhealthio/react-tundraish'
 import { Array, Match, Option, String } from 'effect'

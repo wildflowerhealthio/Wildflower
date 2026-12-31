@@ -1,4 +1,7 @@
-import { launchUrlOf, whatAddingTrustsOf } from '@wildflowerhealthio/apps-core-js'
+import {
+  launchUrlOf,
+  whatAddingTrustsOf,
+} from '@wildflowerhealthio/app-catalog-core-js/registration'
 import { Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Array, Option } from 'effect'
 import type { JSX } from 'react'

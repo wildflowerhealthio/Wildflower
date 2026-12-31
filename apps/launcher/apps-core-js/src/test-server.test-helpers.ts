@@ -4,11 +4,11 @@
  */
 
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
+import { ClientRegistrationHttpApiClient } from '@wildflowerhealthio/app-catalog-core-js/registration'
 import type { Either } from 'effect'
 import { Effect, Layer } from 'effect'
 
 import {
-  ClientRegistrationHttpApiClient,
   HomeScreenHttpApiClient,
   ServerSupportHttpApiClient,
   SetContextHttpApiClient,

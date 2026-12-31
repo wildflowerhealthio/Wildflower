@@ -12,6 +12,7 @@ export default defineConfig({
     entry: {
       index: 'src/index.ts',
       location: 'src/location.ts',
+      'registration/index': 'src/registration/index.ts',
     },
   },
   test: {

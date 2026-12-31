@@ -4326,12 +4326,18 @@ importers:
 
   slices/app-catalog-core-js:
     dependencies:
+      '@effect/platform':
+        specifier: 'catalog:'
+        version: 0.97.4(effect@3.22.6)
       '@wildflowerhealthio/branding-core':
         specifier: workspace:*
         version: link:../branding/branding-core
       '@wildflowerhealthio/scopes-core':
         specifier: workspace:*
         version: link:../scopes/scopes-core
+      '@wildflowerhealthio/shared-structures-core':
+        specifier: workspace:*
+        version: link:../shared-structures/shared-structures-core
       effect:
         specifier: 'catalog:'
         version: 3.22.6

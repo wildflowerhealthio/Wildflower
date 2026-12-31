@@ -1,17 +1,13 @@
-import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
+import { AppCatalog } from '../index.ts'
 
-import {
-  RequestedRegistration,
-  requestedRegistrationOf,
-  WILDFLOWER_CATALOG_SOURCE,
-  whatAddingTrustsOf,
-} from '../index.ts'
+import { RequestedRegistration, requestedRegistrationOf, whatAddingTrustsOf } from './index.ts'
 
-const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
-  Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
-)
+// Wildflower's own catalog, as published.
+import publishedCatalogJson from '../../../../apps/app-catalog/app-catalog-web/public/apps.json' with { type: 'json' }
+
+const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(publishedCatalogJson)
 
 const trustsOf = (name: string): ReturnType<typeof whatAddingTrustsOf> => {
   const app = bundledApps.find((bundledApp) => bundledApp.name === name)

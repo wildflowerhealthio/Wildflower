@@ -1,23 +1,23 @@
 /**
  * The authorization server's client registration endpoint, RFC 7591 and RFC
- * 7592 under `/authorization/register`, as the launcher calls it to add and
- * remove a catalog app. Behind the Owner's session: registering takes
+ * 7592 under `/authorization/register`, called to add and remove a catalog
+ * app. Behind the Owner's session: registering takes
  * `wildflower/Client.c`, reading `wildflower/Client.r` and deleting
  * `wildflower/Client.d`, each a `403 InsufficientScope` when the token lacks it.
  *
- * Namespace module (`import { ClientRegistration } from '@wildflowerhealthio/apps-core-js/http-api-definition'`):
+ * Namespace module (`import { ClientRegistration } from '@wildflowerhealthio/app-catalog-core-js/registration'`):
  * the request body is `ClientRegistration.ClientMetadataSchema`, the answer
  * `ClientRegistration.ClientInformationSchema`, each refusal its own schema.
  *
  * @remarks
- * Defined here, beside the launcher, under no drift test. It belongs in
+ * Defined here under no drift test. It belongs in
  * `authorization-core`'s `access-management` group, under its drift test.
  */
 
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from '@effect/platform'
-import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { InsufficientScopeSchema } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Schema } from 'effect'
+import * as AppCatalog from '../app-catalog.ts'
 
 /**
  * RFC 7591 §2 client metadata, `RegisterClient`'s body: the registration a
@@ -45,7 +45,7 @@ type ClientMetadata = typeof ClientMetadataSchema.Type
 /**
  * RFC 7591 §3.2.1 client information response: the client as the server
  * stores it, which every route here answers with. Read only for its
- * `software_id`, the one field the launcher uses; the server also sends the
+ * `software_id`, the one field read here; the server also sends the
  * client id, name, redirect URIs, grant types, scope, auth method, launch page
  * and logo, `client_id_issued_at` and `registration_client_uri`.
  */

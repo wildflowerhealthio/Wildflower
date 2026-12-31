@@ -6,15 +6,15 @@
  */
 
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import { Array, Effect, Option, type ParseResult, Schema } from 'effect'
-
-import { startsFromItsOwnApp } from '../catalog-app-registration/catalog-app-standing.ts'
 import {
+  type ClientRegistration,
   RequestedRegistration,
   requestedRegistrationOf,
-} from '../catalog-app-registration/requested-registration.ts'
+  startsFromItsOwnApp,
+} from '@wildflowerhealthio/app-catalog-core-js/registration'
+import { Array, Effect, Option, type ParseResult, Schema } from 'effect'
+
 import type { CatalogSource } from '../catalogs/catalog-reading.ts'
-import type { ClientRegistration } from '../http-api-definition/index.ts'
 import * as HomeScreen from './home-screen.ts'
 
 /** An app the default home screen shows, and the registration that makes it ready to launch. */

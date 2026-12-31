@@ -7,13 +7,13 @@ import {
 } from '@tanstack/react-query'
 import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import {
-  addCatalogApp,
   type CatalogAppStanding,
-  HomeScreen,
+  type ClientRegistration,
+  addCatalogApp,
   readCatalogAppStanding,
   removeCatalogApp,
-} from '@wildflowerhealthio/apps-core-js'
-import type { ClientRegistration } from '@wildflowerhealthio/apps-core-js/http-api-definition'
+} from '@wildflowerhealthio/app-catalog-core-js/registration'
+import { HomeScreen } from '@wildflowerhealthio/apps-core-js'
 import { Array, Data, Duration, HashMap, Option, pipe } from 'effect'
 import { useCallback, useState } from 'react'
 

@@ -3,10 +3,11 @@
  * read from the very metadata Add sends, so what is shown is what is sent.
  */
 
-import { type AppCatalog, scopePhraseOf } from '@wildflowerhealthio/app-catalog-core-js'
 import { Array, Option, String } from 'effect'
+import type * as AppCatalog from '../app-catalog.ts'
+import { scopePhraseOf } from '../scope-phrase.ts'
 
-import type { ClientRegistration } from '../http-api-definition/index.ts'
+import type * as ClientRegistration from './client-registration.ts'
 
 /** What registering a client with some metadata lets the app do, in words. */
 interface WhatAddingTrusts {

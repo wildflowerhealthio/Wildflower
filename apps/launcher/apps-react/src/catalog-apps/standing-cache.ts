@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
-import type { CatalogAppStanding } from '@wildflowerhealthio/apps-core-js'
+import type { CatalogAppStanding } from '@wildflowerhealthio/app-catalog-core-js/registration'
 
 import type { CatalogEntry } from './catalog-app-changes.ts'
 

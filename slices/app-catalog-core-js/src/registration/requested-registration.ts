@@ -1,12 +1,12 @@
 /**
  * The registration a HALO catalog app asks the server for, as RFC 7591
- * client metadata, or why it asks for none the launcher can send.
+ * client metadata, or why it asks for none that can be sent.
  */
 
-import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Array, Data, Option } from 'effect'
+import type * as AppCatalog from '../app-catalog.ts'
 
-import type { ClientRegistration } from '../http-api-definition/index.ts'
+import type * as ClientRegistration from './client-registration.ts'
 
 /** What registration a catalog app's entry asks for. */
 type RequestedRegistration = Data.TaggedEnum<{
