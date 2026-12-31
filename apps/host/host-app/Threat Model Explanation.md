@@ -75,6 +75,16 @@ the tunnel token together.
 - **No Rust telemetry.** Only the base webview runs the Sentry SDK, behind
   consent ([Telemetry Explanation](../../../slices/telemetry/docs/Telemetry%20Explanation.md)).
 
+On the desktop a start of the host that finds a running copy brings that
+copy's window forward and exits before it reads the data root
+([One host process on the desktop](./Data%20Directory%20Explanation.md#one-host-process-on-the-desktop)).
+That spares the person a second copy from an ordinary second start; it is
+not a boundary. Nothing in the data root refuses a second process, and where
+the running copy can't be found (listed there) two processes read and write
+the same files. Any program of the same account can make the request a
+second start makes; the host reads nothing from it, and only brings its
+window forward.
+
 ## The Owner's authority on the device
 
 The host app holds no token. To act as the Owner it mints a same-device

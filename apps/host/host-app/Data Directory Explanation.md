@@ -48,6 +48,63 @@ user can browse to, which is outside the data root on the desktop and Android
 and inside it on iOS, where the data root is `Documents` itself (see
 [Recordings](#recordings)).
 
+## One host process on the desktop
+
+On Windows, macOS and Linux, `run()` in
+[`src-tauri/src/lib.rs`](./src-tauri/src/lib.rs) registers
+`tauri-plugin-single-instance` ahead of every other plugin. A start of the
+host that finds a running copy asks that copy to bring its `main` window
+forward (shown, out of the taskbar or dock, focused) and exits with code 0.
+It does so in the plugin's setup, before it opens a window, reads the data
+root or starts a server. The running copy does nothing else with the second
+start: the host reads no command-line arguments.
+
+The plugin finds the running copy by the app's identifier
+(`io.wildflowerhealth.hostapp`), not by the data root, and each platform has
+its own means:
+
+| Platform | How a start finds the running copy                                             | Within                                   |
+| -------- | ------------------------------------------------------------------------------ | ---------------------------------------- |
+| Windows  | a named mutex (`<identifier>-sim`), then a message to the copy's hidden window | one sign-in session                      |
+| Linux    | the name `<identifier>.SingleInstance` on the D-Bus session bus                | one session bus                          |
+| macOS    | a connection to the copy's socket, `/tmp/io_wildflowerhealth_hostapp_si.sock`  | one account (only its owner can connect) |
+
+Nothing in the data root refuses a second process, so where the plugin can't
+find the running copy both run, on the same `servers.json`, each dialling the
+relay for the same tunnels and each ordering its writes only against its own.
+That is the case when:
+
+- **Linux has no session bus**, or the connection to it fails for any reason
+  but the name being taken: the start goes ahead as its own process. So does
+  a start on a different session bus from the running copy's (a remote shell
+  with none of its own, say).
+- **Windows finds the mutex and not the window**, which is a running copy
+  still starting or already ending: the start goes ahead as its own process.
+  Two sign-in sessions of one account each get their own copy.
+- **macOS can't connect** for any reason but the socket being absent or
+  unanswered, or the running copy couldn't listen on it: the start goes
+  ahead as its own process. Two starts at the same moment can both find no
+  socket, and both go ahead. Launch Services already brings a running app
+  forward for an ordinary launch, without the plugin; the socket covers a
+  start of the binary itself.
+- **The identifier is shared and the data root is not**, or the reverse. A
+  development build has the installed build's identifier, so `tauri dev`
+  beside an installed host brings the installed one forward and exits. Two
+  processes given different data roots (another `$XDG_DATA_HOME`) are still
+  one app to the plugin, and the second exits.
+
+A second start that has found the running copy hands it a message and
+exits. On Windows it waits for the copy to take the message, so a copy that
+has stopped answering keeps it waiting. On Linux it exits whether or not the
+message arrived, so the window may stay where it was.
+
+When the running copy has no `main` window, it logs a warning and shows
+nothing. Closing `main` disposes the Recorder's window and the app exits
+with its last window, so that is a copy on its way out; the second start has
+exited too, and the person starts the host once more.
+
+iOS and Android run one process per app, and the plugin is not built there.
+
 ## `servers.json`
 
 `servers-rust`'s `JsonServerRegistry` owns the file. It holds the install's
