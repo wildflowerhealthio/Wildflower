@@ -83,6 +83,7 @@ const CombineRecordsButton = ({
         <CombineRecordsDialog
           review={review}
           resourceType={resourceType}
+          initiallyTickedKeys={[]}
           combineIncomingRecords={(combination) => {
             void combineIncomingRecords(combination)
           }}

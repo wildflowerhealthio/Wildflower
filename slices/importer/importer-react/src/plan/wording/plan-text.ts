@@ -1521,6 +1521,10 @@ const EDIT_KEPT_RECORD_LINE =
 /** The action on a group of people's records, and on Needs a decision, that opens the combine dialog for the records of `resourceType`: "Combine Patient records…". */
 const combineRecordsLabel = (resourceType: string): string => `Combine ${resourceType} records…`
 
+/** The last option of a Patient's or Practitioner's select, which opens the combine dialog with its record ticked: "Combine with another Patient…". Which of the two is kept is the dialog's to say. */
+const combineWithAnotherLabel = (resourceType: string): string =>
+  `Combine with another ${resourceType}…`
+
 /** The title of the combine dialog. */
 const COMBINE_RECORDS_TITLE = 'Combine imported records'
 
@@ -1663,7 +1667,8 @@ const combinedRecordJsonLine = ({ keptRecord, whereItGoes }: CombinedRecordJson)
 /**
  * Under {@link combinedRecordJsonLine}: what the JSON starts from, naming the
  * kept record, and which value stands where records disagree, a fuller name
- * standing for the shorter names it covers whichever record states it. The
+ * standing for the shorter names it covers, and mixed case for capitals,
+ * whichever record states it. The
  * JSON starts from what the kept record writes: its own content, or, when
  * it goes into an existing record, that record with the fields the kept
  * record gives it, which no record under Made from shows. Its next words
@@ -1685,7 +1690,8 @@ const madeFromLine = ({
   })} Everything else can be changed here.${isAnyValueSetAside ? ` ${NOT_USED_HEADING} lists what was left out.` : ''}`
 
 /** What {@link madeFromLine} says of names, whichever record they come from. */
-const COVERED_NAMES_EXCEPTION = 'except that a fuller name stands for the shorter names it covers'
+const COVERED_NAMES_EXCEPTION =
+  'except that a fuller name stands for the shorter names it covers, and a name in mixed case for the same name in capitals'
 
 /** {@link madeFromLine} for a kept record that goes into no existing record: the JSON starts from its own content. */
 const madeFromKeptRecordLine = (keptRecord: string): string =>
@@ -2032,6 +2038,7 @@ export {
   COMBINE_RECORDS_LABEL,
   COMBINE_RECORDS_TITLE,
   combineRecordsLabel,
+  combineWithAnotherLabel,
   tickRecordsHeading,
   COMBINE_EXPLANATION,
   whereRecordGoesNowText,

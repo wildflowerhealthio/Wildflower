@@ -1134,7 +1134,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     as a new record (accent) and Don't add (muted). The selected choice is
     the row's effective choice (`selectedIndexOf`): a merge selects its existing record's
     choice whatever fields it takes. While none is, "Select…" fills the
-    select in the warning tone. The select holds choices only. Since a
+    select in the warning tone. After the choices, a Patient or a
+    Practitioner that can be combined with another ends the list with
+    "Combine with another Patient…" (`combineWithAnotherLabel`), which
+    opens the combine dialog with its record ticked and changes no choice. Since a
     closed select changes its value per option on Windows and in Firefox,
     a choice the keys moved it to is held, shown (its tone too) but not
     made, and made on Enter or when focus leaves the select, so an edited
@@ -1144,14 +1147,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     pointer press (a click or a tap) or the Enter that picks in a list the
     page sees keys in (Windows, Linux, Firefox), so that choice is made at
     once; a macOS menu opened from the keyboard keeps its keys from the
-    page, so its pick is held like an arrowed one. A Patient's or
+    page, so its pick is held like an arrowed one. The combine option is
+    held too, and opens the dialog on Enter or a pick only: leaving the
+    select on it drops it. A Patient's or
     a Practitioner's row also carries a link into the existing-record
     picker, under its select, which asks its group to
     open the picker for its record: "Use existing…" while the
     record has no existing record, else "Choose another existing record…".
-    It is a link rather than an option because arrowing through a closed
-    select changes its value per option on Windows and in Firefox, so an
-    option that opened the picker would open it under a keyboard reader.
+    It is a link on its own, as tall as a tap needs, which a row with no
+    existing record shows too.
     The picker puts focus back on the link when it closes; the link keeps
     its element when the row moves among the changed rows.
   - `import-actions-provider.tsx` — `ImportActionsProvider`, which
@@ -1309,6 +1313,12 @@ The importer has no HTTP wire union to derive, so there is no separate
       dialog is open, and combines through the import's
       `combineIncomingRecords` (`useImportActions`), which the provider
       delivers without asking: the dialog says what the combination replaces.
+    - `people-section/people-section.tsx`'s `PeopleGroup` opens the same
+      dialog from a row's select, with that record ticked
+      (`initiallyTickedKeys`), and shows it (`useRecordDialog`), so the row
+      takes no plan. A row offers it while its record and another of the
+      type, anywhere in the import, can be combined. Focus goes back to the
+      select, or to the section's heading when the row is gone.
     - `combine-records-dialog/combine-records-dialog.tsx` — `CombineRecordsDialog`,
       a `Dialog` titled "Combine imported records", in two steps, the first as
       wide as the page's other pickers (`width="column"`), the second the
@@ -1347,7 +1357,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       kept record when nothing is added, and saying the JSON shows the
       identifiers of all of them, which cannot be changed), how the JSON
       was made (`madeFromLine`: the record listed first stands, except that
-      a fuller name stands for the shorter names it covers, then "Not used
+      a fuller name stands for the shorter names it covers and mixed case
+      for capitals, then "Not used
       lists what was left out." when it lists anything), the
       different-people warning again, then **Not used**
       (`values-set-aside-list.tsx`, nothing when the JSON sets nothing
@@ -1408,9 +1419,9 @@ The importer has no HTTP wire union to derive, so there is no separate
       it holds what was typed (`isChangedFromSeed`). The combined record is read off the
       plan once per selection, when the second step opens
       (`synthesizedCombinationOf`), never as the reviewer types. Focus is on the
-      first checkbox that can be ticked, then on the JSON (the step opening
+      first checkbox still to tick, then on the JSON (the step opening
       at its top), and back on the
-      link when the dialog closes; a combination that leaves fewer than two
+      link or the select when the dialog closes; a combination that leaves fewer than two
       records to combine takes the link away, and focus then goes to the
       heading over it (`fallbackFocus`).
     - A combined record's row says where it goes in its reason line, in place
@@ -1469,6 +1480,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       (the lines of values set aside read off a real combination, an
       identifier without a system not added, none for records that agree,
       the fold past five lines and Show values);
+      `people-section/people-section.test.tsx` (from a row: the record
+      ticked, focus, the combination, which rows offer it);
       `wording/combined-record-text.test.ts`;
       the rows', cards' and sheet's tests for each choice a kept record can
       have; and in `importer-screen.test.tsx` three files of one person

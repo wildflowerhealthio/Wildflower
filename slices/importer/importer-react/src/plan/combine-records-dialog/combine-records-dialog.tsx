@@ -89,6 +89,8 @@ interface CombineRecordsDialogProps {
   readonly review: ReviewForCombination
   /** The type whose imported records it lists: one a person's records have, `Patient` or `Practitioner`. */
   readonly resourceType: string
+  /** The records ticked when it opens: the one whose row opened it, or none. */
+  readonly initiallyTickedKeys: readonly RecordKey.Type[]
   /** Combine the ticked records into the first of them in the import, with the combined record's JSON as its edit when that is one. */
   readonly combineIncomingRecords: (combination: IncomingRecordsCombination) => void
   /**
@@ -535,7 +537,8 @@ const CombinedRecordStep = ({
 /**
  * The combine dialog: combine several imported records of one type into
  * one, in two steps. First it lists every record of the type that is
- * combined into no other (importer-core's `combineCandidatesOfType`), a checkbox each;
+ * combined into no other (importer-core's `combineCandidatesOfType`), a checkbox each,
+ * the one whose row opened it ticked already;
  * with two or more ticked, **Check the combined record** goes on. Then it
  * shows one record made from them all as JSON to edit (`synthesizedCombinationOf`)
  * beside the ticked records, and **Combine records** combines the others into
@@ -553,19 +556,20 @@ const CombinedRecordStep = ({
  * typed, and going on shows it again; a tick changed makes it anew, which
  * the list says over its actions while something is typed
  * ({@link TICK_CHANGE_REPLACES_TYPED_LINE}). The
- * first checkbox that can be ticked has focus when the dialog opens, and
- * the JSON when the second step does; the `Dialog` puts focus back on what
+ * first checkbox still to tick has focus when the dialog opens and on
+ * Back (the first that can be ticked when all are), and the JSON when the second step does; the `Dialog` puts focus back on what
  * opened it.
  */
 const CombineRecordsDialog = ({
   review,
   resourceType,
+  initiallyTickedKeys,
   combineIncomingRecords,
   onClosed,
 }: CombineRecordsDialogProps): JSX.Element => {
   const { plan } = review
   const [open, setOpen] = useState(true)
-  const [tickedKeys, setTickedKeys] = useState<readonly RecordKey.Type[]>([])
+  const [tickedKeys, setTickedKeys] = useState<readonly RecordKey.Type[]>(initiallyTickedKeys)
   const [combinedRecordIfMade, setCombinedRecordIfMade] = useState<Option.Option<CombinedRecord>>(
     Option.none()
   )
@@ -582,10 +586,14 @@ const CombineRecordsDialog = ({
     // After the dialog's own layout effect has shown it, which focuses its
     // first control (the ×): the list is where a reviewer starts, and comes
     // back to.
-    if (!isChecking)
-      listRef.current
-        ?.querySelector<HTMLInputElement>('input[type="checkbox"]:not(:disabled)')
-        ?.focus()
+    if (isChecking) return
+    const checkboxes = [
+      ...(listRef.current?.querySelectorAll<HTMLInputElement>(
+        'input[type="checkbox"]:not(:disabled)'
+      ) ?? []),
+    ]
+    const nextToTick = checkboxes.find(({ checked }) => !checked) ?? checkboxes[0]
+    nextToTick?.focus()
   }, [isChecking])
   const canGoOn = tickedKeys.length >= 2
   const close = (): void => {

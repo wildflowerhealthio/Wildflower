@@ -1,4 +1,5 @@
 import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import { Option } from 'effect'
 import { type JSX, type RefObject, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -10,11 +11,21 @@ import type * as AutomaticChoiceRecordRows from '../../automatic-choice-record-r
 import * as ResourceTypeRows from '../resource-type-rows.ts'
 import styles from './resource-type-row-list.module.css'
 
+/** How the rows of a type whose imported records can be combined open the combine dialog. */
+interface CombiningFromRows {
+  /** Opens the combine dialog with the record under `key` ticked: the same function on every render. */
+  readonly openCombineDialog: (key: RecordKey.Type) => void
+  /** Whether there is another record that `record` can be combined with. */
+  readonly canBeCombined: (record: RecordKeyed.Type) => boolean
+}
+
 /** What {@link ResourceTypeRowList} shows and does. */
 interface ResourceTypeRowListProps {
   readonly rows: ResourceTypeRows.Type
   /** Opens the existing-record picker its group shows, for the record under `key`: the same function on every render. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
+  /** How a row's record is combined with another ({@link CombiningFromRows}); none for a type whose records are not. */
+  readonly combining?: CombiningFromRows
   /** Where focus goes when a change takes a row holding it off the page: its group's heading, focusable from script. */
   readonly fallbackFocus: RefObject<HTMLElement | null>
 }
@@ -73,6 +84,7 @@ const ShowMoreItem = ({ moreCount, onShowMore }: ShowMoreItemProps): JSX.Element
 const ResourceTypeRowList = ({
   rows,
   openExistingRecordPicker,
+  combining,
   fallbackFocus,
 }: ResourceTypeRowListProps): JSX.Element => {
   const [listedShownCount, setListedShownCount] = useState(
@@ -110,6 +122,10 @@ const ResourceTypeRowList = ({
       <AutomaticChoiceRecordRow
         row={row}
         openExistingRecordPicker={openExistingRecordPicker}
+        openCombineDialog={Option.fromNullable(combining).pipe(
+          Option.filter(({ canBeCombined }) => canBeCombined(row)),
+          Option.map(({ openCombineDialog }) => openCombineDialog)
+        )}
         fallbackFocus={fallbackFocus}
       />
     </li>
@@ -159,3 +175,4 @@ const ResourceTypeRowList = ({
 }
 
 export { ResourceTypeRowList }
+export type { CombiningFromRows }

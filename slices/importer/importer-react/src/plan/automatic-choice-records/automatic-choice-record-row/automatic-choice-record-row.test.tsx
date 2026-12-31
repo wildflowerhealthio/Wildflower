@@ -84,6 +84,7 @@ const renderRow = (
   const props: AutomaticChoiceRecordRowProps = {
     row,
     openExistingRecordPicker: vi.fn(),
+    openCombineDialog: Option.none(),
     fallbackFocus: createRef(),
   }
   const { rerender } = renderInPlanContexts(<AutomaticChoiceRecordRow {...props} />, {
@@ -116,6 +117,7 @@ const renderRowIn = (
     <AutomaticChoiceRecordRow
       row={row}
       openExistingRecordPicker={vi.fn()}
+      openCombineDialog={Option.none()}
       fallbackFocus={createRef()}
     />,
     { actions: { makeChoice } }

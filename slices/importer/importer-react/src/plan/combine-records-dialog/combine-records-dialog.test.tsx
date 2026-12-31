@@ -107,6 +107,7 @@ const renderDialog = (
     <CombineRecordsDialog
       review={reviewedPlanOf(plan)}
       resourceType="Patient"
+      initiallyTickedKeys={[]}
       combineIncomingRecords={combineIncomingRecords}
       onClosed={onClosed}
     />

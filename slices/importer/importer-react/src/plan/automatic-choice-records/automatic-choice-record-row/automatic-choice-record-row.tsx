@@ -32,6 +32,8 @@ interface AutomaticChoiceRecordRowProps {
   readonly row: AutomaticChoiceRecordRows.Row
   /** Called with the row's own record's key: opens the existing-record picker its group shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
+  /** Called with the row's own record's key: opens the combine dialog its group shows, the record ticked; `None` when there is no other record to combine it with. */
+  readonly openCombineDialog: Option.Option<(key: RecordKey.Type) => void>
   /** Where focus goes when the row leaves the page holding it: its group's heading, focusable from script (`tabIndex={-1}`). */
   readonly fallbackFocus: RefObject<HTMLElement | null>
 }
@@ -60,8 +62,8 @@ interface AutomaticChoiceRecordRowProps {
  * @remarks
  * Exported memoised ({@link AutomaticChoiceRecordRow}): it renders again only when
  * one of its props changes in value (`propsAreEffectTsEqual`). Its row is a `Data`
- * value of what it shows, and its group's `openExistingRecordPicker` is the same function
- * on every render. It reads the import's actions (`useImportActions`) and
+ * value of what it shows, and its group's `openExistingRecordPicker` and
+ * `openCombineDialog` are the same functions on every render. It reads the import's actions (`useImportActions`) and
  * the page's `openRecord` (`useOpenRecordAction`) from context, each the same on
  * every render, and calls them, as `openExistingRecordPicker`, with its record's key.
  * So after a choice it renders again only when what it shows changed.
@@ -69,6 +71,7 @@ interface AutomaticChoiceRecordRowProps {
 const UnmemoisedAutomaticChoiceRecordRow = ({
   row,
   openExistingRecordPicker,
+  openCombineDialog,
   fallbackFocus,
 }: AutomaticChoiceRecordRowProps): JSX.Element => {
   const { resetChoices } = useImportActions()
@@ -124,7 +127,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
         </LinkButton>
       ) : null}
       <span className={styles['automatic-choice-record-row__end']}>
-        <RowChoiceSelect row={row} />
+        <RowChoiceSelect row={row} openCombineDialog={openCombineDialog} />
         {queriableType.pipe(
           Option.map(() => (
             <LinkButton
