@@ -165,7 +165,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     `Promise<ChoiceChangeOutcome>`: `Changed` once the change is
     delivered, or `Cancelled` when the reviewer cancelled the page's
     confirm. A control the change takes away moves focus on `Changed`;
-    every other caller ignores it with `void`. The rest
+    every other caller ignores it with `void`. Two more answer a
+    same-person question: `answerSamePersonQuestion(answer)`
+    `SamePersonAnswered`, and `takeBackSamePersonAnswer({ decided,
+    combinedJsons })`, `ChoicesReset` for the records the answer decided and
+    then `RecordEditSet` with `None` for each combined record's JSON it made,
+    which a reset alone leaves on the kept record (core's
+    `PlanEntry.keepsEdit`), so that record would be asked about again stating
+    what the others added. The rest
     deliver the import's own: `pickFiles(picks)` `FilesPicked`,
     `changeSettings(format, fileSetIds, formatSettings)` `SettingsChanged`
     (the settings of the file sets of `fileSetIds`, each of `format`; a
@@ -276,7 +283,7 @@ The importer has no HTTP wire union to derive, so there is no separate
 - **`src/plan/`** — the import plan page. Its files sit in a folder per part
   of the page, each named for what it holds: `summary-card/`,
   `manual-inspection-records/` (the records a person inspects, as cards: those with no choice, or a choice that needs their eyes, one
-  `manual-inspection-record-card/` each), `write-bar/` (the Import these records section and its write bar), `automatic-choice-records/` (the records the importer chose
+  `manual-inspection-record-card/` each, and one `same-person-question-card/` for several that may be one person), `write-bar/` (the Import these records section and its write bar), `automatic-choice-records/` (the records the importer chose
   for, as rows: `people-section/`, `file-set-section/`,
   `resource-type-group/` and `automatic-choice-record-row/`), `record-sheet/`
   (one folder per section of the sheet, `details/` among them),
@@ -765,14 +772,60 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`RecordReviewed.isAskedOfReviewer`, read off its
     suggestion, so a decided record stays listed): the heading, why these
-    records are asked about, and one `ManualInspectionRecordCard` per record in plan
-    order, rendered inline, each given what the review says of its record
+    records are asked about (`MAY_BE_ONE_PERSON_LINE` while every one is in a
+    same-person question), one `SamePersonQuestionCard` per question of the
+    plan (importer-core's `SamePersonQuestion.questionsOf`), and one
+    `ManualInspectionRecordCard` per other record in plan
+    order. A record suggested by a question
+    (`question-reading.ts`' `isDecidedByQuestion`) has no card and no row of
+    its own; one a question lists for its uncertain match on the server
+    keeps its card. Each record's card is rendered inline, given what the review says of its record
     (importer-core's `recordReviewOf`: its entry, how many records
     reference it, its possible merges), narrowed to one that needs a
     decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
     index in the plan's entries, which a choice never changes;
     `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
     as text).
+  - `manual-inspection-records/same-person-question-card/` — "Are these the
+    same person?" ("…practitioner?"), asked once for all the records of an
+    import that may be one.
+    - `same-person-question-card.tsx` — `SamePersonQuestionCard`: the title,
+      which takes focus when an answer or Change takes the focused control
+      away; under it, announced as it changes, how many records may be whom
+      and why some start ticked or none (`SamePersonQuestion.presumptionOf`),
+      or, once any is answered, the answer in words (`answerText`); a warning
+      for each two that share a number though they are evidently two
+      people's (`sharedNumberWarning`), whatever is ticked, and after Keep
+      separate too, but not once the two go into one record, and never with
+      the number in it; then the records answered, and those still asked
+      about under "Still to answer" when an answer left some.
+    - `asked-records.tsx` — `AskedRecords`, which holds the ticks, seeded from
+      `tickedAtFirstOf` and made again when the records asked about change
+      (its key). Its lines are the combine dialog's (`RecordToTick`) with why
+      each is listed; then the dialog's different-people warning for what is
+      ticked, less the pairs the card already warns of; what becomes of
+      those left unticked, with how many are asked about next; then **Keep
+      separate**, **Use the existing record …** for each existing record a
+      record of the question goes to, and **Check the combined record**
+      ("Tick two or more records", disabled, before two are), absent when
+      fewer than two can be ticked. The last two also save as new what
+      `savedAsNewBesideTicked` gives. Nothing goes into the plan before one
+      of them is pressed.
+    - `answered-records.tsx` — `AnsweredRecords`: each record decided, a
+      button that opens its sheet, with where it goes
+      (`CombinedRecordText.whereDecidedRecordGoes`), and **Change**
+      (`takeBackSamePersonAnswer`), which asks first when a combined
+      record's JSON goes with the answer
+      (`ChoiceChangeConfirmScope.SamePersonAnswer`).
+    - `question-reading.ts` — what the card says and asks, pure: the records
+      asked about and answered (`recordsByAnswerOf`: read off the records'
+      choices, so a choice made in a sheet reads right here), why each is
+      listed (`whyListedOf`, from its best match's basis, naming the other
+      record's file unless only two are asked about) and what it is at odds
+      with (`differencesOf`). `two-records-compared.ts` — what differs
+      between two resources, and whether a number they share is a health card's
+      (fhir-ca-infoway's `HealthCardNumberSystem`).
+      `wording/same-person-question-text.ts` holds every word of the card.
   - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
     one record that needs a decision: "Select a
     Patient record for Tyra Banks from `b.har`", with an Edited `Chip` once
@@ -902,7 +955,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     many decisions are to be made ("2 decisions to make", visually hidden,
     since `GoToRecordButton` beside it says the same and scrolls the first
     one's card into view, smoothly unless the reader asked for reduced
-    motion, and focuses its first radio), and Import waits; else what the write holds, over the plan's counts, on two
+    motion, and focuses its first radio, or a same-person question's first
+    checkbox: `cardDomIdOfDecision`), and Import waits; else what the write holds, over the plan's counts, on two
     lines: how many records (`recordCountLine`: "62 records"), then,
     quieter, what becomes of them (`recordGroupLine`: "11 new · 2 updated ·
     49 linked"). Import is described by the status line through the id
@@ -1353,6 +1407,12 @@ The importer has no HTTP wire union to derive, so there is no separate
       Changing which records are ticked makes the combined record again and
       replaces what you typed." The action reads "Tick two or more records",
       disabled, until two are ticked, then **Check the combined record**.
+      A record's line is `record-to-tick.tsx`'s `RecordToTick` over
+      `record-lines.tsx`'s `RecordLines`, and the warning
+      `different-entities-notice.tsx`'s, which a same-person question's card
+      shows too. That card opens the dialog at the second step for its own
+      ticks (`startsAtCombinedRecord`), with no Back: Cancel goes back to
+      the card.
       Second, "Check the combined record": where the records go once
       combined (`combinedRecordJsonLine`, naming the existing record, or the
       kept record when nothing is added, and saying the JSON shows the
@@ -2300,6 +2360,14 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per
   record that needs a decision, under its DOM id, its title opening its
   record's sheet but not while the write is in flight;
+  `plan/manual-inspection-records/same-person-question-card/same-person-question-card.test.tsx`
+  drives the card over the real Review machine and the page's confirm: what
+  it lists, ticks and says in each state, each answer, a partial answer,
+  Change, an existing record offered, a shared number of two people, and
+  everything disabled while the write is in flight;
+  `plan/wording/same-person-question-text.test.ts` its sentences, and
+  `importer-screen.test.tsx` four files of a person and her namesake
+  written as two Patients;
   `plan/automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.test.tsx` renders a row suggested new, whose text
   opens its record's sheet, an
   identity match's update, each with its choices only and its link into
