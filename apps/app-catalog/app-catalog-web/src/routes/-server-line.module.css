@@ -1,0 +1,7 @@
+.server-line {
+  margin: var(--space-5) 0;
+}
+
+.server-line p {
+  margin: 0 0 var(--space-3);
+}

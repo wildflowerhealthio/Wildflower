@@ -15,6 +15,8 @@ import { CatalogList } from './-catalog-list.tsx'
 import { CatalogRead } from './-catalog-read.tsx'
 import { PageTitle } from './-page-title.tsx'
 import { SearchControls } from './-search-controls.tsx'
+import { ServerApps } from './-server-apps.tsx'
+import { ServerLine } from './-server-line.tsx'
 
 /**
  * `?q=` as text. The router reads a value that looks like a number or a
@@ -142,6 +144,8 @@ function CatalogHome(): JSX.Element {
         The SMART on FHIR apps worth trying with a Wildflower server, also published as a HALO App
         Catalog: <a href={`${basepath}${CATALOG_JSON_PATH}`}>{CATALOG_JSON_PATH}</a>.
       </p>
+      <ServerLine />
+      <ServerApps />
       <CatalogRead>{(catalog) => <SearchableCatalog catalog={catalog} />}</CatalogRead>
     </>
   )

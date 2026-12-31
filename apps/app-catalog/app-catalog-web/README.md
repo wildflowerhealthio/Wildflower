@@ -42,7 +42,7 @@ expectations go unmet:
    and terms, with `type: "smart-app"` and `contentLanguage: "en-CA"`. Its OAuth
    client goes in `preassignedCredentials`, with
    `registrationModes: ["preassigned"]`, and its `scopes` are those its config
-   requests: the launcher registers the app from them. `eligibilityCriteria`
+   requests: the launcher and this site register the app from them. `eligibilityCriteria`
    says who the app is for, naming the resources it reads in parentheses rather
    than FHIR or Wildflower. Another publisher's app takes its fields from what
    its own project publishes.
@@ -99,6 +99,31 @@ access in words (`app-catalog-core-js`'s `requestedAccessOf`, with what its
 sign-in needs folded beneath), and its policies and contacts. An id
 the catalog doesn't list says so and links back to the list.
 
+### On a server
+
+Connected to a Wildflower server, the site adds apps to it. A launcher opens it
+with a SMART launch (`?iss=` and `launch`), or the reader picks a server with
+"connect your server". Either way it signs in there
+(`src/server-session/`, over `authorization-core/smart-client`), refusing
+before it leaves a server that isn't a Wildflower one, and comes back to the
+page it was on. The access token stays in memory and lasts minutes; `?iss=`
+stays in the URL, so a reload signs in again. A request the server refuses as
+no longer signed in offers to sign in again, back to the same page. A failed
+sign-in is said on the list, and a reload doesn't repeat it. Disconnect forgets
+the sign-in.
+
+Signed in (`src/set-up-apps/`):
+
+- The list marks each app that is set up, read from the server's list of its
+  clients, and starts with the apps that come with the server, from its own
+  `GET /apps`.
+- An app's page has **Add**, which registers its client with its launch page and
+  icon, or **Remove**, which asks first and signs the app out everywhere
+  (`app-catalog-core-js/registration`). The page says what the app asks for, so
+  it is Add's confirmation, and the list has no Add. An app that is never added
+  in advance says why instead, and the App Catalog doesn't offer to remove
+  itself.
+
 ### Reading the catalog
 
 The page reads the catalog as any HALO client does: `useCatalog()`
@@ -135,5 +160,7 @@ The page writes the router's default form, the last two as JSON arrays
 (`?tag=%5B%22fitness%22%5D`), and reads a hand-written link leniently:
 `?tag=fitness` or `?tag=fitness&tag=vitals` too, `?q=2024` as text, and a
 tag or publisher id it does not know dropped. Typing replaces the history
-entry; pressing a chip adds one, so Back undoes it. The search field shows
+entry; pressing a chip adds one, so Back undoes it. While a server is connected
+every page's URL also names it (`?iss=`), so a link copied then asks whoever
+opens it to sign in there; disconnect first for a link to share. The search field shows
 what was typed while the URL catches up.

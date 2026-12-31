@@ -1,11 +1,31 @@
 import { Link } from '@tanstack/react-router'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
+import {
+  CatalogAppStanding,
+  catalogAppStandingAmong,
+} from '@wildflowerhealthio/app-catalog-core-js/registration'
 import { Array, Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
+import { useSetUpApps } from '../set-up-apps/set-up-apps.ts'
 import styles from './-catalog-list.module.css'
 
-/** One app of the list: its icon, name, one-line description, tags and publisher. */
+/** Marks an app that is set up on the connected server; nothing until that is known. */
+const SetUpMark = ({ app }: { readonly app: AppCatalog.App }): JSX.Element | null => {
+  const { data: setUpApps } = useSetUpApps()
+  return setUpApps !== undefined &&
+    CatalogAppStanding.$is('Added')(catalogAppStandingAmong(setUpApps, app)) ? (
+    <>
+      {' '}
+      <span className={styles['catalog-list__mark']}>Set up</span>
+    </>
+  ) : null
+}
+
+/**
+ * One app of the list: its icon, name, one-line description, tags and
+ * publisher, marked when it is set up on the connected server.
+ */
 function CatalogListApp({ app }: { readonly app: AppCatalog.App }): JSX.Element {
   return (
     <li className={styles['catalog-list__app']}>
@@ -14,6 +34,7 @@ function CatalogListApp({ app }: { readonly app: AppCatalog.App }): JSX.Element 
         <Link to="/app/$id" params={{ id: app.id }}>
           {app.name}
         </Link>
+        <SetUpMark app={app} />
       </h2>
       <p className={styles['catalog-list__description']}>{app.descriptionShort}</p>
       {pipe(
@@ -63,4 +84,4 @@ function CatalogList({ apps, clearSearchAndFilters }: CatalogListProps): JSX.Ele
   )
 }
 
-export { CatalogList }
+export { CatalogList, CatalogListApp }

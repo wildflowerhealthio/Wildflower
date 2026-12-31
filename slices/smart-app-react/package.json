@@ -9,6 +9,10 @@
       "source": "./src/index.ts",
       "default": "./dist/index.js"
     },
+    "./connect-menu": {
+      "source": "./src/connect-menu.tsx",
+      "default": "./dist/connect-menu.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

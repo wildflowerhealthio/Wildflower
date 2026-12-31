@@ -3,6 +3,7 @@ import { type AppCatalog, requestedAccessOf } from '@wildflowerhealthio/app-cata
 import { Array, Option, pipe } from 'effect'
 import { Fragment, type JSX, type ReactNode } from 'react'
 
+import { AppSetUp } from './-app-set-up.tsx'
 import { Screenshots } from './-screenshots.tsx'
 import styles from './-app-details.module.css'
 
@@ -123,6 +124,7 @@ function AppDetails({ app }: { readonly app: AppCatalog.App }): JSX.Element {
         </div>
       </header>
       <p className={styles['app-details__lede']}>{app.descriptionShort}</p>
+      <AppSetUp app={app} />
       {pipe(
         app.screenshots ?? [],
         Option.liftPredicate(Array.isNonEmptyReadonlyArray),

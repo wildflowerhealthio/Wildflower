@@ -1,12 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { AppCatalog, search } from '@wildflowerhealthio/app-catalog-core-js'
 import { Schema } from 'effect'
-import { afterEach, describe, expect, it, type MockInstance, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import catalogJson from '../../public/apps.json' with { type: 'json' }
-import { buildRouter } from '../router.ts'
+import { renderSiteAt } from '../render-site.test-helpers.tsx'
 
 afterEach(() => {
   cleanup()
@@ -15,35 +13,6 @@ afterEach(() => {
 
 /** The served catalog, decoded, for `search` to say what a query finds. */
 const catalog = Schema.decodeUnknownSync(AppCatalog.Catalog)(catalogJson)
-
-/** What {@link renderSiteAt} hands the test. */
-interface RenderedSite {
-  readonly fetchSpy: MockInstance<typeof fetch>
-  readonly router: ReturnType<typeof buildRouter>
-}
-
-/**
- * Render the site at `url` under a root basepath, over a query client
- * built as `main.tsx` builds it, with every `fetch` answered `responseBody`.
- */
-const renderSiteAt = (
-  url: string,
-  responseBody: string = JSON.stringify(catalogJson)
-): RenderedSite => {
-  const fetchSpy = vi
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(async () => new Response(responseBody))
-  const router = buildRouter({
-    history: createMemoryHistory({ initialEntries: [url] }),
-    basepath: '/',
-  })
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  )
-  return { fetchSpy, router }
-}
 
 /** The names of the apps the list shows, in its order, once it shows some. */
 const listedAppNames = async (): Promise<readonly string[]> =>
@@ -236,7 +205,7 @@ describe('the catalog list at /', () => {
   ])(
     'should say at once, without retrying, when the document is $document',
     async ({ responseBody }) => {
-      const { fetchSpy } = renderSiteAt('/', responseBody)
+      const { fetchSpy } = renderSiteAt('/', { catalogText: responseBody })
       await screen.findByRole('heading', { name: 'The catalog could not be read' })
       expect({
         message: screen.getByText(/Retry tries again\.$/).textContent,

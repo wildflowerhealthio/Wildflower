@@ -11,6 +11,8 @@ import { restoreRedirectedUrl } from '@wildflowerhealthio/branding-core'
 import { addOsColorSchemeListener } from '@wildflowerhealthio/react-tundraish'
 
 import { buildRouter } from './router.ts'
+import { bootPage } from './server-session/boot.ts'
+import { ServerConnectionProvider } from './server-session/server-connection-provider.tsx'
 
 // Complete a GitHub Pages 404 redirect before anything reads the URL — see
 // "The 404 redirect" in `slices/branding/AGENTS.md`.
@@ -28,19 +30,37 @@ addOsColorSchemeListener()
  */
 const basepathOf = (moduleUrl: string): string => new URL('..', moduleUrl).pathname
 
-const router = buildRouter({
-  history: createBrowserHistory(),
-  basepath: basepathOf(import.meta.url),
-})
-const queryClient = new QueryClient()
+const basepath = basepathOf(import.meta.url)
 
-const container = document.getElementById('root')
-if (container !== null) {
+/**
+ * Finishes or starts the sign-in this load asks for, then renders the
+ * catalog, unless the page is leaving to sign in.
+ */
+const start = async (container: HTMLElement): Promise<void> => {
+  const boot = await bootPage(window, basepath)
+  if (boot._tag === 'Leaving') return
+  const router = buildRouter({ history: createBrowserHistory(), basepath })
   createRoot(container).render(
     <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+      <QueryClientProvider client={new QueryClient()}>
+        <ServerConnectionProvider
+          boot={boot}
+          page={window}
+          basepath={basepath}
+          forgetServerInUrl={() => {
+            void router.navigate({
+              to: '.',
+              search: ({ iss: _iss, ...search }) => ({ ...search, iss: undefined }),
+              replace: true,
+            })
+          }}
+        >
+          <RouterProvider router={router} />
+        </ServerConnectionProvider>
       </QueryClientProvider>
     </StrictMode>
   )
 }
+
+const container = document.getElementById('root')
+if (container !== null) void start(container)

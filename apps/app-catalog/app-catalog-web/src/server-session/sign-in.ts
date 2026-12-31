@@ -1,0 +1,164 @@
+/**
+ * Signing the App Catalog in to a server: the SMART sign-in of
+ * `authorization-core/smart-client`, started by a launch or by the reader
+ * picking a server, and picked up again when the browser comes back.
+ *
+ * The access token lives in the {@link ServerSession} the page holds in memory
+ * and dies with the tab, as
+ * `slices/authorization/docs/Auth Token Storage Explanation.md` asks of a
+ * public page. Only the request in progress, which carries no credential,
+ * reaches `sessionStorage`.
+ */
+
+import {
+  beginSignInAt,
+  BrowserSignIn,
+  type ClientRegistration,
+  completeSignIn,
+  type DiscoveredSmartServer,
+  discoverSmartServer,
+  peekRetainedSignInRequest,
+  redirectUriForRoute,
+  type SignInError,
+  type SignInWindow,
+} from '@wildflowerhealthio/authorization-core/smart-client'
+import type { Either } from 'effect'
+import { Data, Effect, Option } from 'effect'
+
+import {
+  APP_CATALOG_CLIENT_ID,
+  APP_CATALOG_SCOPE,
+  REGISTERED_REDIRECT_URI,
+  RETAINED_SIGN_IN_REQUEST_KEY,
+} from './registration.ts'
+
+/** The page's session with the server it sets apps up on. */
+interface ServerSession {
+  /** The server's FHIR base, which `?iss=` names. */
+  readonly serverUrl: string
+  /** The base of the authorization API the server advertises (`…/authorization/`). */
+  readonly authorizationApiUrl: string
+  readonly accessToken: string
+}
+
+/** Why a sign-in failed, for the reader, and the server it was to, where that is known. */
+interface SignInProblem {
+  readonly reason: string
+  readonly serverUrl: Option.Option<string>
+}
+
+/** The server can't have apps set up on it from here. */
+class AppsCannotBeSetUp extends Data.TaggedError('AppsCannotBeSetUp')<{
+  readonly reason: string
+}> {}
+
+const NOT_A_WILDFLOWER_SERVER =
+  'This isn’t a Wildflower server, so apps can’t be added to it from here.'
+
+const NO_AUTHORIZATION_API =
+  'This server doesn’t say where apps are added, so they can’t be added to it from here. It may need an update.'
+
+/** The authorization API `discovered` advertises, which apps are added and removed through. */
+const authorizationApiOf = (
+  discovered: DiscoveredSmartServer
+): Effect.Effect<string, AppsCannotBeSetUp> =>
+  discovered.smartServer._tag === 'WildflowerServer'
+    ? Effect.orElseFail(
+        discovered.wildflowerAuthorizationApi,
+        () => new AppsCannotBeSetUp({ reason: NO_AUTHORIZATION_API })
+      )
+    : Effect.fail(new AppsCannotBeSetUp({ reason: NOT_A_WILDFLOWER_SERVER }))
+
+/**
+ * The App Catalog's registration, returning to `basepath`, the directory the
+ * page at `href` is served from. Both halves of a sign-in derive the same one.
+ */
+const signInRegistration = (href: string, basepath: string): ClientRegistration => ({
+  clientId: APP_CATALOG_CLIENT_ID,
+  scope: APP_CATALOG_SCOPE,
+  redirectUri: redirectUriForRoute(href, '/', basepath) ?? REGISTERED_REDIRECT_URI,
+})
+
+/** What one sign-in carries: the launch the page was opened with, if any, and the route to come back to. */
+interface SignInStart {
+  readonly launch?: string | undefined
+  readonly returnTo: string
+}
+
+/**
+ * Starts signing `page` in to `serverUrl`: the address to leave for, or why it
+ * can't start. A server apps can't be set up on is refused here, before the
+ * reader is sent anywhere.
+ */
+const startSignIn = (
+  page: SignInWindow,
+  basepath: string,
+  serverUrl: string,
+  signInStart: SignInStart
+): Promise<Either.Either<string, string>> =>
+  Effect.gen(function* () {
+    const discovered = yield* discoverSmartServer(serverUrl)
+    yield* authorizationApiOf(discovered)
+    return yield* beginSignInAt(
+      discovered,
+      signInRegistration(page.location.href, basepath),
+      signInStart
+    )
+  }).pipe(
+    Effect.mapError((error: SignInError | AppsCannotBeSetUp) => error.reason),
+    Effect.either,
+    Effect.provide(BrowserSignIn.layerFromWindow(page, RETAINED_SIGN_IN_REQUEST_KEY)),
+    Effect.runPromise
+  )
+
+/** A sign-in the browser came back from: the session, and the route it was started from. */
+interface FinishedSignIn {
+  readonly session: ServerSession
+  readonly returnTo: string | undefined
+}
+
+/**
+ * Finishes the sign-in `search` returns from: `None` when this load is no
+ * return from a server.
+ */
+const finishSignIn = (
+  page: SignInWindow,
+  basepath: string,
+  search: string
+): Promise<Either.Either<Option.Option<FinishedSignIn>, SignInProblem>> =>
+  Effect.gen(function* () {
+    // Read first: finishing drops the request in progress, which alone says
+    // which server a failed sign-in was to.
+    const serverUrl = yield* peekRetainedSignInRequest.pipe(
+      Effect.map(Option.map(({ smartServer }) => smartServer.fhirBaseUrl)),
+      Effect.orElseSucceed(() => Option.none<string>())
+    )
+    return yield* completeSignIn(search, signInRegistration(page.location.href, basepath)).pipe(
+      Effect.flatMap(
+        Option.match({
+          onNone: () => Effect.succeedNone,
+          onSome: ({ accessToken, returnTo, smartServer }) =>
+            discoverSmartServer(smartServer.fhirBaseUrl).pipe(
+              Effect.flatMap(authorizationApiOf),
+              Effect.map((authorizationApiUrl) =>
+                Option.some({
+                  session: { serverUrl: smartServer.fhirBaseUrl, authorizationApiUrl, accessToken },
+                  returnTo,
+                })
+              )
+            ),
+        })
+      ),
+      Effect.mapError((error: SignInError | AppsCannotBeSetUp) => ({
+        reason: error.reason,
+        serverUrl,
+      }))
+    )
+  }).pipe(
+    Effect.either,
+    Effect.provide(BrowserSignIn.layerFromWindow(page, RETAINED_SIGN_IN_REQUEST_KEY)),
+    Effect.runPromise
+  )
+
+export { finishSignIn, startSignIn }
+export type { FinishedSignIn, ServerSession, SignInProblem, SignInStart }

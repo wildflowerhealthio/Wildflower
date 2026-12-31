@@ -362,6 +362,13 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
     expect(connectMock).toHaveBeenCalledWith(picked.url)
   })
 
+  it('offers no demo server to a caller that passes no preset groups', () => {
+    render(<ConnectMenu {...WILDFLOWER_PROPS} presetGroups={[]} />)
+
+    expect(screen.queryByRole('region', { name: 'Smart Health IT Demo Server' })).toBeNull()
+    expect(screen.getByRole('form', { name: 'Another Wildflower server' })).toBeDefined()
+  })
+
   it('signs in to the normalized form of a free-entry URL', async () => {
     const user = userEvent.setup()
     render(<ConnectMenu {...WILDFLOWER_PROPS} />)

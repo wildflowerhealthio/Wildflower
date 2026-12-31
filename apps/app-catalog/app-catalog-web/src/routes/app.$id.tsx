@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { Array, Option } from 'effect'
 import type { JSX } from 'react'
 
+import { useServerApps } from '../set-up-apps/set-up-apps.ts'
 import { AppDetails } from './-app-details.tsx'
 import { CatalogRead } from './-catalog-read.tsx'
 import { PageTitle } from './-page-title.tsx'
@@ -18,13 +19,14 @@ const AppNotListed = (): JSX.Element => (
   </>
 )
 
-/** `/app/<id>`: the app the catalog lists under that id. */
+/** `/app/<id>`: the app the catalog, or the connected server's own, lists under that id. */
 function AppPage(): JSX.Element {
   const { id } = Route.useParams()
+  const serverApps = useServerApps()
   return (
     <CatalogRead>
       {(catalog) =>
-        Array.findFirst(catalog, (app) => app.id === id).pipe(
+        Array.findFirst([...catalog, ...serverApps], (app) => app.id === id).pipe(
           Option.map((app) => (
             <>
               <title>{`${app.name} · Wildflower App Catalog`}</title>

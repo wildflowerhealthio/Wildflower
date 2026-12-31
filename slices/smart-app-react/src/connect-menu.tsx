@@ -10,7 +10,6 @@ import {
   withLocalNetworkAccessHint,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
-  DEFAULT_SERVER_PRESET_GROUPS,
   MENU_COPY,
   RELAY_GROUP_NAME,
   RELAY_NAME_DESCRIPTION,
@@ -88,6 +87,8 @@ interface WildflowerConnectMenuProps {
    * `?server=`) does not start a second sign-in.
    */
   readonly autoConnect?: boolean
+  /** The one-click choices, grouped by server; defaults to `serverPresetGroupsFor('wildflower')`. */
+  readonly presetGroups?: readonly ServerPresetGroup[]
 }
 
 /**
@@ -191,10 +192,7 @@ const ConnectMenu = (props: ConnectMenuProps): JSX.Element => {
   const launching = state.kind === 'launching'
   const chosenServer = props.target === 'wildflower' ? props.chosenServer : undefined
   const copy = MENU_COPY[props.target]
-  const presetGroups =
-    props.target === 'fhir-r4'
-      ? (props.presetGroups ?? DEFAULT_SERVER_PRESET_GROUPS)
-      : serverPresetGroupsFor('wildflower')
+  const presetGroups = props.presetGroups ?? serverPresetGroupsFor(props.target)
 
   /**
    * Connect to `serverUrl` the target's way, resolving to a problem to show or

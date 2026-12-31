@@ -72,13 +72,14 @@ screen is found. It adds no app to the server.
 
 An app's OAuth client exists because one of three things happened:
 
-- **the Owner added the app** from the launcher, which registers its catalog
-  entry's `preassignedCredentials` at `POST /authorization/register` (RFC 7591)
-  with the entry's `id` as `software_id`, its launch page
-  (`initiate_login_uri`) and its icon (`logo_uri`), which the server keeps and
-  lists with the client. A tile whose app the server doesn't
-  hold for its catalog entry asks to add it, with the same confirmation as
-  Browse apps; removing the app deletes the client (RFC 7592);
+- **the Owner added the app** from the App Catalog, signed in to the server, or
+  from the launcher. Either registers its catalog entry's
+  `preassignedCredentials` at `POST /authorization/register` (RFC 7591) with the
+  entry's `id` as `software_id`, its launch page (`initiate_login_uri`) and its
+  icon (`logo_uri`), which the server keeps and lists with the client. A tile
+  whose app the server doesn't hold for its catalog entry asks to add it, with
+  the same confirmation as Browse apps; removing the app deletes the client
+  (RFC 7592);
 - **the Owner approved it at its first sign-in**, which the consent card warns
   is a new app. This is how an app no catalog lists, a PR preview or a dev
   server signs in. Its tile, if a catalog lists it, still asks to add it;

@@ -34,7 +34,10 @@ offers the same choices; this package re-exports its preset groups.
   launcher's own sign-in (`connect`) the picked URL (a Wildflower server's
   API base, or the demo server's FHIR base), and also runs the
   page's "Sign in to …" row (`chosenServer`) and sign-in on arrival
-  (`autoConnect`). Either target shows the problem the page arrived with
+  (`autoConnect`). Either takes its own `presetGroups`, none for a caller no
+  demo server suits. Also exported alone as the `./connect-menu` subpath, for a
+  page that sends no telemetry: the package's index brings `SmartAppRoot`, and
+  its crash reporter, into a bundle. Either target shows the problem the page arrived with
   (`arrivalProblem`).
 - `openSmartAppPage(import.meta.url)`, its `SmartAppPage` (`history`,
   `basepath`), `SmartHandshakeGate({ connecting, children })`,
@@ -94,7 +97,7 @@ the Assistant and Derivation pick the patient with the patient choice; `apps/fhi
 `SmartAppRoot` too, but are only ever opened standalone, and the latter speaks
 the read-status lines;
 `apps/launcher/launcher-web`'s landing uses only `ConnectMenu`, with
-`target: 'wildflower'`.
+`target: 'wildflower'`, as does `apps/app-catalog/app-catalog-web`.
 
 ## Booting an app
 

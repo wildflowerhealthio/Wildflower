@@ -1,0 +1,42 @@
+import { Data, type Option } from 'effect'
+import { createContext, useContext } from 'react'
+
+import type { ServerSession, SignInProblem } from './sign-in.ts'
+
+/** Whether the page is signed in to a server, and to which. */
+type ServerConnection = Data.TaggedEnum<{
+  /** Only browsing, with why a sign-in failed before the page loaded, if one did. */
+  NotConnected: { readonly signInProblem: Option.Option<SignInProblem> }
+  Connected: { readonly session: ServerSession }
+  /** The server no longer accepts the page's sign-in, which lasts minutes. */
+  Expired: { readonly serverUrl: string }
+}>
+const ServerConnection = Data.taggedEnum<ServerConnection>()
+
+/** The connection, and what a reader can do about it. */
+interface ServerConnectionActions {
+  readonly connection: ServerConnection
+  /**
+   * Leaves to sign in to `serverUrl`, to come back to the page being read.
+   * Resolves to why it can't, or to nothing once the page is leaving.
+   */
+  readonly connect: (serverUrl: string) => Promise<string | undefined>
+  /** Forgets the sign-in, and the server's name in the address bar. */
+  readonly disconnect: () => void
+  /** Records that the server refused the sign-in as no longer valid. */
+  readonly expire: () => void
+}
+
+const ServerConnectionContext = createContext<ServerConnectionActions | null>(null)
+
+/** The page's connection to a server, and what to do about it. */
+const useServerConnection = (): ServerConnectionActions => {
+  const actions = useContext(ServerConnectionContext)
+  if (actions === null) {
+    throw new Error('useServerConnection is used outside ServerConnectionProvider')
+  }
+  return actions
+}
+
+export { ServerConnection, ServerConnectionContext, useServerConnection }
+export type { ServerConnectionActions }

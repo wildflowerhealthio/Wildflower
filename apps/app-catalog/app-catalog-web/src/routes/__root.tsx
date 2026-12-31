@@ -1,4 +1,5 @@
-import { createRootRoute, Outlet } from '@tanstack/react-router'
+import { createRootRoute, Outlet, retainSearchParams } from '@tanstack/react-router'
+import { Schema } from 'effect'
 import type { JSX } from 'react'
 
 import { CatalogPage } from './-catalog-page.tsx'
@@ -15,7 +16,17 @@ function CatalogRoot(): JSX.Element {
   )
 }
 
+/**
+ * What every page of the catalog keeps in its URL: the server it is signed in
+ * to, so a reload signs in to it again.
+ */
+const RootSearch = Schema.Struct({ iss: Schema.optional(Schema.String) })
+
 /** The root route: the catalog list at `/`. */
-const Route = createRootRoute({ component: CatalogRoot })
+const Route = createRootRoute({
+  validateSearch: Schema.standardSchemaV1(RootSearch),
+  search: { middlewares: [retainSearchParams<typeof RootSearch.Type>(['iss'])] },
+  component: CatalogRoot,
+})
 
 export { Route }

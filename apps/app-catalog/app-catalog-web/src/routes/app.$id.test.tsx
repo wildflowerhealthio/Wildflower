@@ -1,34 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import catalogJson from '../../public/apps.json' with { type: 'json' }
-import { buildRouter } from '../router.ts'
+import { renderSiteAt } from '../render-site.test-helpers.tsx'
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
-
-/** Renders the site at `url`, its catalog answered as `served`, by default as committed. */
-const renderSiteAt = (
-  url: string,
-  served: readonly unknown[] = catalogJson
-): { readonly router: ReturnType<typeof buildRouter>; readonly queryClient: QueryClient } => {
-  const queryClient = new QueryClient()
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(served))
-  const router = buildRouter({
-    history: createMemoryHistory({ initialEntries: [url] }),
-    basepath: '/',
-  })
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  )
-  return { router, queryClient }
-}
 
 /** The page's own content: the site's header and footer link to the apps and policies too. */
 const inMain = (): ReturnType<typeof within> => within(screen.getByRole('main'))
@@ -74,27 +53,31 @@ describe('an app’s page at /app/<id>', () => {
 
   it('should tell an app that asks for nothing beyond sign-in from one whose entry doesn’t say', async () => {
     const { scopes: _scopes, ...unsaid } = medications
-    renderSiteAt(`/app/${medications.id}`, [{ ...medications, scopes: ['launch', 'openid'] }])
+    renderSiteAt(`/app/${medications.id}`, {
+      catalogText: JSON.stringify([{ ...medications, scopes: ['launch', 'openid'] }]),
+    })
     expect(await screen.findByText('Nothing beyond signing you in.')).toBeTruthy()
     cleanup()
-    renderSiteAt(`/app/${medications.id}`, [unsaid])
+    renderSiteAt(`/app/${medications.id}`, { catalogText: JSON.stringify([unsaid]) })
     expect(await screen.findByText(/^The catalog doesn’t say\./)).toBeTruthy()
   })
 
   it('should read a contact’s addresses as one list', async () => {
-    renderSiteAt(`/app/${medications.id}`, [
-      {
-        ...medications,
-        contacts: [
-          {
-            title: 'Support',
-            email: 'help@example.org',
-            phone: '+1 555 0100',
-            url: 'https://support.example.org/',
-          },
-        ],
-      },
-    ])
+    renderSiteAt(`/app/${medications.id}`, {
+      catalogText: JSON.stringify([
+        {
+          ...medications,
+          contacts: [
+            {
+              title: 'Support',
+              email: 'help@example.org',
+              phone: '+1 555 0100',
+              url: 'https://support.example.org/',
+            },
+          ],
+        },
+      ]),
+    })
     expect((await screen.findByText(/^Support/)).textContent).toBe(
       'Support: help@example.org, +1 555 0100, support.example.org'
     )
