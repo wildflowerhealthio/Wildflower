@@ -1,10 +1,14 @@
 import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
+import { RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import { CombineRefusal } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { tyraFrom } from '../plan.test-helpers.ts'
 import { WhereKeptRecordGoes } from './plan-text.ts'
 import {
   answeredTitle,
+  answerRefusedText,
   answerText,
   differsFromText,
   leftUnlinkedText,
@@ -15,6 +19,7 @@ import {
   noneTickedAsTwoDifferText,
   recordsAskedAboutLine,
   samePersonQuestionTitle,
+  savedAsNewNotAsText,
   sharedIdentifierWarning,
   tickToUseExistingText,
   WhoTheyAre,
@@ -241,6 +246,41 @@ describe('leftUnlinkedText', () => {
     expect([leftUnlinkedText(1, 'Patient'), leftUnlinkedText(3, 'Practitioner')]).toEqual([
       "1 record isn't linked to any person. Its file names the person only by an identifier that more than one of these records has. It is linked once every record with that identifier is combined into one, or goes into one existing record.",
       "3 records aren't linked to any practitioner. Their files name the practitioner only by an identifier that more than one of these records has. They are linked once every record with that identifier is combined into one, or goes into one existing record.",
+    ])
+  })
+})
+
+describe('savedAsNewNotAsText', () => {
+  it('says the combined record is saved as new, and names each existing record offered that it is not', () => {
+    expect([
+      savedAsNewNotAsText([]),
+      savedAsNewNotAsText(['Tyra Banks']),
+      savedAsNewNotAsText(['Tyra Banks, 1990-04-02', 'Tyra Banks, 1962-11-30']),
+    ]).toEqual([
+      'This is saved as a new record.',
+      'This is saved as a new record, not as Tyra Banks, already on the server.',
+      'This is saved as a new record, not as Tyra Banks, 1990-04-02 or Tyra Banks, 1962-11-30, already on the server.',
+    ])
+  })
+})
+
+describe('answerRefusedText', () => {
+  it('says why the ticked records cannot go into an existing record, naming the record refused for', () => {
+    const record = RecordKeyed.keyOf(tyraFrom('lab.pdf'))
+    const names = { record: 'T Banks from lab.pdf', existingRecord: 'Tyra Banks' }
+
+    expect(
+      [
+        CombineRefusal.ExistingRecordTakenByAnother({ record }),
+        CombineRefusal.GoesToExistingRecord({ record }),
+        CombineRefusal.RecordIsNotTerminal({ record }),
+        CombineRefusal.UndefinedForConstituents({ record }),
+      ].map((refusal) => answerRefusedText(refusal, names))
+    ).toEqual([
+      "Tyra Banks is the server's record of T Banks from lab.pdf, which this import also brings, so the ticked records can't go into it. To put them there, choose the files again.",
+      "T Banks from lab.pdf goes to another existing record by its identifier, so it can't go into Tyra Banks. Untick it.",
+      "T Banks from lab.pdf is combined into another record, so it can't go into Tyra Banks on its own. Untick it.",
+      "T Banks from lab.pdf can't go into Tyra Banks. Untick it.",
     ])
   })
 })

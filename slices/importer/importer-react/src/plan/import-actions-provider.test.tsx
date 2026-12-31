@@ -1,6 +1,7 @@
 // oxlint-disable import/max-dependencies -- renders the provider over the Review machine, from plans built here with importer-core's test builders
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   ImportPlan,
@@ -11,7 +12,12 @@ import {
   IncomingResource,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
-import { combineIncomingRecords, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import {
+  applySamePersonAnswer,
+  combineIncomingRecords,
+  OnePerson,
+  ReviewMachine,
+} from '@wildflowerhealthio/importer-core/review'
 import { reasonHoldingMatchesOf } from '@wildflowerhealthio/importer-core/testing'
 import { Either, Option } from 'effect'
 import type { JSX } from 'react'
@@ -34,6 +40,7 @@ import {
   referencedTyraPlanOf,
   STORED_TYRA,
   storedOf,
+  suggestedPlanOf,
   tyraFrom,
   tyraWire,
 } from './plan.test-helpers.ts'
@@ -559,12 +566,12 @@ describe('ImportActionsProvider', () => {
     }).toEqual({ same: true, asked: true, made: 0 })
   })
 
-  it('answers a same-person question at once, asking nothing', async () => {
+  it('answers a same-person question that keeps records separate at once when it removes no edit', async () => {
     // Arrange
     const { plan, newEntry } = editedPlan()
     const changeChoices = changeChoicesChanging()
     const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
-    const answer = { combination: Option.none(), savedAsNew: [RecordKeyed.keyOf(newEntry)] }
+    const answer = { onePerson: Option.none(), savedAsNew: [RecordKeyed.keyOf(newEntry)] }
 
     // Act
     const outcome = await providedActions().answerSamePersonQuestion(answer)
@@ -576,30 +583,92 @@ describe('ImportActionsProvider', () => {
       asked: screen.queryByRole('dialog') !== null,
     }).toEqual({
       outcome: 'Changed',
-      made: [[ReviewMachine.Event.SamePersonAnswered(answer)]],
+      made: [[ReviewMachine.Event.SamePersonAnswered({ answer })]],
       asked: false,
     })
   })
 
-  it('takes an answer back once the reviewer agrees to lose the combined record’s JSON: the reset, then the JSON removed', async () => {
+  it('answers with the records combined as new at once, asking nothing, as the combine dialog has said what it replaces', async () => {
     // Arrange
     const { plan, kept, merged } = combinedTyrasPlan(true)
     const changeChoices = changeChoicesChanging()
-    const setRecordEdit = vi.fn<ImportActions['setRecordEdit']>()
-    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices, setRecordEdit }))
-    const decided = [kept, ...merged].map((entry) => RecordKeyed.keyOf(entry))
-    /** Take the answer back, and press the button `named` of the confirm it asks. */
-    const takeBackAnswering = async (named: string): Promise<ChoiceChangeOutcome> => {
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
+    const answer = {
+      onePerson: Option.some(
+        OnePerson.CombinedAsNew({
+          terminal: RecordKeyed.keyOf(kept),
+          otherConstituents: merged.map((entry) => RecordKeyed.keyOf(entry)),
+          editOfTerminal: Option.none(),
+        })
+      ),
+      savedAsNew: [],
+    }
+
+    // Act
+    const outcome = await providedActions().answerSamePersonQuestion(answer)
+
+    // Assert
+    expect({
+      outcome,
+      made: changeChoices.mock.calls,
+      asked: screen.queryByRole('dialog') !== null,
+    }).toEqual({
+      outcome: 'Changed',
+      made: [[ReviewMachine.Event.SamePersonAnswered({ answer })]],
+      asked: false,
+    })
+  })
+
+  it('takes an answer back in one event once the reviewer agrees to lose the combined record’s JSON, which the confirm names', async () => {
+    // Arrange
+    const [first, second] = ['a.har', 'b.har'].map(
+      (fileName) =>
+        [
+          incomingRecordOf(
+            tyraWire({
+              identifier: [
+                { system: 'https://files.example/account', value: fileName },
+                { system: 'https://charts.example/number', value: 'C-9' },
+              ],
+            }),
+            `Tyra Banks ${fileName}`,
+            fileName
+          ),
+          ResourceMatch.NothingFound(),
+        ] as const
+    )
+    if (first === undefined || second === undefined) throw new Error('Two records expected')
+    const suggested = suggestedPlanOf([first, second])
+    const [kept, other] = suggested.entries
+    if (kept === undefined || other === undefined) throw new Error('Two entries expected')
+    const plan = Either.getOrThrow(
+      applySamePersonAnswer(suggested, {
+        onePerson: Option.some(
+          OnePerson.CombinedAsNew({
+            terminal: RecordKeyed.keyOf(kept),
+            otherConstituents: [RecordKeyed.keyOf(other)],
+            editOfTerminal: Option.some(IncomingResource.resourceOf(kept)),
+          })
+        ),
+        savedAsNew: [],
+      })
+    )
+    const changeChoices = changeChoicesChanging()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
+    const key = RecordKeyed.keyOf(other)
+    /** Take the answer back, and press the button `named` of the confirm it asks, beside what the confirm says. */
+    const takeBackAnswering = async (
+      named: string
+    ): Promise<{ readonly outcome: ChoiceChangeOutcome; readonly line: string | undefined }> => {
       let outcome: Promise<ChoiceChangeOutcome> | undefined
       act(() => {
-        outcome = providedActions().takeBackSamePersonAnswer({
-          decided,
-          combinedJsons: [RecordKeyed.keyOf(kept)],
-        })
+        outcome = providedActions().takeBackSamePersonAnswer(key)
       })
-      await userEvent.click(screen.getByRole('button', { name: named }))
+      const confirm = screen.getByRole('dialog', { name: 'Change your answer?' })
+      const line = [...confirm.querySelectorAll('p')].at(-1)?.textContent
+      await userEvent.click(within(confirm).getByRole('button', { name: named }))
       if (outcome === undefined) throw new Error('The action was called')
-      return outcome
+      return { outcome: await outcome, line }
     }
 
     // Act
@@ -608,16 +677,14 @@ describe('ImportActionsProvider', () => {
     const agreed = await takeBackAnswering('Change answer')
 
     // Assert
-    expect({
-      outcomes: [cancelled, agreed],
-      madeOnceCancelled,
-      made: changeChoices.mock.calls,
-      editsRemoved: setRecordEdit.mock.calls,
-    }).toEqual({
-      outcomes: ['Cancelled', 'Changed'],
+    expect({ cancelled, madeOnceCancelled, agreed, made: changeChoices.mock.calls }).toEqual({
+      cancelled: {
+        outcome: 'Cancelled',
+        line: "You are asked about these records again. The combined record's JSON, kept as an edit to Tyra Banks from a.har, will be lost, with any change you made to it.",
+      },
       madeOnceCancelled: 0,
-      made: [[ReviewMachine.Event.ChoicesReset({ keys: decided })]],
-      editsRemoved: [[RecordKeyed.keyOf(kept), Option.none()]],
+      agreed: { outcome: 'Changed', line: cancelled.line },
+      made: [[ReviewMachine.Event.SamePersonAnswerTakenBack({ key })]],
     })
   })
 })

@@ -184,7 +184,7 @@ describe('ReasonTag.decisionReasonOf', () => {
     )
     if (!ReasonTag.isAskedEntry(entry))
       throw new Error('A record with no certain match is asked about')
-    return ReasonTag.decisionReasonOf(entry, [])
+    return ReasonTag.decisionReasonOf(entry, [], [])
   }
 
   it('says of a record’s one identity match the evidence that it is another entity’s, else that its patient is not a certain match', () => {
@@ -233,7 +233,7 @@ describe('ReasonTag.decisionReasonOf', () => {
       throw new Error('A record with no certain match is asked about')
 
     // Act
-    const reason = ReasonTag.decisionReasonOf(entry, [])
+    const reason = ReasonTag.decisionReasonOf(entry, [], [])
 
     // Assert
     expect(reason).toEqual(
@@ -258,8 +258,25 @@ describe('ReasonTag.decisionReasonOf a record that matches others of the import'
     if (!ReasonTag.isAskedEntry(entry)) throw new Error('Tyra needs a decision')
 
     // Act & Assert
-    expect(ReasonTag.decisionReasonOf(entry, [])).toEqual(
+    expect(ReasonTag.decisionReasonOf(entry, [], [])).toEqual(
       DecisionReason.MatchesIncomingRecords({ count: 1 })
+    )
+  })
+
+  it('names those combined into it that the server may hold, in place of counting', () => {
+    // Arrange
+    const entry = PlanEntry.make(
+      incomingRecordOf(tyraWire(), 'Tyra'),
+      Suggestion.make(
+        Option.none(),
+        Suggestion.MatchesIncomingRecords({ matchesWithIncomingRecords: tyraFromAnotherFile })
+      )
+    )
+    if (!ReasonTag.isAskedEntry(entry)) throw new Error('Tyra needs a decision')
+
+    // Act & Assert
+    expect(ReasonTag.decisionReasonOf(entry, [], ['Tyra Banks from clinic.har'])).toEqual(
+      DecisionReason.CombinedMayBeOnServer({ records: ['Tyra Banks from clinic.har'] })
     )
   })
 })
@@ -268,7 +285,11 @@ describe('ReasonTag.suggestionReasonOf', () => {
   it('says what a card counts for a record that needs a decision, and a row’s tag for one decided automatically', () => {
     const review = asRead()
     const reasonOf = (title: string): string =>
-      ReasonTag.suggestionReasonOf(recordReviewOf(review, resolvedOf(review, title)))
+      ReasonTag.suggestionReasonOf(
+        review.readAt,
+        review,
+        recordReviewOf(review, resolvedOf(review, title))
+      )
 
     expect([reasonOf('U0'), reasonOf('Dr Bell')]).toEqual([
       '2 name matches · referenced by 1 record · same birthDate',
@@ -300,7 +321,11 @@ describe('ReasonTag.suggestionReasonOf of a record decided automatically', () =>
   /** The reason of `plan`'s Tyra, as her row tags it, in the plan's review. */
   const tyraTagIn = (plan: ImportPlan.Type): string => {
     const review = reviewedPlanOf(plan)
-    return ReasonTag.suggestionReasonOf(recordReviewOf(review, resolvedOf(review, 'Tyra')))
+    return ReasonTag.suggestionReasonOf(
+      review.readAt,
+      review,
+      recordReviewOf(review, resolvedOf(review, 'Tyra'))
+    )
   }
 
   /** The key of `plan`'s one record. */

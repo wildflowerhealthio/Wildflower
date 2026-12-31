@@ -357,6 +357,25 @@ describe('decisionMetaLine', () => {
     ])
   })
 
+  it('names the records combined into it that the server may hold, in place of counting matches', () => {
+    const combinedOnServer: readonly Arr.NonEmptyReadonlyArray<string>[] = [
+      ['Tyra Banks from clinic.har'],
+      ['Tyra Banks from clinic.har', 'T Banks from x-ray.har'],
+    ]
+    expect(
+      combinedOnServer.map((records) =>
+        decisionMetaLine({
+          isOpen: true,
+          reason: DecisionReason.CombinedMayBeOnServer({ records }),
+          referrers: 0,
+        })
+      )
+    ).toEqual([
+      'Not selected · Tyra Banks from clinic.har, combined into it, may already be on the server',
+      'Not selected · Tyra Banks from clinic.har and T Banks from x-ray.har, combined into it, may already be on the server',
+    ])
+  })
+
   it('says an identity match is about another patient, or has another birth date or name, by the evidence that it is another entity’s', () => {
     expect(
       [
@@ -1004,21 +1023,30 @@ describe('the record editor’s text', () => {
 })
 
 describe('the confirm before a choice change removes edits or takes records out of combinations', () => {
-  it('says what taking back an answer loses: the combined records’ JSON, and other edits', () => {
+  it('says what taking back an answer loses, naming each record: the combined records’ JSON first, then other edits', () => {
     expect(
       [
-        { editsRemoved: 1, combinedJsons: 1 },
-        { editsRemoved: 3, combinedJsons: 2 },
+        { combinedJsonsOf: ['Tyra Banks from a.har'], editedRecords: [] },
+        {
+          combinedJsonsOf: ['Tyra Banks from a.har', 'T Banks from c.har'],
+          editedRecords: ['Tyra Banks from b.har'],
+        },
+        { combinedJsonsOf: [], editedRecords: ['Tyra Banks from b.har'] },
       ].map((lost) => choiceChangeConfirmWording(ChoiceChangeConfirmScope.SamePersonAnswer(lost)))
     ).toEqual([
       {
         title: 'Change your answer?',
-        line: "You are asked about these records again. The combined record's JSON, and any change you made to it, will be lost.",
+        line: "You are asked about these records again. The combined record's JSON, kept as an edit to Tyra Banks from a.har, will be lost, with any change you made to it.",
         confirmLabel: 'Change answer',
       },
       {
         title: 'Change your answer?',
-        line: 'You are asked about these records again. The JSON of 2 combined records, and any change you made to it, will be lost. So will your edits to 1 other record.',
+        line: "You are asked about these records again. The combined records' JSON, kept as edits to Tyra Banks from a.har and T Banks from c.har, will be lost, with any change you made to them. So will your edits to Tyra Banks from b.har.",
+        confirmLabel: 'Change answer',
+      },
+      {
+        title: 'Change your answer?',
+        line: 'You are asked about these records again. Your edits to Tyra Banks from b.har will be lost.',
         confirmLabel: 'Change answer',
       },
     ])
