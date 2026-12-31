@@ -925,9 +925,13 @@ gives candidates, grading turns them into matches
   server match is listed when it matches such a record. A match between two
   that each have a server match is held nowhere and ties nothing. Each
   record is in one question at most.
-  `existingRecordsOffered` are the server records those with an identity
-  match that may be their own go to: they are in no combination, so another
-  record joins them there.
+  `existingRecordsOffered` are every server record a record of the question
+  may be, each once, in merge order: each match of one whose server match is
+  uncertain (**`hasUncertainServerMatch(entry)`**), and the server record one
+  with an identity match that may be its own goes to, which is in no
+  combination, so another record joins it there. An answer puts the one
+  person into one of them, or saves them as new, which says they are none of
+  them.
   **`tickedAtFirstOf(records)`** are the records presumed one: tied by
   matches graded `certain` or `probable`, or by any match of a Practitioner,
   since a family name in common among one person's doctors is most likely one
@@ -948,13 +952,18 @@ gives candidates, grading turns them into matches
   **`stillUndecidedOf(plan, question)`** are the entries that wait for the
   answer: suggested by the question, with nothing decided for their record,
   those combined into an undecided one included, as after its reset. Not
-  those said to be one with a record of an uncertain server match: which
+  those combined by hand with a record of an uncertain server match: which
   server record they all are is asked then, at the terminal one
   (**`isAskedAboutOnServer(plan, entry)`**), and who they are is answered.
   **`stillAskedAboutOf(plan, question)`** are those and the records listed
   beside them with an uncertain server match and no choice: what
   `tickedAtFirstOf` takes to tick a question asked again.
-  **`isStillUndecided(entry)`** reads one entry alone.
+  **`isDecidedByAnswer(entry)`** is whether what becomes of a record is its
+  question's answer to say: it is suggested by the question
+  (`MatchesIncomingRecords`), so it has no choice of its own until the
+  answer, and no card of its own; one listed for a server match of its own
+  is not. **`isStillUndecided(entry)`** is that and no choice yet, read off
+  one entry alone.
   **`isOfResourceTypeAskedAbout(resource)`** is whether a resource is of a
   type a question asks about, the people of an import: Patients and
   Practitioners, whose records match one another by name.
@@ -1729,7 +1738,7 @@ and Resolve. It imports `domain/` and `merging/`.
 Exports `ReviewMachine`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `ReferenceTarget`, `PossibleMerge`, `possibleMergesOfRecord`,
 `possibleMergeIntoPicked`, `possibleMergesOf`, `otherRecordCollidingWith`, `combineCandidatesOfType`,
-`recordsToCombineOf`, `combineIncomingRecords`, `CombineRefusal`, `applySamePersonAnswer`, `planToAnswerOn`, `SamePersonAnswer`, `synthesizedCombinationOf`, `synthesizedResourceOf`,
+`recordsToCombineOf`, `combineIncomingRecords`, `CombineRefusal`, `applySamePersonAnswer`, `answerRefusalOf`, `OnePerson`, `planToAnswerOn`, `SamePersonAnswer`, `takeBackSamePersonAnswer`, `synthesizedCombinationOf`, `synthesizedResourceOf`,
 `SetAsideReason`, `ValueSetAside`, `editOfTerminalFrom`, `CombinedRecords`,
 `resourceEditStartsFrom`, `RecordReview` and `recordReviewOf`. A page reads its review off the Review machine's state.
 The page builds the reviewer's events with `ReviewMachine`, and asks it
@@ -1737,7 +1746,7 @@ which edits one removes (`ReviewMachine.editsRemovedBy`) and how many
 records' references it lands elsewhere (`ReviewMachine.referrersRetargetedBy`). `resolvePlan` is
 exported for `import-with-suggestions/`. `chooseExisting`,
 `carryChoicesOver`, `reviewOf`, `reviewWithPlan`,
-`writeToSendOf`, `possibleMergesOf`, `possibleMergeInto`, `PossibleMerges`,
+`writeToSendOf`, `possibleMergesOf`, `possibleMergeInto`, `PossibleMerges`, `combineRefusalOf`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`,
 `ReferenceTable`, `ExistingWrites`, `NewRecordWrites` and `landReferences`
 stay inside the folder.
@@ -1787,21 +1796,25 @@ Its events:
   that one's edit made `editOfTerminal` in the same step: `Some` sets
   it, `None` clears the one it had. Nothing changes when the combination is
   refused.
-- `SamePersonAnswered { combination, savedAsNew }`: a `SamePersonQuestion`
-  answered, the plan `applySamePersonAnswer` gives. `combination` is what
-  `IncomingRecordsCombined` holds, or `None` when all are kept separate, and
-  `savedAsNew` the question's other records the answer covers. One step, so
-  no question is left half answered. Nothing changes when the combination is
-  refused.
+- `SamePersonAnswered { answer }`: a `SamePersonQuestion` answered, the
+  plan `applySamePersonAnswer` gives: `answer` says who is one person and
+  where they go, combined as new or into one server record, and which other
+  records it saves as new. One step, so no question is left half answered.
+  Nothing changes when the answer is refused.
+- `SamePersonAnswerTakenBack { key }`: the answer to the question asking
+  about the record under `key` taken back, the plan
+  `takeBackSamePersonAnswer` gives, in one step. Nothing changes when no
+  question asks about it.
 - `RecordEditSet { key, edit }`: the plan with the record under the key
   edited to `edit`, a resource that replaces the record's as decoded, or
   with its edit removed by `None` (`ImportPlan.setEdit`). Nothing changes
   when the plan holds no record under the key, and for a record combined
   into an incoming record, which writes nothing of its own.
-- The plan each of the six changes to is the machine's own
+- The plan each of the seven changes to is the machine's own
   `planChangedBy({ state, event })`, private to the file, `None` for an
   event that changes no plan (Write asked, a pick or an edit for a record
-  the plan does not hold, a pick or a combination refused, a choice that
+  the plan does not hold, a pick, a combination or an answer refused, an
+  answer taken back for a record no question asks about, a choice that
   combines into an incoming record, and an edit of a record combined into
   one). `apply` takes
   that plan to `applyPlanChanged({ state, plan })`, private to the file:
@@ -1876,8 +1889,8 @@ Beside it:
   terminal record with a choice keeps it: one sent to a server record takes
   the others there, and one not to be added stays so. One the reviewer saved
   as new while the server may hold another of them, with nothing decided for
-  it (`SamePersonQuestion.isAskedAboutOnServer`), has that cleared first, as
-  an answer clears it (`planToAnswerOn`). One with none gets what was
+  it (`SamePersonQuestion.isAskedAboutOnServer`), has that cleared first.
+  One with none gets what was
   decided for all the constituents, whichever is the terminal one: into the
   one server record any went into, else none while one of them has an
   uncertain server match, else Save as new. Then
@@ -1898,10 +1911,14 @@ Beside it:
   identity match on the server that may be its own) or
   `RecordIsNotTerminal` (the record is combined into an incoming record
   already; it is taken out of that combination first, by any other choice). The last two
-  are one rule for who can be in a combination, stated once
+  of those are one rule for who can be in a combination, stated once
   (`refusalIfInCombination`) and asked of the terminal constituent and of each
-  other constituent alike. The Review machine's apply calls it for
-  `IncomingRecordsCombined`, and a refusal changes nothing.
+  other constituent alike. A fourth, `ExistingRecordTakenByAnother`, is an
+  answer's only: another record would be saved as new under the server
+  record's id. **`combineRefusalOf(plan, recordsToCombine)`**, inside the
+  folder, is the refusal alone. The Review machine's apply calls
+  `combineIncomingRecords` for `IncomingRecordsCombined`, and a refusal
+  changes nothing.
   **`combineCandidatesOfType(plan, resourceType)`** is every record of the
   type combined into no incoming record, in merge order, each with why it
   can be in no combination when it cannot (that same rule). So the combination refuses
@@ -1910,18 +1927,31 @@ Beside it:
   of several records is terminal: the first in merge order (decoded before
   implied, then plan order), the rest its other constituents in that
   order.
-- **`applySamePersonAnswer(plan, { combination, savedAsNew })`**
+- **`applySamePersonAnswer(plan, { onePerson, savedAsNew })`**
   (`apply-same-person-answer.ts`) — a same-person question's answer
   (**`SamePersonAnswer`**) on the plan: what was said of who the question's
-  records are taken back, `combination` made
-  (`combineIncomingRecords`), then Save as new chosen for `savedAsNew`; the
-  first `CombineRefusal`, and nothing saved as new, when it is refused, as
-  when a record is both combined and saved as new, or two of the
-  combination go into two server records.
+  records are and where they go taken back, the one person put where the
+  answer says, then Save as new chosen for `savedAsNew`. `onePerson` is
+  `None` when all are kept separate, else a **`OnePerson`**:
+  `CombinedAsNew { terminal, otherConstituents, editOfTerminal }`, combined
+  (`combineIncomingRecords`) with the terminal record saved as new, though
+  one of them has an uncertain server match: the question offered those
+  server records, so combining says it is none of them; or
+  `IntoExistingRecord { records, existing }`, each record merged into the
+  server record (`chooseExisting`), in merge order. It is all or nothing:
+  the first `CombineRefusal`, and nothing saved as new, when it is refused.
+  **`answerRefusalOf(plan, answer)`** is that refusal alone, which
+  `applySamePersonAnswer` reads first, so a page reads why an answer is
+  refused for the plan it shows without applying it: a record both one
+  person and saved as new (`UndefinedForConstituents`), the combination's
+  refusal, or for a server record one that goes to its own by identifier
+  (`GoesToExistingRecord`), one the plan does not hold or of another type
+  (`UndefinedForConstituents`), or one another record would be saved as new
+  under (`ExistingRecordTakenByAnother`).
   **`planToAnswerOn(plan, question, onePerson)`** is the plan with that taken
   back: each record that waits for the answer, and each of `onePerson`, out
-  of the record it is combined into, whose edit is cleared, and Save as new
-  or Don't add cleared for `onePerson`. What a combination is shown as is
+  of the record it is combined into, whose edit is cleared, and every
+  choice cleared for `onePerson`, a server record among them. What a combination is shown as is
   made from it (`recordsToCombineOf`, `synthesizedCombinationOf`). Two
   properties over generated people pin that no order of the files changes
   who is written or whose each result is after an answer, and that whatever
@@ -1930,8 +1960,30 @@ Beside it:
   ticked together, or one with them already, and leaves fewer records asked
   about and no more decisions; and each result lands on its own file's
   person, else on the one record every holder of its number goes into, else
-  on nobody. The
+  on nobody, whether the one person is combined as new or goes into an
+  offered server record; and that the refusal it reads first is none for
+  each of those answers. The
   Review machine and the import with no reviewer both answer through it.
+- **`takeBackSamePersonAnswer(plan, question)`**
+  (`take-back-same-person-answer.ts`) — the plan with a question's answer
+  taken back in one step, so it asks the question again as it did before.
+  Nothing holds which choices an answer made, so they are read off the plan:
+  a record of the question is taken back, to its suggestion
+  (`ImportPlan.reset`), when the answer decides it
+  (`SamePersonQuestion.isDecidedByAnswer`), when it is in one combination
+  with another record of the question, or when it goes into the server
+  record such a record goes into; each record one of them was combined into
+  loses its edit, the combined record's. Any other record of the question
+  has a server match of its own and was decided on its own card, and is
+  left as it is. Where the plan cannot tell the two apart: a record with a
+  server match the answer sent into a server record with no record the
+  answer decides beside it stays there, and one sent there on its own card
+  before an answer sent such a record there too is taken back with it. The
+  Review machine calls it for `SamePersonAnswerTakenBack`. Its tests pin,
+  for an answer that combines as new, one into a server record and one that
+  keeps them separate, that taking it back asks the question again with
+  the same first ticks, and that a record decided on its own card and never
+  ticked keeps its choice.
 - **`synthesizedResourceOf(startsFrom, others)`**
   (`synthesize-combined-resource.ts`) — one resource made from several, for
   the reviewer to start an edit from: `startsFrom` with, from each of
@@ -3032,10 +3084,12 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   import that meets one writes nothing. **`asTickedAtFirst`** combines the
   records ticked at first, and cannot say for a question with none ticked;
   **`everyoneSeparate`** says no two are one.
-  Records are combined with what a reviewer would be shown, unedited
+  Records are combined as new with what a reviewer would be shown, unedited
   (`synthesizedCombinationOf`, `editOfTerminalFrom`); an answer whose records
   cannot be combined, or make no resource together, leaves the question
-  unanswered. Those it leaves out that match each other stay undecided, so
+  unanswered, and so does one of whose records the server may hold one
+  (`SamePersonQuestion.hasUncertainServerMatch`): saving them as new says
+  they are none of what it holds, which is a reviewer's to say. Those it leaves out that match each other stay undecided, so
   the import fails naming them. The import goldens and
   `DicomImage.importWithSubject` pass `asTickedAtFirst`; the synthetic-data
   tests of generated accounts, in which two people can share a name, pass
