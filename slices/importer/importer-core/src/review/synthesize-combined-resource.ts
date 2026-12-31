@@ -9,6 +9,7 @@ import {
   ChoiceElementSet,
   HumanName,
   IdentifierAndReference,
+  type ReferenceType,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
@@ -496,7 +497,8 @@ interface ConstituentStating {
  * record's file is read only for the very references it holds
  * (`RecordKeyIndex.recordKeyNamedByLogicalReference`), so a copy is not read
  * as that file means it, though the file holds another by the same number.
- * A copy equal to one the terminal record holds is that one, and the
+ * A copy equal to one the terminal record holds, as that record's file
+ * reads it ({@link asLinkedByOtherConstituents}), is that one, and the
  * synthesis keeps the terminal record's.
  */
 const asHeldByTerminal = (
@@ -518,15 +520,75 @@ const asHeldByTerminal = (
         Option.some(terminal),
         heldReference
       )
-      return Option.filter(keyMeant, () => !Equal.equals(keyMeant, keyRead)).pipe(
-        Option.flatMap((key) => ImportPlan.get(plan, key)),
-        Option.map(({ record }) => ({
-          ...heldReference,
-          reference: IncomingRecord.provisionalLiteralOf(record),
-        })),
-        Option.getOrElse(() => heldReference)
+      return linkedIf(
+        plan,
+        heldReference,
+        Option.filter(keyMeant, () => !Equal.equals(keyMeant, keyRead))
       )
     }
+  )
+}
+
+/**
+ * `heldReference` with the literal Place wrote the record under `key` under,
+ * beside its `type`, `identifier` and `display`; as it is when `key` is
+ * `None` or names no record of `plan`.
+ */
+const linkedIf = (
+  plan: ImportPlan.Type,
+  heldReference: ReferenceType,
+  key: Option.Option<RecordKey.Type>
+): ReferenceType =>
+  key.pipe(
+    Option.flatMap((recordKey) => ImportPlan.get(plan, recordKey)),
+    Option.map(({ record }) => ({
+      ...heldReference,
+      reference: IncomingRecord.provisionalLiteralOf(record),
+    })),
+    Option.getOrElse(() => heldReference)
+  )
+
+/** Whether `entry`'s resource as reviewed holds `heldReference` itself (`RecordKeyIndex.isSameReference`). */
+const holdsAsReviewed = (entry: PlanEntry.Type, heldReference: ReferenceType): boolean =>
+  ResourceReferences.collect(RecordReviewed.reviewedResourceOf(entry)).some(({ reference }) =>
+    RecordKeyIndex.isSameReference(reference, heldReference)
+  )
+
+/**
+ * `startsFrom`, what the terminal record's synthesis starts from, with each
+ * reference that names no record of the import as `terminal`'s file reads
+ * it linked as the first of `otherConstituents` whose own file says whom
+ * that very reference means: one that holds it as reviewed, equal `display`
+ * and all, and names a record by it (`RecordKeyIndex.recordKeyNamedBy`).
+ * Every other reference stays as it is.
+ *
+ * @remarks
+ * Two records can hold one reference, of which one file says whom it means
+ * and the other does not. It is one statement, so whichever record is kept,
+ * the synthesis holds it once, linked as the file that says whom it means
+ * states it. No reference gains a link no file states.
+ */
+const asLinkedByOtherConstituents = (
+  plan: ImportPlan.Type,
+  terminal: PlanEntry.Type,
+  otherConstituents: readonly PlanEntry.Type[],
+  startsFrom: FhirResource
+): FhirResource => {
+  const { recordKeyIndex } = plan.recordReferences
+  return ResourceReferences.mapReferences(startsFrom, (heldReference) =>
+    Option.isSome(
+      RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, Option.some(terminal), heldReference)
+    )
+      ? heldReference
+      : linkedIf(
+          plan,
+          heldReference,
+          Arr.findFirst(otherConstituents, (entry) =>
+            holdsAsReviewed(entry, heldReference)
+              ? RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, Option.some(entry), heldReference)
+              : Option.none()
+          )
+        )
   )
 }
 
@@ -597,8 +659,10 @@ interface SynthesizedCombination {
   /**
    * The resource to start the reviewer's edit from
    * ({@link synthesizedResourceOf}): the terminal record's edit when it
-   * has one, else `withoutEdit`, with what each combined record's resource as
-   * reviewed adds, in order. It carries every identifier the combination writes:
+   * has one, else `withoutEdit`, its references linked as the other
+   * constituents' files say whom they mean ({@link asLinkedByOtherConstituents}),
+   * with what each combined record's resource as reviewed adds, in order
+   * ({@link asHeldByTerminal}). It carries every identifier the combination writes:
    * its own, then those of each record combined with it, straight or through
    * another, in merge order, combined as the write combines them
    * (`NewRecordWrites.withIdentifiersOf`). The edit keeps none of the
@@ -680,15 +744,22 @@ const synthesizedCombinationOf = (
     const possibleMerges = possibleMergesOf(combinedPlan)
     const withoutEdit = resourceEditStartsFrom(possibleMerges, terminalWithoutEdit)
     const startsFrom = Option.getOrElse(RecordReviewed.editIfAny(terminal), () => withoutEdit)
-    const otherConstituents = Arr.filterMap(recordsToCombine.otherConstituents, (record) =>
-      Option.map(ImportPlan.get(plan, record), (entry): ConstituentStating => ({
-        record,
-        stated: RecordReviewed.reviewedResourceOf(entry),
-        asCopied: asHeldByTerminal(plan, terminal, entry),
-      }))
+    const otherConstituentEntries = Arr.filterMap(recordsToCombine.otherConstituents, (record) =>
+      ImportPlan.get(plan, record)
+    )
+    const otherConstituents = otherConstituentEntries.map((entry): ConstituentStating => ({
+      record: RecordKeyed.keyOf(entry),
+      stated: RecordReviewed.reviewedResourceOf(entry),
+      asCopied: asHeldByTerminal(plan, terminal, entry),
+    }))
+    const startsFromLinked = asLinkedByOtherConstituents(
+      plan,
+      terminal,
+      otherConstituentEntries,
+      startsFrom
     )
     const synthesis = synthesisOf(
-      startsFrom,
+      startsFromLinked,
       otherConstituents.map(({ asCopied }) => asCopied)
     )
     const choiceGroups = choiceGroupsOf(startsFrom.resourceType)
@@ -711,7 +782,11 @@ const synthesizedCombinationOf = (
         ...synthesis.pipe(
           Option.map(({ fields }) =>
             [
-              { record: recordsToCombine.terminal, stated: startsFrom, asCopied: startsFrom },
+              {
+                record: recordsToCombine.terminal,
+                stated: startsFrom,
+                asCopied: startsFromLinked,
+              },
               ...otherConstituents,
             ].flatMap((constituent) => recordValuesSetAside(choiceGroups, fields, constituent))
           ),
