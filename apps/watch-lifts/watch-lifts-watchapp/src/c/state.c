@@ -469,6 +469,17 @@ bool state_take_back_entry(const Entry *entry, uint32_t now) {
   return true;
 }
 
+// Drops the workouts, keeping and sending nothing of them: the session waiting
+// is taken, as "Take the new plan" takes it, and otherwise the session held is
+// left with its workouts not started.
+static void prv_drop_workouts(void) {
+  if (s_has_waiting_session) {
+    prv_replace_with_waiting_session();
+  } else {
+    prv_reset_workouts();
+  }
+}
+
 void state_finish_workouts(void) {
   if (s_workouts.phase != WorkoutsUnderway) {
     return;
@@ -478,10 +489,14 @@ void state_finish_workouts(void) {
     state_persist_heart_rate();
     prv_persist_progress();
     rest_vibration_cancel();
-  } else if (s_has_waiting_session) {
-    prv_replace_with_waiting_session();
   } else {
-    prv_reset_workouts();
+    prv_drop_workouts();
+  }
+}
+
+void state_cancel_workouts(void) {
+  if (s_workouts.phase == WorkoutsUnderway) {
+    prv_drop_workouts();
   }
 }
 
@@ -537,6 +552,9 @@ bool state_do(const LogAct *act, uint32_t now) {
       break;
     case ActDiscardFinishedWorkouts:
       state_discard_finished_workouts();
+      break;
+    case ActCancelWorkouts:
+      state_cancel_workouts();
       break;
   }
   return true;

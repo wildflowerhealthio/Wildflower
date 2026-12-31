@@ -58,6 +58,7 @@ static void prv_go_to_end(const HeldWorkouts *held, LogAsked asked, LogView *vie
     memcpy(view->asked_session_id, held->waiting_session->id, SESSION_ID_SIZE);
   }
   view->cursor = workout_log_stop_to_come_to(&view->log);
+  view->is_asked_from_top = false;
   view->edit = EditNothing;
   view->ignores_select = false;
   // The wearer question with nobody to offer has nothing for Select to answer.
@@ -96,6 +97,16 @@ static void prv_move_to(LogView *view, uint16_t cursor) {
   }
 }
 
+// Closes what is asked: to the end of the log with nothing asked, or to the
+// line above the plan where cancelling was asked from there.
+static void prv_close_question(const HeldWorkouts *held, LogView *view) {
+  bool is_back_to_top = view->asked == AskedToCancel && view->is_asked_from_top;
+  prv_go_to_end(held, AskedNothing, view);
+  if (is_back_to_top) {
+    prv_move_to(view, 0);
+  }
+}
+
 // Whether the session waiting is the one the lifters are asked about.
 static bool prv_waits_as_asked(const HeldWorkouts *held, const LogView *view) {
   return held->waiting_session != NULL &&
@@ -106,10 +117,18 @@ void log_view_refresh(const HeldWorkouts *held, LogView *view) {
   LogEnd end_before = view->log.end;
   view->starts_ignoring_select = false;
   bool is_at_end = view->cursor >= workout_log_first_stop_of_end(&view->log);
+  uint8_t plan_line_before = view->log.plan_line;
   if (view->asked == AskedToTakeNewPlan && !prv_waits_as_asked(held, view)) {
     view->asked = AskedNothing;
   }
   workout_log_make(held, view->asked, &view->log);
+  // The line above the plan comes or goes, as when the workouts time out: the
+  // cursor stays on its line, and from that one goes to the plan.
+  if (!is_at_end && view->log.plan_line != plan_line_before) {
+    view->cursor = view->cursor < plan_line_before
+      ? view->log.plan_line
+      : (uint16_t)(view->cursor - plan_line_before + view->log.plan_line);
+  }
   if (view->log.end == end_before) {
     uint16_t last_stop = (uint16_t)(workout_log_stop_count(&view->log) - 1);
     if (view->cursor > last_stop) {
@@ -140,6 +159,9 @@ static LogSelect prv_select_of_choice(LogChoiceKind kind) {
 }
 
 static LogSelect prv_select_of_line(const LogView *view, const LogLine *line) {
+  if (line->kind == LineCancelWorkout) {
+    return SelectAnswers;
+  }
   bool can_change = line->kind == LineEntry || line->kind == LineWearer;
   return can_change && view->log.takes_changes ? SelectChanges : SelectDoesNothing;
 }
@@ -191,8 +213,13 @@ static LogAct prv_choose(const HeldWorkouts *held, const LogChoice *choice, LogV
       if (view->asked == AskedToTakeNewPlan) {
         return (LogAct){ .kind = ActRefuseWaitingSession };
       }
-      prv_go_to_end(held, AskedNothing, view);
+      prv_close_question(held, view);
       break;
+    case ChoiceCancelWorkout:
+      prv_go_to_end(held, AskedToCancel, view);
+      break;
+    case ChoiceCancelForGood:
+      return (LogAct){ .kind = ActCancelWorkouts };
     case ChoiceTakeNewPlan:
       return (LogAct){ .kind = ActTakeWaitingSession };
     case ChoiceDiscard:
@@ -235,6 +262,11 @@ static LogAct prv_press_select(const HeldWorkouts *held, LogView *view) {
     // A copy: the choices change under a question asked.
     LogChoice choice = view->log.choices[stop.index];
     return prv_choose(held, &choice, view);
+  }
+  if (view->log.lines[stop.index].kind == LineCancelWorkout) {
+    prv_go_to_end(held, AskedToCancel, view);
+    view->is_asked_from_top = true;
+    return prv_no_act();
   }
   prv_edit(held, &view->log.lines[stop.index], view);
   return prv_no_act();
@@ -374,7 +406,9 @@ static void prv_move_to_heading_before(LogView *view) {
   if (line > 0 && workout_log_heading_over(&view->log, (uint16_t)(line - 1), &heading)) {
     prv_move_to(view, workout_log_stop_of_line(&view->log, heading));
   } else {
-    prv_move_to(view, 0);
+    // Short of the line above the plan: the plan is where the log is read from.
+    uint16_t plan = view->log.plan_line;
+    prv_move_to(view, view->cursor < plan ? view->cursor : plan);
   }
 }
 
@@ -385,7 +419,7 @@ static LogAct prv_press_back(const HeldWorkouts *held, LogView *view) {
   } else if (view->asked == AskedToTakeNewPlan) {
     return (LogAct){ .kind = ActRefuseWaitingSession };
   } else if (view->asked != AskedNothing) {
-    prv_go_to_end(held, AskedNothing, view);
+    prv_close_question(held, view);
   } else if (view->cursor > end) {
     prv_move_to(view, end);
   } else {

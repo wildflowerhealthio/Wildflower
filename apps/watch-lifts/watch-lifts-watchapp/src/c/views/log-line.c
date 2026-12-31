@@ -21,14 +21,16 @@
 #define TIMES_UNDER_CHANGED_CAP_TOP 69
 #define WARM_UP_TIMES_CAP_TOP 34
 
-static void prv_draw_quiet(GContext *ctx, GRect area, const char *text, GTextAlignment alignment) {
+// A line that labels what is under it, or what is past, in regular type: black
+// as the rest, since grey is too light to read on the watch's display.
+static void prv_draw_label(GContext *ctx, GRect area, const char *text, GTextAlignment alignment) {
   text_line_draw(
     ctx,
     text,
     FONT_KEY_GOTHIC_18,
     text_line_in(area, LINE_CAP_TOP),
     alignment,
-    QUIET_TEXT_COLOR
+    GColorBlack
   );
 }
 
@@ -49,11 +51,11 @@ static void prv_draw_answer(GContext *ctx, GRect area, const char *answer) {
 }
 
 static void prv_draw_plan(GContext *ctx, GRect area) {
-  prv_draw_quiet(ctx, area, "Plan from phone", GTextAlignmentLeft);
+  prv_draw_label(ctx, area, "Plan from phone", GTextAlignmentLeft);
   if (s_session_arrived_at > 0) {
     char arrived_at[TIME_OF_DAY_SIZE];
     time_of_day_format(arrived_at, s_session_arrived_at);
-    prv_draw_quiet(ctx, area, arrived_at, GTextAlignmentRight);
+    prv_draw_label(ctx, area, arrived_at, GTextAlignmentRight);
   }
   if (area.size.h > LOG_LINE_HEIGHT) {
     plan_draw(
@@ -103,7 +105,7 @@ static void prv_draw_wearer(GContext *ctx, GRect area, const LogView *changed_in
   }
   uint8_t wearer;
   if (!workouts_wearer(&s_session, &s_workouts, &wearer)) {
-    prv_draw_quiet(ctx, area, "Who has the watch on?", GTextAlignmentLeft);
+    prv_draw_label(ctx, area, "Who has the watch on?", GTextAlignmentLeft);
     return;
   }
   const char *name = s_session.lifter_names[wearer];
@@ -121,14 +123,14 @@ static void prv_draw_wearer(GContext *ctx, GRect area, const LogView *changed_in
     ARRAY_LENGTH(settings),
     text_line_in(area, LINE_CAP_TOP),
     GTextAlignmentLeft,
-    QUIET_TEXT_COLOR
+    GColorBlack
   );
 }
 
 static void prv_draw_sit_out(GContext *ctx, GRect area, const Entry *entry, bool is_changed) {
   char text[SESSION_LIFTER_NAME_SIZE + sizeof(" sat out")];
   snprintf(text, sizeof(text), "%s sat out", s_session.lifter_names[entry->lifter]);
-  prv_draw_quiet(ctx, area, text, GTextAlignmentLeft);
+  prv_draw_label(ctx, area, text, GTextAlignmentLeft);
   if (is_changed) {
     prv_draw_answer(ctx, area, "undo sit-out?");
   }
@@ -152,8 +154,8 @@ static void prv_draw_set(GContext *ctx, GRect area, const Entry *entry) {
     &pair,
     1,
     text_line_in(area, LINE_CAP_TOP),
-    QUIET_TEXT_COLOR,
-    fell_short ? SHORT_SET_COLOR : QUIET_TEXT_COLOR
+    GColorBlack,
+    fell_short ? SHORT_SET_COLOR : GColorBlack
   );
 }
 
@@ -266,8 +268,8 @@ static void prv_draw_warm_up(
       &pair,
       1,
       text_line_in(area, LINE_CAP_TOP),
-      QUIET_TEXT_COLOR,
-      QUIET_TEXT_COLOR
+      GColorBlack,
+      GColorBlack
     );
     return;
   }
@@ -330,7 +332,7 @@ static void prv_draw_finished(GContext *ctx, GRect area) {
   );
   char ended_at[TIME_OF_DAY_SIZE];
   time_of_day_format(ended_at, workouts_ended_at(&s_workouts));
-  prv_draw_quiet(ctx, area, ended_at, GTextAlignmentRight);
+  prv_draw_label(ctx, area, ended_at, GTextAlignmentRight);
 }
 
 void log_line_draw(GContext *ctx, const LogView *view, uint16_t index, GRect area) {
@@ -365,6 +367,16 @@ void log_line_draw(GContext *ctx, const LogView *view, uint16_t index, GRect are
       break;
     case LineFinished:
       prv_draw_finished(ctx, area);
+      break;
+    case LineCancelWorkout:
+      text_line_draw(
+        ctx,
+        "Cancel workout",
+        FONT_KEY_GOTHIC_18_BOLD,
+        text_line_in(area, LINE_CAP_TOP),
+        GTextAlignmentLeft,
+        GColorBlack
+      );
       break;
   }
 }

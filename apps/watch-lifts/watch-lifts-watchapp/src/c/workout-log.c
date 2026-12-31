@@ -24,7 +24,21 @@ static void prv_add_heading(WorkoutLog *log, uint8_t exercise) {
   prv_add_line(log, (LogLine){ .kind = LineExercise, .exercise = exercise });
 }
 
+// Whether the lifters have got as far as an exercise: before that there is
+// nothing to finish or cancel.
+static bool prv_has_begun(const Session *session, const Workouts *workouts) {
+  uint8_t exercise_under_way;
+  Entry last_entry;
+  return workouts->phase == WorkoutsUnderway &&
+    (workouts_exercise_under_way(session, workouts, &exercise_under_way) ||
+     workouts_last_entry(session, workouts, &last_entry));
+}
+
 static void prv_add_lines(const Session *session, const Workouts *workouts, WorkoutLog *log) {
+  if (prv_has_begun(session, workouts)) {
+    prv_add_line(log, (LogLine){ .kind = LineCancelWorkout });
+  }
+  log->plan_line = (uint8_t)log->line_count;
   prv_add_line(log, (LogLine){ .kind = LinePlan });
   if (workouts->phase == WorkoutsNotStarted) {
     return;
@@ -58,6 +72,9 @@ static LogEnd prv_end_of_underway(
   uint8_t exercise;
   if (workouts_started_set(session, workouts, &started_set)) {
     return started_set.is_warm_up ? EndHasWarmUpUnderWay : EndHasSetUnderWay;
+  }
+  if (asked == AskedToCancel && prv_has_begun(session, workouts)) {
+    return EndAsksToCancel;
   }
   if (asked == AskedToTakeNewPlan && has_waiting_session) {
     return EndAsksToTakeNewPlan;
@@ -173,13 +190,6 @@ bool workout_log_offers_warm_up_again(
     exercise_under_way == entry->exercise;
 }
 
-// Whether the lifters have got as far as an exercise: before that there is
-// nothing to finish.
-static bool prv_has_begun(const WorkoutLog *log) {
-  uint16_t heading;
-  return workout_log_heading_over(log, (uint16_t)(log->line_count - 1), &heading);
-}
-
 static void prv_add_choices(const HeldWorkouts *held, WorkoutLog *log) {
   switch (log->end) {
     case EndWaitsForPlan:
@@ -198,6 +208,11 @@ static void prv_add_choices(const HeldWorkouts *held, WorkoutLog *log) {
     case EndAsksToFinish:
       prv_add_choice_of_kind(log, ChoiceKeepLifting);
       prv_add_choice_of_kind(log, ChoiceFinish);
+      prv_add_choice_of_kind(log, ChoiceCancelWorkout);
+      return;
+    case EndAsksToCancel:
+      prv_add_choice_of_kind(log, ChoiceKeepLifting);
+      prv_add_choice_of_kind(log, ChoiceCancelForGood);
       return;
     case EndAsksToTakeNewPlan:
       prv_add_choice_of_kind(log, ChoiceKeepLifting);
@@ -213,7 +228,7 @@ static void prv_add_choices(const HeldWorkouts *held, WorkoutLog *log) {
     case EndAsksExercise:
     case EndOffersSet:
       prv_add_choices_of_what_is_next(held->session, held->workouts, log);
-      if (prv_has_begun(log)) {
+      if (prv_has_begun(held->session, held->workouts)) {
         prv_add_choice_of_kind(log, ChoiceFinishEarly);
       }
       break;
@@ -238,6 +253,7 @@ static uint8_t prv_exercises_past_the_screen(const HeldWorkouts *held) {
 
 void workout_log_make(const HeldWorkouts *held, LogAsked asked, WorkoutLog *log) {
   log->line_count = 0;
+  log->plan_line = 0;
   log->choice_count = 0;
   log->plan_stop_count = 0;
   log->end_stop_count = 0;
@@ -270,13 +286,13 @@ bool workout_log_has_open_plan(const WorkoutLog *log) {
   return log->end == EndShowsPlan;
 }
 
-// The lines but the plan's, which has stops of its own.
-static uint16_t prv_lines_after_plan(const WorkoutLog *log) {
+// The lines but the plan's, which has stops of its own: a stop each.
+static uint16_t prv_lines_but_plan(const WorkoutLog *log) {
   return log->line_count > 0 ? (uint16_t)(log->line_count - 1) : 0;
 }
 
 uint16_t workout_log_first_stop_of_end(const WorkoutLog *log) {
-  return (uint16_t)(log->plan_stop_count + prv_lines_after_plan(log));
+  return (uint16_t)(log->plan_stop_count + prv_lines_but_plan(log));
 }
 
 uint16_t workout_log_stop_to_come_to(const WorkoutLog *log) {
@@ -288,13 +304,23 @@ uint16_t workout_log_stop_count(const WorkoutLog *log) {
 }
 
 uint16_t workout_log_stop_of_line(const WorkoutLog *log, uint16_t line) {
+  if (line < log->plan_line) {
+    return line;
+  }
   return (uint16_t)(log->plan_stop_count + line - 1);
 }
 
 LogStop workout_log_stop(const WorkoutLog *log, uint16_t index) {
   uint16_t end = workout_log_first_stop_of_end(log);
-  if (index < log->plan_stop_count) {
-    return (LogStop){ .kind = StopLine, .index = 0, .plan_exercise = (uint8_t)index };
+  if (index < log->plan_line) {
+    return (LogStop){ .kind = StopLine, .index = index };
+  }
+  if (index < log->plan_line + log->plan_stop_count) {
+    return (LogStop){
+      .kind = StopLine,
+      .index = log->plan_line,
+      .plan_exercise = (uint8_t)(index - log->plan_line),
+    };
   }
   if (index < end) {
     return (LogStop){ .kind = StopLine, .index = (uint16_t)(index - log->plan_stop_count + 1) };

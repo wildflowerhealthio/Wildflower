@@ -18,6 +18,8 @@ The [watchapp's README](../watch-lifts-watchapp/README.md) and the [page's AGENT
 
 **A lifter with no set entered has no workout:** nothing is sent or written for them, so two lifters' records can come apart by a day.
 
+**A workout cancelled on the watch never leaves it.** "Cancel workout", above the plan once the lifters have begun or under "Finish with sets left?", drops every entry and the heart rate and leaves the session not started, so nothing is sent, kept on the phone or written. Finishing keeps the workouts: "Finish and save".
+
 **The reps are what was performed, not what was asked for.** A lifter can do more reps than planned, and the set goes to the record as done. The watch has no word for a set made but not clean: the page's check is where one is marked. The number of sets is the plan's: no more than asked for are taken.
 
 **A set has a start and an end on the watch.** Its lifter starts it and ends it with the reps, so the watch knows how long each set took and how long its lifter had rested, and asks who has the watch on, so it knows whose sets it was worn for. Neither is guessed: how long a set entered after the fact took is not known, nor one the watch's clock was set back around. The finished workout the phone gets carries, beside each set's reps, when it was entered and how long it took or that this isn't known. A set's start is worked out from the two, and a rest from two sets; neither is sent.

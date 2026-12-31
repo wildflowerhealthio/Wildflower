@@ -115,12 +115,13 @@ generic over the settings.
   remembered name for: the cursor is then on no choice. A lifter it offers is
   chosen, so it passes over a Select in the second after the cursor comes to
   them.
-- **No run of fast presses finishes, drops or discards the workouts.** Select is
+- **No run of fast presses finishes, drops, cancels or discards the workouts.** Select is
   passed over when finishing becomes the one thing left to choose and when
   anything is asked, until a second has passed without one (`LogView`'s
   `ignores_select`), and what is asked starts on the answer that keeps the
   workouts. Sitting out and taking an entry back are guarded the same way, since
-  a Down held too long lands on them.
+  a Down held too long lands on them. Cancelling the workouts asks first too:
+  the watchapp README's "Asked first" and "Cancelling" say how.
 - **What arrives moves nothing.** A session that comes during a workout adds the
   last choice and a mark in the top line, and leaves the cursor, the offset and
   the heights as they were (`log-layout.test.ts`).

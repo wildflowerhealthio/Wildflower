@@ -8,8 +8,6 @@
 // The margin left and right of everything beside the side bar.
 #define SIDE_MARGIN 7
 
-// Text that is a label for what is beside it, or past.
-#define QUIET_TEXT_COLOR GColorDarkGray
 // The reps of a set that fell short.
 #define SHORT_SET_COLOR GColorDarkCandyAppleRed
 

@@ -34,6 +34,7 @@ static int16_t prv_end_height(const Session *session, const LogView *view) {
     case EndAsksToFinish:
     case EndAsksToTakeNewPlan:
     case EndAsksToDiscard:
+    case EndAsksToCancel:
       return LOG_TITLE_HEIGHT;
     case EndHasSetUnderWay:
     case EndHasWarmUpUnderWay:
@@ -104,11 +105,12 @@ static uint8_t prv_lines_over_end(const WorkoutLog *log) {
 }
 
 // The offset with the plan's plan_exercise the first of its exercises on the
-// screen; at the first, with the plan's own line over it.
-static int prv_offset_in_plan(uint8_t plan_exercise) {
+// screen; at the first, with the plan's own line over it, and the lines above
+// the plan's, at plan_line, over that.
+static int prv_offset_in_plan(uint8_t plan_line, uint8_t plan_exercise) {
   return plan_exercise == 0
     ? LOG_VIEW_TOP
-    : LOG_VIEW_TOP - LOG_LINE_HEIGHT - plan_exercise * LOG_PLAN_EXERCISE_HEIGHT;
+    : LOG_VIEW_TOP - (plan_line + 1) * LOG_LINE_HEIGHT - plan_exercise * LOG_PLAN_EXERCISE_HEIGHT;
 }
 
 static int prv_offset(const LogView *view, const LogLayout *layout, uint16_t item) {
@@ -117,7 +119,7 @@ static int prv_offset(const LogView *view, const LogLayout *layout, uint16_t ite
   bool is_in_plan = stop.kind == StopLine && log->lines[stop.index].kind == LinePlan;
   bool is_in_open_plan = stop.kind == StopEnd && workout_log_has_open_plan(log);
   if (is_in_plan || is_in_open_plan) {
-    return prv_offset_in_plan(stop.plan_exercise);
+    return prv_offset_in_plan(log->plan_line, stop.plan_exercise);
   }
   int top = prv_top_of(layout, item);
   int offset = LOG_VIEW_TOP;

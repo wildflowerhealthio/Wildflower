@@ -192,6 +192,10 @@ const exerciseUnderWay = (session: Session.Type, workouts: ModelWorkouts): numbe
     : null
 }
 
+/** Whether the workouts under way have begun, so can be finished early or cancelled: the lifters have got as far as an exercise. */
+const hasBegun = (session: Session.Type, workouts: ModelWorkouts): boolean =>
+  workouts.entries.length > 0 || exerciseUnderWay(session, workouts) !== null
+
 /** Which of its lifter's sets at the exercise the entry at `index` is, from 0: of a warm-up, the set it is before. */
 const setNumberOf = (entries: ReadonlyArray<ModelEntry>, index: number): number => {
   const entry = entries[index]
@@ -630,6 +634,7 @@ const lastWorkoutsOf = (played: ReadonlyArray<PlayedPress>): ModelWorkouts =>
 
 export {
   canWarmUp,
+  hasBegun,
   exerciseUnderWay,
   entryPressesArbitrary,
   hasSetsLeft,

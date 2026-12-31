@@ -7,6 +7,7 @@ import { ALONE, buildLogDriver, NEW_SESSION, PAIR, twoSets } from './log-driver.
 import { sessionArbitrary, wireText } from './session-arbitrary.ts'
 import {
   canWarmUp,
+  hasBegun,
   exerciseUnderWay,
   hasSetsLeft,
   lastWorkoutsOf,
@@ -76,7 +77,7 @@ describe('workout_log_make', () => {
     const chosen = [START, `choose 1 ${STARTED_AT}`]
 
     expect(logAfter(PAIR, chosen)).toEqual({
-      lines: ['plan', 'wearer', 'exercise 1'],
+      lines: ['cancel-workout', 'plan', 'wearer', 'exercise 1'],
       end: 'offers-set who-goes-first',
       choices: [
         'warm-up-of 0',
@@ -89,7 +90,7 @@ describe('workout_log_make', () => {
       ],
     })
     expect(logAfter(PAIR, [...chosen, `enter 5 ${STARTED_AT + 60}`])).toEqual({
-      lines: ['plan', 'wearer', 'exercise 1', 'set 1 0 0 5'],
+      lines: ['cancel-workout', 'plan', 'wearer', 'exercise 1', 'set 1 0 0 5'],
       end: 'offers-set',
       choices: ['warm-up-of 1', 'set-of 1', 'set-of 0', 'exercise 0', 'exercise 2', 'finish-early'],
     })
@@ -104,7 +105,7 @@ describe('workout_log_make', () => {
     ]
 
     expect(logAfter(PAIR, salkWarmedUp)).toEqual({
-      lines: ['plan', 'wearer', 'exercise 1', 'warm-up 1 0'],
+      lines: ['cancel-workout', 'plan', 'wearer', 'exercise 1', 'warm-up 1 0'],
       end: 'offers-set who-goes-first',
       choices: ['warm-up-of 1', 'set-of 1', 'set-of 0', 'exercise 0', 'exercise 2', 'finish-early'],
     })
@@ -119,19 +120,41 @@ describe('workout_log_make', () => {
 
   it('should offer only the lifter with sets left, and not ask who goes first of one', () => {
     expect(logAfter(PAIR, [START, `choose 2 ${STARTED_AT}`])).toEqual({
-      lines: ['plan', 'wearer', 'exercise 2'],
+      lines: ['cancel-workout', 'plan', 'wearer', 'exercise 2'],
       end: 'offers-set',
       choices: ['warm-up-of 1', 'set-of 1', 'exercise 0', 'exercise 1', 'finish-early'],
     })
   })
 
+  it('should have the line that cancels the workouts first once they have begun, and only until they are finished', () => {
+    const begun = [START, `choose 0 ${STARTED_AT}`]
+    const firstLineAfter = (steps: ReadonlyArray<string>): string | undefined =>
+      logAfter(PAIR, steps).lines[0]
+
+    expect([
+      firstLineAfter([]),
+      firstLineAfter([START]),
+      firstLineAfter(begun),
+      firstLineAfter([...begun, `enter 5 ${STARTED_AT + 60}`]),
+      firstLineAfter([...begun, `enter 5 ${STARTED_AT + 60}`, 'finish']),
+    ]).toEqual(['plan', 'plan', 'cancel-workout', 'cancel-workout', 'plan'])
+  })
+
   it('should offer nothing while a set or a warm-up is under way', () => {
     expect(
       logAfter(PAIR, [START, `choose 0 ${STARTED_AT}`, `start-set-of 1 ${STARTED_AT + 5}`])
-    ).toEqual({ lines: ['plan', 'wearer', 'exercise 0'], end: 'set-under-way', choices: [] })
+    ).toEqual({
+      lines: ['cancel-workout', 'plan', 'wearer', 'exercise 0'],
+      end: 'set-under-way',
+      choices: [],
+    })
     expect(
       logAfter(PAIR, [START, `choose 0 ${STARTED_AT}`, `start-warm-up-of 1 ${STARTED_AT + 5}`])
-    ).toEqual({ lines: ['plan', 'wearer', 'exercise 0'], end: 'warm-up-under-way', choices: [] })
+    ).toEqual({
+      lines: ['cancel-workout', 'plan', 'wearer', 'exercise 0'],
+      end: 'warm-up-under-way',
+      choices: [],
+    })
   })
 
   it('should ask for the next exercise once one is done, of those with sets left', () => {
@@ -204,6 +227,7 @@ describe('workout_log_make', () => {
     }
     const underWay = exerciseUnderWay(session, workouts)
     return [
+      ...(hasBegun(session, workouts) ? ['cancel-workout'] : []),
       'plan',
       ...(session.lifters.length > 1 ? ['wearer'] : []),
       ...workouts.entries.flatMap((entry, index) =>
@@ -240,14 +264,13 @@ describe('workout_log_make', () => {
         exercise !== underWay &&
         lifters.some((lifter) => hasSetsLeft(session, entries, exercise, lifter))
     )
-    const hasBegun = entries.length > 0 || underWay !== null
     return [
       ...sets.flatMap((lifter) => [
         ...(canWarmUp(session, workouts, lifter) ? [`warm-up-of ${lifter}`] : []),
         `set-of ${lifter}`,
       ]),
       ...others.map((exercise) => `exercise ${exercise}`),
-      ...(hasBegun ? ['finish-early'] : []),
+      ...(hasBegun(session, workouts) ? ['finish-early'] : []),
     ]
   }
 

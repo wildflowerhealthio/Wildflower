@@ -112,6 +112,7 @@
 //                          "refused"
 //   all-received       ->  workouts_all_received_by_phone: "yes" or "no"
 //   discard            ->  state_discard_finished_workouts: "discarded"
+//   cancel-workouts    ->  state_cancel_workouts: "cancelled"
 //   finish-timed-out <now>  ->  state_finish_timed_out_workouts: "timed-out"
 //                          or "in-time"
 //   workouts           ->  s_workouts: the phase, started_at, then for each
@@ -561,14 +562,17 @@ static void prv_print_line(const LogLine *line) {
     case LineFinished:
       printf("finished");
       break;
+    case LineCancelWorkout:
+      printf("cancel-workout");
+      break;
   }
 }
 
 static void prv_print_choice(const LogChoice *choice) {
   static const char *const kinds[] = {
-    "start",        "wearer",        "exercise",         "set-of",       "warm-up-of",
-    "finish-early", "finish",        "new-plan",         "keep-lifting", "take-new-plan",
-    "discard",      "keep-workouts", "discard-for-good",
+    "start",        "wearer",        "exercise",         "set-of",         "warm-up-of",
+    "finish-early", "finish",        "new-plan",         "keep-lifting",   "take-new-plan",
+    "discard",      "keep-workouts", "discard-for-good", "cancel-workout", "cancel-for-good",
   };
   printf("%s", kinds[choice->kind]);
   if (choice->kind == ChoiceWearer || choice->kind == ChoiceSet || choice->kind == ChoiceWarmUp) {
@@ -582,7 +586,7 @@ static void prv_print_end(void) {
   static const char *const ends[] = {
     "waits-for-plan", "shows-plan",        "asks-wearer", "asks-exercise",  "offers-set",
     "set-under-way",  "warm-up-under-way", "all-done",    "asks-to-finish", "asks-to-take-new-plan",
-    "sending",        "asks-to-discard",   "on-phone",
+    "sending",        "asks-to-discard",   "on-phone",    "asks-to-cancel",
   };
   printf("%s", ends[s_view.log.end]);
 }
@@ -899,6 +903,9 @@ static void prv_step(char *step) {
   } else if (strncmp(step, "finish-timed-out ", 17) == 0) {
     bool timed_out = state_finish_timed_out_workouts((uint32_t)strtoul(step + 17, NULL, 10));
     printf(timed_out ? "timed-out" : "in-time");
+  } else if (strcmp(step, "cancel-workouts") == 0) {
+    state_cancel_workouts();
+    printf("cancelled");
   } else if (strcmp(step, "workouts") == 0) {
     prv_print_workouts();
   } else if (strcmp(step, "turn") == 0) {

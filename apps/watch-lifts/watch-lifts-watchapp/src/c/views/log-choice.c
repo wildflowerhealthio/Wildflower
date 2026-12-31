@@ -209,7 +209,7 @@ static void prv_draw_exercise(GContext *ctx, GRect area, uint8_t exercise) {
 }
 
 // An exercise on one line, under the sets of the one under way.
-static void prv_draw_switch_to(GContext *ctx, GRect area, uint8_t exercise, bool has_cursor) {
+static void prv_draw_switch_to(GContext *ctx, GRect area, uint8_t exercise) {
   const char *name = s_session.exercises[exercise].name;
   const SetPair pairs[] = {
     { { "switch to", FONT_KEY_GOTHIC_18 }, { name, FONT_KEY_GOTHIC_18_BOLD } },
@@ -220,7 +220,7 @@ static void prv_draw_switch_to(GContext *ctx, GRect area, uint8_t exercise, bool
     pairs,
     ARRAY_LENGTH(pairs),
     text_line_in(area, ROW_CAP_TOP),
-    has_cursor ? GColorBlack : QUIET_TEXT_COLOR,
+    GColorBlack,
     GColorBlack
   );
 }
@@ -234,7 +234,7 @@ static const char *prv_words(const LogChoice *choice) {
     case ChoiceFinishEarly:
       return "Finish early";
     case ChoiceFinish:
-      return "Finish";
+      return "Finish and save";
     case ChoiceNewPlan:
       return "New plan arrived";
     case ChoiceKeepLifting:
@@ -247,6 +247,9 @@ static const char *prv_words(const LogChoice *choice) {
       return "Keep them";
     case ChoiceDiscardForGood:
       return "Discard";
+    case ChoiceCancelWorkout:
+    case ChoiceCancelForGood:
+      return "Cancel workout";
     case ChoiceExercise:
     case ChoiceSet:
     case ChoiceWarmUp:
@@ -268,8 +271,6 @@ static void prv_draw_words(GContext *ctx, GRect area, const LogChoice *choice, b
 
 void log_choice_draw(GContext *ctx, const LogView *view, uint16_t index, GRect area, uint32_t now) {
   const LogChoice *choice = &view->log.choices[index];
-  LogStop stop = log_view_stop(view);
-  bool has_cursor = stop.kind == StopChoice && stop.index == index;
   bool is_beside_sets = view->log.end == EndOffersSet;
   if (choice->kind == ChoiceSet) {
     prv_draw_set(ctx, area, choice->lifter, now);
@@ -278,7 +279,7 @@ void log_choice_draw(GContext *ctx, const LogView *view, uint16_t index, GRect a
   } else if (choice->kind != ChoiceExercise) {
     prv_draw_words(ctx, area, choice, is_beside_sets);
   } else if (is_beside_sets) {
-    prv_draw_switch_to(ctx, area, choice->exercise, has_cursor);
+    prv_draw_switch_to(ctx, area, choice->exercise);
   } else {
     prv_draw_exercise(ctx, area, choice->exercise);
   }

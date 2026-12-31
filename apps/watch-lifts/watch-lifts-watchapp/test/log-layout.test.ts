@@ -111,8 +111,8 @@ describe('log_layout_make', () => {
   it('should open the set the cursor is on, and more for its reps being changed', () => {
     const upTwo: ReadonlyArray<Button> = [...started, ...aSet, ...aFirstSet, 'up', 'up']
 
-    expect(layoutAfter(upTwo).heights.slice(0, 5)).toEqual([25, 25, 25, 78, 25])
-    expect(layoutAfter([...upTwo, 'select']).heights.slice(0, 5)).toEqual([25, 25, 25, 92, 25])
+    expect(layoutAfter(upTwo).heights.slice(0, 6)).toEqual([25, 25, 25, 25, 78, 25])
+    expect(layoutAfter([...upTwo, 'select']).heights.slice(0, 6)).toEqual([25, 25, 25, 25, 92, 25])
   })
 
   it("should have a warm-up's card where the lifters arrive, its line opened shorter than a set's, and as tall as one changed", () => {
@@ -121,8 +121,10 @@ describe('log_layout_make', () => {
 
     expect(arrival.highlightHeight).toBe(74)
     expect(layoutAfter([...arrived, 'select']).heights.at(-1)).toBe(116 + 28)
-    expect(layoutAfter([...warmedUp, 'up']).heights.slice(0, 4)).toEqual([25, 25, 25, 56])
-    expect(layoutAfter([...warmedUp, 'up', 'select']).heights.slice(0, 4)).toEqual([25, 25, 25, 92])
+    expect(layoutAfter([...warmedUp, 'up']).heights.slice(0, 5)).toEqual([25, 25, 25, 25, 56])
+    expect(layoutAfter([...warmedUp, 'up', 'select']).heights.slice(0, 5)).toEqual([
+      25, 25, 25, 25, 92,
+    ])
   })
 
   it('should have what the cursor is on in sight under the top line, after any presses', () => {
@@ -164,6 +166,36 @@ describe('log_layout_make', () => {
       27 - 25 - 48,
       27 - 25 - 96,
       SCREEN_HEIGHT - (25 + 6 * 48 + 28),
+    ])
+  })
+
+  it('should slide a longer plan under way as before the start, the line above the plan over it', () => {
+    const six = { ...PAIR, exercises: [...PAIR.exercises, ...PAIR.exercises] }
+    const underWayThenUp = (ups: number): readonly [string | undefined, Layout] => {
+      const [view, layout] = run([
+        ...pressedSteps(six, [...times(3, 'down'), ...wearerSaid, 'select', ...times(ups, 'up')]),
+        'view',
+        'layout',
+      ]).slice(-2)
+      return [view?.split(' | ')[1], layoutOf(layout)]
+    }
+    const inPlan = [3, 4, 5, 6].map(underWayThenUp)
+
+    // Up from the warm-up's card: the heading, the wearer, then the plan from
+    // its last exercise on the screen to its first.
+    expect(inPlan.map(([stop]) => stop)).toEqual([
+      'plan from 3',
+      'plan from 2',
+      'plan from 1',
+      'plan',
+    ])
+    // Before the start the plan from 1 is at 27 - 25 - 48; the line above it
+    // takes 25 more.
+    expect(inPlan.map(([, { offset }]) => offset)).toEqual([
+      27 - 50 - 3 * 48,
+      27 - 50 - 2 * 48,
+      27 - 50 - 48,
+      27,
     ])
   })
 
