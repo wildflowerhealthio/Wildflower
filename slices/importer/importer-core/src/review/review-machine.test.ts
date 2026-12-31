@@ -556,6 +556,52 @@ describe('ReviewMachine.apply: a same-person answer taken back', () => {
     ).toEqual(choicesAndEditsOf(before.review.plan))
   })
 
+  it('should clear the edit the kept record had before the answer, and name it among the edits removed', () => {
+    // Arrange — the pharmacy's Tyra edited, then kept as the one person, her edit merged into the combined record's
+    const before = ReviewMachine.startReviewing(plannedBatchOf(planOf(people)))
+    const edited = ReviewMachine.apply({
+      state: before,
+      event: Event.RecordEditSet({
+        key: keyOf(pharmacyTyra),
+        edit: Option.some(clinicTyra.resource),
+      }),
+    })
+    if (edited._tag !== 'Continues') throw new Error('The edit is set')
+    const answered = ReviewMachine.apply({
+      state: edited.destination,
+      event: Event.SamePersonAnswered({
+        answer: {
+          onePerson: Option.some(
+            OnePerson.CombinedAsNew({
+              terminal: keyOf(pharmacyTyra),
+              otherConstituents: [keyOf(labTyra)],
+              editOfTerminal: Option.some(clinicTyra.resource),
+            })
+          ),
+          savedAsNew: [],
+        },
+      }),
+    })
+    if (answered._tag !== 'Continues') throw new Error('The answer is applied')
+    const event = Event.SamePersonAnswerTakenBack({ key: keyOf(labTyra) })
+
+    // Act
+    const removed = ReviewMachine.editsRemovedBy({ state: answered.destination, event })
+    const takenBack = ReviewMachine.apply({ state: answered.destination, event })
+
+    // Assert
+    expect({
+      removed,
+      edit:
+        takenBack._tag === 'Continues'
+          ? Option.map(
+              ImportPlan.get(takenBack.destination.review.plan, keyOf(pharmacyTyra)),
+              ({ edit }) => edit
+            )
+          : takenBack,
+    }).toEqual({ removed: [keyOf(pharmacyTyra)], edit: Option.some(Option.none()) })
+  })
+
   it('should be unchanged by an answer taken back for a record no question asks about', () => {
     // Arrange
     const before = ReviewMachine.startReviewing(plannedBatchOf(planOf([tyraA])))

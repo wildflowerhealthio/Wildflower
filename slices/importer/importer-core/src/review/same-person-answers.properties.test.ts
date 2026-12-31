@@ -45,6 +45,7 @@ import {
   recordsToCombineOf,
 } from './combine-incoming-records.ts'
 import { editOfTerminalFrom, synthesizedCombinationOf } from './synthesize-combined-resource.ts'
+import { takeBackSamePersonAnswer } from './take-back-same-person-answer.ts'
 
 /**
  * Covers same-person questions whatever the files, their order and the
@@ -295,9 +296,16 @@ describe('Same-person answers, whatever the order of the files', () => {
   })
 })
 
-/** A reviewer's step: what they do, to the record at `index`, and which way. */
+/** A reviewer's step: what they do, to the record at `index` or the question it picks, and which way. */
 interface Step {
-  readonly act: 'saveAsNew' | 'dontAdd' | 'reset' | 'pickExisting' | 'combine' | 'answer'
+  readonly act:
+    | 'saveAsNew'
+    | 'dontAdd'
+    | 'reset'
+    | 'pickExisting'
+    | 'combine'
+    | 'answer'
+    | 'takeBack'
   readonly index: number
   readonly option: number
   readonly where: number
@@ -312,7 +320,8 @@ const stepArbitrary: fc.Arbitrary<Step> = fc.record({
     'pickExisting',
     'combine',
     'answer',
-    'answer'
+    'answer',
+    'takeBack'
   ),
   index: fc.nat({ max: 20 }),
   option: fc.nat({ max: 31 }),
@@ -355,6 +364,7 @@ const afterStep = (plan: ImportPlan.Type, { act, index, option, where }: Step): 
   const questions = SamePersonQuestion.questionsOf(plan)
   const question = questions[index % Math.max(questions.length, 1)]
   if (question === undefined) return plan
+  if (act === 'takeBack') return takeBackSamePersonAnswer(plan, question)
   const onePerson = question.records
     .filter((_, position) => isPickedByOption(position))
     .map(({ entry: asked }) => keyOf(asked))

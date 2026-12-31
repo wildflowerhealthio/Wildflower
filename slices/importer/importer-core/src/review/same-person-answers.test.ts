@@ -306,6 +306,22 @@ describe('A reference a combination copies', () => {
     // Act & Assert
     expect(generalPractitionersOf(plan)).toEqual([literalOf(zed), null])
   })
+
+  it.each([
+    { kept: 'a.har’s', files: ['a.har', 'c.har'] },
+    { kept: 'c.har’s', files: ['c.har', 'a.har'] },
+  ])(
+    'should be held once, linked as the file that says whom it means states it, when both hold it and $kept record is kept',
+    ({ files }) => {
+      // Arrange — c.har holds no doctor; a.har holds Zed; both Patients hold the very same reference
+      const naming = [{ ...generalPractitioner[0], display: 'Dr Dee' }]
+      const people = files.map((fileName) => tyraIn(fileName, { generalPractitioner: naming }))
+      const plan = saidToBeOne(keptSeparate(planOf([...people, zed, young]), [zed, young]), people)
+
+      // Act & Assert
+      expect(generalPractitionersOf(plan)).toEqual([literalOf(zed)])
+    }
+  )
 })
 
 describe('One person, of whom one record has an uncertain server match', () => {
@@ -464,6 +480,44 @@ describe('A record of an uncertain server match combined by hand into one alread
       chosen: Option.flatMap(ImportPlan.get(plan, keyOf(decided)), ({ chosen }) => chosen),
       keysToDecide: ImportPlan.keysToDecide(plan),
     }).toEqual({ chosen: Option.some(RecordChoice.DontAdd()), keysToDecide: [] })
+  })
+})
+
+describe('One person combined as new, with a record the question does not ask about combined in by hand', () => {
+  it('should be asked which server record they are when the server may hold that record, though the question offered another', () => {
+    // Arrange — the server may hold the clinic's Tyra as p-1 and Nadia, whom the question does not ask about, as p-9
+    const clinicTyra = personIn('clinic.har', { birthDate: BORN, healthCard: '1234' })
+    const labTyra = personIn('lab.pdf', { birthDate: BORN, healthCard: '1234' })
+    const nadia = personIn('nadia.har', { family: 'Okafor', given: ['Nadia'], birthDate: BORN })
+    const plan = planOf(
+      [clinicTyra, labTyra, nadia],
+      serverHolding([
+        [
+          keyOf(clinicTyra),
+          fuzzyMatches([stored({ resourceType: 'Patient', id: 'p-1' }), 'possible']),
+        ],
+        [keyOf(nadia), fuzzyMatches([stored({ resourceType: 'Patient', id: 'p-9' }), 'possible'])],
+      ])
+    )
+    const nadiaCombinedByHand = Either.getOrThrow(
+      combineIncomingRecords(plan, {
+        terminal: keyOf(clinicTyra),
+        otherConstituents: [keyOf(nadia)],
+        editOfTerminal: Option.none(),
+      })
+    )
+
+    // Act
+    const answered = saidToBeOne(nadiaCombinedByHand, [clinicTyra, labTyra])
+
+    // Assert
+    expect({
+      offered: SamePersonQuestion.questionsOf(plan).map(({ existingRecordsOffered }) =>
+        existingRecordsOffered.map(({ id }) => id)
+      ),
+      chosen: Option.flatMap(ImportPlan.get(answered, keyOf(clinicTyra)), ({ chosen }) => chosen),
+      keysToDecide: ImportPlan.keysToDecide(answered),
+    }).toEqual({ offered: [['p-1']], chosen: Option.none(), keysToDecide: [keyOf(clinicTyra)] })
   })
 })
 
@@ -819,5 +873,110 @@ describe('An answer taken back', () => {
         Option.flatMap(ImportPlan.get(plan, keyOf(person)), ({ chosen }) => chosen)
       )
     ).toEqual([Option.some(RecordChoice.SaveAsNewRecord()), Option.none(), Option.none()])
+  })
+
+  /** The choice each of `people` has in `plan`. */
+  const chosenIn = (plan: ImportPlan.Type): readonly Option.Option<RecordChoice.Type>[] =>
+    people.map((person) =>
+      Option.flatMap(ImportPlan.get(plan, keyOf(person)), ({ chosen }) => chosen)
+    )
+
+  /** The id the clinic's Tyra is written under in `plan`. */
+  const clinicIdIn = (plan: ImportPlan.Type): Option.Option<string> =>
+    Option.flatMap(ImportPlan.get(plan, keyOf(clinicTyra)), (entry) =>
+      ImportPlan.idIfAdded(plan, entry)
+    )
+
+  it('should take back every answer to the question, an earlier one too, when the records a first answer left asked were answered after it', () => {
+    // Arrange — two answers to one question: a.har and b.har are one, then c.har and d.har are another
+    const fourPeople = ['a.har', 'b.har', 'c.har', 'd.har'].map((fileName) =>
+      personIn(fileName, { birthDate: BORN, healthCard: '1234' })
+    )
+    const [a, b, c, d] = fourPeople
+    if (a === undefined || b === undefined || c === undefined || d === undefined) {
+      throw new Error('Four people are asked about')
+    }
+    const answeredTwice = saidToBeOne(saidToBeOne(planOf(fourPeople), [a, b]), [c, d])
+    const isChosenIn = (plan: ImportPlan.Type): readonly boolean[] =>
+      fourPeople.map((person) =>
+        Option.exists(ImportPlan.get(plan, keyOf(person)), ({ chosen }) => Option.isSome(chosen))
+      )
+
+    // Act
+    const plan = takenBack(answeredTwice)
+
+    // Assert
+    expect({
+      chosenWhenAnswered: isChosenIn(answeredTwice),
+      chosenWhenTakenBack: isChosenIn(plan),
+    }).toEqual({
+      chosenWhenAnswered: [true, true, true, true],
+      chosenWhenTakenBack: [false, false, false, false],
+    })
+  })
+
+  it('should leave in the server record a record with a server match of its own that the answer sent there alone', () => {
+    // Arrange
+    const answered = Either.getOrThrow(
+      applySamePersonAnswer(asked, {
+        onePerson: Option.some(
+          OnePerson.IntoExistingRecord({ records: [keyOf(clinicTyra)], existing: storedTyra })
+        ),
+        savedAsNew: [keyOf(labTyra), keyOf(imageTyra)],
+      })
+    )
+
+    // Act
+    const plan = takenBack(answered)
+
+    // Assert
+    expect({ clinicId: clinicIdIn(plan), othersChosen: chosenIn(plan).slice(1) }).toEqual({
+      clinicId: Option.some('p-1'),
+      othersChosen: [Option.none(), Option.none()],
+    })
+  })
+
+  it('should take back a record sent to a server record on its own card when the answer sent another there too', () => {
+    // Arrange — the clinic's Tyra sent to p-1 on its own card, then the lab's sent there by the answer
+    const sentAlone = Option.getOrThrow(chooseExisting(asked, keyOf(clinicTyra), storedTyra))
+    const answered = Either.getOrThrow(
+      applySamePersonAnswer(sentAlone, {
+        onePerson: Option.some(
+          OnePerson.IntoExistingRecord({ records: [keyOf(labTyra)], existing: storedTyra })
+        ),
+        savedAsNew: [keyOf(imageTyra)],
+      })
+    )
+
+    // Act
+    const plan = takenBack(answered)
+
+    // Assert
+    expect({ clinicIdWhenAnswered: clinicIdIn(answered), chosen: chosenIn(plan) }).toEqual({
+      clinicIdWhenAnswered: Option.some('p-1'),
+      chosen: [Option.none(), Option.none(), Option.none()],
+    })
+  })
+
+  it('should take back a choice made by hand for a record the question decides, as an answer’s', () => {
+    // Arrange — the lab's and the image's Tyra each saved as new on their own cards, no answer given
+    const decidedByHand = ImportPlan.choose(
+      asked,
+      [keyOf(labTyra), keyOf(imageTyra)],
+      RecordChoice.SaveAsNewRecord()
+    )
+
+    // Act
+    const plan = takenBack(decidedByHand)
+
+    // Assert
+    expect({ chosenByHand: chosenIn(decidedByHand), chosen: chosenIn(plan) }).toEqual({
+      chosenByHand: [
+        Option.none(),
+        Option.some(RecordChoice.SaveAsNewRecord()),
+        Option.some(RecordChoice.SaveAsNewRecord()),
+      ],
+      chosen: [Option.none(), Option.none(), Option.none()],
+    })
   })
 })
