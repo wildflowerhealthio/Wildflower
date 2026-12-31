@@ -40,12 +40,6 @@ pub enum WildflowerResource {
     /// resource behind `POST /authorization/revocations`, which denylists a `jti` or
     /// bumps a subject's epoch and so kills *both* token kinds.
     Token,
-    /// The apps catalogue + home-screen surface (`/apps`, `/home-screen`): read
-    /// the catalogue (`.r`) and manage entries (`.c`/`.u`/`.d`). Launching an app is a separate,
-    /// explicitly-granted capability — the `wildflower/launch` known scope
-    /// ([`KnownScope::AnyScopedAppLaunch`](crate::KnownScope::AnyScopedAppLaunch))
-    /// — not a permission on this resource.
-    Apps,
     /// The request log (`/requests`): each forwarded request the server served,
     /// through the tunnel or relayed by a front. Read it (`.r`).
     RequestLog,
@@ -167,7 +161,6 @@ impl WildflowerResource {
             "Grant" => Some(WildflowerResource::Grant),
             "Client" => Some(WildflowerResource::Client),
             "Token" => Some(WildflowerResource::Token),
-            "Apps" => Some(WildflowerResource::Apps),
             "RequestLog" => Some(WildflowerResource::RequestLog),
             "BrowserSession" => Some(WildflowerResource::BrowserSession),
             _ => None,
@@ -180,7 +173,6 @@ impl WildflowerResource {
             WildflowerResource::Grant => "Grant",
             WildflowerResource::Client => "Client",
             WildflowerResource::Token => "Token",
-            WildflowerResource::Apps => "Apps",
             WildflowerResource::RequestLog => "RequestLog",
             WildflowerResource::BrowserSession => "BrowserSession",
         }

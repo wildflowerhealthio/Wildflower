@@ -596,7 +596,7 @@ mod tests {
         store
             .write(|tx| tx.insert_browser_session(&session))
             .expect("insert");
-        let narrowed_scopes = vec!["wildflower/Apps.r".to_owned()];
+        let narrowed_scopes = vec!["wildflower/RequestLog.r".to_owned()];
         assert!(store
             .write(|tx| tx.update_browser_session_scopes(&session.sid, &narrowed_scopes))
             .expect("update"));

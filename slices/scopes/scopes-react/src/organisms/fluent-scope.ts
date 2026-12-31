@@ -2,7 +2,7 @@ import { Scope } from '@wildflowerhealthio/scopes-core'
 
 /**
  * A plain-language phrase for a scope — the verb(s) it grants and the
- * record type they act on, e.g. `wildflower/Apps.r` → "read Apps",
+ * record type they act on, e.g. `wildflower/RequestLog.r` → "read Request log",
  * `wildflower/Grant.cd` → "create and delete Grants". Reuses the domain's own
  * fluency (the scope form's plain statements read the same `permission.label()`
  * words and `resource.pluralLabel()` names), so a surface that names scopes
@@ -19,7 +19,7 @@ const fluentScope = (raw: string): string | null => {
   // `permission.label()` is the same sentence-joined verb list the scope form's
   // statements render ("Read", "Create and Delete"); lower-cased to sit mid-line
   // ("permission to …", "isn't allowed to …"). `pluralLabel()` matches the form's running-sentence
-  // resource wording ("Apps", "Grants").
+  // resource wording ("Request log", "Grants").
   return `${parsed.permission.label().toLowerCase()} ${parsed.resource.pluralLabel()}`
 }
 
