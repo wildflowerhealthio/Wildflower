@@ -223,6 +223,42 @@ fn server_config(
     })
 }
 
+/// The host's own window, the one `tauri.conf.json` declares: it gives the
+/// window no label, so it has Tauri's default.
+#[cfg(desktop)]
+const MAIN_WINDOW_LABEL: &str = "main";
+
+/// Put the running host's `main` window in front of the person who has just
+/// started the host again: shown, out of the taskbar or dock, and focused.
+/// Each step is asked for whatever the others answer, since the system may
+/// refuse any one of them (a window manager that keeps focus where it is).
+///
+/// With no `main` window there is nothing to bring forward. That is a host
+/// on its way out: closing `main` disposes the Recorder's window, and the app
+/// exits with its last window. The start that asked ends either way, so the
+/// person starts the host once more.
+#[cfg(desktop)]
+fn bring_main_window_forward(app: &tauri::AppHandle) {
+    let Some(main_window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
+        tauri_plugin_log::log::warn!(
+            "[host] the host was started again, and there is no `{MAIN_WINDOW_LABEL}` window \
+             to bring forward"
+        );
+        return;
+    };
+    for step in [
+        main_window.show(),
+        main_window.unminimize(),
+        main_window.set_focus(),
+    ] {
+        if let Err(error) = step {
+            tauri_plugin_log::log::warn!(
+                "[host] could not bring the `{MAIN_WINDOW_LABEL}` window forward: {error}"
+            );
+        }
+    }
+}
+
 /// Build and run the Tauri application.
 ///
 /// # Panics
@@ -244,7 +280,18 @@ pub fn run() {
         },
         BACKGROUND_SESSION_LENGTH,
     );
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // First among the plugins, so a second start that finds the running host
+    // ends in this plugin's setup, before any other plugin's and before
+    // `.setup()`: it opens no window, reads nothing in the data root and
+    // starts no server.
+    // The host reads no command-line arguments, so the second start's
+    // arguments and working directory are not looked at.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(
+        |app, _arguments, _working_directory| bring_main_window_forward(app),
+    ));
+    builder
         .invoke_handler(tauri::generate_handler![
             // Gated web→host data-plane transport for the desktop sniffer's
             // untrusted content webview — allowlists the inner `_tag` so the page
