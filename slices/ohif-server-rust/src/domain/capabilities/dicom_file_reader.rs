@@ -1,3 +1,4 @@
+use wildflowerhealthio_scope_capabilities::MissingScopes;
 use wildflowerhealthio_scopes::{
     ContextLevel, FhirResourceScope, Grant, Permission, ResourceType, Scope,
 };
@@ -47,9 +48,7 @@ impl<S: DicomFileStore> DicomFileReader<S> {
     ) -> Result<DicomFile, DicomFileError> {
         let reader_scopes = dicom_file_reader_scopes();
         if !reader_scopes.iter().any(|scope| self.granted.covers(scope)) {
-            return Err(DicomFileError::InsufficientScope {
-                missing_scopes: wildflowerhealthio_scopes::render_scopes(&reader_scopes),
-            });
+            return Err(MissingScopes::uncovered(&reader_scopes).into());
         }
         self.store.get_file(id, auth_token).await
     }
