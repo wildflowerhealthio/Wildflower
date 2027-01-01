@@ -7,6 +7,7 @@
  */
 
 export {
+  answersRetainedRequest,
   AuthorizationRejected,
   authorizationRedirectOutcome,
   authorizationRequestUrl,
@@ -23,6 +24,7 @@ export type {
   AuthorizationRequestParameters,
   RetainedSignInRequest,
   RedeemableCode,
+  ResponseOrigin,
 } from './authorization-flow.ts'
 
 export {

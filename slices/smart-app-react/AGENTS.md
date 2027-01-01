@@ -264,7 +264,10 @@ package, in an order that is load-bearing:
   in a `useState` initializer, and `Match`es on it: `SignInReturn` and
   `SelfAddressedSignInReturn` render the app under the `SignInLanding`
   their gate completes, `SignInRefused` and `Visit` the connect menu with the
-  failure either carries, `LaunchRequest` the launch page. Every sign-in
+  failure either carries, `LaunchRequest` the launch page. A `SignInRefused`'s
+  own words are shown only when it answers the sign-in this tab retained
+  (`refusalToShow`), read in the same first render, before an effect drops the
+  request: anyone can write the `?error=` of a link. Every sign-in
   arrival has its retained sign-in requests taken and the callback scrubbed
   from the URL before anything is redeemed: by
   `completeSignInAfterRedirectHere` for a return, and by
