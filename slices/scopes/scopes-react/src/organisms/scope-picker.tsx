@@ -81,6 +81,11 @@ interface ScopePickerProps {
    * caller, leaving every other picker untouched.
    */
   readonly forcedSubject?: SubjectContext
+  /**
+   * Whether the app reaches other patients' records by access it holds beyond this draft.
+   * `true` ⇒ "It won't be able to" doesn't say it can't. Defaults to `false`.
+   */
+  readonly reachesOtherPatients?: boolean
 }
 
 /** Which projection is showing — plain-language statements or the resource×interaction grid. */
@@ -184,6 +189,7 @@ const ScopePicker = ({
   phrasing = 'can',
   patients,
   forcedSubject,
+  reachesOtherPatients = false,
 }: ScopePickerProps): JSX.Element => {
   const isExpandable = mode === 'expandable'
 
@@ -224,7 +230,10 @@ const ScopePicker = ({
     [request]
   )
   // Derived from the live draft, so building the grant up retires covered statements.
-  const exclusions = useMemo(() => exclusionStatementsFrom(draft), [draft])
+  const exclusions = useMemo(
+    () => exclusionStatementsFrom(draft, { reachesOtherPatients }),
+    [draft, reachesOtherPatients]
+  )
 
   const grids = useMemo(
     () =>

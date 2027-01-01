@@ -815,6 +815,7 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     await pickPatient(user, /Select a Patient/, /Ada Lovelace/)
 
     expect(screen.queryByRole('note')).toBeNull()
+    expect(screen.getByText('Read or write records for other patients')).toBeDefined()
     await user.click(screen.getByRole('button', { name: 'Allow access' }))
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
@@ -889,6 +890,7 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
 
     const callout = within(screen.getByRole('note'))
     expect(callout.getByText(/already allowed for other patients/)).toBeDefined()
+    expect(screen.queryByText('Read or write records for other patients')).toBeNull()
     expect(callout.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'patient/Condition.r',
     ])

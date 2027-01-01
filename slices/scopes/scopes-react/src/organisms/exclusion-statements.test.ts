@@ -43,6 +43,13 @@ describe('exclusionStatementsFrom — presence/absence rules', () => {
     expect(keys).not.toContain('other-patients')
   })
 
+  test('a caller that knows of other-patient reach drops the other-patients line alone', () => {
+    const keys = exclusionStatementsFrom(draft(['patient/Observation.r']), {
+      reachesOtherPatients: true,
+    }).map((e) => e.key)
+    expect(keys).toEqual(['other-record-types', 'admin', 'offline'])
+  })
+
   test('an empty draft (nothing granted yet) still lists every exclusion', () => {
     const keys = exclusionStatementsFrom(draft([])).map((e) => e.key)
     expect(keys).toEqual(['other-record-types', 'admin', 'offline', 'other-patients'])

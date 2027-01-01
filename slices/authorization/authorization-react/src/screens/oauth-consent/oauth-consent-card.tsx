@@ -364,6 +364,8 @@ const OAuthConsentCard = ({
             request={request}
             draft={draft}
             onDraftChange={setDraft}
+            // The callout above says the app's access isn't this patient's alone.
+            reachesOtherPatients={Option.isSome(patientAccessWidening)}
           />
         </>
       ) : null}
