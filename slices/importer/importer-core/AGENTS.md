@@ -2571,9 +2571,10 @@ read through the import's record key index (`RecordKeyIndex`,
   record's id (`PlanEntry.idIfSavedAsNew`),
   so that is a defect; **`isNothingToWrite`**, a ready write of
   nothing; **`match`**.
-- **`PlanTotals`** (`plan-totals.ts`) — **`Counts`** `{ byLabel, needsDecision }`: the
+- **`PlanTotals`** (`plan-totals.ts`) — **`Counts`** `{ byLabel, needsDecision, byLabelOutsideNeedsDecision }`: the
   resolved records under each `PlanResolution.Label`, every label present,
-  and those listed under Needs a decision; how many records there are is
+  those listed under Needs a decision, and the others under each label, so
+  the last two count every record once; how many records there are is
   **`recordsOf`** (their sum) and how many are open the count under `Open`:
   the records waiting on a decision.
   A record nothing is written for though its choice would write something

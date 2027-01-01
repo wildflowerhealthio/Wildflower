@@ -1329,7 +1329,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     it, and `tryKeepText`. `resource-json-field.tsx`' `ResourceJsonField` is
     the mono `<textarea>` a resource's JSON is edited in.
   - A record combined into another counts as "combined" in a line of counts
-    (`labelPartsOf`), not on the summary card nor in what is written. The
+    (`labelPartsOf`) and in the line under the summary card's counts, not in
+    what is written. The summary card counts each record once: under Needs a
+    decision alone when it is listed there, else under New, Updated or
+    Linked, else in the line under them, "1 not added, 2 not needed, 1
+    combined" (`outsideSummaryCountsLine`), shown only when it counts a
+    record. The
     records a same-person question asks about are one decision
     (`ImportPlan.keysToDecide`), which the write bar and the summary card's
     "N open" count; the card's Needs a decision count is of records.

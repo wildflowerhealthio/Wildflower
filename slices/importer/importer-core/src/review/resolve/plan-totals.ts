@@ -8,7 +8,7 @@ import type { FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { Number as Num, Record } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
-import type * as PlanResolution from './plan-resolution.ts'
+import * as PlanResolution from './plan-resolution.ts'
 
 /**
  * Counts over some records of a plan.
@@ -20,11 +20,14 @@ import type * as PlanResolution from './plan-resolution.ts'
  * though its choice would write it counts under `Unneeded`, never `Create`
  * or `Update`. `needsDecision` counts the
  * records listed under Needs a decision, whatever their label; every
- * `Open` record is one of them.
+ * `Open` record is one of them. `byLabelOutsideNeedsDecision` counts the
+ * other records under each label, so it and `needsDecision` count every
+ * record once.
  */
 interface Counts {
   readonly byLabel: Record.ReadonlyRecord<PlanResolution.Label, number>
   readonly needsDecision: number
+  readonly byLabelOutsideNeedsDecision: Record.ReadonlyRecord<PlanResolution.Label, number>
 }
 
 /** The counts of the records one file set brought. */
@@ -39,25 +42,32 @@ interface Type {
   readonly fileSets: readonly FileSetCounts[]
 }
 
+/** `countOf(label)` under each label of `PlanResolution.labels`, every label present and in that order. */
+const underEachLabel = (
+  countOf: (label: PlanResolution.Label) => number
+): Record.ReadonlyRecord<PlanResolution.Label, number> => ({
+  Create: countOf('Create'),
+  Update: countOf('Update'),
+  CombinedIntoNewRecord: countOf('CombinedIntoNewRecord'),
+  LinkToExisting: countOf('LinkToExisting'),
+  DontAdd: countOf('DontAdd'),
+  Open: countOf('Open'),
+  Unneeded: countOf('Unneeded'),
+})
+
 /**
- * The counts of some records: `recordsLabelled(label)` under each label of
- * `PlanResolution.labels`, every label present and in that order, and
- * `needsDecision`.
+ * The counts of some records: `recordsLabelled(label)` under each label, of
+ * which `needingDecisionLabelled(label)` are listed under Needs a decision.
  */
 const makeCounts = (
   recordsLabelled: (label: PlanResolution.Label) => number,
-  needsDecision: number
+  needingDecisionLabelled: (label: PlanResolution.Label) => number
 ): Counts => ({
-  byLabel: {
-    Create: recordsLabelled('Create'),
-    Update: recordsLabelled('Update'),
-    CombinedIntoNewRecord: recordsLabelled('CombinedIntoNewRecord'),
-    LinkToExisting: recordsLabelled('LinkToExisting'),
-    DontAdd: recordsLabelled('DontAdd'),
-    Open: recordsLabelled('Open'),
-    Unneeded: recordsLabelled('Unneeded'),
-  },
-  needsDecision,
+  byLabel: underEachLabel(recordsLabelled),
+  needsDecision: Num.sumAll(PlanResolution.labels.map(needingDecisionLabelled)),
+  byLabelOutsideNeedsDecision: underEachLabel(
+    (label) => recordsLabelled(label) - needingDecisionLabelled(label)
+  ),
 })
 
 /** The counts of the records the file set of `fileSetId` brought. */

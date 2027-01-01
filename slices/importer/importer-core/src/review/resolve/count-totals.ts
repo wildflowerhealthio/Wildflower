@@ -13,21 +13,26 @@ import type { FormatKind } from '../../formats/index.ts'
 import * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
 
-/**
- * The counts of `records`: grouped by their resolution's label, a label no
- * record has counting zero, and those that are the reviewer's to
- * decide (`RecordReviewed.isLeftToReviewer`).
- */
-const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals.Counts => {
+/** How many of `records` carry each label, a label none carries counting zero. */
+const countLabelled = (
+  records: readonly PlanResolution.ResolvedRecord[]
+): ((label: PlanResolution.Label) => number) => {
   const byLabel = Arr.groupBy(records, PlanResolution.labelOf)
-  return PlanTotals.makeCounts(
-    (label) =>
-      Record.get(byLabel, label).pipe(
-        Option.match({ onNone: () => 0, onSome: (labelled) => labelled.length })
-      ),
-    Arr.filter(records, RecordReviewed.isLeftToReviewer).length
-  )
+  return (label) =>
+    Record.get(byLabel, label).pipe(
+      Option.match({ onNone: () => 0, onSome: (labelled) => labelled.length })
+    )
 }
+
+/**
+ * The counts of `records` by their resolution's label, and of those among
+ * them that are the reviewer's to decide (`RecordReviewed.isLeftToReviewer`).
+ */
+const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals.Counts =>
+  PlanTotals.makeCounts(
+    countLabelled(records),
+    countLabelled(Arr.filter(records, RecordReviewed.isLeftToReviewer))
+  )
 
 /** A resolved record beside one file set it is in. */
 interface RecordInFileSet {

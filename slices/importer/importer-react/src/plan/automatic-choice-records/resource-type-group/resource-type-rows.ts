@@ -93,7 +93,10 @@ const fromRows = (resourceType: string, rows: readonly Row[]): Type => {
     resourceType,
     listed: Arr.sort(listed, rowOrder),
     folded,
-    counts: PlanTotals.makeCounts((label) => rows.filter((row) => row.label === label).length, 0),
+    counts: PlanTotals.makeCounts(
+      (label) => rows.filter((row) => row.label === label).length,
+      () => 0
+    ),
   }
 }
 

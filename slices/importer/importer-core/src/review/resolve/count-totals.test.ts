@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, FastCheck as fc, HashSet } from 'effect'
+import { Array as Arr, FastCheck as fc, HashSet, Number as Num } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -57,6 +57,15 @@ describe('countTotals', () => {
           Unneeded: 0,
         },
         needsDecision: 1,
+        byLabelOutsideNeedsDecision: {
+          Create: 1,
+          Update: 1,
+          CombinedIntoNewRecord: 0,
+          LinkToExisting: 0,
+          DontAdd: 0,
+          Open: 0,
+          Unneeded: 0,
+        },
       },
       fileSets: [
         [
@@ -72,6 +81,15 @@ describe('countTotals', () => {
               Unneeded: 0,
             },
             needsDecision: 1,
+            byLabelOutsideNeedsDecision: {
+              Create: 1,
+              Update: 1,
+              CombinedIntoNewRecord: 0,
+              LinkToExisting: 0,
+              DontAdd: 0,
+              Open: 0,
+              Unneeded: 0,
+            },
           },
         ],
         [
@@ -87,6 +105,15 @@ describe('countTotals', () => {
               Unneeded: 0,
             },
             needsDecision: 0,
+            byLabelOutsideNeedsDecision: {
+              Create: 0,
+              Update: 1,
+              CombinedIntoNewRecord: 0,
+              LinkToExisting: 0,
+              DontAdd: 0,
+              Open: 0,
+              Unneeded: 0,
+            },
           },
         ],
       ],
@@ -186,7 +213,7 @@ describe('countTotals', () => {
     expect(overall.byLabel).toMatchObject({ LinkToExisting: 1, DontAdd: 1, Unneeded: 0 })
   })
 
-  it('should count every record once overall, whatever the reviewer chooses', () => {
+  it('should count every record once overall, by label and again as needing a decision or under its label outside that, whatever the reviewer chooses', () => {
     fc.assert(
       fc.property(fc.array(reviewerStepArbitrary), (steps) => {
         // Arrange
@@ -197,6 +224,9 @@ describe('countTotals', () => {
 
         // Assert
         expect(PlanTotals.recordsOf(overall)).toBe(plan.entries.length)
+        expect(
+          overall.needsDecision + Num.sumAll(Object.values(overall.byLabelOutsideNeedsDecision))
+        ).toBe(plan.entries.length)
       }),
       { numRuns: numRunsFor({ base: 50 }) }
     )

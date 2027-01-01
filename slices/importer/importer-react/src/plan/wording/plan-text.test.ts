@@ -127,8 +127,12 @@ import {
 /** Counts with `byLabel` as given, every label left out counting zero. */
 const countsOf = (
   byLabel: Partial<Record<PlanResolution.Label, number>>,
-  needsDecision = 0
-): PlanTotals.Counts => PlanTotals.makeCounts((label) => byLabel[label] ?? 0, needsDecision)
+  needingDecision: Partial<Record<PlanResolution.Label, number>> = {}
+): PlanTotals.Counts =>
+  PlanTotals.makeCounts(
+    (label) => byLabel[label] ?? 0,
+    (label) => needingDecision[label] ?? 0
+  )
 
 /** What the file line says of each label, in the order it says them. */
 const WORDS: readonly (readonly [PlanResolution.Label, string])[] = [
@@ -148,7 +152,10 @@ const arbitraryCounts = fc
     maxLength: PlanResolution.labels.length,
   })
   .map((counted) =>
-    PlanTotals.makeCounts((label) => counted[PlanResolution.labels.indexOf(label)] ?? 0, 0)
+    PlanTotals.makeCounts(
+      (label) => counted[PlanResolution.labels.indexOf(label)] ?? 0,
+      () => 0
+    )
   )
 
 /** An outcome of a refused write, with the issue `texts` and `status` given. */

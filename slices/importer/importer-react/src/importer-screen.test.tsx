@@ -316,7 +316,12 @@ describe('ImporterScreen', () => {
         .getAllByRole('listitem')
         .map((file) => file.textContent)
     ).toEqual([
-      `${formatRegistry.har.display.title}portal-session.har${fileSetLine(PlanTotals.makeCounts((label) => (label === 'Create' ? 4 : 0), 0))}`,
+      `${formatRegistry.har.display.title}portal-session.har${fileSetLine(
+        PlanTotals.makeCounts(
+          (label) => (label === 'Create' ? 4 : 0),
+          () => 0
+        )
+      )}`,
     ])
   })
 
@@ -2753,8 +2758,8 @@ describe('ImporterScreen', () => {
         within(card).getByRole('checkbox', { name: /^Update with import details/u })
       )
 
-      // Assert
-      expect(countsIn(summary)['Updated']).toEqual(['1'])
+      // Assert — the study is listed under Needs a decision, so its file's line says it
+      expect(isUpdatedInAFileLine(summary)).toBe(true)
 
       // Act — back on Chatham's clock, where the start is the stored one's
       await setTimeZone('DICOM image I1.dcm', CHATHAM)
@@ -2764,7 +2769,7 @@ describe('ImporterScreen', () => {
       expect(
         within(card).queryByRole('checkbox', { name: /^Update with import details/u })
       ).toBeNull()
-      expect(countsIn(summary)['Updated']).toEqual(['0'])
+      expect(isUpdatedInAFileLine(summary)).toBe(false)
     })
 
     it('sets the time zone of the one DICOM study whose Settings change it, the other study keeping its own', async () => {
@@ -3379,6 +3384,10 @@ const fileLinesIn = (summary: HTMLElement): readonly (readonly string[])[] =>
   within(summary)
     .getAllByRole('listitem')
     .map((item) => [...item.children].map((child) => child.textContent))
+
+/** Whether a file line of the summary card counts a record as updated. */
+const isUpdatedInAFileLine = (summary: HTMLElement): boolean =>
+  fileLinesIn(summary).some((texts) => texts.some((text) => text?.includes('1 updated') ?? false))
 
 /** The names of the files staged from this device, by their Remove buttons. */
 const stagedFileNames = (): readonly string[] =>
