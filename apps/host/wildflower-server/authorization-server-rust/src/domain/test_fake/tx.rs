@@ -586,6 +586,17 @@ impl AuthorizationRequestsTx for FakeGrantTx<'_> {
         session_widenings.retain(|_, request| request.client_id != client_id);
         Ok(before - code_requests.len() - polled_requests.len() - session_widenings.len())
     }
+
+    fn delete_every_request(&mut self) -> Result<usize, AuthorizationServerError> {
+        let mut code_requests = self.store.code_authorization_requests.borrow_mut();
+        let mut polled_requests = self.store.user_code_requests.borrow_mut();
+        let mut session_widenings = self.store.session_widening_requests.borrow_mut();
+        let before = code_requests.len() + polled_requests.len() + session_widenings.len();
+        code_requests.clear();
+        polled_requests.clear();
+        session_widenings.clear();
+        Ok(before)
+    }
 }
 
 impl AuthorizationCodesTx for FakeGrantTx<'_> {
@@ -638,6 +649,13 @@ impl AuthorizationCodesTx for FakeGrantTx<'_> {
         let before = codes.len();
         codes.retain(|_, c| c.client_id != client_id);
         Ok(before - codes.len())
+    }
+
+    fn delete_every_authorization_code(&mut self) -> Result<usize, AuthorizationServerError> {
+        let mut codes = self.store.authorization_codes.borrow_mut();
+        let before = codes.len();
+        codes.clear();
+        Ok(before)
     }
 }
 
@@ -696,6 +714,13 @@ impl LaunchContextsTx for FakeGrantTx<'_> {
         let before = contexts.len();
         contexts.retain(|_, context| context.client_id() != Some(client_id));
         Ok(before - contexts.len())
+    }
+
+    fn delete_every_launch_context(&mut self) -> Result<usize, AuthorizationServerError> {
+        let mut contexts = self.store.launch_contexts.borrow_mut();
+        let before = contexts.len();
+        contexts.clear();
+        Ok(before)
     }
 }
 

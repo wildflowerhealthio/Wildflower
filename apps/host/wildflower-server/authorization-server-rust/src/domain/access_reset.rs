@@ -1,6 +1,3 @@
-//! SKETCH, not compiled and not yet a module of the crate: the model of a
-//! reset, for agreeing before the code is written.
-//!
 //! [`AccessReset`] — the Owner starting the server's access over. There are
 //! two, and the second is the first and more:
 //!
@@ -30,8 +27,17 @@
 //! - After [`AccessReset::ApprovalsAndApps`] the client list is what a new
 //!   server's is, less the two apps migration `0059` sets up once (the App
 //!   Catalog and Server Docs), which the launcher's Restore brings back.
+//!
+//! [`AccessResetter`](crate::domain::capabilities::access::resets::AccessResetter)
+//! carries a reset out.
 
-/// How far a reset goes.
+use serde::Deserialize;
+use utoipa::ToSchema;
+
+use crate::domain::client::Client;
+use crate::domain::kept_client::KeptClient;
+
+/// How far a reset goes; on the wire `approvals` or `approvals_and_apps`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum AccessReset {
@@ -47,5 +53,7 @@ impl AccessReset {
     /// Whether the reset deletes `client`'s row: only
     /// [`ApprovalsAndApps`](Self::ApprovalsAndApps) does, and only for a
     /// client the server doesn't keep.
-    pub(crate) fn removes(self, client: &Client) -> bool;
+    pub(crate) fn removes(self, client: &Client) -> bool {
+        self == AccessReset::ApprovalsAndApps && KeptClient::of(client).is_none()
+    }
 }

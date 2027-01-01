@@ -47,6 +47,7 @@ use wildflowerhealthio_scopes::{
 use wildflowerhealthio_token_revocation::RevocationStore;
 
 use crate::domain::browser_session::{StaleSessionCutoff, LONGEST_BROWSER_SESSION_TTL};
+use crate::domain::host_ensured_client::HostEnsuredApps;
 use crate::domain::last_seen_throttle::LastSeenThrottle;
 use crate::domain::same_device_sign_in_codes::SameDeviceSignInCodes;
 use crate::domain::sign_in_redirect::SignInDestinations;
@@ -324,6 +325,7 @@ pub fn setup_authorization_server(
         authorization_start_gate,
         last_seen_throttle: Arc::new(LastSeenThrottle::new()),
         stale_session_cutoff,
+        host_ensured_apps: Arc::new(HostEnsuredApps::of(config)),
     });
     // Publish the Owner prompt from SQLite so a request that was
     // pending across an app restart is reported in the run's first detail —

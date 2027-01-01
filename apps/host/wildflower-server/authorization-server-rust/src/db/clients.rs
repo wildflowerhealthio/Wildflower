@@ -310,7 +310,7 @@ mod tests {
     use crate::db::SqliteGrantStore;
     use crate::domain::client::{AllowedGrantType, ClientKind};
     use crate::domain::grant_store::*;
-    use crate::seeding::{AUTHORIZATION_APP_SCOPES, LAUNCHER_SCOPES};
+    use crate::domain::host_ensured_client::{AUTHORIZATION_APP_SCOPES, LAUNCHER_SCOPES};
     use proptest::prelude::*;
 
     /// A client with every field drawn independently: public or confidential,

@@ -1901,7 +1901,7 @@ mod tests {
         wildflowerhealthio_persistence::run_diesel_migrations(
             &mut conn,
             MIGRATION_NAMESPACE,
-            MIGRATIONS,
+            MigrationsThrough("0041"),
         )
         .expect("upgrade through 0041");
         assert_eq!(

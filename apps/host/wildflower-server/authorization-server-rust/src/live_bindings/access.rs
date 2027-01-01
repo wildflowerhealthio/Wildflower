@@ -23,10 +23,11 @@ use crate::domain::capabilities::access::consents::{
     consent_decider_scopes, consent_reader_scopes,
 };
 use crate::domain::capabilities::access::grants::{grants_reader_scopes, grants_revoker_scopes};
+use crate::domain::capabilities::access::resets::access_resetter_scopes;
 use crate::domain::capabilities::access::tokens::token_revoker_scopes;
 use crate::domain::capabilities::{
-    BrowserSessionsReader, BrowserSessionsRevoker, Capability, ClientsDeleter, ClientsReader,
-    ClientsRegistrar, ClientsUpdater, ConsentDecider, ConsentRaiser, ConsentReader,
+    AccessResetter, BrowserSessionsReader, BrowserSessionsRevoker, Capability, ClientsDeleter,
+    ClientsReader, ClientsRegistrar, ClientsUpdater, ConsentDecider, ConsentRaiser, ConsentReader,
     FixedScopeCapability, GrantsReader, GrantsRevoker, TokenRevoker,
 };
 
@@ -242,5 +243,28 @@ impl FixedScopeCapability for LiveBrowserSessionsRevoker {
 
     fn build(state: Arc<AuthorizationServerState>) -> Self {
         BrowserSessionsRevoker::new(state.store.clone(), state.owner_approval())
+    }
+}
+
+/// Start the server's access over — `Scoped<LiveAccessResetter>` in the
+/// handler.
+pub(crate) type LiveAccessResetter = AccessResetter<SqliteGrantStore>;
+
+impl FixedScopeCapability for LiveAccessResetter {
+    type State = Arc<AuthorizationServerState>;
+    type Claims = VerifiedClaims;
+    type Error = AuthorizationServerError;
+
+    fn required_scopes() -> Vec<Scope> {
+        access_resetter_scopes()
+    }
+
+    fn build(state: Arc<AuthorizationServerState>) -> Self {
+        AccessResetter::new(
+            state.store.clone(),
+            state.revocation(),
+            state.owner_approval(),
+            state.host_ensured_apps.clone(),
+        )
     }
 }

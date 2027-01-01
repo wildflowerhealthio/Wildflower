@@ -1,32 +1,62 @@
-//! SKETCH, not compiled and not yet a module of the crate.
-//!
 //! `POST /authorization/resets` — start the server's access over. Acquired
-//! through the `LiveAccessResetter` facade. The body names which reset,
-//! `{ "reset": "approvals" }` or `{ "reset": "approvals_and_apps" }`, and the
-//! answer is `204`. The caller's own bearer is ended by it, so the next call
-//! the caller makes is a `401`.
-//!
-//! In `authorization-core`'s `access-management.ts`:
-//!
-//! ```ts
-//! const AccessResetSchema = Schema.Struct({
-//!   reset: Schema.Literal('approvals', 'approvals_and_apps'),
-//! })
-//! HttpApiEndpoint.post('CreateReset', '/resets').setPayload(AccessResetSchema)
-//! ```
-//!
-//! In the Authorization app, a last section on the access page, "Start
-//! over", with two confirmed buttons: "Reset approvals" and "Reset approvals
-//! and apps". Each dialog says what is lost. Once the reset answers, the page
-//! returns to its landing and signs in again.
+//! through the [`LiveAccessResetter`] facade (scopes `wildflower/Grant.d`,
+//! `wildflower/Token.d`, `wildflower/BrowserSession.d` and
+//! `wildflower/Client.d`). The body names which reset,
+//! `{ "reset": "approvals" }` or `{ "reset": "approvals_and_apps" }` (see
+//! [`AccessReset`]), and the answer is `204`. The caller's own bearer is
+//! ended by it, so the next call the caller makes is a `401`; its browser
+//! session, the `sid` its token carries, is kept.
 
+use std::sync::Arc;
+
+use axum::http::StatusCode;
+use axum::Json;
+use chrono::Utc;
+use serde::Deserialize;
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+use wildflowerhealthio_scope_capabilities::Authenticated;
+
+use crate::domain::access_reset::AccessReset;
+use crate::domain::authorization_server_error::AuthorizationServerError;
+use crate::domain::capabilities::Scoped;
+use crate::http::state::AuthorizationServerState;
+use crate::live_bindings::{LiveAccessResetter, LiveSessionReader};
+
+/// The `/resets` route table, as an `OpenApiRouter` so the spec is collected
+/// from the route that serves traffic.
+pub(crate) fn openapi_router() -> OpenApiRouter<Arc<AuthorizationServerState>> {
+    OpenApiRouter::new().routes(routes!(handle_create_reset))
+}
+
+/// Wire body of `POST /authorization/resets`: which reset to carry out.
 #[derive(Debug, Deserialize, ToSchema)]
 struct ResetRequest {
+    /// How far the reset goes: `approvals`, or `approvals_and_apps`.
     reset: AccessReset,
 }
 
-pub(super) async fn handle_create_reset(
-    Scoped(access_resetter): Scoped<LiveAccessResetter>,
-    caller: CallerClaims,
+/// `POST /authorization/resets`, through `Scoped<LiveAccessResetter>`: carry
+/// out the reset the body names, keeping the browser session the caller's
+/// token was minted under, which `Authenticated<LiveSessionReader>` reads from
+/// the caller's own claims. `204 No Content`; every token issued before it,
+/// the caller's included, is refused from then on.
+#[utoipa::path(
+    post,
+    tag = "Access management",
+    path = "/resets",
+    request_body = ResetRequest,
+    responses(
+        (status = 204, description = "The server's access is started over; the caller signs in again"),
+        (status = 500, description = "A store failed; logged, with no body"),
+    ),
+)]
+async fn handle_create_reset(
+    access_resetter: Scoped<LiveAccessResetter>,
+    caller: Authenticated<LiveSessionReader>,
     Json(request): Json<ResetRequest>,
-) -> Result<StatusCode, AuthorizationServerError>;
+) -> Result<StatusCode, AuthorizationServerError> {
+    access_resetter.reset(request.reset, caller.sid(), Utc::now())?;
+    Ok(StatusCode::NO_CONTENT)
+}

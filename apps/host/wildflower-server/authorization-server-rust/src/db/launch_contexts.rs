@@ -123,6 +123,14 @@ impl LaunchContextsTx for SqliteGrantTx<'_> {
                 )
             })
     }
+
+    fn delete_every_launch_context(&mut self) -> Result<usize, AuthorizationServerError> {
+        diesel::delete(launch_contexts::table)
+            .execute(&mut *self.conn)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure("delete_every_launch_context failed", e)
+            })
+    }
 }
 
 #[cfg(test)]

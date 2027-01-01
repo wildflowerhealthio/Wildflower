@@ -14,16 +14,20 @@ const AUTHORIZATION_CLIENT_ID = '7277e898bee8ac81ea44788236e619a5'
  * element for element:
  *
  * - `wildflower/Grant.rd` lists the grants and revokes one;
- * - `wildflower/Client.ru` lists the trusted apps and disables or enables one;
+ * - `wildflower/Client.rud` lists the trusted apps and disables or enables
+ *   one, and removes every app the server doesn't keep at a reset of the
+ *   server's approvals and apps;
  * - `wildflower/Token.d` revokes every token a revoked grant's client holds
  *   (`POST /authorization/revocations`);
  * - `wildflower/BrowserSession.rd` lists the signed-in browsers and revokes
  *   one.
  *
- * The seeded row is widened to match by `0041_widen_authorization_web_client_scopes`.
+ * Together, `Grant.d`, `Client.d`, `Token.d` and `BrowserSession.d` are what
+ * a reset (`POST /authorization/resets`) takes. The seeded row is widened to
+ * match by `0062_widen_authorization_web_client_to_client_delete`.
  */
 const AUTHORIZATION_SCOPE =
-  'openid wildflower/Grant.rd wildflower/Client.ru wildflower/Token.d wildflower/BrowserSession.rd'
+  'openid wildflower/Grant.rd wildflower/Client.rud wildflower/Token.d wildflower/BrowserSession.rd'
 
 /**
  * The redirect URI of the published build, on the app's own origin, and the

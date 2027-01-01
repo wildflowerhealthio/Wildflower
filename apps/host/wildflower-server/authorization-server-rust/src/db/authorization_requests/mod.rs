@@ -590,6 +590,19 @@ impl AuthorizationRequestsTx for SqliteGrantTx<'_> {
         .map_err(failed("delete_requests_for_client failed"))?;
         Ok(code_requests + polled_requests + session_widenings)
     }
+
+    fn delete_every_request(&mut self) -> Result<usize, AuthorizationServerError> {
+        let code_requests = diesel::delete(code_authorization_requests::table)
+            .execute(&mut *self.conn)
+            .map_err(failed("delete_every_request failed"))?;
+        let polled_requests = diesel::delete(user_code_requests::table)
+            .execute(&mut *self.conn)
+            .map_err(failed("delete_every_request failed"))?;
+        let session_widenings = diesel::delete(session_widening_requests::table)
+            .execute(&mut *self.conn)
+            .map_err(failed("delete_every_request failed"))?;
+        Ok(code_requests + polled_requests + session_widenings)
+    }
 }
 
 #[cfg(test)]

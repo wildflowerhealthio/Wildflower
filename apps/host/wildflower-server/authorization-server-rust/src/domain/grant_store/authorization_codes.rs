@@ -68,4 +68,12 @@ pub trait AuthorizationCodesTx {
         &mut self,
         client_id: &str,
     ) -> Result<usize, AuthorizationServerError>;
+
+    /// Delete every authorization code, whichever client it was issued to,
+    /// returning how many rows went: part of resetting the server's access.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::Infrastructure`] if the delete fails.
+    fn delete_every_authorization_code(&mut self) -> Result<usize, AuthorizationServerError>;
 }

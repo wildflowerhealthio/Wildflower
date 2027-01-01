@@ -45,6 +45,9 @@ pub(crate) mod capabilities;
 #[cfg(test)]
 pub(crate) mod test_fake;
 
+// How far the Owner starts the server's access over, and what each reset
+// deletes, ends and keeps.
+pub(crate) mod access_reset;
 // The access tokens the server signs: their claims, minting and verification.
 pub mod access_token;
 pub mod authorization_code;

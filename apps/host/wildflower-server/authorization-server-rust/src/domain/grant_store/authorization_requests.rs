@@ -296,4 +296,14 @@ pub trait AuthorizationRequestsTx {
         &mut self,
         client_id: &str,
     ) -> Result<usize, AuthorizationServerError>;
+
+    /// Delete every code request, device request, browser pairing and
+    /// session widening, whatever its state and whichever client made it, a
+    /// client no row holds included, returning how many went: part of
+    /// resetting the server's access.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::Infrastructure`] if a delete fails.
+    fn delete_every_request(&mut self) -> Result<usize, AuthorizationServerError>;
 }

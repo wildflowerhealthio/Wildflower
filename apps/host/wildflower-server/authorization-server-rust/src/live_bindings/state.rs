@@ -22,6 +22,7 @@ use wildflowerhealthio_token_revocation::RevocationStore;
 
 use crate::db::SqliteGrantStore;
 use crate::domain::browser_session::StaleSessionCutoff;
+use crate::domain::host_ensured_client::HostEnsuredApps;
 use crate::domain::last_seen_throttle::LastSeenThrottle;
 use crate::domain::owner_prompt::OwnerPrompt;
 use crate::domain::same_device_sign_in_codes::SameDeviceSignInCodes;
@@ -108,6 +109,14 @@ pub struct AuthorizationServerState {
     /// [`crate::setup_authorization_server`]: every check of a browser
     /// session's liveness asks it.
     pub(crate) stale_session_cutoff: Arc<StaleSessionCutoff>,
+    /// The Launcher and the Authorization app the host opens for this
+    /// server, built at [`crate::setup_authorization_server`] from
+    /// [`AuthorizationServerConfig::launcher_url`](crate::AuthorizationServerConfig::launcher_url)
+    /// and
+    /// [`AuthorizationServerConfig::authorization_url`](crate::AuthorizationServerConfig::authorization_url):
+    /// what a reset of the server's apps defines their clients for, as boot
+    /// does.
+    pub(crate) host_ensured_apps: Arc<HostEnsuredApps>,
 }
 
 impl AuthorizationServerState {
