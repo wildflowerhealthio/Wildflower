@@ -7,8 +7,8 @@
     {
       "disposition": "Included",
       "group": "lifelabs-pdf",
-      "key": "0:lifelabs-report.pdf/source-file/lifelabs-report.pdf/for/0:lifelabs-report.pdf/Patient/3648223849",
-      "resource": "DocumentReference/wf-ae980ef663323b32c9f11319afc02f7d",
+      "key": "0:lifelabs-report.pdf/source-file/lifelabs-report.pdf",
+      "resource": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
       "title": "lifelabs-report.pdf"
     },
     {
@@ -71,9 +71,9 @@
   "sourceFileRePicks": [
     {
       "rePicked": [
-        "DocumentReference/wf-ae980ef663323b32c9f11319afc02f7d"
+        "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b"
       ],
-      "written": "DocumentReference/wf-ae980ef663323b32c9f11319afc02f7d"
+      "written": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b"
     }
   ],
   "written": [
@@ -122,7 +122,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-ae980ef663323b32c9f11319afc02f7d",
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
         "tag": []
       },
       "modifierExtension": [],
@@ -238,7 +238,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-ae980ef663323b32c9f11319afc02f7d",
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
         "tag": []
       },
       "modifierExtension": [],
@@ -328,35 +328,15 @@
           "modifierExtension": []
         }
       ],
-      "context": {
-        "encounter": [],
-        "event": [],
-        "extension": [],
-        "modifierExtension": [],
-        "related": [
-          {
-            "extension": [],
-            "reference": "Practitioner/wf-80ba24ff7137298b01b47eb3d87d11ba"
-          },
-          {
-            "extension": [],
-            "reference": "Practitioner/wf-73e25200c0e79e7282a9d7a406660c77"
-          }
-        ]
-      },
       "description": "LifeLabs report: lifelabs-report.pdf",
       "extension": [],
-      "id": "wf-ae980ef663323b32c9f11319afc02f7d",
+      "id": "wf-ec282d1c84b38036e5abf9eb3e58296b",
       "identifier": [],
       "modifierExtension": [],
       "relatesTo": [],
       "resourceType": "DocumentReference",
       "securityLabel": [],
       "status": "current",
-      "subject": {
-        "extension": [],
-        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a"
-      },
       "type": {
         "coding": [
           {
@@ -409,7 +389,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-ae980ef663323b32c9f11319afc02f7d",
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
         "tag": []
       },
       "modifierExtension": [],
@@ -497,7 +477,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-ae980ef663323b32c9f11319afc02f7d",
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
         "tag": []
       },
       "modifierExtension": [],
@@ -605,7 +585,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-ae980ef663323b32c9f11319afc02f7d",
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
         "tag": []
       },
       "modifierExtension": [],
@@ -691,7 +671,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-ae980ef663323b32c9f11319afc02f7d",
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
         "tag": []
       },
       "modifierExtension": [],
@@ -727,7 +707,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-ae980ef663323b32c9f11319afc02f7d",
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
         "tag": []
       },
       "modifierExtension": [],
@@ -766,7 +746,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-ae980ef663323b32c9f11319afc02f7d",
+        "source": "DocumentReference/wf-ec282d1c84b38036e5abf9eb3e58296b",
         "tag": []
       },
       "modifierExtension": [],

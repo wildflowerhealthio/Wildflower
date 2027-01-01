@@ -65,7 +65,7 @@ const importHar = async (har: string): Promise<readonly FhirResource[]> => {
       .pipe(Effect.flatMap((decoded) => importDecoded(harImporter, decoded)))
   )
   return result.sectionedList.sections
-    .filter((section) => section.title !== 'Source file' && section.title !== 'Source files')
+    .filter((section) => section.title !== 'Source file')
     .flatMap((section) => section.rows.map((row) => row.resource))
 }
 

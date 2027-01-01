@@ -1,8 +1,7 @@
 /**
  * Stamping `meta.source` onto FHIR resources: the typed {@link Reference} a
  * stamp names, the single-resource {@link stamp}, and
- * {@link stampAdopted} that walks every resource in an adopted file set's sections,
- * asking for each which source file it names.
+ * {@link stampAdopted} that walks every resource in an adopted file set's sections.
  *
  * @remarks
  * Both stamps take a {@link Reference} rather than a bare `string` — the
@@ -15,7 +14,6 @@
  */
 
 import type { Meta } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 
 import type * as AdoptedFileSet from './adopted-file-set.ts'
 import * as SectionedList from './sectioned-list.ts'
@@ -51,18 +49,11 @@ const stamp = <TResource extends Sourceable>(
   },
 })
 
-/**
- * `adopted` with every record's `meta.source` naming the source file
- * `sourceOf` says it was read from.
- */
-const stampAdopted = (
-  adopted: AdoptedFileSet.Type,
-  sourceOf: (resource: FhirResourceWithId) => Reference
-): AdoptedFileSet.Type => ({
+const stampAdopted = (adopted: AdoptedFileSet.Type, source: Reference): AdoptedFileSet.Type => ({
   ...adopted,
   sectionedList: SectionedList.map(adopted.sectionedList, (row) => ({
     ...row,
-    resource: stamp(row.resource, sourceOf(row.resource)),
+    resource: stamp(row.resource, source),
   })),
 })
 

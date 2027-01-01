@@ -77,7 +77,7 @@ describe('MetaSource.stampAdopted', () => {
         (sections, source) => {
           const stamped = MetaSource.stampAdopted(
             { sectionedList: SectionedList.make(sections), notes: [] },
-            () => source
+            source
           )
           expect(stamped.sectionedList.sections.map((section) => section.title)).toEqual(
             sections.map((section) => section.title)

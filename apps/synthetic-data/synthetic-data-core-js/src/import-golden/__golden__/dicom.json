@@ -7,8 +7,8 @@
     {
       "disposition": "Included",
       "group": "dicom",
-      "key": "0:chest-x-ray.dcm/source-file/chest-x-ray.dcm/for/0:chest-x-ray.dcm/patient",
-      "resource": "DocumentReference/wf-2abc535c08b2931ac8cec2d5a0150167",
+      "key": "0:chest-x-ray.dcm/source-file/chest-x-ray.dcm",
+      "resource": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185",
       "title": "chest-x-ray.dcm"
     },
     {
@@ -36,9 +36,9 @@
   "sourceFileRePicks": [
     {
       "rePicked": [
-        "DocumentReference/wf-2abc535c08b2931ac8cec2d5a0150167"
+        "DocumentReference/wf-11213b67ef664dc2deed2557c3585185"
       ],
-      "written": "DocumentReference/wf-2abc535c08b2931ac8cec2d5a0150167"
+      "written": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185"
     }
   ],
   "written": [
@@ -85,7 +85,7 @@
       },
       "description": "DICOM image: chest-x-ray.dcm",
       "extension": [],
-      "id": "wf-2abc535c08b2931ac8cec2d5a0150167",
+      "id": "wf-11213b67ef664dc2deed2557c3585185",
       "identifier": [],
       "masterIdentifier": {
         "extension": [],
@@ -141,7 +141,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-2abc535c08b2931ac8cec2d5a0150167",
+        "source": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185",
         "tag": []
       },
       "modality": [
@@ -173,7 +173,7 @@
                 {
                   "extension": [],
                   "url": "gridfsFileId",
-                  "valueString": "wf-2abc535c08b2931ac8cec2d5a0150167"
+                  "valueString": "wf-11213b67ef664dc2deed2557c3585185"
                 }
               ],
               "modifierExtension": [],
@@ -233,7 +233,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-2abc535c08b2931ac8cec2d5a0150167",
+        "source": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185",
         "tag": []
       },
       "modifierExtension": [],
@@ -291,7 +291,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-2abc535c08b2931ac8cec2d5a0150167",
+        "source": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185",
         "tag": []
       },
       "modifierExtension": [],

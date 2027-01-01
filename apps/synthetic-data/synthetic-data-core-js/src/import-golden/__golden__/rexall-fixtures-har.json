@@ -7,8 +7,8 @@
     {
       "disposition": "Included",
       "group": "har",
-      "key": "0:rexall-fixtures.har/source-file/rexall-fixtures.har/for/0:rexall-fixtures.har/har-entry-0:0",
-      "resource": "DocumentReference/wf-b30dd8ce52e54f3423869e19d074e43f",
+      "key": "0:rexall-fixtures.har/source-file/rexall-fixtures.har",
+      "resource": "DocumentReference/wf-b08c3fdad1358dd40ec5c8d435a73be1",
       "title": "rexall-fixtures.har"
     },
     {
@@ -64,9 +64,9 @@
   "sourceFileRePicks": [
     {
       "rePicked": [
-        "DocumentReference/wf-b30dd8ce52e54f3423869e19d074e43f"
+        "DocumentReference/wf-b08c3fdad1358dd40ec5c8d435a73be1"
       ],
-      "written": "DocumentReference/wf-b30dd8ce52e54f3423869e19d074e43f"
+      "written": "DocumentReference/wf-b08c3fdad1358dd40ec5c8d435a73be1"
     }
   ],
   "written": [
@@ -99,25 +99,9 @@
           "modifierExtension": []
         }
       ],
-      "context": {
-        "encounter": [],
-        "event": [],
-        "extension": [],
-        "modifierExtension": [],
-        "related": [
-          {
-            "extension": [],
-            "reference": "Practitioner/wf-302f5f49b74e5fb5f4daf96369c00cdc"
-          },
-          {
-            "extension": [],
-            "reference": "Practitioner/wf-5b684bd270696aad19122d0ad281199a"
-          }
-        ]
-      },
       "description": "HAR archive: rexall-fixtures.har",
       "extension": [],
-      "id": "wf-b30dd8ce52e54f3423869e19d074e43f",
+      "id": "wf-b08c3fdad1358dd40ec5c8d435a73be1",
       "identifier": [],
       "modifierExtension": [],
       "relatesTo": [],
@@ -135,10 +119,6 @@
         }
       ],
       "status": "current",
-      "subject": {
-        "extension": [],
-        "reference": "Patient/wf-b5e3aed2ae4ee96b118585bff8bc12a4"
-      },
       "type": {
         "coding": [
           {
@@ -196,7 +176,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-b30dd8ce52e54f3423869e19d074e43f",
+        "source": "DocumentReference/wf-b08c3fdad1358dd40ec5c8d435a73be1",
         "tag": []
       },
       "modifierExtension": [],
@@ -336,7 +316,7 @@
         "lastUpdated": "2024-03-11T16:54:30.000Z",
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-b30dd8ce52e54f3423869e19d074e43f",
+        "source": "DocumentReference/wf-b08c3fdad1358dd40ec5c8d435a73be1",
         "tag": [],
         "versionId": "6"
       },
@@ -458,7 +438,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-b30dd8ce52e54f3423869e19d074e43f",
+        "source": "DocumentReference/wf-b08c3fdad1358dd40ec5c8d435a73be1",
         "tag": []
       },
       "modifierExtension": [],
@@ -689,7 +669,7 @@
         "lastUpdated": "2024-03-11T16:54:30.000Z",
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-b30dd8ce52e54f3423869e19d074e43f",
+        "source": "DocumentReference/wf-b08c3fdad1358dd40ec5c8d435a73be1",
         "tag": [],
         "versionId": "6"
       },
@@ -753,7 +733,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-b30dd8ce52e54f3423869e19d074e43f",
+        "source": "DocumentReference/wf-b08c3fdad1358dd40ec5c8d435a73be1",
         "tag": []
       },
       "modifierExtension": [],
@@ -794,7 +774,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-b30dd8ce52e54f3423869e19d074e43f",
+        "source": "DocumentReference/wf-b08c3fdad1358dd40ec5c8d435a73be1",
         "tag": []
       },
       "modifierExtension": [],
@@ -831,7 +811,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-b30dd8ce52e54f3423869e19d074e43f",
+        "source": "DocumentReference/wf-b08c3fdad1358dd40ec5c8d435a73be1",
         "tag": []
       },
       "modifierExtension": [],
