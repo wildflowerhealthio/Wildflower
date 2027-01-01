@@ -19,7 +19,8 @@ use crate::live_bindings::LiveConsentDecider;
 /// `wildflower/AuthorizationRequest.u`), which also carries the approver's own
 /// scopes: an approval delegating a resource scope beyond them is rejected with
 /// a `403`. An approval whose token patient is outside the limit it names, or
-/// that grants a `patient/` scope and names none, is a `409`. The write scope lives in the consent capability's `approve_device_consent`.
+/// that grants a `patient/` scope and names none, is a `409`. The write scope
+/// lives in the consent capability's `approve_device_consent`.
 #[utoipa::path(
     post,
     tag = "Owner consent",

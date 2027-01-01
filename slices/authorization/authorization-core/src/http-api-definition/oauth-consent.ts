@@ -1,6 +1,8 @@
 import { HttpApiEndpoint, HttpApiGroup } from '@effect/platform'
 import { InsufficientScopeSchema } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Schema } from 'effect'
+
+import { PatientLimit } from '../domain/index.ts'
 import { RequireAuthMiddleware } from './require-auth.ts'
 
 /**
@@ -29,13 +31,13 @@ const OAuthConsentRegistrationSchema = Schema.Union(
 )
 
 /**
- * The `patient/` scopes an app's standing grant already holds, and the
- * patients they reach today. A grant holds one set of scopes for whichever
- * patient its latest approval named, so approving for a patient outside
- * `patients` brings that patient all of `scopes`, whatever else is approved.
+ * The `patient/` scopes an app's standing grant already holds, and who they
+ * may reach. A grant holds one set of scopes for everyone in its limit, so an
+ * approval that adds a patient brings them all of `scopes`, and one that adds
+ * a `patient/` scope brings it to everyone in `patientLimit`.
  */
 const StandingPatientAccessSchema = Schema.Struct({
-  patients: Schema.Array(Schema.String),
+  patientLimit: PatientLimit.Schema,
   scopes: Schema.Array(Schema.String),
 })
 
@@ -72,10 +74,10 @@ const OAuthConsentSchema = Schema.Struct({
    */
   missingApprovalScopes: Schema.Array(Schema.String),
   /**
-   * What the app's standing grant already holds for a patient — see
+   * What the app's standing grant already holds, and for whom — see
    * {@link StandingPatientAccessSchema}. `null` when the app has no standing
-   * grant, or one with no `patient/` scope. Drives the card's notice that
-   * this access will reach a newly named patient, and gates whether
+   * grant. Drives the card's notice that the approval gives a patient more
+   * than it names, and gates whether
    * {@link ApproveOAuthConsentBody.acknowledgedPatientAccessWidening} is required.
    */
   standingPatientAccess: Schema.NullOr(StandingPatientAccessSchema),
@@ -83,7 +85,16 @@ const OAuthConsentSchema = Schema.Struct({
 
 const ApproveOAuthConsentBody = Schema.Struct({
   approvedScopes: Schema.Array(Schema.String),
+  /**
+   * The patient this approval's token is for, one `patientLimit` admits.
+   * Required when a `patient/` scope is approved.
+   */
   patient: Schema.NullishOr(Schema.String),
+  /**
+   * Who the app may have the approved `patient/` scopes for, added to the
+   * limit its standing grant holds.
+   */
+  patientLimit: PatientLimit.Schema,
   /**
    * Whether the Owner ticked the "I recognise this app and this redirect
    * address" acknowledgment. Required (and enforced server-side) whenever the
@@ -93,11 +104,12 @@ const ApproveOAuthConsentBody = Schema.Struct({
    */
   acknowledgedRegistrationChange: Schema.Boolean,
   /**
-   * Whether the Owner ticked the acknowledgment that the access the app
-   * already holds will reach the patient this approval names. Required (and
-   * enforced server-side) whenever `patient` is set and is not one of the
-   * consent's `standingPatientAccess.patients`; ignored otherwise. Send
-   * `false` when no acknowledgment was shown.
+   * Whether the Owner ticked the acknowledgment that the approval gives a
+   * patient `patient/` access beyond what it names. Required (and enforced
+   * server-side) whenever it adds a patient to a standing grant that holds
+   * such scopes, or adds such a scope to one that reaches patients this
+   * approval doesn't name; ignored otherwise. Send `false` when no
+   * acknowledgment was shown.
    */
   acknowledgedPatientAccessWidening: Schema.Boolean,
 })
@@ -143,13 +155,31 @@ const LaunchPatientMismatchSchema = Schema.Struct({
 })
 
 /**
- * Returned when an approval names a patient the standing grant's `patient/`
- * scopes don't reach yet (see {@link StandingPatientAccessSchema}) without
+ * Returned when an approval would give a patient `patient/` access beyond what
+ * it names (see {@link StandingPatientAccessSchema}) without
  * `acknowledgedPatientAccessWidening: true`. Nothing is written.
  */
 const PatientAccessWideningNotAcknowledgedSchema = Schema.Struct({
   error: Schema.Literal('PatientAccessWideningNotAcknowledged'),
   id: Schema.String,
+})
+
+/**
+ * Returned, in either flow, when an approval's `patient` is outside its own
+ * `patientLimit`. Nothing is written.
+ */
+const PatientOutsideApprovedLimitSchema = Schema.Struct({
+  error: Schema.Literal('PatientOutsideApprovedLimit'),
+  patient: Schema.String,
+})
+
+/**
+ * Returned, in either flow, when an approval grants `patientScopes` and names
+ * no `patient`: its token would reach nobody. Nothing is written.
+ */
+const PatientNotNamedSchema = Schema.Struct({
+  error: Schema.Literal('PatientNotNamed'),
+  patientScopes: Schema.Array(Schema.String),
 })
 
 const httpApiGroup = HttpApiGroup.make('oauth-consent', { topLevel: false })
@@ -168,6 +198,8 @@ const httpApiGroup = HttpApiGroup.make('oauth-consent', { topLevel: false })
       .addError(RegistrationNotAcknowledgedSchema, { status: 409 })
       .addError(LaunchPatientMismatchSchema, { status: 409 })
       .addError(PatientAccessWideningNotAcknowledgedSchema, { status: 409 })
+      .addError(PatientOutsideApprovedLimitSchema, { status: 409 })
+      .addError(PatientNotNamedSchema, { status: 409 })
   )
   .add(
     HttpApiEndpoint.post('DenyOAuthConsent', '/oauth-consents/:id/deny')
@@ -205,6 +237,8 @@ export {
   RegistrationNotAcknowledgedSchema,
   LaunchPatientMismatchSchema,
   PatientAccessWideningNotAcknowledgedSchema,
+  PatientNotNamedSchema,
+  PatientOutsideApprovedLimitSchema,
   StandingPatientAccessSchema,
   ApproveOAuthConsentBody,
 }

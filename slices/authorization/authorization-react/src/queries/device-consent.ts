@@ -1,6 +1,6 @@
 import { type UseMutationOptions } from '@tanstack/react-query'
 import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
-import { Devices } from '@wildflowerhealthio/authorization-core/http-api-definition'
+import { Devices, OAuthConsent } from '@wildflowerhealthio/authorization-core/http-api-definition'
 import { Data, Effect, Schema } from 'effect'
 
 import type { RunAuthed } from '../router-context.ts'
@@ -39,6 +39,32 @@ const foldExpiredDeviceConsent = <A, E, R>(
     (notFound) => Effect.fail(new ExpiredDeviceConsent({ userCode: notFound.userCode }))
   )
 
+/**
+ * An approval refused because it grants a `patient/` scope, which takes a
+ * patient, and the device card offers none to choose. Its `message` tells the
+ * Owner what to change.
+ */
+class DevicePatientNotNamed extends Data.TaggedError('DevicePatientNotNamed')<{
+  readonly patientScopes: readonly string[]
+}> {
+  override get message(): string {
+    return `This device asks for one patient's records (${this.patientScopes.join(', ')}), and you can't choose a patient here. Turn off that access to approve the rest.`
+  }
+}
+
+const isPatientNotNamed = Schema.is(OAuthConsent.PatientNotNamedSchema)
+
+/** Fold an approval's `409 PatientNotNamed` into {@link DevicePatientNotNamed}. */
+const foldDevicePatientNotNamed = <A, E, R>(
+  effect: Effect.Effect<A, E, R>
+): Effect.Effect<A, E | DevicePatientNotNamed, R> =>
+  Effect.catchIf(
+    effect,
+    (error): error is E & typeof OAuthConsent.PatientNotNamedSchema.Type =>
+      isPatientNotNamed(error),
+    ({ patientScopes }) => Effect.fail(new DevicePatientNotNamed({ patientScopes }))
+  )
+
 /** The Owner's decision on a device consent: approve with the granted scopes, or deny. */
 type DeviceConsentDecision =
   | {
@@ -47,8 +73,6 @@ type DeviceConsentDecision =
       readonly approvedScopes: readonly string[]
       /** An adjusted device name (settings approver renaming the device); omitted keeps the stored one. */
       readonly deviceName?: string
-      /** The launch patient a one-patient grant is bound to (JWT `patient` claim); omitted for all-patients. */
-      readonly patient?: string
     }
   | { readonly kind: 'deny'; readonly userCode: string }
 
@@ -70,11 +94,10 @@ const deviceConsentMutationOptions = (
               payload: {
                 approvedScopes: [...decision.approvedScopes],
                 ...(decision.deviceName === undefined ? {} : { deviceName: decision.deviceName }),
-                ...(decision.patient === undefined ? {} : { patient: decision.patient }),
               },
             })
           : c.devices.DenyDeviceConsent({ path: { userCode: decision.userCode } })
-      ).pipe(foldExpiredDeviceConsent)
+      ).pipe(foldExpiredDeviceConsent, foldDevicePatientNotNamed)
     ),
 })
 

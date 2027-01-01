@@ -53,9 +53,9 @@ pub(crate) struct ApproveOAuthConsentBody {
     pub(crate) acknowledged_patient_access_widening: bool,
 }
 
-/// The `409` an approval is refused with, writing nothing: one of these bodies, told
-/// apart by its `error`. Only the spec reads it; each is rendered from its
-/// own [`AuthorizationServerError`] variant.
+/// The `409` an approval is refused with, writing nothing: one of these
+/// bodies, told apart by its `error`. Only the spec reads it; each is rendered
+/// from its own [`AuthorizationServerError`] variant.
 #[derive(ToSchema)]
 #[serde(untagged)]
 #[allow(dead_code)]

@@ -1,4 +1,5 @@
 import type { UseMutationResult } from '@tanstack/react-query'
+import { PatientLimit } from '@wildflowerhealthio/authorization-core/domain'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   ErrorBanner,
@@ -9,6 +10,7 @@ import {
 import { GrantDraft, Scope, ScopeRequest } from '@wildflowerhealthio/scopes-core'
 import type { GrantDraft as GrantDraftModel } from '@wildflowerhealthio/scopes-core'
 import { ScopePicker, type PatientOption } from '@wildflowerhealthio/scopes-react'
+import { Equal, Option } from 'effect'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -18,7 +20,9 @@ import type {
   OAuthConsentResult,
 } from '../../queries/index.ts'
 import { AppAvatar } from './app-avatar.tsx'
-import { PatientChangeWarning } from './patient-change-warning.tsx'
+import { PatientAccessWideningWarning } from './patient-access-widening-warning.tsx'
+import { makePatientAccessWidening } from './patient-access-widening.ts'
+import type { PatientAccessWidening } from './patient-access-widening.ts'
 import { PatientChoice } from './patient-choice.tsx'
 import { RegistrationWarning } from './registration-warning.tsx'
 import styles from '../../styles/consent-card.module.css'
@@ -168,16 +172,17 @@ const OAuthConsentCard = ({
   // patient-context scope or `launch/patient`; a patient chosen before pruning
   // both is dropped.
   const approvalPatient = draftHasPatientScope ? draft.patient : null
-  // The app holds one set of scopes for whichever patient it was last approved
-  // for, so naming a patient its standing access doesn't reach yet gives it all
-  // of that access to them. The Owner acknowledges it first; the server
-  // refuses the approval otherwise.
-  const { standingPatientAccess } = consent
-  const patientChangeNeedsAcknowledgment =
-    standingPatientAccess !== null &&
-    approvalPatient !== null &&
-    !standingPatientAccess.patients.includes(approvalPatient)
-  const [patientChangeAcknowledged, setPatientChangeAcknowledged] = useState(false)
+  // What approving gives a patient beyond what the card names. The Owner
+  // acknowledges it first; the server refuses the approval otherwise. Their
+  // tick is for exactly what the callout said, so a change of patient or of
+  // the added scopes takes another.
+  const patientAccessWidening = makePatientAccessWidening(consent, draft, approvalPatient)
+  const [acknowledgedWidening, setAcknowledgedWidening] = useState<
+    Option.Option<PatientAccessWidening>
+  >(Option.none())
+  const wideningAcknowledged =
+    Option.isSome(patientAccessWidening) &&
+    Equal.equals(patientAccessWidening, acknowledgedWidening)
 
   const patientBarRef = useRef<HTMLDivElement>(null)
   const errorRef = useRef<HTMLDivElement>(null)
@@ -221,11 +226,15 @@ const OAuthConsentCard = ({
         payload: {
           approvedScopes: GrantDraft.serializeAll(draft),
           patient: approvalPatient,
+          patientLimit:
+            approvalPatient === null
+              ? PatientLimit.nobody
+              : PatientLimit.onlyPatient(approvalPatient),
           // `registered` shows no checkbox and always sends `false`; the server
           // ignores the flag for that status anyway.
           acknowledgedRegistrationChange:
             registrationNeedsAcknowledgment && registrationAcknowledged,
-          acknowledgedPatientAccessWidening: patientChangeNeedsAcknowledgment && patientChangeAcknowledged,
+          acknowledgedPatientAccessWidening: wideningAcknowledged,
         },
       },
       {
@@ -305,8 +314,6 @@ const OAuthConsentCard = ({
             searchedName={patientSearch?.name.trim() ?? ''}
             onChange={(patientId) => {
               setPatientError(null)
-              // The acknowledgment was for the patient picked before.
-              setPatientChangeAcknowledged(false)
               setPickedPatient(pickablePatients.find((patient) => patient.id === patientId) ?? null)
               setDraft((previous) => ({ ...previous, patient: patientId }))
             }}
@@ -322,18 +329,26 @@ const OAuthConsentCard = ({
         </div>
       ) : null}
 
-      {canAllow && patientChangeNeedsAcknowledgment ? (
-        <PatientChangeWarning
-          appName={appName}
-          patientName={
-            pickablePatients.find((patient) => patient.id === approvalPatient)?.displayName ??
-            'this patient'
-          }
-          standingScopes={standingPatientAccess.scopes}
-          acknowledged={patientChangeAcknowledged}
-          onAcknowledgeChange={setPatientChangeAcknowledged}
-        />
-      ) : null}
+      {canAllow
+        ? patientAccessWidening.pipe(
+            Option.map((widening) => (
+              <PatientAccessWideningWarning
+                key="patient-access-widening"
+                appName={appName}
+                patientName={
+                  pickablePatients.find((patient) => patient.id === widening.approvalPatient)
+                    ?.displayName ?? 'this patient'
+                }
+                widening={widening}
+                acknowledged={wideningAcknowledged}
+                onAcknowledgeChange={(acknowledged) => {
+                  setAcknowledgedWidening(acknowledged ? patientAccessWidening : Option.none())
+                }}
+              />
+            )),
+            Option.getOrNull
+          )
+        : null}
 
       {canAllow ? (
         <>
@@ -378,12 +393,12 @@ const OAuthConsentCard = ({
               // treats as a deny — block the approve action rather than let an
               // empty grant submit as an accidental denial. A `new`/`changed`
               // registration additionally gates on the acknowledgment checkbox,
-              // as does a patient the app's standing access doesn't reach yet.
+              // as does giving a patient more than the card names.
               disabled={
                 submitting ||
                 !GrantDraft.hasScopes(draft) ||
                 (registrationNeedsAcknowledgment && !registrationAcknowledged) ||
-                (patientChangeNeedsAcknowledgment && !patientChangeAcknowledged)
+                (Option.isSome(patientAccessWidening) && !wideningAcknowledged)
               }
               onClick={handleApprove}
             >

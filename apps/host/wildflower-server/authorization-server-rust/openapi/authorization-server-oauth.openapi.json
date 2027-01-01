@@ -285,7 +285,7 @@
         "tags": [
           "Owner consent"
         ],
-        "summary": "`POST /authorization/devices/{userCode}/approve` — the Owner approves a device-code\nconsent prompt, granting the (expanded) scope set and leaving a standing\ndevice grant. Gated by [`LiveConsentDecider`] (scope\n`wildflower/AuthorizationRequest.u`), which also carries the approver's own\nscopes: an approval delegating a resource scope beyond them is rejected with\na `403`. An approval whose token patient is outside the limit it names, or\nthat grants a `patient/` scope and names none, is a `409`. The write scope lives in the consent capability's `approve_device_consent`.",
+        "summary": "`POST /authorization/devices/{userCode}/approve` — the Owner approves a device-code\nconsent prompt, granting the (expanded) scope set and leaving a standing\ndevice grant. Gated by [`LiveConsentDecider`] (scope\n`wildflower/AuthorizationRequest.u`), which also carries the approver's own\nscopes: an approval delegating a resource scope beyond them is rejected with\na `403`. An approval whose token patient is outside the limit it names, or\nthat grants a `patient/` scope and names none, is a `409`. The write scope\nlives in the consent capability's `approve_device_consent`.",
         "operationId": "handle_approve_device_consent",
         "parameters": [
           {
@@ -3243,7 +3243,7 @@
             "description": "The approval grants a `patient/` scope and names no patient for its\ntoken."
           }
         ],
-        "description": "The `409` an approval is refused with, writing nothing: either body, told\napart by its `error`. Only the spec reads it; each is rendered from its\nown [`AuthorizationServerError`] variant."
+        "description": "The `409` an approval is refused with, writing nothing: one of these\nbodies, told apart by its `error`. Only the spec reads it; each is rendered\nfrom its own [`AuthorizationServerError`] variant."
       },
       "OAuthConsentNotFoundBody": {
         "type": "object",

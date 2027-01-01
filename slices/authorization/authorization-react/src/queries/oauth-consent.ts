@@ -1,5 +1,6 @@
 import { type UseMutationOptions } from '@tanstack/react-query'
 import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
+import type { PatientLimit } from '@wildflowerhealthio/authorization-core/domain'
 import type { OAuthConsent } from '@wildflowerhealthio/authorization-core/http-api-definition'
 import { Effect, type Schema } from 'effect'
 
@@ -10,7 +11,10 @@ type OAuthConsentResult = Schema.Schema.Type<typeof OAuthConsent.OAuthConsentRes
 
 type ApproveOAuthPayload = {
   readonly approvedScopes: readonly string[]
+  /** The patient the approval's token is for, one `patientLimit` admits. */
   readonly patient: string | null
+  /** Who the app may have the approved `patient/` scopes for. */
+  readonly patientLimit: PatientLimit.Type
   /**
    * Whether the Owner ticked the trust-on-first-use acknowledgment checkbox.
    * The server requires (and enforces) `true` whenever the consent's
@@ -19,11 +23,10 @@ type ApproveOAuthPayload = {
    */
   readonly acknowledgedRegistrationChange: boolean
   /**
-   * Whether the Owner ticked the acknowledgment that the access the app
-   * already holds will reach `patient`. The server requires (and enforces)
-   * `true` whenever `patient` is set and is not one of the consent's
-   * `standingPatientAccess.patients`; send `false` otherwise, where no
-   * checkbox is shown.
+   * Whether the Owner ticked the acknowledgment that the approval gives a
+   * patient more than it names. The server requires (and enforces) `true`
+   * whenever it does (see `makePatientAccessWidening`); send `false` otherwise,
+   * where no checkbox is shown.
    */
   readonly acknowledgedPatientAccessWidening: boolean
 }
@@ -76,8 +79,10 @@ const oauthConsentMutationOptions = (
               payload: {
                 approvedScopes: [...decision.payload.approvedScopes],
                 patient: decision.payload.patient,
+                patientLimit: decision.payload.patientLimit,
                 acknowledgedRegistrationChange: decision.payload.acknowledgedRegistrationChange,
-                acknowledgedPatientAccessWidening: decision.payload.acknowledgedPatientAccessWidening,
+                acknowledgedPatientAccessWidening:
+                  decision.payload.acknowledgedPatientAccessWidening,
               },
             })
           : c['oauth-consent'].DenyOAuthConsent({ path: { id: decision.id } })
