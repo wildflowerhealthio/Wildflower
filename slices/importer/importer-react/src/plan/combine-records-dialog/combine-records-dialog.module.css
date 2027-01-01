@@ -1,8 +1,9 @@
 /*
  * The combine dialog: first the records of a type to tick, then the combined
- * record's JSON beside the ticked records it was made from, each step its
- * heading and lines over its content, what the combination replaces, why an edit
- * is refused, and the actions.
+ * record in plain words over its JSON, beside the ticked records it was made
+ * from, each step its heading over its content, what the combination
+ * replaces, why an edit is refused, the lines over the actions, and the
+ * actions.
  */
 
 .combine-records-dialog__heading {
@@ -108,4 +109,27 @@
 
 .combine-records-dialog__buttons > button {
   min-height: var(--tap-target);
+}
+
+/* The combined record's JSON and the records it was made from, behind one disclosure, closed at first. */
+.combine-records-dialog__json-disclosure > summary {
+  min-height: var(--tap-target);
+  align-content: center;
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
+  cursor: pointer;
+}
+
+.combine-records-dialog__json-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-block-start: var(--space-2);
+}
+
+/* The second step's heading, which takes focus when the step opens. */
+.combine-records-dialog__title:focus-visible {
+  outline: 2px solid var(--color-accent-4);
+  outline-offset: 2px;
+  border-radius: var(--radius-2);
 }

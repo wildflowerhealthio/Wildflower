@@ -1,0 +1,46 @@
+/*
+ * The combined record in plain words: a line for each thing said of it, its
+ * label over its value, the files a value comes from after it, muted.
+ */
+
+.combined-person-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  background: var(--card-color-background);
+  min-width: 0;
+}
+
+.combined-person-summary__line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.combined-person-summary__label {
+  color: var(--color-neutral-4);
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-2);
+}
+
+.combined-person-summary__value {
+  margin: 0;
+  font-size: var(--font-size-4);
+  line-height: var(--line-height-3);
+  overflow-wrap: anywhere;
+}
+
+.combined-person-summary__source {
+  font-size: var(--font-size-3);
+  color: var(--color-neutral-3);
+}
+
+/* A file's title keeps the line's size. */
+.combined-person-summary__source code {
+  font-size: var(--font-size-3);
+}

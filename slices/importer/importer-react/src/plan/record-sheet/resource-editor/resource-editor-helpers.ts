@@ -420,6 +420,21 @@ const decodeEdit = (edit: unknown): Either.Either<FhirResource, EditNotValidReco
   )
 
 /**
+ * The resource `text` reads as, each shortened value from `substitutions`
+ * restored: parsed and decoded as a FHIR resource, whatever else
+ * {@link tryKeep} would refuse; `None` when it does not parse or decode.
+ */
+const resourceIfReadableOf = (
+  substitutions: readonly Substitution[],
+  text: string
+): Option.Option<FhirResource> =>
+  pipe(
+    parseRestoringShortenedValues(substitutions, text),
+    Either.flatMap(({ restored }) => decodeEdit(restored)),
+    Either.getRight
+  )
+
+/**
  * Try to keep one edit, `text`, of `original`: parse it, restoring each
  * shortened value from `substitutions`; refuse a changed shortened value
  * unless `keepEditedShortenedValues`; refuse a change to `resourceType`,
@@ -456,6 +471,7 @@ export {
   parseRestoringShortenedValues,
   prettyPrintResource,
   ReadOnlyFieldChanged,
+  resourceIfReadableOf,
   ShortenedValuesEdited,
   TRUNCATION_THRESHOLD,
   tryKeep,

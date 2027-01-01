@@ -305,6 +305,7 @@ export {
   displayOfRecord,
   existingRecordSubtitleIfAny,
   existingRecordTitleOf,
+  nameIfAny,
   namedRecordOf,
   referenceDisplayOf,
   RowDetail,

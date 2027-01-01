@@ -7,12 +7,13 @@
  */
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Either, Option } from 'effect'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import {
   type EditRefusal,
   editableJsonOf,
   prettyPrintResource,
+  resourceIfReadableOf,
   tryKeep,
 } from './resource-editor-helpers.ts'
 
@@ -24,6 +25,8 @@ interface ResourceEditDraft {
   readonly isTextChanged: boolean
   /** Whether `text` is other than the text was seeded: what {@link isTextChanged} would be once the text is `text`. */
   readonly isChangedFromSeed: (text: string) => boolean
+  /** The resource `text` reads as, shortened values restored; `None` while it does not parse or decode (`resourceIfReadableOf`). */
+  readonly resourceIfReadable: Option.Option<FhirResource>
   /** Make `text` the JSON as the reviewer has it. */
   readonly changeText: (text: string) => void
   /** Why the last try to keep the text was refused; `None` before a try, after one that kept it, and once dismissed. */
@@ -55,10 +58,15 @@ const useResourceEditDraft = (resource: FhirResource): ResourceEditDraft => {
   const [text, setText] = useState(seeded.text)
   const [refusal, setRefusal] = useState<Option.Option<EditRefusal>>(Option.none())
   const isChangedFromSeed = (changed: string): boolean => changed !== seeded.text
+  const resourceIfReadable = useMemo(
+    () => resourceIfReadableOf(seeded.substitutions, text),
+    [seeded, text]
+  )
   return {
     text,
     isTextChanged: isChangedFromSeed(text),
     isChangedFromSeed,
+    resourceIfReadable,
     changeText: setText,
     refusal,
     dismissRefusal: () => {

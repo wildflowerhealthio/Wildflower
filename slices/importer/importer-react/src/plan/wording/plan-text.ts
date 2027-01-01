@@ -1698,62 +1698,88 @@ const COMBINED_RECORD_HEADING = 'Check the combined record'
 /** The heading over the ticked records the combined record was made from, each read only, in the combine dialog. */
 const MADE_FROM_HEADING = 'Made from'
 
-/** What the combine dialog's second step says of the combined record's JSON: the kept record as a sentence names it ({@link recordFromFileText}), and where it goes. */
+/** What the combine dialog's second step says of the combined record: the kept record as a sentence names it ({@link recordFromFileText}), and where it goes. */
 interface CombinedRecordJson {
   readonly keptRecord: string
   readonly whereItGoes: WhereKeptRecordGoes
 }
 
 /**
- * Under the combine dialog's second heading: where the combined record goes, in
- * the words a combined record's sentence uses ({@link combinedIntoText}), what
- * the JSON is to that, the identifiers the write adds that it does not
- * show, and what an edit of it cannot change.
+ * Over the combine dialog's second step's actions, when it was not opened
+ * as a same-person question's answer: where the combined record goes, in
+ * the words a combined record's sentence uses ({@link combinedIntoText}).
+ */
+const whereCombinedRecordGoesLine = ({ keptRecord, whereItGoes }: CombinedRecordJson): string =>
+  WhereKeptRecordGoes.$match(whereItGoes, {
+    SavedAsNew: () => 'The records are saved as one new record.',
+    IntoServerRecord: ({ serverRecordTitle }) =>
+      `The records go into the existing record ${serverRecordTitle}.`,
+    NotAdded: () => 'The records are not added.',
+    NotDecided: () => `Nothing is decided for ${keptRecord} yet, so none of the records is added.`,
+  })
+
+/**
+ * Over the combine dialog's second step's actions, when the combined record
+ * sets a value aside: which record's value stands where they disagree. A
+ * record that goes into an existing record keeps what it writes there
+ * first. The exception for names is said only when a name was covered by
+ * another (`isAnyNameCovered`).
+ */
+const disagreementLine = ({
+  keptRecord,
+  whereItGoes,
+  isAnyNameCovered,
+}: CombinedRecordJson & { readonly isAnyNameCovered: boolean }): string => {
+  const exception = isAnyNameCovered ? `, ${COVERED_NAMES_EXCEPTION}` : ''
+  return WhereKeptRecordGoes.$match(whereItGoes, {
+    IntoServerRecord: ({ serverRecordTitle }) =>
+      `Where two records disagree, what ${keptRecord} writes into the existing record ${serverRecordTitle} stands, then the record listed first${exception}.`,
+    SavedAsNew: () => `Where two records disagree, the one listed first stands${exception}.`,
+    NotAdded: () => `Where two records disagree, the one listed first stands${exception}.`,
+    NotDecided: () => `Where two records disagree, the one listed first stands${exception}.`,
+  })
+}
+
+/** What {@link disagreementLine} says of names, whichever record they come from. */
+const COVERED_NAMES_EXCEPTION =
+  'except that a fuller name stands for the shorter names it covers, and a name in mixed case for the same name in capitals'
+
+/**
+ * Over the combine dialog's JSON, under {@link SHOW_JSON_LABEL}: what the
+ * JSON is to where the combined record goes, the identifiers the write
+ * adds that it shows, and what an edit of it cannot change.
  */
 const combinedRecordJsonLine = ({ keptRecord, whereItGoes }: CombinedRecordJson): string =>
   WhereKeptRecordGoes.$match(whereItGoes, {
     SavedAsNew: () =>
-      "The records are saved as one new record: this JSON, which shows the identifiers of all of them. Its resourceType and identifiers can't be changed here.",
+      "This JSON is the new record, and shows the identifiers of all the records. Its resourceType and identifiers can't be changed here.",
     IntoServerRecord: ({ serverRecordTitle }) =>
-      `The records go into the existing record ${serverRecordTitle}. This JSON is written there, and shows the identifiers of all of them. Its resourceType, id and identifiers can't be changed here.`,
+      `This JSON is written into the existing record ${serverRecordTitle}, and shows the identifiers of all the records. Its resourceType, id and identifiers can't be changed here.`,
     NotAdded: () =>
-      `The records are not added. This JSON is used only if you save ${keptRecord} as a new record. Its resourceType and identifiers can't be changed here.`,
+      `This JSON is used only if you save ${keptRecord} as a new record. Its resourceType and identifiers can't be changed here.`,
     NotDecided: () =>
-      `Nothing is decided for ${keptRecord} yet, so none of the records is added. This JSON is used only if you save ${keptRecord} as a new record. Its resourceType and identifiers can't be changed here.`,
+      `This JSON is used only if you save ${keptRecord} as a new record. Its resourceType and identifiers can't be changed here.`,
   })
 
 /**
- * Under {@link combinedRecordJsonLine}: what the JSON starts from, naming the
- * kept record, and which value stands where records disagree, a fuller name
- * standing for the shorter names it covers, and mixed case for capitals,
- * whichever record states it. The
- * JSON starts from what the kept record writes: its own content, or, when
- * it goes into an existing record, that record with the fields the kept
- * record gives it, which no record under Made from shows. Its next words
- * follow what {@link combinedRecordJsonLine} says cannot be changed; when
- * the JSON sets values aside (`isAnyValueSetAside`), it ends pointing at
- * the list of them.
+ * Under {@link combinedRecordJsonLine}: what the JSON starts from, naming
+ * the kept record: its own content, or, when it goes into an existing
+ * record, that record with the fields the kept record gives it, which no
+ * record under Made from shows. Which value stands where they disagree is
+ * {@link disagreementLine}'s to say.
  */
-const madeFromLine = ({
-  keptRecord,
-  whereItGoes,
-  isAnyValueSetAside,
-}: CombinedRecordJson & { readonly isAnyValueSetAside: boolean }): string =>
+const madeFromLine = ({ keptRecord, whereItGoes }: CombinedRecordJson): string =>
   `${WhereKeptRecordGoes.$match(whereItGoes, {
     IntoServerRecord: ({ serverRecordTitle }) =>
-      `It starts from what ${keptRecord}, the kept record, writes into the existing record ${serverRecordTitle}, and adds each field and list item the records under ${MADE_FROM_HEADING} have that it lacks. Where they disagree, what it starts from stands, then the record listed first, ${COVERED_NAMES_EXCEPTION}.`,
+      `It starts from what ${keptRecord}, the kept record, writes into the existing record ${serverRecordTitle}, and adds each field and list item the records under ${MADE_FROM_HEADING} have that it lacks.`,
     SavedAsNew: () => madeFromKeptRecordLine(keptRecord),
     NotAdded: () => madeFromKeptRecordLine(keptRecord),
     NotDecided: () => madeFromKeptRecordLine(keptRecord),
-  })} Everything else can be changed here.${isAnyValueSetAside ? ` ${NOT_USED_HEADING} lists what was left out.` : ''}`
-
-/** What {@link madeFromLine} says of names, whichever record they come from. */
-const COVERED_NAMES_EXCEPTION =
-  'except that a fuller name stands for the shorter names it covers, and a name in mixed case for the same name in capitals'
+  })} Everything else can be changed here.`
 
 /** {@link madeFromLine} for a kept record that goes into no existing record: the JSON starts from its own content. */
 const madeFromKeptRecordLine = (keptRecord: string): string =>
-  `It starts from ${keptRecord}, the kept record, and adds each field and list item the others have that it lacks. Where two records disagree, the one listed first under ${MADE_FROM_HEADING} stands, ${COVERED_NAMES_EXCEPTION}.`
+  `It starts from ${keptRecord}, the kept record, and adds each field and list item the others have that it lacks.`
 
 /**
  * Said over the combine dialog's second step's actions when the records make
@@ -1772,6 +1798,34 @@ const notCombinedLine = ({ keptRecord, whereItGoes }: CombinedRecordJson): strin
       NotDecided: () => `${keptRecord}'s alone`,
     }
   )}. Copy what you need from the records under ${MADE_FROM_HEADING}.`
+
+/** The disclosure of the combine dialog's second step that holds the combined record's JSON, to edit, and the records it was made from. */
+const SHOW_JSON_LABEL = 'Show the JSON'
+
+/** Over the combine dialog's actions in place of the combined record's summary, while its JSON does not read as a record. */
+const JSON_UNREADABLE_LINE = "The JSON can't be read: fix it to see the summary."
+
+/** The labels of the person fields the combined record's summary shows, by field. */
+const SUMMARY_FIELD_LABELS = {
+  name: 'Name',
+  birthDate: 'Birth date',
+  gender: 'Gender',
+} as const
+
+/** The label of the combined record's summary's line of how many identifiers it carries. */
+const SUMMARY_IDENTIFIERS_LABEL = 'Identifiers'
+
+/** The label of the combined record's summary's line of its other fields. */
+const SUMMARY_OTHER_FIELDS_LABEL = 'Other fields'
+
+/** The other fields a combined record's summary names, in a sentence: "telecom and maritalStatus". */
+const otherFieldsText = (fields: readonly string[]): string => recordList.format(fields)
+
+/** Before the files a value of the combined record's summary comes from. */
+const FROM_FILES_PREFIX = 'from '
+
+/** Said of a value of the combined record's summary that no ticked record states: the reviewer typed it. */
+const YOUR_EDIT_SOURCE = 'your edit'
 
 /** The heading over the values the combined record's JSON sets aside where the records disagree, in the combine dialog's second step. */
 const NOT_USED_HEADING = 'Not used'
@@ -1933,12 +1987,11 @@ const editRemovedByLaterChoiceLine = ({ keptRecord, whereItGoes }: CombinedRecor
   )}. ${ASKED_FIRST_IF_CHANGED_LINE}`
 
 /**
- * Said in place of {@link editRemovedByLaterChoiceLine} when a same-person
- * question's card opened the step: changing the answer there takes the JSON
- * away with it.
+ * Over the combine dialog's second step's actions when a same-person
+ * question's card opened it: changing the answer there takes the combined
+ * record away.
  */
-const editRemovedWithAnswerLine = (keptRecord: string): string =>
-  `This JSON is kept as an edit to ${keptRecord}. Changing your answer later removes it. ${ASKED_FIRST_IF_CHANGED_LINE}`
+const ANSWER_CHANGE_REMOVES_LINE = `Changing your answer later removes the combined record. ${ASKED_FIRST_IF_CHANGED_LINE}`
 
 /** The name of the combine dialog's editable text field. */
 const COMBINED_RECORD_JSON_LABEL = 'Combined record JSON'
@@ -2097,6 +2150,7 @@ export {
   ADDS_IDENTIFIER_LEAD,
   ALL_SAME_AS_EXISTING_SENTENCE,
   andMoreLine,
+  ANSWER_CHANGE_REMOVES_LINE,
   applySettingsToAllLabel,
   BACK_LABEL,
   CANCEL_IMPORT_LABEL,
@@ -2152,6 +2206,7 @@ export {
   dicomSettingsLine,
   DIFFERENCES_HEADING,
   differentEntitiesWarning,
+  disagreementLine,
   DISPLAY_ONLY_STATE,
   DONT_ADD_ANY_LABEL,
   DONT_ADD_LABEL,
@@ -2167,7 +2222,6 @@ export {
   editNotJsonMessage,
   editNotValidMessage,
   editRemovedByLaterChoiceLine,
-  editRemovedWithAnswerLine,
   editsNotCarriedOverLine,
   EXISTING_NEXT_PAGE_FAILED_MESSAGE,
   EXISTING_RECORDS_CUT_OFF_LINE,
@@ -2180,6 +2234,7 @@ export {
   existingRecordOutcome,
   fieldCannotBeChangedMessage,
   fileSetLine,
+  FROM_FILES_PREFIX,
   fromRecordLabel,
   fromRecordValueLabel,
   GAINS_WORD,
@@ -2201,6 +2256,7 @@ export {
   IMPORTING_LABEL,
   IMPORTING_PLAN_KICKER,
   isCountedOnSummaryCard,
+  JSON_UNREADABLE_LINE,
   KEEP_ANYWAY_LABEL,
   KEEP_EDIT_LABEL,
   KEPT_RECORD_TAG,
@@ -2233,6 +2289,7 @@ export {
   onImportLabel,
   openLine,
   OTHER_EXISTING_RECORDS_HEADING,
+  otherFieldsText,
   patientDetail,
   PEOPLE_HEADING,
   PEOPLE_LINE,
@@ -2282,6 +2339,7 @@ export {
   shortenedValuePlaceholder,
   shortenedValuesEditedMessage,
   SHOW_DETAILS_LABEL,
+  SHOW_JSON_LABEL,
   SHOW_LABEL,
   SHOW_VALUES_LABEL,
   showAllLabel,
@@ -2289,7 +2347,10 @@ export {
   SIMILAR_RECORDS_HEADING,
   skippedAsSameFileLine,
   SUGGESTED_CHIP,
+  SUMMARY_FIELD_LABELS,
+  SUMMARY_IDENTIFIERS_LABEL,
   SUMMARY_LABEL,
+  SUMMARY_OTHER_FIELDS_LABEL,
   summaryHeadingOf,
   summaryTitle,
   TAKE_LABEL,
@@ -2309,11 +2370,13 @@ export {
   USED_VALUE_LABEL,
   useRecordLabel,
   valuesSetAsideLine,
+  whereCombinedRecordGoesLine,
   whereItGoesText,
   WhereKeptRecordGoes,
   whereRecordGoesNowText,
   WOULD_REPLACE_STORED_RECORDS_MESSAGE,
   WRITE_BUTTON_LABEL,
   writeFailureMessage,
+  YOUR_EDIT_SOURCE,
 }
 export type { ChoiceChangeConfirmWording, IdentifierLack }

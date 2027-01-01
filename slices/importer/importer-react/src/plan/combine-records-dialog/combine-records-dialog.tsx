@@ -35,13 +35,15 @@ import { ResourceJsonField } from '../record-sheet/resource-editor/resource-json
 import { useResourceEditDraft } from '../record-sheet/resource-editor/use-resource-edit-draft.ts'
 import * as CombinedRecordText from '../wording/combined-record-text.ts'
 import {
+  ANSWER_CHANGE_REMOVES_LINE,
   BACK_LABEL,
   CANCEL_LABEL,
   CANNOT_BE_COMBINED_LINE,
   CHECK_COMBINED_RECORD_LABEL,
   CLOSE_AND_LOSE_LABEL,
+  disagreementLine,
   editRemovedByLaterChoiceLine,
-  editRemovedWithAnswerLine,
+  JSON_UNREADABLE_LINE,
   KICKER_SEPARATOR,
   LOSE_TYPED_JSON_QUESTION,
   LOSE_TYPED_COMBINED_JSON_LINE,
@@ -53,6 +55,7 @@ import {
   COMBINED_RECORD_HEADING,
   COMBINED_RECORD_JSON_LABEL,
   notCombinedLine,
+  SHOW_JSON_LABEL,
   combinedIntoItText,
   combinedRecordJsonLine,
   combinationRemovesOtherEditsLine,
@@ -61,9 +64,11 @@ import {
   TICK_TWO_OR_MORE_LABEL,
   tickRecordsHeading,
   WhereKeptRecordGoes,
+  whereCombinedRecordGoesLine,
   whereRecordGoesNowText,
 } from '../wording/plan-text.ts'
 import { leftToDecideNotAsText, savedAsNewNotAsText } from '../wording/same-person-question-text.ts'
+import { CombinedPersonSummary } from './combined-person-summary.tsx'
 import { DifferentEntitiesNotice } from './different-entities-notice.tsx'
 import {
   type DifferentEntitiesTicked,
@@ -133,6 +138,8 @@ interface CombinedRecord extends SynthesizedCombination, RecordsToCombine {
   readonly whereItGoes: WhereKeptRecordGoes
   /** The entries of the records ticked, the kept one first, then the others in the order their content is taken. */
   readonly tickedEntries: readonly PlanEntry.Type[]
+  /** The records combined before, by the record each is combined into, in the plan the ticked records are combined in: whose files a ticked record speaks for. */
+  readonly combinedRecordsBefore: CombinedRecords.Type
   /** How many of the ticked records are edited: the combined record's JSON replaces those edits. */
   readonly editedRecords: number
   /** How many other records' edits the combination removes (`ImportPlan.keysWithEditRemoved`). */
@@ -197,6 +204,7 @@ const combinedRecordOf = (
             )
           ),
           tickedEntries,
+          combinedRecordsBefore: CombinedRecords.groupedByTerminalEntry(planToCombineIn),
           differentEntities: differentEntitiesTickedOf(planToCombineIn, recordsToCombine),
           editedRecords: tickedEntries.filter(isEditedInReview).length,
           otherEditsRemoved: ImportPlan.keysWithEditRemoved({
@@ -299,23 +307,28 @@ const RecordsToTick = ({
 }
 
 /**
- * The second step: what the combined record's JSON does not use where the
- * records disagree (`ValuesSetAsideList`), then the JSON, edited in place, beside the
- * ticked records it was made from, each read only as reviewed under its
- * name, one open at a time, at first the first one combined into the kept
- * record, which the combined record's JSON starts from; then what the combination replaces, why an edit is
- * refused, and Back, Cancel and Combine records.
+ * The second step: the combined record in plain words
+ * (`CombinedPersonSummary`), what its JSON does not use where the records
+ * disagree (`ValuesSetAsideList`), then, under Show the JSON, closed at
+ * first, the JSON, edited in place, beside the ticked records it was made
+ * from, each read only as reviewed under its name, one open at a time, at
+ * first the first one combined into the kept record, which the combined
+ * record's JSON starts from; then what the combination replaces, why an
+ * edit is refused, where the combined record goes, and Back, Cancel and
+ * Combine records.
  *
  * @remarks
  * Its draft (`useResourceEditDraft`) is seeded from the synthesized record
- * when the step opens, under the resource editor's rules. The JSON is sent
+ * when the step opens, under the resource editor's rules, and the summary
+ * reads the JSON as it stands, or says it cannot be read. The JSON is sent
  * as the kept record's edit with its own identifiers alone, the others'
  * it shows left to the combination (`editOfTerminalFrom`); when that is
  * what the record writes with no edit, none is sent, which clears an edit
  * the record had. As a same-person answer it says, over its actions, that
  * the combined record is none of the existing records the card offered,
  * and is saved as new (`savedAsNewNotAsText`) or left to decide on its own
- * card (`leftToDecideNotAsText`).
+ * card (`leftToDecideNotAsText`). A refused edit opens the JSON, so what
+ * to fix is in view.
  */
 const CombinedRecordStep = ({
   review,
@@ -347,13 +360,24 @@ const CombinedRecordStep = ({
     keptEntry,
     whereItGoes,
     tickedEntries,
+    combinedRecordsBefore,
   } = combinedRecord
-  const { text, isChangedFromSeed, changeText, refusal, dismissRefusal, tryKeepText } =
-    useResourceEditDraft(synthesized)
+  const {
+    text,
+    isTextChanged,
+    isChangedFromSeed,
+    resourceIfReadable,
+    changeText,
+    refusal,
+    dismissRefusal,
+    tryKeepText,
+  } = useResourceEditDraft(synthesized)
+  const [isJsonShown, setJsonShown] = useState(false)
   const headingDomId = useId()
   const jsonDomId = useId()
-  const linesDomId = useId()
+  const jsonLinesDomId = useId()
   const sourcesName = useId()
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const sources = useMemo(
     () =>
       tickedEntries.map((entry) => ({
@@ -363,24 +387,39 @@ const CombinedRecordStep = ({
       })),
     [review, tickedEntries]
   )
+  const tickedRecords = useMemo(
+    () =>
+      tickedEntries.map((entry) => ({
+        entry,
+        recordsCombinedIntoIt: CombinedRecords.otherConstituentsOf(
+          combinedRecordsBefore,
+          RecordKeyed.keyOf(entry)
+        ),
+      })),
+    [tickedEntries, combinedRecordsBefore]
+  )
   useLayoutEffect(() => {
     if (!isShown) return
-    // Focus is in the JSON, but the step opens at its top: on a narrow
-    // screen scrolling to the JSON would cut off the lines and the warning
-    // over it.
-    document.getElementById(jsonDomId)?.focus({ preventScroll: true })
-    const dialog = document.getElementById(headingDomId)?.closest('dialog')
+    // The step opens at its top, with focus on its heading, where a screen reader starts reading it.
+    headingRef.current?.focus({ preventScroll: true })
+    const dialog = headingRef.current?.closest('dialog')
     if (dialog !== null && dialog !== undefined) dialog.scrollTop = 0
-  }, [jsonDomId, headingDomId, isShown])
+  }, [isShown])
   const keptRecord = CombinedRecordText.recordFromFileOf(review.readAt, review, keptEntry)
   const valuesSetAsideLines = useMemo(
     () => valuesSetAsideLinesOf(review, { terminal, whereItGoes }, combinedRecord.valuesSetAside),
     [review, terminal, whereItGoes, combinedRecord]
   )
+  const isAnyContentValueSetAside = combinedRecord.valuesSetAside.some(
+    ({ reason }) => reason._tag !== 'IdentifierWithoutSystemOrValue'
+  )
 
   const handleCombine = (keepEditedShortenedValues: boolean): void => {
     const decoded = tryKeepText(keepEditedShortenedValues)
-    if (Option.isNone(decoded)) return
+    if (Option.isNone(decoded)) {
+      setJsonShown(true)
+      return
+    }
     onCombine({
       terminal,
       otherConstituents,
@@ -396,34 +435,60 @@ const CombinedRecordStep = ({
       ? []
       : [combinationRemovesOtherEditsLine(combinedRecord.otherEditsRemoved)]),
   ]
+  const jsonLines = [
+    combinedRecordJsonLine({ keptRecord, whereItGoes }),
+    ...(isCombined ? [madeFromLine({ keptRecord, whereItGoes })] : []),
+    // An answer's card says what removes it, over the actions.
+    ...(Option.isSome(asAnswer) ? [] : [editRemovedByLaterChoiceLine({ keptRecord, whereItGoes })]),
+  ]
+  const isJsonUnreadable = Option.isNone(resourceIfReadable)
+  const whatIsSavedLines = [
+    Option.match(asAnswer, {
+      onNone: () => whereCombinedRecordGoesLine({ keptRecord, whereItGoes }),
+      onSome: ({ existingRecordsOffered, isLeftToDecide }) =>
+        isLeftToDecide
+          ? leftToDecideNotAsText(existingRecordsOffered)
+          : savedAsNewNotAsText(existingRecordsOffered),
+    }),
+    ...(isCombined && isAnyContentValueSetAside
+      ? [
+          disagreementLine({
+            keptRecord,
+            whereItGoes,
+            isAnyNameCovered: combinedRecord.valuesSetAside.some(
+              ({ field, reason }) => field === 'name' && reason._tag === 'CoveredByAnotherEntry'
+            ),
+          }),
+        ]
+      : []),
+    ...(Option.isSome(asAnswer) ? [ANSWER_CHANGE_REMOVES_LINE] : []),
+  ]
   return (
     <section
       hidden={!isShown}
       aria-labelledby={headingDomId}
       className={styles['combine-records-dialog__step']}
     >
-      <div id={linesDomId} className={styles['combine-records-dialog__heading']}>
-        <h3 id={headingDomId} className={styles['combine-records-dialog__title']}>
-          {COMBINED_RECORD_HEADING}
-        </h3>
-        <p className={styles['combine-records-dialog__line']}>
-          {combinedRecordJsonLine({ keptRecord, whereItGoes })}
-        </p>
-        {isCombined ? (
-          <p className={styles['combine-records-dialog__line']}>
-            {madeFromLine({
-              keptRecord,
-              whereItGoes,
-              isAnyValueSetAside: Arr.isNonEmptyReadonlyArray(valuesSetAsideLines),
-            })}
-          </p>
-        ) : null}
-        <p className={styles['combine-records-dialog__line']}>
-          {Option.isNone(onBack)
-            ? editRemovedWithAnswerLine(keptRecord)
-            : editRemovedByLaterChoiceLine({ keptRecord, whereItGoes })}
-        </p>
-      </div>
+      <h3
+        ref={headingRef}
+        id={headingDomId}
+        tabIndex={-1}
+        className={styles['combine-records-dialog__title']}
+      >
+        {COMBINED_RECORD_HEADING}
+      </h3>
+      {resourceIfReadable.pipe(
+        Option.map((resource) => (
+          <CombinedPersonSummary
+            key="summary"
+            review={review}
+            resource={resource}
+            tickedRecords={tickedRecords}
+            isEdited={isTextChanged}
+          />
+        )),
+        Option.getOrNull
+      )}
       {combinedRecord.differentEntities.pipe(
         Option.map((differentEntities) => (
           <DifferentEntitiesNotice
@@ -435,43 +500,61 @@ const CombinedRecordStep = ({
         Option.getOrNull
       )}
       <ValuesSetAsideList lines={valuesSetAsideLines} />
-      <div className={styles['combine-records-dialog__combined']}>
-        <div className={styles['combine-records-dialog__json']}>
-          <label
-            htmlFor={jsonDomId}
-            className={cn('text-label-2', styles['combine-records-dialog__label'])}
-          >
-            {COMBINED_RECORD_JSON_LABEL}
-          </label>
-          <ResourceJsonField
-            id={jsonDomId}
-            aria-describedby={linesDomId}
-            value={text}
-            onChange={(event) => {
-              changeText(event.target.value)
-              // In the same update, so a close asked for at once already asks first.
-              onTypedChange(isChangedFromSeed(event.target.value))
-            }}
-            rows={18}
-          />
+      <details
+        open={isJsonShown}
+        onToggle={(event) => {
+          setJsonShown(event.currentTarget.open)
+        }}
+        className={styles['combine-records-dialog__json-disclosure']}
+      >
+        <summary>{SHOW_JSON_LABEL}</summary>
+        <div className={styles['combine-records-dialog__json-content']}>
+          <div id={jsonLinesDomId} className={styles['combine-records-dialog__heading']}>
+            {jsonLines.map((line) => (
+              <p key={line} className={styles['combine-records-dialog__line']}>
+                {line}
+              </p>
+            ))}
+          </div>
+          <div className={styles['combine-records-dialog__combined']}>
+            <div className={styles['combine-records-dialog__json']}>
+              <label
+                htmlFor={jsonDomId}
+                className={cn('text-label-2', styles['combine-records-dialog__label'])}
+              >
+                {COMBINED_RECORD_JSON_LABEL}
+              </label>
+              <ResourceJsonField
+                id={jsonDomId}
+                aria-describedby={jsonLinesDomId}
+                value={text}
+                onChange={(event) => {
+                  changeText(event.target.value)
+                  // In the same update, so a close asked for at once already asks first.
+                  onTypedChange(isChangedFromSeed(event.target.value))
+                }}
+                rows={18}
+              />
+            </div>
+            <div className={styles['combine-records-dialog__sources']}>
+              <p className={cn('text-label-2', styles['combine-records-dialog__label'])}>
+                {MADE_FROM_HEADING}
+              </p>
+              {sources.map(({ key, name, json }, index) => (
+                <details
+                  key={key}
+                  name={sourcesName}
+                  open={index === 1 ? true : undefined}
+                  className={styles['combine-records-dialog__source']}
+                >
+                  <summary>{name}</summary>
+                  <ResourceJsonField aria-label={name} value={json} readOnly rows={12} />
+                </details>
+              ))}
+            </div>
+          </div>
         </div>
-        <div className={styles['combine-records-dialog__sources']}>
-          <p className={cn('text-label-2', styles['combine-records-dialog__label'])}>
-            {MADE_FROM_HEADING}
-          </p>
-          {sources.map(({ key, name, json }, index) => (
-            <details
-              key={key}
-              name={sourcesName}
-              open={index === 1 ? true : undefined}
-              className={styles['combine-records-dialog__source']}
-            >
-              <summary>{name}</summary>
-              <ResourceJsonField aria-label={name} value={json} readOnly rows={12} />
-            </details>
-          ))}
-        </div>
-      </div>
+      </details>
       {replacedLines.length === 0 ? null : (
         <Notice tone="warning">{replacedLines.join(' ')}</Notice>
       )}
@@ -488,16 +571,14 @@ const CombinedRecordStep = ({
         )),
         Option.getOrNull
       )}
-      {asAnswer.pipe(
-        Option.map(({ existingRecordsOffered, isLeftToDecide }) => (
-          <p key="saved-as-new" className={styles['combine-records-dialog__line']}>
-            {isLeftToDecide
-              ? leftToDecideNotAsText(existingRecordsOffered)
-              : savedAsNewNotAsText(existingRecordsOffered)}
+      {isJsonUnreadable ? <Notice tone="warning">{JSON_UNREADABLE_LINE}</Notice> : null}
+      <div className={styles['combine-records-dialog__heading']}>
+        {whatIsSavedLines.map((line) => (
+          <p key={line} className={styles['combine-records-dialog__line']}>
+            {line}
           </p>
-        )),
-        Option.getOrNull
-      )}
+        ))}
+      </div>
       <div className={styles['combine-records-dialog__buttons']}>
         {onBack.pipe(
           Option.map((goBack) => (
@@ -530,8 +611,8 @@ const CombinedRecordStep = ({
  * combined into no other (importer-core's `combineCandidatesOfType`), a checkbox each,
  * the one whose row opened it ticked already;
  * with two or more ticked, **Check the combined record** goes on. Then it
- * shows one record made from them all as JSON to edit (`synthesizedCombinationOf`)
- * beside the ticked records, and **Combine records** combines the others into
+ * shows one record made from them all (`synthesizedCombinationOf`), in plain
+ * words over its JSON to edit beside the ticked records, and **Combine records** combines the others into
  * the first of them in the import (`recordsToCombineOf`), which is never
  * asked, with the JSON as that record's edit, or no edit when the JSON is
  * what the record writes without one. Cancel, Escape, the × and a click
@@ -550,7 +631,7 @@ const CombinedRecordStep = ({
  * the list says over its actions while something is typed
  * ({@link TICK_CHANGE_REPLACES_TYPED_LINE}). The
  * first checkbox still to tick has focus when the dialog opens and on
- * Back (the first that can be ticked when all are), and the JSON when the second step does; the `Dialog` puts focus back on what
+ * Back (the first that can be ticked when all are), and the second step's heading when it does; the `Dialog` puts focus back on what
  * opened it.
  */
 const CombineRecordsDialog = ({
