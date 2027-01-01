@@ -36,11 +36,12 @@ interface SeenRequest {
  * How the stub server answers one request, by method and path: a JSON `body`,
  * or a `text` body sent as it is (none for a `204`).
  */
-type Answer = (
-  request: SeenRequest
-) =>
+type Reply =
   | { readonly status: number; readonly body: unknown }
   | { readonly status: number; readonly text: string }
+
+/** A reply at once, or one the test holds back. */
+type Answer = (request: SeenRequest) => Reply | Promise<Reply>
 
 let seen: SeenRequest[] = []
 let answer: Answer = () => ({ status: 404, body: {} })
@@ -51,7 +52,7 @@ const bodyOf = (request: HttpClientRequest.HttpClientRequest): unknown =>
     : undefined
 
 /** The web response for `reply`: no body for a `204`, else its text or JSON. */
-const responseTo = (reply: ReturnType<Answer>): Response => {
+const responseTo = (reply: Reply): Response => {
   if (reply.status === 204) return new Response(null, { status: 204 })
   if ('text' in reply) {
     return new Response(reply.text, {
@@ -77,7 +78,9 @@ const stubServer: Layer.Layer<HttpClient.HttpClient> = Layer.succeed(
       session: request.headers[BROWSER_SESSION_HEADER.name.toLowerCase()],
     }
     seen.push(seenRequest)
-    return Effect.succeed(HttpClientResponse.fromWeb(request, responseTo(answer(seenRequest))))
+    return Effect.promise(async () =>
+      HttpClientResponse.fromWeb(request, responseTo(await answer(seenRequest)))
+    )
   })
 )
 
@@ -526,10 +529,23 @@ describe('ConsentPage — patient search', () => {
     expect(new Set(sessionsAskedFor())).toEqual(new Set([BROWSER_SESSION_HEADER.value]))
   })
 
-  test('a launch that names its patient reads them by id, searches for nobody, and approves for them', async () => {
+  test("a launch that names its patient reads them by id, lists the server's patients for the limit, and approves for them", async () => {
     const holding = serverHolding(
       { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
-      { status: 'approved', redirect: 'https://app.example/cb?code=c&state=s' }
+      { status: 'approved', redirect: 'https://app.example/cb?code=c&state=s' },
+      {
+        resourceType: 'Bundle',
+        entry: [
+          {
+            resource: {
+              resourceType: 'Patient',
+              id: 'pat-2',
+              name: [{ text: 'Sam Rivera' }],
+              birthDate: '1961-11-30',
+            },
+          },
+        ],
+      }
     )
     answer = (request) =>
       request.path === '/Patient/pat-1'
@@ -539,15 +555,25 @@ describe('ConsentPage — patient search', () => {
               resourceType: 'Patient',
               id: 'pat-1',
               name: [{ given: ['Jordan'], family: 'Lee' }],
+              birthDate: '1990-04-02',
             },
           }
         : holding(request)
     const { user } = renderPage()
 
-    expect((await screen.findByText('Jordan Lee')).closest('p')?.textContent).toBe(
-      'Opened for Jordan Lee'
+    // The list doesn't reach the launch's patient: their own read names them.
+    const launchPatientName = await screen.findByText('Jordan Lee · born 1990-04-02', {
+      selector: 'strong',
+    })
+    expect(launchPatientName.closest('p')?.textContent).toBe(
+      'Opened for Jordan Lee · born 1990-04-02'
     )
+    expect(
+      screen.getByRole<HTMLInputElement>('checkbox', { name: 'Jordan Lee · born 1990-04-02' })
+        .checked
+    ).toBe(true)
     expect(screen.queryByRole('searchbox', { name: 'Find a patient' })).toBeNull()
+    await user.click(await screen.findByRole('checkbox', { name: 'Sam Rivera · born 1961-11-30' }))
     await user.click(screen.getByRole('button', { name: 'Allow access' }))
 
     await waitFor(() => {
@@ -555,12 +581,23 @@ describe('ConsentPage — patient search', () => {
         {
           approvedScopes: ['patient/Observation.rs'],
           patient: 'pat-1',
-          patientLimit: { kind: 'patients', ids: ['pat-1'] },
+          patientLimit: { kind: 'patients', ids: ['pat-1', 'pat-2'] },
           acknowledgedRegistrationChange: false,
           acknowledgedPatientAccessWidening: false,
         },
       ])
     })
+  })
+
+  test('a launch that names its patient, asking for no patient/ scope, lists no patients', async () => {
+    answer = serverHolding(
+      { ...consentFor(['launch/patient', 'openid']), launchBoundPatient: 'pat-1' },
+      { status: 'denied' }
+    )
+    renderPage()
+
+    await screen.findByText(/Couldn't read their name/)
+
     expect(seen.some((request) => request.path === '/Patient')).toBe(false)
   })
 
@@ -601,9 +638,9 @@ describe('ConsentPage — patient search', () => {
     }
     renderPage()
 
-    expect((await screen.findByText('Jordan Lee')).closest('p')?.textContent).toBe(
-      'Opened for Jordan Lee'
-    )
+    expect(
+      (await screen.findByText('Jordan Lee', { selector: 'strong' })).closest('p')?.textContent
+    ).toBe('Opened for Jordan Lee')
     expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(2)
   })
 
@@ -661,12 +698,86 @@ describe('ConsentPage — patient search', () => {
           }
         : holding(request)
     const { queryClient } = renderPage()
-    await screen.findByText('Jordan Lee')
+    await screen.findByText('Jordan Lee', { selector: 'strong' })
 
     patientStatus = 500
     await returnToTab(queryClient)
 
     expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(1 + 1 + 3)
-    expect(screen.getByText('Jordan Lee').closest('p')?.textContent).toBe('Opened for Jordan Lee')
+    expect(screen.getByText('Jordan Lee', { selector: 'strong' }).closest('p')?.textContent).toBe(
+      'Opened for Jordan Lee'
+    )
+  })
+})
+
+describe('ConsentPage — the patients a limit is chosen from', () => {
+  const patient = (id: string, name: string): unknown => ({
+    resource: { resourceType: 'Patient', id, name: [{ text: name }] },
+  })
+  const jordan = patient('pat-1', 'Jordan Lee')
+  const sam = patient('pat-2', 'Sam Rivera')
+  const holding = serverHolding(consentFor(['patient/Observation.r', 'launch/patient']), {
+    status: 'denied',
+  })
+  const patientReads = (): readonly string[] =>
+    seen.filter((request) => request.path === '/Patient').map((request) => request.query)
+
+  test('a window focus reads the request again, and leaves the list as the Owner saw it', async () => {
+    answer = (request) =>
+      request.path === '/Patient'
+        ? { status: 200, body: { resourceType: 'Bundle', entry: [jordan, sam] } }
+        : holding(request)
+    renderPage()
+    await screen.findByRole('checkbox', { name: 'Sam Rivera' })
+
+    act(() => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+
+    await waitFor(() => {
+      expect(
+        seen.filter(({ path }) => path === '/authorization/oauth-consents/req-1')
+      ).toHaveLength(2)
+    })
+    expect(patientReads()).toEqual(['_count=20'])
+  })
+
+  test("bringing the limit back after a name search waits for the server's patients, not the last matches", async () => {
+    let releaseList: (reply: Reply) => void = () => undefined
+    let holdsList = false
+    answer = (request) => {
+      if (request.path !== '/Patient') return holding(request)
+      if (request.query.includes('name=Sam')) {
+        return { status: 200, body: { resourceType: 'Bundle', entry: [sam] } }
+      }
+      const list = { status: 200, body: { resourceType: 'Bundle', entry: [jordan, sam] } }
+      return holdsList
+        ? new Promise<Reply>((resolve) => {
+            releaseList = resolve
+          })
+        : list
+    }
+    const { user, queryClient } = renderPage()
+    await screen.findByRole('checkbox', { name: 'Jordan Lee' })
+    // With the patient/ scope off, the optional patient's search shows.
+    await user.click(screen.getByRole('button', { name: /^Read$/ }))
+    await user.click(screen.getByRole('checkbox', { name: /Read/ }))
+    await user.type(screen.getByRole('searchbox', { name: 'Find a patient' }), 'Sam')
+    await waitFor(() => {
+      expect(queryClient.getQueryData(['authorization-pages', 'patients', 'Sam'])).toBeDefined()
+    })
+    queryClient.removeQueries({ queryKey: ['authorization-pages', 'patients', ''] })
+    holdsList = true
+
+    // Typing in the search closed the statement's list of interactions.
+    await user.click(screen.getByRole('button', { name: /not access/ }))
+    await user.click(screen.getByRole('checkbox', { name: /Read/ }))
+
+    expect(screen.getByText('Loading patients…')).toBeDefined()
+    expect(screen.queryByRole('checkbox', { name: 'Sam Rivera' })).toBeNull()
+
+    releaseList({ status: 200, body: { resourceType: 'Bundle', entry: [jordan, sam] } })
+    expect(await screen.findByRole('checkbox', { name: 'Jordan Lee' })).toBeDefined()
   })
 })

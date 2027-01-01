@@ -1,3 +1,4 @@
+import { patientOptionLineOf } from '@wildflowerhealthio/patients-react'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { useId, type JSX, type ReactNode } from 'react'
 
@@ -12,9 +13,9 @@ const lineOf = (patientId: string, nameRead: LaunchPatientNameRead): ReactNode =
         Opened for the patient <code>{patientId}</code>. Reading their name…
       </>
     ),
-    Read: ({ displayName }) => (
+    Read: ({ patient }) => (
       <>
-        Opened for <strong>{displayName}</strong>
+        Opened for <strong>{patientOptionLineOf(patient)}</strong>
       </>
     ),
     Unreadable: () => (

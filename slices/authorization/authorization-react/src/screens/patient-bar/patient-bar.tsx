@@ -1,6 +1,6 @@
+import type { PatientOption } from '@wildflowerhealthio/patients-react'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { pageLayoutStyles, TextField } from '@wildflowerhealthio/react-tundraish'
-import type { PatientOption } from '@wildflowerhealthio/scopes-react'
 import type { JSX, Ref } from 'react'
 
 import { PatientChoice } from './patient-choice.tsx'
