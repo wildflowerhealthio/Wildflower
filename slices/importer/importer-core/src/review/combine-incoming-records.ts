@@ -1,7 +1,7 @@
 /**
- * Combining incoming records: which records of a type can be combined, which of
- * several constituents is terminal, and the plan once the reviewer says they
- * are one.
+ * Combining incoming records: which records can be combined, which of several
+ * constituents is terminal, and the plan once they are. A same-person
+ * question's answer (`answerSamePersonQuestion`) is what combines them.
  *
  * @packageDocumentation
  */
@@ -48,9 +48,7 @@ const CombineRefusal = Data.taggedEnum<CombineRefusal>()
 /**
  * Why `entry`'s record can be in no combination of several incoming records,
  * neither as the terminal constituent nor as another; `None` when it can.
- * It is the one statement of who can be combined: the list of candidates
- * ({@link combineCandidatesOfType}) and the combination
- * ({@link combineIncomingRecords}) both read it.
+ * It is the one statement of who can be combined.
  */
 const refusalIfInCombination = (entry: PlanEntry.Type): Option.Option<CombineRefusal> => {
   const record = RecordKeyed.keyOf(entry)
@@ -61,34 +59,6 @@ const refusalIfInCombination = (entry: PlanEntry.Type): Option.Option<CombineRef
     ? Option.some(CombineRefusal.GoesToExistingRecord({ record }))
     : Option.none()
 }
-
-/** An incoming record offered to be combined with others of its type, and `refusal`, why it cannot be when it cannot. */
-interface CombineCandidate {
-  readonly entry: PlanEntry.Type
-  readonly refusal: Option.Option<CombineRefusal>
-}
-
-/**
- * Every record of `plan` of `resourceType` that is combined into no incoming
- * record, in merge order (`IncomingRecord.inMergeOrder`), each with why it
- * cannot be combined with the others when it cannot
- * ({@link refusalIfInCombination}). So a person is offered once, as their
- * terminal record (`ImportPlan.terminalEntryOf`), and its other constituents
- * come along. A record a same-person question asks about is not offered: its
- * question's card is the one place to say who it is.
- */
-const combineCandidatesOfType = (
-  plan: ImportPlan.Type,
-  resourceType: string
-): readonly CombineCandidate[] =>
-  IncomingRecord.inMergeOrder(
-    plan.entries.filter(
-      (entry) =>
-        !RecordReviewed.isCombinedIntoIncoming(entry) &&
-        Option.isNone(ImportPlan.samePersonQuestionAbout(plan, RecordKeyed.keyOf(entry))) &&
-        IncomingResource.resourceTypeOf(entry) === resourceType
-    )
-  ).map((entry) => ({ entry, refusal: refusalIfInCombination(entry) }))
 
 /** Several incoming records to combine: the terminal constituent, and the other constituents, combined into it in this order. */
 interface RecordsToCombine {
@@ -161,8 +131,7 @@ const entryInCombination = (entry: PlanEntry.Type): Either.Either<PlanEntry.Type
  *   are not: the first refusal met, naming its record. It is all or
  *   nothing, so one record refused leaves the plan as it is. Every record
  *   named, the terminal one too, is one that can be in a combination
- *   ({@link refusalIfInCombination}), so what is refused is what
- *   {@link combineCandidatesOfType} leaves out or marks.
+ *   ({@link refusalIfInCombination}).
  *
  * @remarks
  * Nothing is copied from the other constituents by this. What is wanted of
@@ -202,5 +171,5 @@ const combineIncomingRecords = (
     )
   })
 
-export { combineCandidatesOfType, combineIncomingRecords, CombineRefusal, recordsToCombineOf }
-export type { CombineCandidate, RecordsToCombine }
+export { combineIncomingRecords, CombineRefusal, recordsToCombineOf }
+export type { RecordsToCombine }

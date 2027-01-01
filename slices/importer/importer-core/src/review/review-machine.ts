@@ -14,7 +14,7 @@
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Either, HashSet, Option, pipe } from 'effect'
+import { Array as Arr, Data, HashSet, Option, pipe } from 'effect'
 
 import {
   ImportPlan,
@@ -29,7 +29,6 @@ import {
 import { answerSamePersonQuestion } from './answer-same-person-question.ts'
 import { carryChoicesOver } from './carry-choices-over.ts'
 import { chooseExisting } from './choose-existing.ts'
-import { combineIncomingRecords } from './combine-incoming-records.ts'
 import * as ReferenceTarget from './resolve/reference-target.ts'
 import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.ts'
 
@@ -40,10 +39,6 @@ import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf }
  * - `ChoicesReset`: the records under `keys` back to their suggestions.
  * - `ExistingRecordPicked`: `existing`, a server record, picked for the
  *   record under `key` to merge into.
- * - `IncomingRecordsCombined`: several incoming records said to be one. The
- *   records under `otherConstituents` go into the one under `terminal`, and
- *   `editOfTerminal` is that one's edit from then on, made in the same
- *   step: `None` is no edit, and clears one it had.
  * - `SamePersonQuestionAnswered`: the same-person question that asks about
  *   the record under `key` answered `answer`, or answered again.
  * - `RecordEditSet`: the record under `key` edited to `edit`, which
@@ -54,11 +49,6 @@ type Event = Data.TaggedEnum<{
   ChoiceMade: { readonly keys: readonly RecordKey.Type[]; readonly choice: RecordChoice.Type }
   ChoicesReset: { readonly keys: readonly RecordKey.Type[] }
   ExistingRecordPicked: { readonly key: RecordKey.Type; readonly existing: FhirResourceWithId }
-  IncomingRecordsCombined: {
-    readonly terminal: RecordKey.Type
-    readonly otherConstituents: readonly RecordKey.Type[]
-    readonly editOfTerminal: Option.Option<FhirResource>
-  }
   SamePersonQuestionAnswered: {
     readonly key: RecordKey.Type
     readonly answer: SamePersonQuestion.Answer
@@ -211,9 +201,6 @@ const isCombinedByAnswer = (plan: ImportPlan.Type, key: RecordKey.Type): boolean
  * - `ChoicesReset`: the plan with the reset (`ImportPlan.reset`).
  * - `ExistingRecordPicked`: the plan with the record merged into the
  *   existing record picked (`chooseExisting`).
- * - `IncomingRecordsCombined`: the plan with the other constituents combined
- *   into the terminal one, and that one's edit set or cleared
- *   (`combineIncomingRecords`).
  * - `SamePersonQuestionAnswered`: the plan with the question answered
  *   (`answerSamePersonQuestion`).
  * - `RecordEditSet`: the plan with the record edited, or its edit removed
@@ -221,9 +208,9 @@ const isCombinedByAnswer = (plan: ImportPlan.Type, key: RecordKey.Type): boolean
  *
  * @returns `None` when `event` changes no plan: Write asked, an existing
  *   record picked or an edit for a record the plan holds no entry for, a
- *   pick `chooseExisting` refuses, and a combination `combineIncomingRecords`
+ *   pick `chooseExisting` refuses, and an answer `answerSamePersonQuestion`
  *   refuses. So does a choice that combines a record into an incoming
- *   record, which only `IncomingRecordsCombined` makes, and an edit of a
+ *   record, which only an answer makes, and an edit of a
  *   record combined into one, which writes nothing of its own. Nothing but
  *   `SamePersonQuestionAnswered` changes the choice of a record a
  *   same-person question asks about, or the edit of one it combines: a
@@ -249,12 +236,6 @@ const planChangedBy = ({
       Option.map(keysChosenAlone(plan, keys), (alone) => ImportPlan.reset(plan, alone)),
     ExistingRecordPicked: ({ key, existing }) =>
       Option.flatMap(keysChosenAlone(plan, [key]), () => chooseExisting(plan, key, existing)),
-    IncomingRecordsCombined: (combination) =>
-      [combination.terminal, ...combination.otherConstituents].some((key) =>
-        Option.isSome(ImportPlan.samePersonQuestionAbout(plan, key))
-      )
-        ? Option.none()
-        : Either.getRight(combineIncomingRecords(plan, combination)),
     SamePersonQuestionAnswered: ({ key, answer }) => answerSamePersonQuestion(plan, key, answer),
     RecordEditSet: ({ key, edit }) =>
       Option.exists(

@@ -34,7 +34,6 @@ import { plannedBatchOf } from '../testing/planned-batch.test-helpers.ts'
 import { planAsSuggestedOf, resolutionOf } from '../testing/resolve-plan.test-helpers.ts'
 import { answerSamePersonQuestion, combinedRecordOf } from './answer-same-person-question.ts'
 import { carryChoicesOver } from './carry-choices-over.ts'
-import { combineCandidatesOfType } from './combine-incoming-records.ts'
 import { countTotals } from './resolve/count-totals.ts'
 import * as ImportWrite from './resolve/import-write.ts'
 import * as ReviewMachine from './review-machine.ts'
@@ -222,7 +221,7 @@ describe('A record a same-person question asks about', () => {
     ).toEqual([3, 3])
   })
 
-  it('should be changed by its answer alone: no choice, reset, pick or combination of its own changes the plan', () => {
+  it('should be changed by its answer alone: no choice, reset or edit of its own changes the plan', () => {
     // Arrange
     const { Event } = ReviewMachine
     const keys = [keyOf(fromLab)]
@@ -235,16 +234,10 @@ describe('A record a same-person question asks about', () => {
       Event.ChoiceMade({ keys, choice: RecordChoice.DontAdd() }),
       Event.ChoicesReset({ keys }),
       Event.RecordEditSet({ key: keyOf(fromLab), edit: Option.none() }),
-      Event.IncomingRecordsCombined({
-        terminal: keyOf(fromClinic),
-        otherConstituents: keys,
-        editOfTerminal: Option.none(),
-      }),
     ].map((event) => ReviewMachine.apply({ state, event })._tag)
 
     // Assert
-    expect(outcomes).toEqual(['Unchanged', 'Unchanged', 'Unchanged', 'Unchanged'])
-    expect(combineCandidatesOfType(state.review.plan, 'Patient')).toEqual([])
+    expect(outcomes).toEqual(['Unchanged', 'Unchanged', 'Unchanged'])
   })
 
   it('should be passed over by a choice made for several records, which the others take', () => {

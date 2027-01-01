@@ -10,6 +10,7 @@ import { Either, Array as Arr, FastCheck as fc, HashSet, Option, pipe, type Reco
 import {
   LogicalReferenceMap,
   ImportPlan,
+  PlanEntry,
   type IncomingRecord,
   IncomingResource,
   type FileSetRecord,
@@ -35,11 +36,7 @@ import {
 } from '../../testing/import-plan.test-helpers.ts'
 import { planOf } from '../../testing/resolve-plan.test-helpers.ts'
 import { otherRecordCollidingWith } from '../choose-existing.ts'
-import {
-  combineCandidatesOfType,
-  combineIncomingRecords,
-  recordsToCombineOf,
-} from '../combine-incoming-records.ts'
+import { combineIncomingRecords, recordsToCombineOf } from '../combine-incoming-records.ts'
 
 /**
  * A generated import for the properties of resolving a plan again and
@@ -449,7 +446,7 @@ const pickOf = <A>(options: readonly A[], option: number): Option.Option<A> =>
 
 /**
  * `plan` after one combination of incoming records: two of the records of
- * one type that can be combined (`combineCandidatesOfType`), or three when
+ * one type that can be combined, or three when
  * `option` is odd, starting at `index` among them counted round, the first
  * in merge order terminal (`recordsToCombineOf`). The terminal record
  * is edited by `option` among its type's edits when half of `option` is
@@ -463,9 +460,12 @@ const afterCombineStep = (
 ): ImportPlan.Type => {
   const combinableByType = Arr.dedupe(plan.entries.map(IncomingResource.resourceTypeOf))
     .map((resourceType) =>
-      combineCandidatesOfType(plan, resourceType)
-        .filter(({ refusal }) => Option.isNone(refusal))
-        .map(({ entry }) => entry)
+      plan.entries.filter(
+        (entry) =>
+          IncomingResource.resourceTypeOf(entry) === resourceType &&
+          !RecordReviewed.isCombinedIntoIncoming(entry) &&
+          !PlanEntry.hasIdentityMatchThatMayBeItsOwn(entry)
+      )
     )
     .filter((entries) => entries.length >= 2)
   return pipe(

@@ -101,11 +101,8 @@ const existingRecordIn = (
  *   server record never offered, so they decide again and it is `None`. It
  *   is `None` too for a record only its edit, which is not carried over,
  *   names a patient of ({@link onlyEditNamesPatient}).
- * - A combination into an incoming record is carried over as it is, unless
- *   `toPlan` holds no record under its key, or `toEntry` has a match
- *   `fromEntry` lacked, as for Save as new, or an identity match on the
- *   server that may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`),
- *   which is where it goes.
+ * - A combination into an incoming record is not: only a same-person
+ *   question's answer makes one, and a read again asks that afresh.
  * - Don't add is carried over as it is.
  */
 const choiceCarriedOverOf = ({
@@ -144,14 +141,7 @@ const choiceCarriedOverOf = ({
         })
       )
     }),
-    Match.tag('CombineIntoIncomingRecord', ({ nextConstituent }) => {
-      const goesToServerRecord = PlanEntry.hasIdentityMatchThatMayBeItsOwn(toEntry)
-      const hasMatchNotYetOffered = hasNewMatch({ fromEntry, toEntry })
-      const isOtherRecordGone = !ImportPlan.has(toPlan, nextConstituent)
-      return goesToServerRecord || hasMatchNotYetOffered || isOtherRecordGone
-        ? Option.none()
-        : Option.some(choice)
-    }),
+    Match.tag('CombineIntoIncomingRecord', () => Option.none()),
     Match.tag('SaveAsNewRecord', () => {
       const hasMatchNotYetOffered = hasNewMatch({ fromEntry, toEntry })
       if (hasMatchNotYetOffered) return Option.none()
@@ -225,9 +215,7 @@ const onlyEditNamesPatient = ({
  * makes it another record: a health card province changing a Patient's
  * identifier, for example.
  *
- * A combination into an incoming record is carried over, unless its own record is
- * read again with a match it lacked or with an identity match that may be
- * its own, or the other record is no longer in the plan. Don't add is
+ * No choice a same-person question's answer made is carried over. Don't add is
  * carried over as it is, and so is Save as new, but for two records.
  * One is read again with a match it lacked, whatever its grade: the
  * reviewer chose Save as new with that server record never offered, and it
