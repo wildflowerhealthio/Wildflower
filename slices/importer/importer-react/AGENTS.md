@@ -658,8 +658,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       decision included; any other is a plain row. Each says its state when
       it has one: what became of the record it names, by its label
       (`LABEL_WORDING`'s `referencedState`: "New", "Updated", "Linked", "Not
-      added", "Not needed", "Combined", "Combined, needs a decision",
-      "Select…" while it has no choice), or "Display only".
+      added", "Not needed", "Combined", "Select…" while it has no choice), or "Display only".
     - `record-edit/record-edit-links.tsx` — `RecordEditLinks`: under a
       divider, the link **Edit JSON**, which reads **Change edit** once the
       record is edited, beside **Remove edit**

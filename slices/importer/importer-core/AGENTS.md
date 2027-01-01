@@ -857,8 +857,9 @@ gives candidates, grading turns them into matches
   only `possible` still counts, unless the stored patient is evidently
   someone else: that grade alone says only that whose record it is is not
   known.
-  Such a record goes to the server record, never into another incoming one
-  (`combineIncomingRecords`, `carryChoicesOver`). Its tests pin it true for
+  Such a record goes to the server record, never into another incoming one:
+  no same-person question asks about it (`SamePersonQuestion.questionsAbout`).
+  Its tests pin it true for
   a server record carrying the record's identifier, and false when nothing
   is found, for a record by name alone, and for one carrying the
   identifier that is evidently a stranger. It also has
@@ -1856,13 +1857,11 @@ Beside it:
   records of one type that the plan holds; the record is the one that takes
   these outside that: named as terminal and as another constituent, of
   another type than the terminal one, a key the plan holds no entry for, or
-  no other constituent named), `GoesToExistingRecord` (the record has an
-  identity match on the server that may be its own) or
-  `RecordIsNotTerminal` (the record is combined into an incoming record
-  already, until an answer that does not combine it). The last two
-  are one rule for who can be in a combination, stated once
-  (`refusalIfInCombination`) and asked of the terminal constituent and of each
-  other constituent alike.
+  no other constituent named) or `RecordIsNotTerminal` (the record is
+  combined into an incoming record already, until an answer that does not
+  combine it). The last is the rule for who can be in a combination, stated
+  once (`refusalIfInCombination`) and asked of the terminal constituent and
+  of each other constituent alike.
   **`recordsToCombineOf(plan, keys)`** says which
   of several records is terminal: the first in merge order (decoded before
   implied, then plan order), the rest its other constituents in that
@@ -1983,9 +1982,7 @@ Beside it:
   reference to either landing on it, labelled `Create` and
   `CombinedIntoNewRecord`; into the server record the other merges into,
   adding its identifier and taking no field (`Update`), or linking when
-  that record carries it already; not added, on its own stub; and
-  undecided with it, labelled `Open` and `CombinedIntoUndecidedRecord`,
-  the write blocked on both. They pin a chain followed
+  that record carries it already; and not added, on its own stub. They pin a chain followed
   to its end, and a record given back to the one it was combined into once
   that one's combination is undone. They pin several records combined at once into
   one Patient with every identifier, none combined when one is refused, a
@@ -1995,14 +1992,10 @@ Beside it:
   the edit a combination gave an undecided record kept when it is saved as new
   and removed when a server record is chosen for it, the
   combined record's removed, and the refusals: a record into itself, into
-  another type, a record or a record into one the plan does not hold, and
-  a record with an identity match that may be its own. Over every pair of
-  four records, two free, one with an identity match and one combined, they
-  pin that the combination refuses exactly those with one of the last two,
-  naming it. They pin one with an identity match that may be its own refused
-  also while which patient it names is only unknown; one whose identifier is
-  evidently a stranger's combined; and
-  that the first in merge order is terminal. Of implied records they pin one
+  another type, and a record or a record into one the plan does not hold.
+  Over every pair of four records, three free and one combined, they pin
+  that the combination refuses exactly those with the combined one, naming
+  it; and that the first in merge order is terminal. Of implied records they pin one
   written once a decoded record is combined into it; one combined into a kept
   record kept with it, its identifiers added, whether or not anything
   names it; a terminal one kept, with its identifier and its edit, when
@@ -2474,12 +2467,8 @@ read through the import's record key index (`RecordKeyIndex`,
   terminal record is saved as new, `id` that record's id, whose `Create`
   holds the one write; **`LinkToExisting`** `{ existingId }`, merged into
   a server record that nothing is written for; **`DontAdd`**;
-  **`CombinedIntoUndecidedRecord`**, a nonterminal constituent of a terminal
-  record the plan holds that nothing is decided for, waiting on that
-  record's decision; **`Open`**, nothing decided and the decision the
-  record's own (the terminal record, or a record whose chain of
-  combinations names a record the plan does not hold or comes back on
-  itself, as `ImportPlan.keysToDecide` names it); and
+  **`Open`**, nothing decided (`ImportPlan.keysToDecide` names the record
+  where it is decided); and
   **`Unneeded`**: an implied record that nothing written names, whose
   choice would otherwise have written something (saved it as new, or added
   a field, an edit, an identifier or a link to the server record it merges
@@ -2487,16 +2476,13 @@ read through the import's record key index (`RecordKeyIndex`,
   record goes by the terminal record: `CombinedIntoNewRecord` where
   that one is saved as new, `Update` or `LinkToExisting` where it merges
   into a server record, as a merge there taking no field is, and `DontAdd`
-  where it is not added, and `CombinedIntoUndecidedRecord` while it is
-  undecided. A **`LandedRecord`** says which of the last two it is by
-  `isNonterminalConstituent`, whether its terminal entry is another entry. Readers answer from it:
+  where it is not added. Readers answer from it:
   **`labelOf(resolved)`**, its tag, how the plan counts it
   (**`Label`**, the type of the `as const` tuple **`labels`**, which lists
-  every tag); **`isUndecided(resolved)`**, whether it is `Open` or
-  `CombinedIntoUndecidedRecord`, which blocks the write; **`idIfWrittenOrLinked(resolved)`**, the id it is
+  every tag); **`isUndecided(resolved)`**, whether it is `Open`, which
+  blocks the write; **`idIfWrittenOrLinked(resolved)`**, the id it is
   written under or links to, the new record's for `CombinedIntoNewRecord`,
-  `None` for `DontAdd`, `CombinedIntoUndecidedRecord`, `Open` and
-  `Unneeded`;
+  `None` for `DontAdd`, `Open` and `Unneeded`;
   **`writtenOf(resolved)`**, what is written for it, `None` but for
   `Create` and `Update`; **`createdOf(resolved)`**, the new record it
   is saved as, `None` but for `Create`; and
@@ -2504,8 +2490,7 @@ read through the import's record key index (`RecordKeyIndex`,
   provisional id is derived, `None` when it is minted. Totals and the write map over that list; nothing
   joins it by key. **`makeResolvedRecord(landed, written)`** makes one by
   one exhaustive match on what the choice that decides its record makes
-  of its resolved resource: nothing decided is `CombinedIntoUndecidedRecord`
-  for a nonterminal constituent (`isNonterminalConstituent`), else `Open`; saved as new is
+  of its resolved resource: nothing decided is `Open`; saved as new is
   `Create`, writing what `written` holds, else its new record; combined
   into a new record is `CombinedIntoNewRecord`; merged into existing is `Update`
   when `written` holds a write, and `LinkToExisting` when it holds none;
@@ -2574,10 +2559,7 @@ read through the import's record key index (`RecordKeyIndex`,
   resolved records under each `PlanResolution.Label`, every label present,
   and those listed under Needs a decision; how many records there are is
   **`recordsOf`** (their sum) and how many are open the count under `Open`:
-  the records waiting on a decision of their own, as many as
-  `ImportPlan.keysToDecide` names. A nonterminal constituent of an undecided
-  record counts under `CombinedIntoUndecidedRecord`, in its file set's
-  counts and overall.
+  the records waiting on a decision.
   A record nothing is written for though its choice would write something
   counts under `Unneeded`, never `Create` or `Update`. **`makeCounts`** holds
   a count under every label, in `PlanResolution.labels` order. **`FileSetCounts`** `{ fileSetId, counts }`,
@@ -2681,11 +2663,7 @@ read through the import's record key index (`RecordKeyIndex`,
   overall and per file set, grouping the resolved records by label; a
   record counts in the line of each set that holds or names it
   (`FileSetMember.memberOf`), once however many file-set records of it the set
-  has, the sets in the order a record is first in them. Its tests pin
-  a nonterminal constituent of an undecided record counted under
-  `CombinedIntoUndecidedRecord` and its terminal record alone under
-  `Open`, in each file set and overall, as many open as
-  `ImportPlan.keysToDecide` names.
+  has, the sets in the order a record is first in them.
 - `import-write-links.test.ts` runs two imports through `fileSetsOf`,
   `planImport`, `resolvePlan` and `ImportWrite.of`, the second against the
   server the first wrote: a server record's reference the first left

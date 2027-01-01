@@ -486,12 +486,12 @@ const pickOf = <A>(options: readonly A[], option: number): Option.Option<A> =>
 
 /**
  * `plan` after one combination of incoming records: two of the records of
- * one type that can be combined, or three when
- * `option` is odd, starting at `index` among them counted round, the first
- * in merge order terminal (`recordsToCombineOf`). The terminal record
- * is edited by `option` among its type's edits when half of `option` is
- * odd. `plan` itself when no type has two such records, and when the
- * combination is refused.
+ * one type that can be combined, none with an identity match on the server
+ * that may be its own, or three when `option` is odd, starting at `index`
+ * among them counted round, the first in merge order terminal
+ * (`recordsToCombineOf`). The terminal record is edited by `option` among
+ * its type's edits when half of `option` is odd. `plan` itself when no
+ * type has two such records, and when the combination is refused.
  */
 const afterCombineStep = (
   plan: ImportPlan.Type,
