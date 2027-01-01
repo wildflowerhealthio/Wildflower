@@ -107,7 +107,10 @@ the host runs, in
     sign-in that is over, or without the scope, not at all. Each page's loader
     waits only on the home screen, and starts the rest without waiting on it
     (`readSetUpAppsUnlessServerNeedsUpdate`): what the server advertises
-    (remembered for the tab once it is a yes), then the set-up apps. A read
+    (remembered for the tab once it is a yes), then the set-up apps. Home's
+    loader alone also waits on that read, the first time and for at most a
+    second (`firstReadOfSetUpApps`), so the loading screen gives way to the
+    tiles and not to a Home that is still reading. A read
     that fails after one succeeded keeps the apps already read. A server that
     doesn't advertise what the launcher needs gets one state saying it needs
     an update, the same on Settings → Apps, and nothing is read of its apps or

@@ -60,9 +60,11 @@ const setUpAppsQueryOptions = (
  * For a route's loader: whether the signed-in server has what the launcher
  * needs, then, unless it is known not to, the apps set up on it. A server
  * known to need an update is read nothing of its apps, so its page shows
- * that it needs one. A loader starts this and doesn't wait on it: the page
- * shows the home screen at once, its apps once read, or says it couldn't
- * read them. Never rejects: the page's own queries hold each failure.
+ * that it needs one. Resolves once the read has answered or failed, and
+ * never rejects: the page's own queries hold each failure. A loader starts
+ * this without waiting on it, so its page shows the home screen at once and
+ * the apps once read; only Home's waits, a moment, the first time
+ * ({@link firstReadOfSetUpApps}).
  */
 const readSetUpAppsUnlessServerNeedsUpdate = async (
   queryClient: QueryClient,
@@ -75,7 +77,37 @@ const readSetUpAppsUnlessServerNeedsUpdate = async (
       () => undefined
     )
   if (serverHasWhatTheLauncherNeeds === false) return
-  void queryClient.query(setUpAppsQueryOptions(runAuthed)).catch(() => undefined)
+  await queryClient.query(setUpAppsQueryOptions(runAuthed)).catch(() => undefined)
+}
+
+/**
+ * How long Home's loader waits on the first read of the apps set up. Its
+ * tiles need that read, so a Home drawn before it is a header over "Reading
+ * the apps set up on your server…" that the tiles replace a moment later;
+ * waiting this long keeps the loading screen up until the tiles can be drawn.
+ * A read slower than this gets that line after all, with Settings in reach.
+ */
+const FIRST_READ_WAIT_MS = 1000
+
+/**
+ * For Home's loader: {@link readSetUpAppsUnlessServerNeedsUpdate}, waited on
+ * for at most {@link FIRST_READ_WAIT_MS} when nothing has been read of the
+ * apps yet, and not at all once something has: a later visit shows the apps
+ * already read while it reads them again.
+ */
+const firstReadOfSetUpApps = async (
+  queryClient: QueryClient,
+  runAuthed: RunAuthed
+): Promise<void> => {
+  const nothingReadYet = queryClient.getQueryData(SET_UP_APPS_QUERY_KEY) === undefined
+  const read = readSetUpAppsUnlessServerNeedsUpdate(queryClient, runAuthed)
+  if (!nothingReadYet) return
+  await Promise.race([
+    read,
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, FIRST_READ_WAIT_MS)
+    }),
+  ])
 }
 
 /** What a page has read of the apps set up on the server. */
@@ -157,6 +189,8 @@ const useSetUpAppsReading = (): SetUpAppsOnPage => {
 }
 
 export {
+  FIRST_READ_WAIT_MS,
+  firstReadOfSetUpApps,
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
   SetUpAppsReading,

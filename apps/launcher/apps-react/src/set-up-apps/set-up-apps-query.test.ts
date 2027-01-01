@@ -11,6 +11,8 @@ import {
   testRunAuthed,
 } from '../stub-server.test-helpers.tsx'
 import {
+  FIRST_READ_WAIT_MS,
+  firstReadOfSetUpApps,
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
   setUpAppsQueryOptions,
@@ -26,7 +28,13 @@ const needingAnUpdate = (request: { readonly method: string; readonly path: stri
     )
   )
 
+/** A server that never answers. */
+const stubSilentServer = (): void => {
+  vi.stubGlobal('fetch', () => new Promise<Response>(() => undefined))
+}
+
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   window.sessionStorage.clear()
 })
@@ -58,10 +66,7 @@ describe('readSetUpAppsUnlessServerNeedsUpdate', () => {
 
     await readSetUpAppsUnlessServerNeedsUpdate(queryClient, testRunAuthed)
 
-    // Started, not waited on.
-    await vi.waitFor(() => {
-      expect(queryClient.getQueryData(SET_UP_APPS_QUERY_KEY)).toEqual(serverCatalogSetUpApps)
-    })
+    expect(queryClient.getQueryData(SET_UP_APPS_QUERY_KEY)).toEqual(serverCatalogSetUpApps)
     expect(requests.filter(({ path }) => path === '/authorization/clients').length).toBe(1)
   })
 
@@ -75,5 +80,47 @@ describe('readSetUpAppsUnlessServerNeedsUpdate', () => {
       queryClient.getQueryData(SET_UP_APPS_QUERY_KEY),
       requests.map(({ path }) => path).toSorted(),
     ]).toEqual([undefined, ['/.well-known/smart-configuration', '/metadata']])
+  })
+})
+
+describe('firstReadOfSetUpApps', () => {
+  test('waits for the first read of the apps, so Home arrives with its tiles', async () => {
+    stubServer((request) =>
+      advertisingEverything(request).pipe(
+        Option.orElse(() => listingClients(serverCatalogSetUpApps)(request)),
+        Option.getOrElse(() => servingNothingElse(request))
+      )
+    )
+    const queryClient = new QueryClient()
+
+    await firstReadOfSetUpApps(queryClient, testRunAuthed)
+
+    expect(queryClient.getQueryData(SET_UP_APPS_QUERY_KEY)).toEqual(serverCatalogSetUpApps)
+  })
+
+  test('stops waiting on a slow first read, so Home says it is reading', async () => {
+    vi.useFakeTimers()
+    stubSilentServer()
+    const waited = vi.fn()
+
+    void firstReadOfSetUpApps(new QueryClient(), testRunAuthed).then(waited)
+
+    await vi.advanceTimersByTimeAsync(FIRST_READ_WAIT_MS - 1)
+    expect(waited).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(waited).toHaveBeenCalledOnce()
+  })
+
+  test('does not wait once the apps have been read: a later visit shows those', async () => {
+    vi.useFakeTimers()
+    stubSilentServer()
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(SET_UP_APPS_QUERY_KEY, serverCatalogSetUpApps)
+    const waited = vi.fn()
+
+    void firstReadOfSetUpApps(queryClient, testRunAuthed).then(waited)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(waited).toHaveBeenCalledOnce()
   })
 })
