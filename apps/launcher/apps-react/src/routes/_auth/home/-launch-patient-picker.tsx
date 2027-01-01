@@ -27,10 +27,17 @@ const patientsUnreadMessageOf = (pickedPatient: Option.Option<PatientOption>): s
     Option.getOrElse(() => 'with no patient')
   )}.`
 
+/** What Home says of the patients its server listed that couldn't be read, so aren't offered. */
+const patientsUnlistedMessageOf = (droppedEntryCount: number): string =>
+  droppedEntryCount === 1
+    ? '1 patient on your server couldn’t be read and isn’t listed.'
+    : `${droppedEntryCount} patients on your server couldn’t be read and aren’t listed.`
+
 /**
  * The choice of who apps are opened for on the server at `fhirBaseUrl`:
  * "No patient", which a tab starts with, or one of the server's first
- * patients, a full page of which is said to be only the first. While the
+ * patients, a full page of which is said to be only the first, and any
+ * that couldn't be read counted beneath the list. While the
  * patients are being read, or can't be, it says so above the choice, which
  * still offers "No patient" and the patient already picked.
  */
@@ -45,9 +52,11 @@ const LaunchPatientChoice = ({ fhirBaseUrl }: { readonly fhirBaseUrl: string }):
   }
   // The picked patient stays a choice whatever the server's patients read as.
   const patients = Array.dedupeWith(
-    [...(serverPatients.data ?? []), ...Option.toArray(pickedPatient)],
+    [...(serverPatients.data?.patients ?? []), ...Option.toArray(pickedPatient)],
     (patient, other) => patient.id === other.id
   )
+  const droppedEntryCount = serverPatients.data?.droppedEntryCount ?? 0
+  const entriesRead = (serverPatients.data?.patients.length ?? 0) + droppedEntryCount
   return (
     <div className={styles['launch-patient-picker']}>
       {serverPatients.isPending ? (
@@ -69,7 +78,7 @@ const LaunchPatientChoice = ({ fhirBaseUrl }: { readonly fhirBaseUrl: string }):
           </button>
         </>
       ) : null}
-      {serverPatients.isSuccess && !Array.isNonEmptyReadonlyArray(patients) ? (
+      {serverPatients.isSuccess && entriesRead === 0 && Option.isNone(pickedPatient) ? (
         <p className="text-body-3">
           No patients are on your server yet, so apps open with no patient.
         </p>
@@ -87,7 +96,10 @@ const LaunchPatientChoice = ({ fhirBaseUrl }: { readonly fhirBaseUrl: string }):
           }}
         />
       )}
-      {(serverPatients.data?.length ?? 0) >= LAUNCH_PATIENTS_PAGE_SIZE ? (
+      {droppedEntryCount > 0 ? (
+        <p className="text-body-3">{patientsUnlistedMessageOf(droppedEntryCount)}</p>
+      ) : null}
+      {entriesRead >= LAUNCH_PATIENTS_PAGE_SIZE ? (
         <p className="text-body-3">
           Only the first {LAUNCH_PATIENTS_PAGE_SIZE} patients on your server are listed.
         </p>

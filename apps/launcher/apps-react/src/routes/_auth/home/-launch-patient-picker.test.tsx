@@ -107,6 +107,7 @@ describe('<LaunchPatientPicker>', () => {
     })
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByRole('radiogroup', { name: 'Open apps for' })).toBeDefined()
+    expect(screen.queryByText(/couldn’t be read/u)).toBeNull()
   })
 
   test('a pick goes out on the next launch, survives a reload of the tab, and "No patient" takes it back', async () => {
@@ -201,6 +202,43 @@ describe('<LaunchPatientPicker>', () => {
 
     await screen.findByRole('radio', { name: 'patient-0' })
     expect(screen.queryByText(/Only the first/u)).toBeNull()
+  })
+
+  test.each([
+    [1, '1 patient on your server couldn’t be read and isn’t listed.'],
+    [3, '3 patients on your server couldn’t be read and aren’t listed.'],
+  ])(
+    'says so beneath the list when %i of the server’s patients can’t be read',
+    async (count, line) => {
+      const unreadable = globalThis.Array.from({ length: count }, (_, index) => ({
+        resourceType: 'Patient',
+        id: `snow-${index}`,
+        gender: 'M',
+      }))
+      stubServer(serverWith([lovelace, ...unreadable]))
+
+      renderWithQueryClient(<LaunchPatientPicker />)
+
+      expect(await screen.findByText(line)).toBeDefined()
+      expect(choices()).toEqual([
+        ['No patient', true],
+        ['Ada Lovelace · born 1815-12-10', false],
+      ])
+    }
+  )
+
+  test('a server whose only patients can’t be read is not said to have none', async () => {
+    stubServer(serverWith([{ resourceType: 'Patient', id: 'snow', gender: 'M' }]))
+
+    renderWithQueryClient(<LaunchPatientPicker />)
+
+    expect(
+      await screen.findByText('1 patient on your server couldn’t be read and isn’t listed.')
+    ).toBeDefined()
+    expect([choices(), screen.queryByText(/No patients are on your server/u)]).toEqual([
+      [['No patient', true]],
+      null,
+    ])
   })
 
   test('on a server with no patients, says apps open with no patient, in place of a choice of one', async () => {

@@ -97,9 +97,10 @@ the host runs, in
     be for: the first page (`LAUNCH_PATIENTS_PAGE_SIZE`, 50) of the server's
     `GET /Patient?_sort=family`, read with the session's bearer, so under
     the launcher's `system/*.cruds`. The answer is read with `fhir-r4`'s
-    `LoosePatientSearchset`: each entry decoded on its own as a
-    `PatientMinimal`, so one that doesn't read is left out (and the count
-    logged) while the others are kept. The endpoint is the launcher's own
+    `LoosePatientSearchset`: each match decoded on its own as a
+    `PatientMinimal`, so one that doesn't read is left out and counted
+    (`droppedEntryCount`, which `readLaunchPatients` hands on beside the
+    patients) while the others are kept. The endpoint is the launcher's own
     (`http-api-definition/patients.ts`), as every request of its goes through
     an `HttpApi` client: `fhir-r4`'s typed `Patient` search declares no
     `_sort`, and fails the whole searchset over one patient its strict
@@ -176,7 +177,9 @@ the host runs, in
     either way the choice still offers "No patient" and the patient already
     picked. A long list scrolls within itself, so the tiles stay in reach,
     and a full page says "Only the first 50 patients on your server are
-    listed." A server with no
+    listed." Patients the server listed that couldn't be read are counted
+    beneath the list ("1 patient on your server couldn’t be read and isn’t
+    listed."), never left out unsaid. A server with no
     patient gets a sentence in place of the choice. A bookmark gets no
     patient: nothing is launched for it. Above the tiles, Home
     offers each app set up on the server that the home screen neither shows

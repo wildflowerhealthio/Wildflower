@@ -12,22 +12,15 @@ const LAUNCH_PATIENTS_PAGE_SIZE = 50
 
 /**
  * The server's first {@link LAUNCH_PATIENTS_PAGE_SIZE} patients, by family
- * name: every patient the session's token may read. An entry of the
- * search's answer that doesn't read as a patient (one with no `id`, which
- * no launch could name) is left out and logged, the others kept. Fails when
- * the search does.
+ * name: every patient the session's token may read, and how many entries of
+ * the search's answer were dropped for not reading as a patient (one with
+ * no `id`, which no launch could name, or with a `gender` that is no FHIR
+ * code), the others kept. Fails when the search does.
  */
-const readLaunchPatients = Effect.gen(function* () {
-  const client = yield* PatientsHttpApiClient
-  const { patients, droppedEntryCount } = yield* client.patients.SearchPatients({
+const readLaunchPatients = Effect.flatMap(PatientsHttpApiClient, (client) =>
+  client.patients.SearchPatients({
     urlParams: { _sort: 'family', _count: LAUNCH_PATIENTS_PAGE_SIZE },
   })
-  if (droppedEntryCount > 0) {
-    yield* Effect.logWarning(
-      `${droppedEntryCount} entries of the server’s patient search didn’t read as patients, and are left out`
-    )
-  }
-  return patients
-})
+)
 
 export { LAUNCH_PATIENTS_PAGE_SIZE, readLaunchPatients }

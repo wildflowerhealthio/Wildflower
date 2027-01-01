@@ -5,7 +5,7 @@ import { LAUNCH_PATIENTS_PAGE_SIZE, readLaunchPatients } from '../index.ts'
 import { runAgainstServer, SERVER_ORIGIN } from '../test-server.test-helpers.ts'
 
 describe('readLaunchPatients', () => {
-  it('asks for the first page of patients by family name, and keeps each that reads as one, whatever the others are', async () => {
+  it('asks for the first page of patients by family name, keeps each that reads as one, and counts the others', async () => {
     const { outcome, requests } = await runAgainstServer(readLaunchPatients, () => ({
       status: 200,
       body: {
@@ -31,16 +31,19 @@ describe('readLaunchPatients', () => {
       },
     }))
     expect({ outcome, sent: requests.map(({ method, url }) => `${method} ${url}`) }).toEqual({
-      outcome: Either.right([
-        {
-          resourceType: 'Patient',
-          id: 'lovelace',
-          name: [{ given: ['Ada'], family: 'Lovelace' }],
-          birthDate: '1815-12-10',
-          gender: null,
-        },
-        { resourceType: 'Patient', id: 'osler', name: [], birthDate: null, gender: null },
-      ]),
+      outcome: Either.right({
+        patients: [
+          {
+            resourceType: 'Patient',
+            id: 'lovelace',
+            name: [{ given: ['Ada'], family: 'Lovelace' }],
+            birthDate: '1815-12-10',
+            gender: null,
+          },
+          { resourceType: 'Patient', id: 'osler', name: [], birthDate: null, gender: null },
+        ],
+        droppedEntryCount: 2,
+      }),
       sent: [`GET ${SERVER_ORIGIN}/Patient?_sort=family&_count=${LAUNCH_PATIENTS_PAGE_SIZE}`],
     })
   })
@@ -50,7 +53,7 @@ describe('readLaunchPatients', () => {
       status: 200,
       body: { resourceType: 'Bundle', type: 'searchset' },
     }))
-    expect(outcome).toEqual(Either.right([]))
+    expect(outcome).toEqual(Either.right({ patients: [], droppedEntryCount: 0 }))
   })
 
   it('fails when the search is refused', async () => {

@@ -67,6 +67,13 @@ const readPickedLaunchPatient: Effect.Effect<
   SignedInFhirBase
 > = Effect.map(signedInFhirBaseUrl, pickedLaunchPatientAt)
 
+/** The server's patients as Home offers them, and how many it listed that couldn't be read. */
+interface LaunchPatientsRead {
+  readonly patients: readonly PatientOption[]
+  /** How many entries of the server's answer did not read as a patient, so are not among `patients`. */
+  readonly droppedEntryCount: number
+}
+
 /**
  * The patients a launch can be for (`readLaunchPatients`) on the server at
  * `fhirBaseUrl`, which `runAuthed` is signed in to, as options. A failed
@@ -77,18 +84,19 @@ const launchPatientsQueryOptions = (
   runAuthed: RunAuthed,
   fhirBaseUrl: string
 ): UseQueryOptions<
-  readonly PatientOption[],
+  LaunchPatientsRead,
   Error,
-  readonly PatientOption[],
+  LaunchPatientsRead,
   readonly ['launch-patients', string]
 > =>
   queryOptions({
     queryKey: ['launch-patients', fhirBaseUrl] as const,
     queryFn: () =>
       runAuthed(
-        Effect.map(readLaunchPatients, (patients): readonly PatientOption[] =>
-          patients.map(patientOptionOf)
-        )
+        Effect.map(readLaunchPatients, ({ patients, droppedEntryCount }): LaunchPatientsRead => ({
+          patients: patients.map(patientOptionOf),
+          droppedEntryCount,
+        }))
       ),
     retry: 1,
   })
