@@ -94,7 +94,7 @@ describe('LoosePatientSearchset', () => {
   const lovelace = { resourceType: 'Patient', id: 'lovelace', birthDate: '1815-12' }
   const osler = { resourceType: 'Patient', id: 'osler' }
 
-  test('lists each entry that reads as a patient, in order, and counts the others but an outcome', () => {
+  test('lists each match that reads as a patient, in order, counting the others, and leaves out what is no match uncounted', () => {
     expect(
       decodeSearchset({
         resourceType: 'Bundle',
@@ -105,7 +105,10 @@ describe('LoosePatientSearchset', () => {
             resource: { resourceType: 'OperationOutcome', issue: [] },
             search: { mode: 'outcome' },
           },
+          { resource: { resourceType: 'Patient', id: 'curie' }, search: { mode: 'include' } },
           { resource: { resourceType: 'Patient' }, search: { mode: 'match' } },
+          { resource: { resourceType: 'Patient', id: 'snow', gender: 'M' } },
+          null,
           { resource: { resourceType: 'Practitioner', id: 'snow' } },
           { search: { mode: 'match' } },
           { resource: osler, search: null },
@@ -117,7 +120,18 @@ describe('LoosePatientSearchset', () => {
           { ...lovelace, name: [], gender: null },
           { ...osler, name: [], birthDate: null, gender: null },
         ],
-        droppedEntryCount: 3,
+        droppedEntryCount: 5,
+      })
+    )
+  })
+
+  test('an entry that is no entry costs the list nothing else', () => {
+    expect(
+      decodeSearchset({ resourceType: 'Bundle', entry: [null, { resource: osler }, 7] })
+    ).toEqual(
+      Either.right({
+        patients: [{ ...osler, name: [], birthDate: null, gender: null }],
+        droppedEntryCount: 2,
       })
     )
   })
