@@ -12,6 +12,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { HashSet, Option, type Record } from 'effect'
 
+import * as ChoiceGroup from './choice-group.ts'
 import * as Difference from './difference.ts'
 
 /**
@@ -51,7 +52,10 @@ const hasValue = (value: unknown): boolean =>
  * top-level field that differs between them (`diffJson`) and that
  * `incoming` has a value for. They are in the order `incoming`'s schema
  * encodes its fields. A difference fills a gap when `existing` has no value
- * for its field, and overwrites one otherwise.
+ * for its field, and overwrites one otherwise. A value `existing` states in
+ * another form of the field's choice element (`ChoiceGroup.otherFormsOf`:
+ * a `deceasedBoolean` where `incoming` has a `deceasedDateTime`) is a value
+ * for it: taking the field replaces that one, so it overwrites.
  *
  * @param incoming - The incoming record merged in
  * @param existing - The existing record it merges into, as it stands
@@ -81,6 +85,11 @@ const differencesOf = (
       typeof field === 'string' ? [field] : []
     )
   )
+  const existingStates = (field: string): boolean =>
+    hasValue(existingFields[field]) ||
+    ChoiceGroup.otherFormsOf(incoming.resourceType, field).some((form) =>
+      hasValue(existingFields[form])
+    )
   return Object.keys(incomingFields)
     .filter(
       (field) =>
@@ -89,9 +98,7 @@ const differencesOf = (
         hasValue(incomingFields[field])
     )
     .map((field) =>
-      hasValue(existingFields[field])
-        ? Difference.Overwrites({ field })
-        : Difference.FillsGap({ field })
+      existingStates(field) ? Difference.Overwrites({ field }) : Difference.FillsGap({ field })
     )
 }
 
@@ -109,14 +116,22 @@ const differencesOf = (
  * either side (an empty list, a `null`) has no value there. `identifier` is
  * never removed: the write keeps the existing record's own and adds those
  * the import brings (`IdentifierUnion.union`). A narrative (`text`) or the
- * rest of `meta`, though never a difference, is removed like any field.
+ * rest of `meta`, though never a difference, is removed like any field. A
+ * field `incoming` states in another form of its choice element
+ * (`ChoiceGroup.otherFormsOf`) is replaced, not removed: it is that form's
+ * difference.
  */
 const fieldsRemovedBy = (incoming: FhirResource, existing: FhirResource): readonly string[] => {
   const incomingFields = fieldsOf(incoming)
   const existingFields = fieldsOf(existing)
   return Object.keys(existingFields).filter(
     (field) =>
-      field !== 'identifier' && hasValue(existingFields[field]) && !hasValue(incomingFields[field])
+      field !== 'identifier' &&
+      hasValue(existingFields[field]) &&
+      !hasValue(incomingFields[field]) &&
+      !ChoiceGroup.otherFormsOf(existing.resourceType, field).some((form) =>
+        hasValue(incomingFields[form])
+      )
   )
 }
 

@@ -192,6 +192,18 @@ describe('FieldValueText.differenceValuesOf', () => {
     })
   })
 
+  it('says what the existing record states in another form of the field’s choice element, under that form’s name', () => {
+    const existing = storedOf({ ...tyraWire({ deceasedBoolean: false }), id: 's-1' })
+    const incoming = storedOf({ ...tyraWire({ deceasedDateTime: '2020-01-01' }), id: 's-2' })
+
+    expect(
+      Option.map(
+        FieldValueText.differenceValuesOf(NOW, 'deceasedDateTime', existing, incoming).existing,
+        ({ text }) => text
+      )
+    ).toEqual(Option.some('deceasedBoolean: false'))
+  })
+
   it('says each side as its JSON when two different values read alike', () => {
     // The same identifier value under two systems: shown by value alone, they read alike.
     const existing = storedOf({
