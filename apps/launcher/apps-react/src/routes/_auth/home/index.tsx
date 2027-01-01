@@ -210,21 +210,18 @@ const SettingUpHomeScreen = (): JSX.Element => {
 /**
  * A stored home screen this build can't show but may replace, one an older
  * launcher saved or whose text is damaged: `message` says which, with a way
- * to start a new one, which replaces it once `replacing` is confirmed,
- * keeping `keptBookmarks`. Never written over unasked.
+ * to start a new one, which replaces it once `replacing` is confirmed.
+ * Never written over unasked.
  */
 const UnshownHomeScreen = ({
   storedHomeScreen,
   message,
   replacing,
-  keptBookmarks,
 }: {
   readonly storedHomeScreen: StoredHomeScreen
   readonly message: string
   /** What the confirmation says a new start replaces it with. */
   readonly replacing: string
-  /** The bookmarks of the stored home screen a new start keeps. */
-  readonly keptBookmarks: readonly HomeScreen.Bookmark[]
 }): JSX.Element => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
@@ -237,7 +234,7 @@ const UnshownHomeScreen = ({
         ...setUpAppsQueryOptions(runAuthed),
         staleTime: 'static',
       })
-      return runAuthed(startNewHomeScreen(storedHomeScreen, setUpApps, keptBookmarks))
+      return runAuthed(startNewHomeScreen(storedHomeScreen, setUpApps))
     },
     onSuccess: (started) => {
       queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(started))
@@ -799,13 +796,12 @@ const AppsHomeBody = ({
                   <CheckForNewerVersionButton />
                 </HomeScreenState>
               )),
-              Match.tag('FromOlderLauncher', ({ bookmarks }) => (
+              Match.tag('FromOlderLauncher', () => (
                 <UnshownHomeScreen
                   key="older"
                   storedHomeScreen={stored}
                   message={FROM_OLDER_LAUNCHER_MESSAGE}
                   replacing="Your saved home screen will be replaced by the apps that came with your server, and your bookmarks kept. This can’t be undone."
-                  keptBookmarks={bookmarks}
                 />
               )),
               Match.tag('Damaged', () => (
@@ -814,7 +810,6 @@ const AppsHomeBody = ({
                   storedHomeScreen={stored}
                   message={DAMAGED_MESSAGE}
                   replacing="Your saved home screen, bookmarks included, will be replaced by the apps that came with your server. This can’t be undone."
-                  keptBookmarks={[]}
                 />
               )),
               Match.exhaustive

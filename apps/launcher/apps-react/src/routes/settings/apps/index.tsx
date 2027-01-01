@@ -66,10 +66,12 @@ const rowOfHomeTile = (homeTile: HomeTile): ItemListItem =>
         subtitle: launchPageHostOf(homeTile.setUpApp),
       }
 
-/** What a reader can do on this page to the home screen, beyond resetting it. */
+/** What a reader can do on this page to the home screen. */
 interface HomeScreenEdits {
   /** Puts the app registered for `softwareId` at the end of the home screen. */
   readonly addToHomeScreen: (softwareId: string) => void
+  /** Puts the home screen back to the one a first run writes, failing with why it wasn't. */
+  readonly resetHomeScreen: () => Promise<unknown>
   /** Whether a change to the home screen is being saved. */
   readonly isSaving: boolean
   /** Why the last change was not saved, until the next one. */
@@ -82,14 +84,11 @@ interface HomeScreenEdits {
  * way to add it, then a way to reset it.
  */
 const HomeScreenEntries = ({
-  storedHomeScreen,
   homeScreen,
   setUpAppsOnPage,
   homeScreenEdits,
   focusesEntries,
 }: {
-  readonly storedHomeScreen: StoredHomeScreen
-  /** The home screen `storedHomeScreen` holds. */
   readonly homeScreen: HomeScreen.Type
   readonly setUpAppsOnPage: SetUpAppsOnPage
   readonly homeScreenEdits: HomeScreenEdits
@@ -117,8 +116,7 @@ const HomeScreenEntries = ({
   // An app added to the home screen leaves this list for the one above: focus
   // follows it there, to that list's heading, after the next render, the
   // one the click's change causes (the row shown in its new list at once,
-  // the save begun). A reset sends focus there too, once the page shows the
-  // home screen it stored.
+  // the save begun). A reset sends it there too, once the reset is stored.
   const focusesEntriesNext = useRef(false)
   useEffect(() => {
     if (!focusesEntriesNext.current) return
@@ -178,11 +176,11 @@ const HomeScreenEntries = ({
         Option.getOrNull
       )}
       <ResetHomeScreen
-        storedHomeScreen={storedHomeScreen}
-        isSaving={homeScreenEdits.isSaving}
-        onReset={() => {
+        resetHomeScreen={async () => {
+          await homeScreenEdits.resetHomeScreen()
           focusesEntriesNext.current = true
         }}
+        isSaving={homeScreenEdits.isSaving}
       />
     </>
   )
@@ -219,14 +217,12 @@ const AppsListBody = ({
 }: AppsListBodyProps): JSX.Element => {
   const serverNeedsUpdate = Option.contains(serverHasWhatTheLauncherNeeds, false)
   const shownHomeScreen = storedHomeScreen.pipe(
-    Option.flatMap((stored) =>
-      HomeScreenText.$is('Readable')(stored.text)
-        ? Option.some({ stored, homeScreen: stored.text.homeScreen })
-        : Option.none()
+    Option.flatMap(({ text }) =>
+      HomeScreenText.$is('Readable')(text) ? Option.some(text.homeScreen) : Option.none()
     )
   )
   // Only a home screen listed with a bookmark on it has a bookmark to tap.
-  const listsABookmark = Option.exists(shownHomeScreen, ({ homeScreen }) =>
+  const listsABookmark = Option.exists(shownHomeScreen, (homeScreen) =>
     Array.some(HomeScreen.knownEntriesOf(homeScreen), ({ type }) => type === 'bookmark')
   )
   return (
@@ -272,10 +268,9 @@ const AppsListBody = ({
           <AppCatalogNote setUpApps={setUpAppsOf(setUpAppsOnPage.reading)} />
           <HomeScreenUnchangeableNotice storedHomeScreen={storedHomeScreen} />
           {shownHomeScreen.pipe(
-            Option.map(({ stored, homeScreen }) => (
+            Option.map((homeScreen) => (
               <HomeScreenEntries
                 key="entries"
-                storedHomeScreen={stored}
                 homeScreen={homeScreen}
                 setUpAppsOnPage={setUpAppsOnPage}
                 homeScreenEdits={homeScreenEdits}
@@ -299,7 +294,7 @@ const AppsListBody = ({
 const AppsListScreen = (): JSX.Element => {
   const { data: storedHomeScreen } = useStoredHomeScreen()
   const setUpAppsOnPage = useSetUpAppsReading()
-  const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
+  const { changeHomeScreen, resetHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
   const serverSupport = useServerHasWhatTheLauncherNeeds()
   const { focus } = Route.useSearch()
   const navigate = Route.useNavigate()
@@ -316,6 +311,7 @@ const AppsListScreen = (): JSX.Element => {
         addToHomeScreen: (softwareId) => {
           changeHomeScreen((homeScreen) => HomeScreen.withApp(homeScreen, softwareId))
         },
+        resetHomeScreen,
         isSaving,
         saveFailure,
       }}

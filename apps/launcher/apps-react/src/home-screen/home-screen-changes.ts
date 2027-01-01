@@ -4,14 +4,20 @@ import {
   HomeScreenChangedElsewhere,
   HomeScreenText,
   saveHomeScreen,
+  startNewHomeScreen,
   type StoredHomeScreen,
 } from '@wildflowerhealthio/apps-core-js'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Effect, type Layer, Option } from 'effect'
 
 import { type RuntimeLayer, useRunAuthed } from '../router-context.ts'
+import { setUpAppsQueryOptions } from '../set-up-apps/set-up-apps-query.ts'
 import { runFirstRun } from './first-run.ts'
-import { HOME_SCREEN_QUERY_KEY, homeScreenQueryOptions } from './home-screen-query.ts'
+import {
+  HOME_SCREEN_QUERY_KEY,
+  homeScreenCanBeChanged,
+  homeScreenQueryOptions,
+} from './home-screen-query.ts'
 
 /** A change to the home screen: the home screen it makes of the one there is. */
 type HomeScreenChange = (homeScreen: HomeScreen.Type) => HomeScreen.Type
@@ -70,6 +76,14 @@ interface HomeScreenChanges {
    * is read, as {@link changeHomeScreen} does.
    */
   readonly changeHomeScreenReading: (change: HomeScreenReadingChange) => void
+  /**
+   * Replaces the home screen with the one a first run writes
+   * (`startNewHomeScreen`), queued with the changes, over the home screen
+   * as read once its turn comes; nothing when that is one this build may
+   * not change. Answers the home screen as stored, or fails with why it
+   * wasn't, reading it again. A failure is the caller's to show.
+   */
+  readonly resetHomeScreen: () => Promise<StoredHomeScreen>
   /** Whether any change to the home screen is being saved on this page. */
   readonly isSaving: boolean
   /** Why this hook's last change was not saved, until its next one. */
@@ -105,11 +119,7 @@ const reading =
   (homeScreen) =>
     Effect.succeed(change(homeScreen))
 
-/**
- * The one queue every change to the home screen on a page goes through, in
- * order: the mutation key and scope of each, a reset from Settings among
- * them, so `isSaving` counts every one.
- */
+/** The one queue every change to the home screen on a page goes through, in order. */
 const HOME_SCREEN_CHANGES = 'home-screen-changes'
 
 /**
@@ -127,15 +137,17 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
   const showStored = (storedHomeScreen: StoredHomeScreen): void => {
     queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(storedHomeScreen))
   }
+  // The home screen as stored once a change's turn comes, no read in flight
+  // to land over what the change writes.
+  const readHomeScreen = async (): Promise<Option.Option<StoredHomeScreen>> => {
+    await queryClient.cancelQueries({ queryKey: HOME_SCREEN_QUERY_KEY })
+    return queryClient.query({ ...homeScreenQueryOptions(runAuthed), staleTime: 'static' })
+  }
   const mutation = useMutation({
     mutationKey: [HOME_SCREEN_CHANGES],
     scope: { id: HOME_SCREEN_CHANGES },
     mutationFn: async (change: HomeScreenReadingChange): Promise<StoredHomeScreen> => {
-      await queryClient.cancelQueries({ queryKey: HOME_SCREEN_QUERY_KEY })
-      const read = await queryClient.query({
-        ...homeScreenQueryOptions(runAuthed),
-        staleTime: 'static',
-      })
+      const read = await readHomeScreen()
       const current = Option.isSome(read) ? read.value : await runFirstRun(runAuthed, queryClient)
       showStored(current)
       return runAuthed(
@@ -149,6 +161,26 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
           )
         })
       )
+    },
+    onSuccess: showStored,
+    onError: async () => {
+      await queryClient.invalidateQueries({ queryKey: HOME_SCREEN_QUERY_KEY })
+    },
+  })
+  const reset = useMutation({
+    mutationKey: [HOME_SCREEN_CHANGES],
+    scope: { id: HOME_SCREEN_CHANGES },
+    mutationFn: async (): Promise<StoredHomeScreen> => {
+      const read = await readHomeScreen()
+      if (Option.isNone(read)) return runFirstRun(runAuthed, queryClient)
+      if (!homeScreenCanBeChanged(read)) return read.value
+      // The apps the page has read as set up, read now if they aren't yet:
+      // a read that fails resets nothing.
+      const setUpApps = await queryClient.query({
+        ...setUpAppsQueryOptions(runAuthed),
+        staleTime: 'static',
+      })
+      return runAuthed(startNewHomeScreen(read.value, setUpApps))
     },
     onSuccess: showStored,
     onError: async () => {
@@ -173,10 +205,11 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
         () => undefined
       )
     },
+    resetHomeScreen: () => reset.mutateAsync(),
     isSaving: changesInFlight > 0,
     saveFailure: Option.fromNullable(mutation.error).pipe(Option.map(saveFailureOf)),
   }
 }
 
-export { HOME_SCREEN_CHANGES, HomeScreenSaveFailure, saveFailureOf, useHomeScreenChanges }
+export { HomeScreenSaveFailure, saveFailureOf, useHomeScreenChanges }
 export type { HomeScreenChange, HomeScreenChanges, HomeScreenReadingChange }

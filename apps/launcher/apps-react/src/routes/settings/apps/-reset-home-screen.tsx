@@ -1,87 +1,68 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { startNewHomeScreen, type StoredHomeScreen } from '@wildflowerhealthio/apps-core-js'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ConfirmDialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
-import { type JSX, useState } from 'react'
+import { type JSX, useEffect, useRef, useState } from 'react'
 
-import { HOME_SCREEN_CHANGES, saveFailureOf } from '../../../home-screen/home-screen-changes.ts'
-import { HOME_SCREEN_QUERY_KEY } from '../../../home-screen/home-screen-query.ts'
+import {
+  type HomeScreenSaveFailure,
+  saveFailureOf,
+} from '../../../home-screen/home-screen-changes.ts'
 import { HomeScreenSaveNotice } from '../../../home-screen/home-screen-save-notice.tsx'
-import { useRunAuthed } from '../../../router-context.ts'
-import { setUpAppsQueryOptions } from '../../../set-up-apps/set-up-apps-query.ts'
 import styles from './-reset-home-screen.module.css'
 
 /**
- * Reset home screen: after a confirmation, replaces `storedHomeScreen` with
- * the one a first run writes (`startNewHomeScreen`, keeping no bookmark), so
- * Home offers every other set-up app again. It queues with the page's other
- * changes to the home screen, and, as they do, writes over the version read
- * and reads the home screen again when the write fails, saying why above
- * its button.
+ * Reset home screen: after a confirmation, `resetHomeScreen`, which puts
+ * the home screen back to the one a first run writes. Why a reset failed is
+ * said above its button, which focus then goes back to once it can be
+ * pressed again; asking again clears it.
  */
 function ResetHomeScreen({
-  storedHomeScreen,
+  resetHomeScreen,
   isSaving,
-  onReset,
 }: {
-  readonly storedHomeScreen: StoredHomeScreen
-  /** Whether any change to the home screen is being saved on this page. */
+  /** Resets the home screen, failing with why it wasn't. */
+  readonly resetHomeScreen: () => Promise<unknown>
+  /** Whether any change to the home screen is being saved on this page, a reset among them. */
   readonly isSaving: boolean
-  /** Runs once the reset home screen is stored, before the page shows it. */
-  readonly onReset: () => void
 }): JSX.Element {
-  const runAuthed = useRunAuthed()
-  const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
-  const reset = useMutation({
-    mutationKey: [HOME_SCREEN_CHANGES],
-    scope: { id: HOME_SCREEN_CHANGES },
-    // The apps the page has read as set up, read now if they aren't yet: a
-    // read that fails resets nothing.
-    mutationFn: async () => {
-      const setUpApps = await queryClient.query({
-        ...setUpAppsQueryOptions(runAuthed),
-        staleTime: 'static',
-      })
-      return runAuthed(startNewHomeScreen(storedHomeScreen, setUpApps, []))
-    },
-    onSuccess: (resetHomeScreen) => {
-      onReset()
-      queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(resetHomeScreen))
-    },
-    onError: async () => {
-      await queryClient.invalidateQueries({ queryKey: HOME_SCREEN_QUERY_KEY })
-    },
-  })
+  const [resetFailure, setResetFailure] = useState(Option.none<HomeScreenSaveFailure>())
+  // A failed reset disabled the button, dropping focus: it goes back there
+  // once the button is enabled again.
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (Option.isSome(resetFailure) && !isSaving) buttonRef.current?.focus()
+  }, [resetFailure, isSaving])
   return (
     <div className={styles['reset-home-screen']}>
-      <HomeScreenSaveNotice
-        saveFailure={Option.fromNullable(reset.error).pipe(Option.map(saveFailureOf))}
-      />
+      <HomeScreenSaveNotice saveFailure={resetFailure} />
       <p className="text-body-3">
         Reset your home screen to start again with the apps that came with your server. Apps stay
         set up on your server.
       </p>
       <button
+        ref={buttonRef}
         type="button"
         className={cn('button-2', 'outline', styles['reset-home-screen__button'])}
         disabled={isSaving}
         onClick={() => {
+          setResetFailure(Option.none())
           setConfirming(true)
         }}
       >
-        {reset.isPending ? 'Resetting your home screen…' : 'Reset home screen'}
+        Reset home screen
       </button>
       <ConfirmDialog
         open={confirming}
         title="Reset your home screen?"
         confirmLabel="Reset home screen"
         destructive
-        pending={false}
+        pending={isSaving}
         onConfirm={() => {
           setConfirming(false)
-          reset.mutate()
+          resetHomeScreen().catch((failure: unknown) => {
+            setResetFailure(Option.some(saveFailureOf(failure)))
+          })
         }}
         onCancel={() => {
           setConfirming(false)
