@@ -35,7 +35,7 @@ fn seed_app(db: &TestDb) {
 }
 
 /// The approval of `app_query`'s scopes.
-const APPROVE_APP: &str = r#"{"approvedScopes":["patient/Patient.rs","patient/Observation.rs","offline_access"],"acknowledgedRegistrationChange":true}"#;
+const APPROVE_APP: &str = r#"{"approvedScopes":["patient/Patient.rs","patient/Observation.rs","offline_access"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#;
 
 /// A browser paired with `wildflower/launch` and `patient/Patient.rs` alone:
 /// it falls short of `app_query` by `patient/Observation.rs`.

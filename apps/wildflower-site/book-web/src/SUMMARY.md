@@ -142,6 +142,7 @@
   - [Session Widening](authorization-server/integration-tests/session-widening.md)
   - [Wait Page](authorization-server/integration-tests/wait-page.md)
   - [Consent Card](authorization-server/integration-tests/consent-card.md)
+  - [Standing Grant Patient](authorization-server/integration-tests/standing-grant-patient.md)
   - [Approval Scopes](authorization-server/integration-tests/approval-scopes.md)
   - [Device Code](authorization-server/integration-tests/device-code.md)
   - [Device Page](authorization-server/integration-tests/device-page.md)

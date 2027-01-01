@@ -74,7 +74,9 @@ async fn auth_code_grant_happy_path_end_to_end() {
         .header("host", "127.0.0.1")
         .header("authorization", format!("Bearer {owner_token}"))
         .header("content-type", "application/json"),
-        Body::from(r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false}"#),
+        Body::from(
+            r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
+        ),
     );
     let res = g.router.clone().oneshot(approve).await.expect("oneshot");
     assert_eq!(res.status(), StatusCode::OK);
@@ -254,7 +256,7 @@ async fn auth_code_grant_owner_narrows_requested_scope() {
         .header("authorization", format!("Bearer {owner_token}"))
         .header("content-type", "application/json"),
         Body::from(
-            r#"{"approvedScopes":["patient/Observation.s"],"acknowledgedRegistrationChange":false}"#,
+            r#"{"approvedScopes":["patient/Observation.s"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
         ),
     );
     let res = g.router.clone().oneshot(approve).await.expect("oneshot");
@@ -324,7 +326,7 @@ async fn an_approver_lacking_a_requested_resource_scope_is_refused_and_the_reque
             "patient/Observation.rs",
         ],
     );
-    let approve_body = r#"{"approvedScopes":["patient/Observation.rs","patient/Condition.rs"],"acknowledgedRegistrationChange":false}"#;
+    let approve_body = r#"{"approvedScopes":["patient/Observation.rs","patient/Condition.rs"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#;
 
     let res =
         approve_oauth_consent(&g, &narrow_approver, &request_id, approve_body.to_string()).await;
@@ -370,7 +372,7 @@ async fn minted_jwt_scope_claim_carries_alternate_canonical_forms() {
         &session_token,
         "test-app",
         "patient%2FObservation.read",
-        r#"{"approvedScopes":["patient/Observation.read"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["patient/Observation.read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
 
@@ -430,7 +432,7 @@ async fn consent_approval_persists_grant() {
         &db.paired_browser_token,
         "test-app",
         "read",
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
 
@@ -479,7 +481,7 @@ async fn pre_approved_scopes_skip_consent_on_reauthorize() {
         &db.paired_browser_token,
         "test-app",
         "read",
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
 
@@ -534,7 +536,7 @@ async fn reauthorizing_under_a_standing_grant_stamps_its_last_use() {
         &db.paired_browser_token,
         "test-app",
         "read",
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
     let last_used_at = || async {
@@ -591,7 +593,7 @@ async fn a_narrower_request_is_pre_approved_by_a_broader_standing_grant() {
         &db.paired_browser_token,
         "test-app",
         "patient%2FObservation.rs",
-        r#"{"approvedScopes":["patient/Observation.rs"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["patient/Observation.rs"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
 
@@ -645,7 +647,7 @@ async fn consent_approvals_union_scopes_into_grant() {
         &db.paired_browser_token,
         "test-app",
         "read",
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
     // Second request asks for both, but the Owner only approves `write` —
@@ -656,7 +658,7 @@ async fn consent_approvals_union_scopes_into_grant() {
         &db.paired_browser_token,
         "test-app",
         "read%20write",
-        r#"{"approvedScopes":["write"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["write"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
 
@@ -894,7 +896,7 @@ async fn approving_a_new_app_without_acknowledgement_is_rejected() {
         &g,
         &owner_token,
         &request_id,
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false}"#.to_string(),
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#.to_string(),
     )
     .await;
     assert_eq!(res.status(), StatusCode::CONFLICT);
@@ -950,7 +952,7 @@ async fn approving_a_new_app_registers_it_and_the_next_request_fast_paths() {
         &g,
         &owner_token,
         &request_id,
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true}"#.to_string(),
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#.to_string(),
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);
@@ -1039,7 +1041,7 @@ async fn approving_a_changed_app_widens_its_registration() {
         &g,
         &owner_token,
         &request_id,
-        r#"{"approvedScopes":["read","write"],"acknowledgedRegistrationChange":true}"#.to_string(),
+        r#"{"approvedScopes":["read","write"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#.to_string(),
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);
@@ -1110,7 +1112,7 @@ async fn a_changed_request_never_takes_the_fast_path() {
         &db.paired_browser_token,
         "test-app",
         "read",
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
 
@@ -1163,7 +1165,7 @@ async fn the_fast_path_names_the_server_as_issuer() {
         &db.paired_browser_token,
         "test-app",
         "read",
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
 
@@ -1202,7 +1204,7 @@ async fn an_approved_request_names_the_server_as_issuer() {
         &g,
         &owner_token,
         &request_id,
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false}"#.to_owned(),
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#.to_owned(),
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);

@@ -17,6 +17,10 @@ A later request from the same app, at the same redirect, may get its code at `/o
 
 The proof that the first two hold is {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/authority/standing_grant.rs GrantCoverage::resolve}}; the request's limited page is on the [Code Request](<Authorization Request/Code Request Explanation.md>) page. A code issued this way stamps the grant's `last_used_at`. A device grant's is stamped instead when a refresh family it earned rotates.
 
+## One set of scopes, whoever the patient
+
+**A grant holds one set of scopes, for whichever patient its latest approval named.** There are no scopes per patient: what the Owner approved for one patient is what the app holds for the next. So an approval naming a patient the grant's `patient/` scopes don't reach yet is shown what the grant already holds, and says so, or it is [refused](<../Capabilities/Access/OAuth Consents Explanation.md#item-ConsentDecider--approve_oauth_in>). The consent read carries those scopes and who they reach as [`standingPatientAccess`](<../HTTP/Routes/Consent Routes Explanation.md#item-StandingPatientAccessBody>). An approval naming no patient leaves the grant for nobody, so the next approval naming a patient, even the earlier one, is such an approval too. The tokens and refresh families an earlier approval earned keep the patient and scopes they were issued with.
+
 Revoking a grant ends what it earned. {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/grants.rs GrantsRevoker::revoke}} revokes every access token the app holds, deletes the row, and expires every refresh family issued to the app.
 
 ## `domain::grant`
@@ -24,6 +28,14 @@ Revoking a grant ends what it earned. {{#code-link apps/host/wildflower-server/a
 ### `AuthorizationCodeGrant`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/grant.rs AuthorizationCodeGrant}}
+
+#### `patient_context_scopes`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/grant.rs AuthorizationCodeGrant::patient_context_scopes tests="tests::patient_context_scopes_are_the_patient_ones_alone"}}
+
+#### `would_carry_patient_scopes_to`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/grant.rs AuthorizationCodeGrant::would_carry_patient_scopes_to tests="tests::only_an_approval_naming_another_patient_carries_the_patient_scopes"}}
 
 ### `DeviceGrant`
 

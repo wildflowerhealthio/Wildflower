@@ -31,7 +31,7 @@ The `/oauth` surfaces' error enums hold the shared `InternalError` instead, whic
 
 #### `into_response`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs AuthorizationServerError::into_response tests="tests::launch_patient_mismatch_maps_to_a_tagged_409"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs AuthorizationServerError::into_response tests="tests::launch_patient_mismatch_maps_to_a_tagged_409 tests::patient_change_not_acknowledged_maps_to_a_tagged_409"}}
 
 ### The bodies
 
@@ -60,6 +60,8 @@ The `/oauth` surfaces' error enums hold the shared `InternalError` instead, whic
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs RegistrationNotAcknowledgedBody}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs LaunchPatientMismatchBody}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs PatientChangeNotAcknowledgedBody}}
 
 ### Error pages
 

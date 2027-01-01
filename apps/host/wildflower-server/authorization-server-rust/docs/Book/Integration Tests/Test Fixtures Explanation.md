@@ -574,6 +574,42 @@ The helpers of [Consent Card](<Consent Card Explanation.md>).
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/consent_card.rs parked_on_the_card}}
 
+## `integration::standing_grant_patient`
+
+The helpers of [Standing Grant Patient](<Standing Grant Patient Explanation.md>).
+
+### `APP`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs APP}}
+
+### `seed_app`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs seed_app}}
+
+### `park_request`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs park_request}}
+
+### `approve`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs approve}}
+
+### `park_and_approve`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs park_and_approve}}
+
+### `token_response`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs token_response}}
+
+### `redeem`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs redeem}}
+
+### `standing_grant`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs standing_grant}}
+
 ## `integration::approval_scopes`
 
 The helpers of [Approval Scopes](<Approval Scopes Explanation.md>).

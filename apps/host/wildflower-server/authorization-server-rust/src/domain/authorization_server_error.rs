@@ -156,6 +156,16 @@ pub enum AuthorizationServerError {
         /// The authorization request the Owner approved.
         id: String,
     },
+    /// The Owner approved an authorization-code consent for a patient other
+    /// than its standing grant's, which brings that patient the `patient/`
+    /// scopes the grant already holds, without acknowledging it — the
+    /// consent approve surface's **409**. The card must show what the app
+    /// already holds and send `acknowledgedPatientChange: true`. Nothing is
+    /// written when it is raised.
+    PatientChangeNotAcknowledged {
+        /// The authorization request the Owner approved.
+        id: String,
+    },
     /// An infrastructure failure in the backing store (a lock, query, or
     /// mapping error) — opaque to clients: the HTTP layer logs `context` +
     /// `source` and answers an empty 500. The cause is captured as text so
@@ -247,6 +257,13 @@ impl std::fmt::Display for AuthorizationServerError {
                 write!(
                     f,
                     "consent {id} was approved for a patient other than the one its launch binds"
+                )
+            }
+            AuthorizationServerError::PatientChangeNotAcknowledged { id } => {
+                write!(
+                    f,
+                    "consent {id} was approved for a patient other than its standing grant's \
+                     without acknowledging what the grant already holds"
                 )
             }
             AuthorizationServerError::Infrastructure { context, source } => {

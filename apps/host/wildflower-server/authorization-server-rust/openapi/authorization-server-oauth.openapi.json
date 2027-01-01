@@ -620,8 +620,8 @@
         "tags": [
           "Owner consent"
         ],
-        "summary": "`POST /authorization/oauth-consents/{id}/approve` — the Owner approves a\nconsent prompt, granting a (narrowed) scope set and minting the authorization code the\npolling endpoint hands back to the client. Gated by [`LiveConsentDecider`]\n(scope `wildflower/AuthorizationRequest.u`), which also carries the approver's\nown scopes: an approval delegating a resource scope beyond them is rejected\nwith a `403`. Approving a prompt whose client, redirect, or scopes are\noutside the current registration without\n[`acknowledged_registration_change`](ApproveOAuthConsentBody::acknowledged_registration_change)\nis rejected with a `409` and writes nothing, as is an approval naming a\npatient other than the one the request's SMART launch binds. The write\nscope lives in the consent capability's `approve_oauth_consent`.",
-        "description": "The answers:\n\n- `200`, `\"status\":\"approved\"`: the code is issued; `redirect` is the\n  app's callback carrying it and the app's `state`, for the card to leave\n  for.\n- `200`, `\"status\":\"denied\"`: nothing was granted, the requesting\n  browser's session has ended, or the app was disabled since; the request\n  is denied and `redirect` carries `access_denied`.\n- `403`: the approver lacks an approval scope, or a ticked resource scope\n  is beyond their own grant. Nothing is written.\n- `409`: the registration change wasn't acknowledged, or the body names a\n  patient other than the one the launch bound. Nothing is written.\n- `404`: no live code-flow prompt has this id.",
+        "summary": "`POST /authorization/oauth-consents/{id}/approve` — the Owner approves a\nconsent prompt, granting a (narrowed) scope set and minting the authorization code the\npolling endpoint hands back to the client. Gated by [`LiveConsentDecider`]\n(scope `wildflower/AuthorizationRequest.u`), which also carries the approver's\nown scopes: an approval delegating a resource scope beyond them is rejected\nwith a `403`. Approving a prompt whose client, redirect, or scopes are\noutside the current registration without\n[`acknowledged_registration_change`](ApproveOAuthConsentBody::acknowledged_registration_change)\nis rejected with a `409` and writes nothing, as is an approval naming a\npatient other than the one the request's SMART launch binds, and one\nnaming a patient other than the app's standing grant's, which would bring\nthat patient the `patient/` scopes the grant already holds, without\n[`acknowledged_patient_change`](ApproveOAuthConsentBody::acknowledged_patient_change).\nThe write\nscope lives in the consent capability's `approve_oauth_consent`.",
+        "description": "The answers:\n\n- `200`, `\"status\":\"approved\"`: the code is issued; `redirect` is the\n  app's callback carrying it and the app's `state`, for the card to leave\n  for.\n- `200`, `\"status\":\"denied\"`: nothing was granted, the requesting\n  browser's session has ended, or the app was disabled since; the request\n  is denied and `redirect` carries `access_denied`.\n- `403`: the approver lacks an approval scope, or a ticked resource scope\n  is beyond their own grant. Nothing is written.\n- `409`: the registration change wasn't acknowledged, the body names a\n  patient other than the one the launch bound, or it names a patient\n  other than the standing grant's unacknowledged. Nothing is written.\n- `404`: no live code-flow prompt has this id.",
         "operationId": "handle_approve_oauth_consent",
         "parameters": [
           {
@@ -676,7 +676,7 @@
             }
           },
           "409": {
-            "description": "The registration change wasn't acknowledged, or the body names a patient other than the one the launch bound; nothing is written",
+            "description": "The registration change wasn't acknowledged, the body names a patient other than the one the launch bound, or it names a patient other than the standing grant's unacknowledged; nothing is written",
             "content": {
               "application/json": {
                 "schema": {
@@ -1924,7 +1924,8 @@
         "description": "Body posted by the launcher to approve an authorization-code consent prompt.\n\nIts own shape rather than the device flow's\n[`ApproveBody`](crate::http::wire_representations::ApproveBody): only this\nsurface carries a registration warning, so only this body demands the\nacknowledgement, and the device flow keeps no field it would always have to\nsend.",
         "required": [
           "approvedScopes",
-          "acknowledgedRegistrationChange"
+          "acknowledgedRegistrationChange",
+          "acknowledgedPatientChange"
         ],
         "properties": {
           "approvedScopes": {
@@ -1944,6 +1945,10 @@
           "acknowledgedRegistrationChange": {
             "type": "boolean",
             "description": "The Owner's acknowledgement that they recognise this app and its\nredirect address. Required (not defaulted) so a client that has not been\nupdated to show the warning cannot approve a `new` or `changed` prompt by\nomission; it is ignored when the prompt carries no warning."
+          },
+          "acknowledgedPatientChange": {
+            "type": "boolean",
+            "description": "The Owner's acknowledgement that what the app already holds will\nreach the patient this approval names. Required (not defaulted), as\nthe registration's is, so a card that doesn't show what the app holds\ncannot approve for another patient by omission; it is ignored when the\napproval names the standing grant's own patient or none, or the grant\nholds no `patient/` scope."
           }
         }
       },
@@ -1978,7 +1983,7 @@
       },
       "AuthorizationCodeGrant": {
         "type": "object",
-        "description": "A standing authorization-code consent: client X may have scopes Y at\nredirect URI Z. A later request from the client at that redirect gets its\ncode without asking the Owner only when it changes nothing in the\nclient's registration, this grant covers every requested scope, its\nbrowser session is live and holds what it asks for (or its browser has\ngone on past the limited page for this client), and a launch's patient,\nif any, is this grant's. A grant covering only some scopes pre-ticks them\non the consent card.\n\nOne grant per `(client_id, redirect_uri)`. Diesel-mapped 1:1 to the\n`authorization_code_grants` table; on the wire it rides inside\n[`Grant::AuthorizationCode`].",
+        "description": "A standing authorization-code consent: client X may have scopes Y at\nredirect URI Z. A later request from the client at that redirect gets its\ncode without asking the Owner only when it changes nothing in the\nclient's registration, this grant covers every requested scope, its\nbrowser session is live and holds what it asks for (or its browser has\ngone on past the limited page for this client), and a launch's patient,\nif any, is this grant's. A grant covering only some scopes pre-ticks them\non the consent card.\n\nThe grant holds one set of scopes, for whichever patient its latest\napproval named: there are no scopes per patient. An approval naming\nanother patient brings that patient everything the grant already holds,\nso such an approval says it has been shown as much\n([`would_carry_patient_scopes_to`](Self::would_carry_patient_scopes_to)).\n\nOne grant per `(client_id, redirect_uri)`. Diesel-mapped 1:1 to the\n`authorization_code_grants` table; on the wire it rides inside\n[`Grant::AuthorizationCode`].",
         "required": [
           "id",
           "clientId",
@@ -2022,7 +2027,7 @@
               "string",
               "null"
             ],
-            "description": "The SMART patient the latest approval named, carried forward to the\ncodes this grant lets be issued without asking the Owner."
+            "description": "The SMART patient the latest approval named, carried forward to the\ncodes this grant lets be issued without asking the Owner, with every\nscope the grant holds."
           },
           "redirectUri": {
             "type": "string",
@@ -3117,7 +3122,8 @@
           "redirectUri",
           "preApprovedScopes",
           "registration",
-          "missingApprovalScopes"
+          "missingApprovalScopes",
+          "standingPatientAccess"
         ],
         "properties": {
           "id": {
@@ -3167,6 +3173,17 @@
               "type": "string"
             },
             "description": "The approval scopes the caller's own token lacks to approve this\nrequest (`wildflower/Grant.c`, and `wildflower/Client.c` or\n`wildflower/Client.u` when approving would register or widen the\nclient). Empty when it may approve; otherwise the consent UI asks the\nserver's Owner in place of Allow."
+          },
+          "standingPatientAccess": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StandingPatientAccessBody",
+                "description": "The `patient/` scopes the app's standing grant already holds, and who\nthey reach; `null` when it has no standing grant, or one holding no\n`patient/` scope. Approving for anyone else brings them these scopes\ntoo, which the card says and the approval acknowledges."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -3179,6 +3196,10 @@
           {
             "$ref": "#/components/schemas/LaunchPatientMismatchBody",
             "description": "The approval names a patient other than the one the request's SMART\nlaunch binds."
+          },
+          {
+            "$ref": "#/components/schemas/PatientChangeNotAcknowledgedBody",
+            "description": "The approval names a patient other than the standing grant's without\nthe Owner's acknowledgement."
           }
         ],
         "description": "The `409` an approval is refused with, writing nothing: either body, told\napart by its `error`. Only the spec reads it; each is rendered from its\nown [`AuthorizationServerError`] variant."
@@ -3218,6 +3239,24 @@
               "null"
             ],
             "description": "A sentence for the app's developer saying what was wrong; omitted when\nthe code says enough."
+          }
+        }
+      },
+      "PatientChangeNotAcknowledgedBody": {
+        "type": "object",
+        "description": "Wire shape for `PatientChangeNotAcknowledged` (409) — the approval named a\npatient other than the standing grant's, bringing that patient the\n`patient/` scopes the grant already holds, and did not carry the Owner's\nacknowledgement.",
+        "required": [
+          "error",
+          "id"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Always `\"PatientChangeNotAcknowledged\"`."
+          },
+          "id": {
+            "type": "string",
+            "description": "The id of the request whose approval was refused; nothing was written."
           }
         }
       },
@@ -3639,6 +3678,30 @@
           }
         ],
         "description": "Where a widening stands. `widened` carries the browser's wider session as\nits `Set-Cookie`; the page then goes on with the app's request."
+      },
+      "StandingPatientAccessBody": {
+        "type": "object",
+        "description": "Wire shape of [`OAuthConsent::standing_patient_access`].",
+        "required": [
+          "patients",
+          "scopes"
+        ],
+        "properties": {
+          "patients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The patients the scopes reach today: the one the grant's latest\napproval named, or none when it named nobody."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The standing grant's `patient/` scopes, in the grant's order."
+          }
+        }
       },
       "StartedBrowserPairingBody": {
         "type": "object",

@@ -38,6 +38,7 @@ use crate::domain::authorization_request::session_widening::SessionWideningReque
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::browser_session::StaleSessionCutoff;
 use crate::domain::client::presented_change::PresentedClientChange;
+use crate::domain::grant::AuthorizationCodeGrant;
 use crate::domain::GrantStore;
 use crate::ports::OwnerApproval;
 
@@ -105,6 +106,10 @@ pub struct OAuthConsentView {
     /// ([`ApprovableScopes::missing_approval_scopes`]): what it lacks to
     /// approve this request as asked. Empty when it may approve.
     pub missing_approval_scopes: Vec<String>,
+    /// The standing grant an approval would fold into: this client's at this
+    /// redirect, if the Owner has approved it there before. The card says
+    /// what it already holds, and for whom.
+    pub maybe_standing_grant: Option<AuthorizationCodeGrant>,
 }
 
 /// A device-page consent prompt (a device-code request or a browser pairing)
@@ -200,6 +205,14 @@ pub struct ApproveOAuthConsentInput {
     /// [`NoChange`](PresentedClientChange::NoChange) request, which shows no
     /// warning to acknowledge.
     pub acknowledged_registration_change: bool,
+    /// The Owner's explicit acknowledgement that the `patient/` scopes the
+    /// app's standing grant already holds will reach the patient this
+    /// approval names. Required when the approval
+    /// [would carry them to that patient](AuthorizationCodeGrant::would_carry_patient_scopes_to)
+    /// — approving without it fails with
+    /// [`AuthorizationServerError::PatientChangeNotAcknowledged`]. Ignored
+    /// otherwise.
+    pub acknowledged_patient_change: bool,
 }
 
 /// The Owner's approval of a device-code consent prompt.
@@ -363,8 +376,9 @@ mod tests {
     use crate::domain::client_redirect::build_client_error_redirect_url;
     use crate::domain::oauth_error_code::OAuthErrorCode;
     use crate::domain::test_fake::{
-        client, code_request, code_request_for, device_request, fixture_code_args, owned_scopes,
-        pairing_request, seed_fixture_browser_session, FakeGrantStore, RecordingOwnerApproval,
+        client, code_grant, code_request, code_request_for, device_request, fixture_code_args,
+        owned_scopes, pairing_request, seed_fixture_browser_session, FakeGrantStore,
+        RecordingOwnerApproval,
     };
 
     /// The server's origin, the `iss` of every client callback a decision
@@ -432,6 +446,7 @@ mod tests {
             owner_approved_scopes: scopes.iter().map(|s| (*s).to_owned()).collect(),
             patient: None,
             acknowledged_registration_change: true,
+            acknowledged_patient_change: true,
         }
     }
 
@@ -695,6 +710,76 @@ mod tests {
         );
     }
 
+    /// A standing grant holds one set of scopes for whichever patient its
+    /// latest approval named, so approving for a patient its `patient/`
+    /// scopes don't reach yet, **without** the Owner's acknowledgement,
+    /// writes nothing: no code, the grant as it was, the prompt still
+    /// pending. Acknowledged, the same approval lands and the grant is for
+    /// the patient it names.
+    #[test]
+    fn approve_oauth_consent_rejects_an_unacknowledged_patient_change() {
+        let (store, owner_approval) = live_code_store();
+        let standing_grant = AuthorizationCodeGrant {
+            scopes: owned_scopes(&["patient/*.cruds"]),
+            patient: Some("ada".to_owned()),
+            ..code_grant("g1", "client")
+        };
+        store
+            .tx()
+            .create_authorization_code_grant(&standing_grant)
+            .unwrap();
+        let for_grace = |acknowledged_patient_change| ApproveOAuthConsentInput {
+            patient: Some("grace".to_owned()),
+            acknowledged_patient_change,
+            ..approved(&["read"])
+        };
+        let standing_grant_now = || {
+            store
+                .tx()
+                .grant_by_client_and_redirect("client", &standing_grant.redirect_uri)
+                .unwrap()
+                .expect("the standing grant")
+        };
+
+        let result = approve_code(
+            &store,
+            &owner_approval,
+            "req-1",
+            for_grace(false),
+            &owner_grant(),
+            || panic!("must not mint a code for an unacknowledged patient change"),
+        );
+        assert_eq!(
+            result,
+            Err(AuthorizationServerError::PatientChangeNotAcknowledged {
+                id: "req-1".to_owned()
+            }),
+        );
+        assert_eq!(standing_grant_now(), standing_grant);
+        assert_eq!(
+            store
+                .tx()
+                .authorization_request_by_id("req-1")
+                .unwrap()
+                .unwrap()
+                .status(),
+            RequestStatus::Pending,
+        );
+
+        approve_code(
+            &store,
+            &owner_approval,
+            "req-1",
+            for_grace(true),
+            &owner_grant(),
+            || "the-code".to_owned(),
+        )
+        .expect("the acknowledged approval lands");
+        let moved_grant = standing_grant_now();
+        assert_eq!(moved_grant.patient.as_deref(), Some("grace"));
+        assert_eq!(moved_grant.scopes, ["patient/*.cruds", "read"]);
+    }
+
     /// A client this authorization server has never seen reaches consent (nothing is
     /// registered at `/authorize`), and approving it **without** the Owner's
     /// acknowledgement writes nothing at all: no client row, no grant, no code,
@@ -719,6 +804,7 @@ mod tests {
                 owner_approved_scopes: vec!["read".to_owned()],
                 patient: None,
                 acknowledged_registration_change: false,
+                acknowledged_patient_change: false,
             },
             &owner_grant(),
             || panic!("must not mint a code for an unacknowledged registration"),
