@@ -1,5 +1,5 @@
 import { cleanup, render, waitFor } from '@testing-library/react'
-import { HomeScreen } from '@wildflowerhealthio/apps-core-js'
+import { HomeScreen, type SetUpApp } from '@wildflowerhealthio/apps-core-js'
 import { Either, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -14,6 +14,7 @@ import {
   APP_NOT_SET_UP,
   type LaunchProblem,
   NOT_ON_HOME_SCREEN,
+  SET_UP_APPS_UNREAD,
 } from './-launch-error.ts'
 import { LaunchScreen, openEntry } from './launch.$id.tsx'
 
@@ -68,11 +69,12 @@ describe('openEntry', () => {
     logo: Option.none(),
   }
   const homeScreen = Option.some(HomeScreen.make([clinic, serverDocs, gone]))
-  const setUpApps = [APP_CATALOG, SERVER_DOCS, lister]
+  const setUpApps = Option.some([APP_CATALOG, SERVER_DOCS, lister])
 
   /** Opens `entryId` against a server minting `minted-launch`, giving the result, where it went and what was sent. */
   const open = async (
-    entryId: string
+    entryId: string,
+    readSetUpApps: Option.Option<readonly SetUpApp[]> = setUpApps
   ): Promise<{
     readonly result: Either.Either<void, LaunchProblem>
     readonly navigatedTo: readonly string[]
@@ -92,7 +94,7 @@ describe('openEntry', () => {
           navigatedTo.push(url)
         },
       },
-      { homeScreen, setUpApps },
+      { homeScreen, setUpApps: readSetUpApps },
       entryId
     )
     return { result, navigatedTo, sent: requests.map(({ method, path }) => `${method} ${path}`) }
@@ -144,6 +146,16 @@ describe('openEntry', () => {
       navigatedTo: [],
       sent: [],
     })
+  })
+
+  it('while the apps set up are unread, opens a bookmark, and says so of an app', async () => {
+    expect([
+      await open(HomeScreen.entryKeyOf(clinic), Option.none()),
+      await open(HomeScreen.entryKeyOf(serverDocs), Option.none()),
+    ]).toEqual([
+      { result: Either.void, navigatedTo: ['https://clinic.example/book'], sent: [] },
+      { result: Either.left(SET_UP_APPS_UNREAD), navigatedTo: [], sent: [] },
+    ])
   })
 
   it('goes home saying so for an entry that isn’t on the home screen', async () => {

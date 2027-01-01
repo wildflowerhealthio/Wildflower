@@ -1,9 +1,10 @@
+// oxlint-disable import/max-dependencies -- the page composes the home screen, the apps set up and their notices
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
   findSetUpApp,
   HomeScreen,
   HomeScreenText,
-  HomeTile,
+  type HomeTile,
   launchPageHostOf,
   makeAppsNotOnHomeScreen,
   makeHomeTiles,
@@ -11,6 +12,7 @@ import {
   type SetUpApp,
   type StoredHomeScreen,
 } from '@wildflowerhealthio/apps-core-js'
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   AsyncErrorView,
   ItemList,
@@ -36,23 +38,34 @@ import {
 import { ServerNeedsUpdate } from '../../../home-screen/server-needs-update.tsx'
 import { UnknownEntriesNote } from '../../../home-screen/unknown-entries-note.tsx'
 import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.ts'
-import { readSetUpAppsUnlessServerNeedsUpdate } from '../../../set-up-apps/set-up-apps-query.ts'
-import { WithSetUpApps } from '../../../set-up-apps/with-set-up-apps.tsx'
+import { AppIcon } from '../../../set-up-apps/app-icon.tsx'
+import {
+  readSetUpAppsUnlessServerNeedsUpdate,
+  type SetUpAppsOnPage,
+  setUpAppsOf,
+  useSetUpAppsReading,
+} from '../../../set-up-apps/set-up-apps-query.ts'
+import { SetUpAppsUnreadNotice } from '../../../set-up-apps/set-up-apps-unread-notice.tsx'
+import { AppsNotOnHomeScreen } from './-apps-not-on-home-screen.tsx'
 
 /** The row of one home-screen tile: a bookmark links to its page; an app shows its name and where it comes from. */
-const rowOfHomeTile: (homeTile: HomeTile) => ItemListItem = HomeTile.$match({
-  BookmarkTile: ({ bookmark }) => ({
-    id: HomeScreen.entryKeyOf(bookmark),
-    title: bookmark.name,
-    subtitle: Option.getOrElse(bookmark.subtitle, () => new URL(bookmark.url).host),
-    href: `/settings/apps/${bookmark.id}`,
-  }),
-  AppTile: ({ app, setUpApp }) => ({
-    id: HomeScreen.entryKeyOf(app),
-    title: setUpApp.name,
-    subtitle: launchPageHostOf(setUpApp),
-  }),
-})
+const rowOfHomeTile = (homeTile: HomeTile): ItemListItem =>
+  homeTile._tag === 'BookmarkTile'
+    ? {
+        id: HomeScreen.entryKeyOf(homeTile.bookmark),
+        title: homeTile.bookmark.name,
+        subtitle: Option.getOrElse(
+          homeTile.bookmark.subtitle,
+          () => new URL(homeTile.bookmark.url).host
+        ),
+        href: `/settings/apps/${homeTile.bookmark.id}`,
+      }
+    : {
+        id: HomeScreen.entryKeyOf(homeTile.app),
+        leading: <AppIcon logo={homeTile.setUpApp.logo} />,
+        title: homeTile.setUpApp.name,
+        subtitle: launchPageHostOf(homeTile.setUpApp),
+      }
 
 /** What a reader can do on this page to the home screen. */
 interface HomeScreenEdits {
@@ -71,17 +84,22 @@ interface HomeScreenEdits {
  */
 const HomeScreenEntries = ({
   homeScreen,
-  setUpApps,
+  setUpAppsOnPage,
   homeScreenEdits,
   focusesEntries,
 }: {
   readonly homeScreen: HomeScreen.Type
-  readonly setUpApps: readonly SetUpApp[]
+  readonly setUpAppsOnPage: SetUpAppsOnPage
   readonly homeScreenEdits: HomeScreenEdits
   readonly focusesEntries: boolean
 }): JSX.Element => {
-  const homeTiles = makeHomeTiles(homeScreen, setUpApps)
-  const appsNotOnHomeScreen = makeAppsNotOnHomeScreen(homeScreen, setUpApps)
+  const setUpApps = setUpAppsOf(setUpAppsOnPage.reading)
+  // While the apps set up are unread, nothing names an app: only bookmarks
+  // are listed, and no app is offered.
+  const homeTiles = makeHomeTiles(
+    homeScreen,
+    Option.getOrElse(setUpApps, () => [])
+  )
   // Coming back from a bookmark's page, focus lands where its row was, not at
   // the top of the page.
   const entriesHeadingRef = useRef<HTMLElement>(null)
@@ -99,6 +117,7 @@ const HomeScreenEntries = ({
   return (
     <>
       <HomeScreenSaveNotice saveFailure={homeScreenEdits.saveFailure} />
+      <SetUpAppsUnreadNotice {...setUpAppsOnPage} />
       {Array.isNonEmptyReadonlyArray(homeTiles) ? (
         <ItemList
           title={
@@ -117,38 +136,36 @@ const HomeScreenEntries = ({
         </p>
       )}
       <UnknownEntriesNote homeScreen={homeScreen} />
-      <ItemList
-        title="Not on your home screen"
-        items={Array.map(appsNotOnHomeScreen, (setUpApp): ItemListItem => ({
-          id: HomeScreen.appKeyOf(setUpApp.softwareId),
-          title: setUpApp.name,
-          subtitle: launchPageHostOf(setUpApp),
-          actions: (
-            <button
-              type="button"
-              className="button-3 outline"
-              aria-label={`Add ${setUpApp.name} to home screen`}
-              disabled={homeScreenEdits.isSaving}
-              onClick={() => {
-                focusAfterAdding.current = true
-                homeScreenEdits.addToHomeScreen(setUpApp.softwareId)
-              }}
-            >
-              Add to home screen
-            </button>
-          ),
-        }))}
-      />
+      {setUpApps.pipe(
+        Option.map((readSetUpApps) => (
+          <AppsNotOnHomeScreen
+            key="not-on-home-screen"
+            appsNotOnHomeScreen={makeAppsNotOnHomeScreen(homeScreen, readSetUpApps)}
+            isSaving={homeScreenEdits.isSaving}
+            addToHomeScreen={({ softwareId }) => {
+              focusAfterAdding.current = true
+              homeScreenEdits.addToHomeScreen(softwareId)
+            }}
+          />
+        )),
+        Option.getOrNull
+      )}
     </>
   )
 }
 
 /**
  * Where apps are added to the server: the App Catalog, opened like any app
- * when it is set up, through Home's launch route.
+ * when it is known to be set up, through Home's launch route.
  */
-const AppCatalogNote = ({ setUpApps }: { readonly setUpApps: readonly SetUpApp[] }): JSX.Element =>
-  findSetUpApp(setUpApps, SERVER_CATALOG_SOFTWARE_IDS.appCatalog).pipe(
+const AppCatalogNote = ({
+  setUpApps,
+}: {
+  readonly setUpApps: Option.Option<readonly SetUpApp[]>
+}): JSX.Element =>
+  Option.flatMap(setUpApps, (readSetUpApps) =>
+    findSetUpApp(readSetUpApps, SERVER_CATALOG_SOFTWARE_IDS.appCatalog)
+  ).pipe(
     Option.map(({ softwareId }) => (
       <>
         <p key="note" className="text-body-3">
@@ -158,7 +175,7 @@ const AppCatalogNote = ({ setUpApps }: { readonly setUpApps: readonly SetUpApp[]
           key="open"
           to="/home/launch/$id"
           params={{ id: HomeScreen.appKeyOf(softwareId) }}
-          className="button-2 outline"
+          className={cn('button', 'button-2', 'outline')}
           rel="nofollow noreferrer"
         >
           Open the App Catalog
@@ -172,8 +189,8 @@ const AppCatalogNote = ({ setUpApps }: { readonly setUpApps: readonly SetUpApp[]
 
 interface AppsListBodyProps {
   readonly storedHomeScreen: Option.Option<StoredHomeScreen>
-  /** The apps set up on the server, as its list of clients last answered. */
-  readonly setUpApps: readonly SetUpApp[]
+  /** The apps set up on the server, as far as the page has read them, and a way to read them again. */
+  readonly setUpAppsOnPage: SetUpAppsOnPage
   readonly homeScreenEdits: HomeScreenEdits
   /** Whether the server advertises everything the launcher needs, once known. */
   readonly serverHasWhatTheLauncherNeeds: Option.Option<boolean>
@@ -192,12 +209,21 @@ interface AppsListBodyProps {
  */
 const AppsListBody = ({
   storedHomeScreen,
-  setUpApps,
+  setUpAppsOnPage,
   homeScreenEdits,
   serverHasWhatTheLauncherNeeds,
   focusesEntries = false,
 }: AppsListBodyProps): JSX.Element => {
   const serverNeedsUpdate = Option.contains(serverHasWhatTheLauncherNeeds, false)
+  const shownHomeScreen = storedHomeScreen.pipe(
+    Option.flatMap(({ text }) =>
+      HomeScreenText.$is('Readable')(text) ? Option.some(text.homeScreen) : Option.none()
+    )
+  )
+  // Only a home screen listed with a bookmark on it has a bookmark to tap.
+  const listsABookmark = Option.exists(shownHomeScreen, (homeScreen) =>
+    Array.some(HomeScreen.knownEntriesOf(homeScreen), ({ type }) => type === 'bookmark')
+  )
   return (
     <>
       <PageHeader
@@ -230,24 +256,22 @@ const AppsListBody = ({
         }
       />
       <p className="text-body-3">
-        The apps and bookmarks on your home screen, and the apps set up on your server that aren’t
-        on it. Tap a bookmark to edit it.
+        {listsABookmark && !serverNeedsUpdate
+          ? 'The apps and bookmarks on your home screen, and the apps set up on your server that aren’t on it. Tap a bookmark to edit it.'
+          : 'The apps and bookmarks on your home screen, and the apps set up on your server that aren’t on it.'}
       </p>
       {serverNeedsUpdate ? (
         <ServerNeedsUpdate />
       ) : (
         <>
-          <AppCatalogNote setUpApps={setUpApps} />
+          <AppCatalogNote setUpApps={setUpAppsOf(setUpAppsOnPage.reading)} />
           <HomeScreenUnchangeableNotice storedHomeScreen={storedHomeScreen} />
-          {storedHomeScreen.pipe(
-            Option.flatMap(({ text }) =>
-              HomeScreenText.$is('Readable')(text) ? Option.some(text.homeScreen) : Option.none()
-            ),
+          {shownHomeScreen.pipe(
             Option.map((homeScreen) => (
               <HomeScreenEntries
                 key="entries"
                 homeScreen={homeScreen}
-                setUpApps={setUpApps}
+                setUpAppsOnPage={setUpAppsOnPage}
                 homeScreenEdits={homeScreenEdits}
                 focusesEntries={focusesEntries}
               />
@@ -266,13 +290,9 @@ const AppsListBody = ({
   )
 }
 
-const AppsListScreen = (): JSX.Element => (
-  <WithSetUpApps render={(setUpApps) => <AppsListOf setUpApps={setUpApps} />} />
-)
-
-/** {@link AppsListScreen} with the apps set up on the server: none when it needs an update. */
-const AppsListOf = ({ setUpApps }: { readonly setUpApps: readonly SetUpApp[] }): JSX.Element => {
+const AppsListScreen = (): JSX.Element => {
   const { data: storedHomeScreen } = useStoredHomeScreen()
+  const setUpAppsOnPage = useSetUpAppsReading()
   const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
   const serverSupport = useServerHasWhatTheLauncherNeeds()
   const { focus } = Route.useSearch()
@@ -285,7 +305,7 @@ const AppsListOf = ({ setUpApps }: { readonly setUpApps: readonly SetUpApp[] }):
   return (
     <AppsListBody
       storedHomeScreen={storedHomeScreen}
-      setUpApps={setUpApps}
+      setUpAppsOnPage={setUpAppsOnPage}
       homeScreenEdits={{
         addToHomeScreen: (softwareId) => {
           changeHomeScreen((homeScreen) => HomeScreen.withApp(homeScreen, softwareId))
@@ -311,7 +331,8 @@ const validateAppsListSearch = (search: Record<string, unknown>): AppsListSearch
 /**
  * The `/settings/apps/` landing file route. The `/settings` `beforeLoad` gate
  * guarantees a token before this loader runs, which reads the home screen and
- * the apps set up on the server; failures propagate to `errorComponent`.
+ * the apps set up on the server. A home screen that can't be read propagates
+ * to `errorComponent`; apps that can't be read are said so on the page.
  */
 const Route = createFileRoute('/settings/apps/')({
   validateSearch: validateAppsListSearch,

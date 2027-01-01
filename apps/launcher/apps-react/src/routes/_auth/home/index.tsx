@@ -65,8 +65,12 @@ import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.
 import {
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
+  type SetUpAppsOnPage,
+  setUpAppsOf,
+  setUpAppsQueryOptions,
+  useSetUpAppsReading,
 } from '../../../set-up-apps/set-up-apps-query.ts'
-import { WithSetUpApps } from '../../../set-up-apps/with-set-up-apps.tsx'
+import { SetUpAppsUnreadNotice } from '../../../set-up-apps/set-up-apps-unread-notice.tsx'
 import {
   LAUNCHER_WALKTHROUGH_STEPS,
   LauncherWalkthroughAnchor,
@@ -195,12 +199,10 @@ const SettingUpHomeScreen = (): JSX.Element => {
  */
 const UnshownHomeScreen = ({
   storedHomeScreen,
-  setUpApps,
   message,
   replacing,
 }: {
   readonly storedHomeScreen: StoredHomeScreen
-  readonly setUpApps: readonly SetUpApp[]
   readonly message: string
   /** What the confirmation says a new start replaces it with. */
   readonly replacing: string
@@ -209,7 +211,15 @@ const UnshownHomeScreen = ({
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const startNew = useMutation({
-    mutationFn: () => runAuthed(startNewHomeScreen(storedHomeScreen, setUpApps)),
+    // The apps the page has read as set up, read now if they aren't yet: a
+    // read that fails starts nothing.
+    mutationFn: async () => {
+      const setUpApps = await queryClient.query({
+        ...setUpAppsQueryOptions(runAuthed),
+        staleTime: 'static',
+      })
+      return runAuthed(startNewHomeScreen(storedHomeScreen, setUpApps))
+    },
     onSuccess: (started) => {
       queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(started))
     },
@@ -356,8 +366,8 @@ const launchInNewTab = (
 
 interface HomeTilesProps {
   readonly homeScreen: HomeScreen.Type
-  /** The apps set up on the server, as its list of clients last answered. */
-  readonly setUpApps: readonly SetUpApp[]
+  /** The apps set up on the server, as far as the page has read them, and a way to read them again. */
+  readonly setUpAppsOnPage: SetUpAppsOnPage
   /** Whether the home screen is being arranged (the `?edit` search param). */
   readonly editing: boolean
   /** The key of the entry whose last launch didn't open its app, from `?launchError`. */
@@ -410,7 +420,7 @@ const entryKeyOfHomeTile = (homeTile: HomeTile): string =>
  */
 const HomeTiles = ({
   homeScreen,
-  setUpApps,
+  setUpAppsOnPage,
   editing,
   launchError,
   onLaunchResult,
@@ -418,9 +428,14 @@ const HomeTiles = ({
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
   const { changeHomeScreen, saveFailure } = useHomeScreenChanges()
+  const setUpApps = setUpAppsOf(setUpAppsOnPage.reading)
   useAppsNotSetUpTakenOff(homeScreen, setUpApps)
   const tilesRef = useRef<HTMLUListElement>(null)
-  const tiles = makeHomeTiles(homeScreen, setUpApps)
+  // While the apps set up are unread, nothing names an app: only bookmarks show.
+  const tiles = makeHomeTiles(
+    homeScreen,
+    Option.getOrElse(setUpApps, () => [])
+  )
   const launchProblem = useLaunchProblem(launchError)
   // Dismiss takes focus back to the tile the notice was about, not to the
   // top of the page, where the notice was.
@@ -511,6 +526,7 @@ const HomeTiles = ({
   return (
     <>
       <HomeScreenSaveNotice saveFailure={saveFailure} />
+      <SetUpAppsUnreadNotice {...setUpAppsOnPage} />
       {launchProblem.pipe(
         Option.map((problem) => (
           <LaunchProblemNotice key="launch" problem={problem} dismiss={dismissLaunchProblem} />
@@ -549,11 +565,16 @@ const HomeTiles = ({
           </SortableContext>
         </DndContext>
       ) : (
-        <p className="text-body-2">
-          {Array.isNonEmptyReadonlyArray(setUpApps)
-            ? 'Nothing is on your home screen. Add the apps set up on your server in Settings, under Apps.'
-            : 'Nothing is on your home screen, and no app is set up on your server yet. Apps are added to your server in the App Catalog.'}
-        </p>
+        setUpApps.pipe(
+          Option.map((readSetUpApps) => (
+            <p key="empty" className="text-body-2">
+              {Array.isNonEmptyReadonlyArray(readSetUpApps)
+                ? 'Nothing is on your home screen. Add the apps set up on your server in Settings, under Apps.'
+                : 'Nothing is on your home screen, and no app is set up on your server yet. Apps are added to your server in the App Catalog.'}
+            </p>
+          )),
+          Option.getOrNull
+        )
       )}
       {editing ? <UnknownEntriesNote homeScreen={homeScreen} /> : null}
       <p className="sr-only" role="status" aria-live="polite">
@@ -597,8 +618,8 @@ const dragAnnouncementsOf = (tiles: readonly HomeTile[]): Announcements => {
 
 interface AppsHomeBodyProps {
   readonly storedHomeScreen: Option.Option<StoredHomeScreen>
-  /** The apps set up on the server, as its list of clients last answered. */
-  readonly setUpApps: readonly SetUpApp[]
+  /** The apps set up on the server, as far as the page has read them, and a way to read them again. */
+  readonly setUpAppsOnPage: SetUpAppsOnPage
   /** Whether the server advertises everything the launcher needs, once known. */
   readonly serverHasWhatTheLauncherNeeds: Option.Option<boolean>
   /** The key of the entry whose last launch didn't open its app, from `?launchError`. */
@@ -624,7 +645,7 @@ interface AppsHomeBodyProps {
  */
 const AppsHomeBody = ({
   storedHomeScreen,
-  setUpApps,
+  setUpAppsOnPage,
   serverHasWhatTheLauncherNeeds,
   launchError,
   editing = false,
@@ -670,7 +691,7 @@ const AppsHomeBody = ({
                 <HomeTiles
                   key="tiles"
                   homeScreen={homeScreen}
-                  setUpApps={setUpApps}
+                  setUpAppsOnPage={setUpAppsOnPage}
                   editing={arranging}
                   launchError={launchError}
                   onLaunchResult={(failedEntryKey) => onLaunchResult?.(failedEntryKey)}
@@ -685,7 +706,6 @@ const AppsHomeBody = ({
                 <UnshownHomeScreen
                   key="older"
                   storedHomeScreen={stored}
-                  setUpApps={setUpApps}
                   message={FROM_OLDER_LAUNCHER_MESSAGE}
                   replacing="Your saved home screen will be replaced by the apps that came with your server, and your bookmarks kept. This can’t be undone."
                 />
@@ -694,7 +714,6 @@ const AppsHomeBody = ({
                 <UnshownHomeScreen
                   key="damaged"
                   storedHomeScreen={stored}
-                  setUpApps={setUpApps}
                   message={DAMAGED_MESSAGE}
                   replacing="Your saved home screen, bookmarks included, will be replaced by the apps that came with your server. This can’t be undone."
                 />
@@ -735,13 +754,9 @@ const AppsHomeBody = ({
  * it waits while the screen is being arranged, when the gear gives way to
  * Done, and until there is a home screen.
  */
-const AppsHomeScreen = (): JSX.Element => (
-  <WithSetUpApps render={(setUpApps) => <AppsHomeOf setUpApps={setUpApps} />} />
-)
-
-/** {@link AppsHomeScreen} with the apps set up on the server: none when it needs an update. */
-const AppsHomeOf = ({ setUpApps }: { readonly setUpApps: readonly SetUpApp[] }): JSX.Element => {
+const AppsHomeScreen = (): JSX.Element => {
   const { data: storedHomeScreen } = useStoredHomeScreen()
+  const setUpAppsOnPage = useSetUpAppsReading()
   const serverSupport = useServerHasWhatTheLauncherNeeds()
   const { launchError, edit } = Route.useSearch()
   const navigate = Route.useNavigate()
@@ -753,7 +768,7 @@ const AppsHomeOf = ({ setUpApps }: { readonly setUpApps: readonly SetUpApp[] }):
     <>
       <AppsHomeBody
         storedHomeScreen={storedHomeScreen}
-        setUpApps={setUpApps}
+        setUpAppsOnPage={setUpAppsOnPage}
         serverHasWhatTheLauncherNeeds={Option.fromNullable(serverSupport.data)}
         launchError={launchError}
         editing={edit === true}

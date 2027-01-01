@@ -42,7 +42,11 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 import { useHomeScreenChanges } from '../../../home-screen/home-screen-changes.ts'
 import { homeScreenQueryOptions } from '../../../home-screen/home-screen-query.ts'
-import { setUpAppsQueryOptions } from '../../../set-up-apps/set-up-apps-query.ts'
+import {
+  SetUpAppsReading,
+  type SetUpAppsOnPage,
+  useSetUpAppsReading,
+} from '../../../set-up-apps/set-up-apps-query.ts'
 import {
   APP_CATALOG,
   homeScreenStore,
@@ -67,14 +71,14 @@ const LAUNCHER_STALE_TIME_MS = 5 * 60 * 1000
  */
 const AppsListUnderTest = (): JSX.Element => {
   const { data: storedHomeScreen } = useQuery(homeScreenQueryOptions(testRunAuthed))
-  const { data: setUpApps } = useQuery(setUpAppsQueryOptions(testRunAuthed))
+  const setUpAppsOnPage = useSetUpAppsReading()
   const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
-  return storedHomeScreen === undefined || setUpApps === undefined ? (
+  return storedHomeScreen === undefined ? (
     <p>Reading your apps…</p>
   ) : (
     <AppsListBody
       storedHomeScreen={storedHomeScreen}
-      setUpApps={setUpApps}
+      setUpAppsOnPage={setUpAppsOnPage}
       homeScreenEdits={{
         addToHomeScreen: (softwareId) => {
           changeHomeScreen((homeScreen) => HomeScreen.withApp(homeScreen, softwareId))
@@ -116,6 +120,12 @@ const LISTER = {
   logo: Option.none(),
 }
 
+/** The apps set up on the server, read as `setUpApps`. */
+const readAs = (setUpApps: readonly SetUpApp[]): SetUpAppsOnPage => ({
+  reading: SetUpAppsReading.Read({ setUpApps }),
+  readAgain: () => undefined,
+})
+
 /** The home screen stored as holding `entries`. */
 const storedWith = (entries: readonly HomeScreen.Entry[]): Option.Option<StoredHomeScreen> =>
   storedText(HomeScreenText.Readable({ homeScreen: HomeScreen.make(entries) }))
@@ -145,7 +155,7 @@ describe('<AppsListBody>', () => {
     render(
       <AppsListBody
         storedHomeScreen={storedWith([])}
-        setUpApps={[APP_CATALOG, SERVER_DOCS]}
+        setUpAppsOnPage={readAs([APP_CATALOG, SERVER_DOCS])}
         homeScreenEdits={homeScreenEditsRecording()}
         serverHasWhatTheLauncherNeeds={Option.some(true)}
       />
@@ -166,7 +176,7 @@ describe('<AppsListBody>', () => {
     render(
       <AppsListBody
         storedHomeScreen={storedWith([])}
-        setUpApps={[SERVER_DOCS]}
+        setUpAppsOnPage={readAs([SERVER_DOCS])}
         homeScreenEdits={homeScreenEditsRecording()}
         serverHasWhatTheLauncherNeeds={Option.some(true)}
       />
@@ -187,7 +197,7 @@ describe('<AppsListBody>', () => {
           HomeScreen.makeApp('3c9e3d4a-0b1f-4c2d-8e5f-6a7b8c9d0e1f'),
           { type: 'unknown-entry', json: { type: 'folder' } },
         ])}
-        setUpApps={[SERVER_DOCS]}
+        setUpAppsOnPage={readAs([SERVER_DOCS])}
         homeScreenEdits={homeScreenEditsRecording()}
         serverHasWhatTheLauncherNeeds={Option.some(true)}
       />
@@ -215,7 +225,7 @@ describe('<AppsListBody>', () => {
     render(
       <AppsListBody
         storedHomeScreen={storedWith([HomeScreen.makeApp(SERVER_DOCS.softwareId)])}
-        setUpApps={[SERVER_DOCS, LISTER, APP_CATALOG]}
+        setUpAppsOnPage={readAs([SERVER_DOCS, LISTER, APP_CATALOG])}
         homeScreenEdits={homeScreenEditsRecording(added)}
         serverHasWhatTheLauncherNeeds={Option.some(true)}
       />
@@ -236,7 +246,7 @@ describe('<AppsListBody>', () => {
     render(
       <AppsListBody
         storedHomeScreen={storedWith([])}
-        setUpApps={[LISTER]}
+        setUpAppsOnPage={readAs([LISTER])}
         homeScreenEdits={{ ...homeScreenEditsRecording(), isSaving: true }}
         serverHasWhatTheLauncherNeeds={Option.some(true)}
       />
@@ -258,7 +268,7 @@ describe('<AppsListBody>', () => {
       const { unmount } = render(
         <AppsListBody
           storedHomeScreen={storedHomeScreen}
-          setUpApps={[LISTER]}
+          setUpAppsOnPage={readAs([LISTER])}
           homeScreenEdits={homeScreenEditsRecording()}
           serverHasWhatTheLauncherNeeds={Option.some(true)}
         />
@@ -286,7 +296,7 @@ describe('<AppsListBody>', () => {
       const { unmount } = render(
         <AppsListBody
           storedHomeScreen={storedHomeScreen}
-          setUpApps={[]}
+          setUpAppsOnPage={readAs([])}
           homeScreenEdits={homeScreenEditsRecording()}
           serverHasWhatTheLauncherNeeds={Option.some(true)}
         />
@@ -302,7 +312,7 @@ describe('<AppsListBody>', () => {
     render(
       <AppsListBody
         storedHomeScreen={storedWith([clinic])}
-        setUpApps={[APP_CATALOG]}
+        setUpAppsOnPage={readAs([APP_CATALOG])}
         homeScreenEdits={homeScreenEditsRecording()}
         serverHasWhatTheLauncherNeeds={Option.some(false)}
       />
@@ -320,7 +330,7 @@ describe('<AppsListBody>', () => {
     render(
       <AppsListBody
         storedHomeScreen={storedWith([clinic])}
-        setUpApps={[]}
+        setUpAppsOnPage={readAs([])}
         homeScreenEdits={homeScreenEditsRecording()}
         serverHasWhatTheLauncherNeeds={Option.some(true)}
         focusesEntries
@@ -328,6 +338,85 @@ describe('<AppsListBody>', () => {
     )
 
     expect(document.activeElement?.textContent).toBe('On your home screen')
+  })
+})
+
+describe('<AppsListBody> while the apps set up on the server can’t be read', () => {
+  test('lists the home screen’s bookmarks under a notice with Try again, and offers no app', () => {
+    const readAgain = vi.fn()
+    render(
+      <AppsListBody
+        storedHomeScreen={storedWith([HomeScreen.makeApp(APP_CATALOG.softwareId), clinic])}
+        setUpAppsOnPage={{
+          reading: SetUpAppsReading.Unread({ failure: Option.some(new Error('Bad Gateway')) }),
+          readAgain,
+        }}
+        homeScreenEdits={homeScreenEditsRecording()}
+        serverHasWhatTheLauncherNeeds={Option.some(true)}
+      />
+    )
+
+    const onHomeScreen = screen.getByText('On your home screen').closest('section')
+    if (onHomeScreen === null) throw new Error('no list of the home screen’s entries')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect([
+      screen.getByRole('alert').textContent,
+      within(onHomeScreen)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+      screen.queryByText('Not on your home screen'),
+      screen.queryByRole('link', { name: 'Open the App Catalog' }),
+      readAgain.mock.calls.length,
+    ]).toEqual([
+      '⚠Error: Couldn’t read the apps set up on your server. Try again in a moment.',
+      ['My clinicclinic.example'],
+      null,
+      null,
+      1,
+    ])
+  })
+})
+
+describe('<AppsListBody> rows', () => {
+  test('an app’s row shows its logo; Open the App Catalog looks like the page’s other actions', () => {
+    render(
+      <AppsListBody
+        storedHomeScreen={storedWith([HomeScreen.makeApp(APP_CATALOG.softwareId)])}
+        setUpAppsOnPage={readAs([APP_CATALOG, SERVER_DOCS])}
+        homeScreenEdits={homeScreenEditsRecording()}
+        serverHasWhatTheLauncherNeeds={Option.some(true)}
+      />
+    )
+
+    expect([
+      [...document.querySelectorAll('li img')].map((image) => image.getAttribute('src')),
+      screen.getByRole('link', { name: 'Open the App Catalog' }).className,
+    ]).toEqual([
+      [Option.getOrNull(APP_CATALOG.logo), Option.getOrNull(SERVER_DOCS.logo)],
+      'button button-2 outline',
+    ])
+  })
+
+  test('says to tap a bookmark only when one is listed', () => {
+    const hints = [
+      storedWith([clinic]),
+      storedWith([HomeScreen.makeApp(APP_CATALOG.softwareId)]),
+      storedText(HomeScreenText.FromOlderLauncher({ version: 1, bookmarks: [clinic] })),
+      storedText(HomeScreenText.Damaged({ reason: 'not JSON' })),
+    ].map((storedHomeScreen) => {
+      const { unmount } = render(
+        <AppsListBody
+          storedHomeScreen={storedHomeScreen}
+          setUpAppsOnPage={readAs([APP_CATALOG])}
+          homeScreenEdits={homeScreenEditsRecording()}
+          serverHasWhatTheLauncherNeeds={Option.some(true)}
+        />
+      )
+      const hinted = screen.queryByText(/Tap a bookmark to edit it/) !== null
+      unmount()
+      return hinted
+    })
+    expect(hints).toEqual([true, false, false, false])
   })
 })
 

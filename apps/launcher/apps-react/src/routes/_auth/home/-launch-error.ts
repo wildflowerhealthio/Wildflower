@@ -7,6 +7,8 @@ import {
 } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Data, Match, Option } from 'effect'
 
+import { SET_UP_APPS_UNREAD_MESSAGE } from '../../../set-up-apps/set-up-apps-unread-notice.tsx'
+
 /**
  * Why a launch didn't open its app, as Home shows it. Kept in this page's
  * memory only, under the home-screen entry it is about: the URL carries no
@@ -32,6 +34,9 @@ const NOT_ON_HOME_SCREEN: LaunchProblem = refused('That app isn’t on your home
 
 /** What a launch of an app on the home screen that isn't set up on the server shows. */
 const APP_NOT_SET_UP: LaunchProblem = refused('That app isn’t set up on your server any more.')
+
+/** What a launch of an app shows while the apps set up on the server couldn't be read. */
+const SET_UP_APPS_UNREAD: LaunchProblem = refused(SET_UP_APPS_UNREAD_MESSAGE)
 
 /** What a launch of an app set up on the server but not on the home screen shows. */
 const APP_NOT_ON_HOME_SCREEN: LaunchProblem = refused('That app isn’t on your home screen.')
@@ -93,5 +98,6 @@ export {
   makeLaunchProblem,
   NOT_ON_HOME_SCREEN,
   rememberLaunchProblem,
+  SET_UP_APPS_UNREAD,
   useLaunchProblem,
 }

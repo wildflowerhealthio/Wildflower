@@ -17,14 +17,17 @@ import { useRunAuthed } from '../../../router-context.ts'
 import {
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
+  SetUpAppsReading,
+  setUpAppsOf,
+  useSetUpAppsReading,
 } from '../../../set-up-apps/set-up-apps-query.ts'
-import { WithSetUpApps } from '../../../set-up-apps/with-set-up-apps.tsx'
 import {
   APP_NOT_ON_HOME_SCREEN,
   APP_NOT_SET_UP,
   type LaunchProblem,
   NOT_ON_HOME_SCREEN,
   rememberLaunchProblem,
+  SET_UP_APPS_UNREAD,
 } from './-launch-error.ts'
 import { launchApp, type LaunchContext } from './-launch.ts'
 
@@ -64,7 +67,8 @@ function LaunchScreen({
 interface HomeScreenAsRead {
   /** The home screen, when the server keeps one this launcher can read. */
   readonly homeScreen: Option.Option<HomeScreen.Type>
-  readonly setUpApps: readonly SetUpApp[]
+  /** The apps set up on the server, once read. */
+  readonly setUpApps: Option.Option<readonly SetUpApp[]>
 }
 
 /** A launch that goes home with `problem`, opening nothing. */
@@ -75,7 +79,9 @@ const goHomeWith = (problem: LaunchProblem): Promise<Either.Either<void, LaunchP
  * Opens what `entryKey` finds on the home screen: a bookmark's page, with no
  * server call, or an app set up on the server, through `$set-context`. Of
  * the apps the home screen doesn't show, only the App Catalog opens here
- * (Settings links it). Anything else goes home saying which case it is.
+ * (Settings links it). Anything else goes home saying which case it is,
+ * and, while the apps set up on the server are unread, any app key says
+ * that they couldn't be read.
  */
 const openEntry = (
   context: LaunchContext,
@@ -84,22 +90,26 @@ const openEntry = (
 ): Promise<Either.Either<void, LaunchProblem>> => {
   const launchOf = (setUpApp: SetUpApp): Promise<Either.Either<void, LaunchProblem>> =>
     launchApp(context, setUpApp)
+  const entry = Option.flatMap(homeScreen, (shown) => HomeScreen.findEntry(shown, entryKey))
+  if (Option.isSome(entry) && entry.value.type === 'bookmark') {
+    const { url } = entry.value
+    return Promise.resolve().then(() => {
+      context.navigate(url)
+      return Either.void
+    })
+  }
+  if (Option.isNone(setUpApps)) return goHomeWith(SET_UP_APPS_UNREAD)
   const setUpApp = Array.findFirst(
-    setUpApps,
+    setUpApps.value,
     ({ softwareId }) => HomeScreen.appKeyOf(softwareId) === entryKey
   )
-  return Option.flatMap(homeScreen, (shown) => HomeScreen.findEntry(shown, entryKey)).pipe(
+  return entry.pipe(
     Option.match({
-      onSome: (entry) =>
-        entry.type === 'bookmark'
-          ? Promise.resolve().then(() => {
-              context.navigate(entry.url)
-              return Either.void
-            })
-          : Option.match(setUpApp, {
-              onNone: () => goHomeWith(APP_NOT_SET_UP),
-              onSome: launchOf,
-            }),
+      onSome: () =>
+        Option.match(setUpApp, {
+          onNone: () => goHomeWith(APP_NOT_SET_UP),
+          onSome: launchOf,
+        }),
       onNone: () =>
         Option.match(setUpApp, {
           onNone: () => goHomeWith(NOT_ON_HOME_SCREEN),
@@ -112,13 +122,13 @@ const openEntry = (
   )
 }
 
+/**
+ * The launch route: it opens the entry once the apps set up on the server
+ * are read, or their read has failed; meanwhile it says it is opening.
+ */
 function LaunchRoute(): JSX.Element {
-  return <WithSetUpApps render={(setUpApps) => <LaunchOf setUpApps={setUpApps} />} />
-}
-
-/** {@link LaunchRoute} with the apps set up on the server: none when it needs an update. */
-function LaunchOf({ setUpApps }: { readonly setUpApps: readonly SetUpApp[] }): JSX.Element {
   const { id } = Route.useParams()
+  const { reading } = useSetUpAppsReading()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const runAuthed = useRunAuthed()
@@ -133,10 +143,16 @@ function LaunchOf({ setUpApps }: { readonly setUpApps: readonly SetUpApp[] }): J
   const homeScreen = Option.flatMap(storedHomeScreen, ({ text }) =>
     HomeScreenText.$is('Readable')(text) ? Option.some(text.homeScreen) : Option.none()
   )
-  return (
+  const readOrFailed = SetUpAppsReading.$match(reading, {
+    Read: () => true,
+    Unread: ({ failure }) => Option.isSome(failure),
+  })
+  return readOrFailed ? (
     <LaunchScreen
       id={id}
-      launch={(entryKey) => openEntry(context, { homeScreen, setUpApps }, entryKey)}
+      launch={(entryKey) =>
+        openEntry(context, { homeScreen, setUpApps: setUpAppsOf(reading) }, entryKey)
+      }
       goHome={(problem) => {
         rememberLaunchProblem(queryClient, id, problem)
         if (problem._tag === 'NotSetUp') {
@@ -145,6 +161,8 @@ function LaunchOf({ setUpApps }: { readonly setUpApps: readonly SetUpApp[] }): J
         void navigate({ to: '/home', search: { launchError: id }, replace: true })
       }}
     />
+  ) : (
+    <p className="text-body-2">Opening the app…</p>
   )
 }
 

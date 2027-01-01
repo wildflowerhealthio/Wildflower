@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import {
@@ -8,6 +8,7 @@ import {
   type SetUpApp,
 } from '@wildflowerhealthio/apps-core-js'
 import { ErrorBodyRendererContext } from '@wildflowerhealthio/react-tundraish'
+import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Array, Option } from 'effect'
 import { type JSX, type ReactNode, useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
@@ -46,7 +47,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 })
 
 import { homeScreenQueryOptions } from '../../../home-screen/home-screen-query.ts'
-import { setUpAppsQueryOptions } from '../../../set-up-apps/set-up-apps-query.ts'
+import { useSetUpAppsReading } from '../../../set-up-apps/set-up-apps-query.ts'
 import {
   APP_CATALOG,
   FIRST_HOME_SCREEN,
@@ -135,26 +136,14 @@ const HomeUnderTest = ({
   readonly serverHasWhatTheLauncherNeeds?: Option.Option<boolean>
 }): JSX.Element => {
   const { data: storedHomeScreen } = useQuery(homeScreenQueryOptions(testRunAuthed))
-  const setUpApps = useQuery(setUpAppsQueryOptions(testRunAuthed))
+  const setUpAppsOnPage = useSetUpAppsReading()
   const [launchError, setLaunchError] = useState(firstLaunchError)
-  if (setUpApps.isError) {
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          void setUpApps.refetch()
-        }}
-      >
-        Read the apps again
-      </button>
-    )
-  }
-  return storedHomeScreen === undefined || setUpApps.data === undefined ? (
+  return storedHomeScreen === undefined ? (
     <p>Reading the home screen…</p>
   ) : (
     <AppsHomeBody
       storedHomeScreen={storedHomeScreen}
-      setUpApps={setUpApps.data}
+      setUpAppsOnPage={setUpAppsOnPage}
       serverHasWhatTheLauncherNeeds={serverHasWhatTheLauncherNeeds}
       editing={editing}
       launchError={launchError}
@@ -427,29 +416,111 @@ describe('tiles', () => {
     expect(store.writes()).toEqual([{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }])
   })
 
-  test('take nothing off while the server’s list of clients can’t be read, only once a read finds an app gone', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+  test('while the list of clients can’t be read, show the bookmarks and say so above them, taking nothing off', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic, serverDocs])))
     let listsClients = false
     const requests = stubServer((request) =>
       !listsClients && request.path === '/authorization/clients'
-        ? new Response('Bad Gateway', { status: 502 })
+        ? new Response('{"_tag":"InternalServerError"}', { status: 500 })
         : server(store, () => [APP_CATALOG])(request)
     )
     renderWithQueryClient(<HomeUnderTest />)
 
-    const readAgain = await screen.findByRole('button', { name: 'Read the apps again' })
+    const notice = await screen.findByRole('alert')
     expect([
+      notice.textContent,
+      tileNames(),
+      screen.queryByText(/InternalServerError/),
       sent(requests).filter((request) => request === 'GET /authorization/clients').length,
       store.writes(),
-    ]).toEqual([1, []])
+    ]).toEqual([
+      '⚠Error: Couldn’t read the apps set up on your server. Try again in a moment.',
+      ['My clinic'],
+      null,
+      1,
+      [],
+    ])
 
     listsClients = true
-    fireEvent.click(readAgain)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([appCatalog, clinic])))
+    })
+    expect([
+      store.writes(),
+      tileNames(),
+      screen.queryByText('Couldn’t read the apps set up on your server. Try again in a moment.'),
+    ]).toEqual([
+      [{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }],
+      ['Wildflower App Catalog', 'My clinic'],
+      null,
+    ])
+  })
+
+  test('while the list of clients can’t be read, bookmarks can still be removed', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
+    stubServer((request) =>
+      request.path === '/authorization/clients'
+        ? new Response('Bad Gateway', { status: 502 })
+        : server(store)(request)
+    )
+    renderWithQueryClient(<HomeUnderTest editing />)
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remove My clinic from home screen' })
+    )
 
     await waitFor(() => {
       expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([appCatalog])))
     })
-    expect(store.writes()).toEqual([{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }])
+  })
+
+  test('a sign-in without the scope to read the list is named by the app’s own renderer, in place of the plain sentence', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([clinic])))
+    stubServer((request) =>
+      request.path === '/authorization/clients'
+        ? Response.json(
+            { error: 'InsufficientScope', missingScopes: ['wildflower/Client.r'] },
+            { status: 403 }
+          )
+        : server(store)(request)
+    )
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ErrorBodyRendererContext.Provider
+          value={(error) =>
+            isInsufficientScopeBody(error) ? (
+              <p role="alert">asks for {error.missingScopes.join(', ')}</p>
+            ) : null
+          }
+        >
+          <HomeUnderTest />
+        </ErrorBodyRendererContext.Provider>
+      </QueryClientProvider>
+    )
+
+    expect([
+      (await screen.findByRole('alert')).textContent,
+      await screen.findByText('My clinic').then(() => tileNames()),
+    ]).toEqual(['asks for wildflower/Client.r', ['My clinic']])
+  })
+
+  test('a refusal the launcher doesn’t recognise reads as the plain sentence, never the failure itself', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([clinic])))
+    stubServer((request) =>
+      request.path === '/authorization/clients'
+        ? Response.json({ detail: 'nope' }, { status: 403 })
+        : server(store)(request)
+    )
+    renderWithQueryClient(<HomeUnderTest />)
+
+    const notice = await screen.findByRole('alert')
+    expect([notice.textContent, notice.querySelector('details')]).toEqual([
+      '⚠Error: Couldn’t read the apps set up on your server. Try again in a moment.',
+      null,
+    ])
   })
 
   test('with none on the home screen, say where apps are added to it', async () => {
