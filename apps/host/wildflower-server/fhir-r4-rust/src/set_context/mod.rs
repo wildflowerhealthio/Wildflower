@@ -41,8 +41,8 @@ pub(crate) use self::app_launcher::SetContextState;
 pub(crate) const SET_CONTEXT_DEFINITION: &str =
     "http://fhir.infoway-inforoute.ca/io/HALO/OperationDefinition/set-context";
 
-/// Upper bound on a `$set-context` body. Its `Parameters` names one app; the
-/// FHIR API's own limit is sized for bulk uploads.
+/// Upper bound on a `$set-context` body. Its `Parameters` names one app and,
+/// at most, one patient; the FHIR API's own limit is sized for bulk uploads.
 pub(crate) const MAX_SET_CONTEXT_BODY_BYTES: usize = 64 * 1024;
 
 /// `POST /$set-context`: read the request's `Parameters`, mint the launch it
