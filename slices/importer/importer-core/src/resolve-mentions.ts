@@ -73,8 +73,8 @@ interface ResolvedBatch {
 
 /**
  * Whether `resource` is `kind`'s own source file: the `DocumentReference` the
- * import stage minted for a picked file, filed under a patient by the format's
- * `linkSourceFile` or deliberately under none, so never one the review asks a
+ * import stage minted for a picked file, filed under a patient its set names
+ * or, when the set names none, under none, so never one the review asks a
  * patient for.
  */
 const isSourceFileOf = (kind: FormatKind, resource: FhirResourceWithId): boolean =>

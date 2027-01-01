@@ -274,29 +274,32 @@ source file back yields the stored one, so decode-then-encode is the identity on
 
 State **`linkSourceFile`** on the importer when the format's source files should
 point at what was read out of them. The import stage calls it once for each
-picked file, with that file's source-file `DocumentReference` as built and
+source file of each picked file, with the source-file `DocumentReference` as built and
 the set's records, adopted (an `AdoptedFileSet`), and stores the
 `DocumentReference` it returns. It reads the links off the records already produced rather than
 parsing the files a second time:
 
 ```ts
-const linkToPatientAndStudy = (
+const relateToStudy = (
   sourceFile: PickedFile.SourceFile,
   adopted: AdoptedFileSet.Type
 ): PickedFile.SourceFile => ({
   ...sourceFile,
-  subject: patientReferenceOf(adopted),
   context: { ...(sourceFile.context ?? emptyContext), related: relatedOf(adopted) },
 })
 ```
 
-**Do not change the `id`.** It is a hash of the file's bytes and name, which is
-what makes importing the same file again update the one stored copy instead of
-adding a second; the review row and every record's `meta.source` use whatever
-id you return. The default is the source file as built — no `subject`, no `related` —
-which keeps an engineering artifact out of `Patient/$everything`; DICOM opts in
-because its header names the patient, and its `related` is what tells a reader
-of the server list which study a source file was read into. The source file is reviewed
+**Do not change the `id` or the `subject`.** The import stage stores a picked
+file as one source file for each `Patient` its set decoded to, filed under
+that patient (`subject`), or as one with no `subject` when the set names no
+patient, so a `patient/` scope and a `?patient=` search reach a file through
+each person it names. The id is a hash of the file's bytes and name and of
+that patient, which is what makes importing the same file again update the
+stored source files instead of adding more; the review row and every record's
+`meta.source` use whatever id you return. After the hook, the import stage
+adds to `related` the practitioners the patient's records name. DICOM's hook
+sets `related` to the study, which is what tells a reader of the server list
+which study a source file was read into. The source file is reviewed
 like any other resource. The reviewer can exclude its row, in which case it is
 simply not written — and the extracted resources keep their `meta.source`,
 because the import stamped them and nothing downstream rewrites them.

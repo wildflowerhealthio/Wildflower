@@ -54,10 +54,14 @@ package alone and a layer that provides those.
   none of its records is implied, each logical reference to a record of the
   set resolved to a literal one, and each literal reference or
   `Attachment.url` spelling a keyless record's source URL to that record);
-  runs `linkSourceFile` over each source file with the
-  set's adopted records, then `linkToSourceFiles` over every record with each
+  mints each picked file's source files, one filed under each `Patient` of
+  the set, or one with no `subject` when the set names no patient
+  (`FiledSourceFile.mintAll`); runs `linkSourceFile` over each source file with the
+  set's adopted records, adds to its `context.related` the practitioners its
+  patient's records name, then runs `linkToSourceFiles` over every record with each
   picked file and its linked source file; stamps every record's `meta.source`
-  with the set's **representative** — the picked file whose source file id is
+  with the **representative** among the source files of the record's own
+  patient, or of the whole set for a record about no patient — the source file whose id is
   lexicographically smallest, and a source file id is a content hash, so the
   stamp is independent of the order the files were picked in
   (`MetaSource.stampAdopted`) — and prepends the source files as the set's

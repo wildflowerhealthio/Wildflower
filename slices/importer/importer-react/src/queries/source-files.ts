@@ -15,7 +15,7 @@ import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/client
 import type { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import type { DateTime } from 'effect'
-import { Array as Arr, Effect, Option, Schema } from 'effect'
+import { Array as Arr, Effect, Option, pipe, Schema } from 'effect'
 
 import { formatKinds, type FormatKind } from '@wildflowerhealthio/importer-core'
 
@@ -98,8 +98,9 @@ interface SourceFileRow {
    */
   readonly lastUpdated: DateTime.Utc | null
   /**
-   * The resource this source file is one source of — `context.related` — or
-   * `null` when it names none.
+   * The resource this source file is one source of — the first entry of
+   * `context.related` that is not a `Practitioner` — or `null` when it names
+   * none.
    *
    * @remarks
    * What lets the list show a study's files as one study rather than N loose
@@ -142,6 +143,19 @@ const classifySourceFile = (resource: DocumentReference.Type): FormatKind | unde
   )
 
 /**
+ * What a source file's `context.related` says it was read into: its first
+ * entry that is not a `Practitioner`, since the import stage also lists there
+ * the practitioners the file's patient's records name.
+ */
+const readIntoOf = (resource: DocumentReference.Type): string | null =>
+  pipe(
+    resource.context?.related ?? [],
+    Arr.filterMap(({ reference }) => Option.fromNullable(reference)),
+    Arr.findFirst((reference) => !reference.startsWith('Practitioner/')),
+    Option.getOrNull
+  )
+
+/**
  * Projects decoded `DocumentReference` resources into source-file rows.
  *
  * @param resources - A search page's resources
@@ -168,7 +182,7 @@ const rowsOf = (resources: readonly DocumentReference.Type[]): readonly SourceFi
       format,
       title: attachment?.title ?? null,
       lastUpdated: resource.meta?.lastUpdated ?? null,
-      related: resource.context?.related[0]?.reference ?? null,
+      related: readIntoOf(resource),
     })
   })
 

@@ -11,7 +11,7 @@ import type * as AdoptedFileSet from './adopted-file-set.ts'
 import type * as DecodeFunction from './decode-function.ts'
 import type * as PickedFile from './picked-file.ts'
 
-/** One picked file of a set, beside the source file the import stage stores it as. */
+/** One picked file of a set, beside a source file the import stage stores it as. */
 interface PickedSourceFile {
   readonly pickedFile: PickedFile.Type
   readonly sourceFile: PickedFile.SourceFile
@@ -77,21 +77,21 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * files it was decoded with.
    *
    * @remarks
-   * The import stage calls it once for each picked file, after it has decoded
-   * the file's set and built the file's source-file `DocumentReference`. It is
-   * given that `DocumentReference` and every record of the set, adopted, and
-   * returns the `DocumentReference` to store. DICOM's sets `subject` to the
-   * study's `Patient` and `context.related` to its `ImagingStudy`, so the
-   * stored file sits in the patient's record beside the study it holds.
+   * The import stage calls it once for each source file of a set, after it
+   * has decoded the set and built the source-file `DocumentReference`s: one
+   * for each `Patient` the set decoded to, filed under that patient, or one
+   * with no `subject` when the set names no patient. It is given that
+   * `DocumentReference` and every record of the set, adopted, and returns the
+   * `DocumentReference` to store. DICOM's sets `context.related` to the
+   * study's `ImagingStudy`, so the stored file names the study it holds.
    *
-   * **It must return the `id` it was given.** That id is a hash of the file's
-   * bytes and name, which is what makes importing the same file again update
-   * the one stored copy instead of adding a second; the review row and every
-   * record's `meta.source` use whatever id comes back.
+   * **It must return the `id` and the `subject` it was given.** The id is a
+   * hash of the file's bytes and name and of the patient it is filed under,
+   * which is what makes importing the same file again update the stored
+   * source files instead of adding more; the review row and every record's
+   * `meta.source` use whatever id comes back.
    *
-   * Left out, the source file is stored as built, with no `subject` and no
-   * `related`, which keeps a file that is not about a patient out of
-   * `Patient/$everything`.
+   * Left out, the source file is stored as built.
    */
   readonly linkSourceFile?:
     | ((sourceFile: PickedFile.SourceFile, adopted: AdoptedFileSet.Type) => PickedFile.SourceFile)
@@ -103,7 +103,7 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * @remarks
    * The import stage calls it once for each record of a set, after
    * `linkSourceFile` has run on every source file of the set. It is given the
-   * record and, for each picked file of the set, the picked file and its
+   * record and, for each source file of the set, its picked file and the
    * source-file `DocumentReference` ({@link PickedSourceFile}), and returns the
    * record to store. The decode never sees a source file's id, so the hook
    * finds a record's file by `masterIdentifier`: each `DocumentReference`
