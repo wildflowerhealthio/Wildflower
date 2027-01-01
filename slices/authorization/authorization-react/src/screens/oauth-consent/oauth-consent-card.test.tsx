@@ -543,7 +543,7 @@ describe('OAuthConsentCard — registration warning', () => {
     })
   })
 
-  test('a new app names the client id and redirect origin, and blocks Approve until acknowledged', async () => {
+  test('a new app names the client id and redirect address, and blocks Approve until acknowledged', async () => {
     const { user } = renderCard(
       makeConsent({
         scopes: ['system/Observation.r'],
@@ -557,7 +557,6 @@ describe('OAuthConsentCard — registration warning', () => {
     const callout = within(screen.getByRole('note'))
     expect(callout.getByText('This app has never been seen before')).toBeDefined()
     expect(callout.getByText('unknown-app.example')).toBeDefined()
-    expect(callout.getByText('https://unknown-app.example')).toBeDefined()
     expect(callout.getByText('https://unknown-app.example/callback')).toBeDefined()
 
     const allow = screen.getByRole<HTMLButtonElement>('button', { name: 'Allow access' })
@@ -574,11 +573,11 @@ describe('OAuthConsentCard — registration warning', () => {
     })
   })
 
-  test('a changed redirect shows the new origin and full uri', () => {
+  test('a changed redirect shows the new address once', () => {
     renderCard(
       makeConsent({
         scopes: ['system/Observation.r'],
-        redirectUri: 'https://app.example/new-callback',
+        redirectUri: 'https://new-app.example/',
         registration: {
           status: 'changed',
           redirectUriIsNew: true,
@@ -590,8 +589,8 @@ describe('OAuthConsentCard — registration warning', () => {
 
     const callout = within(screen.getByRole('note'))
     expect(callout.getByText("This app's request differs from its registration")).toBeDefined()
-    expect(callout.getByText('https://app.example')).toBeDefined()
-    expect(callout.getByText('https://app.example/new-callback')).toBeDefined()
+    const addresses = callout.getAllByText(/new-app\.example/)
+    expect(addresses.map((address) => address.textContent)).toEqual(['https://new-app.example/'])
   })
 
   test('changed scopes render as a list, falling back to the raw string for a resource scope', () => {
