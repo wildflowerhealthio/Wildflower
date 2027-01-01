@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 export {
-  relateToStudy,
+  linkToPatientAndStudy,
   decodeStudy,
   sectionTitle,
   studyGroupKey,

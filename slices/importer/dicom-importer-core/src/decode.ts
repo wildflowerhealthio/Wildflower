@@ -197,26 +197,38 @@ const studyNotes = (ordered: readonly StudyFile[]): readonly string[] => {
   return notes
 }
 
-/** The reference to the adopted `ImagingStudy`, when the decode produced one. */
-const studyReferenceIn = (
-  adopted: AdoptedFileSet.Type
-): Option.Option<IdentifierAndReference.ReferenceType> =>
+/** The reference to an adopted resource of the given type, when the decode produced one. */
+const referenceTo = (
+  adopted: AdoptedFileSet.Type,
+  resourceType: 'Patient' | 'ImagingStudy'
+): Option.Option<string> =>
   Arr.findFirst(
     SectionedList.rows(adopted.sectionedList),
-    (row) => row.resource.resourceType === 'ImagingStudy'
-  ).pipe(Option.map((row) => IdentifierAndReference.referenceTo(row.resource)))
+    (row) => row.resource.resourceType === resourceType
+  ).pipe(Option.map((row) => `${resourceType}/${row.resource.id}`))
+
+/** A `Reference` naming one resource, built through the resource schema's own value. */
+const referenceValue = (reference: string): typeof IdentifierAndReference.ReferenceSchema.Type => ({
+  ...IdentifierAndReference.emptyReference,
+  reference,
+})
+
+const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
 
 /**
- * Relate a study's source file to the `ImagingStudy` it was read into.
+ * Link a study's source file to the study's own import: file it under the
+ * `Patient` the decode synthesized, and relate it to the `ImagingStudy` it was
+ * read into.
  *
- * @param sourceFile - The source file as the import stage minted it, filed
- *   under the study's `Patient` when the study names one
+ * @param sourceFile - The source file as `PickedFile.FromDocumentReference` minted it
  * @param adopted - The whole study's records, adopted
  * @returns The source file to store and list, with the same id it was minted under
  *
  * @remarks
- * `context.related` is what separates two studies of one patient, whose
- * `subject` is the same `Patient`.
+ * `subject` is the epic's deliberate departure from the HAR/PDF source file
+ * convention — a DICOM file is a clinical document and belongs in
+ * `Patient/$everything`. `context.related` is what separates two studies of one
+ * patient, whose `subject` is the same `Patient`.
  *
  * Read off the decode's *own* resources rather than re-derived from the
  * headers, so a source file names exactly the resources this decode is about to
@@ -224,17 +236,27 @@ const studyReferenceIn = (
  * row listed for review and the reference every resource's `meta.source` names
  * are both read back off this result.
  */
-const relateToStudy = (
+const linkToPatientAndStudy = (
   sourceFile: PickedFile.SourceFile,
   adopted: AdoptedFileSet.Type
-): PickedFile.SourceFile =>
-  Option.match(studyReferenceIn(adopted), {
-    onNone: () => sourceFile,
-    onSome: (study) => ({
-      ...sourceFile,
-      context: { ...(sourceFile.context ?? DocumentReferenceContext.empty), related: [study] },
+): PickedFile.SourceFile => {
+  const subject = referenceTo(adopted, 'Patient')
+  const study = referenceTo(adopted, 'ImagingStudy')
+  return {
+    ...sourceFile,
+    subject: Option.match(subject, {
+      onNone: () => sourceFile.subject,
+      onSome: (reference) => referenceValue(reference),
     }),
-  })
+    context: Option.match(study, {
+      onNone: () => sourceFile.context,
+      onSome: (reference) => ({
+        ...(sourceFile.context ?? emptyContext),
+        related: [referenceValue(reference)],
+      }),
+    }),
+  }
+}
 
 /**
  * Decode one study's picked files into a section of labeled FHIR resources,
@@ -365,7 +387,7 @@ const withSharedStudyNotes = <TFormat extends string>(
 
 export {
   decodeStudy,
-  relateToStudy,
+  linkToPatientAndStudy,
   sectionTitle,
   SHARED_STUDY_NOTE,
   sopInstanceIdentifier,

@@ -161,16 +161,6 @@ describe('ServerSourceFileList', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
 
-  it('should not show a practitioner a source file names as what it is a source of', async () => {
-    serveArchives([
-      harArchiveWire({ id: 'har-1', fileName: 'session.har', lastUpdated: undefined }),
-    ])
-    render(<ServerSourceFileList onPick={() => undefined} />, { wrapper: withQueryClient })
-
-    expect(await screen.findByText('session.har')).toBeDefined()
-    expect(screen.queryByText(/source of/)).toBeNull()
-  })
-
   it('should read a HAR archive contents and render it as pretty-printed JSON when Preview is clicked', async () => {
     // Arrange
     serveArchives([
@@ -435,9 +425,6 @@ const harArchiveWire = (fields: {
     ...metaOf(fields.lastUpdated),
     type: { coding },
     category: [{ coding }],
-    // A capture is read into nothing; its practitioners are all it relates to.
-    subject: { reference: 'Patient/p-1' },
-    context: { related: [{ reference: 'Practitioner/dr-1' }] },
     content: [
       {
         attachment: {
@@ -489,11 +476,7 @@ const dicomArchiveWire = (fields: {
     type: { coding },
     category: [{ coding }],
     subject: { reference: 'Patient/p-1' },
-    // As the import stage stores it: the study it was read into, then the
-    // practitioners the patient's records name.
-    context: {
-      related: [{ reference: `ImagingStudy/${fields.study}` }, { reference: 'Practitioner/dr-1' }],
-    },
+    context: { related: [{ reference: `ImagingStudy/${fields.study}` }] },
     content: [
       {
         attachment: {

@@ -127,7 +127,7 @@ carrying the one `ImagingStudy` its files make up.
   carry (`fhir-r4-adoption`'s `DetachedResource`), each record's local key fixed by its
   type (`patient`, `service-request`, `imaging-study`), for the import stage to adopt
   before it runs
-  `relateToStudy` and `addGridfsFileIds`, and its `pickedFiles`, each picked file paired with its SOP Instance UID
+  `linkToPatientAndStudy` and `addGridfsFileIds`, and its `pickedFiles`, each picked file paired with its SOP Instance UID
   (**`sopInstanceIdentifier`**: `{ system: 'urn:ietf:rfc:3986', value:
   'urn:oid:<SOPInstanceUID>' }`, FHIR's OID convention), which the import
   stage writes as its source file's `masterIdentifier`. Titled
@@ -146,11 +146,12 @@ carrying the one `ImagingStudy` its files make up.
   recorded; one setting for every study the format claimed, so an
   unresolvable zone fails every set, and with it every file. A study that fails to decode becomes one
   `unreadableFiles` row per file of it, leaving the other studies reviewable.
-  **`relateToStudy`**, the importer's `linkSourceFile`, sets each source
-  file's `context.related` to the study's `ImagingStudy`. The import stage
-  files the source file under the synthesized `Patient` (`subject`), which
-  alone cannot separate two studies of one patient; `related` is what tells a
-  reader of the server list which study a source file was read into. It changes no `id`: the row listed for review and the reference
+  **`linkToPatientAndStudy`**, the importer's `linkSourceFile`, links each
+  source file to the study's own records:
+  `subject` = the synthesized `Patient`, `context.related` = the study's
+  `ImagingStudy` — `subject` alone cannot separate two studies of one patient,
+  and `related` is what tells a reader of the server list which study a source file
+  was read into. It changes no `id`: the row listed for review and the reference
   `meta.source` names are both read back off what it returns. The study-level
   resources' `meta.source` names the set's smallest source file id; per-file
   provenance is the per-instance `gridfsFileId` (`dicom-importer.ts`).
@@ -165,7 +166,7 @@ carrying the one `ImagingStudy` its files make up.
   (`DICOM_SYSTEM|dicom-source-file`), content type `application/dicom`,
   `detectDicom`, the default settings, a `DecodeFunction.make` over
   `studyGroupKey` and `decodeStudy` with `withSharedStudyNotes` over its
-  result, and `relateToStudy` and
+  result, and `linkToPatientAndStudy` and
   `addGridfsFileIds` as its `linkSourceFile` and `linkToSourceFiles`.
   **`addGridfsFileIds`** sets each `ImagingStudy` instance's `gridfsFileId`
   extension (**`GRIDFS_FILE_ID_EXTENSION_URL`**, a `valueString` because the

@@ -10,7 +10,6 @@
  * @packageDocumentation
  */
 import { writeDicom, type DicomTagMap } from '@wildflowerhealthio/dicom/test-helpers'
-import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { emitHar, HarFromJson } from '@wildflowerhealthio/http-archive'
 import { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
@@ -122,13 +121,6 @@ const recognizedHar = (patient: object, observation: object): string =>
     // observed the method would carry through.
   ).replaceAll('"method":"UNKNOWN"', '"method":"GET"')
 
-/** The id the import stores the recognized HAR's Patient under. */
-const RECOGNIZED_HAR_PATIENT_ID: string = localResourceId(
-  'https://r4.example.org/baseR4/Patient',
-  'Patient',
-  'pat-7'
-)
-
 /** The recognized HAR with a bare Patient and Observations whose `subject` is that Patient. */
 const RECOGNIZED_HAR: string = recognizedHar({}, { subject: { reference: 'Patient/pat-7' } })
 
@@ -174,24 +166,22 @@ interface StoredSourceFile {
  * @param format - The format's source file constants, from its registry entry
  * @param fileName - The stored file's name
  * @param text - The stored file's contents
- * @param patientId - The id the import stores the file's one patient under
  * @returns The source file's id and the FHIR JSON a server would serve
  *
  * @remarks
  * Minted rather than hand-built, because the point of a server-picked file is
  * that re-picking it mints *the same* sourceFile: the id is deterministic in the
- * bytes, the name, the patient and the coding system, so the row a re-decode
- * produces is the one already stored and the server diff reads it as `unchanged`.
+ * bytes, the name and the coding system, so the row a re-decode produces is the
+ * one already stored and the server diff reads it as `unchanged`.
  */
 const storedSourceFile = async (
   format: PickedFile.FormatValue,
   fileName: string,
-  text: string,
-  patientId: string
+  text: string
 ): Promise<StoredSourceFile> => {
   const bytes = new Uint8Array(new TextEncoder().encode(text))
   const resource = await Effect.runPromise(
-    PickedFile.filedUnder({ fileName, bytes }, patientId).pipe(
+    Schema.encode(PickedFile.FromDocumentReference)({ id: `0:${fileName}`, fileName, bytes }).pipe(
       Effect.provideService(PickedFile.Format, format)
     )
   )
@@ -206,7 +196,6 @@ export {
   NAMED_PATIENT_HAR,
   NO_SUBJECT_HAR,
   RECOGNIZED_HAR,
-  RECOGNIZED_HAR_PATIENT_ID,
   storedSourceFile,
 }
 export type { DicomTagMap, StoredSourceFile }

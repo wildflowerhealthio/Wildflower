@@ -17,10 +17,10 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  * editor — the grant runs slightly ahead of the extractors so the review can
  * write any handled type without a scope change.
  *
- * `system/` rather than `patient/` because an import writes records of several
- * people and records of none: a file is stored once for each patient it names,
- * beside practitioners and medicines that belong to no patient, which a
- * `patient/` scope cannot write.
+ * `system/` rather than `patient/` because a HAR archive carries no `subject`:
+ * it records a browsing session, not a clinical fact about a person, so it is
+ * unreachable through patient context and a `patient/` scope would match
+ * nothing.
  *
  * The scopes are **SMART v2 letter granularity**, `.cruds` (create + read +
  * update + delete + search) on every FHIR resource type the importer handles —

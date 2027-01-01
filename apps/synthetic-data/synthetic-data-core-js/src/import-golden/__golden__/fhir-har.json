@@ -26,7 +26,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-9b4c41568b0913d297ba85d9d8549151",
+        "source": "DocumentReference/wf-31d311a979ecdac25e81908e76f46aff",
         "tag": []
       },
       "modifierExtension": [],
@@ -63,7 +63,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-9b4c41568b0913d297ba85d9d8549151",
+        "source": "DocumentReference/wf-31d311a979ecdac25e81908e76f46aff",
         "tag": []
       },
       "modifierExtension": [],
@@ -86,8 +86,8 @@
     {
       "disposition": "Included",
       "group": "har",
-      "key": "0:chrome-fhir-capture.har/source-file/chrome-fhir-capture.har/for/0:chrome-fhir-capture.har/har-entry-2:0",
-      "resource": "DocumentReference/wf-9b4c41568b0913d297ba85d9d8549151",
+      "key": "0:chrome-fhir-capture.har/source-file/chrome-fhir-capture.har",
+      "resource": "DocumentReference/wf-31d311a979ecdac25e81908e76f46aff",
       "title": "chrome-fhir-capture.har"
     },
     {
@@ -115,9 +115,9 @@
   "sourceFileRePicks": [
     {
       "rePicked": [
-        "DocumentReference/wf-9b4c41568b0913d297ba85d9d8549151"
+        "DocumentReference/wf-31d311a979ecdac25e81908e76f46aff"
       ],
-      "written": "DocumentReference/wf-9b4c41568b0913d297ba85d9d8549151"
+      "written": "DocumentReference/wf-31d311a979ecdac25e81908e76f46aff"
     }
   ],
   "written": [
@@ -152,7 +152,7 @@
       ],
       "description": "HAR archive: chrome-fhir-capture.har",
       "extension": [],
-      "id": "wf-9b4c41568b0913d297ba85d9d8549151",
+      "id": "wf-31d311a979ecdac25e81908e76f46aff",
       "identifier": [],
       "modifierExtension": [],
       "relatesTo": [],
@@ -170,10 +170,6 @@
         }
       ],
       "status": "current",
-      "subject": {
-        "extension": [],
-        "reference": "Patient/wf-62d4dc847caeb8995ccfe531f36957c4"
-      },
       "type": {
         "coding": [
           {
@@ -205,7 +201,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-9b4c41568b0913d297ba85d9d8549151",
+        "source": "DocumentReference/wf-31d311a979ecdac25e81908e76f46aff",
         "tag": []
       },
       "modifierExtension": [],
