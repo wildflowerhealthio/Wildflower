@@ -894,7 +894,9 @@ On the [browser session](#browser-session) it reads
 `DeviceConsentCard`, which posts `/approve` or `/deny`; then it tells the Owner
 they can return to the device. While the draft grants a `patient/` scope the
 device asked for, the card asks for a patient before it can be approved, with
-the consent card's patient search (FHIR `GET /Patient?name=…`). A device that
+the consent card's patient search (FHIR `GET /Patient?name=…`). Neither card asks
+for a `patient/` scope that isn't sent, because an all-patients wildcard in the
+draft covers it (`patient/Observation.r` beside `system/*.r`). A device that
 asked for no `patient/` scope can't be given one there: what the Owner adds is
 for all patients. It decides a [browser pairing](#browser-pairing)
 the same way: the card then says "A browser wants to sign in to your server",

@@ -76,7 +76,8 @@ interface ScopePickerProps {
   /**
    * Forces the FHIR subject that new rules target, hiding the one-patient / all-patients
    * selector so the picker can't switch contexts. The device consent card passes `'system'`:
-   * it picks the patient for a device's `patient/` scopes itself. Omitted ⇒ the user picks freely
+   * it picks the patient for a device's `patient/` scopes itself. With no switch to leave it
+   * behind, a requested context stays shown once everything at it is turned off. Omitted ⇒ the user picks freely
    * via the selector (the normal expandable behaviour); this prop scopes the restriction to the
    * caller, leaving every other picker untouched.
    */
@@ -213,9 +214,12 @@ const ScopePicker = ({
   const sections = useMemo(
     () =>
       isExpandable
-        ? ResourceSection.listForDraft(request, draft, extra, activeContext)
+        ? ResourceSection.listForDraft(request, draft, extra, {
+            activeContext,
+            keepsRequestedContexts: forcedSubject !== undefined,
+          })
         : ResourceSection.listFromRequest(request),
-    [isExpandable, request, draft, extra, activeContext]
+    [isExpandable, request, draft, extra, activeContext, forcedSubject]
   )
   // Whether the shown FHIR sections span more than one context level — the section titles
   // then disambiguate ("this patient" / "your access").

@@ -29,7 +29,7 @@ interface PatientBarProps {
   readonly value: string | null
   /** Whether the grant can go without a patient, so the picker offers "No patient". */
   readonly optional: boolean
-  /** Whether to say that a patient has to be selected to go on. */
+  /** Whether to say that a patient has to be selected to go on, when one can be. */
   readonly showsPatientMissing: boolean
   readonly onChange: (patientId: string | null) => void
   /** The card's own frame around the bar. */
@@ -50,38 +50,47 @@ const PatientBar = ({
   onChange,
   className,
   ref,
-}: PatientBarProps): JSX.Element => (
-  <div className={cn(styles['patient-bar'], className)} ref={ref}>
-    <p className={styles['patient-bar__eyebrow']}>Patient</p>
-    {patientSearch !== undefined ? (
-      <TextField
-        label="Find a patient"
-        type="search"
-        inputMode="search"
-        placeholder="Name"
-        value={patientSearch.name}
-        onChange={patientSearch.onNameChange}
+}: PatientBarProps): JSX.Element => {
+  const searchedName = patientSearch?.name.trim() ?? ''
+  const nobodyToChoose =
+    !patients.loading &&
+    patients.options.length === 0 &&
+    (patients.error !== null || searchedName === '')
+  return (
+    <div className={cn(styles['patient-bar'], className)} ref={ref}>
+      <p className={styles['patient-bar__eyebrow']}>Patient</p>
+      {patientSearch !== undefined ? (
+        <TextField
+          label="Find a patient"
+          type="search"
+          inputMode="search"
+          placeholder="Name"
+          value={patientSearch.name}
+          onChange={patientSearch.onNameChange}
+        />
+      ) : null}
+      <PatientChoice
+        patients={patients.options}
+        loading={patients.loading}
+        error={patients.error}
+        value={value}
+        optional={optional}
+        searchedName={searchedName}
+        nobodyToChoose={nobodyToChoose}
+        onChange={onChange}
       />
-    ) : null}
-    <PatientChoice
-      patients={patients.options}
-      loading={patients.loading}
-      error={patients.error}
-      value={value}
-      optional={optional}
-      searchedName={patientSearch?.name.trim() ?? ''}
-      onChange={onChange}
-    />
-    {showsPatientMissing ? (
-      <p
-        className={cn(pageLayoutStyles['error'], styles['patient-bar__error'], 'text-body-3')}
-        role="alert"
-      >
-        Select a patient to continue.
-      </p>
-    ) : null}
-  </div>
-)
+      {/* With nobody to choose, the bar already says what to do instead. */}
+      {showsPatientMissing && !nobodyToChoose ? (
+        <p
+          className={cn(pageLayoutStyles['error'], styles['patient-bar__row'], 'text-body-3')}
+          role="alert"
+        >
+          Select a patient to continue.
+        </p>
+      ) : null}
+    </div>
+  )
+}
 
 export { PatientBar }
 export type { PatientBarProps, PatientNameSearch, PatientOptionsState }

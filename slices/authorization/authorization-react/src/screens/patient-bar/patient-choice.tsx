@@ -4,9 +4,6 @@ import type { JSX } from 'react'
 
 import styles from './patient-bar.module.css'
 
-/** The way forward when a patient must be chosen and there is nobody to choose. */
-const TURN_OFF_PATIENT_ACCESS = 'Turn off patient access below to allow the rest.'
-
 /** Props for {@link PatientChoice}. */
 interface PatientChoiceProps {
   readonly patients: readonly PatientOption[]
@@ -21,12 +18,13 @@ interface PatientChoiceProps {
    * "No patient" choice; `false` ⇒ a patient must be chosen.
    */
   readonly optional: boolean
+  /** The name `patients` were searched by, or empty when they are the server's unfiltered. */
+  readonly searchedName: string
   /**
-   * The name `patients` were searched by, or empty when they are the server's
-   * patients unfiltered. An empty list then says nobody matches, not that the
-   * server has no patients.
+   * Whether `patients` is empty for a reason another search won't help: it
+   * could not be read, or the server has none.
    */
-  readonly searchedName?: string
+  readonly nobodyToChoose: boolean
   readonly onChange: (patientId: string | null) => void
 }
 
@@ -35,12 +33,13 @@ interface PatientChoiceProps {
  * server's patients are in, or why there is nothing to pick.
  *
  * @remarks
- * Every state is shown, never hidden. A grant with patient-context access
- * cannot be approved without a patient, so an empty or unreadable list says so,
- * and that the way forward is to turn off the patient-context access below. An
- * optional patient (a `launch/patient` grant with no patient-context access) is
- * offered as a pick with a "No patient" choice, which an empty list leaves as
- * the only one.
+ * Every state is shown, never hidden. An error leaves whoever is still pickable
+ * (the picked patient, when a later search failed) in the picker. A grant with
+ * patient-context access cannot be approved without a patient, so an empty or
+ * unreadable list says so, and that the way forward is to turn off the
+ * patient-context access below. An optional patient (a `launch/patient` grant
+ * with no patient-context access) is offered as a pick with a "No patient"
+ * choice, which an empty list leaves as the only one.
  */
 const PatientChoice = ({
   patients,
@@ -48,41 +47,47 @@ const PatientChoice = ({
   error,
   value,
   optional,
-  searchedName = '',
+  searchedName,
+  nobodyToChoose,
   onChange,
 }: PatientChoiceProps): JSX.Element => {
   if (loading) return <p className={styles['patient-bar__note']}>Loading patients…</p>
-  if (error !== null) {
+  if (nobodyToChoose && (error !== null || !optional)) {
     return (
       <div className={styles['patient-bar__note']}>
         <ErrorBanner error={error} />
-        {optional ? null : <p>{TURN_OFF_PATIENT_ACCESS}</p>}
+        {optional ? null : (
+          <p>
+            {error === null ? 'This server has no patients to choose from. ' : null}
+            Turn off patient access below to allow the rest.
+          </p>
+        )}
       </div>
     )
   }
-  if (patients.length === 0 && !optional && searchedName !== '') {
+  if (patients.length === 0 && !optional) {
     return <p className={styles['patient-bar__note']}>No patient matches “{searchedName}”.</p>
   }
-  if (patients.length === 0 && !optional) {
-    return (
-      <p className={styles['patient-bar__note']}>
-        This server has no patients to choose from. {TURN_OFF_PATIENT_ACCESS}
-      </p>
-    )
-  }
   return (
-    <PatientPillPicker
-      patients={patients}
-      value={value}
-      onChange={onChange}
-      onChooseNoPatient={
-        optional
-          ? (): void => {
-              onChange(null)
-            }
-          : undefined
-      }
-    />
+    <>
+      {error === null ? null : (
+        <div className={styles['patient-bar__row']}>
+          <ErrorBanner error={error} />
+        </div>
+      )}
+      <PatientPillPicker
+        patients={patients}
+        value={value}
+        onChange={onChange}
+        onChooseNoPatient={
+          optional
+            ? (): void => {
+                onChange(null)
+              }
+            : undefined
+        }
+      />
+    </>
   )
 }
 

@@ -413,7 +413,7 @@ describe('DevicePage — a device that asks for a patient', () => {
       await screen.findByText('Turn off patient access below to allow the rest.')
     ).toBeDefined()
     await user.click(screen.getByRole('button', { name: 'Approve' }))
-    expect(screen.getByText('Select a patient to continue.')).toBeDefined()
+    expect(screen.queryByText('Select a patient to continue.')).toBeNull()
     expect(decisions()).toEqual([])
   })
 })

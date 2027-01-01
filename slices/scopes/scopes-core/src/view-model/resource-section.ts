@@ -157,11 +157,22 @@ const extraResourcesFor = <K extends Scope.MultiScope.Kind>(
     return resource === null ? [] : [resource]
   })
 
+/** Options for {@link listForDraft}. */
+type ListForDraftOptions = {
+  /** The FHIR context new rules target, shown even when it holds nothing. */
+  readonly activeContext?: Scope.Contexts.Fhir
+  /**
+   * Whether a requested context stays once nothing at it is granted, so that it can be turned
+   * on again. For a picker with no subject switch, which would leave such a context behind.
+   */
+  readonly keepsRequestedContexts?: boolean
+}
+
 /**
  * The FHIR sections for one variant kind under {@link listForDraft}: one per context level that
  * carries a resource in `draft ∪ extra`, plus `activeContext` (the subject selector's choice —
  * always shown even when empty, so the picker has somewhere to add the first rule). Visibility
- * deliberately does NOT follow `requested` alone: the subject switch re-homes the whole draft
+ * does NOT follow `requested` unless `keepsRequestedContexts`: the subject switch re-homes the whole draft
  * between contexts, and a requested-but-deselected context lingering as an empty section is
  * exactly the patient/system mixing the switch exists to avoid. A live grant can still never
  * hide — it's in the draft. Any other context is only offered when the grantable `available`
@@ -175,7 +186,7 @@ const fhirSectionsForDraft = <K extends 'fhirV1' | 'fhirV2'>(
   extra: ExtraResources,
   kind: K,
   configuration: Scope.MultiScope.ResourceScopeConfigurationFor<K>,
-  activeContext: Scope.Contexts.Fhir | undefined
+  { activeContext, keepsRequestedContexts = false }: ListForDraftOptions
 ): ResourceSection<K>[] => {
   const requestedPart = Scope.MultiScope.partition(request.requested, kind)
   const draftPart = Scope.MultiScope.partition(draft, kind)
@@ -193,7 +204,8 @@ const fhirSectionsForDraft = <K extends 'fhirV1' | 'fhirV2'>(
     }
     const extraHere = extraResourcesFor(configuration, extra, kind, context)
     const isActive = activeContext !== undefined && Equal.equals(activeContext, context)
-    if (draftHere.length === 0 && extraHere.length === 0 && !isActive) {
+    const isKept = keepsRequestedContexts && requestedHere.length > 0
+    if (draftHere.length === 0 && extraHere.length === 0 && !isActive && !isKept) {
       continue
     }
 
@@ -254,32 +266,17 @@ const wildflowerSectionForDraft = (
  * The grid sections for an in-flight draft — the {@link listFromRequest} counterpart that also
  * surfaces resources the draft grants beyond `requested` and rows the user added via
  * "+ Add rule" (`extra`), so the **expandable** picker can build a grant up (not only prune it).
- * `activeContext` is the FHIR context the subject selector currently targets (shown even when
- * empty). Reduces to {@link listFromRequest} in clamped mode
+ * Reduces to {@link listFromRequest} in clamped mode
  * (`available = requested`, `draft ⊆ requested`, empty `extra`, no `activeContext`).
  */
 const listForDraft = (
   request: ScopeRequest.ScopeRequest,
   draft: GrantDraft.GrantDraft,
   extra: ExtraResources = new Map(),
-  activeContext?: Scope.Contexts.Fhir
+  options: ListForDraftOptions = {}
 ): Any[] => [
-  ...fhirSectionsForDraft(
-    request,
-    draft,
-    extra,
-    'fhirV2',
-    Scope.FhirV2.configuration,
-    activeContext
-  ),
-  ...fhirSectionsForDraft(
-    request,
-    draft,
-    extra,
-    'fhirV1',
-    Scope.FhirV1.configuration,
-    activeContext
-  ),
+  ...fhirSectionsForDraft(request, draft, extra, 'fhirV2', Scope.FhirV2.configuration, options),
+  ...fhirSectionsForDraft(request, draft, extra, 'fhirV1', Scope.FhirV1.configuration, options),
   ...wildflowerSectionForDraft(request, draft, extra),
 ]
 
@@ -287,6 +284,7 @@ export {
   type ResourceSection,
   type Any,
   type ExtraResources,
+  type ListForDraftOptions,
   listFromRequest,
   listForDraft,
   scopePrefix,

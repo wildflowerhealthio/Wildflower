@@ -15,7 +15,7 @@ import type {
   OAuthConsentResult,
 } from '../../queries/index.ts'
 import {
-  hasPatientContextScope,
+  approvalTakesPatient,
   PatientBar,
   useDraftPatient,
   type PatientNameSearch,
@@ -43,10 +43,10 @@ interface OAuthConsentCardProps {
   readonly consentMutation: OAuthConsentMutation
   /**
    * The patients the patient bar offers. Read by the composing surface, which
-   * asks for them only when `consentAsksForPatient` says the bar shows.
+   * asks for them only when `consentAsksForPatient` says the bar can show.
    */
   readonly patients: PatientOptionsState
-  /** A name search above the patient picker. Absent ⇒ the picker lists `patients` alone. */
+  /** A name search beside the patient picker. Absent ⇒ the picker lists `patients` alone. */
   readonly patientSearch?: PatientNameSearch
   readonly onDone: (result: OAuthConsentResult) => void
   /**
@@ -126,11 +126,11 @@ const OAuthConsentCard = ({
   const canAllow = consent.missingApprovalScopes.length === 0
   const canDeny = !consent.missingApprovalScopes.includes(DECIDING_SCOPE)
 
-  // Whether a FHIR patient-context scope is still granted in the *current draft*.
+  // Whether approving the *current draft* still grants a FHIR patient-context scope.
   // The requirement to supply a launch patient tracks this, not the original
   // request: while any patient-context scope remains, a patient must be chosen —
   // so the picker offers no "No patient" escape hatch.
-  const draftHasPatientContextScope = useMemo(() => hasPatientContextScope(draft), [draft])
+  const draftHasPatientContextScope = useMemo(() => approvalTakesPatient(draft), [draft])
   // Whether the current draft asks for a launch patient at all: a patient-context
   // scope, or `launch/patient`. With `launch/patient` alone the patient is
   // optional — the picker offers "No patient". If the user prunes both, the

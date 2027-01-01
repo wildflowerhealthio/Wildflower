@@ -28,7 +28,7 @@ import type {
   DeviceConsentResult,
 } from '../../queries/index.ts'
 import {
-  hasPatientContextScope,
+  approvalTakesPatient,
   PatientBar,
   useDraftPatient,
   type PatientNameSearch,
@@ -51,10 +51,10 @@ interface DeviceConsentCardProps {
   readonly consentMutation: DeviceConsentMutation
   /**
    * The patients the patient bar offers. Read by the composing surface, which
-   * asks for them only when `deviceConsentAsksForPatient` says the bar shows.
+   * asks for them only when `deviceConsentAsksForPatient` says the bar can show.
    */
   readonly patients: PatientOptionsState
-  /** A name search above the patient picker. Absent ⇒ the picker lists `patients` alone. */
+  /** A name search beside the patient picker. Absent ⇒ the picker lists `patients` alone. */
   readonly patientSearch?: PatientNameSearch
   /** Called with the server's answer once the Owner's decision is recorded. */
   readonly onDone: (result: DeviceConsentResult) => void
@@ -85,9 +85,10 @@ const DeviceConsentCard = ({
   const [draft, setDraft] = useState(() => GrantDraft.fromScopes(consent.startingScopes, null))
   const [denied, setDenied] = useState(false)
   // Tracks the draft, not the request: turning the last `patient/` scope off
-  // takes the patient bar away, and a patient already picked is not sent. A browser
+  // takes the patient bar away, and a patient already picked is not sent unless
+  // the scope comes back. A browser
   // pairing binds no patient, whatever its scopes.
-  const draftTakesPatient = consent.kind === 'device' && hasPatientContextScope(draft)
+  const draftTakesPatient = consent.kind === 'device' && approvalTakesPatient(draft)
   const draftPatient = useDraftPatient({
     draft,
     setDraft,

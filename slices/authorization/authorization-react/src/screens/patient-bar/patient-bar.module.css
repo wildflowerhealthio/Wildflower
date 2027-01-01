@@ -27,8 +27,9 @@
   color: var(--color-neutral-5);
 }
 
-/* The "select a patient" validation message, on its own row under the pill. */
-.patient-bar__error {
+/* A message on its own row: a failed search above the pill, or the "select a
+ * patient" validation under it. */
+.patient-bar__row {
   flex-basis: 100%;
   margin: 0;
 }

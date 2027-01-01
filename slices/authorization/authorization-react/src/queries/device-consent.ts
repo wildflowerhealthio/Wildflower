@@ -47,8 +47,8 @@ type DeviceConsentDecision =
       readonly userCode: string
       readonly approvedScopes: readonly string[]
       /**
-       * The patient the device's token is for, whom the approval allows the device
-       * for and nobody else; `null` when it grants no `patient/` scope.
+       * The patient the device's token is for, and the only patient this approval
+       * adds to the device's limit; `null` when it grants no `patient/` scope.
        */
       readonly patient: string | null
       /** An adjusted device name (settings approver renaming the device); omitted keeps the stored one. */
