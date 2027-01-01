@@ -416,6 +416,25 @@ describe('discoveredSmartServerFrom', () => {
     )
   })
 
+  it('should say a field may be of the wrong type when a document with both endpoints has one', () => {
+    // Arrange
+    const document = { ...plainSmartDiscoveryDocument('https://example.test'), issuer: 42 }
+
+    // Act
+    const result = discoveredSmartServerFrom('https://example.test', document, onSecurePage)
+
+    // Assert
+    expect(result).toEqual(
+      Either.left(
+        new DiscoveryFailed({
+          reason:
+            'The server’s SMART configuration is missing its authorization_endpoint or ' +
+            'token_endpoint, or has a field of the wrong type.',
+        })
+      )
+    )
+  })
+
   it('should read no management page or authorization API from a document without them', () => {
     // Arrange
     const document = plainSmartDiscoveryDocument('https://example.test')

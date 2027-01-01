@@ -199,11 +199,11 @@ the tab does the same. The spirit is the embedded store's in
 [Auth Token Storage Explanation](../../slices/authorization/docs/Auth%20Token%20Storage%20Explanation.md).
 
 The one thing that does touch `sessionStorage` is the retained sign-in request —
-the PKCE verifier, the `state` and the target server — because a full-page
-redirect leaves nowhere else to keep it. It holds no credential, and it is
-deleted the moment the console comes back, before the code is redeemed. Any
-refresh token the server returns is discarded: there is no session to refresh
-into.
+the PKCE verifier, the `state`, the target server and what its response must say
+about its issuer — because a full-page redirect leaves nowhere else to keep it.
+It holds no credential, and it is deleted the moment the console comes back,
+before the code is redeemed. Any refresh token the server returns is discarded:
+there is no session to refresh into.
 
 ### Sign-in works from wherever the console is served
 

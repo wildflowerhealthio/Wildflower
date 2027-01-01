@@ -342,8 +342,8 @@ const discoveredSmartServerFrom = (
     return Either.left(
       new DiscoveryFailed({
         reason:
-          'The server’s SMART configuration is not a document that names an ' +
-          'authorization_endpoint and token_endpoint.',
+          'The server’s SMART configuration is missing its authorization_endpoint or ' +
+          'token_endpoint, or has a field of the wrong type.',
       })
     )
   }
