@@ -27,8 +27,9 @@ const appTileAnchor = (softwareId: string): string => `app-tile-${softwareId}`
  * two apps that come with a server, which a first run puts on the home
  * screen (`SERVER_CATALOG_SOFTWARE_IDS`): the App Catalog, where apps are
  * added, then the Server Docs. A step whose app isn't on the home screen
- * drops out, and with no apps on the home screen, only the Settings gear is
- * on the page, so only its step shows.
+ * drops out. With nothing on the home screen, only the Settings gear is on
+ * the page, so only its step shows; with only bookmarks, the tiles' steps
+ * show too.
  */
 const LAUNCHER_WALKTHROUGH_STEPS: ReadonlyArray<WalkthroughStep> = [
   {

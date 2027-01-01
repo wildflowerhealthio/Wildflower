@@ -26,10 +26,14 @@ the host runs, in
     `AuthorizationServerHttpApiClient`, over the session's transport) is the
     one place the launcher learns what apps there are. `setUpAppOf` makes a
     `SetUpApp` (`softwareId`, `clientId`, name, launch page, optional logo) of
-    each client registered for a catalog entry (`softwareId`) that names a
-    launch page (`initiateLoginUri`); any other client is none a launcher can
-    open. A client turned off is still set up. `readSetUpApps` keeps the first
-    of several clients for one `softwareId`. `readServerCatalogSoftwareIds`
+    each client registered for a catalog entry (a `SoftwareId`, the one
+    definition the home screen holds an app by) that names a `LaunchPage`
+    (`initiateLoginUri`: `https`, or `http` to a loopback host, with no
+    fragment, `iss` or `launch`, the server's own rule for it); any other
+    client is none a launcher can open. A client turned off is still set up.
+    Of several clients for one `softwareId`, `readSetUpApps` shows the first;
+    `$set-context` refuses to launch any of them (`409`), and the launch says
+    so in the server's words. `readServerCatalogSoftwareIds`
     reads the server's own catalog (`GET <FHIR base>/apps`, a `404` reading as
     none) for its entries' ids alone, as the App Catalog reads it: a `fetch`
     with no credentials and no headers at all, so never the session's bearer
@@ -48,9 +52,11 @@ the host runs, in
     subtitle, `https` URL). Other launchers, newer ones among them, write the
     same resource, so: at this build's version each entry is read on its own,
     and an entry or property it doesn't understand is kept and written back in
-    place; a later version is read-only; an earlier version, or text that is
-    no home screen at all, is damaged, and only that may be replaced
-    (`startNewHomeScreen`, after a confirmation); a write changes only the
+    place; a later version is read-only; an earlier version is an older
+    launcher's, shown as such, of which only the bookmarks are read; text
+    that is no home screen at all is damaged; only those two may be replaced
+    (`startNewHomeScreen`, after a confirmation, keeping an older launcher's
+    bookmarks); a write changes only the
     home screen's `valueString` and sends every other field and extension back
     as read (`rewriteHomeScreenResource`). An entry's key is an app's
     `softwareId` or a bookmark's id (`entryKeyOf`). `readHomeScreen` searches
@@ -74,33 +80,38 @@ the host runs, in
     `iss` (the signed-in FHIR base, `SignedInFhirBase`, which the composing
     app provides) and the minted `launch` added, nothing else.
   - **What the server serves** (`server-support.ts`): `readServerSupport`
-    reads the SMART configuration's `registration_endpoint` and the
-    CapabilityStatement's `set-context` operation; a server advertising
-    both has what the launcher needs. Read once a page
+    reads the SMART configuration's `registration_endpoint`, through which
+    apps are set up on the server (by the App Catalog), so a server without
+    one can hold no app to show, and the CapabilityStatement's `set-context`
+    operation; a server advertising both has what the launcher needs. Read once a page
     (`apps-react`'s `server-support-query.ts`); a yes is remembered in the
     tab's `sessionStorage` for that FHIR base, a no is asked again on the
     next load. A call that fails later is only that call's failure.
   - `apps-react` is the home screen and the `/settings/apps` pages. The set-up
-    apps are one query (`set-up-apps/set-up-apps-query.ts`), read by each
-    page's loader and again whenever the window regains focus. The home
-    screen (`routes/_auth/home/`) shows the stored home screen's tiles in its
-    order as soon as it and the set-up apps are read, without waiting on what
-    the server advertises; only the first run waits on that. A server that
+    apps are one query (`set-up-apps/set-up-apps-query.ts`), stale as soon as
+    read, so a page showing them reads them again when it mounts and whenever
+    the window regains focus. Each page's loader reads what the server
+    advertises first (remembered for the tab once it is a yes), then the
+    set-up apps (`readSetUpAppsUnlessServerNeedsUpdate`); a server that
     doesn't advertise what the launcher needs gets one state saying it needs
     an update, the same on Settings → Apps, and nothing is read of its apps or
-    written. A first run (`home-screen/first-run.ts`, wherever it starts) says
+    written (`WithSetUpApps`). The home screen (`routes/_auth/home/`) shows
+    the stored home screen's tiles in its order once those are read; only the
+    first run waits on the server's support beyond that. A first run (`home-screen/first-run.ts`, wherever it starts) says
     "Setting up your home screen…". One rule, `homeScreenCanBeChanged`,
     decides whether any page offers to change the home screen: one a newer
     launcher saved shows only that, with a quiet "Check for a newer version";
-    a damaged one offers Start a new home screen, which asks first. An app's
+    one an older launcher saved, or a damaged one, says which and offers
+    Start a new home screen, which asks first. An app's
     tile shows its name and logo (a plain square without one, `AppIcon`) and
     opens at once (`-launch.ts`, here or in a new tab, or through
-    `/home/launch/$id` keyed by the entry's key, which also opens a set-up
-    app the home screen doesn't show). A bookmark is a plain link. An app no
-    longer set up shows no tile, and once a read of the list of clients
-    succeeds it is taken off the home screen through the page's queue of
-    changes (`home-screen/apps-not-set-up.ts`); a read that fails takes
-    nothing off. A refused launch shows the outcome's text under a plain
+    `/home/launch/$id` keyed by the entry's key, which opens an entry on the
+    home screen, or the App Catalog for Settings' link, and says which case
+    any other key is). A bookmark is a plain link. An app no longer set up
+    shows no tile, and is taken off the home screen by a change queued behind
+    every other (`home-screen/apps-not-set-up.ts`) that reads the list of
+    clients afresh once the home screen it changes is read, so the list is
+    never older than that home screen; a read that fails takes nothing off. A refused launch shows the outcome's text under a plain
     sentence and goes nowhere; one refused as not registered reads the list
     of clients again and says the app isn't set up on the server any more.
     The problem is kept in the page's memory, the URL carrying only the
@@ -113,17 +124,22 @@ the host runs, in
     from a newer launcher are hidden. Settings → Apps opens the App Catalog,
     where apps are added, when it is set up, or says that is where they are
     added; lists the home screen's entries; then lists the set-up apps not on
-    it ("Not on your home screen"), each with Add to home screen. Its "+" adds
+    it ("Not on your home screen", by name), each with Add to home screen,
+    focus then following the app to the list above. Its "+" adds
     a bookmark, and a bookmark's page edits or removes it, focus then going
     to the list's heading. Removing a tile in edit mode is announced in a
     live region of its own (dnd-kit's takes only drag announcements); Dismiss
-    on a launch notice puts focus back on its tile. A tile loads its app's
+    on a launch notice puts focus back on its tile, on the first tile left
+    when that one was taken off, or on the Settings gear when none is left.
+    With nothing on the home screen, Home says to add apps in Settings, or,
+    with none set up on the server, that apps are added in the App Catalog. A tile loads its app's
     logo from the host its client named, which sees the reader's IP address;
     logos are sent no referrer. The launcher's walkthrough
     (`-home-walkthrough.ts`) points at the controls carrying
     `walkthroughAnchor` and at the tiles of the App Catalog and the Server
     Docs by their `softwareId`s (`appTileAnchor`), the apps a first run puts
-    on the home screen.
+    on the home screen; a step whose tile isn't on the page drops out, so
+    with nothing on the home screen only the Settings gear's step shows.
 - `databases/` — `databases-core-js`, the `/databases` `HttpApi` and client,
   and `databases-react`, the `/settings/databases` screen.
 - `request-log/` — `request-log-core-js`, the `/requests` `HttpApi` and client,
