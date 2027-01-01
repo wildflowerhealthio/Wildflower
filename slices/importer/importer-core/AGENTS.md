@@ -982,7 +982,12 @@ gives candidates, grading turns them into matches
   **`savedAsNewBesideTicked(plan, question, ticked)`** are the
   keys a combination of `ticked` also answers for as Save as new: each still
   undecided, unticked, and matching no other left so. Two left unticked that
-  match each other stay undecided. **`questionAskingAbout(plan, key)`** is
+  match each other stay undecided. A match with a record listed for an
+  uncertain server match keeps no record asked about, since that record is
+  decided on its own card: one left unticked whose only such match is with
+  it is saved as new, though the two may be one person. The card lists
+  both, says those left unticked are saved as new and says the other is
+  decided on its own card (a test pins it). **`questionAskingAbout(plan, key)`** is
   the question a record is in. Two properties pin that no order of the files
   changes which records are asked about together, which are ticked or how
   many decisions there are, and that each record left undecided by its

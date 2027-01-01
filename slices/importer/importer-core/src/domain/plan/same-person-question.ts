@@ -525,6 +525,14 @@ const existingRecordsStillOfferedOf = (
  * so. The reviewer saw it beside the ticked ones and left it out. Two left
  * unticked that match each other may still be one person, so they stay
  * undecided and are asked about alone.
+ *
+ * @remarks
+ * A match with a record listed for an uncertain server match keeps no record
+ * asked about: that record is not still undecided, since it is decided on
+ * its own card, so one left unticked whose only such match is with it is
+ * saved as new, though the two may be one person. The card lists both, says
+ * that those left unticked are saved as new, and says the other is decided
+ * on its own card.
  */
 const savedAsNewBesideTicked = (
   plan: ImportPlan.Type,
