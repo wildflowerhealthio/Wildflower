@@ -1901,7 +1901,7 @@
     "schemas": {
       "ApproveBody": {
         "type": "object",
-        "description": "Body the device page's consent card posts to\n`POST /authorization/devices/{userCode}/approve` to approve a device-code\nprompt or a browser pairing: the scopes the Owner ticked, plus, optionally, the\npatient a device's token is for, who the device may have the `patient/`\nscopes for, and a new name for the device. The card pins a device grant to\nall patients, so it sends neither `patient` nor `patientLimit` and both\ndeserialize to `None`.\n\nThe code flow posts its own\n`ApproveOAuthConsentBody` instead — only that surface can show a\nregistration warning, and only its body carries the acknowledgement.",
+        "description": "Body the device page's consent card posts to\n`POST /authorization/devices/{userCode}/approve` to approve a device-code\nprompt or a browser pairing: the scopes the Owner ticked, plus, optionally, the\npatient a device's token is for, who the device may have the `patient/`\nscopes for, and a new name for the device. The card sends a patient, and a\nlimit of that patient alone, only when a `patient/` scope is approved;\notherwise both deserialize to `None`.\n\nThe code flow posts its own\n`ApproveOAuthConsentBody` instead — only that surface can show a\nregistration warning, and only its body carries the acknowledgement.",
         "required": [
           "approvedScopes"
         ],
