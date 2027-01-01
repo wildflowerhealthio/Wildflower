@@ -48,7 +48,7 @@ export {
 } from './browser-sessions.ts'
 export type { BrowserSession, RevokeBrowserSessionVariables } from './browser-sessions.ts'
 
-export { useResetAccessMutation } from './resets.ts'
+export { ResetNeedsWiderSignIn, useResetAccessMutation } from './resets.ts'
 export type { ResetAccessVariables } from './resets.ts'
 
 export { ExpiredDeviceConsent, deviceConsentMutationOptions } from './device-consent.ts'

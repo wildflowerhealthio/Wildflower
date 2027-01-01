@@ -26,6 +26,7 @@ export {
   useBrowserSessionsQuery,
   useRevokeBrowserSessionMutation,
   useResetAccessMutation,
+  ResetNeedsWiderSignIn,
   useRunAuthed,
   type ApproveOAuthPayload,
   type AppGrant,

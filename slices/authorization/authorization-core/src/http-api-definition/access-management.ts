@@ -131,11 +131,13 @@ const RevocationRejectedSchema = Schema.Struct({
  *   and every browser session but the caller's. Every app stays set up, and
  *   asks the Owner again at its next sign-in.
  * - `approvals_and_apps` does that, and removes every app the server doesn't
- *   keep.
+ *   keep, whether the Owner added it or it came with the server.
  *
- * Either ends the caller's own bearer, so its next request is a `401`; the
- * browser session its token was minted under stays, to approve the sign-in
- * again.
+ * Either ends every bearer issued to a client, the caller's included, so such
+ * a caller's next request is a `401`. The browser session the caller's token
+ * was minted under is kept with what it holds, to approve the sign-in again.
+ * A caller whose token lacks one of the four delete scopes a reset takes gets
+ * the group's `403 InsufficientScope`.
  */
 const AccessResetSchema = Schema.Struct({
   reset: Schema.Literal('approvals', 'approvals_and_apps'),
@@ -265,6 +267,7 @@ const httpApiGroup = HttpApiGroup.make('access-management', { topLevel: false })
 export {
   httpApiGroup,
   AccessResetSchema,
+  InsufficientScopeSchema,
   BrowserSessionNotFoundSchema,
   BrowserSessionSchema,
   BrowserSessionsSchema,
