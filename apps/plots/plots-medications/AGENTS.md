@@ -14,8 +14,8 @@ viewer knowledge and lives here. The chart math it feeds lives in
   `MedicationSeries`: a `LevelSeries` plus its `key`, whose levels are
   `DoseLevel`s naming the request each was read from) and
   `medicationRequestsToSeries` (the descriptor's `read`: requests → regimens →
-  series, with `medication-core`'s `undated` / `dropped` counts passed
-  through). Also the presentation: the basis as each level's `note` — or, for
+  series, with `medication-core`'s `undated` / `retracted` / `dropped`
+  counts passed through). Also the presentation: the basis as each level's `note` — or, for
   a dose amortized over the dispensed supply, "per day, amortized over the
   supply" (`AMORTIZED_DOSE_NOTE`) — a dashed line while a request is
   `on-hold`, `/d` on a daily total's unit, and a `'from-zero'` axis.
@@ -57,8 +57,8 @@ viewer knowledge and lives here. The chart math it feeds lives in
   one last), and full ties keep input order. Each level ends no later than the
   next one's start, so the levels a series holds never overlap.
 - **Nothing disappears silently.** Every request moves at most one of
-  `undated` / `dropped` in `medication-core`, and every regimen lands in
-  exactly one level here.
+  `undated` / `retracted` / `dropped` in `medication-core`, and every regimen
+  lands in exactly one level here.
 
 ## To confirm
 

@@ -170,15 +170,14 @@ const doseRegimensToSeries = (regimens: readonly DoseRegimen[]): readonly Medica
  * `read`.
  *
  * @remarks
- * `undated` and `dropped` are `medicationRequestsToDoseRegimens`' counts, passed
- * through: a request that yields a regimen always lands in exactly one level,
+ * The counts are `medicationRequestsToDoseRegimens`', passed through: a request that yields a regimen always lands in exactly one level,
  * so nothing is lost after that step.
  */
 const medicationRequestsToSeries = (
   requests: readonly MedicationRequestWithId[]
 ): SeriesSource.Reading<MedicationSeries> => {
-  const { regimens, undated, dropped } = medicationRequestsToDoseRegimens(requests)
-  return { series: doseRegimensToSeries(regimens), undated, dropped }
+  const { regimens, ...counts } = medicationRequestsToDoseRegimens(requests)
+  return { series: doseRegimensToSeries(regimens), ...counts }
 }
 
 export {

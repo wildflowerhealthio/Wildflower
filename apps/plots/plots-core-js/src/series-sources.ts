@@ -48,13 +48,14 @@ interface FiledSeries {
 
 /**
  * Everything the record can plot, and — summed across sources — how many
- * inputs could not be: the {@link SeriesSource.Reading} accounting, so the UI
+ * inputs it does not: the {@link SeriesSource.Reading} accounting, so the UI
  * can say what it left out.
  */
 interface RecordReading {
   /** Every source's series, source by source in {@link SERIES_SOURCES} order. */
   readonly filed: readonly FiledSeries[]
   readonly undated: number
+  readonly retracted: number
   readonly dropped: number
 }
 
@@ -67,6 +68,7 @@ const readSource = <TResources, TKey, TSeries extends Series.Series>(
   return {
     filed: reading.series.map((series) => ({ groupId: source.groupIdOf(series), series })),
     undated: reading.undated,
+    retracted: reading.retracted,
     dropped: reading.dropped,
   }
 }
@@ -80,6 +82,7 @@ const readRecord = (resources: RecordResources): RecordReading => {
   return {
     filed: readings.flatMap((reading) => reading.filed),
     undated: readings.reduce((total, reading) => total + reading.undated, 0),
+    retracted: readings.reduce((total, reading) => total + reading.retracted, 0),
     dropped: readings.reduce((total, reading) => total + reading.dropped, 0),
   }
 }

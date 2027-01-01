@@ -13,7 +13,6 @@ import { describe, expect, test } from 'vite-plus/test'
 
 import { observationSeriesIdOf } from './observation-series-key.ts'
 import {
-  EXCLUDED_STATUSES,
   LOINC_SYSTEM,
   type ObservationPointSeries,
   observationsToSeries,
@@ -150,26 +149,27 @@ describe('observationsToSeries', () => {
   })
 
   describe('status filter', () => {
-    test('an excluded status never produces a point, any other status always does', () => {
+    test('a retracted status counts as retracted and never plots, any other status always plots', () => {
       fc.assert(
         fc.property(statusArb, instantArb, (status, time) => {
-          const { series, dropped } = readPointSeries([
+          const { series, ...counts } = readPointSeries([
             { ...shell, status, effectiveDateTime: time, valueQuantity: quantity(1, 'mg', null) },
           ])
-          if (EXCLUDED_STATUSES.has(status)) {
-            expect(series).toEqual([])
-            expect(dropped).toBe(1)
-          } else {
-            expect(series).toHaveLength(1)
-            expect(dropped).toBe(0)
-          }
+          const isRetracted = Observation.RETRACTED_STATUSES.has(status)
+          expect(series).toHaveLength(isRetracted ? 0 : 1)
+          expect(counts).toEqual({ undated: 0, retracted: isRetracted ? 1 : 0, dropped: 0 })
         }),
         { numRuns: RUNS }
       )
     })
 
-    test("the excluded set is fhir-r4's retracted-status set itself", () => {
-      expect(EXCLUDED_STATUSES).toBe(Observation.RETRACTED_STATUSES)
+    test('a retracted observation with no value and no date is retracted, not dropped or undated', () => {
+      expect(readPointSeries([{ ...shell, status: 'entered-in-error' }])).toEqual({
+        series: [],
+        undated: 0,
+        retracted: 1,
+        dropped: 0,
+      })
     })
   })
 
@@ -495,9 +495,9 @@ describe('observationsToSeries', () => {
       )
       fc.assert(
         fc.property(fc.array(variant, { maxLength: 8 }), (observations) => {
-          const { series, undated, dropped } = readPointSeries(observations)
+          const { series, undated, retracted, dropped } = readPointSeries(observations)
           const plotted = series.reduce((total, entry) => total + entry.points.length, 0)
-          expect(plotted + undated + dropped).toBe(observations.length)
+          expect(plotted + undated + retracted + dropped).toBe(observations.length)
         }),
         { numRuns: RUNS }
       )
@@ -873,7 +873,12 @@ describe('observationsToSeries', () => {
           },
         ],
       })
-      expect(readPointSeries([panel])).toEqual({ series: [], undated: 1, dropped: 0 })
+      expect(readPointSeries([panel])).toEqual({
+        series: [],
+        undated: 1,
+        retracted: 0,
+        dropped: 0,
+      })
     })
 
     test('every sample takes the first reference range of its slot', () => {

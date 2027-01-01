@@ -35,7 +35,7 @@ catalog onto it.
   `dispenseRequest.performer.reference`) — no pre-promotion fallbacks and no
   vendor urls. The same subpath reads that request as a `DoseRegimen`
   (`medicationRequestToDoseRegimen`, or `medicationRequestsToDoseRegimens` with
-  `undated` / `dropped` counts), one file per area: `dosage.ts` reads the first
+  `undated` / `retracted` / `dropped` counts), one file per area: `dosage.ts` reads the first
   instruction's first dose, `per` administration or as a daily total (`d`)
   when `timing.ts` can scale it — `timing.repeat` states frequency per `h` /
   `d` / `wk` / `mo`, a month being 30 days; `amortized-dose.ts` reads a request
