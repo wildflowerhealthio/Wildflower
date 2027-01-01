@@ -69,11 +69,10 @@ function ConnectProvider({
   signInOnArrivalTo,
   children,
 }: ConnectProviderProps): JSX.Element {
-  const [serverToSignInToNow] = useState(() =>
-    pageWasLoadedByBackOrForward() ? undefined : signInOnArrivalTo
-  )
-  const [state, setState] = useState<ConnectState>(
-    serverToSignInToNow === undefined ? { kind: 'idle' } : { kind: 'signing-in-on-arrival' }
+  const [state, setState] = useState<ConnectState>(() =>
+    signInOnArrivalTo === undefined || pageWasLoadedByBackOrForward()
+      ? { kind: 'idle' }
+      : { kind: 'signing-in-on-arrival' }
   )
 
   /** Sign in to `serverUrl`, showing a problem at `from` if the page isn't leaving. */
@@ -98,7 +97,9 @@ function ConnectProvider({
   useEffect(() => {
     if (arrived.current) return
     arrived.current = true
-    if (serverToSignInToNow !== undefined) signInTo(serverToSignInToNow, 'chosen-server')
+    if (state.kind === 'signing-in-on-arrival' && signInOnArrivalTo !== undefined) {
+      signInTo(signInOnArrivalTo, 'chosen-server')
+    }
     // Mount only, by design: see `signInOnArrivalTo`.
     // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [])
