@@ -122,6 +122,29 @@ describe('useHomeScreenChanges', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  test('a reset queued behind a change writes over the version that change stored', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    stubServer(keeping(store))
+    renderWithQueryClient(<TwoParts />)
+    await screen.findByText('read')
+
+    act(() => {
+      parts().first.changeHomeScreen((homeScreen) => HomeScreen.withBookmark(homeScreen, clinic))
+      void parts().second.resetHomeScreen()
+    })
+
+    await waitFor(() => {
+      expect(store.writes()).toEqual([
+        { method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' },
+        { method: 'PUT', path: '/Basic/home', ifMatch: 'W/"2"' },
+      ])
+    })
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(Option.some(FIRST_HOME_SCREEN))
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   test('with no home screen yet, sets it up first, then makes the change to it', async () => {
     const store = homeScreenStore(Option.none())
     const requests = stubServer(keeping(store))

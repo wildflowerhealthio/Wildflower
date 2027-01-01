@@ -66,10 +66,9 @@ the host runs, in
     launcher's, shown as such, of which only the bookmarks are read; text
     that is no home screen at all is damaged; only those two may be replaced
     on Home (`startNewHomeScreen`, after a confirmation, keeping an older
-    launcher's bookmarks). `startNewHomeScreen` writes a first run's home
-    screen over the version read, followed by the bookmarks it is given, and
-    nothing else of what was stored; Settings' reset uses it with none. A
-    write changes only the
+    launcher's bookmarks, which is all it keeps of what was stored); Settings'
+    reset uses it too, over a home screen this build can show. A write
+    changes only the
     home screen's `valueString` and sends every other field and extension back
     as read (`rewriteHomeScreenResource`). An entry's key is an app's
     `softwareId` or a bookmark's id (`entryKeyOf`). `readHomeScreen` searches
@@ -186,10 +185,12 @@ the host runs, in
     and apps kept off are cleared and that apps stay set up on the server,
     then writes the home screen a first run writes (the set-up apps the
     server's own catalog lists, nothing kept off, so Home offers every other
-    set-up app again) over the version read, queued with the page's other
-    changes; a failed write is said above its button and the home screen
-    read again, and focus then goes to the home screen's list. It changes
-    nothing of the apps set up on the server.
+    set-up app again), queued with the page's other changes
+    (`useHomeScreenChanges`' `resetHomeScreen`) and over the home screen as
+    read once its turn comes, then sends focus to the home screen's list. A
+    failed reset is said above its button and the home screen read again,
+    and focus goes back to the button once it can be pressed; asking again
+    clears the failure. It changes nothing of the apps set up on the server.
     The page's "+" adds a bookmark, and a bookmark's page edits or removes it, focus then going
     to the list's heading. Removing a tile in edit mode is announced in a
     live region of its own (dnd-kit's takes only drag announcements); Dismiss

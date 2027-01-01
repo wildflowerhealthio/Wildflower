@@ -84,7 +84,7 @@ const LAUNCHER_STALE_TIME_MS = 5 * 60 * 1000
 const AppsListUnderTest = (): JSX.Element => {
   const { data: storedHomeScreen } = useQuery(homeScreenQueryOptions(testRunAuthed))
   const setUpAppsOnPage = useSetUpAppsReading()
-  const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
+  const { changeHomeScreen, resetHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
   return storedHomeScreen === undefined ? (
     <p>Reading your apps…</p>
   ) : (
@@ -95,6 +95,7 @@ const AppsListUnderTest = (): JSX.Element => {
         addToHomeScreen: (softwareId) => {
           changeHomeScreen((homeScreen) => HomeScreen.withApp(homeScreen, softwareId))
         },
+        resetHomeScreen,
         isSaving,
         saveFailure,
       }}
@@ -159,6 +160,7 @@ const homeScreenEditsRecording = (
   addToHomeScreen: (softwareId) => {
     added.push(softwareId)
   },
+  resetHomeScreen: () => Promise.resolve(),
   isSaving: false,
   saveFailure: Option.none(),
 })
@@ -689,16 +691,24 @@ describe('Settings → Apps, resetting the home screen', () => {
     keptOff: [LISTER.softwareId],
   }
 
-  /** A server keeping `arranged`, with the apps it came with and Lister's set up, answering writes with `answerWrite` when given. */
-  const serving = (
-    answerWrite?: (request: ServerRequest) => Option.Option<Response>
-  ): ReturnType<typeof homeScreenStore> => {
+  /**
+   * A server keeping `arranged`, with `setUpApps` set up (the apps it came
+   * with and Lister's, unless given) and its own catalog, answering first
+   * with `answerFirst` when given.
+   */
+  const serving = ({
+    setUpApps = [APP_CATALOG, SERVER_DOCS, LISTER],
+    answerFirst,
+  }: {
+    readonly setUpApps?: readonly SetUpApp[]
+    readonly answerFirst?: (request: ServerRequest) => Option.Option<Response>
+  } = {}): ReturnType<typeof homeScreenStore> => {
     const store = homeScreenStore(Option.some(storedHomeScreenResource(arranged, 1)))
     stubServer((request) =>
-      Option.fromNullable(answerWrite).pipe(
+      Option.fromNullable(answerFirst).pipe(
         Option.flatMap((answer) => answer(request)),
         Option.orElse(() => store.answer(request)),
-        Option.orElse(() => listingClients([APP_CATALOG, SERVER_DOCS, LISTER])(request)),
+        Option.orElse(() => listingClients(setUpApps)(request)),
         Option.orElse(() => servingServerCatalog(request)),
         Option.getOrElse(() => servingNothingElse(request))
       )
@@ -706,9 +716,19 @@ describe('Settings → Apps, resetting the home screen', () => {
     return store
   }
 
-  /** Clicks Reset home screen, then confirms it in the dialog. */
+  /** A server error for requests to `path`. */
+  const failing =
+    (failingPath: string) =>
+    ({ path }: ServerRequest): Option.Option<Response> =>
+      path === failingPath ? Option.some(new Response('', { status: 500 })) : Option.none()
+
+  /** The Reset home screen button. */
+  const resetButton = (): HTMLElement => screen.getByRole('button', { name: 'Reset home screen' })
+
+  /** Clicks Reset home screen once the home screen shows, then confirms it in the dialog. */
   const resetAndConfirm = async (): Promise<void> => {
-    fireEvent.click(await screen.findByRole('button', { name: 'Reset home screen' }))
+    await screen.findByText('My clinic')
+    fireEvent.click(resetButton())
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reset home screen' }))
   }
@@ -716,8 +736,9 @@ describe('Settings → Apps, resetting the home screen', () => {
   test('asks first, saying what is lost and that apps stay set up, then writes the first home screen over the version read, focus going to the list', async () => {
     const store = serving()
     renderAppsList()
+    await screen.findByText('My clinic')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Reset home screen' }))
+    fireEvent.click(resetButton())
     const dialog = await screen.findByRole('dialog')
     expect([dialog.textContent, store.writes()]).toEqual([
       expect.stringContaining(
@@ -739,16 +760,37 @@ describe('Settings → Apps, resetting the home screen', () => {
     ])
   })
 
-  test('writes nothing when the reader cancels', async () => {
-    const store = serving()
+  test('with no app set up on the server, empties the home screen, focus going to the line saying so', async () => {
+    const store = serving({ setUpApps: [] })
     renderAppsList()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Reset home screen' }))
+    await resetAndConfirm()
+
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('Nothing is on your home screen.')
+    })
+    expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([])))
+  })
+
+  test('writes nothing when the reader cancels: the next change is the only write', async () => {
+    const store = serving()
+    renderAppsList()
+    await screen.findByText('My clinic')
+
+    fireEvent.click(resetButton())
     fireEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' })
     )
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Add ${LISTER.name} to home screen` })
+    )
 
-    expect([store.writes(), store.storedHomeScreen()]).toEqual([[], Option.some(arranged)])
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(
+        Option.some(HomeScreen.withApp(arranged, LISTER.softwareId))
+      )
+    })
+    expect(store.writes()).toEqual([{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }])
   })
 
   test('says above its button that a home screen changed elsewhere first wasn’t reset, and shows the latest', async () => {
@@ -767,8 +809,7 @@ describe('Settings → Apps, resetting the home screen', () => {
       expect(screen.queryByText('My clinic')).toBeNull()
     })
     expect([
-      alert.compareDocumentPosition(screen.getByRole('button', { name: 'Reset home screen' })) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      alert.compareDocumentPosition(resetButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
       store.storedHomeScreen(),
     ]).toEqual([
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -776,20 +817,47 @@ describe('Settings → Apps, resetting the home screen', () => {
     ])
   })
 
-  test('says above its button that a failed save reset nothing, and keeps the home screen', async () => {
-    const store = serving(({ method }) =>
-      method === 'PUT' ? Option.some(new Response('', { status: 500 })) : Option.none()
-    )
+  test('says above its button that a failed save reset nothing, focus going back to the button, and asking again clears it', async () => {
+    const store = serving({
+      answerFirst: ({ method }) =>
+        method === 'PUT' ? Option.some(new Response('', { status: 500 })) : Option.none(),
+    })
     renderAppsList()
 
     await resetAndConfirm()
 
     const alert = await screen.findByText('Your change wasn’t saved. Try again in a moment.')
+    await waitFor(() => {
+      expect(document.activeElement).toBe(resetButton())
+    })
     expect([
-      alert.compareDocumentPosition(screen.getByRole('button', { name: 'Reset home screen' })) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      alert.compareDocumentPosition(resetButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
       store.storedHomeScreen(),
       screen.getByText('My clinic') !== null,
     ]).toEqual([Node.DOCUMENT_POSITION_FOLLOWING, Option.some(arranged), true])
+
+    fireEvent.click(resetButton())
+    await screen.findByRole('dialog')
+    expect(screen.queryByText('Your change wasn’t saved. Try again in a moment.')).toBeNull()
+  })
+
+  test('writes nothing and says so when the server’s own catalog can’t be read', async () => {
+    const store = serving({ answerFirst: failing('/apps') })
+    renderAppsList()
+
+    await resetAndConfirm()
+
+    await screen.findByText('Your change wasn’t saved. Try again in a moment.')
+    expect([store.writes(), store.storedHomeScreen()]).toEqual([[], Option.some(arranged)])
+  })
+
+  test('writes nothing and says so when the apps set up on the server can’t be read', async () => {
+    const store = serving({ answerFirst: failing('/authorization/clients') })
+    renderAppsList()
+
+    await resetAndConfirm()
+
+    await screen.findByText('Your change wasn’t saved. Try again in a moment.')
+    expect([store.writes(), store.storedHomeScreen()]).toEqual([[], Option.some(arranged)])
   })
 })
