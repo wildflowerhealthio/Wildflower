@@ -576,4 +576,31 @@ describe('ConsentPage — patient search', () => {
     expect(line.textContent).toBe("Opened for the patient pat-1. Couldn't read their name.")
     expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(1)
   })
+
+  test("a launch's patient's name once read stays when a later read fails", async () => {
+    const holding = serverHolding(
+      { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
+      { status: 'denied' }
+    )
+    let patientStatus = 200
+    answer = (request) =>
+      request.path === '/Patient/pat-1'
+        ? {
+            status: patientStatus,
+            body: {
+              resourceType: 'Patient',
+              id: 'pat-1',
+              name: [{ given: ['Jordan'], family: 'Lee' }],
+            },
+          }
+        : holding(request)
+    const { queryClient } = renderPage()
+    await screen.findByText('Jordan Lee')
+
+    patientStatus = 500
+    await returnToTab(queryClient)
+
+    expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(2)
+    expect(screen.getByText('Jordan Lee').closest('p')?.textContent).toBe('Opened for Jordan Lee')
+  })
 })

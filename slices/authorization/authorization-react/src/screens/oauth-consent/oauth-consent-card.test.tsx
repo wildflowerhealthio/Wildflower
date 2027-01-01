@@ -1067,7 +1067,11 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
   )
 
   test.each([
-    ['reading', LaunchPatientRead.Reading, 'Opened for a patient. Reading their name…'],
+    [
+      'reading',
+      LaunchPatientRead.Reading,
+      'Opened for the patient pat-launch. Reading their name…',
+    ],
     [
       'unreadable',
       LaunchPatientRead.Unreadable,

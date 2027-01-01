@@ -6,7 +6,11 @@ import styles from './launch-patient.module.css'
 
 /** What the line says of the launch's patient, as far as their name was read. */
 const lineOf: (read: LaunchPatientRead) => ReactNode = LaunchPatientRead.$match({
-  Reading: () => 'Opened for a patient. Reading their name…',
+  Reading: ({ patientId }) => (
+    <>
+      Opened for the patient <code>{patientId}</code>. Reading their name…
+    </>
+  ),
   Read: ({ displayName }) => (
     <>
       Opened for <strong>{displayName}</strong>

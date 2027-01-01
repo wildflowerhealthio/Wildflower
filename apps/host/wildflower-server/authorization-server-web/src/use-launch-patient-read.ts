@@ -30,14 +30,17 @@ const useLaunchPatientRead = ({
         ? skipToken
         : () => runAuthed(readPatientById(launchBoundPatient)),
     // A patient the session can't read won't become readable on a retry; the
-    // card names them by id meanwhile.
+    // card names them by id until their name is read, or once it can't be.
     retry: false,
   })
   return Option.fromNullable(launchBoundPatient).pipe(
     Option.map((patientId) => {
-      if (patientQuery.isPending) return LaunchPatientRead.Reading({ patientId })
-      if (patientQuery.isError) return LaunchPatientRead.Unreadable({ patientId })
-      return LaunchPatientRead.Read({ patientId, displayName: patientQuery.data.displayName })
+      // A name once read stays, whatever a later read in the background does.
+      if (patientQuery.data !== undefined) {
+        return LaunchPatientRead.Read({ patientId, displayName: patientQuery.data.displayName })
+      }
+      if (patientQuery.isLoadingError) return LaunchPatientRead.Unreadable({ patientId })
+      return LaunchPatientRead.Reading({ patientId })
     })
   )
 }
