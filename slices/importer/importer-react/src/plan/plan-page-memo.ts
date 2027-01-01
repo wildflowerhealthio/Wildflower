@@ -11,11 +11,10 @@
 import {
   ImportPlan,
   OnePerRecord,
-  type PlanEntry,
   RecordKeyed,
+  type SamePersonQuestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
-  CombinedRecords,
   type PlanResolution,
   type PossibleMerge,
   possibleMergesOfRecord,
@@ -42,20 +41,17 @@ import {
  * - Then each of its possible merges, in order.
  * - Then what the row shows of each record its references name, in the
  *   order of the references.
- * - Then the entry of the kept record it is combined into, whose title, file
- *   and choice its reason line says, or the entries of its other
- *   constituents, which its reason line counts. A record has one or the other,
- *   or neither.
+ * - Then the same-person question that asks about it beside its answer,
+ *   which says what it is combined with.
  *
  * @remarks
  * The lists are not marked apart, and need not be: a possible merge is
- * never a reference display nor an entry, the resolved record says how
- * many references there are, and its choice says whether an entry is the
- * kept record's or another constituent's.
+ * never a reference display nor a question, and the resolved record says
+ * how many references there are.
  */
 type RowDependenciesKey = readonly [
   AutomaticChoiceRecordRows.DecidedRecord,
-  ...(PossibleMerge | ReferenceDisplay | PlanEntry.Type)[],
+  ...(PossibleMerge | ReferenceDisplay | SamePersonQuestion.QuestionInPlan)[],
 ]
 
 /**
@@ -67,19 +63,19 @@ type RowDependenciesKey = readonly [
  * @param canonicalReferenceDisplays - What the row shows of each record its
  *   references name, each the memo's canonical one
  *   ({@link canonicalReferenceDisplayOf})
- * @param entriesOfMergedOrKeptRecords - The entry of the kept record it is
- *   combined into, or the entries of its other constituents
+ * @param questionAboutIt - The same-person question that asks about it,
+ *   beside its answer
  */
 const makeRowDependenciesKey = (
   decided: AutomaticChoiceRecordRows.DecidedRecord,
   canonicalPossibleMerges: readonly PossibleMerge[],
   canonicalReferenceDisplays: readonly ReferenceDisplay[],
-  entriesOfMergedOrKeptRecords: readonly PlanEntry.Type[]
+  questionAboutIt: Option.Option<SamePersonQuestion.QuestionInPlan>
 ): RowDependenciesKey => [
   decided,
   ...canonicalPossibleMerges,
   ...canonicalReferenceDisplays,
-  ...entriesOfMergedOrKeptRecords,
+  ...Option.toArray(questionAboutIt),
 ]
 
 /**
@@ -240,7 +236,8 @@ const rowOf = (
   referencedRecords: ReferencedRecords,
   decided: AutomaticChoiceRecordRows.DecidedRecord
 ): AutomaticChoiceRecordRows.Row => {
-  const possibleMerges = possibleMergesOfRecord(review.possibleMerges, RecordKeyed.keyOf(decided))
+  const key = RecordKeyed.keyOf(decided)
+  const possibleMerges = possibleMergesOfRecord(review.possibleMerges, key)
   const canonicalPossibleMerges = possibleMerges.map((possibleMerge) =>
     canonicalPossibleMergeOf(memo, possibleMerge)
   )
@@ -251,20 +248,14 @@ const rowOf = (
       )
     )
   )
-  const keptEntryIfCombined = Option.filter(
-    ImportPlan.terminalEntryOf(review.plan, decided.entry),
-    (terminal) => terminal !== decided.entry
-  )
-  const otherConstituents = CombinedRecords.otherConstituentsOf(
-    review.combinedRecords,
-    RecordKeyed.keyOf(decided)
-  )
   return WeakTupleMap.getOrInsertComputed(
     memo.rowsFound,
-    makeRowDependenciesKey(decided, canonicalPossibleMerges, canonicalReferenceDisplays, [
-      ...Option.toArray(keptEntryIfCombined),
-      ...otherConstituents,
-    ]),
+    makeRowDependenciesKey(
+      decided,
+      canonicalPossibleMerges,
+      canonicalReferenceDisplays,
+      ImportPlan.samePersonQuestionAbout(review.plan, key)
+    ),
     () => AutomaticChoiceRecordRows.rowFromResolved(review, referencedRecords, decided)
   )
 }

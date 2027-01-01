@@ -7,7 +7,7 @@ import type { DateTime } from 'effect'
 import type { JSX } from 'react'
 
 import { recordKeyText } from './manual-inspection-record-card-ids.ts'
-import * as CombinedRecordText from './wording/combined-record-text.ts'
+import { recordFromFileOf } from './wording/row-text.ts'
 import styles from './combined-records-list.module.css'
 
 /** What {@link CombinedRecordsList} lists. */
@@ -21,15 +21,14 @@ interface CombinedRecordsListProps {
 }
 
 /**
- * The records combined into a kept record, on its card and in its sheet:
- * each its name and the file it is from. A record is taken out of the combination
- * by any other choice on it, on its own row, card or sheet.
+ * The records a same-person question's answer combined into a kept record, in
+ * its sheet: each its name in its file, and the file.
  */
 const CombinedRecordsList = ({ now, fileSets, entries }: CombinedRecordsListProps): JSX.Element => (
   <ul className={styles['combined-records-list']}>
     {entries.map((entry) => (
       <li key={recordKeyText(RecordKeyed.keyOf(entry))}>
-        {CombinedRecordText.recordFromFileOf(now, { fileSets }, entry)}
+        {recordFromFileOf(now, { fileSets }, entry)}
       </li>
     ))}
   </ul>

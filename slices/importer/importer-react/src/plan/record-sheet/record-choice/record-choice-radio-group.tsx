@@ -22,7 +22,6 @@ import * as ReasonTag from '../../wording/reason-tag.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import { ChoiceOption } from './choice-option.tsx'
 import { ChooseExistingRecordOption } from './choose-existing-record-option.tsx'
-import { CombinedIntoKeptOption } from './combined-into-kept-option.tsx'
 import { MergeIntoThisExistingOption } from './merge-into-this-existing-option.tsx'
 import styles from './record-choice-radio-group.module.css'
 
@@ -34,8 +33,6 @@ interface RecordChoiceRadioGroupProps {
   readonly recordReview: RecordReview
   /** Called with the record's own key: opens the record picker the sheet shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
-  /** Where the record goes with its kept record, as a sentence (`CombinedRecordText.combinedIntoTextWithWayOutOf`), for one combined into another imported record; `None` for every other record. */
-  readonly combinedInto: Option.Option<string>
 }
 
 /** A record choice's tag: which of the options it is. */
@@ -59,17 +56,11 @@ type ChoiceTag = RecordChoice.Type['_tag']
  *
  * For a type no existing-record query can be made for, the choice shows
  * the one existing record and cannot change it; the row's select can.
- *
- * A record combined into another imported record has that kept record as its
- * first option, "Combine into this imported record", selected
- * (`CombinedIntoKeptOption`): where it goes with the kept record. Any other
- * option takes it out of the combination.
  */
 const RecordChoiceRadioGroup = ({
   now,
   recordReview,
   openExistingRecordPicker,
-  combinedInto,
 }: RecordChoiceRadioGroupProps): JSX.Element => {
   const { referrers, possibleMerges } = recordReview
   const isUnneeded = recordReview.label === 'Unneeded'
@@ -106,16 +97,6 @@ const RecordChoiceRadioGroup = ({
         aria-label={ON_IMPORT_HEADING}
         className={styles['record-choice-radio-group__options']}
       >
-        {combinedInto.pipe(
-          Option.map((whereItGoes) => (
-            <CombinedIntoKeptOption
-              key="combined-into-kept"
-              name={radioName}
-              whereItGoes={whereItGoes}
-            />
-          )),
-          Option.getOrNull
-        )}
         {existingToUse.pipe(
           Option.map((possibleMerge) => (
             <MergeIntoThisExistingOption

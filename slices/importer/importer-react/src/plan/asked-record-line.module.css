@@ -1,0 +1,8 @@
+/* What becomes of a record its question's answer decides, then the link to the question. */
+.asked-record-line {
+  margin: 0;
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}

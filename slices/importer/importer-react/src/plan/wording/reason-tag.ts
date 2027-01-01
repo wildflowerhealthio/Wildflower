@@ -23,13 +23,16 @@ import {
   IDENTITY_MATCH_ADDS_TAG,
   identityMatchTag,
   NO_MATCH_TAG,
+  SIMILAR_IMPORTED_TAG,
 } from './plan-text.ts'
 import * as RecordText from './record-text.ts'
 
 /**
- * The reason of a record decided automatically: any suggestion's reason but
- * those a record is listed under Needs a decision for
- * (`Suggestion.isAskedOfReviewer`), which get a card, never a row.
+ * The reason of a record a row shows: any suggestion's reason but those a
+ * record has a card of its own under Needs a decision for
+ * (`Suggestion.isAskedOfReviewer`). A record a same-person question asks
+ * about (`AskedWhetherSamePerson`) has a row too, though its question's
+ * answer decides it.
  */
 type DecidedAutomaticallyReason = Exclude<Suggestion.Reason, Suggestion.AskedOfReviewerReason>
 
@@ -51,6 +54,11 @@ type DecidedEntry = PlanEntry.Type & {
 /** Whether `entry` is of a record decided automatically ({@link isDecided} of its suggestion's reason). */
 const isDecidedEntry = (entry: PlanEntry.Type): entry is DecidedEntry =>
   isDecided(entry.suggestion.reason)
+
+/** Whether `record`'s choice is changed from its suggestion, as its Changed chip says: never so of one a same-person question asks about, for which nothing was suggested. */
+const isChangedFromSuggestion = (record: RecordReviewed.Type): boolean =>
+  RecordReviewed.isChanged(record) &&
+  RecordReviewed.reviewOf(record).suggestion.reason._tag !== 'AskedWhetherSamePerson'
 
 /**
  * Whether `reason` is one identity match whose suggested merge changes
@@ -91,7 +99,8 @@ const isAskedRecordReview = (recordReview: RecordReview): recordReview is AskedR
  * The tag of a record suggested for `reason`: "Identifier match · same as
  * existing", "Identifier match · 2 fields differ", or, when no field differs
  * but the merge adds an identifier the existing record lacks, "Identifier
- * match · adds an identifier"; or "New · no match".
+ * match · adds an identifier"; "New · no match"; or, for one a same-person
+ * question asks about, "New · similar to others in your files".
  *
  * @remarks
  * The tag is the suggestion's: it reads what the suggested merge changes as
@@ -105,6 +114,7 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
         differences.length === 0 && identifiersAdded.length > 0
           ? IDENTITY_MATCH_ADDS_TAG
           : identityMatchTag(differences.length),
+      AskedWhetherSamePerson: () => SIMILAR_IMPORTED_TAG,
       NoMatch: () => NO_MATCH_TAG,
     })
   )
@@ -160,7 +170,8 @@ const matchNotCertainReasonOf = (
 
 /**
  * Why `entry` needs a decision, for its card's meta line: what its matches
- * say ({@link matchNotCertainReasonOf}), or that it names no patient.
+ * say ({@link matchNotCertainReasonOf}), that only a record it may be one
+ * person with has a match, or that it names no patient.
  */
 const decisionReasonOf = (
   entry: AskedEntry,
@@ -170,6 +181,7 @@ const decisionReasonOf = (
     Match.tagsExhaustive({
       MatchNotCertain: ({ matches }) => matchNotCertainReasonOf(entry, matches, possibleMerges),
       NamesNoPatient: () => DecisionReason.NoPatientNamed(),
+      SamePersonMayBeExisting: () => DecisionReason.SimilarImportedHasMatch(),
     })
   )
 
@@ -196,6 +208,7 @@ export {
   decisionReasonOf,
   isAskedEntry,
   isAskedRecordReview,
+  isChangedFromSuggestion,
   isDecided,
   isDecidedEntry,
   isSameAsExisting,

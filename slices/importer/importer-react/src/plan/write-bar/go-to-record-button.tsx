@@ -1,10 +1,13 @@
 import { type ImportPlan, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
-import { prefersReducedMotion } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton, widestCountUpTo, widestLabel } from '@wildflowerhealthio/react-tundraish'
-import { type Array as Arr, Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 import type { JSX } from 'react'
 
-import { manualInspectionRecordCardDomIdOf } from '../manual-inspection-record-card-ids.ts'
+import { goToCard } from '../go-to-card.ts'
+import {
+  manualInspectionRecordCardDomIdOf,
+  samePersonQuestionCardDomIdOf,
+} from '../manual-inspection-record-card-ids.ts'
 import { needsADecisionLabel } from '../wording/plan-text.ts'
 import styles from './go-to-record-button.module.css'
 
@@ -18,27 +21,21 @@ interface GoToRecordButtonProps {
 
 /**
  * "2 records need a decision", beside a waiting Import while a decision is
- * still to be made: why Import waits, and a way to the first record to
- * decide. Scrolls its
- * card into view, smoothly unless the reader asked for reduced motion, and
- * focuses its first radio without a second scroll. It is as wide as the
+ * still to be made: why Import waits, and a way to the first card to decide
+ * on (`goToCard`): a same-person question's when one waits, since those are
+ * listed first, else the first record's. It is as wide as the
  * widest count of the plan's records would make it, so a decision made
  * leaves it, and Import beside it, as wide as before.
  */
 const GoToRecordButton = ({ plan, keysToDecide }: GoToRecordButtonProps): JSX.Element => {
   const handleGoToRecord = (): void => {
-    const card = Option.flatMapNullable(
-      manualInspectionRecordCardDomIdOf(plan, keysToDecide[0]),
-      (domId) => document.getElementById(domId)
+    const questionCardDomId = Arr.findFirst(keysToDecide, (key) =>
+      samePersonQuestionCardDomIdOf(plan, key)
     )
-    if (Option.isNone(card)) return
-    card.value.scrollIntoView({
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      block: 'start',
-    })
-    card.value
-      .querySelector<HTMLInputElement>('input[type="radio"]')
-      ?.focus({ preventScroll: true })
+    const cardDomId = Option.orElse(questionCardDomId, () =>
+      manualInspectionRecordCardDomIdOf(plan, keysToDecide[0])
+    )
+    if (Option.isSome(cardDomId)) goToCard(cardDomId.value)
   }
   return (
     <LinkButton

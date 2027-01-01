@@ -1,8 +1,7 @@
 /**
  * Import actions provider: the import's actions for the review on screen,
  * its choice actions asking the reviewer first when a change removes
- * edits or takes records out of edited combinations, and the one confirm they
- * ask with.
+ * edits, and the one confirm they ask with.
  *
  * @packageDocumentation
  */
@@ -53,26 +52,19 @@ interface ImportActionsProviderProps {
  * @remarks
  * An edit is made over where it starts, so a choice change that moves that
  * start removes it: the record's own (`PlanEntry.withChoice`), or a later
- * record's into the same existing record (`ImportPlan.choose`). `makeChoice`, `resetChoices`
- * and `pickExistingRecord` each build their Review machine event
+ * record's into the same existing record (`ImportPlan.choose`). `makeChoice`, `resetChoices`,
+ * `pickExistingRecord` and `answerSamePersonQuestion` each build their Review machine event
  * (`choiceActionsOf`) and hand it to `changeChoices`, which asks the
  * Review machine which edits that event removes
  * (`ReviewMachine.editsRemovedBy`) and delivers that same event. One that
  * removes some opens the confirm, worded for one record or several by how
- * many records the event names, for a record with records combined into it,
- * whose edit is the combined record's JSON, and for whether it removes edits
- * of later records into the same existing record too. One that removes
- * none but takes records out of combinations whose kept records are edited opens
- * it too, naming those kept records, whose JSON still holds what the
- * records added (`makeConfirmScope`, `choiceChangeConfirmWording`). Any
+ * many records the event names, for whether it removes edits of later
+ * records into the same existing record too, and for an answer that combines
+ * edited records (`makeConfirmScope`, `choiceChangeConfirmWording`). Any
  * other is delivered at once. One that asks is delivered only on the
  * reviewer's yes: the confirm closes first, so the page is no longer inert
  * and the caller can move focus once the action resolves `Changed`.
  * Cancel changes nothing, and the action resolves `Cancelled`.
- *
- * `combineIncomingRecords` does not ask: the combine dialog
- * (`CombineRecordsDialog`) says which edits the combination removes before it is
- * confirmed, so its event is delivered at once.
  *
  * A change that is slow to apply is delivered behind its status
  * (`useApplyingChoiceStatus`, `ApplyingChoiceStatusOverlay`), once the reviewer
@@ -105,7 +97,7 @@ const ImportActionsProvider = ({
     const changeChoices = (change: ChoiceChangeEvent): Promise<ChoiceChangeOutcome> => {
       const state = latestReviewMachineState.current
       const editsRemoved = ReviewMachine.editsRemovedBy({ state, event: change })
-      const scope = makeConfirmScope({ review: state.review, change, editsRemoved })
+      const scope = makeConfirmScope(change, editsRemoved)
       if (Option.isNone(scope)) return deliverBehindStatusIfSlow(change)
       return new Promise((resolve) => {
         setChangeAwaitingConfirm(
@@ -125,8 +117,6 @@ const ImportActionsProvider = ({
       ...actions,
       ...choiceActionsOf(changeChoices),
       changeChoices,
-      combineIncomingRecords: (combination) =>
-        deliverBehindStatusIfSlow(ReviewMachine.Event.IncomingRecordsCombined(combination)),
     }
   }, [actions, latestReviewMachineState, deliverBehindStatusIfSlow])
   return (

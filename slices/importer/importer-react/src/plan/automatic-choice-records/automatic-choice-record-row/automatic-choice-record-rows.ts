@@ -19,9 +19,9 @@ import {
   recordReviewOf,
   type Review,
 } from '@wildflowerhealthio/importer-core/review'
-import { Data, Option } from 'effect'
+import { Data, type Option } from 'effect'
 
-import * as CombinedRecordText from '../../wording/combined-record-text.ts'
+import * as AskedRecord from '../../asked-record.ts'
 import { personReasonLine, recordReasonLine } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as RecordText from '../../wording/record-text.ts'
@@ -30,10 +30,9 @@ import * as RowText from '../../wording/row-text.ts'
 /**
  * What of a record review (`recordReviewOf`) the row of a record decided
  * automatically holds: its entry, suggested for a reason a row shows; its
- * label, `Open` only for one combined into an imported record nothing is
- * decided for; and its referrers.
- * Its possible merges the row holds titled ({@link RowPossibleMerge}), and
- * the title of the kept record it is combined into.
+ * label, `Open` only for one that waits for a same-person question's
+ * answer; and its referrers.
+ * Its possible merges the row holds titled ({@link RowPossibleMerge}).
  */
 interface DecidedRecordReview extends Pick<RecordReview, 'referrers'> {
   readonly entry: ReasonTag.DecidedEntry
@@ -51,12 +50,12 @@ interface RowParts extends DecidedRecordReview {
   /** The name the row lists the record under (`RowText.rowTitleOf`). */
   readonly title: string
   readonly detail: RowText.RowDetail
-  /** Its last line: its reason tag or where it goes with its kept record, for a person its file and how many records reference it, how many are combined into it, and whether it is not needed ({@link reasonLineOf}). */
+  /** Its last line: its reason tag, for a person its file and how many records reference it, and whether it is not needed ({@link reasonLineOf}). */
   readonly reasonLine: string
   /** How many records are combined into it, which its edit chip reads (`editChipOf`). */
   readonly recordsCombinedIntoIt: number
-  /** The kept record it is combined into, as a sentence names it (`CombinedRecordText.recordFromFileOf`), which its choice names; `None` for a record combined into no imported record. */
-  readonly keptRecordNameIfCombined: Option.Option<string>
+  /** What it shows in place of a choice, when a same-person question asks about it (`AskedRecord.ifAsked`). */
+  readonly askedRecord: Option.Option<AskedRecord.Type>
   /** The existing records it could merge into, each with the title its option names it by. */
   readonly possibleMerges: readonly RowPossibleMerge[]
 }
@@ -126,36 +125,29 @@ const isPerson = (row: IncomingResource.Type): boolean =>
   PEOPLE_TYPES.includes(IncomingResource.resourceTypeOf(row))
 
 /**
- * The last line of `decided`'s row: its reason tag (`ReasonTag.reasonTagOf`),
- * or, for a record combined into an imported record, where it goes
- * (`combinedInto`, `CombinedRecordText.combinedIntoTextOf`); for a person also
- * its file in `batch` and how many records reference it; how many records
- * are combined into it (`recordsCombinedIntoIt`); then whether it is not needed,
+ * The last line of `decided`'s row: its reason tag (`ReasonTag.reasonTagOf`);
+ * for a person also its file in `batch` and how many records reference it;
+ * then whether it is not needed,
  * which for a person stands in place of the count of referrers
  * (`personReasonLine`).
  */
 const reasonLineOf = ({
   batch,
   decided,
-  combinedInto,
-  recordsCombinedIntoIt,
 }: {
   readonly batch: Pick<BatchAsRead, 'fileSets'>
   readonly decided: DecidedRecordReview
-  readonly combinedInto: Option.Option<string>
-  readonly recordsCombinedIntoIt: number
 }): string => {
-  const tag = Option.getOrElse(combinedInto, () => ReasonTag.reasonTagOf(reasonOf(decided)))
+  const tag = ReasonTag.reasonTagOf(reasonOf(decided))
   const isUnneeded = decided.label === 'Unneeded'
   return isPerson(decided.entry)
     ? personReasonLine({
         fileTitle: RecordText.fileTitleOf(batch, decided.entry),
         tag,
-        recordsCombinedIntoIt,
         referrers: decided.referrers,
         isUnneeded,
       })
-    : recordReasonLine({ tag, recordsCombinedIntoIt, isUnneeded })
+    : recordReasonLine({ tag, isUnneeded })
 }
 
 /** What the rows are read from: a review's file sets, plan, resolution, possible merges and combined records, and when it was read. */
@@ -174,34 +166,24 @@ const isDecidedRecord = (resolved: PlanResolution.ResolvedRecord): resolved is D
 /**
  * The row of `decided`, a record of `review` decided automatically: what
  * `review` says of it (`recordReviewOf`), titled as `referencedRecords`
- * titles it, each existing record it could merge into titled once, and the
- * kept record it is combined into, if any.
+ * titles it, each existing record it could merge into titled once, and what
+ * it shows in place of a choice, if a same-person question asks about it.
  */
 const rowFromResolved = (
   review: ReviewForRows,
   referencedRecords: RowText.ReferencedRecords,
   decided: DecidedRecord
 ): Row => {
-  const { label, referrers, possibleMerges, otherConstituents, terminalEntryIfCombined } =
-    recordReviewOf(review, decided)
+  const { label, referrers, possibleMerges, otherConstituents } = recordReviewOf(review, decided)
   const decidedReview: DecidedRecordReview = { entry: decided.entry, label, referrers }
   const key = RecordKeyed.keyOf(decided)
   return rowFromParts({
     ...decidedReview,
     title: RowText.titleOf(referencedRecords, key),
     detail: RowText.detailOf(review.readAt, referencedRecords, decided),
-    reasonLine: reasonLineOf({
-      batch: review,
-      decided: decidedReview,
-      combinedInto: Option.map(terminalEntryIfCombined, (kept) =>
-        CombinedRecordText.combinedIntoTextOf(review.readAt, review, review.plan, kept)
-      ),
-      recordsCombinedIntoIt: otherConstituents.length,
-    }),
+    reasonLine: reasonLineOf({ batch: review, decided: decidedReview }),
     recordsCombinedIntoIt: otherConstituents.length,
-    keptRecordNameIfCombined: Option.map(terminalEntryIfCombined, (kept) =>
-      CombinedRecordText.recordFromFileOf(review.readAt, review, kept)
-    ),
+    askedRecord: AskedRecord.ifAsked(review, key),
     possibleMerges: Data.array(
       possibleMerges.map((possibleMerge) =>
         Data.struct({
