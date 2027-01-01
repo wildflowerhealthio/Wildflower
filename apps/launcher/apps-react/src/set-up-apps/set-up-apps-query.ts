@@ -94,8 +94,8 @@ const FIRST_READ_WAIT_MS = 1000
 /**
  * For Home's loader: {@link readSetUpAppsUnlessServerNeedsUpdate}, waited on
  * for at most {@link FIRST_READ_WAIT_MS} the first time, and not at all once
- * a read has answered or failed: a later visit shows the apps already read,
- * or that they couldn't be, while it reads them again.
+ * a read has answered or failed: a later visit shows the apps already read
+ * while it reads them again, and after a failure says it is reading them.
  */
 const readSetUpAppsWaitingTheFirstTime = async (
   queryClient: QueryClient,

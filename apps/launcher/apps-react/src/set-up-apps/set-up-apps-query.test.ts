@@ -135,7 +135,7 @@ describe('readSetUpAppsWaitingTheFirstTime', () => {
     expect(waited).toHaveBeenCalledOnce()
   })
 
-  test('does not wait once a read has failed: a later visit says so at once', async () => {
+  test('does not wait once a read has failed', async () => {
     stubServer(() => Response.json({ error: 'Unauthorized' }, { status: 401 }))
     const queryClient = new QueryClient()
     queryClient.setQueryData(['server-support'], true)

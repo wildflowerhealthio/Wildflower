@@ -869,6 +869,29 @@ describe('reading the apps set up on the server', () => {
     ).toHaveLength(1)
   })
 
+  test('does not send a failed read again when the page mounts on it', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog])))
+    const requests = stubServer((request) =>
+      request.path === '/authorization/clients'
+        ? Response.json({ error: 'Unauthorized' }, { status: 401 })
+        : advertisingEverything(request).pipe(Option.getOrElse(() => server(store)(request)))
+    )
+    const queryClient = launcherLikeQueryClient()
+
+    // The loader's read has failed by the time the page mounts.
+    await readSetUpAppsUnlessServerNeedsUpdate(queryClient, testRunAuthed)
+    render(
+      <QueryClientProvider client={queryClient}>
+        <HomeUnderTest />
+      </QueryClientProvider>
+    )
+
+    await screen.findByText(/Couldn’t read the apps set up on your server/)
+    expect(
+      sent(requests).filter((request) => request === 'GET /authorization/clients')
+    ).toHaveLength(1)
+  })
+
   test('keeps the apps already read when a later read, on the window’s focus, fails', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
     let listing: 'answering' | 'failing' = 'answering'
