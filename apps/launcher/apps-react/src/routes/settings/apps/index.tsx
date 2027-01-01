@@ -306,19 +306,18 @@ const validateAppsListSearch = (search: Record<string, unknown>): AppsListSearch
 /**
  * The `/settings/apps/` landing file route. The `/settings` `beforeLoad` gate
  * guarantees a token before this loader runs, which reads the home screen and
- * the apps set up on the server. A home screen that can't be read propagates
+ * starts reading the apps set up on the server. A home screen that can't be read propagates
  * to `errorComponent`; apps that can't be read are said so on the page.
  */
 const Route = createFileRoute('/settings/apps/')({
   validateSearch: validateAppsListSearch,
-  loader: ({ context }) =>
-    Promise.all([
-      context.queryClient.query({
-        ...homeScreenQueryOptions(context.runAuthed),
-        staleTime: 'static',
-      }),
-      readSetUpAppsUnlessServerNeedsUpdate(context.queryClient, context.runAuthed),
-    ]),
+  loader: ({ context }) => {
+    void readSetUpAppsUnlessServerNeedsUpdate(context.queryClient, context.runAuthed)
+    return context.queryClient.query({
+      ...homeScreenQueryOptions(context.runAuthed),
+      staleTime: 'static',
+    })
+  },
   component: AppsListScreen,
   errorComponent: ({ error }) => <AsyncErrorView error={error} title="Apps" />,
 })

@@ -93,10 +93,11 @@ the host runs, in
     focus, and on a mount later than its own navigation's (one read per
     navigation: a mount within a second of a read shows what it gave). A
     failed read is tried once more, not the query client's three times; a
-    sign-in without the scope not at all. Each page's loader reads what the
-    server advertises first (remembered for the tab once it is a yes), then
-    starts the set-up apps' read without waiting on it
-    (`readSetUpAppsUnlessServerNeedsUpdate`); a server that
+    sign-in that is over, or without the scope, not at all. Each page's loader
+    waits only on the home screen, and starts the rest without waiting on it
+    (`readSetUpAppsUnlessServerNeedsUpdate`): what the server advertises
+    (remembered for the tab once it is a yes), then the set-up apps. A read
+    that fails after one succeeded keeps the apps already read. A server that
     doesn't advertise what the launcher needs gets one state saying it needs
     an update, the same on Settings → Apps, and nothing is read of its apps or
     written (`useSetUpAppsReading`). No page depends on the list of clients

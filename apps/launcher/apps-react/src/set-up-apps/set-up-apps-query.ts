@@ -1,3 +1,4 @@
+import { HttpApiError, HttpClientError } from '@effect/platform'
 import {
   type QueryClient,
   queryOptions,
@@ -26,6 +27,11 @@ const SET_UP_APPS_QUERY_KEY = ['set-up-apps'] as const
  */
 const ONE_NAVIGATION_MS = 1000
 
+/** Whether `failure` is the server's 401: the sign-in is over, and asking again can't change that. */
+const isSignInOver = (failure: unknown): boolean =>
+  failure instanceof HttpApiError.Unauthorized ||
+  (failure instanceof HttpClientError.ResponseError && failure.response.status === 401)
+
 /**
  * The apps set up on the signed-in server (`readSetUpApps`), shared by the
  * loaders that start reading them and the pages that show them. Stale as
@@ -33,8 +39,8 @@ const ONE_NAVIGATION_MS = 1000
  * focus, and on a later mount than its own navigation's: apps are added and
  * removed in the App Catalog, in another tab. A failed read is tried once
  * more, not three times, since a page people open to launch something says
- * what it can't read rather than wait; a sign-in without the scope isn't
- * tried again at all.
+ * what it can't read rather than wait; a sign-in that is over, or without
+ * the scope, isn't tried again at all.
  */
 const setUpAppsQueryOptions = (
   runAuthed: RunAuthed
@@ -44,17 +50,19 @@ const setUpAppsQueryOptions = (
     queryFn: () => runAuthed(readSetUpApps),
     staleTime: 0,
     refetchOnMount: ({ state }) => Date.now() - state.dataUpdatedAt > ONE_NAVIGATION_MS,
-    retry: (failureCount, failure) =>
-      failureCount < 1 && !isInsufficientScopeBody(unwrapFiberFailure(failure)),
+    retry: (failureCount, fiberFailure) => {
+      const failure = unwrapFiberFailure(fiberFailure)
+      return failureCount < 1 && !isSignInOver(failure) && !isInsufficientScopeBody(failure)
+    },
   })
 
 /**
  * For a route's loader: whether the signed-in server has what the launcher
  * needs, then, unless it is known not to, the apps set up on it. A server
  * known to need an update is read nothing of its apps, so its page shows
- * that it needs one. The apps' read is started, not waited on: the page
+ * that it needs one. A loader starts this and doesn't wait on it: the page
  * shows the home screen at once, its apps once read, or says it couldn't
- * read them.
+ * read them. Never rejects: the page's own queries hold each failure.
  */
 const readSetUpAppsUnlessServerNeedsUpdate = async (
   queryClient: QueryClient,
@@ -117,25 +125,27 @@ interface SetUpAppsOnPage {
 
 /**
  * The apps set up on the signed-in server, as far as they are read: none,
- * read nothing, on a server known to need an update. A read that fails
- * after one succeeded keeps what that one read.
+ * read nothing, on a server known to need an update, and unread while
+ * whether it does is still being read. A read that fails after one
+ * succeeded keeps what that one read.
  */
 const useSetUpAppsReading = (): SetUpAppsOnPage => {
   const serverSupport = useServerHasWhatTheLauncherNeeds()
   const needsUpdate = serverSupport.data === false
   const query = useQuery({
     ...setUpAppsQueryOptions(useRunAuthed()),
-    enabled: !needsUpdate,
+    enabled: !serverSupport.isPending && !needsUpdate,
   })
   // A read again after a failure clears the failure while it reads: the
-  // last one stays on the page until a read answers.
+  // last one stays on the page until a read answers. Once one has, a later
+  // failure comes with the data already read, and isn't kept.
   const [lastFailure, setLastFailure] = useState<unknown>(null)
-  if (query.error !== null && query.error !== lastFailure) setLastFailure(query.error)
-  if (query.data !== undefined && lastFailure !== null) setLastFailure(null)
+  const failureToKeep = query.data === undefined ? (query.error ?? lastFailure) : null
+  if (failureToKeep !== lastFailure) setLastFailure(failureToKeep)
   const reading = setUpAppsReadingOf({
     needsUpdate,
     setUpApps: Option.fromNullable(query.data),
-    failure: Option.fromNullable(query.error ?? lastFailure),
+    failure: Option.fromNullable(failureToKeep),
   })
   return {
     reading,

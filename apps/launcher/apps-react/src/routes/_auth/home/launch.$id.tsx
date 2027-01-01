@@ -180,14 +180,13 @@ function LaunchRoute(): JSX.Element {
 }
 
 const Route = createFileRoute('/_auth/home/launch/$id')({
-  loader: ({ context }) =>
-    Promise.all([
-      context.queryClient.query({
-        ...homeScreenQueryOptions(context.runAuthed),
-        staleTime: 'static',
-      }),
-      readSetUpAppsUnlessServerNeedsUpdate(context.queryClient, context.runAuthed),
-    ]),
+  loader: ({ context }) => {
+    void readSetUpAppsUnlessServerNeedsUpdate(context.queryClient, context.runAuthed)
+    return context.queryClient.query({
+      ...homeScreenQueryOptions(context.runAuthed),
+      staleTime: 'static',
+    })
+  },
   component: LaunchRoute,
 })
 

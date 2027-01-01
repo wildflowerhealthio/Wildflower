@@ -854,14 +854,13 @@ const AppsHomeError = ({ error }: { readonly error: unknown }): JSX.Element => (
 
 const Route = createFileRoute('/_auth/home/')({
   validateSearch: validateHomeSearch,
-  loader: ({ context }) =>
-    Promise.all([
-      context.queryClient.query({
-        ...homeScreenQueryOptions(context.runAuthed),
-        staleTime: 'static',
-      }),
-      readSetUpAppsUnlessServerNeedsUpdate(context.queryClient, context.runAuthed),
-    ]),
+  loader: ({ context }) => {
+    void readSetUpAppsUnlessServerNeedsUpdate(context.queryClient, context.runAuthed)
+    return context.queryClient.query({
+      ...homeScreenQueryOptions(context.runAuthed),
+      staleTime: 'static',
+    })
+  },
   component: AppsHomeScreen,
   errorComponent: AppsHomeError,
 })

@@ -134,8 +134,8 @@ const RememberingLaunchProblem = ({
  * The home screen page as the route shows it: the stored home screen and
  * the apps set up on the server, read through the cache, and the launch
  * that last failed kept as the route keeps `?launchError`. While the apps
- * set up can't be read, the page shows only that, as the route's error
- * component does, with a way to read them again.
+ * set up can't be read, the page keeps its bookmarks, and says so above them
+ * with a way to read the apps again.
  */
 const HomeUnderTest = ({
   editing = false,
@@ -202,6 +202,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  window.sessionStorage.clear()
   for (const [key, descriptor] of [
     ['showModal', originalShowModal],
     ['close', originalClose],
@@ -659,12 +660,65 @@ describe('reading the apps set up on the server', () => {
     ).toHaveLength(1)
   })
 
+  test('keeps the apps already read when a later read, on the window’s focus, fails', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
+    let listing: 'answering' | 'failing' = 'answering'
+    const requests = stubServer((request) =>
+      listing === 'failing' && request.path === '/authorization/clients'
+        ? new Response('Bad Gateway', { status: 502 })
+        : server(store)(request)
+    )
+    const queryClient = renderWithQueryClient(<HomeUnderTest />)
+    await screen.findByRole('link', { name: 'Wildflower App Catalog' })
+    const listReads = sent(requests).filter((request) => request === 'GET /authorization/clients')
+
+    listing = 'failing'
+    act(() => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    await waitFor(
+      () => {
+        expect(queryClient.getQueryState(SET_UP_APPS_QUERY_KEY)?.status).toBe('error')
+      },
+      { timeout: GIVES_UP_WITHIN_MS }
+    )
+    act(() => {
+      focusManager.setFocused(undefined)
+    })
+
+    expect([
+      sent(requests).filter((request) => request === 'GET /authorization/clients').length -
+        listReads.length,
+      tileNames(),
+      screen.queryByRole('alert'),
+    ]).toEqual([2, ['Wildflower App Catalog', 'My clinic'], null])
+  })
+
+  test('shows the stored home screen’s bookmarks while what the server advertises is still being read', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
+    const requests = stubServer((request) =>
+      request.path === '/metadata'
+        ? new Promise<Response>(() => undefined)
+        : advertisingEverything(request).pipe(Option.getOrElse(() => server(store)(request)))
+    )
+    renderWithQueryClient(<HomeUnderTest serverHasWhatTheLauncherNeeds={Option.none()} />)
+
+    await screen.findByText('My clinic')
+    expect([tileNames(), sent(requests).includes('GET /authorization/clients')]).toEqual([
+      ['My clinic'],
+      false,
+    ])
+  })
+
   test('keeps the failure and Try again on the page, and focus on it, while it reads again', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
     let answerTheList: (response: Response) => void = () => undefined
     let listing: 'failing' | 'waiting' = 'failing'
     stubServer((request) => {
-      if (request.path !== '/authorization/clients') return server(store)(request)
+      if (request.path !== '/authorization/clients') {
+        return advertisingEverything(request).pipe(Option.getOrElse(() => server(store)(request)))
+      }
       if (listing === 'failing') return new Response('Bad Gateway', { status: 502 })
       return new Promise<Response>((resolve) => {
         answerTheList = resolve
@@ -934,6 +988,7 @@ describe('a launch that didn’t open its app', () => {
       </>
     )
 
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
     fireEvent.click(
       within(await screen.findByRole('alert')).getByRole('button', { name: 'Dismiss' })
     )

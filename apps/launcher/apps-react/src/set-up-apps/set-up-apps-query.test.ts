@@ -10,7 +10,11 @@ import {
   stubServer,
   testRunAuthed,
 } from '../stub-server.test-helpers.tsx'
-import { readSetUpAppsUnlessServerNeedsUpdate, SET_UP_APPS_QUERY_KEY } from './set-up-apps-query.ts'
+import {
+  readSetUpAppsUnlessServerNeedsUpdate,
+  SET_UP_APPS_QUERY_KEY,
+  setUpAppsQueryOptions,
+} from './set-up-apps-query.ts'
 
 /** A server that advertises neither registration nor `$set-context`, but lists its clients. */
 const needingAnUpdate = (request: { readonly method: string; readonly path: string }): Response =>
@@ -25,6 +29,21 @@ const needingAnUpdate = (request: { readonly method: string; readonly path: stri
 afterEach(() => {
   vi.unstubAllGlobals()
   window.sessionStorage.clear()
+})
+
+describe('setUpAppsQueryOptions', () => {
+  test.each([
+    { status: 401, error: 'Unauthorized', reads: 1 },
+    { status: 502, error: 'BadGateway', reads: 2 },
+  ])('a read answered $status is sent $reads time(s)', async ({ status, error, reads }) => {
+    const requests = stubServer(() => Response.json({ error }, { status }))
+
+    await expect(
+      new QueryClient().query({ ...setUpAppsQueryOptions(testRunAuthed), retryDelay: 0 })
+    ).rejects.toBeDefined()
+
+    expect(requests.length).toBe(reads)
+  })
 })
 
 describe('readSetUpAppsUnlessServerNeedsUpdate', () => {
