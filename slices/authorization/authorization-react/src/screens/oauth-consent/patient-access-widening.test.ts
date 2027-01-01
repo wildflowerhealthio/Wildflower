@@ -92,7 +92,6 @@ const consentWith = (
   redirectUri: 'https://app.example/cb',
   scopes: [],
   preApprovedScopes: [],
-  patient: null,
   launchBoundPatient: null,
   registration: { status: 'registered' },
   missingApprovalScopes: [],

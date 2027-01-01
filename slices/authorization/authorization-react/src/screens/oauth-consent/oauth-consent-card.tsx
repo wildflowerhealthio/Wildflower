@@ -121,7 +121,7 @@ const OAuthConsentCard = ({
   // Deliberate behavior change: seed every *requested* scope as granted (not just the
   // pre-approved subset) — the user prunes rather than builds.
   const [draft, setDraft] = useState<GrantDraftModel.GrantDraft>(() =>
-    GrantDraft.fromScopes(consent.scopes, consent.launchBoundPatient ?? consent.patient ?? null)
+    GrantDraft.fromScopes(consent.scopes, consent.launchBoundPatient)
   )
   const [resultError, setResultError] = useState<string | null>(null)
   // The trust-on-first-use acknowledgment: required before Approve is enabled

@@ -53,7 +53,6 @@ const OAuthConsentSchema = Schema.Struct({
   scopes: Schema.Array(Schema.String),
   redirectUri: Schema.String,
   preApprovedScopes: Schema.Array(Schema.String),
-  patient: Schema.NullishOr(Schema.String),
   /**
    * The patient the request's SMART launch names, whom an approval must name
    * (`409` {@link LaunchPatientMismatchSchema} otherwise); `null` when no

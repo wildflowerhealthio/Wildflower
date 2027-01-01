@@ -3190,13 +3190,6 @@
             },
             "description": "The requested scopes a standing grant already covers, ticked to start\nwith."
           },
-          "patient": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The patient on the request's approval. A request the card can load is\npending, so it carries no approval and this is `null`. The patient a\nlaunch names is `launchBoundPatient`."
-          },
           "launchBoundPatient": {
             "type": [
               "string",
