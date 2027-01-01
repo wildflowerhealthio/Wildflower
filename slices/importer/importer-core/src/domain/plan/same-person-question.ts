@@ -112,10 +112,10 @@ const withPartsRead = (name: typeof HumanName.Schema.Type): typeof HumanName.Sch
   })
 
 /**
- * Whether `record` is a person's, a Patient or a Practitioner: the records a
- * same-person question can ask about.
+ * Whether `record` is of a type a same-person question asks about: a
+ * Patient or a Practitioner.
  */
-const isPerson = (record: IncomingResource.Type): boolean => {
+const isOfTypeAskedAbout = (record: IncomingResource.Type): boolean => {
   const resourceType = IncomingResource.resourceTypeOf(record)
   return resourceType === 'Patient' || resourceType === 'Practitioner'
 }
@@ -300,7 +300,7 @@ export {
   asksAbout,
   existingRecordsOfGroupByKey,
   groupsAmong,
-  isPerson,
+  isOfTypeAskedAbout,
   keysCombinedBy,
   questionsAbout,
 }

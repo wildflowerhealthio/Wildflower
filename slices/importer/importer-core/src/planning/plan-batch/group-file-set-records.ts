@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { HashSet } from 'effect'
+import { Array as Arr, HashSet } from 'effect'
 
 import {
   IncomingRecord,
@@ -38,7 +38,7 @@ interface Grouped {
  * @remarks
  * File-set records with equal keys become one incoming record
  * (`IncomingRecord.incomingRecordsOf`), each reference by an identifier
- * several records share is put on the one its own file set has
+ * several records share is put on the one its file set means
  * ({@link settleSharedIdentifierReferences}), each fill is put on the person
  * the import says it is for ({@link settleMedicationDispenseSubjects}), and
  * the references are read off the records alone.
@@ -58,15 +58,14 @@ const groupFileSetRecords = (fileSetRecordsAsDecoded: readonly FileSetRecord.Typ
   const recordsAsDecoded = IncomingRecord.incomingRecordsOf(fileSetRecordsAsDecoded)
   const carriedIdentifiers = carriedIdentifiersAmong(recordsAsDecoded)
   const sharedIdentifiers = sharedIdentifiersAmong(carriedIdentifiers)
-  const fileSetRecords = settleSharedIdentifierReferences(
-    sharedIdentifiers,
-    fileSetRecordsAsDecoded
-  )
+  const isAnyIdentifierShared = Arr.isNonEmptyReadonlyArray(sharedIdentifiers)
+  const fileSetRecords = isAnyIdentifierShared
+    ? settleSharedIdentifierReferences(sharedIdentifiers, fileSetRecordsAsDecoded)
+    : fileSetRecordsAsDecoded
   /** The records with each fill's `subject` still as its prevailing copy states it. */
-  const recordsWithSubjectsAsStated =
-    fileSetRecords === fileSetRecordsAsDecoded
-      ? recordsAsDecoded
-      : IncomingRecord.incomingRecordsOf(fileSetRecords)
+  const recordsWithSubjectsAsStated = isAnyIdentifierShared
+    ? IncomingRecord.incomingRecordsOf(fileSetRecords)
+    : recordsAsDecoded
   const recordKeyIndex = RecordKeyIndex.make(
     recordsWithSubjectsAsStated,
     ownedIdentifiersAmong(carriedIdentifiers),

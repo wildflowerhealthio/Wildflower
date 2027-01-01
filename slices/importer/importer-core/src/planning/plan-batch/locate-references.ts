@@ -80,10 +80,11 @@ const identifiersCarriedBy = (record: IncomingRecord.Type): readonly IdentifierO
  * @remarks
  * A decoded record beats an implied record: when any record carrying it is
  * decoded, the implied records are out (`FileSetMember.isImplied`). Not so
- * for people (`SamePersonQuestion.isPerson`): whether the person one file
+ * for the types a same-person question asks about
+ * (`SamePersonQuestion.isOfTypeAskedAbout`): whether the person one file
  * only names is the person another file holds is the reviewer's to say, so
  * both stay. Several left all stay, even when one of them is keyed by that
- * identifier.
+ * identifier. They are all of one type, which a logical reference states.
  */
 const contendersAmong = (
   onRecords: Arr.NonEmptyReadonlyArray<IdentifierOnRecord>
@@ -92,7 +93,7 @@ const contendersAmong = (
     Arr.map(onRecords, ({ record }) => record),
     RecordKeyed.sameKey
   )
-  if (SamePersonQuestion.isPerson(Arr.headNonEmpty(records))) return records
+  if (SamePersonQuestion.isOfTypeAskedAbout(Arr.headNonEmpty(records))) return records
 
   const decodedRecords = records.filter((record) => !FileSetMember.isImplied(record))
   return Arr.isNonEmptyReadonlyArray(decodedRecords) ? decodedRecords : records
@@ -181,7 +182,7 @@ const sharedIdentifiersAmong = (
  * order, each once; and group the logical references the records hold that
  * no record of the import carries the identifier of, each once by its
  * first-seen value, which gives `external`. A reference by an identifier
- * several records share, which its own file set did not settle
+ * several records share, which its file set means none of them by
  * (`settleSharedIdentifierReferences`), is neither: it is linked to none,
  * and the server is not asked about it. A record's referrers are the
  * holders of a reference naming it other than itself, so a record that only
