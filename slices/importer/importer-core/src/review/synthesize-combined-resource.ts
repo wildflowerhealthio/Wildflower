@@ -115,14 +115,14 @@ const withEntriesNotHeld = (
  * another record's encoded fields, adds:
  *
  * - a field it lacks, unless it is one of `choiceGroups`' and the result
- *   states another variant of that group already;
+ *   states another form of that group already;
  * - for `extension`, each entry whose `url` no entry it holds has;
  * - for any other list, each entry it does not hold already (by structure).
  *
  * A field both state that is no list stays as it is.
  */
 const withFieldsOf = (
-  choiceGroups: readonly (readonly string[])[],
+  choiceGroups: readonly ChoiceGroup.Type[],
   fields: Readonly<Record<string, unknown>>,
   other: Readonly<Record<string, unknown>>
 ): Readonly<Record<string, unknown>> =>
@@ -134,10 +134,10 @@ const withFieldsOf = (
     (soFar, [field, value]) => {
       const held = soFar[field]
       if (!hasValue(held)) {
-        const isVariantStated = choiceGroups
+        const isAnotherFormStated = choiceGroups
           .filter((group) => group.includes(field))
-          .some((group) => group.some((variant) => hasValue(soFar[variant])))
-        return isVariantStated ? soFar : { ...soFar, [field]: value }
+          .some((group) => group.some((form) => hasValue(soFar[form])))
+        return isAnotherFormStated ? soFar : { ...soFar, [field]: value }
       }
       if (!Array.isArray(held) || !Array.isArray(value)) return soFar
       return {
@@ -216,7 +216,7 @@ const synthesisOf = synthesisDecodedBy(Schema.decodeUnknownOption(FhirResourceSc
  * One resource made from `startsFrom` and `others`, in that order:
  * `startsFrom` with, from each of `others` in turn,
  *
- * - every top-level field the result lacks. The variants of one choice
+ * - every top-level field the result lacks. The forms of one choice
  *   element (`deceasedBoolean` and `deceasedDateTime` of `deceased[x]`) are
  *   one field: none is taken once the result states any.
  * - for a list-valued field, every entry the result does not already hold
@@ -258,7 +258,7 @@ const synthesizedResourceOf = (
  *
  * - `AnotherValueStands`: the synthesized resource states the field
  *   otherwise, as `standing`; the earlier record's value stands.
- * - `AnotherVariantStands`: the field is one variant of a choice element
+ * - `AnotherVariantStands`: the field is one form of a choice element
  *   (`deceasedDateTime` of `deceased[x]`), and the synthesized resource
  *   states another, `standingVariant`, as `standing`.
  * - `ExtensionOfSameUrlStands`: an entry of `extension` whose `url` the
@@ -377,7 +377,7 @@ const namesSetAside = (
  * synthesis's `fields` do not hold, each with why: none when they hold it.
  */
 const fieldValuesSetAside = (
-  choiceGroups: readonly (readonly string[])[],
+  choiceGroups: readonly ChoiceGroup.Type[],
   fields: Readonly<Record<string, unknown>>,
   [field, value]: readonly [string, unknown]
 ): readonly (readonly [unknown, SetAsideReason])[] => {
@@ -391,7 +391,7 @@ const fieldValuesSetAside = (
   if (!hasValue(held)) {
     return choiceGroups
       .filter((group) => group.includes(field))
-      .flatMap((group) => group.filter((variant) => hasValue(fields[variant])))
+      .flatMap((group) => group.filter((form) => hasValue(fields[form])))
       .map((standingVariant) => [
         value,
         SetAsideReason.AnotherVariantStands({
@@ -467,7 +467,7 @@ const identifiersSetAside = ({ record, stated }: ConstituentStating): readonly V
  * `meta`, `identifier`, `text`).
  */
 const recordValuesSetAside = (
-  choiceGroups: readonly (readonly string[])[],
+  choiceGroups: readonly ChoiceGroup.Type[],
   fields: Readonly<Record<string, unknown>>,
   { record, stated }: ConstituentStating
 ): readonly ValueSetAside[] =>

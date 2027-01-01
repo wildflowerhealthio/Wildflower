@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import { hasValue } from '@wildflowerhealthio/fhir-r4/clients'
 import { ChoiceElementSet } from '@wildflowerhealthio/fhir-r4/data-types'
 import { String as Str } from 'effect'
 
@@ -53,16 +54,22 @@ const otherFormsOf = (resourceType: string, field: string): readonly string[] =>
 
 /**
  * `under` with `over` laid over it, both the encoded fields of a resource of
- * `resourceType`: each field of `over` in place of `under`'s, and of every
- * other form of its choice element `under` states ({@link otherFormsOf}),
- * so the result states one form of an element at most.
+ * `resourceType`: each field of `over` in place of `under`'s, and each it
+ * has a value for in place of every other form of its choice element
+ * `under` states ({@link otherFormsOf}), so the result states one form of
+ * an element at most. A field `over` holds no value for replaces no other
+ * form: encoded fields list every form of an element, stated or not.
  */
 const laidOver = (
   resourceType: string,
   under: Readonly<Record<string, unknown>>,
   over: Readonly<Record<string, unknown>>
 ): Readonly<Record<string, unknown>> => {
-  const replaced = new Set(Object.keys(over).flatMap((field) => otherFormsOf(resourceType, field)))
+  const replaced = new Set(
+    Object.entries(over).flatMap(([field, value]) =>
+      hasValue(value) ? otherFormsOf(resourceType, field) : []
+    )
+  )
   return {
     ...Object.fromEntries(Object.entries(under).filter(([field]) => !replaced.has(field))),
     ...over,

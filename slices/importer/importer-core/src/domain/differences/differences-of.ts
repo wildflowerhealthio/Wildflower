@@ -116,14 +116,22 @@ const differencesOf = (
  * either side (an empty list, a `null`) has no value there. `identifier` is
  * never removed: the write keeps the existing record's own and adds those
  * the import brings (`IdentifierUnion.union`). A narrative (`text`) or the
- * rest of `meta`, though never a difference, is removed like any field.
+ * rest of `meta`, though never a difference, is removed like any field. A
+ * field `incoming` states in another form of its choice element
+ * (`ChoiceGroup.otherFormsOf`) is replaced, not removed: it is that form's
+ * difference.
  */
 const fieldsRemovedBy = (incoming: FhirResource, existing: FhirResource): readonly string[] => {
   const incomingFields = fieldsOf(incoming)
   const existingFields = fieldsOf(existing)
   return Object.keys(existingFields).filter(
     (field) =>
-      field !== 'identifier' && hasValue(existingFields[field]) && !hasValue(incomingFields[field])
+      field !== 'identifier' &&
+      hasValue(existingFields[field]) &&
+      !hasValue(incomingFields[field]) &&
+      !ChoiceGroup.otherFormsOf(existing.resourceType, field).some((form) =>
+        hasValue(incomingFields[form])
+      )
   )
 }
 
