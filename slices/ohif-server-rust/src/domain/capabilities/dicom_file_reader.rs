@@ -23,9 +23,9 @@ pub(crate) fn dicom_file_reader_scopes() -> Vec<Scope> {
 }
 
 /// Reads DICOM files for a caller whose grant covers one of
-/// [`dicom_file_reader_scopes`]. The data-dependent flavour of capability: the
-/// static gate cannot say "any one of", so the grant is kept and checked on
-/// each read.
+/// [`dicom_file_reader_scopes`]. Any one of them is enough, and a static gate
+/// asks for every scope it lists, so the reader keeps the caller's grant and
+/// checks it on each read.
 pub(crate) struct DicomFileReader<S: DicomFileStore> {
     store: S,
     granted: Grant,
@@ -107,5 +107,26 @@ mod tests {
             missing_scopes,
             ["patient/DocumentReference.r", "user/DocumentReference.r"],
         );
+    }
+
+    /// The fake store hands each file out once, so the file still being there
+    /// for a covered read shows the refused read never asked for it.
+    #[tokio::test]
+    async fn the_store_is_not_asked_for_a_caller_the_grant_does_not_cover() {
+        let store = FakeDicomFileStore::default();
+        store.seed("doc-1", vec![0xDE, 0xAD], "application/dicom");
+        let reader_for = |scopes: &str| {
+            DicomFileReader::new(store.clone(), Grant::parse(scopes.split_whitespace()))
+        };
+
+        reader_for("patient/ImagingStudy.rs")
+            .get_file("doc-1", "fake-token")
+            .await
+            .expect_err("no DocumentReference read");
+        let file = reader_for("patient/DocumentReference.rs")
+            .get_file("doc-1", "fake-token")
+            .await
+            .expect("the file is still in the store");
+        assert_eq!(file.bytes.as_ref(), &[0xDE, 0xAD]);
     }
 }
