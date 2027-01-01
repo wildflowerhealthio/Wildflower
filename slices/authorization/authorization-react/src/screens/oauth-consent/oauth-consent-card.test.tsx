@@ -733,6 +733,7 @@ describe('OAuthConsentCard — launch patient', () => {
 
     // Assert
     expect(screen.getAllByText(/Patient search returned 404/)).not.toHaveLength(0)
+    expect(screen.getByText('Turn off patient access below to allow the rest.')).toBeDefined()
     expect(mutate).not.toHaveBeenCalled()
   })
 

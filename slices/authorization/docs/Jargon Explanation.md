@@ -493,7 +493,9 @@ scopes per patient.
 - **It is not whom a token is for.** A token's `patient` is its launch's or,
   when the launch names none, the one the approval names, who must be in the
   limit that approval sets (`409 PatientOutsideApprovedLimit`). Approving a
-  `patient/` scope with no patient named is a `409 PatientNotNamed`.
+  `patient/` scope with no patient named is a `409 PatientNotNamed`. The
+  [consent card](#consent-card) and the [device page](#device-page)'s card each
+  send the one patient the Owner picks, with a limit of that patient alone.
 - **The [fast path](#grant) is held to it.** A request for a `patient/` scope
   takes it only when its launch names a patient in the limit. One whose launch
   names nobody always goes to the consent card, which asks whom it is for
@@ -564,7 +566,8 @@ The host app's path to becoming an Owner-authenticated client. Flow:
    [Approval scopes](#approval-scopes)). The Owner may add scopes beyond
    what the device requested (up to the client's `allowedScopes`) or prune them
    — see [Expandable consent](#expandable-consent) — and, from the settings
-   surface, adjust the device name.
+   surface, adjust the device name. To approve a `patient/` scope they pick the
+   patient the device's token is for.
 4. Browser polls `POST /oauth/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code`
    until status flips. Returns `authorization_pending` while waiting,
    `slow_down` if polled faster than the advertised `interval` (5s),
@@ -889,9 +892,14 @@ Continue (RFC 8628 §5.4), so a phished link can't approve a code on its own.
 On the [browser session](#browser-session) it reads
 `GET /authorization/devices/{userCode}` and shows `authorization-react`'s
 `DeviceConsentCard`, which posts `/approve` or `/deny`; then it tells the Owner
-they can return to the device. It decides a [browser pairing](#browser-pairing)
+they can return to the device. While the draft grants a `patient/` scope the
+device asked for, the card asks for a patient before it can be approved, with
+the consent card's patient search (FHIR `GET /Patient?name=…`). A device that
+asked for no `patient/` scope can't be given one there: what the Owner adds is
+for all patients. It decides a [browser pairing](#browser-pairing)
 the same way: the card then says "A browser wants to sign in to your server",
-names the browser and marks it **Remote**, and shows no application; once
+names the browser and marks it **Remote**, and shows no application and no
+patient search; once
 approved, the page says the browser signs in on its own. Opened by the host
 app as `/oauth/device?user_code=…&then=back`, it instead says how it went and goes
 back, or closes the window, with a Close button that does it again, as the

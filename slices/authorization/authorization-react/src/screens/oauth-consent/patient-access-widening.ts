@@ -3,6 +3,7 @@ import { Grant, GrantDraft, Scope } from '@wildflowerhealthio/scopes-core'
 import { Data, Option } from 'effect'
 
 import type { OAuthConsentResource } from '../../queries/index.ts'
+import { hasPatientContextScope } from '../patient-bar/index.ts'
 
 /**
  * The `patient/` access an approval gives beyond what it names, because the
@@ -30,9 +31,7 @@ const admitsSomeoneElse = (limit: PatientLimit.Type, patientId: string): boolean
 
 /** Whether `scope` is a FHIR scope confined to the token's patient. */
 const isPatientContextScope = (scope: string): boolean =>
-  Scope.MultiScope.fhirScopes(Grant.parse([scope])).some((fhirScope) =>
-    fhirScope.hasContext(Scope.Contexts.Fhir.patient)
-  )
+  hasPatientContextScope(Grant.parse([scope]))
 
 /**
  * What approving `draft` for `approvalPatient` gives beyond what it names, or

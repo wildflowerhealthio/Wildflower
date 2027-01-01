@@ -1,7 +1,7 @@
-import { HttpClient, HttpClientResponse } from '@effect/platform'
+import { HttpClient, HttpClientResponse, UrlParams } from '@effect/platform'
 import type { HttpClientRequest } from '@effect/platform'
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { Effect, Layer, Option } from 'effect'
 import { type JSX, type ReactNode } from 'react'
@@ -20,12 +20,13 @@ import { DevicePage } from './device-page.tsx'
 const SERVER_ORIGIN = 'https://fleming.relay.example'
 
 /**
- * A request the stub server saw: its method, path, JSON body, and the session
- * it asked the server for (`Wildflower-Session`).
+ * A request the stub server saw: its method, path, query, JSON body, and the
+ * session it asked the server for (`Wildflower-Session`).
  */
 interface SeenRequest {
   readonly method: string
   readonly path: string
+  readonly query: string
   readonly body: unknown
   readonly session: string | undefined
 }
@@ -54,6 +55,7 @@ const stubServer: Layer.Layer<HttpClient.HttpClient> = Layer.succeed(
     const seenRequest: SeenRequest = {
       method: request.method,
       path: new URL(request.url).pathname,
+      query: UrlParams.toString(request.urlParams),
       body: bodyOf(request),
       session: request.headers[BROWSER_SESSION_HEADER.name.toLowerCase()],
     }
@@ -83,7 +85,7 @@ const stubServer: Layer.Layer<HttpClient.HttpClient> = Layer.succeed(
 const deviceConsentFor = (
   userCode: string,
   missingApprovalScopes: readonly string[] = []
-): unknown => ({
+): object => ({
   kind: 'device',
   userCode,
   clientId: 'pebble-watch',
@@ -142,7 +144,8 @@ const renderPage = (
   initialUserCode: string,
   openedWith: OpenedWith = 'no-then'
 ): { readonly user: ReturnType<typeof userEvent.setup>; readonly queryClient: QueryClient } => {
-  const queryClient = new QueryClient()
+  // A failed read is retried at once, rather than after the page's usual wait.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
   const wrapper = ({ children }: { readonly children: ReactNode }): JSX.Element => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
@@ -242,6 +245,7 @@ describe('DevicePage — deciding', () => {
       {
         method: 'POST',
         path: '/authorization/devices/WDJB-MJHT/approve',
+        query: '',
         body: { approvedScopes: ['system/Observation.rs'] },
         session: BROWSER_SESSION_HEADER.value,
       },
@@ -320,6 +324,97 @@ describe('DevicePage — deciding', () => {
 
     expect((await screen.findByLabelText<HTMLInputElement>('Code')).value).toBe('')
     expect(window.location.search).toBe('')
+  })
+})
+
+describe('DevicePage — a device that asks for a patient', () => {
+  /** A stub server holding a request for `startingScopes`, answering the patient search with `patients`. */
+  const serverWithPatients = (
+    startingScopes: readonly string[],
+    patients: ReturnType<Answer>
+  ): Answer => {
+    const holding = serverHolding('WDJB-MJHT', { status: 'approved' })
+    return (request) => {
+      if (request.path === '/Patient') return patients
+      if (request.path === '/authorization/devices/WDJB-MJHT') {
+        return {
+          status: 200,
+          body: {
+            ...deviceConsentFor('WDJB-MJHT'),
+            startingScopes,
+            allowedScopes: ['system/*.cruds'],
+          },
+        }
+      }
+      return holding(request)
+    }
+  }
+
+  const jordanFound = {
+    status: 200,
+    body: {
+      resourceType: 'Bundle',
+      entry: [
+        {
+          resource: {
+            resourceType: 'Patient',
+            id: 'pat-1',
+            name: [{ given: ['Jordan'], family: 'Lee' }],
+          },
+        },
+      ],
+    },
+  }
+
+  test('searches the server by name, and approves for the patient picked alone', async () => {
+    answer = serverWithPatients(['patient/Observation.rs'], jordanFound)
+    const { user } = renderPage('WDJB-MJHT')
+    await user.click(await screen.findByRole('button', { name: 'Continue' }))
+
+    await user.type(await screen.findByRole('searchbox', { name: 'Find a patient' }), 'Lee')
+    await waitFor(() => {
+      expect(seen.map((request) => request.query)).toContain('_count=20&name=Lee')
+    })
+    await user.click(await screen.findByRole('button', { name: 'Select a Patient' }))
+    await user.click(await screen.findByRole('option', { name: /Jordan Lee/ }))
+    await user.click(screen.getByRole('button', { name: 'Approve' }))
+
+    expect(
+      await screen.findByText('The device is approved. You can return to it now.')
+    ).toBeDefined()
+    expect(decisions().map((request) => request.body)).toEqual([
+      {
+        approvedScopes: ['patient/Observation.rs'],
+        patient: 'pat-1',
+        patientLimit: { kind: 'patients', ids: ['pat-1'] },
+      },
+    ])
+    expect(new Set(seen.map((request) => request.session))).toEqual(
+      new Set([BROWSER_SESSION_HEADER.value])
+    )
+  })
+
+  test('a device that asks for no patient reads no patients', async () => {
+    answer = serverWithPatients(['system/Observation.rs'], jordanFound)
+    const { user } = renderPage('WDJB-MJHT')
+    await user.click(await screen.findByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeDefined()
+    expect(screen.queryByRole('searchbox', { name: 'Find a patient' })).toBeNull()
+    expect(seen.some((request) => request.path === '/Patient')).toBe(false)
+  })
+
+  test("a session that can't read patients keeps the card, which says what to turn off", async () => {
+    answer = serverWithPatients(['patient/Observation.rs'], { status: 403, body: {} })
+    const { user } = renderPage('WDJB-MJHT')
+    await user.click(await screen.findByRole('button', { name: 'Continue' }))
+
+    expect(
+      await screen.findByText('Turn off patient access below to allow the rest.')
+    ).toBeDefined()
+    await user.click(screen.getByRole('button', { name: 'Approve' }))
+    expect(screen.getByText('Select a patient to continue.')).toBeDefined()
+    expect(decisions()).toEqual([])
   })
 })
 

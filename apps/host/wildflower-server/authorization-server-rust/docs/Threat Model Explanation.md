@@ -198,8 +198,8 @@ which this doc assumes rather than repeats.
 - **The FHIR server's own authorization.** HFS checks the token again, and
   it is what confines a `patient/` scope to the patient the token names. A
   `patient/` scope whose token names none reaches nothing, so an approval of
-  one must name a patient. The device consent card never does, so it can't
-  approve one.
+  one must name a patient. Both the consent card and the device page's card
+  ask for one.
 - **The host app.** It mints sign-in codes in process; whoever can run code
   in that process is the Owner.
 
