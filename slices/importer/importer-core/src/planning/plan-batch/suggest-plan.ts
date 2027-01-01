@@ -37,7 +37,8 @@ import { type SamePersonReason, suggestRecord } from './suggest-record.ts'
  * accumulated into existing through (`ContributionsMemo.make`).
  *
  * It holds the same-person questions of the records
- * (`SamePersonQuestion.questionsAbout`), none answered.
+ * (`SamePersonQuestion.questionsAbout`), each answered as presumed. Its records
+ * have no choice until the review starts (`withAnswersApplied`).
  *
  * @param recordsWithMatches - The import's records, in plan order, each
  *   beside its matches as graded (`gradeCandidatesOfImport`)
@@ -100,7 +101,7 @@ const suggestPlan = (
     differencesMemo,
     contributionsMemo,
     externalReferenceTargetMatches,
-    samePersonQuestions: questions.map((question) => ({ question, answer: Option.none() })),
+    samePersonQuestions: questions.map(SamePersonQuestion.answeredAsPresumed),
   })
 }
 

@@ -24,9 +24,13 @@ import {
   type RecordKey,
   RecordReferences,
   RecordReviewed,
-  type SamePersonQuestion,
+  SamePersonQuestion,
 } from '../domain/index.ts'
-import { answerSamePersonQuestion, editsRemovedByAnswer } from './answer-same-person-question.ts'
+import {
+  answerSamePersonQuestion,
+  editsRemovedByAnswer,
+  withAnswersApplied,
+} from './answer-same-person-question.ts'
 import { carryChoicesOver } from './carry-choices-over.ts'
 import { chooseExisting } from './choose-existing.ts'
 import * as ReferenceTarget from './resolve/reference-target.ts'
@@ -40,7 +44,9 @@ import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf }
  * - `ExistingRecordPicked`: `existing`, a server record, picked for the
  *   record under `key` to merge into.
  * - `SamePersonQuestionAnswered`: the same-person question that asks about
- *   the record under `key` answered `answer`, or answered again.
+ *   the record under `key` answered `answer`, confirmed or not as it was.
+ * - `SamePersonAnswerConfirmed`: that question's answer confirmed, which
+ *   the write waits for.
  * - `RecordEditSet`: the record under `key` edited to `edit`, which
  *   replaces its resource as decoded, or its edit removed by `None`.
  * - `WriteAsked`: Write asked.
@@ -53,6 +59,7 @@ type Event = Data.TaggedEnum<{
     readonly key: RecordKey.Type
     readonly answer: SamePersonQuestion.Answer
   }
+  SamePersonAnswerConfirmed: { readonly key: RecordKey.Type }
   RecordEditSet: { readonly key: RecordKey.Type; readonly edit: Option.Option<FhirResource> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   WriteAsked: Record<never, never>
@@ -81,7 +88,7 @@ type Outcome = Machine.Outcome<State, never, ReadyWrite, never>
 
 /** The Review machine started reviewing `plannedBatch`, as read: its review (`reviewOf`), with no choices or edits not carried over. */
 const startReviewing = (plannedBatch: PlannedBatch): State => ({
-  review: reviewOf(plannedBatch),
+  review: reviewOf({ ...plannedBatch, plan: withAnswersApplied(plannedBatch.plan) }),
   choicesNotCarriedOver: [],
   editsNotCarriedOver: [],
 })
@@ -143,7 +150,7 @@ const applyReadAgainFinished = ({
     onto: plannedBatch.plan,
   })
   return {
-    review: reviewOf({ ...plannedBatch, plan }),
+    review: reviewOf({ ...plannedBatch, plan: withAnswersApplied(plan) }),
     choicesNotCarriedOver: keysOfChoicesNotCarriedOver,
     editsNotCarriedOver: keysOfEditsNotCarriedOver,
   }
@@ -174,25 +181,36 @@ const applyPlanChanged = ({
     sideEffects: [],
   })
 
-/** Those of `keys` whose choice is made one record at a time, none of them asked about by a same-person question; `None` when no one is left. */
+/** Whether the record under `key` is one of several its question's answer says are one person. */
+const isCombinedByAnswer = (plan: ImportPlan.Type, key: RecordKey.Type): boolean =>
+  Option.exists(ImportPlan.samePersonQuestionAbout(plan, key), ({ answer }) =>
+    SamePersonQuestion.keysCombinedBy(answer).some((combined) => RecordKeyed.sameKey(combined, key))
+  )
+
+/** Those of `keys` whose choice is their own to make, none combined by a question's answer; `None` when no one is left. */
 const keysChosenAlone = (
   plan: ImportPlan.Type,
   keys: readonly RecordKey.Type[]
 ): Option.Option<readonly RecordKey.Type[]> =>
   Option.liftPredicate(
-    keys.filter((key) => Option.isNone(ImportPlan.samePersonQuestionAbout(plan, key))),
+    keys.filter((key) => !isCombinedByAnswer(plan, key)),
     (alone) => Arr.isNonEmptyReadonlyArray(alone) || keys.length === 0
   )
 
-/** Whether the record under `key` is one of several its question's answer says are one person. */
-const isCombinedByAnswer = (plan: ImportPlan.Type, key: RecordKey.Type): boolean =>
-  ImportPlan.samePersonQuestionAbout(plan, key).pipe(
-    Option.flatMap(({ answer }) => answer),
-    Option.exists(
-      ({ onePerson }) =>
-        onePerson.length > 1 && onePerson.some((ticked) => RecordKeyed.sameKey(ticked, key))
-    )
+/** `plan` with each record under one of `keys` back to what it was before the reviewer chose: its suggestion, or for one a question asks about, saved as new. */
+const withChoicesReset = (
+  plan: ImportPlan.Type,
+  keys: readonly RecordKey.Type[]
+): ImportPlan.Type => {
+  const [withSuggestion, askedAbout] = Arr.partition(keys, (key) =>
+    Option.isSome(ImportPlan.samePersonQuestionAbout(plan, key))
   )
+  return ImportPlan.choose(
+    ImportPlan.reset(plan, withSuggestion),
+    askedAbout,
+    RecordChoice.SaveAsNewRecord()
+  )
+}
 
 /**
  * The plan `event` changes `state`'s plan to.
@@ -233,10 +251,14 @@ const planChangedBy = ({
             ImportPlan.choose(plan, alone, choice)
           ),
     ChoicesReset: ({ keys }) =>
-      Option.map(keysChosenAlone(plan, keys), (alone) => ImportPlan.reset(plan, alone)),
+      Option.map(keysChosenAlone(plan, keys), (alone) => withChoicesReset(plan, alone)),
     ExistingRecordPicked: ({ key, existing }) =>
       Option.flatMap(keysChosenAlone(plan, [key]), () => chooseExisting(plan, key, existing)),
     SamePersonQuestionAnswered: ({ key, answer }) => answerSamePersonQuestion(plan, key, answer),
+    SamePersonAnswerConfirmed: ({ key }) =>
+      ImportPlan.isAwaitingSamePersonAnswer(plan, key)
+        ? Option.some(ImportPlan.withSamePersonAnswerConfirmed(plan, key))
+        : Option.none(),
     RecordEditSet: ({ key, edit }) =>
       Option.exists(
         ImportPlan.get(plan, key),

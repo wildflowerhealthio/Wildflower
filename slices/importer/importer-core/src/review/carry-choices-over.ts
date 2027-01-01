@@ -23,6 +23,7 @@ import {
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
+  SamePersonQuestion,
 } from '../domain/index.ts'
 import { type MergeSequencesByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
 import { otherRecordCollidingWith } from './choose-existing.ts'
@@ -40,6 +41,30 @@ interface ChoicesCarriedOver {
   readonly plan: ImportPlan.Type
   readonly keysOfChoicesNotCarriedOver: readonly RecordKey.Type[]
   readonly keysOfEditsNotCarriedOver: readonly RecordKey.Type[]
+}
+
+/** Whether `choice`, which `entry` of `plan` holds, is one the reviewer made: not one a question's answer made before they confirmed it. */
+const isChosenByReviewer = (
+  plan: ImportPlan.Type,
+  entry: PlanEntry.Type,
+  choice: RecordChoice.Type
+): boolean =>
+  !ImportPlan.isAwaitingSamePersonAnswer(plan, RecordKeyed.keyOf(entry)) ||
+  RecordChoice.is('DontAdd')(choice) ||
+  RecordChoice.is('MergeIntoExistingRecord')(choice)
+
+/** Whether the reviewer edited `entry` of `plan`: not the edit that is a combined record as built, which nobody typed. */
+const isEditedByReviewer = (plan: ImportPlan.Type, entry: PlanEntry.Type): boolean => {
+  const key = RecordKeyed.keyOf(entry)
+  const isCombinedAsBuilt = Option.exists(
+    ImportPlan.samePersonQuestionAbout(plan, key),
+    ({ answer }) =>
+      Option.isNone(answer.editOfCombined) &&
+      SamePersonQuestion.keysCombinedBy(answer).some((combined) =>
+        RecordKeyed.sameKey(combined, key)
+      )
+  )
+  return RecordReviewed.isEdited(entry) && !isCombinedAsBuilt
 }
 
 /** A reviewer's choice beside the entry it was made on. */
@@ -276,21 +301,25 @@ const carryChoicesOver = ({
     onto,
     decideEntriesInMergeOrder(onto.contributionsMemo, onto.entries, carryOverNext)
   )
-  const keysOfChoicesNotCarriedOver = from.entries
-    .filter((fromEntry) => {
-      const hasReviewerChoice = Option.isSome(fromEntry.chosen)
-      const choiceCarriedOver = Option.flatMap(
-        ImportPlan.get(plan, RecordKeyed.keyOf(fromEntry)),
-        ({ chosen }) => chosen
-      )
-      return hasReviewerChoice && Option.isNone(choiceCarriedOver)
-    })
-    .map(RecordKeyed.keyOf)
+  const keysOfChoicesNotCarriedOver = Arr.dedupe(
+    from.entries
+      .filter((fromEntry) => {
+        const isReviewerChoice = Option.exists(fromEntry.chosen, (choice) =>
+          isChosenByReviewer(from, fromEntry, choice)
+        )
+        const choiceCarriedOver = Option.flatMap(
+          ImportPlan.get(plan, RecordKeyed.keyOf(fromEntry)),
+          ({ chosen }) => chosen
+        )
+        return isReviewerChoice && Option.isNone(choiceCarriedOver)
+      })
+      .map((fromEntry) => ImportPlan.keyDecidedBy(from, RecordKeyed.keyOf(fromEntry)))
+  )
   return {
     plan,
     keysOfChoicesNotCarriedOver,
     keysOfEditsNotCarriedOver: from.entries
-      .filter(({ edit }) => Option.isSome(edit))
+      .filter((fromEntry) => isEditedByReviewer(from, fromEntry))
       .map(RecordKeyed.keyOf),
   }
 }

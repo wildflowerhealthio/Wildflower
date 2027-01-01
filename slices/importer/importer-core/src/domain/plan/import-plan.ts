@@ -219,19 +219,37 @@ const samePersonQuestionAbout = (
     Arr.get(plan.samePersonQuestions, index)
   )
 
-/** `plan` with `answer` stored on the question that asks about the record under `key`. It writes no choice: `answerSamePersonQuestion` does both. */
-const withSamePersonAnswer = (
+/** `plan` with the question that asks about the record under `key` made what `modify` makes of it. */
+const modifySamePersonQuestion = (
   plan: Type,
   key: RecordKey.Type,
-  answer: SamePersonQuestion.Answer
+  modify: (questionInPlan: SamePersonQuestion.QuestionInPlan) => SamePersonQuestion.QuestionInPlan
 ): Type => ({
   ...plan,
   samePersonQuestions: plan.samePersonQuestions.map((questionInPlan) =>
     SamePersonQuestion.asksAbout(questionInPlan.question, key)
-      ? { question: questionInPlan.question, answer: Option.some(answer) }
+      ? modify(questionInPlan)
       : questionInPlan
   ),
 })
+
+/** `plan` with `answer` stored on the question that asks about the record under `key`, confirmed when it was. It writes no choice: `answerSamePersonQuestion` does both. */
+const withSamePersonAnswer = (
+  plan: Type,
+  key: RecordKey.Type,
+  answer: SamePersonQuestion.Answer
+): Type => modifySamePersonQuestion(plan, key, (questionInPlan) => ({ ...questionInPlan, answer }))
+
+/** `plan` with the answer of the question that asks about the record under `key` confirmed. */
+const withSamePersonAnswerConfirmed = (plan: Type, key: RecordKey.Type): Type =>
+  modifySamePersonQuestion(plan, key, (questionInPlan) => ({
+    ...questionInPlan,
+    isConfirmed: true,
+  }))
+
+/** Whether the record under `key` waits on the reviewer to confirm who is one person. */
+const isAwaitingSamePersonAnswer = (plan: Type, key: RecordKey.Type): boolean =>
+  Option.exists(samePersonQuestionAbout(plan, key), ({ isConfirmed }) => !isConfirmed)
 
 /** The key a decision on the record under `key` is counted by: the first record of its same-person question, for one asked about, else its own. */
 const keyDecidedBy = (plan: Type, key: RecordKey.Type): RecordKey.Type =>
@@ -242,7 +260,8 @@ const keyDecidedBy = (plan: Type, key: RecordKey.Type): RecordKey.Type =>
 
 /**
  * The keys of the records a decision is waited on, each once, in plan
- * order: for each undecided record ({@link isUndecided}), its terminal
+ * order: for each undecided record ({@link isUndecided}), and each asked
+ * about by a question not confirmed yet, its terminal
  * record, where the decision is made, or the record itself when it has none.
  *
  * @remarks
@@ -252,7 +271,10 @@ const keyDecidedBy = (plan: Type, key: RecordKey.Type): RecordKey.Type =>
  */
 const keysToDecide = (plan: Type): readonly RecordKey.Type[] =>
   pipe(
-    plan.entries.filter((entry) => isUndecided(plan, entry)),
+    plan.entries.filter(
+      (entry) =>
+        isUndecided(plan, entry) || isAwaitingSamePersonAnswer(plan, RecordKeyed.keyOf(entry))
+    ),
     Arr.map((entry) =>
       keyDecidedBy(
         plan,
@@ -419,7 +441,9 @@ export {
   get,
   has,
   idIfAdded,
+  isAwaitingSamePersonAnswer,
   isUndecided,
+  keyDecidedBy,
   keysToDecide,
   keysWithEditRemoved,
   make,
@@ -430,5 +454,6 @@ export {
   setEdit,
   withEntries,
   withSamePersonAnswer,
+  withSamePersonAnswerConfirmed,
 }
 export type { Type }

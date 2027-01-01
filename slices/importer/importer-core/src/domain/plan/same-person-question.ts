@@ -267,11 +267,31 @@ interface Answer {
 const keysCombinedBy = ({ onePerson }: Answer): readonly RecordKey.Type[] =>
   onePerson.length < 2 ? [] : onePerson
 
-/** A question beside its answer; `None` until it is answered, and everyone asked about is undecided until then. */
+/**
+ * A question beside its answer as it stands: `presumedOnePerson` until the
+ * reviewer changes a tick. The plan shows what it makes of the records from
+ * the start, and nothing is written before the reviewer confirms it
+ * (`isConfirmed`). An answer changed after that stays confirmed.
+ */
 interface QuestionInPlan {
   readonly question: Type
-  readonly answer: Option.Option<Answer>
+  readonly answer: Answer
+  readonly isConfirmed: boolean
 }
 
-export { asksAbout, existingRecordsOfGroupByKey, groupsAmong, keysCombinedBy, questionsAbout }
+/** `question` as a plan first holds it: answered as presumed, not confirmed. */
+const answeredAsPresumed = (question: Type): QuestionInPlan => ({
+  question,
+  answer: { onePerson: question.presumedOnePerson, editOfCombined: Option.none() },
+  isConfirmed: false,
+})
+
+export {
+  answeredAsPresumed,
+  asksAbout,
+  existingRecordsOfGroupByKey,
+  groupsAmong,
+  keysCombinedBy,
+  questionsAbout,
+}
 export type { Answer, Group, QuestionInPlan, Type }

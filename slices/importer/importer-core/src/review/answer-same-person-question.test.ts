@@ -35,8 +35,8 @@ import { planAsSuggestedOf, resolutionOf } from '../testing/resolve-plan.test-he
 import { answerSamePersonQuestion, combinedRecordOf } from './answer-same-person-question.ts'
 import { carryChoicesOver } from './carry-choices-over.ts'
 import { countTotals } from './resolve/count-totals.ts'
-import * as ImportWrite from './resolve/import-write.ts'
 import * as ReviewMachine from './review-machine.ts'
+import { reviewOf } from './review.ts'
 
 /**
  * Covers the answer to a same-person question: what waits for it, what it
@@ -70,20 +70,57 @@ const writtenInOrder = (plan: ImportPlan.Type): readonly string[] =>
     .toSorted()
 
 describe('answerSamePersonQuestion', () => {
-  it('should be waited for as one decision, and write nothing until then', () => {
+  it('should stand as presumed when the review starts, write nothing until confirmed, and wait as one decision', () => {
     // Arrange
-    const plan = asked()
+    const started = ReviewMachine.startReviewing(plannedBatchOf(asked()))
+    const confirm = ReviewMachine.Event.SamePersonAnswerConfirmed({ key: keyOf(fromPharmacy) })
+
+    // Act
+    const confirmed = ReviewMachine.apply({ state: started, event: confirm })
+
+    // Assert
+    if (confirmed._tag !== 'Continues') throw new Error('The answer is confirmed')
+    const { review } = confirmed.destination
+    expect({
+      patientsAsPresumed: patientsWrittenBy(started.review.plan).length,
+      toDecide: ImportPlan.keysToDecide(started.review.plan),
+      writes: [started.review.write._tag, review.write._tag],
+      toDecideOnceConfirmed: ImportPlan.keysToDecide(review.plan),
+      again: ReviewMachine.apply({ state: confirmed.destination, event: confirm })._tag,
+    }).toEqual({
+      patientsAsPresumed: 1,
+      toDecide: [keyOf(fromLab)],
+      writes: ['Blocked', 'Ready'],
+      toDecideOnceConfirmed: [],
+      again: 'Unchanged',
+    })
+  })
+
+  it('should stay confirmed when it is changed after', () => {
+    // Arrange
+    const confirmed = ImportPlan.withSamePersonAnswerConfirmed(asked(), keyOf(fromLab))
 
     // Act & Assert
-    expect({
-      toDecide: ImportPlan.keysToDecide(plan),
-      isReady: ImportWrite.of(resolutionOf(plan))._tag,
-      toDecideOnceAnswered: ImportPlan.keysToDecide(answered(plan, [])),
-    }).toEqual({
-      toDecide: [keyOf(fromLab)],
-      isReady: 'Blocked',
-      toDecideOnceAnswered: [],
-    })
+    expect(ImportPlan.keysToDecide(answered(confirmed, [fromLab, fromClinic]))).toEqual([])
+  })
+
+  it('should keep what the reviewer chose for a person left unticked, until they are ticked', () => {
+    // Arrange
+    const clinicNotAdded = ImportPlan.choose(
+      answered(asked(), [fromLab, fromPharmacy]),
+      [keyOf(fromClinic)],
+      RecordChoice.DontAdd()
+    )
+
+    // Act
+    const stillApart = answered(clinicNotAdded, [])
+    const tickedThenNot = answered(answered(clinicNotAdded, [fromLab, fromClinic]), [])
+
+    // Assert
+    expect([
+      entryIn(stillApart, fromClinic).chosen,
+      entryIn(tickedThenNot, fromClinic).chosen,
+    ]).toEqual([Option.some(RecordChoice.DontAdd()), Option.some(RecordChoice.SaveAsNewRecord())])
   })
 
   it('should write one Patient of the ticked records, with what each states, every result on them, and the unticked one apart', () => {
@@ -178,7 +215,8 @@ describe('The edit a reviewer made of a record a question asks about', () => {
   it('should stay while nobody is combined with the record, ticked alone or not at all', () => {
     // Act
     const edits = [[fromLab], [], [fromPharmacy, fromClinic]].map(
-      (onePerson) => entryIn(answered(withLabEdited(asked()), onePerson), fromLab).edit
+      (onePerson) =>
+        entryIn(answered(withLabEdited(answered(asked(), [])), onePerson), fromLab).edit
     )
     const answeredAgain = answered(withLabEdited(answered(asked(), [fromLab])), [])
 
@@ -202,8 +240,8 @@ describe('The edit a reviewer made of a record a question asks about', () => {
 
     // Act & Assert
     expect({
-      kept: editsRemovedByAnswer(withLabEdited(asked()), [fromLab, fromPharmacy]),
-      alone: editsRemovedByAnswer(withLabEdited(asked()), [fromLab]),
+      kept: editsRemovedByAnswer(withLabEdited(answered(asked(), [])), [fromLab, fromPharmacy]),
+      alone: editsRemovedByAnswer(withLabEdited(answered(asked(), [])), [fromLab]),
       ofAnswerBefore: editsRemovedByAnswer(answered(asked(), [fromLab, fromPharmacy]), [
         fromPharmacy,
         fromClinic,
@@ -213,66 +251,97 @@ describe('The edit a reviewer made of a record a question asks about', () => {
 })
 
 describe('A record a same-person question asks about', () => {
-  it('should count as the reviewer’s to decide, before and after the answer', () => {
-    expect(
-      [asked(), answered(asked(), [fromLab, fromPharmacy])].map(
-        (plan) => countTotals(resolutionOf(plan)).overall.needsDecision
-      )
-    ).toEqual([3, 3])
+  const { Event } = ReviewMachine
+  const labWithPharmacy = (): ReviewMachine.State => ({
+    ...ReviewMachine.startReviewing(plannedBatchOf(asked())),
+    review: reviewOf(plannedBatchOf(answered(asked(), [fromLab, fromPharmacy]))),
   })
 
-  it('should be changed by its answer alone: no choice, reset or edit of its own changes the plan', () => {
+  it('should be changed by its answer alone while it is combined', () => {
     // Arrange
-    const { Event } = ReviewMachine
     const keys = [keyOf(fromLab)]
-    const state = ReviewMachine.startReviewing(
-      plannedBatchOf(answered(asked(), [fromLab, fromPharmacy]))
-    )
 
     // Act
     const outcomes = [
       Event.ChoiceMade({ keys, choice: RecordChoice.DontAdd() }),
       Event.ChoicesReset({ keys }),
       Event.RecordEditSet({ key: keyOf(fromLab), edit: Option.none() }),
-    ].map((event) => ReviewMachine.apply({ state, event })._tag)
+      Event.ExistingRecordPicked({ key: keyOf(fromLab), existing: storedTyra }),
+    ].map((event) => ReviewMachine.apply({ state: labWithPharmacy(), event })._tag)
 
     // Assert
-    expect(outcomes).toEqual(['Unchanged', 'Unchanged', 'Unchanged'])
+    expect(outcomes).toEqual(['Unchanged', 'Unchanged', 'Unchanged', 'Unchanged'])
   })
 
-  it('should be passed over by a choice made for several records, which the others take', () => {
+  it('should take a choice of its own while left unticked, and go back to saved as new on a reset, a combined one passed over', () => {
     // Arrange
-    const state = ReviewMachine.startReviewing(plannedBatchOf(answered(asked(), [])))
+    const keys = [keyOf(fromLab), keyOf(fromClinic)]
+    const after = (state: ReviewMachine.State, event: ReviewMachine.Event): ReviewMachine.State => {
+      const outcome = ReviewMachine.apply({ state, event })
+      if (outcome._tag !== 'Continues') throw new Error('The event changes the plan')
+      return outcome.destination
+    }
 
     // Act
-    const outcome = ReviewMachine.apply({
-      state,
-      event: ReviewMachine.Event.ChoiceMade({
-        keys: [keyOf(fromLab), keyOf(labResult)],
-        choice: RecordChoice.DontAdd(),
-      }),
-    })
+    const notAdded = after(
+      labWithPharmacy(),
+      Event.ChoiceMade({ keys, choice: RecordChoice.DontAdd() })
+    )
+    const reset = after(notAdded, Event.ChoicesReset({ keys }))
 
     // Assert
-    if (outcome._tag !== 'Continues') throw new Error('The choice changes the plan')
-    const { plan } = outcome.destination.review
-    expect([entryIn(plan, fromLab).chosen, entryIn(plan, labResult).chosen]).toEqual([
-      Option.some(RecordChoice.SaveAsNewRecord()),
-      Option.some(RecordChoice.DontAdd()),
+    expect(
+      [notAdded, reset].map(({ review: { plan } }) => [
+        entryIn(plan, fromLab).chosen,
+        entryIn(plan, fromClinic).chosen,
+      ])
+    ).toEqual([
+      [Option.some(RecordChoice.SaveAsNewRecord()), Option.some(RecordChoice.DontAdd())],
+      [Option.some(RecordChoice.SaveAsNewRecord()), Option.some(RecordChoice.SaveAsNewRecord())],
     ])
   })
 
-  it('should be asked about afresh when the files are read again, its answer named as not carried over', () => {
+  it('should count as needing a decision, confirmed or not', () => {
+    // Arrange
+    const plan = answered(asked(), [fromLab, fromPharmacy])
+
+    // Act & Assert
+    expect(
+      [plan, ImportPlan.withSamePersonAnswerConfirmed(plan, keyOf(fromLab))].map(
+        (counted) => countTotals(resolutionOf(counted)).overall.needsDecision
+      )
+    ).toEqual([3, 3])
+  })
+
+  it('should be asked about afresh when the files are read again, a confirmed answer named once as not carried over, one never confirmed not at all', () => {
+    // Arrange
+    const from = answered(asked(), [fromLab, fromPharmacy])
+    const confirmed = ImportPlan.withSamePersonAnswerConfirmed(from, keyOf(fromLab))
+
     // Act
-    const { plan, keysOfChoicesNotCarriedOver } = carryChoicesOver({
-      from: answered(asked(), [fromLab, fromPharmacy]),
-      onto: asked(),
-    })
+    const carriedOver = [confirmed, from].map((plan) =>
+      carryChoicesOver({ from: plan, onto: asked() })
+    )
 
     // Assert
-    expect(plan.samePersonQuestions.map(({ answer }) => answer)).toEqual([Option.none()])
-    expect(ImportPlan.keysToDecide(plan)).toEqual([keyOf(fromLab)])
-    expect(keysOfChoicesNotCarriedOver).toEqual([fromLab, fromPharmacy, fromClinic].map(keyOf))
+    expect(
+      carriedOver.map(({ plan, keysOfChoicesNotCarriedOver, keysOfEditsNotCarriedOver }) => ({
+        toDecide: ImportPlan.keysToDecide(plan),
+        keysOfChoicesNotCarriedOver,
+        keysOfEditsNotCarriedOver,
+      }))
+    ).toEqual([
+      {
+        toDecide: [keyOf(fromLab)],
+        keysOfChoicesNotCarriedOver: [keyOf(fromLab)],
+        keysOfEditsNotCarriedOver: [],
+      },
+      {
+        toDecide: [keyOf(fromLab)],
+        keysOfChoicesNotCarriedOver: [],
+        keysOfEditsNotCarriedOver: [],
+      },
+    ])
   })
 })
 
