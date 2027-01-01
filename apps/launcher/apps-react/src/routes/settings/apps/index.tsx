@@ -70,8 +70,12 @@ const rowOfHomeTile = (homeTile: HomeTile): ItemListItem =>
 interface HomeScreenEdits {
   /** Puts the app registered for `softwareId` at the end of the home screen. */
   readonly addToHomeScreen: (softwareId: string) => void
-  /** Puts the home screen back to the one a first run writes, failing with why it wasn't. */
+  /** Puts the home screen back to the one a first run writes, failing when it wasn't. */
   readonly resetHomeScreen: () => Promise<unknown>
+  /** Why the last reset was not saved, until the next change or reset. */
+  readonly resetFailure: Option.Option<HomeScreenSaveFailure>
+  /** Clears {@link resetFailure}, as when the reset is asked for again. */
+  readonly dismissResetFailure: () => void
   /** Whether a change to the home screen is being saved. */
   readonly isSaving: boolean
   /** Why the last change was not saved, until the next one. */
@@ -180,6 +184,8 @@ const HomeScreenEntries = ({
           await homeScreenEdits.resetHomeScreen()
           focusesEntriesNext.current = true
         }}
+        resetFailure={homeScreenEdits.resetFailure}
+        dismissResetFailure={homeScreenEdits.dismissResetFailure}
         hiddenEntryCount={HomeScreen.unknownEntryCountOf(homeScreen)}
         isSaving={homeScreenEdits.isSaving}
       />
@@ -295,7 +301,14 @@ const AppsListBody = ({
 const AppsListScreen = (): JSX.Element => {
   const { data: storedHomeScreen } = useStoredHomeScreen()
   const setUpAppsOnPage = useSetUpAppsReading()
-  const { changeHomeScreen, resetHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
+  const {
+    changeHomeScreen,
+    resetHomeScreen,
+    resetFailure,
+    dismissResetFailure,
+    isSaving,
+    saveFailure,
+  } = useHomeScreenChanges()
   const serverSupport = useServerHasWhatTheLauncherNeeds()
   const { focus } = Route.useSearch()
   const navigate = Route.useNavigate()
@@ -313,6 +326,8 @@ const AppsListScreen = (): JSX.Element => {
           changeHomeScreen((homeScreen) => HomeScreen.withApp(homeScreen, softwareId))
         },
         resetHomeScreen,
+        resetFailure,
+        dismissResetFailure,
         isSaving,
         saveFailure,
       }}

@@ -4,20 +4,15 @@ import {
   HomeScreenChangedElsewhere,
   HomeScreenText,
   saveHomeScreen,
-  startNewHomeScreen,
   type StoredHomeScreen,
 } from '@wildflowerhealthio/apps-core-js'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Effect, type Layer, Option } from 'effect'
+import { useState } from 'react'
 
 import { type RuntimeLayer, useRunAuthed } from '../router-context.ts'
-import { setUpAppsQueryOptions } from '../set-up-apps/set-up-apps-query.ts'
-import { runFirstRun } from './first-run.ts'
-import {
-  HOME_SCREEN_QUERY_KEY,
-  homeScreenCanBeChanged,
-  homeScreenQueryOptions,
-} from './home-screen-query.ts'
+import { runFirstRun, runStartNewHomeScreen } from './first-run.ts'
+import { HOME_SCREEN_QUERY_KEY, homeScreenQueryOptions } from './home-screen-query.ts'
 
 /** A change to the home screen: the home screen it makes of the one there is. */
 type HomeScreenChange = (homeScreen: HomeScreen.Type) => HomeScreen.Type
@@ -79,13 +74,21 @@ interface HomeScreenChanges {
   /**
    * Replaces the home screen with the one a first run writes
    * (`startNewHomeScreen`), queued with the changes, over the home screen
-   * as read once its turn comes; nothing when that is one this build may
-   * not change. Unlike a change, it shows only once stored. It clears
-   * {@link saveFailure}, and answers the home screen as stored, or fails
-   * with why it wasn't, reading it again: that failure is the caller's to
-   * show.
+   * as read once its turn comes, or sets up the first when none is stored;
+   * it fails as a change does when that is one this build may not change.
+   * Unlike a change, it shows only once stored. It clears
+   * {@link saveFailure} and {@link resetFailure}, and answers the home
+   * screen as stored, or fails with why it wasn't, reading it again, and
+   * then {@link resetFailure} says why.
    */
   readonly resetHomeScreen: () => Promise<StoredHomeScreen>
+  /**
+   * Why this hook's last reset was not saved, until the next change or
+   * reset asked through it, or {@link dismissResetFailure}.
+   */
+  readonly resetFailure: Option.Option<HomeScreenSaveFailure>
+  /** Clears {@link resetFailure}, as when the reset is asked for again. */
+  readonly dismissResetFailure: () => void
   /** Whether any change to the home screen is being saved on this page. */
   readonly isSaving: boolean
   /** Why this hook's last change was not saved, until its next one. */
@@ -177,14 +180,8 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
     mutationFn: async (): Promise<StoredHomeScreen> => {
       const read = await readHomeScreen()
       if (Option.isNone(read)) return runFirstRun(runAuthed, queryClient)
-      if (!homeScreenCanBeChanged(read)) return read.value
-      // The apps the page has read as set up, read now if they aren't yet:
-      // a read that fails resets nothing.
-      const setUpApps = await queryClient.query({
-        ...setUpAppsQueryOptions(runAuthed),
-        staleTime: 'static',
-      })
-      return runAuthed(startNewHomeScreen(read.value, setUpApps))
+      await runAuthed(changeableHomeScreenOf(read.value.text))
+      return runStartNewHomeScreen(runAuthed, queryClient, read.value)
     },
     onSuccess: showStored,
     onError: async () => {
@@ -192,27 +189,46 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
     },
   })
   const changesInFlight = useIsMutating({ mutationKey: [HOME_SCREEN_CHANGES] })
+  // Kept here, not as `reset.error`, so that a change asked for next clears
+  // it without detaching the reset's observer, which a reset queued behind
+  // that change still needs.
+  const [resetFailure, setResetFailure] = useState(Option.none<HomeScreenSaveFailure>())
+  // Nothing is set when there is nothing to clear, so a change asked for
+  // renders nothing until it shows: the page moves focus on that render.
+  const clearResetFailure = (): void => {
+    if (Option.isSome(resetFailure)) setResetFailure(Option.none())
+  }
+  const askForChange = (change: HomeScreenReadingChange): Promise<StoredHomeScreen> => {
+    clearResetFailure()
+    return mutation.mutateAsync(change)
+  }
   return {
     // `mutateAsync`, not `mutate`'s callbacks, so `onSaved` runs even when
     // the change unmounts the part that made it (a bookmark's page, once the
     // bookmark is removed).
     changeHomeScreen: (change, onSaved) => {
-      void mutation.mutateAsync(reading(change)).then(
+      void askForChange(reading(change)).then(
         () => onSaved?.(),
         () => undefined
       )
     },
-    changeHomeScreenAsync: (change) => mutation.mutateAsync(reading(change)),
+    changeHomeScreenAsync: (change) => askForChange(reading(change)),
     changeHomeScreenReading: (change) => {
-      void mutation.mutateAsync(change).then(
+      void askForChange(change).then(
         () => undefined,
         () => undefined
       )
     },
     resetHomeScreen: () => {
+      clearResetFailure()
       if (mutation.isError) mutation.reset()
-      return reset.mutateAsync()
+      return reset.mutateAsync().catch((failure: unknown) => {
+        setResetFailure(Option.some(saveFailureOf(failure)))
+        throw failure
+      })
     },
+    resetFailure,
+    dismissResetFailure: clearResetFailure,
     isSaving: changesInFlight > 0,
     saveFailure: Option.fromNullable(mutation.error).pipe(Option.map(saveFailureOf)),
   }

@@ -3,7 +3,7 @@ import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-c
 
 /**
  * What a banner shows for `failure`, what something that reads the list of
- * clients failed with: a sign-in without the scope, which the app's own
+ * clients, or writes the home screen, failed with: a sign-in without the scope, which the app's own
  * renderer names and offers to ask for, or else `sentence`, never the
  * failure itself.
  */

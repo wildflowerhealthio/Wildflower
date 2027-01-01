@@ -57,6 +57,17 @@ const setUpAppsQueryOptions = (
   })
 
 /**
+ * The apps set up on the signed-in server as the page has read them, the
+ * ones every part of it shows, or read now when it hasn't yet: for a write
+ * that needs them, which a failed read stops.
+ */
+const readSetUpAppsOnPage = (
+  queryClient: QueryClient,
+  runAuthed: RunAuthed
+): Promise<readonly SetUpApp[]> =>
+  queryClient.query({ ...setUpAppsQueryOptions(runAuthed), staleTime: 'static' })
+
+/**
  * For a route's loader: whether the signed-in server has what the launcher
  * needs, then, unless it is known not to, the apps set up on it. A server
  * known to need an update is read nothing of its apps, so its page shows
@@ -157,6 +168,7 @@ const useSetUpAppsReading = (): SetUpAppsOnPage => {
 }
 
 export {
+  readSetUpAppsOnPage,
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
   SetUpAppsReading,
