@@ -52,16 +52,18 @@ own script URL. The same build therefore serves its own origin's root,
 `ohif-viewer.wildflowerhealth.io/`, and a PR preview under
 `ohif-viewer.wildflowerhealth.io/pr-N/`.
 
-The worklist at the basename is the launch entry point. An EHR launches
+An EHR launches the `fhir-viewer` route under the basename, the launch URL of
+the viewer's App Catalog entry ([Client and scopes](#client-and-scopes)):
 
 ```text
-https://ohif-viewer.wildflowerhealth.io/?iss=<FHIR base URL>&launch=<launch id>
+https://ohif-viewer.wildflowerhealth.io/fhir-viewer?iss=<FHIR base URL>&launch=<launch id>
 ```
 
 The FHIR data source (the default, per `app-config.js`) discovers the server's
-SMART configuration, redirects to authorize, and the server redirects back to
-`https://ohif-viewer.wildflowerhealth.io/` with the code. Picking a study on the
-worklist then navigates client-side into the `fhir-viewer` mode.
+SMART configuration and redirects to authorize. It derives its redirect URI from
+the page it was launched on, so the server redirects back to
+`https://ohif-viewer.wildflowerhealth.io/fhir-viewer` with the code, the
+redirect the entry registers.
 
 GitHub Pages serves a site-wide `404.html` for unknown paths. That page probes
 ancestor directories for an `index.html`, finds the viewer's (`/index.html` on

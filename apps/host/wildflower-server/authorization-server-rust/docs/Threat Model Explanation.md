@@ -181,8 +181,9 @@ which this doc assumes rather than repeats.
   over the device-terminated TLS the tunnel provides.
 - **The FHIR server's own authorization.** HFS checks the token again, and
   it is what confines a `patient/` scope to the patient the token names. A
-  `patient/` scope whose token names none, as the device flow's don't, reaches
-  nothing.
+  `patient/` scope whose token names none reaches nothing. A device-flow token
+  names a patient only when its approval binds one, which the device consent
+  card never does.
 - **The host app.** It mints sign-in codes in process; whoever can run code
   in that process is the Owner.
 
