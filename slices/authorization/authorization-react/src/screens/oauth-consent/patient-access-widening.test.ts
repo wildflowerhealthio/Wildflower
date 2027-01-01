@@ -93,6 +93,7 @@ const consentWith = (
   scopes: [],
   preApprovedScopes: [],
   patient: null,
+  launchBoundPatient: null,
   registration: { status: 'registered' },
   missingApprovalScopes: [],
   standingPatientAccess,

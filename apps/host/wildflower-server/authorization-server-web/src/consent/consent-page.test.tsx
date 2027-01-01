@@ -96,6 +96,7 @@ const consentFor = (
   redirectUri: 'https://app.example/cb',
   preApprovedScopes: [],
   patient: null,
+  launchBoundPatient: null,
   registration: { status: 'registered' },
   missingApprovalScopes,
   standingPatientAccess: null,

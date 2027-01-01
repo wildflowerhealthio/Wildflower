@@ -116,7 +116,9 @@ codes, 90 days for the lineage). See the
   approving for a patient outside the limit, or adding a `patient/` scope
   while the limit holds somebody else, requires
   `acknowledgedPatientAccessWidening: true`. The approval names its own
-  `patientLimit`, and its token's `patient` inside it. A decision answers with the
+  `patientLimit`, and its token's `patient` inside it. When the app's launch
+  names a patient, the consent carries it as `launchBoundPatient`, and the
+  approval must name that patient (`409 LaunchPatientMismatch`). A decision answers with the
   client's callback (`redirect`: the code on an approval, `access_denied` on a
   denial), for the consent card to leave for.
 - `/authorization/devices/:userCode` (+ `/approve`, `/deny`) — Owner actions
