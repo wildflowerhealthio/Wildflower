@@ -7,40 +7,45 @@
  */
 import { hasValue } from '@wildflowerhealthio/fhir-r4/clients'
 import { ChoiceElementSet } from '@wildflowerhealthio/fhir-r4/data-types'
+import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { String as Str } from 'effect'
 
 /** The fields that are the forms of one choice element: `deceasedBoolean` and `deceasedDateTime` for `deceased[x]`. */
 type Type = readonly string[]
 
 /**
- * The choice groups of a resource of `resourceType`, read off fhir-r4's
- * table of every choice element of FHIR R4
+ * The choice groups of every resource type, by the type: read once off
+ * fhir-r4's table of every choice element of FHIR R4
  * (`ChoiceElementSet.FhirR4SetChoices`), the one its schemas build these
- * fields from.
+ * fields from. The table names an element by its path, `Patient.deceased[x]`;
+ * one nested in another element, `Dosage.asNeeded[x]` under a backbone, is
+ * no top-level field and is left out.
  */
-const readGroupsOf = (resourceType: string): readonly Type[] =>
-  Object.entries(ChoiceElementSet.FhirR4SetChoices).flatMap(([element, datatypeNames]) => {
-    const prefix = element.slice(`${resourceType}.`.length, -'[x]'.length)
-    return element.startsWith(`${resourceType}.`) && !prefix.includes('.')
-      ? [datatypeNames.map((name) => `${prefix}${Str.capitalize(name)}`)]
-      : []
-  })
-
-/** The choice groups read so far, by resource type: the table never changes, so neither do they. */
-const groupsByResourceType = new Map<string, readonly Type[]>()
+const GROUPS_BY_RESOURCE_TYPE: ReadonlyMap<string, readonly Type[]> = new Map(
+  groupInOrder(
+    Object.entries(ChoiceElementSet.FhirR4SetChoices).flatMap(([element, datatypeNames]) => {
+      const [resourceType, prefix, ...nested] = element.slice(0, -'[x]'.length).split('.')
+      return resourceType !== undefined && prefix !== undefined && nested.length === 0
+        ? [
+            {
+              resourceType,
+              group: datatypeNames.map((name) => `${prefix}${Str.capitalize(name)}`),
+            },
+          ]
+        : []
+    }),
+    ({ resourceType }) => resourceType
+  ).map(({ key, items }) => [key, items.map(({ group }) => group)] as const)
+)
 
 /**
  * The choice groups of a resource of `resourceType`: for each top-level
  * element it states in one of several forms, the names of the fields that
- * are its forms. A resource states at most one field of a group.
+ * are its forms. A resource states at most one field of a group. None for a
+ * type with no such element.
  */
-const groupsOf = (resourceType: string): readonly Type[] => {
-  const known = groupsByResourceType.get(resourceType)
-  if (known !== undefined) return known
-  const groups = readGroupsOf(resourceType)
-  groupsByResourceType.set(resourceType, groups)
-  return groups
-}
+const groupsOf = (resourceType: string): readonly Type[] =>
+  GROUPS_BY_RESOURCE_TYPE.get(resourceType) ?? []
 
 /**
  * The other forms of the choice element `field` is a form of, in a resource

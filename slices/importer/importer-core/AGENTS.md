@@ -648,7 +648,7 @@ gives candidates, grading turns them into matches
   resource that are forms of one choice element (`deceasedBoolean` and
   `deceasedDateTime` for `deceased[x]`), of which a resource states at
   most one. **`groupsOf(resourceType)`** reads them off fhir-r4's table of
-  choice elements, once per type; **`otherFormsOf(resourceType, field)`**
+  choice elements, a table built once; **`otherFormsOf(resourceType, field)`**
   is the other forms of the element `field` is a form of;
   **`laidOver(resourceType, under, over)`** lays encoded fields over
   others, each field of `over` in place of `under`'s and, when it has a
