@@ -153,16 +153,12 @@
   flex: 1;
 }
 
-/* The line under a tile's name: what it is, or where its app stands when
- * that isn't simply ready to open. */
+/* The line under a bookmark's name, its subtitle: cut at two lines, so a
+ * tile stays a tile on a phone. */
 .app-tile__note {
   font-size: var(--font-size-2);
   color: var(--color-neutral-5);
   overflow-wrap: anywhere;
-}
-
-/* A description is cut at two lines, so a tile stays a tile on a phone. */
-.app-tile__note--clamped {
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;

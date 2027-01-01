@@ -45,8 +45,8 @@ const serverSupportQueryOptions = (
 
 /**
  * Whether the signed-in server has what the launcher needs, as read so
- * far: what needs it (the first run, adding and removing apps) waits on
- * it; nothing else does.
+ * far: what needs it (the first run, and reading the apps set up) waits on
+ * it; the stored home screen and its bookmarks don't.
  */
 const useServerHasWhatTheLauncherNeeds = (): UseQueryResult<boolean> =>
   useQuery(serverSupportQueryOptions(useRunAuthed()))

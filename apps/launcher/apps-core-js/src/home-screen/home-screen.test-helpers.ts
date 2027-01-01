@@ -33,17 +33,9 @@ const newerProperties: fc.Arbitrary<Record<string, unknown>> = fc.dictionary(
   { maxKeys: 3 }
 )
 
-const catalogApp: fc.Arbitrary<HomeScreen.CatalogApp> = fc
-  .record({
-    catalog: httpsUrl,
-    id: fc.uuid(),
-    name: fc.option(trimmedText, { nil: undefined }).map(Option.fromNullable),
-    kept: newerProperties,
-  })
-  .map(({ kept, catalog, id, name }) => ({
-    ...kept,
-    ...HomeScreen.makeCatalogApp({ catalog, id }, name),
-  }))
+const app: fc.Arbitrary<HomeScreen.App> = fc
+  .record({ softwareId: fc.uuid(), kept: newerProperties })
+  .map(({ kept, softwareId }) => ({ ...kept, ...HomeScreen.makeApp(softwareId) }))
 
 const bookmark: fc.Arbitrary<HomeScreen.Bookmark> = fc
   .record({
@@ -70,7 +62,7 @@ const generatedKeyOf = (entry: HomeScreen.Entry): string =>
  */
 const homeScreen: fc.Arbitrary<HomeScreen.Type> = fc
   .tuple(
-    fc.uniqueArray(fc.oneof(catalogApp, bookmark, unknownEntry), {
+    fc.uniqueArray(fc.oneof(app, bookmark, unknownEntry), {
       selector: generatedKeyOf,
       maxLength: 12,
     }),
@@ -78,4 +70,4 @@ const homeScreen: fc.Arbitrary<HomeScreen.Type> = fc
   )
   .map(([entries, kept]) => ({ ...kept, entries }))
 
-export { bookmark, catalogApp, homeScreen, httpsUrl, trimmedText }
+export { app, bookmark, homeScreen, httpsUrl, trimmedText }

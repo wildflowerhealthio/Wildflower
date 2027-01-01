@@ -27,7 +27,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 import {
   homeScreenStore,
   renderWithQueryClient,
-  stubCatalogAndServer,
+  stubServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
 import { BookmarkScreen } from './$id.tsx'
@@ -73,7 +73,7 @@ describe('<BookmarkScreen>', () => {
   test('goes back to Settings → Apps once a removal is saved, though the bookmark’s page has gone', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([clinic])))
     // The write answers only after the page has shown the removal, as over a network.
-    stubCatalogAndServer([], (request) =>
+    stubServer((request) =>
       request.method === 'PUT'
         ? new Promise<Response>((resolve) => {
             setTimeout(() => {

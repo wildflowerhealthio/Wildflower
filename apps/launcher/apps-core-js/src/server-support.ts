@@ -1,8 +1,9 @@
 /**
  * Whether the signed-in server has what this launcher needs: the client
- * registration endpoint, which adds an app, and HALO's `$set-context`,
- * which launches one. Decided once, from what the server advertises, never
- * from a call that failed.
+ * registration endpoint, through which apps are set up on the server (by
+ * the App Catalog), so a server without one can hold no app for the
+ * launcher to show; and HALO's `$set-context`, which launches one. Decided
+ * once, from what the server advertises, never from a call that failed.
  */
 
 import { Array, Effect, Option } from 'effect'
