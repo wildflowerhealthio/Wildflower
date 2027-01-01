@@ -1,19 +1,21 @@
 /**
  * A server for the pages' tests: their authed requests go to
  * {@link SERVER_ORIGIN} over the global `fetch` the test stubs, as the
- * launcher's transport sends them to the session's server, and the catalog's
- * go to its own origin. {@link homeScreenStore} keeps a home screen as the
- * server's `Basic` endpoints do.
+ * launcher's transport sends them to the session's server, and so does the
+ * read of its own catalog. {@link homeScreenStore} keeps a home screen as the
+ * server's `Basic` endpoints do; {@link listingClients} answers its list of
+ * clients and {@link servingServerCatalog} its catalog.
  */
 
 import { FetchHttpClient, HttpClient, HttpClientRequest } from '@effect/platform'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
-import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import {
   HomeScreen,
   HomeScreenText,
   makeHomeScreenResource,
+  SERVER_CATALOG_SOFTWARE_IDS,
+  type SetUpApp,
   SignedInFhirBase,
   storedHomeScreenOf,
 } from '@wildflowerhealthio/apps-core-js'
@@ -21,6 +23,7 @@ import { Effect, Either, Layer, Option, Schema } from 'effect'
 import type { ReactNode } from 'react'
 import { vi } from 'vite-plus/test'
 
+import serverCatalogJson from '../../../host/wildflower-server/wildflower-server-rust/catalog/apps.json' with { type: 'json' }
 import { type RunAuthed, sliceRuntimeLayer } from './router-context.ts'
 
 /** Where the page's authed requests go, and the FHIR base it is signed in to. */
@@ -50,8 +53,12 @@ const testRunAuthed: RunAuthed = (effect) =>
 const requestedUrlOf = (input: RequestInfo | URL): URL =>
   new URL(input instanceof Request ? input.url : input)
 
-/** A request the server was sent: its method, path, query, headers and JSON body, if any. */
+/** A request the page sent: its URL, method, path, query, headers and JSON body, if any. */
 interface ServerRequest {
+  /** Where it went: {@link SERVER_ORIGIN}, unless the page fetched from somewhere else. */
+  readonly url: URL
+  /** Whether it was sent with no credentials, as a public read is. */
+  readonly omitsCredentials: boolean
   readonly method: string
   readonly path: string
   readonly search: URLSearchParams
@@ -63,23 +70,20 @@ interface ServerRequest {
 type ServerAnswer = (request: ServerRequest) => Response | Promise<Response>
 
 /**
- * Stubs the global `fetch`: the catalog answers `catalogApps`; the server
- * answers each request with `answerServer`. Gives every request the server
- * was sent, in order.
+ * Stubs the global `fetch`: the server answers each request with
+ * `answerServer`; any other address fails, as offline. Gives every request
+ * the page sent, wherever it went, in order.
  */
-const stubCatalogAndServer = (
-  catalogApps: AppCatalog.Catalog,
-  answerServer: ServerAnswer
-): ServerRequest[] => {
+const stubServer = (answerServer: ServerAnswer): ServerRequest[] => {
   const serverRequests: ServerRequest[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>((input, init) => {
       const url = requestedUrlOf(input)
-      if (url.href === AppCatalog.CATALOG_URL) return Promise.resolve(Response.json(catalogApps))
-      if (url.origin !== SERVER_ORIGIN) return Promise.reject(new TypeError('Failed to fetch'))
       const sentBody = init?.body
       const request: ServerRequest = {
+        url,
+        omitsCredentials: init?.credentials === 'omit',
         method: init?.method ?? 'GET',
         path: url.pathname,
         search: url.searchParams,
@@ -90,15 +94,92 @@ const stubCatalogAndServer = (
           ArrayBuffer.isView(sentBody) ? JSON.parse(new TextDecoder().decode(sentBody)) : undefined,
       }
       serverRequests.push(request)
+      if (url.origin !== SERVER_ORIGIN) return Promise.reject(new TypeError('Failed to fetch'))
       return Promise.resolve(answerServer(request))
     })
   )
   return serverRequests
 }
 
-/** A server that holds no client: every read is a `404`. */
-const holdingNoClient: ServerAnswer = ({ path }) =>
-  Response.json({ error: 'ClientNotFound', clientId: path.split('/').at(-1) }, { status: 404 })
+/** A server that serves nothing else: every request is a `404`. */
+const servingNothingElse: ServerAnswer = () => new Response('Not Found', { status: 404 })
+
+/** The apps a Wildflower server's own catalog lists, each as a new server sets it up. */
+const serverCatalogSetUpApps: readonly SetUpApp[] = serverCatalogJson.map((entry) => ({
+  softwareId: entry.id,
+  clientId: entry.preassignedCredentials.clientId,
+  name: entry.name,
+  launchPage: entry.launchUrl,
+  logo: Option.some(entry.iconUrl),
+}))
+
+/** The App Catalog, as a new server sets it up. */
+const APP_CATALOG = Option.getOrThrow(
+  Option.fromNullable(
+    serverCatalogSetUpApps.find(
+      ({ softwareId }) => softwareId === SERVER_CATALOG_SOFTWARE_IDS.appCatalog
+    )
+  )
+)
+
+/** The Server Docs, as a new server sets them up. */
+const SERVER_DOCS = Option.getOrThrow(
+  Option.fromNullable(
+    serverCatalogSetUpApps.find(
+      ({ softwareId }) => softwareId === SERVER_CATALOG_SOFTWARE_IDS.serverDocs
+    )
+  )
+)
+
+/** The home screen a first run on a new server writes: the App Catalog, then the Server Docs. */
+const FIRST_HOME_SCREEN = HomeScreen.make([
+  HomeScreen.makeApp(APP_CATALOG.softwareId),
+  HomeScreen.makeApp(SERVER_DOCS.softwareId),
+])
+
+/** `setUpApp`'s client, as `GET /authorization/clients` lists it. */
+const listedClientOf = (setUpApp: SetUpApp): object => ({
+  clientId: setUpApp.clientId,
+  name: setUpApp.name,
+  kind: 'public',
+  redirectUris: [],
+  allowedScopes: [],
+  allowedGrantTypes: ['authorization_code'],
+  registeredAt: '2026-12-31T12:00:00Z',
+  disabledAt: null,
+  softwareId: setUpApp.softwareId,
+  initiateLoginUri: setUpApp.launchPage,
+  ...Option.match(setUpApp.logo, { onNone: () => ({}), onSome: (logoUri) => ({ logoUri }) }),
+  essential: false,
+  kept: null,
+  refreshPolicy: { idleTtlSeconds: null, maxTtlSeconds: null, endsWithBrowserSession: false },
+})
+
+/** A server whose list of clients holds the clients of `setUpApps`, and the launcher's own. */
+const listingClients =
+  (setUpApps: readonly SetUpApp[]) =>
+  ({ method, path }: Pick<ServerRequest, 'method' | 'path'>): Option.Option<Response> =>
+    method === 'GET' && path === '/authorization/clients'
+      ? Option.some(
+          Response.json([
+            {
+              ...listedClientOf({ ...APP_CATALOG, clientId: 'launcher' }),
+              name: 'Wildflower Launcher',
+              softwareId: null,
+            },
+            ...setUpApps.map(listedClientOf),
+          ])
+        )
+      : Option.none()
+
+/** A server that serves a Wildflower server's own catalog at `GET /apps`. */
+const servingServerCatalog = ({
+  method,
+  path,
+}: Pick<ServerRequest, 'method' | 'path'>): Option.Option<Response> =>
+  method === 'GET' && path === '/apps'
+    ? Option.some(Response.json(serverCatalogJson))
+    : Option.none()
 
 /** The resource that keeps `homeScreen`, stored as `home` at `versionId`. */
 const storedHomeScreenResource = (
@@ -300,13 +381,19 @@ const renderWithQueryClient = (ui: ReactNode): QueryClient => {
 
 export {
   advertisingEverything,
-  holdingNoClient,
+  APP_CATALOG,
+  FIRST_HOME_SCREEN,
   homeScreenStore,
+  listingClients,
   renderWithQueryClient,
   requestedUrlOf,
+  SERVER_DOCS,
   SERVER_ORIGIN,
+  serverCatalogSetUpApps,
+  servingNothingElse,
+  servingServerCatalog,
   storedHomeScreenResource,
-  stubCatalogAndServer,
+  stubServer,
   testRunAuthed,
 }
 export type { HomeScreenStore, ServerAnswer, ServerRequest }

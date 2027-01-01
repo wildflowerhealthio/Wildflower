@@ -1,0 +1,7 @@
+/* The notice that the apps set up on the server couldn't be read, its Try again beneath it. */
+.set-up-apps-unread-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}

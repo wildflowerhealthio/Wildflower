@@ -3962,6 +3962,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tempfile",
+ "thiserror 2.0.24",
  "url",
  "wildflowerhealthio-browser-sniffer-tauri",
  "wildflowerhealthio-rathole-settings",

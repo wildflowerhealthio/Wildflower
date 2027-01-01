@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Either, FastCheck as fc, Option } from 'effect'
+import { Either, FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -17,20 +17,14 @@ import { homeScreen as anyHomeScreen } from './home-screen.test-helpers.ts'
 const FHIR_BASE = 'https://ruth.wildflower.example'
 const EXTENSION_URL = 'https://launcher.wildflowerhealth.io/home-screen'
 
-const medications = HomeScreen.makeCatalogApp(
-  {
-    catalog: 'https://app-catalog.wildflowerhealth.io/',
-    id: '51a557fd-12cb-427b-8136-5150f6ae5628',
-  },
-  Option.none()
-)
+const appCatalog = HomeScreen.makeApp('06aca74c-62ff-491a-a66f-400c23e5e945')
 
-/** The extension that holds a home screen showing only Medications. */
-const medicationsExtension = {
+/** The extension that holds a home screen showing only the App Catalog. */
+const appCatalogExtension = {
   url: EXTENSION_URL,
   valueString: JSON.stringify({
-    version: 1,
-    entries: [{ type: 'catalog-app', catalog: medications.catalog, id: medications.id }],
+    version: 2,
+    entries: [{ type: 'app', softwareId: appCatalog.softwareId }],
   }),
 }
 
@@ -55,11 +49,11 @@ const textOf = (
 
 describe('makeHomeScreenResource', () => {
   it('keeps the home screen under the launcher’s code, the Owner as an absolute subject', () => {
-    expect(makeHomeScreenResource(FHIR_BASE, HomeScreen.make([medications]))).toEqual({
+    expect(makeHomeScreenResource(FHIR_BASE, HomeScreen.make([appCatalog]))).toEqual({
       resourceType: 'Basic',
       code: { coding: [{ system: 'https://launcher.wildflowerhealth.io', code: 'home-screen' }] },
       subject: { reference: 'https://ruth.wildflower.example/Person/owner' },
-      extension: [medicationsExtension],
+      extension: [appCatalogExtension],
     })
   })
 })
@@ -98,7 +92,7 @@ describe('storedHomeScreenOf', () => {
   })
 
   it('keeps the id and version of a resource whose text a newer launcher wrote, or that is damaged', () => {
-    const resource = makeHomeScreenResource(FHIR_BASE, HomeScreen.make([medications]))
+    const resource = makeHomeScreenResource(FHIR_BASE, HomeScreen.make([appCatalog]))
     const withExtensions = (extension: readonly object[]): Record<string, unknown> =>
       storedAs({ ...resource, extension }, { id: 'home', versionId: '2' })
     expect(
@@ -106,7 +100,7 @@ describe('storedHomeScreenOf', () => {
         withExtensions([{ url: EXTENSION_URL, valueString: JSON.stringify({ version: 9 }) }]),
         withExtensions([{ url: EXTENSION_URL, valueString: '{' }]),
         withExtensions([]),
-        withExtensions([medicationsExtension, medicationsExtension]),
+        withExtensions([appCatalogExtension, appCatalogExtension]),
       ].map((stored) =>
         Either.map(textOf(stored), ({ id, versionId, text }) => [id, versionId, text._tag])
       )
@@ -137,7 +131,7 @@ describe('rewriteHomeScreenResource', () => {
       {
         ...makeHomeScreenResource(FHIR_BASE, HomeScreen.make([])),
         text: { status: 'generated', div: '<div>x</div>' },
-        extension: [otherExtension, { ...medicationsExtension, id: 'kept-id' }, otherExtension],
+        extension: [otherExtension, { ...appCatalogExtension, id: 'kept-id' }, otherExtension],
         subject: { reference: 'https://old.example/Person/owner' },
       },
       { id: 'home', versionId: '4' }
@@ -151,7 +145,7 @@ describe('rewriteHomeScreenResource', () => {
         {
           url: EXTENSION_URL,
           id: 'kept-id',
-          valueString: JSON.stringify({ version: 1, entries: [] }),
+          valueString: JSON.stringify({ version: 2, entries: [] }),
         },
         otherExtension,
       ],
@@ -169,11 +163,11 @@ describe('rewriteHomeScreenResource', () => {
           )
         )
       )
-    const written = { url: EXTENSION_URL, valueString: JSON.stringify({ version: 1, entries: [] }) }
+    const written = { url: EXTENSION_URL, valueString: JSON.stringify({ version: 2, entries: [] }) }
     expect([
       rewriteHomeScreenResource(resourceWith([otherExtension]), HomeScreen.make([]))['extension'],
       rewriteHomeScreenResource(
-        resourceWith([medicationsExtension, otherExtension, medicationsExtension]),
+        resourceWith([appCatalogExtension, otherExtension, appCatalogExtension]),
         HomeScreen.make([])
       )['extension'],
     ]).toEqual([

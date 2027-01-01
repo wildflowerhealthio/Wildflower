@@ -168,6 +168,9 @@ mod tests {
     use crate::domain::grant_store::*;
     use crate::domain::test_fake::{client, owned_scopes, FakeGrantStore, RecordingOwnerApproval};
 
+    /// The server's origin the deciders are built with.
+    const SERVER_ORIGIN: &str = "https://ruth.relay.example";
+
     /// A store holding the app `app`, the paired session `sid-1` holding
     /// `wildflower/launch`, gone on past its limited page for `app` and
     /// `other-app`, and the pending widening `widen-1` of it, asking for
@@ -221,6 +224,7 @@ mod tests {
         ConsentDecider::new(
             store.clone(),
             Arc::new(RecordingOwnerApproval::default()),
+            Arc::from(SERVER_ORIGIN),
             Grant::parse(approver_scopes.iter().copied()),
             Arc::new(StaleSessionCutoff::none()),
         )
@@ -231,6 +235,7 @@ mod tests {
         ConsentDecider::new(
             store.clone(),
             Arc::new(RecordingOwnerApproval::default()),
+            Arc::from(SERVER_ORIGIN),
             Grant::parse(crate::owner_scopes()),
             Arc::new(StaleSessionCutoff::none()),
         )

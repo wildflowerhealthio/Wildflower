@@ -241,6 +241,12 @@ impl<S: GrantStore> CodeAuthorizationStarter<S> {
         }
     }
 
+    /// The issuer the client callback of every request this starter answers
+    /// names (RFC 9207): the server's origin, the `iss` its tokens carry.
+    pub(crate) fn issuer(&self) -> &str {
+        &self.server_origin
+    }
+
     /// Validate `authorize_query` (client and redirect first, then the redirectable
     /// params), park it, and decide: a fully pre-approved request is issued a
     /// code under the standing grant's authority and sent back to the client;

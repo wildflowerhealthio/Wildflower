@@ -7,12 +7,14 @@
  */
 
 export {
+  answersRetainedRequest,
   AuthorizationRejected,
   authorizationRedirectOutcome,
   authorizationRequestUrl,
   isAuthorizationResponse,
   parseRetainedSignInRequest,
   parseTokenResponse,
+  ResponseOrigin,
   searchWithoutAuthorizationResponse,
   serializeRetainedSignInRequest,
   TokenExchangeFailed,
@@ -96,6 +98,10 @@ export {
   insecureTargetReason,
   isLoopbackHost,
   PlainSmartServer,
+  ResponseIssuer,
+  ResponseIssuerAllowed,
+  ResponseIssuerRequired,
+  ResponseIssuerUnbound,
   SMART_CONFIGURATION_PATH,
   SmartConfigurationFetch,
   smartConfigurationUrl,

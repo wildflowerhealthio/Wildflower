@@ -85,17 +85,25 @@ pub(crate) fn load_code_request_awaiting_limited_page(
 pub(crate) struct SessionShortfall<S: GrantStore> {
     /// The store the waiting request is read from and denied in.
     store: S,
+    /// The server's bare origin, `https://<domain>`: the `iss` of a cancel's
+    /// client callback (RFC 9207).
+    server_origin: Arc<str>,
     /// The cutoff before which a same-device session is stale: a stale
     /// session holds nothing.
     stale_session_cutoff: Arc<StaleSessionCutoff>,
 }
 
 impl<S: GrantStore> SessionShortfall<S> {
-    /// Build it over a store handle and the stale-session cutoff, lifted from
-    /// the state.
-    pub(crate) fn new(store: S, stale_session_cutoff: Arc<StaleSessionCutoff>) -> Self {
+    /// Build it over a store handle, the server's origin and the
+    /// stale-session cutoff, lifted from the state.
+    pub(crate) fn new(
+        store: S,
+        server_origin: Arc<str>,
+        stale_session_cutoff: Arc<StaleSessionCutoff>,
+    ) -> Self {
         SessionShortfall {
             store,
+            server_origin,
             stale_session_cutoff,
         }
     }
@@ -167,6 +175,7 @@ impl<S: GrantStore> SessionShortfall<S> {
             }
         })?;
         Ok(build_client_error_redirect_url(
+            &self.server_origin,
             &cancelled.redirect_uri,
             OAuthErrorCode::AccessDenied,
             REQUEST_DECLINED_DESCRIPTION,
@@ -187,6 +196,9 @@ mod tests {
     use crate::domain::test_fake::{
         client, code_with_status, fixture_code_args, owned_scopes, FakeGrantStore, FIXTURE_SID,
     };
+
+    /// The server's origin, the `iss` of a cancel's client callback.
+    const SERVER_ORIGIN: &str = "https://ruth.relay.example";
 
     /// A code request `id`, asking for `patient/Patient.r` and
     /// `patient/Observation.r`, expiring at `expires_at`, awaiting its
@@ -255,7 +267,11 @@ mod tests {
             .insert_code_request(&awaiting_limited_page("req-1"))
             .unwrap();
         seed_session(&store, FIXTURE_SID, &["patient/Patient.rs"]);
-        let session_shortfall = SessionShortfall::new(store, Arc::new(StaleSessionCutoff::none()));
+        let session_shortfall = SessionShortfall::new(
+            store,
+            Arc::from(SERVER_ORIGIN),
+            Arc::new(StaleSessionCutoff::none()),
+        );
         let view = session_shortfall
             .read("req-1", FIXTURE_SID, Utc::now())
             .expect("the requesting session reads it");
@@ -283,7 +299,11 @@ mod tests {
             FIXTURE_SID,
             &["patient/Patient.rs", "patient/Observation.rs"],
         );
-        let session_shortfall = SessionShortfall::new(store, Arc::new(StaleSessionCutoff::none()));
+        let session_shortfall = SessionShortfall::new(
+            store,
+            Arc::from(SERVER_ORIGIN),
+            Arc::new(StaleSessionCutoff::none()),
+        );
         let now = Utc::now();
         assert_eq!(
             session_shortfall
@@ -330,7 +350,11 @@ mod tests {
                 RequestStatus::Denied,
             ))
             .unwrap();
-        let session_shortfall = SessionShortfall::new(store, Arc::new(StaleSessionCutoff::none()));
+        let session_shortfall = SessionShortfall::new(
+            store,
+            Arc::from(SERVER_ORIGIN),
+            Arc::new(StaleSessionCutoff::none()),
+        );
         for (id, sid) in [
             ("waiting", "another-sid"),
             ("gone-on", FIXTURE_SID),
@@ -361,14 +385,19 @@ mod tests {
             .tx()
             .insert_code_request(&awaiting_limited_page("req-1"))
             .unwrap();
-        let session_shortfall = SessionShortfall::new(store, Arc::new(StaleSessionCutoff::none()));
+        let session_shortfall = SessionShortfall::new(
+            store,
+            Arc::from(SERVER_ORIGIN),
+            Arc::new(StaleSessionCutoff::none()),
+        );
         let callback = session_shortfall
             .cancel("req-1", FIXTURE_SID, Utc::now())
             .expect("cancels");
         assert_eq!(
             callback,
             "https://example.com/cb?error=access_denied\
-             &error_description=The+request+was+declined.&state=state"
+             &error_description=The+request+was+declined.&state=state\
+             &iss=https%3A%2F%2Fruth.relay.example"
         );
         assert_eq!(
             status_of(&session_shortfall, "req-1"),
@@ -393,7 +422,11 @@ mod tests {
             .tx()
             .insert_code_request(&awaiting_limited_page("req-1"))
             .unwrap();
-        let session_shortfall = SessionShortfall::new(store, Arc::new(StaleSessionCutoff::none()));
+        let session_shortfall = SessionShortfall::new(
+            store,
+            Arc::from(SERVER_ORIGIN),
+            Arc::new(StaleSessionCutoff::none()),
+        );
         let now = Utc::now();
         let read_by_cancel = load_code_request_awaiting_limited_page(
             &mut session_shortfall.store.tx(),

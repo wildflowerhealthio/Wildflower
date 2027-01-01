@@ -17,14 +17,30 @@ interface ConnectProviderProps {
    */
   readonly connect: (url: string) => Promise<string | undefined>
   /**
-   * The server to sign in to as soon as the page opens, if any. Read on mount
-   * only, so a later render that points the page somewhere else (a pick writes
-   * `?server=`) does not start a second sign-in.
+   * The server to sign in to as soon as the page opens, if any, unless the
+   * reader came back to this page by Back or Forward. Read on mount only, so a later
+   * render that points the page somewhere else (a pick writes `?server=`) does
+   * not start a second sign-in.
    */
   readonly signInOnArrivalTo?: string
   /** The page with the menu in it, drawn whenever there is something for the reader to do. */
   readonly children: ReactNode
 }
+
+/**
+ * Whether Back or Forward brought the reader to this very page, by the browser's
+ * own record of the load. Back to another of the app's pages that then sent them
+ * here to sign in isn't: the record names the address that was loaded.
+ */
+const cameBackToThisPage = (): boolean =>
+  performance
+    .getEntriesByType('navigation')
+    .some(
+      (pageLoad) =>
+        'type' in pageLoad &&
+        pageLoad.type === 'back_forward' &&
+        new URL(pageLoad.name).pathname === window.location.pathname
+    )
 
 /**
  * Runs every sign-in of a page with a `ConnectMenu` on it, through one state.
@@ -33,6 +49,14 @@ interface ConnectProviderProps {
  * **On arrival.** With `signInOnArrivalTo`, the page opens as `LaunchPage`, the
  * loading screen the sign-in leaves from and comes back to, and `children` is
  * drawn only if the reader is needed: the sign-in failed, or they came Back.
+ *
+ * **Back is never a sign-in.** The sign-in on arrival leaves this page in the
+ * history, so Back from the server's sign-in page, or from the signed-in app,
+ * loads it again. Signing in again would send the reader straight forward to
+ * where they just left, so it then opens `idle`, on `children`, whose menu offers
+ * the same server one press away. Back to a page at another address, which then
+ * sends the reader here to sign in, does sign in. A signed-in page at this same
+ * address (Authorization's) can't be told apart, and waits for that press too.
  *
  * **One at a time.** A connect that settles with nothing to show stays in
  * flight: the page is on its way to the authorization server, and a second
@@ -51,8 +75,10 @@ function ConnectProvider({
   signInOnArrivalTo,
   children,
 }: ConnectProviderProps): JSX.Element {
-  const [state, setState] = useState<ConnectState>(
-    signInOnArrivalTo === undefined ? { kind: 'idle' } : { kind: 'signing-in-on-arrival' }
+  const [state, setState] = useState<ConnectState>(() =>
+    signInOnArrivalTo === undefined || cameBackToThisPage()
+      ? { kind: 'idle' }
+      : { kind: 'signing-in-on-arrival' }
   )
 
   /** Sign in to `serverUrl`, showing a problem at `from` if the page isn't leaving. */
@@ -77,7 +103,9 @@ function ConnectProvider({
   useEffect(() => {
     if (arrived.current) return
     arrived.current = true
-    if (signInOnArrivalTo !== undefined) signInTo(signInOnArrivalTo, 'chosen-server')
+    if (state.kind === 'signing-in-on-arrival' && signInOnArrivalTo !== undefined) {
+      signInTo(signInOnArrivalTo, 'chosen-server')
+    }
     // Mount only, by design: see `signInOnArrivalTo`.
     // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [])

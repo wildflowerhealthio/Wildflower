@@ -136,6 +136,7 @@ pub(super) async fn handle_session_shortfall_continue(
     Path(id): Path<String>,
 ) -> Result<Response, AuthorizationServerError> {
     let sid = requesting_sid(&token_verifier, &headers, &id)?;
+    let issuer = code_authorization_starter.issuer();
     let next_step = code_authorization_starter.continue_past_session_shortfall(
         &id,
         &sid,
@@ -143,7 +144,7 @@ pub(super) async fn handle_session_shortfall_continue(
         Utc::now(),
     );
     let location = match next_step {
-        Ok(next_step) => next_step_location(next_step, &format!("{OAUTH_MOUNT}/")),
+        Ok(next_step) => next_step_location(issuer, next_step, &format!("{OAUTH_MOUNT}/")),
         Err(AuthorizationStartError::Store(
             error @ AuthorizationServerError::AuthorizationRequestNotFound { .. },
         )) => return Err(error),
@@ -152,7 +153,7 @@ pub(super) async fn handle_session_shortfall_continue(
         Err(AuthorizationStartError::RequestNotPending) => {
             return Err(AuthorizationServerError::AuthorizationRequestNotFound { id })
         }
-        Err(error) => match AuthorizeError::from(error) {
+        Err(error) => match AuthorizeError::from_start_error(issuer, error) {
             AuthorizeError::Redirect { location } => location,
             other => return Ok(other.into_response()),
         },

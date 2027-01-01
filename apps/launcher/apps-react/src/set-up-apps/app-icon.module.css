@@ -1,0 +1,21 @@
+/*
+ * An app's logo: one fixed square for every logo, whatever its file's shape
+ * or size, large enough that a logo drawn with its own margin still reads
+ * beside a two- or three-line tile. The edge shows the square where a logo's
+ * background matches the tile's.
+ */
+.app-icon {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--space-12);
+  height: var(--space-12);
+  object-fit: contain;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-2);
+}
+
+/* Where a logo did not load as an image, or there is none: a plain square in its place. */
+.app-icon--missing {
+  background: var(--color-divider);
+}

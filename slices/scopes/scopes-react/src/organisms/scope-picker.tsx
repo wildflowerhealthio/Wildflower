@@ -75,11 +75,10 @@ interface ScopePickerProps {
   readonly patients?: readonly PatientOption[]
   /**
    * Forces the FHIR subject that new rules target, hiding the one-patient / all-patients
-   * selector so the picker can't switch contexts. Device-auth surfaces pass `'system'` so a
-   * device grant targets all patients only — the FHIR server's `patient/` support is too weak
-   * to offer the one-patient subject there. Omitted ⇒ the user picks freely via the selector
-   * (the normal expandable behaviour); this prop scopes the restriction to the caller, leaving
-   * every other picker untouched.
+   * selector so the picker can't switch contexts. The device consent card passes `'system'`,
+   * so a device grant made there targets all patients only. Omitted ⇒ the user picks freely
+   * via the selector (the normal expandable behaviour); this prop scopes the restriction to the
+   * caller, leaving every other picker untouched.
    */
   readonly forcedSubject?: SubjectContext
 }

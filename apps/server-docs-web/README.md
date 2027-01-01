@@ -133,8 +133,9 @@ works from wherever the console is served").
    allowed to request. The Owner approves (or narrows) it on the server's own
    consent page; `allowed_scopes` is only the ceiling, so the grant is whatever
    they agree to.
-3. **Redemption.** The server sends the browser back with `code` + `state`, the
-   console checks the `state` against what it stashed, redeems the code at the
+3. **Redemption.** The server sends the browser back with `code`, `state` and
+   `iss`, the console checks the `state` against what it stashed and the `iss`
+   as `authorization-core` does (RFC 9207), redeems the code at the
    `token_endpoint` with the PKCE verifier (no client secret — a static page
    keeps none), and prefills every source's bearer field with the access token.
    The authorization response is stripped from the address bar immediately,
@@ -198,11 +199,11 @@ the tab does the same. The spirit is the embedded store's in
 [Auth Token Storage Explanation](../../slices/authorization/docs/Auth%20Token%20Storage%20Explanation.md).
 
 The one thing that does touch `sessionStorage` is the retained sign-in request —
-the PKCE verifier, the `state` and the target server — because a full-page
-redirect leaves nowhere else to keep it. It holds no credential, and it is
-deleted the moment the console comes back, before the code is redeemed. Any
-refresh token the server returns is discarded: there is no session to refresh
-into.
+the PKCE verifier, the `state`, the target server and what its response must say
+about its issuer — because a full-page redirect leaves nowhere else to keep it.
+It holds no credential, and it is deleted the moment the console comes back,
+before the code is redeemed. Any refresh token the server returns is discarded:
+there is no session to refresh into.
 
 ### Sign-in works from wherever the console is served
 

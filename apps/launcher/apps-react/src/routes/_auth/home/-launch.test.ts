@@ -1,22 +1,15 @@
 import { cleanup } from '@testing-library/react'
-import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import { WILDFLOWER_CATALOG_SOURCE } from '@wildflowerhealthio/apps-core-js'
-import { Either, Option, Schema } from 'effect'
+import { Either, Option } from 'effect'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import {
+  SERVER_DOCS,
   type ServerRequest,
-  stubCatalogAndServer,
+  stubServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
 import { LaunchProblem } from './-launch-error.ts'
-import { launchApp, launchableAppOf } from './-launch.ts'
-
-const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
-  Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
-)
-const medications = bundledApps.find(({ name }) => name === 'Wildflower Medications')
-if (medications === undefined) throw new Error('the bundled catalog has no Medications')
+import { launchApp } from './-launch.ts'
 
 /** `$set-context`'s answer: a `Parameters` holding `parameters`. */
 const parametersOf = (...parameters: readonly object[]): object => ({
@@ -33,21 +26,20 @@ const answering = (status: number, body?: object) => (): Response =>
 const minted = answering(200, parametersOf({ name: 'launchID', valueString: 'minted-launch' }))
 
 /**
- * Launches `launchUrl`'s Medications against a server answering with
+ * Launches the Server Docs, at `launchPage`, against a server answering with
  * `answer`, and gives what it answered, every URL it navigated to and every
  * request it sent.
  */
 const launchAgainst = async (
   answer: () => Response,
-  launchUrl: string = medications.launchUrl ?? ''
+  launchPage: string = SERVER_DOCS.launchPage
 ): Promise<{
   readonly result: Either.Either<void, LaunchProblem>
   readonly navigatedTo: readonly string[]
   readonly requests: readonly ServerRequest[]
 }> => {
-  const requests = stubCatalogAndServer([], answer)
+  const requests = stubServer(answer)
   const navigatedTo: string[] = []
-  const launchableApp = Option.getOrThrow(launchableAppOf({ ...medications, launchUrl }))
   const result = await launchApp(
     {
       runAuthed: testRunAuthed,
@@ -55,7 +47,7 @@ const launchAgainst = async (
         navigatedTo.push(url)
       },
     },
-    launchableApp
+    { ...SERVER_DOCS, launchPage }
   )
   return { result, navigatedTo, requests }
 }
@@ -66,12 +58,12 @@ afterEach(() => {
 })
 
 describe('launchApp', () => {
-  test('asks $set-context for the app’s catalog id, then goes to its launch URL with iss and launch', async () => {
+  test('asks $set-context for the app’s softwareId as appID, then goes to its launch page with iss and launch', async () => {
     const { result, navigatedTo, requests } = await launchAgainst(minted)
 
     expect(result).toEqual(Either.void)
     expect(navigatedTo).toEqual([
-      'https://medications.wildflowerhealth.io/?iss=https%3A%2F%2Fserver.example&launch=minted-launch',
+      'https://server-docs.wildflowerhealth.io/?iss=https%3A%2F%2Fserver.example&launch=minted-launch',
     ])
     expect(
       requests.map(({ method, path, headers, body }) => ({
@@ -85,12 +77,12 @@ describe('launchApp', () => {
         method: 'POST',
         path: '/$set-context',
         contentType: 'application/fhir+json',
-        body: parametersOf({ name: 'appID', valueString: medications.id }),
+        body: parametersOf({ name: 'appID', valueString: SERVER_DOCS.softwareId }),
       },
     ])
   })
 
-  test('keeps a query the launch URL already has', async () => {
+  test('keeps a query the launch page already has', async () => {
     const { navigatedTo } = await launchAgainst(
       minted,
       'https://app.example/launch.html?site=a%20b'
@@ -121,7 +113,7 @@ describe('launchApp', () => {
       expect(result).toEqual(
         Either.left(
           LaunchProblem.Refused({
-            message: 'Your server wouldn’t open Wildflower Medications.',
+            message: 'Your server wouldn’t open Wildflower Server Docs.',
             serverSaid: Option.some(`Refused (${status}).`),
           })
         )
@@ -129,7 +121,7 @@ describe('launchApp', () => {
     }
   )
 
-  test('an app not added (404) goes nowhere, and reads plainly, not as the server’s words', async () => {
+  test('an app not set up (404) goes nowhere, and reads plainly, not as the server’s words', async () => {
     const { result, navigatedTo } = await launchAgainst(
       answering(
         404,
@@ -151,7 +143,7 @@ describe('launchApp', () => {
 
     expect(navigatedTo).toEqual([])
     expect(result).toEqual(
-      Either.left(LaunchProblem.NotAdded({ appName: 'Wildflower Medications' }))
+      Either.left(LaunchProblem.NotSetUp({ appName: 'Wildflower Server Docs' }))
     )
   })
 
@@ -177,7 +169,7 @@ describe('launchApp', () => {
     expect(result).toEqual(
       Either.left(
         LaunchProblem.Refused({
-          message: 'Couldn’t open Wildflower Medications. Try again in a moment.',
+          message: 'Couldn’t open Wildflower Server Docs. Try again in a moment.',
           serverSaid: Option.none(),
         })
       )

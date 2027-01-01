@@ -44,7 +44,7 @@ const APPROVER_SCOPES: &[&str] = &[
 
 /// An approval of what [`REQUESTED_SCOPES`] asks, acknowledging any
 /// registration warning.
-const APPROVE_REQUESTED: &str = r#"{"approvedScopes":["patient/Observation.rs","openid"],"acknowledgedRegistrationChange":true}"#;
+const APPROVE_REQUESTED: &str = r#"{"approvedScopes":["patient/Observation.rs","openid"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#;
 
 /// The token of a signed-in browser whose session holds `scopes` rather than
 /// the Owner's: a paired browser, as far as the gates can tell.

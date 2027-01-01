@@ -869,7 +869,7 @@ async fn a_deleted_client_reaches_the_owner_as_a_new_app() {
         &db.paired_browser_token,
         CATALOG_CLIENT_ID,
         "openid",
-        r#"{"approvedScopes":["openid"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["openid"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
     let res = delete_registration(&g, &owner_token, CATALOG_CLIENT_ID).await;
@@ -932,7 +932,7 @@ async fn deleting_a_client_ends_its_grants_and_tokens() {
         &db.paired_browser_token,
         CATALOG_CLIENT_ID,
         "openid",
-        r#"{"approvedScopes":["openid"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["openid"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
     let store = store_handle(&db);
@@ -1325,7 +1325,7 @@ async fn a_launcher_preview_is_approved_with_a_warning_until_the_next_boot() {
         &g,
         &owner_token,
         &request_id,
-        r#"{"approvedScopes":["launch","wildflower/launch","system/*.cruds"],"acknowledgedRegistrationChange":true}"#
+        r#"{"approvedScopes":["launch","wildflower/launch","system/*.cruds"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#
             .to_owned(),
     )
     .await;

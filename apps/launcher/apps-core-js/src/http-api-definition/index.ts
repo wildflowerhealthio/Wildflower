@@ -9,7 +9,7 @@ import * as SetContext from './set-context.ts'
  */
 const HomeScreenApi = HttpApi.make('HomeScreenApi').add(HomeScreenEndpoints.httpApiGroup)
 
-/** HALO's `$set-context`, which mints a catalog app's launch. See {@link SetContext}. */
+/** HALO's `$set-context`, which mints an app's launch. See {@link SetContext}. */
 const SetContextApi = HttpApi.make('SetContextApi').add(SetContext.httpApiGroup)
 
 /** What the signed-in server advertises it serves. See {@link ServerSupport}. */

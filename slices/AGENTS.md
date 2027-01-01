@@ -159,7 +159,7 @@ only through `servers-core-js`'s Tauri commands (plain `invoke`, answers
 decoded by Effect Schema) and the `server-status` event, never the
 effect-messaging bridge.
 
-`smart-app-react` is the Wildflower chrome a first-party SMART app boots through (`SmartAppRoot`, the launch-page entry, `ConnectMenu`) — see [smart-app-react/AGENTS.md](./smart-app-react/AGENTS.md). It joins `fhir`'s SMART primitives to `branding`'s chrome, so neither of those depends on the other.
+`smart-app-react` is the Wildflower chrome a first-party SMART app boots through (`SmartAppRoot`, the launch-page entry, `ConnectMenu` and the `ConnectProvider` that runs its sign-ins) — see [smart-app-react/AGENTS.md](./smart-app-react/AGENTS.md). It joins `fhir`'s SMART primitives to `branding`'s chrome, so neither of those depends on the other.
 
 `smart-app-core` is what `ConnectMenu` offers as pure data (the Official Wildflower Relay entry, the server preset groups per connect target, what an entry names or why it names none, the menu's copy), with no React and no DOM, so `apps/server-docs-web`, which is not React, offers the same connect choices.
 

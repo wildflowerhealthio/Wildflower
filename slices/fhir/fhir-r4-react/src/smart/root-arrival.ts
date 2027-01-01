@@ -1,6 +1,7 @@
 import {
   arrivingSmartLaunchFrom,
   SMART_LAUNCH_PARAMS,
+  ResponseOrigin,
   type ArrivingSmartLaunch,
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import { Data, identity, Option, Schema } from 'effect'
@@ -12,21 +13,30 @@ import { decodeLaunchError, LAUNCH_ERROR_PARAM, type LaunchErrorBody } from './l
  * from the most specific arrival to the least.
  *
  * - **SignInReturn** (`?code=`): the authorization server sent a sign-in back
- *   with a code to redeem.
+ *   with a code to redeem, and the `iss` naming it when it sends one
+ *   (RFC 9207).
  * - **SelfAddressedSignInReturn** (`?state=` alone): the page's own
  *   self-addressed sign-in to an open server came back (see
  *   `redirectToSelfAddressedSignInReturn`).
  * - **SignInRefused** (`?error=`): the authorization server refused the
- *   sign-in.
+ *   sign-in, its `origin` the `state` and `iss` that tell whether it is the one
+ *   this tab started (see `refusalToShow`).
  * - **LaunchRequest** (`?iss=`): a launch to start, an EHR's or a standalone
  *   link's.
  * - **Visit**: a bare visit, or a failed launch sent back here with our own
  *   `?launchError=`.
  */
 type RootArrival = Data.TaggedEnum<{
-  readonly SignInReturn: { readonly code: string; readonly state: string }
+  readonly SignInReturn: {
+    readonly code: string
+    readonly state: string
+    readonly iss: Option.Option<string>
+  }
   readonly SelfAddressedSignInReturn: { readonly state: string }
-  readonly SignInRefused: { readonly refusal: LaunchErrorBody }
+  readonly SignInRefused: {
+    readonly refusal: LaunchErrorBody
+    readonly origin: ResponseOrigin
+  }
   readonly LaunchRequest: { readonly launch: ArrivingSmartLaunch }
   readonly Visit: { readonly launchError: Option.Option<LaunchErrorBody> }
 }>
@@ -52,13 +62,18 @@ const OAuthErrorReturn = Schema.Struct({
   error: Schema.NonEmptyString,
   error_description: OptionalText,
   error_uri: OptionalText,
+  ...ResponseOrigin.fields,
 })
 const decodeOAuthErrorReturn = Schema.decodeUnknownOption(OAuthErrorReturn)
 
-/** A sign-in's return: its code, and the `state` it carries (empty when it carries none). */
+/**
+ * A sign-in's return: its code, the `state` it carries (empty when it carries
+ * none), and the `iss` naming the authorization server, when it names one.
+ */
 const SignInReturnParameters = Schema.Struct({
   code: Schema.NonEmptyString,
   state: Schema.optionalWith(Schema.String, { default: () => '' }),
+  iss: Schema.optionalWith(Schema.String, { as: 'Option', exact: true }),
 })
 const decodeSignInReturn = Schema.decodeUnknownOption(SignInReturnParameters)
 
@@ -107,6 +122,7 @@ const rootArrivalFrom = (search: string): RootArrival => {
           description: refusal.error_description,
           uri: refusal.error_uri,
         },
+        origin: { state: refusal.state, iss: refusal.iss },
       })
     ),
     Option.orElse(() =>
