@@ -883,7 +883,7 @@ holds, which an approval only adds to. Patients it already admits are ticked
 and can't be unticked, with a line saying so, and one the server's list
 doesn't reach has a row too: the page reads them by id (FHIR
 `GET /Patient?_id=…`), and the row is under their id until that read lands,
-or if it fails. A grant already for anyone opens on
+or if it fails, when the card also says their names couldn't be read. A grant already for anyone opens on
 Anyone, with Specific patients not offered. Otherwise it opens on Specific
 patients. The approval sends what the Owner added and its token's patient,
 not the patients already admitted. When the request's launch names the

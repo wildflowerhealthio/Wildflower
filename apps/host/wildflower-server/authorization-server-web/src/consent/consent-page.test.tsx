@@ -825,10 +825,11 @@ describe('ConsentPage — patients the app is already allowed for', () => {
     expect(franklin.disabled).toBe(true)
     // One the search doesn't find keeps a row under their id.
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'pat-8' }).checked).toBe(true)
+    expect(screen.queryByText(/Couldn't read the names/)).toBeNull()
     expect(byIdReads()).toEqual(['_id=pat-8%2Cpat-9&_count=2'])
   })
 
-  test('when that read fails, their rows stay under their ids and the sign-in can still be theirs', async () => {
+  test('when that read fails, the card says so, their rows stay under their ids and the sign-in can still be theirs', async () => {
     answer = (request) =>
       request.path === '/Patient' && request.query.includes('_id=')
         ? { status: 403, body: {} }
@@ -840,6 +841,9 @@ describe('ConsentPage — patients the app is already allowed for', () => {
       expect(byIdReads().length).toBeGreaterThan(0)
     })
 
+    expect(
+      await screen.findByText("Couldn't read the names of the patients already allowed.")
+    ).toBeDefined()
     expect(byId.checked).toBe(true)
     expect(screen.getByRole('radiogroup', { name: 'This sign-in is for' })).toBeDefined()
     expect(screen.queryByRole('alert')).toBeNull()

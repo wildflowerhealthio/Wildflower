@@ -62,11 +62,11 @@ interface OAuthConsentCardProps {
    */
   readonly launchPatientName: LaunchPatientNameRead
   /**
-   * The patients the app's standing grant already admits, as far as the
-   * composing surface has read them by id. One it hasn't read is named by
-   * their id.
+   * The patients the app's standing grant already admits, as the composing
+   * surface has read them by id. One it hasn't read is named by their id,
+   * and the card says when the read failed.
    */
-  readonly alreadyAllowedPatients: PatientOptionsState['options']
+  readonly alreadyAllowedPatients: PatientOptionsState
   readonly onDone: (result: OAuthConsentResult) => void
   /**
    * Hand the request to the server's Owner, for a reader whose token lacks
@@ -155,7 +155,7 @@ const OAuthConsentCard = ({
     launchPatientId,
     launchPatientName,
     listedPatients: patientOptions.options,
-    alreadyAllowedPatients,
+    alreadyAllowedPatients: alreadyAllowedPatients.options,
     standingPatientLimit: consent.standingPatientAccess?.patientLimit ?? null,
   })
   // What approving gives a patient beyond what the card names. The Owner
@@ -274,6 +274,7 @@ const OAuthConsentCard = ({
           approvalPatients={approvalPatients}
           launchPatientId={launchPatientId}
           launchPatientName={launchPatientName}
+          alreadyAllowedNamesUnreadable={alreadyAllowedPatients.error !== null}
           patients={patientOptions}
           patientSearch={patientSearch}
           patientAccessWidening={patientAccessWidening}

@@ -22,6 +22,8 @@ interface ApprovalPatientsSectionProps {
   /** The patient the consent's launch names, or `null`. */
   readonly launchPatientId: string | null
   readonly launchPatientName: LaunchPatientNameRead
+  /** Whether reading the patients already allowed, for their names, failed. */
+  readonly alreadyAllowedNamesUnreadable: boolean
   /** The server's patients, as the card's composer reads them. */
   readonly patients: PatientOptionsState
   /** A name search beside the optional patient's picker. */
@@ -47,6 +49,7 @@ const ApprovalPatientsSection = ({
   approvalPatients,
   launchPatientId,
   launchPatientName,
+  alreadyAllowedNamesUnreadable,
   patients,
   patientSearch,
   patientAccessWidening,
@@ -70,6 +73,7 @@ const ApprovalPatientsSection = ({
         value={approvalPatients.chosenPatientLimit}
         launchPatientId={launchPatientId}
         alreadyAllowedFor={approvalPatients.alreadyAllowedFor}
+        alreadyAllowedNamesUnreadable={alreadyAllowedNamesUnreadable}
         fixedPatientIds={approvalPatients.fixedPatientIds}
         onChange={approvalPatients.choosePatientLimit}
       >

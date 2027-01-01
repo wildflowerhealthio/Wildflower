@@ -77,6 +77,8 @@ const stubConsentMutation = (error: Error | null): OAuthConsentMutation => ({
 let patientOptions: readonly PatientOption[] = []
 /** The patients the composer has read by id, of those the app is already allowed for. */
 let alreadyAllowedPatients: readonly PatientOption[] = []
+/** That read's failure, or `null` when it reads. */
+let alreadyAllowedPatientsError: Error | null = null
 /** Whether the patient list is still being read. */
 let patientsLoading = false
 /** The patient list's read failure, or `null` when it reads. */
@@ -90,6 +92,7 @@ beforeEach(() => {
   mutationError = null
   patientOptions = []
   alreadyAllowedPatients = []
+  alreadyAllowedPatientsError = null
   patientsLoading = false
   patientsError = null
   launchPatientName = LaunchPatientNameRead.Read({
@@ -162,7 +165,7 @@ describe('OAuthConsentCard — patient search', () => {
         patientSearch={patientSearch}
         launchPatientName={LaunchPatientNameRead.Reading()}
 
-        alreadyAllowedPatients={[]}
+        alreadyAllowedPatients={{ options: [], loading: false, error: null }}
         onDone={vi.fn()}
         onAskOwner={vi.fn()}
       />
@@ -205,7 +208,7 @@ describe('OAuthConsentCard — searching for a patient', () => {
       patientSearch={{ name, onNameChange }}
       launchPatientName={LaunchPatientNameRead.Reading()}
 
-      alreadyAllowedPatients={[]}
+      alreadyAllowedPatients={{ options: [], loading: false, error: null }}
       onDone={vi.fn()}
       onAskOwner={vi.fn()}
     />
@@ -687,7 +690,11 @@ describe('OAuthConsentCard — registration warning', () => {
             patients={{ options: [], loading: false, error: null }}
             launchPatientName={launchPatientName}
 
-            alreadyAllowedPatients={alreadyAllowedPatients}
+            alreadyAllowedPatients={{
+              options: alreadyAllowedPatients,
+              loading: false,
+              error: alreadyAllowedPatientsError,
+            }}
             onDone={vi.fn()}
             onAskOwner={vi.fn()}
           />
@@ -1207,6 +1214,32 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     expect(patientTick('pat-unlisted').checked).toBe(true)
     expect(patientTick('pat-unlisted').disabled).toBe(true)
     expect(signInChoice()).not.toBeNull()
+    expect(screen.queryByText(/Couldn't read the names/)).toBeNull()
+  })
+
+  test("when their names couldn't be read, the card says so and can still be allowed", async () => {
+    alreadyAllowedPatientsError = new Error('Forbidden')
+    const { user } = renderCard(
+      makeConsent({
+        scopes: ['patient/Observation.r'],
+        launchBoundPatient: null,
+        standingPatientAccess: {
+          patientLimit: { kind: 'patients', ids: ['pat-unlisted'] },
+          scopes: ['patient/Observation.rs'],
+        },
+      }),
+      vi.fn()
+    )
+
+    expect(
+      screen.getByText("Couldn't read the names of the patients already allowed.")
+    ).toBeDefined()
+    expect(patientTick('pat-unlisted').checked).toBe(true)
+    await user.click(allowButton())
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'pat-unlisted' },
+    })
   })
 
   test('that row carries their name and birth date once the composer has read them by id', () => {
@@ -1779,7 +1812,11 @@ const renderCard = (
       patients={{ options: patientOptions, loading: patientsLoading, error: patientsError }}
       launchPatientName={launchPatientName}
 
-      alreadyAllowedPatients={alreadyAllowedPatients}
+      alreadyAllowedPatients={{
+        options: alreadyAllowedPatients,
+        loading: false,
+        error: alreadyAllowedPatientsError,
+      }}
       onDone={onDone}
       onAskOwner={onAskOwner}
     />,

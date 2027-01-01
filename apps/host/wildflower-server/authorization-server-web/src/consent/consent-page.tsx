@@ -281,7 +281,11 @@ const DecidableConsent = ({
       patients={patients}
       patientSearch={patientSearch}
       launchPatientName={launchPatientName}
-      alreadyAllowedPatients={alreadyAllowedPatientsQuery.data ?? []}
+      alreadyAllowedPatients={{
+        options: alreadyAllowedPatientsQuery.data ?? [],
+        loading: alreadyAllowedPatientsQuery.isLoading,
+        error: alreadyAllowedPatientsQuery.error,
+      }}
       onDone={onDone}
       onAskOwner={onAskOwner}
     />

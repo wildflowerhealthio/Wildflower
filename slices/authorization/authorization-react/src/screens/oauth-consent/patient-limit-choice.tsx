@@ -28,6 +28,8 @@ interface PatientLimitChoiceProps {
    * can't be unticked.
    */
   readonly alreadyAllowedFor: PatientLimit.Type
+  /** Whether the names of the patients already allowed couldn't be read, so they go by id. */
+  readonly alreadyAllowedNamesUnreadable: boolean
   /** The patients whose ticks can't be taken off: the launch's and those already allowed. */
   readonly fixedPatientIds: readonly string[]
   readonly onChange: (limit: PatientLimit.Type) => void
@@ -50,6 +52,7 @@ const PatientLimitChoice = ({
   value,
   launchPatientId,
   alreadyAllowedFor,
+  alreadyAllowedNamesUnreadable,
   fixedPatientIds,
   onChange,
   children,
@@ -89,6 +92,11 @@ const PatientLimitChoice = ({
           {alreadyAllowedForAnyone
             ? `${appName} is already allowed for anyone. Allowing this leaves that as it is.`
             : `${appName} is already allowed for the patients whose ticks can't be taken off. Allowing this only adds patients.`}
+        </p>
+      ) : null}
+      {alreadyAllowedNamesUnreadable ? (
+        <p className={styles['patient-limit-choice__note']}>
+          Couldn't read the names of the patients already allowed.
         </p>
       ) : null}
       {value.kind === 'patients' ? (
