@@ -954,6 +954,19 @@ gives candidates, grading turns them into matches
   contributions bring the resource with its references resolved, and are
   not held here. The index exports it for
   `planning/`, `merging/` and `review/`.
+- **`SamePersonQuestion`** (`same-person-question.ts`) — **`Type`**
+  `{ recordKeys, matchingPairs, presumedOnePerson }`: one question, which of
+  these records are one person. `questionsAmong(recordsWithMatches,
+  recordReferences)` gives an import's: one for each group of its Patients,
+  or its Practitioners, that match each other (`fhir-r4/clients`'
+  `matchingPairsAmong`), straight or through others. A group any record
+  of which has a match on the server is asked about one record at a time instead,
+  and an implied record nothing references is in no question.
+  `presumedOnePerson`, who start ticked, is the one group linked by certain
+  or probable matches, or by any match of two Practitioners; it is empty
+  when they link several, or when two of the group are at odds, a name
+  written only as text read into its parts first. Nothing reads
+  the questions yet.
 - **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ entries,
   recordReferences, differencesMemo, contributionsMemo,
   externalReferenceTargetMatches }`.
