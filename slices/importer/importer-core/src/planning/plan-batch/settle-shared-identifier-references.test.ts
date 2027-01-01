@@ -79,13 +79,17 @@ const impliedTyra = fileSetRecordOf(
   { isImplied: true }
 )
 
-/** A result keyed by `name` that `fileName` brings, its `subject` named by health card number alone. */
-const resultByHealthCard = (name: string, fileName: string): FileSetRecord.Type =>
+/** A result keyed by `name` that `fileName` brings, its `subject` named by health card number alone, with `display` when given. */
+const resultByHealthCard = (
+  name: string,
+  fileName: string,
+  display: string | null = 'Tyra Ashford'
+): FileSetRecord.Type =>
   fileSetRecordOf(
     detached({
       ...observationWire,
       identifier: [{ system: SOURCE, value: name }],
-      subject: { type: 'Patient', identifier: HEALTH_CARD, display: 'Tyra Ashford' },
+      subject: { type: 'Patient', identifier: HEALTH_CARD, display },
     }),
     name,
     fileName
@@ -167,7 +171,61 @@ describe('groupFileSetRecords, a reference by an identifier several records shar
     expect(named).toEqual([`${LAB}/a1c#placeholder`])
   })
 
-  it('should name none when the reference’s own file set has none of them, or two', () => {
+  it('should name the one person any file set holds, from a file set that neither holds nor names anyone, whoever another file set only names', () => {
+    // Arrange — the lab only names Tyra; other.har states the number with no name, so implies no one
+    const elsewhere = resultByHealthCard('b12', 'other.har', null)
+    const fileSetRecords = [clinicTyra, impliedTyra, labResult, elsewhere]
+
+    // Act
+    const named = subjectsNamedAmong(fileSetRecords, [labResult, elsewhere])
+
+    // Assert
+    expect(named).toEqual([`${LAB}/a1c#placeholder`, `${CLINIC}/tyra`])
+  })
+
+  it('should name none from a file set that only names the number, though the person it implies is one another file set holds under that key', () => {
+    // Arrange — the lab's Tyra is keyed by the health card number itself
+    const labTyraKeyedByHealthCard = fileSetRecordOf(
+      detached(tyraWire('x', { identifier: [HEALTH_CARD, { system: SOURCE, value: 'lab-tyra' }] })),
+      'tyra',
+      LAB
+    )
+    const impliedElsewhere = fileSetRecordOf(
+      detached({
+        resourceType: 'Patient',
+        identifier: [HEALTH_CARD],
+        name: [{ text: 'Tyra Ashford' }],
+      }),
+      'b12#placeholder',
+      'other.har',
+      { isImplied: true }
+    )
+    const elsewhere = resultByHealthCard('b12', 'other.har')
+    const fileSetRecords = [labTyraKeyedByHealthCard, clinicNadia, impliedElsewhere, elsewhere]
+
+    // Act
+    const named = subjectsNamedAmong(fileSetRecords, [elsewhere])
+
+    // Assert
+    expect(named).toEqual([null])
+  })
+
+  it('should name none for a record two file sets bring, each holding another person under the identifier, in either order', () => {
+    // Arrange
+    const inLab = resultByHealthCard('a1c', LAB)
+    const inClinic = resultByHealthCard('a1c', CLINIC)
+
+    // Act
+    const named = [
+      subjectsNamedAmong([labTyra, clinicNadia, inLab, inClinic], [inLab]),
+      subjectsNamedAmong([clinicNadia, labTyra, inClinic, inLab], [inLab]),
+    ]
+
+    // Assert
+    expect(named).toEqual([[null], [null]])
+  })
+
+  it('should name none when the reference’s file set holds none of several held, or two', () => {
     // Arrange
     const elsewhere = resultByHealthCard('b12', 'other.har')
     const secondInClinic = resultByHealthCard('tsh', CLINIC)
@@ -276,6 +334,22 @@ describe('an import whose files name people by a number several of them share', 
     expect(patientOfEachResultWrittenBy(plan)).toEqual({
       a1c: ['lab-tyra', HEALTH_CARD.value, 'clinic-tyra'],
       ferritin: ['lab-tyra', HEALTH_CARD.value, 'clinic-tyra'],
+    })
+  })
+
+  it('should write on the one person every result that names them, also from a file that neither holds nor names anyone, when the one a file only names is said to be the one another holds', () => {
+    // Arrange
+    const elsewhere = resultByHealthCard('b12', 'other.har', null)
+    const asked = planAsSuggestedOf([clinicTyra, impliedTyra, labResult, elsewhere])
+
+    // Act
+    const plan = answered(asked, clinicTyra, [clinicTyra, impliedTyra])
+
+    // Assert
+    expect(patientsWrittenBy(plan)).toHaveLength(1)
+    expect(patientOfEachResultWrittenBy(plan)).toEqual({
+      a1c: ['clinic-tyra', HEALTH_CARD.value],
+      b12: ['clinic-tyra', HEALTH_CARD.value],
     })
   })
 
