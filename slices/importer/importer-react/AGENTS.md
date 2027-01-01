@@ -782,12 +782,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     card and no row of its own; one a question lists for its uncertain
     match on the server keeps its card until the answer sends it somewhere
     with the others: a record of a question combined into another has
-    none, nor has one that taking back the question's answers would take
-    back (importer-core's `isTakenBackWithAnswersTo`), as one that goes into
-    the server record a record decided by the answer goes into
+    none; any other keeps its card while taking back the question's answers
+    would not take it back (importer-core's `isTakenBackWithAnswersTo`), so
+    a record combined by hand only with records outside the question keeps
+    it whatever is chosen there, and one that goes into the server record a
+    record decided by the answer goes into has none
     (`who-is-asked-about.ts`' `hasCardOfItsOwn`).
-    The record others of a question are combined into has a card while the
-    server may hold one of them and it is not saved as new, which only
+    The record others of the question are combined into has a card while
+    the server may hold one of them and it is not saved as new, which only
     combining by hand leaves: which server record they all are is asked
     there (importer-core's `SamePersonQuestion.isAskedAboutOnServer`), and
     the write bar goes there (`cardDomIdOfDecision`: a question's card only
@@ -816,10 +818,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`SamePersonQuestion.stillUndecidedOf`) the card asks about those
     importer-core's `SamePersonQuestion.stillAskedAboutOf` gives, the only
     ones that can be ticked, and lists beside them each record decided
-    elsewhere, in no combination and none that taking back the answers
-    would take back (`isTakenBackWithAnswersTo`): one that goes to an
-    existing record by its identifier, and one decided on its own card. The rest are answered;
-    once none waits, all are. Read off the records' choices, so a choice
+    elsewhere, which taking back the answers would not take back
+    (`isTakenBackWithAnswersTo`): one that goes to an existing record by
+    its identifier, one decided on its own card, and one combined into a
+    record outside the question. The rest are answered, each taken back
+    with the answer; once none waits, all are. Read off the records' choices, so a choice
     made on a record's own card or in its sheet reads right here.
   - `manual-inspection-records/same-person-question-card/` — "Are these the
     same person?" ("…practitioner?"), asked once for all the records of an
@@ -856,11 +859,15 @@ The importer has no HTTP wire union to derive, so there is no separate
       that goes to an existing record by its identifier; a record decided
       elsewhere says where it goes and why it cannot be ticked ("Can't be
       ticked: it is decided on its own card below, where you can change
-      it"), and one asked about that has a card of its own says so too.
+      it", or, combined into a record outside the question, "Combined into
+      Nadia Okafor from export.har, which needs a decision" and that it is
+      decided on that record's card), and one asked about that has a card
+      of its own says so too.
       Then the dialog's different-people warning for what is ticked, less
       the pairs the card already warns of; what becomes of those left
       unticked (`leftUntickedLine`): saved as new, apart from those asked
-      about next and those decided on their own cards; why an answer into
+      about next and those still to decide on their own cards ("which you
+      decide on its own card below"); why an answer into
       an existing record is refused, when one is; then the answers, each
       one `SamePersonAnswered` (`answerSamePersonQuestion`): **Keep
       separate**; **Use the existing record …** for each server record the
@@ -1577,7 +1584,10 @@ The importer has no HTTP wire union to derive, so there is no separate
       under it below 768px, "Made from" (its heading lines also say the JSON
       is an edit to the kept record, which stays when a record is taken
       back out of the combination and which an existing record chosen for the
-      kept record later removes): each ticked record under its name,
+      kept record, or the answer changed, later removes, asked first "if you
+      changed it": the page asks only when that removes an edit, and the
+      JSON is one only when it is other than what the kept record writes
+      without one, the others' identifiers apart): each ticked record under its name,
       read only as reviewed, one open at a time (`<details name>`), at
       first the first record combined into the kept one, which the combined
       record's JSON starts from unless it goes into an existing record
