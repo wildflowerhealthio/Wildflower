@@ -50,23 +50,38 @@ const NO_SIGN_IN_IN_PROGRESS_REASON =
   'This page has no sign-in in progress to complete. Connect again.'
 
 /**
+ * The query string `signInReturn` came back on, as far as the authorization
+ * response goes: its `code`, its `state` and, when it named one, its `iss`.
+ */
+const authorizationResponseSearchOf = ({
+  code,
+  state,
+  iss,
+}: Data.TaggedEnum.Value<RootArrival, 'SignInReturn'>): string => {
+  const parameters = new URLSearchParams({ code, state })
+  if (Option.isSome(iss)) parameters.set('iss', iss.value)
+  return `?${parameters.toString()}`
+}
+
+/**
  * Redeem the code `signInReturn` carries for the sign-in the app at
  * `registration` started.
  *
  * @remarks
  * `completeSignIn` reads the return from a query string, so the arrival is
- * written back as one. Its `None`, no return to complete, fails as
- * {@link NoSignInInProgress}.
+ * written back as one ({@link authorizationResponseSearchOf}), its `iss`
+ * included, which `completeSignIn` holds to the server the sign-in was sent
+ * to. Its `None`, no return to complete, fails as {@link NoSignInInProgress}.
  */
 const redeemSignIn = (
-  { code, state }: Data.TaggedEnum.Value<RootArrival, 'SignInReturn'>,
+  signInReturn: Data.TaggedEnum.Value<RootArrival, 'SignInReturn'>,
   registration: ClientRegistration
 ): Effect.Effect<
   SmartConnection,
   SignInError | NoSignInInProgress,
   HttpClient.HttpClient | RetainedSignInRequestStore
 > =>
-  completeSignIn(`?${new URLSearchParams({ code, state }).toString()}`, registration).pipe(
+  completeSignIn(authorizationResponseSearchOf(signInReturn), registration).pipe(
     Effect.flatMap(
       Option.match({
         onNone: () =>

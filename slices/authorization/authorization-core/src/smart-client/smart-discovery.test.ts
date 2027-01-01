@@ -10,10 +10,14 @@ import { PageSecurity } from './sign-in-services.ts'
 import { jsonResponse, stubTransport, type StubAnswer } from './sign-in.test-helpers.ts'
 import {
   discoverSmartServer,
+  DiscoveryFailed,
   endpointUrlFrom,
   fetchSmartConfiguration,
   insecureTargetReason,
   PlainSmartServer,
+  ResponseIssuerAllowed,
+  ResponseIssuerRequired,
+  ResponseIssuerUnbound,
   SMART_CONFIGURATION_PATH,
   SmartConfigurationFetch,
   smartConfigurationUrl,
@@ -37,17 +41,20 @@ const wildflowerDiscoveryDocument = (origin: string): Record<string, unknown> =>
   grant_types_supported: ['authorization_code', 'refresh_token'],
   response_types_supported: ['code'],
   code_challenge_methods_supported: ['S256'],
+  authorization_response_iss_parameter_supported: true,
   capabilities: ['launch-ehr', 'client-public', WILDFLOWER_SERVER_CAPABILITY],
 })
 
 /**
  * A plain SMART server's discovery document: the same, without the Wildflower
- * capability, management page or authorization API.
+ * capability, management page or authorization API, and with no word on
+ * whether its authorization responses name it.
  */
 const plainSmartDiscoveryDocument = (origin: string): Record<string, unknown> => {
   const {
     management_endpoint: _management,
     wildflower_authorization_api: _api,
+    authorization_response_iss_parameter_supported: _responseIssuer,
     ...document
   } = wildflowerDiscoveryDocument(origin)
   return { ...document, capabilities: ['launch-ehr', 'client-public'] }
@@ -197,6 +204,7 @@ describe('discoveredSmartServerFrom', () => {
           authorizationEndpoint: 'https://salk.wildflowerhealth.io/oauth/authorize',
           tokenEndpoint: 'https://salk.wildflowerhealth.io/oauth/token',
         },
+        responseIssuer: ResponseIssuerRequired.make({ issuer: 'https://salk.wildflowerhealth.io' }),
         managementEndpoint: Option.some(
           'https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fsalk.wildflowerhealth.io'
         ),
@@ -291,6 +299,101 @@ describe('discoveredSmartServerFrom', () => {
         ),
         wildflowerAuthorizationApi: Option.some('https://salk.wildflowerhealth.io/authorization/'),
       })
+    )
+  })
+
+  it('should hold the Wildflower server’s responses to the issuer it serves, which they must name', () => {
+    // Arrange — the committed document, as above.
+    const servedDocument: unknown = JSON.parse(
+      readFileSync(
+        new URL(
+          '../../../../../apps/host/wildflower-server/fhir-r4-rust/snapshots/smart-configuration.json',
+          import.meta.url
+        ),
+        'utf8'
+      )
+    )
+
+    // Act
+    const result = discoveredSmartServerFrom(
+      'https://salk.wildflowerhealth.io',
+      servedDocument,
+      onSecurePage
+    )
+
+    // Assert
+    expect(Either.map(result, (discovered) => discovered.responseIssuer)).toEqual(
+      Either.right(ResponseIssuerRequired.make({ issuer: 'https://salk.wildflowerhealth.io' }))
+    )
+  })
+
+  it('should keep an issuer on the FHIR base’s origin exactly as the document writes it', () => {
+    fc.assert(
+      fc.property(fc.constantFrom('', '/', '/fhir', '/oauth2', '/FHIR/'), (path) => {
+        // Arrange — a document that does not advertise naming its issuer
+        const issuer = `https://example.test${path}`
+        const document = { ...plainSmartDiscoveryDocument('https://example.test'), issuer }
+
+        // Act
+        const result = discoveredSmartServerFrom(
+          'https://example.test/fhir',
+          document,
+          onSecurePage
+        )
+
+        // Assert — compared as a string later (RFC 9207 §2.4), so never normalised
+        expect(Either.map(result, (discovered) => discovered.responseIssuer)).toEqual(
+          Either.right(ResponseIssuerAllowed.make({ issuer }))
+        )
+      }),
+      { numRuns: numRunsFor({ base: 10 }) }
+    )
+  })
+
+  it.each([
+    { case: 'names no issuer', issuer: undefined },
+    { case: 'names an issuer on another origin', issuer: 'https://other.example' },
+    { case: 'names an issuer on another port', issuer: 'https://example.test:8443' },
+    { case: 'names an issuer that is not a URL', issuer: 'example.test' },
+  ])(
+    'should hold responses to no issuer when a document that does not advertise naming one $case',
+    ({ issuer }) => {
+      // Arrange
+      const { issuer: _issuer, ...withoutIssuer } =
+        plainSmartDiscoveryDocument('https://example.test')
+      const document = issuer === undefined ? withoutIssuer : { ...withoutIssuer, issuer }
+
+      // Act
+      const result = discoveredSmartServerFrom('https://example.test/fhir', document, onSecurePage)
+
+      // Assert — a server's own document cannot vouch for another server's issuer
+      expect(Either.map(result, (discovered) => discovered.responseIssuer)).toEqual(
+        Either.right(ResponseIssuerUnbound.make({}))
+      )
+    }
+  )
+
+  it.each([
+    { case: 'names no issuer', issuer: undefined },
+    { case: 'names an issuer on another origin', issuer: 'https://other.example' },
+  ])('should refuse a document that advertises naming its issuer but $case', ({ issuer }) => {
+    // Arrange
+    const { issuer: _issuer, ...withoutIssuer } =
+      wildflowerDiscoveryDocument('https://example.test')
+    const document = issuer === undefined ? withoutIssuer : { ...withoutIssuer, issuer }
+
+    // Act
+    const result = discoveredSmartServerFrom('https://example.test', document, onSecurePage)
+
+    // Assert
+    expect(result).toEqual(
+      Either.left(
+        new DiscoveryFailed({
+          reason:
+            'The server’s SMART configuration says its sign-ins name their issuer, but names ' +
+            'no issuer at the server’s own address, so a sign-in there could not be completed.',
+        })
+      )
     )
   })
 

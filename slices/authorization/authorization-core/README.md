@@ -209,10 +209,11 @@ returns the `SmartServer` the document describes — `WildflowerServer` or
 `beginSignIn` names that base as the `aud`. `beginSignIn` is
 `discoverSmartServer` followed by `beginSignInAt`, which starts a sign-in at a
 `DiscoveredSmartServer` the caller already holds, so a page that probed the
-configuration itself fetches it once. The discovered token endpoint and the
-`SmartServer` ride the retained request, so the return leg is the same either
-way, and the redeemed `Session` says which kind of server it signed in to and,
-in its `smartServer.fhirBaseUrl`, which server that is. The `Session` also
+configuration itself fetches it once. The discovered token endpoint, the
+`SmartServer` and the `ResponseIssuer` ride the retained request, so the return
+leg is the same either way, and the redeemed `Session` says which kind of
+server it signed in to and, in its `smartServer.fhirBaseUrl`, which server that
+is. The `Session` also
 carries the token response's `patient`, the launch context a plain SMART server
 names once the reader picks a patient.
 
@@ -227,6 +228,37 @@ reached fails it with `TokenEndpointUnreachable`, and one that answers with
 something other than JSON with `TokenExchangeFailed`. A load that is no return
 leg leaves storage alone. A page that completes some other flow on its return
 leg drops this one's record with `forgetRetainedSignInRequest`.
+
+### Which server answered (RFC 9207)
+
+A Wildflower server names itself in every authorization response as `iss`,
+its origin, and its SMART configuration advertises
+`authorization_response_iss_parameter_supported`. Discovery decides once what a
+response must say about its issuer, the `ResponseIssuer` the sign-in retains:
+
+- **An issuer counts only on the FHIR base's origin.** The configuration is
+  fetched from the FHIR base, and the server there writes all of it, so its
+  `issuer` is believed only when it is same-origin with that FHIR base: a
+  server's own document cannot vouch for another server's issuer. This is the
+  SMART analogue of RFC 8414 §3.3's rule that metadata names the issuer it was
+  fetched for.
+- `ResponseIssuerRequired`: the configuration names such an issuer and
+  advertises the parameter. A returned code must name exactly that issuer.
+- `ResponseIssuerAllowed`: it names one and does not advertise the parameter. A
+  code may name no issuer, and one that names an issuer must name exactly that
+  one.
+- `ResponseIssuerUnbound`: it names none on that origin. A code naming any
+  issuer is refused, and one naming none is accepted.
+- A configuration that advertises the parameter but names no issuer on that
+  origin fails discovery (`DiscoveryFailed`), before the reader goes through
+  consent, since every response from it would be refused. A server whose
+  authorization server sits on another host than its FHIR base and advertises
+  the parameter is refused this way.
+
+`authorizationRedirectOutcome` checks a returned code before its verifier goes
+anywhere: the retained request must exist, its `state` must match, and its
+`iss` must satisfy the `ResponseIssuer`, compared with the issuer as an exact
+string (RFC 9207 §2.4). Each failure is an `AuthorizationRejected`.
 
 `internal/pkce.ts`'s `computeCodeChallenge` is a thin wrapper that binds
 `codeChallengeS256`'s digest argument to the ambient Web Crypto; there is one

@@ -88,7 +88,7 @@ const patientResponses: StubAnswers = {
 
 /** The sign-in the app root hands the app: a return to the app root. */
 const SIGN_IN_LANDING: SignInLanding = {
-  arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz' }),
+  arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz', iss: Option.none() }),
   registration: { clientId: 'assistant', scope: 'launch' },
   appRootRedirectUri: `${window.location.origin}/`,
   onSignedIn: () => undefined,

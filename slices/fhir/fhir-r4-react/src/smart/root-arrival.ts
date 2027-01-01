@@ -12,7 +12,8 @@ import { decodeLaunchError, LAUNCH_ERROR_PARAM, type LaunchErrorBody } from './l
  * from the most specific arrival to the least.
  *
  * - **SignInReturn** (`?code=`): the authorization server sent a sign-in back
- *   with a code to redeem.
+ *   with a code to redeem, and the `iss` naming it when it sends one
+ *   (RFC 9207).
  * - **SelfAddressedSignInReturn** (`?state=` alone): the page's own
  *   self-addressed sign-in to an open server came back (see
  *   `redirectToSelfAddressedSignInReturn`).
@@ -24,7 +25,11 @@ import { decodeLaunchError, LAUNCH_ERROR_PARAM, type LaunchErrorBody } from './l
  *   `?launchError=`.
  */
 type RootArrival = Data.TaggedEnum<{
-  readonly SignInReturn: { readonly code: string; readonly state: string }
+  readonly SignInReturn: {
+    readonly code: string
+    readonly state: string
+    readonly iss: Option.Option<string>
+  }
   readonly SelfAddressedSignInReturn: { readonly state: string }
   readonly SignInRefused: { readonly refusal: LaunchErrorBody }
   readonly LaunchRequest: { readonly launch: ArrivingSmartLaunch }
@@ -55,10 +60,14 @@ const OAuthErrorReturn = Schema.Struct({
 })
 const decodeOAuthErrorReturn = Schema.decodeUnknownOption(OAuthErrorReturn)
 
-/** A sign-in's return: its code, and the `state` it carries (empty when it carries none). */
+/**
+ * A sign-in's return: its code, the `state` it carries (empty when it carries
+ * none), and the `iss` naming the authorization server, when it names one.
+ */
 const SignInReturnParameters = Schema.Struct({
   code: Schema.NonEmptyString,
   state: Schema.optionalWith(Schema.String, { default: () => '' }),
+  iss: Schema.optionalWith(Schema.String, { as: 'Option', exact: true }),
 })
 const decodeSignInReturn = Schema.decodeUnknownOption(SignInReturnParameters)
 
