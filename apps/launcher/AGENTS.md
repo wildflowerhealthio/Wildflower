@@ -89,10 +89,14 @@ the host runs, in
     next load. A call that fails later is only that call's failure.
   - `apps-react` is the home screen and the `/settings/apps` pages. The set-up
     apps are one query (`set-up-apps/set-up-apps-query.ts`), stale as soon as
-    read, so a page showing them reads them again when it mounts and whenever
-    the window regains focus. Each page's loader reads what the server
-    advertises first (remembered for the tab once it is a yes), then the
-    set-up apps (`readSetUpAppsUnlessServerNeedsUpdate`); a server that
+    read, so a page showing them reads them again whenever the window regains
+    focus, and on a mount later than its own navigation's (one read per
+    navigation: a mount within a second of a read shows what it gave). A
+    failed read is tried once more, not the query client's three times; a
+    sign-in without the scope not at all. Each page's loader reads what the
+    server advertises first (remembered for the tab once it is a yes), then
+    starts the set-up apps' read without waiting on it
+    (`readSetUpAppsUnlessServerNeedsUpdate`); a server that
     doesn't advertise what the launcher needs gets one state saying it needs
     an update, the same on Settings → Apps, and nothing is read of its apps or
     written (`useSetUpAppsReading`). No page depends on the list of clients
@@ -100,10 +104,14 @@ the host runs, in
     client's usual tries), Home and Settings → Apps show the home screen's
     bookmarks, no app (nothing names one) and nothing offered to add, and say
     above them "Couldn’t read the apps set up on your server. Try again in a
-    moment." with Try again (`SetUpAppsUnreadNotice`); a sign-in without the
+    moment." with Try again (`SetUpAppsUnreadNotice`), which stays, reading
+    "Trying…" and keeping focus, while the list is read again; Home with no
+    tile while the first read is under way says "Reading the apps set up on
+    your server…"; a sign-in without the
     scope to read it is named by the app's own renderer instead; no failure
     is ever printed as it is; nothing is taken off the home screen; and a
-    launch of an app says the apps couldn't be read. The home screen
+    launch of an app says the apps couldn't be read (or, on a server that
+    needs an update, that it needs one). The home screen
     (`routes/_auth/home/`) shows the stored home screen's tiles in its order
     once it is read; only the first run waits on the server's support beyond
     that. A first run (`home-screen/first-run.ts`, wherever it starts) says
@@ -120,7 +128,10 @@ the host runs, in
     shows no tile, and is taken off the home screen by a change queued behind
     every other (`home-screen/apps-not-set-up.ts`) that reads the list of
     clients afresh once the home screen it changes is read, so the list is
-    never older than that home screen; a read that fails takes nothing off. A refused launch shows the outcome's text under a plain
+    never older than that home screen; a read that fails takes nothing off.
+    It is tried once per answer of the server, by content (the apps the list
+    names and the apps the home screen holds), so a save that keeps failing
+    is not tried again and again. A refused launch shows the outcome's text under a plain
     sentence and goes nowhere; one refused as not registered reads the list
     of clients again and says the app isn't set up on the server any more.
     The problem is kept in the page's memory, the URL carrying only the
