@@ -552,14 +552,23 @@ describe('ConsentPage — patient search', () => {
               resourceType: 'Patient',
               id: 'pat-1',
               name: [{ given: ['Jordan'], family: 'Lee' }],
+              birthDate: '1990-04-02',
             },
           }
         : holding(request)
     const { user } = renderPage()
 
+    // The list doesn't reach the launch's patient: their own read names them.
+    const launchPatientName = await screen.findByText('Jordan Lee · born 1990-04-02', {
+      selector: 'strong',
+    })
+    expect(launchPatientName.closest('p')?.textContent).toBe(
+      'Opened for Jordan Lee · born 1990-04-02'
+    )
     expect(
-      (await screen.findByText('Jordan Lee', { selector: 'strong' })).closest('p')?.textContent
-    ).toBe('Opened for Jordan Lee')
+      screen.getByRole<HTMLInputElement>('checkbox', { name: 'Jordan Lee · born 1990-04-02' })
+        .checked
+    ).toBe(true)
     expect(screen.queryByRole('searchbox', { name: 'Find a patient' })).toBeNull()
     await user.click(await screen.findByRole('checkbox', { name: 'Sam Rivera · born 1961-11-30' }))
     await user.click(screen.getByRole('button', { name: 'Allow access' }))

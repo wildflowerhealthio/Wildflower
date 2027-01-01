@@ -81,7 +81,7 @@ let patientsLoading = false
 let patientsError: Error | null = null
 /** How far the composer has read the name of the patient a consent's launch names. */
 let launchPatientName: LaunchPatientNameRead = LaunchPatientNameRead.Read({
-  displayName: 'Jordan Lee',
+  patient: { id: 'pat-launch', displayName: 'Jordan Lee' },
 })
 
 beforeEach(() => {
@@ -89,7 +89,9 @@ beforeEach(() => {
   patientOptions = []
   patientsLoading = false
   patientsError = null
-  launchPatientName = LaunchPatientNameRead.Read({ displayName: 'Jordan Lee' })
+  launchPatientName = LaunchPatientNameRead.Read({
+    patient: { id: 'pat-launch', displayName: 'Jordan Lee' },
+  })
   // jsdom doesn't implement scrollIntoView; the card calls it to bring the error
   // banner / patient bar into view. Stub it so those code paths don't throw (and
   // so tests can assert the scroll-into-view happened).
@@ -1058,6 +1060,24 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     ).toBe(true)
   })
 
+  test('the callout tells two patients of one name apart by birth date', async () => {
+    patientOptions = [
+      { id: 'ada', displayName: 'Ada Lovelace' },
+      { id: 'ada-1815', displayName: 'Ada King', birthDate: '1815-12-10' },
+      { id: 'ada-1980', displayName: 'Ada King', birthDate: '1980-01-05' },
+    ]
+    const { user } = renderCard(consentWithAccessForAda(), vi.fn())
+
+    await user.click(patientTick('Ada King · born 1815-12-10'))
+    await user.click(patientTick('Ada King · born 1980-01-05'))
+
+    expect(
+      screen.getByText(
+        /Allowing it for Ada King · born 1815-12-10 and Ada King · born 1980-01-05 gives/
+      )
+    ).toBeDefined()
+  })
+
   test('adding a patient beside those already allowed names the added one alone', async () => {
     patientOptions = [...patientOptions, { id: 'alan', displayName: 'Alan Turing' }]
     const { user } = renderCard(
@@ -1351,7 +1371,9 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
   )
 
   test('an app already allowed for anyone is not said to be kept from other patients', () => {
-    launchPatientName = LaunchPatientNameRead.Read({ displayName: 'Grace Hopper' })
+    launchPatientName = LaunchPatientNameRead.Read({
+      patient: { id: 'grace', displayName: 'Grace Hopper' },
+    })
     renderCard(
       makeConsent({
         scopes: ['patient/Observation.r'],
@@ -1391,6 +1413,17 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
         patientLimit: { kind: 'patients', ids: ['pat-launch', 'pat-2'] },
       },
     })
+  })
+
+  test("a launch patient the server's list doesn't reach keeps their birth date, as their own read has it", () => {
+    patientOptions = [sam]
+    launchPatientName = LaunchPatientNameRead.Read({
+      patient: { id: 'pat-launch', displayName: 'Jordan Lee', birthDate: '1990-04-02' },
+    })
+    renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
+
+    expect(launchPatientLine()).toBe('Opened for Jordan Lee · born 1990-04-02')
+    expect(patientTick('Jordan Lee · born 1990-04-02').checked).toBe(true)
   })
 
   test("a patient list that could not be read still offers the launch's patient and Anyone", () => {
@@ -1462,7 +1495,9 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
   })
 
   test('with no patient/ scope, adding them to the limit still takes the acknowledgment', async () => {
-    launchPatientName = LaunchPatientNameRead.Read({ displayName: 'Grace Hopper' })
+    launchPatientName = LaunchPatientNameRead.Read({
+      patient: { id: 'grace', displayName: 'Grace Hopper' },
+    })
     const { user } = renderCard(launchedForGraceBesideAda(['system/Observation.r']), vi.fn())
 
     expect(

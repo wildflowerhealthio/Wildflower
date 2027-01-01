@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react'
 import {
   approvalTakesPatient,
   grantsLaunchPatient,
-  launchPatientNameOf,
+  launchPatientOptionOf,
   useDraftPatient,
   type LaunchPatientNameRead,
 } from '../patient-bar/index.ts'
@@ -114,15 +114,13 @@ const useApprovalPatients = ({
   )
 
   // The launch's patient leads, as the server's list has them; where it
-  // doesn't reach them, named as their line names them.
+  // doesn't reach them, as their own read has them.
   const checklistPatients =
     launchPatientId === null
       ? listedPatients
       : [
-          listedPatients.find((patient) => patient.id === launchPatientId) ?? {
-            id: launchPatientId,
-            displayName: launchPatientNameOf(launchPatientId, launchPatientName),
-          },
+          listedPatients.find((patient) => patient.id === launchPatientId) ??
+            launchPatientOptionOf(launchPatientId, launchPatientName),
           ...listedPatients.filter((patient) => patient.id !== launchPatientId),
         ]
   const signInCandidates = listedPatients.filter((patient) =>

@@ -53,8 +53,20 @@ const admitsSomeoneOutside = (limit: PatientLimitType, other: PatientLimitType):
     ? other.kind !== 'anyone'
     : limit.ids.some((patientId) => !admits(other, patientId))
 
+/**
+ * Whom `limit` admits that `other` does not, as a limit: the patients of
+ * `limit` that `other` leaves out, or anyone when `limit` admits anyone and
+ * `other` doesn't. It admits nobody exactly when
+ * {@link admitsSomeoneOutside} is false.
+ */
+const admittedOutside = (limit: PatientLimitType, other: PatientLimitType): PatientLimitType => {
+  if (limit.kind === 'anyone') return other.kind === 'anyone' ? nobody : anyone
+  return onlyPatients(limit.ids.filter((patientId) => !admits(other, patientId)))
+}
+
 export {
   admits,
+  admittedOutside,
   admitsSomeoneOutside,
   anyone,
   nobody,

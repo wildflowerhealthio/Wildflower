@@ -48,7 +48,7 @@ const nameReadOf = (patientQuery: {
 }): LaunchPatientNameRead => {
   // A name once read stays, whatever a later read in the background does.
   if (patientQuery.data !== undefined) {
-    return LaunchPatientNameRead.Read({ displayName: patientQuery.data.displayName })
+    return LaunchPatientNameRead.Read({ patient: patientQuery.data })
   }
   if (patientQuery.isLoadingError) return LaunchPatientNameRead.Unreadable()
   return LaunchPatientNameRead.Reading()

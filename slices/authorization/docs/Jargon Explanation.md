@@ -503,8 +503,7 @@ scopes per patient.
   with a limit of that patient alone.
 - **The [fast path](#grant) is held to it.** A request for a `patient/` scope
   takes it only when its launch names a patient in the limit. One whose launch
-  names nobody always goes to the consent card, which asks whom it is for
-  (no launch the server mints names a patient, so for now that is every one);
+  names nobody always goes to the consent card, which asks whom it is for;
   `launch/patient` with no `patient/` scope doesn't.
 
 ### SigningKey

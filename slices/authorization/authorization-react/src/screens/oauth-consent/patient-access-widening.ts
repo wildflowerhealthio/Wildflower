@@ -7,20 +7,21 @@ import { hasPatientContextScope } from '../patient-bar/index.ts'
 
 /**
  * The `patient/` access an approval gives beyond what it names, because the
- * app holds one set of scopes for everyone it is allowed for. At least one of
- * the two lists holds a scope. Two of them are equal when they say the same.
+ * app holds one set of scopes for everyone it is allowed for. It holds
+ * {@link PatientAccessWidening.standingAccessForAddedPatients} or a scope in
+ * {@link PatientAccessWidening.addedScopesForOthers}, or both. Two of them
+ * are equal exactly when the callout says the same for each.
  */
 interface PatientAccessWidening {
   /**
-   * Whom the approval allows the app for that it isn't allowed for yet:
-   * anyone, or the patients it adds. Nobody when it adds nobody.
+   * The `patient/` scopes the app already holds and whom the approval adds,
+   * who receive them: anyone, or the patients the app isn't allowed for yet.
+   * `None` when the approval adds nobody or the app holds no such scope.
    */
-  readonly addedPatients: PatientLimit.Type
-  /**
-   * The scopes the app already holds, which `addedPatients` receive; empty
-   * when the approval adds nobody.
-   */
-  readonly standingScopesForAddedPatients: readonly string[]
+  readonly standingAccessForAddedPatients: Option.Option<{
+    readonly patients: PatientLimit.Type
+    readonly scopes: readonly string[]
+  }>
   /**
    * The scopes the approval adds, when the app is allowed for somebody the
    * approval's limit leaves out; empty otherwise.
@@ -32,31 +33,16 @@ interface PatientAccessWidening {
 const isPatientContextScope = (scope: string): boolean =>
   hasPatientContextScope(Grant.parse([scope]))
 
-/**
- * Whom `approvedLimit` admits that `standingLimit` doesn't, equal to any
- * other that lists the same patients in the same order.
- */
-const addedPatientsOf = (
-  approvedLimit: PatientLimit.Type,
-  standingLimit: PatientLimit.Type
-): PatientLimit.Type => {
-  if (!PatientLimit.admitsSomeoneOutside(approvedLimit, standingLimit)) {
-    return Data.struct({ kind: 'patients', ids: Data.array<string[]>([]) })
-  }
-  return approvedLimit.kind === 'anyone'
-    ? Data.struct(approvedLimit)
-    : Data.struct({
-        kind: approvedLimit.kind,
-        ids: Data.array(
-          approvedLimit.ids.filter((patientId) => !PatientLimit.admits(standingLimit, patientId))
-        ),
-      })
-}
+/** `limit`, equal to any other that lists the same patients in the same order. */
+const comparableLimitOf = (limit: PatientLimit.Type): PatientLimit.Type =>
+  limit.kind === 'anyone'
+    ? Data.struct(limit)
+    : Data.struct({ kind: limit.kind, ids: Data.array(limit.ids) })
 
 /**
  * What approving `draft` for `approvedLimit` gives beyond what it names, or
  * `None` when it gives nothing more: the app has no standing grant, or
- * neither list of {@link PatientAccessWidening} holds a scope.
+ * neither part of {@link PatientAccessWidening} holds a scope.
  *
  * @remarks
  * `authorization-server-rust` refuses an unacknowledged approval on the same
@@ -71,13 +57,17 @@ const makePatientAccessWidening = (
   if (standingPatientAccess === null) return Option.none()
   const { patientLimit: standingLimit, scopes: standingScopes } = standingPatientAccess
   const standingGrant = Grant.parse(standingScopes)
-  const addedPatients = addedPatientsOf(approvedLimit, standingLimit)
-  const standingScopesForAddedPatients = PatientLimit.admitsSomeoneOutside(
-    addedPatients,
-    PatientLimit.nobody
-  )
-    ? standingScopes.filter(isPatientContextScope)
-    : []
+  const standingPatientScopes = standingScopes.filter(isPatientContextScope)
+  const standingAccessForAddedPatients =
+    PatientLimit.admitsSomeoneOutside(approvedLimit, standingLimit) &&
+    standingPatientScopes.length > 0
+      ? Option.some(
+          Data.struct({
+            patients: comparableLimitOf(PatientLimit.admittedOutside(approvedLimit, standingLimit)),
+            scopes: Data.array(standingPatientScopes),
+          })
+        )
+      : Option.none()
   const addedScopesForOthers = PatientLimit.admitsSomeoneOutside(standingLimit, approvedLimit)
     ? GrantDraft.serialize(draft).filter(
         (scope) =>
@@ -85,12 +75,11 @@ const makePatientAccessWidening = (
           !Scope.MultiScope.within(Grant.parse([scope]), standingGrant)
       )
     : []
-  return standingScopesForAddedPatients.length === 0 && addedScopesForOthers.length === 0
+  return Option.isNone(standingAccessForAddedPatients) && addedScopesForOthers.length === 0
     ? Option.none()
     : Option.some(
         Data.struct({
-          addedPatients,
-          standingScopesForAddedPatients: Data.array(standingScopesForAddedPatients),
+          standingAccessForAddedPatients,
           addedScopesForOthers: Data.array(addedScopesForOthers),
         })
       )

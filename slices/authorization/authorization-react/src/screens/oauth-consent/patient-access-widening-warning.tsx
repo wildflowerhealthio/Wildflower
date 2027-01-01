@@ -1,5 +1,6 @@
-import type { PatientOption } from '@wildflowerhealthio/patients-react'
-import type { JSX } from 'react'
+import { patientOptionLineOf, type PatientOption } from '@wildflowerhealthio/patients-react'
+import { Array, Option, pipe } from 'effect'
+import { Fragment, type JSX } from 'react'
 
 import type { PatientAccessWidening } from './patient-access-widening.ts'
 import styles from './patient-access-widening-warning.module.css'
@@ -33,7 +34,7 @@ interface PatientAccessWideningWarningProps {
 const PatientAccessWideningWarning = ({
   appName,
   namedPatients,
-  widening: { addedPatients, standingScopesForAddedPatients, addedScopesForOthers },
+  widening: { standingAccessForAddedPatients, addedScopesForOthers },
   acknowledged,
   onAcknowledgeChange,
 }: PatientAccessWideningWarningProps): JSX.Element => (
@@ -44,23 +45,28 @@ const PatientAccessWideningWarning = ({
       </span>
       {appName} has the same access for everyone it is allowed for
     </p>
-    {standingScopesForAddedPatients.length === 0 ? null : (
-      <>
-        <p className={styles['body']}>
-          {appName} was already allowed the access below. Allowing it for{' '}
-          {addedPatients.kind === 'anyone'
-            ? 'anyone'
-            : patientNames.format(
-                addedPatients.ids.map(
-                  (patientId) =>
-                    namedPatients.find((patient) => patient.id === patientId)?.displayName ??
-                    patientId
-                )
-              )}{' '}
-          gives it all of this access to their records, whatever you choose further down.
-        </p>
-        <ScopeList scopes={standingScopesForAddedPatients} />
-      </>
+    {standingAccessForAddedPatients.pipe(
+      Option.map(({ patients: addedPatients, scopes }) => (
+        <Fragment key="standing-access-for-added-patients">
+          <p className={styles['body']}>
+            {appName} was already allowed the access below. Allowing it for{' '}
+            {addedPatients.kind === 'anyone'
+              ? 'anyone'
+              : patientNames.format(
+                  addedPatients.ids.map((patientId) =>
+                    pipe(
+                      Array.findFirst(namedPatients, (patient) => patient.id === patientId),
+                      Option.map(patientOptionLineOf),
+                      Option.getOrElse(() => patientId)
+                    )
+                  )
+                )}{' '}
+            gives it all of this access to their records, whatever you choose further down.
+          </p>
+          <ScopeList scopes={scopes} />
+        </Fragment>
+      )),
+      Option.getOrNull
     )}
     {addedScopesForOthers.length === 0 ? null : (
       <>

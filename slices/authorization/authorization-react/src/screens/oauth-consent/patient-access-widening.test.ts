@@ -46,8 +46,10 @@ describe('makePatientAccessWidening', () => {
     )
 
     expect(Option.getOrNull(widening)).toEqual({
-      addedPatients: PatientLimit.onlyPatient('grace'),
-      standingScopesForAddedPatients: ['patient/Patient.r'],
+      standingAccessForAddedPatients: Option.some({
+        patients: PatientLimit.onlyPatient('grace'),
+        scopes: ['patient/Patient.r'],
+      }),
       addedScopesForOthers: ['patient/Observation.r'],
     })
   })
@@ -69,7 +71,8 @@ describe('makePatientAccessWidening', () => {
         GrantDraft.fromScopes(['patient/Observation.r']),
         approvedLimit
       ).pipe(
-        Option.map((widening) => widening.addedPatients),
+        Option.flatMap((widening) => widening.standingAccessForAddedPatients),
+        Option.map((standingAccess) => standingAccess.patients),
         Option.getOrNull
       )
 
@@ -78,7 +81,7 @@ describe('makePatientAccessWidening', () => {
     )
     expect(addedBy(PatientLimit.anyone)).toEqual(PatientLimit.anyone)
     // Ada alone adds nobody; Grace, whom it leaves out, receives the new scope.
-    expect(addedBy(PatientLimit.onlyPatient('ada'))).toEqual(PatientLimit.nobody)
+    expect(addedBy(PatientLimit.onlyPatient('ada'))).toBeNull()
   })
 
   test('two are equal only when they say the same', () => {
@@ -114,6 +117,26 @@ describe('makePatientAccessWidening', () => {
         wideningOf(['patient/Observation.rs'], PatientLimit.onlyPatient('ada'))
       )
     ).toBe(false)
+  })
+
+  test('adding a patient to an app holding no patient/ scope says the same as before', () => {
+    const wideningOf = (
+      approvedLimit: PatientLimit.Type
+    ): ReturnType<typeof makePatientAccessWidening> =>
+      makePatientAccessWidening(
+        consentWith({ patientLimit: adaAndGrace, scopes: ['openid'] }),
+        GrantDraft.fromScopes(['patient/Observation.r']),
+        approvedLimit
+      )
+
+    // Only "already allowed for other patients" shows, for Grace, either way.
+    expect(Option.isSome(wideningOf(PatientLimit.onlyPatient('ada')))).toBe(true)
+    expect(
+      Equal.equals(
+        wideningOf(PatientLimit.onlyPatient('ada')),
+        wideningOf(PatientLimit.onlyPatients(['ada', 'alan']))
+      )
+    ).toBe(true)
   })
 })
 

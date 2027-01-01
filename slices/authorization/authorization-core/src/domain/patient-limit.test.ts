@@ -40,4 +40,25 @@ describe('PatientLimit', () => {
   ])('%j admits somebody %j does not: %s', (limit, other, expected) => {
     expect(PatientLimit.admitsSomeoneOutside(limit, other)).toBe(expected)
   })
+
+  test.each<[PatientLimit.Type, PatientLimit.Type, PatientLimit.Type]>([
+    [PatientLimit.anyone, PatientLimit.anyone, PatientLimit.nobody],
+    [PatientLimit.onlyPatient('lovelace'), PatientLimit.anyone, PatientLimit.nobody],
+    [PatientLimit.anyone, PatientLimit.onlyPatient('lovelace'), PatientLimit.anyone],
+    [
+      PatientLimit.onlyPatients(['turing', 'lovelace', 'hopper']),
+      PatientLimit.onlyPatient('lovelace'),
+      PatientLimit.onlyPatients(['turing', 'hopper']),
+    ],
+    [
+      PatientLimit.onlyPatient('lovelace'),
+      PatientLimit.onlyPatient('lovelace'),
+      PatientLimit.nobody,
+    ],
+  ])('of whom %j admits, %j leaves out %j', (limit, other, outside) => {
+    expect(PatientLimit.admittedOutside(limit, other)).toEqual(outside)
+    expect(PatientLimit.admitsSomeoneOutside(limit, other)).toBe(
+      outside.kind === 'anyone' || outside.ids.length > 0
+    )
+  })
 })
