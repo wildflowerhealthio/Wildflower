@@ -1,8 +1,9 @@
 /**
- * Starting a new home screen over a stored one this build can't show, one
- * an older launcher saved or whose text does not decode:
+ * Starting a new home screen over the stored one, as a first run writes it:
  * the Owner's choice, after a confirmation, since it replaces what is
- * stored.
+ * stored. Home offers it over one this build can't show (one an older
+ * launcher saved, or whose text does not decode); Settings offers it over
+ * any this build can change, as a reset.
  */
 
 import { Array, Effect, Option } from 'effect'
@@ -15,25 +16,23 @@ import {
 import type { SetUpApp } from '../set-up-apps/set-up-app.ts'
 import type { SignedInFhirBase } from '../signed-in-fhir-base.ts'
 import { makeFirstHomeScreen } from './home-screen-apps.ts'
-import { HomeScreenText } from './home-screen-payload.ts'
 import type { StoredHomeScreen } from './home-screen-resource.ts'
 import * as HomeScreen from './home-screen.ts'
 import { saveHomeScreen } from './save-home-screen.ts'
 
-/** The bookmarks a new start keeps of the home screen of `text`: those an older launcher saved, or none. */
-const keptBookmarksOf = (text: HomeScreenText): readonly HomeScreen.Bookmark[] =>
-  HomeScreenText.$is('FromOlderLauncher')(text) ? text.bookmarks : []
-
 /**
  * Replaces `storedHomeScreen` with the home screen a first run writes (the
- * set-up apps of `setUpApps` that the server's own catalog lists), followed
- * by the bookmarks of one an older launcher saved, over the version read,
- * and answers it as stored. Fails with `HomeScreenChangedElsewhere` when the
- * server holds a later version.
+ * set-up apps of `setUpApps` that the server's own catalog lists, and no app
+ * kept off), followed by `keptBookmarks`, over the version read, and answers
+ * it as stored. Nothing else of the stored home screen stays: not its apps,
+ * its other bookmarks, the apps kept off it, nor the entries this build
+ * doesn't understand. Fails with `HomeScreenChangedElsewhere` when the server holds
+ * a later version.
  */
 const startNewHomeScreen = (
   storedHomeScreen: StoredHomeScreen,
-  setUpApps: readonly SetUpApp[]
+  setUpApps: readonly SetUpApp[],
+  keptBookmarks: readonly HomeScreen.Bookmark[]
 ): Effect.Effect<
   StoredHomeScreen,
   Effect.Effect.Error<ReturnType<typeof saveHomeScreen>> | ServerCatalogReadFailure,
@@ -43,7 +42,7 @@ const startNewHomeScreen = (
     saveHomeScreen(
       Option.some(storedHomeScreen),
       Array.reduce(
-        keptBookmarksOf(storedHomeScreen.text),
+        keptBookmarks,
         makeFirstHomeScreen(serverCatalogSoftwareIds, setUpApps),
         HomeScreen.withBookmark
       )

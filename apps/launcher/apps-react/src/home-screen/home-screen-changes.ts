@@ -105,7 +105,11 @@ const reading =
   (homeScreen) =>
     Effect.succeed(change(homeScreen))
 
-/** The one queue every change to the home screen on a page goes through, in order. */
+/**
+ * The one queue every change to the home screen on a page goes through, in
+ * order: the mutation key and scope of each, a reset from Settings among
+ * them, so `isSaving` counts every one.
+ */
 const HOME_SCREEN_CHANGES = 'home-screen-changes'
 
 /**
@@ -174,5 +178,5 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
   }
 }
 
-export { HomeScreenSaveFailure, saveFailureOf, useHomeScreenChanges }
+export { HOME_SCREEN_CHANGES, HomeScreenSaveFailure, saveFailureOf, useHomeScreenChanges }
 export type { HomeScreenChange, HomeScreenChanges, HomeScreenReadingChange }
