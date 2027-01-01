@@ -166,7 +166,7 @@ const homeScreenTextOf = ({ entries, keptOff, ...keptProperties }: HomeScreen.Ty
     ...keptProperties,
     version: HOME_SCREEN_PAYLOAD_VERSION,
     entries: Array.map(entries, jsonOfEntry),
-    // Written only when it holds an app, as a launcher before it wrote none.
+    // Left out when it holds no app.
     keptOff: Option.liftPredicate(keptOff, Array.isNonEmptyReadonlyArray),
   })
 

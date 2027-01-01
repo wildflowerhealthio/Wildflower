@@ -5,9 +5,6 @@ import type { JSX } from 'react'
 import { AppIcon } from '../../../set-up-apps/app-icon.tsx'
 import styles from './-offered-apps.module.css'
 
-/** The attribute an offer carries, so focus can move to the next one once it is answered. */
-const OFFER_ATTRIBUTE = 'data-offered-app'
-
 /** Props for {@link OfferedApps}. */
 interface OfferedAppsProps {
   /** The apps set up on the server that the home screen neither shows nor keeps off (`makeAppsOfferedForHomeScreen`). */
@@ -36,6 +33,7 @@ function OfferedApps({
         <li
           key={setUpApp.softwareId}
           className={styles['offered-apps__offer']}
+          // Read back by `focusNextOffer`, to move focus on once it is answered.
           data-offered-app={setUpApp.softwareId}
         >
           <div className={styles['offered-apps__question']}>
@@ -74,13 +72,20 @@ function OfferedApps({
 }
 
 /**
- * Moves focus to the first answer of an offer other than `answeredSoftwareId`'s,
- * and says whether there was one to move to.
+ * Moves focus to the first answer of the offer after `answeredSoftwareId`'s,
+ * or of the one before it when it was the last, among those not yet
+ * answered (`answeredBefore`, whose answers may not show yet), and says
+ * whether there was one to move to.
  */
-const focusNextOffer = (answeredSoftwareId: string): boolean => {
-  const next = [...document.querySelectorAll<HTMLElement>(`[${OFFER_ATTRIBUTE}]`)]
-    .find((offer) => offer.getAttribute(OFFER_ATTRIBUTE) !== answeredSoftwareId)
-    ?.querySelector<HTMLElement>('button')
+const focusNextOffer = (
+  answeredSoftwareId: string,
+  answeredBefore: ReadonlySet<string>
+): boolean => {
+  const offers = [...document.querySelectorAll<HTMLElement>('[data-offered-app]')].filter(
+    (offer) => !answeredBefore.has(offer.dataset['offeredApp'] ?? '')
+  )
+  const answered = offers.findIndex((offer) => offer.dataset['offeredApp'] === answeredSoftwareId)
+  const next = (offers[answered + 1] ?? offers[answered - 1])?.querySelector<HTMLElement>('button')
   next?.focus()
   return next !== undefined
 }

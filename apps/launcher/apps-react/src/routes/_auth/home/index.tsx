@@ -551,30 +551,48 @@ const HomeTiles = ({
 
   // Each app newly set up is offered once, above the tiles; not while the
   // home screen is being arranged. After an answer, focus goes to the next
-  // offer, else to the app just added, else to the first tile.
+  // offer, else, once the home screen shows the answer, to the app just
+  // added, or to the first tile.
+  // An answered offer goes at once, before the queued change shows it.
+  const [answeredOffers, setAnsweredOffers] = useState<ReadonlySet<string>>(new Set())
   const offeredApps = editing
     ? []
     : makeAppsOfferedForHomeScreen(
         homeScreen,
         Option.getOrElse(setUpApps, () => [])
+      ).filter(({ softwareId }) => !answeredOffers.has(softwareId))
+  const focusAfterAnswering = useRef(
+    Option.none<{ readonly softwareId: string; readonly added: boolean }>()
+  )
+  useEffect(() => {
+    const answered = focusAfterAnswering.current.pipe(
+      Option.filter(({ softwareId, added }) =>
+        added
+          ? HomeScreen.showsApp(homeScreen, softwareId)
+          : HomeScreen.keepsOff(homeScreen, softwareId)
       )
-  const addToHomeScreen = (setUpApp: SetUpApp): void => {
-    const moved = focusNextOffer(setUpApp.softwareId)
-    changeHomeScreen(
-      (current) => HomeScreen.withApp(current, setUpApp.softwareId),
-      () => {
-        if (!moved) focusTileOf(tilesRef.current, HomeScreen.appKeyOf(setUpApp.softwareId))
-      }
+    )
+    if (Option.isNone(answered)) return
+    focusAfterAnswering.current = Option.none()
+    focusTileOf(tilesRef.current, HomeScreen.appKeyOf(answered.value.softwareId))
+  }, [homeScreen])
+  const answerOffer = (setUpApp: SetUpApp, added: boolean): void => {
+    const { softwareId } = setUpApp
+    if (!focusNextOffer(softwareId, answeredOffers)) {
+      focusAfterAnswering.current = Option.some({ softwareId, added })
+    }
+    setAnsweredOffers((before) => new Set([...before, softwareId]))
+    changeHomeScreen((current) =>
+      added
+        ? HomeScreen.withApp(current, softwareId)
+        : HomeScreen.withAppKeptOff(current, softwareId)
     )
   }
+  const addToHomeScreen = (setUpApp: SetUpApp): void => {
+    answerOffer(setUpApp, true)
+  }
   const keepOffHomeScreen = (setUpApp: SetUpApp): void => {
-    const moved = focusNextOffer(setUpApp.softwareId)
-    changeHomeScreen(
-      (current) => HomeScreen.withAppKeptOff(current, setUpApp.softwareId),
-      () => {
-        if (!moved) focusTileOf(tilesRef.current, '')
-      }
-    )
+    answerOffer(setUpApp, false)
   }
 
   return (

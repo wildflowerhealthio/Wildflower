@@ -504,6 +504,30 @@ describe('apps offered for the home screen', () => {
     ]).toEqual([null, null])
   })
 
+  test('moves focus to the next offer once one is answered, and to the app added once none is left', async () => {
+    const DIARY: SetUpApp = {
+      ...LAB_RESULTS,
+      softwareId: 'sleep-diary',
+      clientId: 'diary',
+      name: 'Sleep Diary',
+    }
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    stubServer(server(store, () => [APP_CATALOG, SERVER_DOCS, LAB_RESULTS, DIARY]))
+    renderWithQueryClient(<HomeUnderTest />)
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'No, thanks, keep Lab Results off home screen' })
+    )
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add Sleep Diary to home screen' })
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Add Sleep Diary to home screen' }))
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Sleep Diary' }))
+    })
+  })
+
   test('offers nothing while the home screen is being arranged', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
     stubServer(server(store, () => [APP_CATALOG, SERVER_DOCS, LAB_RESULTS]))
@@ -1191,6 +1215,15 @@ describe('tiles for a screen reader', () => {
       tile?.getAttribute('aria-roledescription'),
       screen.queryAllByRole('button', { name: /Wildflower Server Docs/ }).length,
     ]).toEqual([null, null, null, 0])
+  })
+
+  test('in edit mode, a bookmark’s handle is named with its subtitle, as its link is', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
+    stubServer(server(store))
+    renderWithQueryClient(<HomeUnderTest editing />)
+
+    const handle = await screen.findByRole('button', { name: 'My clinic, Book a visit' })
+    expect(handle.getAttribute('title')).toBe('My clinic, Book a visit')
   })
 
   test('in edit mode, each tile’s handle is named for its app, and the remove control stands outside it', async () => {
