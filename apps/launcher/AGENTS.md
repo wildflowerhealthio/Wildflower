@@ -123,8 +123,8 @@ the host runs, in
     grid of icons, each name beneath its icon and cut at two lines, as a
     phone's home screen draws them (`-tiles.module.css`): columns sized in
     `rem`, so a larger text size gives fewer, larger ones; the whole tile is
-    its link, named in full (its tooltip too) (a bookmark's name then its subtitle, which the
-    grid doesn't draw). A logo that is missing or doesn't load leaves a square
+    its link, whose accessible name and tooltip give the name in full, and
+    for a bookmark its subtitle after it, which the grid doesn't draw. A logo that is missing or doesn't load leaves a square
     with the name's first letter (`AppIcon`). An app's tile opens at once
     (`-launch.ts`, here or in a new tab, or through
     `/home/launch/$id` keyed by the entry's key, which opens an entry on the

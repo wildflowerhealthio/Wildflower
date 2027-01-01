@@ -210,6 +210,7 @@ const SortableHomeTile = ({
             {...attributes}
             {...listeners}
             aria-label={name}
+            title={name}
           >
             <HomeTileFace homeTile={homeTile} />
           </div>

@@ -13,16 +13,18 @@ interface AppIconProps {
   readonly className?: string
 }
 
-const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-
 /**
  * The first character of `name` as a reader sees it (a flag, a joined emoji,
  * a letter with its accent), in capitals, as a square with no logo shows it.
+ * A browser without `Intl.Segmenter` gets the first code point instead.
  */
-const initialOf = (name: string): string =>
-  (
-    graphemes.segment(name.trim())[Symbol.iterator]().next().value?.segment ?? ''
-  ).toLocaleUpperCase()
+const initialOf = (name: string): string => {
+  const trimmed = name.trim()
+  if (typeof Intl.Segmenter !== 'function')
+    return (Array.from(trimmed)[0] ?? '').toLocaleUpperCase()
+  const [first] = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(trimmed)
+  return (first?.segment ?? '').toLocaleUpperCase()
+}
 
 /**
  * An app's logo, loaded from the host its client named, which sees the
