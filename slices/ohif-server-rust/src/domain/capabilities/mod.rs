@@ -16,10 +16,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn grantable_scopes_are_user_document_reference_r() {
+    fn grantable_scopes_are_patient_and_user_document_reference_r() {
         assert_eq!(
             wildflowerhealthio_scopes::render_scopes(&grantable_ohif_server_scopes()),
-            vec!["user/DocumentReference.r".to_owned()],
+            ["patient/DocumentReference.r", "user/DocumentReference.r"],
         );
     }
 
