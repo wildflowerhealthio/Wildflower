@@ -41,26 +41,25 @@ const isPatientContextScope = (scope: string): boolean =>
  *
  * @remarks
  * `authorization-server-rust` refuses an unacknowledged approval on the same
- * rule (`AuthorizationCodeGrant::would_widen_patient_access`). The consent
- * names only the standing grant's `patient/` scopes, so a scope its
- * `system/` ones cover is recognised by `preApprovedScopes`.
+ * rule (`AuthorizationCodeGrant::would_widen_patient_access`), and both are
+ * tested on `slices/authorization/patient-access-widening-test-vectors.json`.
  */
 const makePatientAccessWidening = (
-  { standingPatientAccess, preApprovedScopes }: OAuthConsentResource,
+  { standingPatientAccess }: OAuthConsentResource,
   draft: GrantDraft.GrantDraft,
   approvalPatient: string | null
 ): Option.Option<PatientAccessWidening> => {
   if (standingPatientAccess === null || approvalPatient === null) return Option.none()
   const { patientLimit, scopes: standingScopes } = standingPatientAccess
-  const heldAlready = Grant.parse([...standingScopes, ...preApprovedScopes])
+  const standingGrant = Grant.parse(standingScopes)
   const standingScopesForPatient = PatientLimit.admits(patientLimit, approvalPatient)
     ? []
-    : standingScopes
+    : standingScopes.filter(isPatientContextScope)
   const addedScopesForOthers = admitsSomeoneElse(patientLimit, approvalPatient)
     ? GrantDraft.serialize(draft).filter(
         (scope) =>
           isPatientContextScope(scope) &&
-          !Scope.MultiScope.within(Grant.parse([scope]), heldAlready)
+          !Scope.MultiScope.within(Grant.parse([scope]), standingGrant)
       )
     : []
   return standingScopesForPatient.length === 0 && addedScopesForOthers.length === 0

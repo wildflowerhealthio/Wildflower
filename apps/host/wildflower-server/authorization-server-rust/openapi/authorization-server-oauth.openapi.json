@@ -3211,7 +3211,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/StandingPatientAccessBody",
-                "description": "The `patient/` scopes the app's standing grant already holds, and who\nthey reach; `null` when it has no standing grant. Everyone it reaches\nhas the same scopes, so an approval that adds a patient brings them\nthese, and one that adds a `patient/` scope brings it to everyone\nalready reached; the card says so and the approval acknowledges it."
+                "description": "The health-record scopes the app's standing grant already holds, and\nwho its `patient/` ones reach; `null` when it has no standing grant.\nEveryone those reach has the same scopes, so an approval that adds a\npatient brings them these, and one that adds a `patient/` scope brings\nit to everyone already reached; the card says so and the approval\nacknowledges it."
               },
               {
                 "type": "null"
@@ -3813,14 +3813,14 @@
         "properties": {
           "patientLimit": {
             "$ref": "#/components/schemas/PatientLimit",
-            "description": "Who the scopes reach today: anyone, or the patients the Owner has\napproved."
+            "description": "Who the `patient/` scopes reach today: anyone, or the patients the\nOwner has approved."
           },
           "scopes": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The standing grant's `patient/` scopes, in the grant's order; empty\nwhen it holds none."
+            "description": "The standing grant's FHIR scopes, in the grant's order; empty when it\nholds none. A `system/` one is here because it covers the `patient/`\nscopes an approval would otherwise add."
           }
         }
       },
@@ -4020,7 +4020,7 @@
               "string",
               "null"
             ],
-            "description": "The SMART patient context: the FHIR `Patient` id the grant is bound\nto. Present only when the grant binds one."
+            "description": "The SMART patient context: the FHIR `Patient` id this token is for,\nits launch's or the one its approval named. Absent when neither named\none."
           }
         }
       },

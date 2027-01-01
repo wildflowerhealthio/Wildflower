@@ -1,115 +1,61 @@
-import type { PatientLimit } from '@wildflowerhealthio/authorization-core/domain'
+import { PatientLimit } from '@wildflowerhealthio/authorization-core/domain'
 import { GrantDraft } from '@wildflowerhealthio/scopes-core'
-import { Equal, Option } from 'effect'
+import { Equal, Option, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
+import wideningCases from '../../../../patient-access-widening-test-vectors.json'
 import type { OAuthConsentResource } from '../../queries/index.ts'
 import { makePatientAccessWidening } from './patient-access-widening.ts'
 
-const ada: PatientLimit.Type = { kind: 'patients', ids: ['ada'] }
 const adaAndGrace: PatientLimit.Type = { kind: 'patients', ids: ['ada', 'grace'] }
-const nobody: PatientLimit.Type = { kind: 'patients', ids: [] }
-const anyone: PatientLimit.Type = { kind: 'anyone' }
 
-/** What approving `approvedScopes` gives beyond what it names, over a standing grant. */
-const wideningFor = ({
-  patientLimit,
-  standingScopes,
-  approvedScopes,
-  approvalPatient,
-  preApprovedScopes = [],
-}: {
-  readonly patientLimit: PatientLimit.Type
-  readonly standingScopes: readonly string[]
-  readonly approvedScopes: readonly string[]
-  readonly approvalPatient: string | null
-  readonly preApprovedScopes?: readonly string[]
-}): ReturnType<typeof makePatientAccessWidening> =>
-  makePatientAccessWidening(
-    consentWith({ patientLimit, scopes: standingScopes }, preApprovedScopes),
-    GrantDraft.fromScopes(approvedScopes),
-    approvalPatient
-  )
+/** The shared cases, as `grant.rs`'s `the_shared_widening_cases_hold` reads them. */
+const WideningCases = Schema.NonEmptyArray(
+  Schema.Struct({
+    name: Schema.String,
+    standingLimit: PatientLimit.Schema,
+    standingScopes: Schema.Array(Schema.String),
+    approvedScopes: Schema.Array(Schema.String),
+    approvalPatient: Schema.NullOr(Schema.String),
+    widens: Schema.Boolean,
+  })
+)
 
 describe('makePatientAccessWidening', () => {
-  // The cases `grant.rs`'s `would_widen_patient_access` tests hold the server to.
-  test.each([
-    ['a patient already in the limit', ada, 'ada', false],
-    ['a patient outside the limit', ada, 'grace', true],
-    ['the first patient of a grant for nobody', nobody, 'grace', true],
-    ['any patient of a grant for anyone', anyone, 'grace', false],
-    ['no patient', ada, null, false],
-  ])('covered scopes approved for %s', (_name, patientLimit, approvalPatient, widens) => {
-    const widening = wideningFor({
-      patientLimit,
-      standingScopes: ['patient/*.cruds'],
-      approvedScopes: ['patient/Observation.r', 'openid'],
-      approvalPatient,
-    })
-
-    expect(Option.getOrNull(widening)).toEqual(
-      widens
-        ? {
-            approvalPatient,
-            standingScopesForPatient: ['patient/*.cruds'],
-            addedScopesForOthers: [],
-          }
-        : null
-    )
-  })
-
-  test.each([
-    ['somebody else is allowed', adaAndGrace, ['patient/Observation.r']],
-    ['anyone is allowed', anyone, ['patient/Observation.r']],
-    ['nobody else is allowed', ada, []],
-  ])('a scope added while %s', (_name, patientLimit, addedScopesForOthers) => {
-    const widening = wideningFor({
-      patientLimit,
-      standingScopes: ['patient/Patient.r', 'patient/Patient.s'],
-      approvedScopes: ['patient/Patient.rs', 'patient/Observation.r', 'system/Condition.r'],
-      approvalPatient: 'ada',
-    })
-
-    expect(Option.getOrNull(widening)).toEqual(
-      addedScopesForOthers.length === 0
-        ? null
-        : { approvalPatient: 'ada', standingScopesForPatient: [], addedScopesForOthers }
-    )
-  })
-
-  test('a scope added for a new patient says both', () => {
-    expect(
-      Option.getOrNull(
-        wideningFor({
-          patientLimit: ada,
-          standingScopes: ['patient/Patient.r'],
-          approvedScopes: ['patient/Observation.r'],
-          approvalPatient: 'grace',
-        })
+  test.each(Schema.decodeUnknownSync(WideningCases)(wideningCases))(
+    'agrees with the server on $name',
+    ({ standingLimit, standingScopes, approvedScopes, approvalPatient, widens }) => {
+      const widening = makePatientAccessWidening(
+        consentWith({ patientLimit: standingLimit, scopes: standingScopes }),
+        GrantDraft.fromScopes(approvedScopes),
+        approvalPatient
       )
-    ).toEqual({
+
+      expect(Option.isSome(widening)).toBe(widens)
+    }
+  )
+
+  test('a scope added for a new patient says both, and lists only `patient/` scopes', () => {
+    const widening = makePatientAccessWidening(
+      consentWith({
+        patientLimit: PatientLimit.onlyPatient('ada'),
+        scopes: ['patient/Patient.r', 'system/Condition.r'],
+      }),
+      GrantDraft.fromScopes(['patient/Observation.r', 'patient/Condition.r', 'openid']),
+      'grace'
+    )
+
+    expect(Option.getOrNull(widening)).toEqual({
       approvalPatient: 'grace',
       standingScopesForPatient: ['patient/Patient.r'],
       addedScopesForOthers: ['patient/Observation.r'],
     })
   })
 
-  test('a scope a standing `system/` one covers adds nothing', () => {
-    expect(
-      wideningFor({
-        patientLimit: adaAndGrace,
-        standingScopes: [],
-        approvedScopes: ['patient/Observation.r'],
-        approvalPatient: 'ada',
-        preApprovedScopes: ['patient/Observation.r'],
-      })
-    ).toEqual(Option.none())
-  })
-
   test('an app with no standing grant gives nothing more', () => {
     expect(
       makePatientAccessWidening(
-        consentWith(null, []),
+        consentWith(null),
         GrantDraft.fromScopes(['patient/Observation.r']),
         'ada'
       )
@@ -120,12 +66,11 @@ describe('makePatientAccessWidening', () => {
     const addedFor = (
       approvedScopes: readonly string[]
     ): ReturnType<typeof makePatientAccessWidening> =>
-      wideningFor({
-        patientLimit: adaAndGrace,
-        standingScopes: [],
-        approvedScopes,
-        approvalPatient: 'ada',
-      })
+      makePatientAccessWidening(
+        consentWith({ patientLimit: adaAndGrace, scopes: [] }),
+        GrantDraft.fromScopes(approvedScopes),
+        'ada'
+      )
 
     expect(
       Equal.equals(addedFor(['patient/Patient.r']), addedFor(['patient/Patient.r', 'openid']))
@@ -139,15 +84,14 @@ describe('makePatientAccessWidening', () => {
 // Helpers
 
 const consentWith = (
-  standingPatientAccess: OAuthConsentResource['standingPatientAccess'],
-  preApprovedScopes: readonly string[]
+  standingPatientAccess: OAuthConsentResource['standingPatientAccess']
 ): OAuthConsentResource => ({
   id: 'consent-1',
   clientId: 'app.example',
   clientName: 'Fitbit Sync',
   redirectUri: 'https://app.example/cb',
   scopes: [],
-  preApprovedScopes,
+  preApprovedScopes: [],
   patient: null,
   registration: { status: 'registered' },
   missingApprovalScopes: [],

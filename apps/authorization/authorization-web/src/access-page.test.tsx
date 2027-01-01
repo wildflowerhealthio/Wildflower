@@ -588,7 +588,7 @@ const medicationsGrant = {
   redirectUri: 'https://medications.wildflowerhealth.io/',
   grantedAt: '2026-09-01T12:00:00.000Z',
   lastUsedAt: null,
-  patient: null,
+  patientLimit: { kind: 'patients', ids: [] },
 } as const
 
 const hostGrant = {
@@ -614,7 +614,7 @@ const pebbleGrant = {
   deviceName: "Pavlov's Pebble",
   grantedAt: '2026-09-02T12:00:00.000Z',
   lastUsedAt: null,
-  patient: null,
+  patientLimit: { kind: 'patients', ids: [] },
 } as const
 
 /** The browser session this page is signed in through. */

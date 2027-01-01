@@ -110,7 +110,8 @@ impl PatientLimit {
         token_patient: Option<&str>,
         granted_scopes: &[String],
     ) -> Result<(), AuthorizationServerError> {
-        match token_patient {
+        // An empty id names nobody.
+        match token_patient.filter(|patient| !patient.is_empty()) {
             Some(patient) if self.admits(patient) => Ok(()),
             Some(patient) => Err(AuthorizationServerError::PatientOutsideApprovedLimit {
                 patient: patient.to_owned(),
@@ -131,7 +132,6 @@ impl PatientLimit {
 
 /// The `patient/` scopes among `scopes`, in order: the access a token has to
 /// the one patient it names, and the only access a [`PatientLimit`] bounds.
-#[must_use]
 pub(crate) fn patient_context_scopes(scopes: &[String]) -> impl Iterator<Item = &str> {
     scopes.iter().map(String::as_str).filter(|scope| {
         matches!(
@@ -589,6 +589,45 @@ mod tests {
         assert!(!reaching_everyone.would_widen_patient_access(&new_scope, &patients(&["ada"])));
     }
 
+    /// The cases `authorization-react`'s `makePatientAccessWidening` is held
+    /// to as well, so the card asks for the acknowledgement exactly when the
+    /// server does.
+    #[test]
+    fn the_shared_widening_cases_hold() {
+        /// One case of the file both sides read.
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct WideningCase {
+            name: String,
+            standing_limit: PatientLimit,
+            standing_scopes: Vec<String>,
+            approved_scopes: Vec<String>,
+            approval_patient: Option<String>,
+            widens: bool,
+        }
+        let cases: Vec<WideningCase> = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../../slices/authorization/patient-access-widening-test-vectors.json"
+        )))
+        .expect("the shared cases parse");
+        assert!(!cases.is_empty());
+        for case in cases {
+            let standing_grant = AuthorizationCodeGrant {
+                scopes: case.standing_scopes,
+                patient_limit: case.standing_limit,
+                ..code_grant()
+            };
+            let approved_limit =
+                PatientLimit::Patients(case.approval_patient.into_iter().collect());
+            assert_eq!(
+                standing_grant.would_widen_patient_access(&case.approved_scopes, &approved_limit),
+                case.widens,
+                "{}",
+                case.name
+            );
+        }
+    }
+
     /// An approval's token is for a patient inside the limit it approves, and
     /// names one whenever it grants a `patient/` scope.
     #[test]
@@ -616,13 +655,18 @@ mod tests {
             PatientLimit::nobody(),
             patients(&["ada"]),
         ] {
-            assert_eq!(limit.check_token_patient(None, &other_scopes), Ok(()));
-            assert_eq!(
-                limit.check_token_patient(None, &patient_scopes),
-                Err(AuthorizationServerError::PatientNotNamed {
-                    patient_scopes: owned_scopes(&["patient/Observation.r"])
-                })
-            );
+            for names_nobody in [None, Some("")] {
+                assert_eq!(
+                    limit.check_token_patient(names_nobody, &other_scopes),
+                    Ok(())
+                );
+                assert_eq!(
+                    limit.check_token_patient(names_nobody, &patient_scopes),
+                    Err(AuthorizationServerError::PatientNotNamed {
+                        patient_scopes: owned_scopes(&["patient/Observation.r"])
+                    })
+                );
+            }
         }
     }
 

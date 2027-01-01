@@ -48,7 +48,7 @@ The [presented client change](<../../Domain/Client Explanation.md#item-Presented
 
 ### `StandingPatientAccessBody`
 
-The `patient/` scopes the app's [standing grant](<../../Domain/Grant Explanation.md#one-set-of-scopes-one-patient-limit>) already holds and who they reach, from which the card says what an approval gives beyond what it names.
+The FHIR scopes the app's [standing grant](<../../Domain/Grant Explanation.md#one-set-of-scopes-one-patient-limit>) already holds and its limit, from which the card says what an approval gives beyond what it names.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth_consents/get.rs StandingPatientAccessBody}}
 

@@ -491,14 +491,14 @@ async fn an_approval_whose_patients_do_not_hold_together_is_refused() {
 async fn a_grant_holding_no_patient_scope_asks_for_no_acknowledgement() {
     let (g, owner_token, db) = spin_up();
     seed_app(&db);
-    let request_id = park_request(&g, &db, "openid").await;
+    let request_id = park_request(&g, &db, "openid%20system%2FObservation.rs").await;
     let consent = get_oauth_consent(&g, &owner_token, &request_id).await;
     assert_eq!(consent["standingPatientAccess"], Value::Null);
     let res = approve(
         &g,
         &owner_token,
         &request_id,
-        &["openid"],
+        &["openid", "system/Observation.rs"],
         None,
         patients(&[]),
         false,
@@ -510,7 +510,7 @@ async fn a_grant_holding_no_patient_scope_asks_for_no_acknowledgement() {
     let consent = get_oauth_consent(&g, &owner_token, &request_id).await;
     assert_eq!(
         consent["standingPatientAccess"],
-        serde_json::json!({ "patientLimit": patients(&[]), "scopes": [] })
+        serde_json::json!({ "patientLimit": patients(&[]), "scopes": ["system/Observation.rs"] })
     );
     let res = approve(
         &g,

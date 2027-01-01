@@ -59,8 +59,9 @@ pub(crate) struct TokenResponse {
     /// §5.1; only its hash is persisted).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) refresh_token: Option<String>,
-    /// The SMART patient context: the FHIR `Patient` id the grant is bound
-    /// to. Present only when the grant binds one.
+    /// The SMART patient context: the FHIR `Patient` id this token is for,
+    /// its launch's or the one its approval named. Absent when neither named
+    /// one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) patient: Option<String>,
 }

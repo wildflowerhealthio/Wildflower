@@ -31,9 +31,9 @@ const OAuthConsentRegistrationSchema = Schema.Union(
 )
 
 /**
- * The `patient/` scopes an app's standing grant already holds, and who they
- * may reach. A grant holds one set of scopes for everyone in its limit, so an
- * approval that adds a patient brings them all of `scopes`, and one that adds
+ * The FHIR scopes an app's standing grant already holds, and who its
+ * `patient/` ones may reach. A grant holds one set of scopes for everyone in its limit, so an
+ * approval that adds a patient brings them those, and one that adds
  * a `patient/` scope brings it to everyone in `patientLimit`.
  */
 const StandingPatientAccessSchema = Schema.Struct({

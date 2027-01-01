@@ -115,6 +115,21 @@ describe('DeviceConsentCard', () => {
     expect(onDone).not.toHaveBeenCalled()
   })
 
+  test.each(['patient/Observation.r', 'patient/Observation.read'])(
+    'a requested %s can be turned off, whatever spelling the allowed scopes have',
+    async (patientScope) => {
+      const { user } = renderCard(
+        makeConsent({ startingScopes: [patientScope], allowedScopes: ['system/*.cruds'] }),
+        vi.fn()
+      )
+
+      await user.click(screen.getByRole('button', { name: /^Read$/ }))
+      await user.click(screen.getByRole('checkbox', { name: /Read/ }))
+
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' }).disabled).toBe(true)
+    }
+  )
+
   test('approves and finishes when the server records the grant', async () => {
     // Arrange
     runAuthedStub.mockResolvedValueOnce({ status: 'approved' })

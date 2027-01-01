@@ -111,7 +111,7 @@ codes, 90 days for the lineage). See the
   on a pending OAuth code-flow request. The consent carries a `registration`
   verdict (`registered` / `new` / `changed`); approving a `new` or `changed`
   one requires `acknowledgedRegistrationChange: true`. It also carries
-  `standingPatientAccess`, the `patient/` scopes the app's standing grant
+  `standingPatientAccess`, the FHIR scopes the app's standing grant
   already holds and its [patient limit](../docs/Jargon%20Explanation.md#patient-limit);
   approving for a patient outside the limit, or adding a `patient/` scope
   while the limit holds somebody else, requires

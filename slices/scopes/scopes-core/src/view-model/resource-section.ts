@@ -183,11 +183,14 @@ const fhirSectionsForDraft = <K extends 'fhirV1' | 'fhirV2'>(
 
   const sections: ResourceSection<K>[] = []
   for (const context of fhirContextsInOrder) {
-    // Grantability guard: only offer a context the envelope can actually grant at.
-    if (!availablePart.some((scope) => scope.context.covers(context))) continue
-
     const requestedHere = requestedPart.filter((scope) => scope.hasContext(context))
     const draftHere = draftPart.filter((scope) => scope.hasContext(context))
+    // Grantability guard: only offer a context the envelope can grant at in this
+    // kind's spelling. One the draft holds scopes at shows regardless, so that
+    // everything being granted can be seen and turned off.
+    if (draftHere.length === 0 && !availablePart.some((scope) => scope.context.covers(context))) {
+      continue
+    }
     const extraHere = extraResourcesFor(configuration, extra, kind, context)
     const isActive = activeContext !== undefined && Equal.equals(activeContext, context)
     if (draftHere.length === 0 && extraHere.length === 0 && !isActive) {

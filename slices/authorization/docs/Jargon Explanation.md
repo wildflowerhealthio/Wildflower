@@ -292,9 +292,9 @@ Approving a `new` or `changed` prompt requires the Owner's explicit
 `acknowledgedRegistrationChange` (the consent UI's "I recognise this app and this
 redirect address" checkbox) — the server rejects the approval without it.
 A standing [grant](#grant) holds one set of scopes for everyone in its
-[patient limit](#patient-limit). The consent carries the `patient/` scopes the
+[patient limit](#patient-limit). The consent carries the FHIR scopes the
 grant already holds and its limit as `standingPatientAccess`. Approving for a
-patient outside the limit gives the app those scopes for them too, whatever is
+patient outside the limit gives the app its `patient/` scopes for them too, whatever is
 ticked, and approving a new `patient/` scope gives it for everyone already in
 the limit. Either requires the Owner's explicit
 `acknowledgedPatientAccessWidening` (the consent UI's "Give this app all of
@@ -415,8 +415,9 @@ app's launch URL; the app forwards it to `/oauth/authorize`.
   expired launch a later mint has pruned. A request with no `launch` is plain
   OAuth.
 - **Patient:** when the context binds a patient, the consent approval must name
-  the same patient (`409 LaunchPatientMismatch` otherwise), and a standing
-  grant for another patient doesn't take the fast path.
+  the same patient (`409 LaunchPatientMismatch` otherwise), and a request for a
+  `patient/` scope takes the fast path only when the grant's
+  [patient limit](#patient-limit) admits them.
 
 ### AuthorizationCode
 

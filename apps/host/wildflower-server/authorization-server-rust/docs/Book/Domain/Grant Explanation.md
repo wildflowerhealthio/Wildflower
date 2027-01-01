@@ -21,7 +21,7 @@ The proof that the first two hold is {{#code-link apps/host/wildflower-server/au
 
 **A grant holds one set of scopes and one [limit](#item-PatientLimit): who its `patient/` scopes may reach, anyone or a set of patients.** The scopes apply to everyone in the limit alike; there are no scopes per patient. The limit bounds only `patient/` scopes. A `system/` or `user/` scope reaches every patient, whatever the limit says.
 
-**An approval only adds**, to the scopes and to the limit. So it can give somebody more than it names, in two ways: a patient it adds receives every `patient/` scope the grant already holds, and a `patient/` scope it adds reaches everyone already in the limit. Either one is shown on the consent card and acknowledged, or the approval is [refused](<../Capabilities/Access/OAuth Consents Explanation.md#item-ConsentDecider--approve_oauth_in>). The consent read carries what the card shows, as [`standingPatientAccess`](<../HTTP/Routes/Consent Routes Explanation.md#item-StandingPatientAccessBody>).
+**An approval only adds**, to the scopes and to the limit. So it can give somebody more than it names, in two ways: a patient it adds receives every `patient/` scope the grant already holds, and a `patient/` scope it adds reaches everyone already in the limit. In the code flow, either one is shown on the consent card and acknowledged, or the approval is [refused](<../Capabilities/Access/OAuth Consents Explanation.md#item-ConsentDecider--approve_oauth_in>). The consent read carries what the card shows, as [`standingPatientAccess`](<../HTTP/Routes/Consent Routes Explanation.md#item-StandingPatientAccessBody>). A device approval takes no such acknowledgement: nothing is ever issued on a device grant without another approval, so what it records gives nobody access.
 
 **The grant never says whom a token is for.** A token carries its launch's patient or, when the launch binds none, the one its approval names, who must be in the limit that approval sets. The tokens and refresh families an earlier approval earned keep the patient and scopes they were issued with.
 
@@ -65,7 +65,7 @@ Both flows' approvals ask this of the limit they approve, before anything is wri
 
 #### `would_widen_patient_access`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/grant.rs AuthorizationCodeGrant::would_widen_patient_access tests="tests::admitting_someone_to_the_standing_patient_scopes_widens_patient_access tests::adding_a_patient_scope_others_receive_widens_patient_access"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/grant.rs AuthorizationCodeGrant::would_widen_patient_access tests="tests::admitting_someone_to_the_standing_patient_scopes_widens_patient_access tests::adding_a_patient_scope_others_receive_widens_patient_access tests::the_shared_widening_cases_hold"}}
 
 ### `DeviceGrant`
 

@@ -144,8 +144,12 @@ which this doc assumes rather than repeats.
   token carries that patient and no other; the FHIR server is what confines
   the scope to them. A `user/` or `system/` scope reaches every patient
   whatever the limit says, so a request for only those isn't held to it. An
-  approval only ever adds, and one that would give a patient more than it
-  names is refused until the Owner acknowledges it.
+  approval only ever adds. In the code flow, one that would give a patient
+  more than it names is refused until the Owner acknowledges it; the
+  acknowledgement is a yes, not tied to the list the card showed, so a second
+  approval for the same app between the card loading and the tick can add to
+  what it covers. A device approval takes none, since nothing is issued on a
+  device grant without another approval.
 - **Codes carry no more than the browser's session.** An authorization code
   holds its approval's resource scopes narrowed to what the session of the
   browser that made the request holds, and `wildflower/launch` only if that
