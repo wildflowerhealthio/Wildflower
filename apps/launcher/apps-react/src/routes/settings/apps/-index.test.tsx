@@ -57,11 +57,14 @@ import {
 } from '../../../set-up-apps/set-up-apps-query.ts'
 import {
   APP_CATALOG,
+  FIRST_HOME_SCREEN,
   homeScreenStore,
   listingClients,
   SERVER_DOCS,
+  type ServerRequest,
   servingNothingElse,
   servingServerCatalog,
+  storedHomeScreenResource,
   stubServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
@@ -664,5 +667,129 @@ describe('Settings → Apps, restoring an app that came with the server', () => 
       screen.getByRole('button', { name: 'Restore Wildflower App Catalog' }) !== null,
       store.storedHomeScreen(),
     ]).toEqual([true, true, Option.some(HomeScreen.make([]))])
+  })
+})
+
+describe('Settings → Apps, resetting the home screen', () => {
+  // jsdom does not implement the native <dialog>; stub the two methods
+  // `ConfirmDialog` drives for these tests.
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function showModal(): void {
+      this.setAttribute('open', '')
+    }
+    HTMLDialogElement.prototype.close = function close(): void {
+      this.removeAttribute('open')
+      this.dispatchEvent(new Event('close'))
+    }
+  })
+
+  /** A home screen arranged by hand: the Server Docs, a bookmark, and Lister's app kept off. */
+  const arranged: HomeScreen.Type = {
+    entries: [HomeScreen.makeApp(SERVER_DOCS.softwareId), clinic],
+    keptOff: [LISTER.softwareId],
+  }
+
+  /** A server keeping `arranged`, with the apps it came with and Lister's set up, answering writes with `answerWrite` when given. */
+  const serving = (
+    answerWrite?: (request: ServerRequest) => Option.Option<Response>
+  ): ReturnType<typeof homeScreenStore> => {
+    const store = homeScreenStore(Option.some(storedHomeScreenResource(arranged, 1)))
+    stubServer((request) =>
+      Option.fromNullable(answerWrite).pipe(
+        Option.flatMap((answer) => answer(request)),
+        Option.orElse(() => store.answer(request)),
+        Option.orElse(() => listingClients([APP_CATALOG, SERVER_DOCS, LISTER])(request)),
+        Option.orElse(() => servingServerCatalog(request)),
+        Option.getOrElse(() => servingNothingElse(request))
+      )
+    )
+    return store
+  }
+
+  /** Clicks Reset home screen, then confirms it in the dialog. */
+  const resetAndConfirm = async (): Promise<void> => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset home screen' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reset home screen' }))
+  }
+
+  test('asks first, saying what is lost and that apps stay set up, then writes the first home screen over the version read, focus going to the list', async () => {
+    const store = serving()
+    renderAppsList()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset home screen' }))
+    const dialog = await screen.findByRole('dialog')
+    expect([dialog.textContent, store.writes()]).toEqual([
+      expect.stringContaining(
+        'Your home screen’s apps, bookmarks and the apps you chose to keep off it are cleared. It starts again with the apps that came with your server, and Home offers the other apps set up on your server again. Apps stay set up on your server. This can’t be undone.'
+      ),
+      [],
+    ])
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reset home screen' }))
+
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(Option.some(FIRST_HOME_SCREEN))
+    })
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('On your home screen')
+    })
+    expect([store.writes(), screen.queryByText('My clinic')]).toEqual([
+      [{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }],
+      null,
+    ])
+  })
+
+  test('writes nothing when the reader cancels', async () => {
+    const store = serving()
+    renderAppsList()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset home screen' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' })
+    )
+
+    expect([store.writes(), store.storedHomeScreen()]).toEqual([[], Option.some(arranged)])
+  })
+
+  test('says above its button that a home screen changed elsewhere first wasn’t reset, and shows the latest', async () => {
+    const store = serving()
+    renderAppsList()
+    await screen.findByText('My clinic')
+
+    // Meanwhile, in another tab: the bookmark taken off.
+    store.changeElsewhere(HomeScreen.make([HomeScreen.makeApp(SERVER_DOCS.softwareId)]))
+    await resetAndConfirm()
+
+    const alert = await screen.findByText(
+      /Your change wasn’t saved because your home screen was changed/
+    )
+    await waitFor(() => {
+      expect(screen.queryByText('My clinic')).toBeNull()
+    })
+    expect([
+      alert.compareDocumentPosition(screen.getByRole('button', { name: 'Reset home screen' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      store.storedHomeScreen(),
+    ]).toEqual([
+      Node.DOCUMENT_POSITION_FOLLOWING,
+      Option.some(HomeScreen.make([HomeScreen.makeApp(SERVER_DOCS.softwareId)])),
+    ])
+  })
+
+  test('says above its button that a failed save reset nothing, and keeps the home screen', async () => {
+    const store = serving(({ method }) =>
+      method === 'PUT' ? Option.some(new Response('', { status: 500 })) : Option.none()
+    )
+    renderAppsList()
+
+    await resetAndConfirm()
+
+    const alert = await screen.findByText('Your change wasn’t saved. Try again in a moment.')
+    expect([
+      alert.compareDocumentPosition(screen.getByRole('button', { name: 'Reset home screen' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      store.storedHomeScreen(),
+      screen.getByText('My clinic') !== null,
+    ]).toEqual([Node.DOCUMENT_POSITION_FOLLOWING, Option.some(arranged), true])
   })
 })

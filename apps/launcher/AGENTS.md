@@ -65,8 +65,11 @@ the host runs, in
     place; a later version is read-only; an earlier version is an older
     launcher's, shown as such, of which only the bookmarks are read; text
     that is no home screen at all is damaged; only those two may be replaced
-    (`startNewHomeScreen`, after a confirmation, keeping an older launcher's
-    bookmarks); a write changes only the
+    on Home (`startNewHomeScreen`, after a confirmation, keeping an older
+    launcher's bookmarks). `startNewHomeScreen` writes a first run's home
+    screen over the version read, followed by the bookmarks it is given, and
+    nothing else of what was stored; Settings' reset uses it with none. A
+    write changes only the
     home screen's `valueString` and sends every other field and extension back
     as read (`rewriteHomeScreenResource`). An entry's key is an app's
     `softwareId` or a bookmark's id (`entryKeyOf`). `readHomeScreen` searches
@@ -178,6 +181,15 @@ the host runs, in
     `app-catalog-core-js/registration`'s `addCatalogApp`, over the session)
     and puts it on the home screen; a refusal is said above the list in
     the App Catalog's words, and focus then goes to the home screen's list.
+    Last, Reset home screen (`-reset-home-screen.tsx`), offered over a stored
+    home screen this build can show: it asks first, saying the apps, bookmarks
+    and apps kept off are cleared and that apps stay set up on the server,
+    then writes the home screen a first run writes (the set-up apps the
+    server's own catalog lists, nothing kept off, so Home offers every other
+    set-up app again) over the version read, queued with the page's other
+    changes; a failed write is said above its button and the home screen
+    read again, and focus then goes to the home screen's list. It changes
+    nothing of the apps set up on the server.
     The page's "+" adds a bookmark, and a bookmark's page edits or removes it, focus then going
     to the list's heading. Removing a tile in edit mode is announced in a
     live region of its own (dnd-kit's takes only drag announcements); Dismiss
