@@ -40,7 +40,8 @@ const isSignInOver = (failure: unknown): boolean =>
  * removed in the App Catalog, in another tab. A failed read is tried once
  * more, not three times, since a page people open to launch something says
  * what it can't read rather than wait; a sign-in that is over, or without
- * the scope, isn't tried again at all.
+ * the scope, isn't tried again at all. A page mounting on a failed read
+ * doesn't send it again either: its navigation's loader just did.
  */
 const setUpAppsQueryOptions = (
   runAuthed: RunAuthed
@@ -50,6 +51,7 @@ const setUpAppsQueryOptions = (
     queryFn: () => runAuthed(readSetUpApps),
     staleTime: 0,
     refetchOnMount: ({ state }) => Date.now() - state.dataUpdatedAt > ONE_NAVIGATION_MS,
+    retryOnMount: false,
     retry: (failureCount, fiberFailure) => {
       const failure = unwrapFiberFailure(fiberFailure)
       return failureCount < 1 && !isSignInOver(failure) && !isInsufficientScopeBody(failure)
@@ -91,17 +93,21 @@ const FIRST_READ_WAIT_MS = 1000
 
 /**
  * For Home's loader: {@link readSetUpAppsUnlessServerNeedsUpdate}, waited on
- * for at most {@link FIRST_READ_WAIT_MS} when nothing has been read of the
- * apps yet, and not at all once something has: a later visit shows the apps
- * already read while it reads them again.
+ * for at most {@link FIRST_READ_WAIT_MS} the first time, and not at all once
+ * a read has answered or failed: a later visit shows the apps already read,
+ * or that they couldn't be, while it reads them again.
  */
 const readSetUpAppsWaitingTheFirstTime = async (
   queryClient: QueryClient,
   runAuthed: RunAuthed
 ): Promise<void> => {
-  const nothingReadYet = queryClient.getQueryData(SET_UP_APPS_QUERY_KEY) === undefined
+  const earlierRead = Option.fromNullable(queryClient.getQueryState(SET_UP_APPS_QUERY_KEY))
+  const isFirstRead = !Option.exists(
+    earlierRead,
+    ({ dataUpdatedAt, errorUpdatedAt }) => dataUpdatedAt > 0 || errorUpdatedAt > 0
+  )
   const read = readSetUpAppsUnlessServerNeedsUpdate(queryClient, runAuthed)
-  if (!nothingReadYet) return
+  if (!isFirstRead) return
   await Effect.promise(() => read).pipe(
     Effect.timeoutOption(Duration.millis(FIRST_READ_WAIT_MS)),
     Effect.runPromise

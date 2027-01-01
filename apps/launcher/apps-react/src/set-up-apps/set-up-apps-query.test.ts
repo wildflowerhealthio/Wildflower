@@ -134,4 +134,19 @@ describe('readSetUpAppsWaitingTheFirstTime', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(waited).toHaveBeenCalledOnce()
   })
+
+  test('does not wait once a read has failed: a later visit says so at once', async () => {
+    stubServer(() => Response.json({ error: 'Unauthorized' }, { status: 401 }))
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(['server-support'], true)
+    await readSetUpAppsWaitingTheFirstTime(queryClient, testRunAuthed)
+    vi.useFakeTimers()
+    stubSilentServer()
+    const waited = vi.fn()
+
+    void readSetUpAppsWaitingTheFirstTime(queryClient, testRunAuthed).then(waited)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(waited).toHaveBeenCalledOnce()
+  })
 })
