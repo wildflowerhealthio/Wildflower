@@ -1,5 +1,13 @@
 import { focusManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render as renderInDom,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import {
   HomeScreen,
   HomeScreenText,
@@ -120,6 +128,10 @@ const LISTER = {
   logo: Option.none(),
 }
 
+/** Renders `ui` in a query client of its own, as the page's links read the App Catalog's address through one. */
+const render = (ui: ReactNode): ReturnType<typeof renderInDom> =>
+  renderInDom(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>)
+
 /** The apps set up on the server, read as `setUpApps`. */
 const readAs = (setUpApps: readonly SetUpApp[]): SetUpAppsOnPage => ({
   reading: SetUpAppsReading.Read({ setUpApps }),
@@ -173,7 +185,7 @@ describe('<AppsListBody>', () => {
     ])
   })
 
-  test('says where apps are added when the App Catalog isn’t set up', () => {
+  test('opens the App Catalog at its own address, for this server, when it isn’t set up', async () => {
     render(
       <AppsListBody
         storedHomeScreen={storedWith([])}
@@ -185,8 +197,11 @@ describe('<AppsListBody>', () => {
 
     expect([
       screen.getByText(/Apps are added to your server/).textContent,
-      screen.queryByRole('link', { name: 'Open the App Catalog' }),
-    ]).toEqual(['Apps are added to your server in the App Catalog.', null])
+      (await screen.findByRole('link', { name: 'Open the App Catalog' })).getAttribute('href'),
+    ]).toEqual([
+      'Apps are added to your server in the App Catalog.',
+      'https://app-catalog.wildflowerhealth.io/?iss=https%3A%2F%2Fserver.example',
+    ])
   })
 
   test('lists the home screen’s entries in its order, its apps by their clients’ names, and none that isn’t set up', () => {
@@ -343,7 +358,7 @@ describe('<AppsListBody>', () => {
 })
 
 describe('<AppsListBody> while the apps set up on the server can’t be read', () => {
-  test('lists the home screen’s bookmarks under a notice with Try again, and offers no app', () => {
+  test('lists the home screen’s bookmarks under a notice with Try again, offers no app, and opens the App Catalog at its own address', async () => {
     const readAgain = vi.fn()
     render(
       <AppsListBody
@@ -367,14 +382,39 @@ describe('<AppsListBody> while the apps set up on the server can’t be read', (
         .getAllByRole('listitem')
         .map((row) => row.textContent),
       screen.queryByText('Not on your home screen'),
-      screen.queryByRole('link', { name: 'Open the App Catalog' }),
+      (await screen.findByRole('link', { name: 'Open the App Catalog' })).getAttribute('href'),
       readAgain.mock.calls.length,
     ]).toEqual([
       '⚠Error: Couldn’t read the apps set up on your server. Try again in a moment.',
       ['My clinicclinic.example'],
       null,
-      null,
+      'https://app-catalog.wildflowerhealth.io/?iss=https%3A%2F%2Fserver.example',
       1,
+    ])
+  })
+})
+
+describe('<AppsListBody> while the list is unread and the home screen holds only apps', () => {
+  test('says nothing of an empty home screen, only the notice', () => {
+    render(
+      <AppsListBody
+        storedHomeScreen={storedWith([HomeScreen.makeApp(APP_CATALOG.softwareId)])}
+        setUpAppsOnPage={{
+          reading: SetUpAppsReading.Unread({ failure: Option.some(new Error('Bad Gateway')) }),
+          isReading: false,
+          readAgain: () => undefined,
+        }}
+        homeScreenEdits={homeScreenEditsRecording()}
+        serverHasWhatTheLauncherNeeds={Option.some(true)}
+      />
+    )
+
+    expect([
+      screen.getByRole('alert').textContent,
+      screen.queryByText('Nothing is on your home screen.'),
+    ]).toEqual([
+      '⚠Error: Couldn’t read the apps set up on your server. Try again in a moment.',
+      null,
     ])
   })
 })

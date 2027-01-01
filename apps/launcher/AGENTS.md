@@ -154,14 +154,21 @@ the host runs, in
     on a launch notice puts focus back on its tile, on the first tile left
     when that one was taken off, or on the Settings gear when none is left.
     With nothing on the home screen, Home says to add apps in Settings, or,
-    with none set up on the server, that apps are added in the App Catalog. A tile loads its app's
+    with none set up on the server, that apps are added in the App Catalog,
+    with a link to its own address opened for this server
+    (`appCatalogPageFor`, `?iss=`), as Settings → Apps gives when the App
+    Catalog isn't known to be set up. Neither page calls a home screen
+    holding apps it can't yet name empty, and a launch that failed because
+    the list couldn't be read isn't said again beneath the page's own
+    notice. A tile loads its app's
     logo from the host its client named, which sees the reader's IP address;
     logos are sent no referrer. The launcher's walkthrough
     (`-home-walkthrough.ts`) points at the controls carrying
     `walkthroughAnchor` and at the tiles of the App Catalog and the Server
     Docs by their `softwareId`s (`appTileAnchor`), the apps a first run puts
-    on the home screen; a step whose tile isn't on the page drops out, so
-    with nothing on the home screen only the Settings gear's step shows.
+    on the home screen; it waits until the list of clients is read; a step
+    whose tile isn't on the page drops out, so with nothing on the home
+    screen only the Settings gear's step shows.
 - `databases/` — `databases-core-js`, the `/databases` `HttpApi` and client,
   and `databases-react`, the `/settings/databases` screen.
 - `request-log/` — `request-log-core-js`, the `/requests` `HttpApi` and client,

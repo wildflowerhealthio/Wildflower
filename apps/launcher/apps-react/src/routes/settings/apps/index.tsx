@@ -1,18 +1,14 @@
 // oxlint-disable import/max-dependencies -- the page composes the home screen, the apps set up and their notices
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
-  findSetUpApp,
   HomeScreen,
   HomeScreenText,
   type HomeTile,
   launchPageHostOf,
   makeAppsNotOnHomeScreen,
   makeHomeTiles,
-  SERVER_CATALOG_SOFTWARE_IDS,
-  type SetUpApp,
   type StoredHomeScreen,
 } from '@wildflowerhealthio/apps-core-js'
-import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   AsyncErrorView,
   ItemList,
@@ -46,6 +42,7 @@ import {
   useSetUpAppsReading,
 } from '../../../set-up-apps/set-up-apps-query.ts'
 import { SetUpAppsUnreadNotice } from '../../../set-up-apps/set-up-apps-unread-notice.tsx'
+import { AppCatalogNote } from './-app-catalog-note.tsx'
 import { AppsNotOnHomeScreen } from './-apps-not-on-home-screen.tsx'
 
 /** The row of one home-screen tile: a bookmark links to its page; an app shows its name and where it comes from. */
@@ -94,6 +91,12 @@ const HomeScreenEntries = ({
   readonly focusesEntries: boolean
 }): JSX.Element => {
   const setUpApps = setUpAppsOf(setUpAppsOnPage.reading)
+  // With nothing listed, the home screen is said to be empty only when it
+  // is: one holding apps the unread list can't name says nothing more than
+  // the notice.
+  const isEmpty =
+    Option.isSome(setUpApps) ||
+    !Array.some(HomeScreen.knownEntriesOf(homeScreen), ({ type }) => type === 'app')
   // While the apps set up are unread, nothing names an app: only bookmarks
   // are listed, and no app is offered.
   const homeTiles = makeHomeTiles(
@@ -116,6 +119,13 @@ const HomeScreenEntries = ({
     focusAfterAdding.current = false
     entriesHeadingRef.current?.focus()
   })
+  const emptyHomeScreenNote = isEmpty ? (
+    <p className="text-body-2">
+      <span ref={entriesHeadingRef} tabIndex={-1}>
+        Nothing is on your home screen.
+      </span>
+    </p>
+  ) : null
   return (
     <>
       <HomeScreenSaveNotice saveFailure={homeScreenEdits.saveFailure} />
@@ -131,11 +141,7 @@ const HomeScreenEntries = ({
           items={Array.map(homeTiles, rowOfHomeTile)}
         />
       ) : (
-        <p className="text-body-2">
-          <span ref={entriesHeadingRef} tabIndex={-1}>
-            Nothing is on your home screen.
-          </span>
-        </p>
+        emptyHomeScreenNote
       )}
       <UnknownEntriesNote homeScreen={homeScreen} />
       {setUpApps.pipe(
@@ -155,39 +161,6 @@ const HomeScreenEntries = ({
     </>
   )
 }
-
-/**
- * Where apps are added to the server: the App Catalog, opened like any app
- * when it is known to be set up, through Home's launch route.
- */
-const AppCatalogNote = ({
-  setUpApps,
-}: {
-  readonly setUpApps: Option.Option<readonly SetUpApp[]>
-}): JSX.Element =>
-  Option.flatMap(setUpApps, (readSetUpApps) =>
-    findSetUpApp(readSetUpApps, SERVER_CATALOG_SOFTWARE_IDS.appCatalog)
-  ).pipe(
-    Option.map(({ softwareId }) => (
-      <>
-        <p key="note" className="text-body-3">
-          Apps are added to your server, and removed, in the App Catalog.
-        </p>
-        <Link
-          key="open"
-          to="/home/launch/$id"
-          params={{ id: HomeScreen.appKeyOf(softwareId) }}
-          className={cn('button', 'button-2', 'outline')}
-          rel="nofollow noreferrer"
-        >
-          Open the App Catalog
-        </Link>
-      </>
-    )),
-    Option.getOrElse(() => (
-      <p className="text-body-3">Apps are added to your server in the App Catalog.</p>
-    ))
-  )
 
 interface AppsListBodyProps {
   readonly storedHomeScreen: Option.Option<StoredHomeScreen>

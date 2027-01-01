@@ -53,7 +53,8 @@ afterEach(() => {
  */
 const renderHomeAt = (
   path: string,
-  homeScreen: HomeScreen.Type = FIRST_HOME_SCREEN
+  homeScreen: HomeScreen.Type = FIRST_HOME_SCREEN,
+  { setUpAppsRead = true }: { readonly setUpAppsRead?: boolean } = {}
 ): ReturnType<typeof createMemoryHistory> => {
   const history = createMemoryHistory({ initialEntries: [path] })
   // Home's reads, the home screen and the apps set up on a new server, are
@@ -69,7 +70,8 @@ const renderHomeAt = (
     })
   )
   queryClient.setQueryData(['server-support'], true)
-  queryClient.setQueryData(SET_UP_APPS_QUERY_KEY, serverCatalogSetUpApps)
+  // Left out, the apps set up are read through `runAuthed`, which fails.
+  if (setUpAppsRead) queryClient.setQueryData(SET_UP_APPS_QUERY_KEY, serverCatalogSetUpApps)
   const runAuthed: RunAuthed = () => Promise.reject(new Error('the home screen is already read'))
   const router = createRouter({
     routeTree,
@@ -174,6 +176,15 @@ describe("the launcher's walkthrough", () => {
 
     // Assert
     expect(anchorsOnPage()).toStrictEqual([LauncherWalkthroughAnchor.settings])
+  })
+
+  it('should wait until the apps set up on the server are read', async () => {
+    // Arrange / Act: a first visit, whose read of the apps fails.
+    renderHomeAt('/home', FIRST_HOME_SCREEN, { setUpAppsRead: false })
+    await screen.findByRole('button', { name: 'Try again' }, { timeout: POPOVER_TIMEOUT_MS })
+
+    // Assert
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('should open on a first visit, and stay closed once skipped', async () => {

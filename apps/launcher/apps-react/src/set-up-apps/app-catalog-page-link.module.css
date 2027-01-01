@@ -1,0 +1,4 @@
+/* Sized to its text, as the page's other buttons are, whatever its container. */
+.app-catalog-page-link {
+  align-self: flex-start;
+}

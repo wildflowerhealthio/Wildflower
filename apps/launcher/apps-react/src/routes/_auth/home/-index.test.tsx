@@ -76,7 +76,7 @@ import {
   stubServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
-import { LaunchProblem, rememberLaunchProblem } from './-launch-error.ts'
+import { LaunchProblem, rememberLaunchProblem, SET_UP_APPS_UNREAD } from './-launch-error.ts'
 import { AppsHomeBody, AppsHomeError, dragAnnouncementsOf } from './index.tsx'
 
 routeContext.runAuthed = testRunAuthed
@@ -475,6 +475,45 @@ describe('tiles', () => {
     ])
   })
 
+  test('while the list of clients can’t be read, a home screen of apps alone is not said to be empty', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog])))
+    stubServer((request) =>
+      request.path === '/authorization/clients'
+        ? new Response('Bad Gateway', { status: 502 })
+        : server(store)(request)
+    )
+    renderWithQueryClient(<HomeUnderTest />)
+
+    await screen.findByRole('button', { name: 'Try again' }, { timeout: GIVES_UP_WITHIN_MS })
+    expect([
+      screen.queryByText(/Nothing is on your home screen/),
+      screen.queryByText(/Reading the apps/),
+    ]).toEqual([null, null])
+  })
+
+  test('a launch that couldn’t read the list isn’t said again beneath the page’s own notice', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
+    stubServer((request) =>
+      request.path === '/authorization/clients'
+        ? new Response('Bad Gateway', { status: 502 })
+        : server(store)(request)
+    )
+    const appCatalogKey = HomeScreen.entryKeyOf(appCatalog)
+    renderWithQueryClient(
+      <>
+        <RememberingLaunchProblem entryKey={appCatalogKey} problem={SET_UP_APPS_UNREAD} />
+        <HomeUnderTest launchError={appCatalogKey} />
+      </>
+    )
+
+    await screen.findByRole('button', { name: 'Try again' }, { timeout: GIVES_UP_WITHIN_MS })
+    expect([
+      screen.getAllByText('Couldn’t read the apps set up on your server. Try again in a moment.')
+        .length,
+      screen.queryByRole('button', { name: 'Dismiss' }),
+    ]).toEqual([1, null])
+  })
+
   test('while the list of clients can’t be read, bookmarks can still be removed', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
     stubServer((request) =>
@@ -555,9 +594,13 @@ describe('tiles', () => {
     stubServer(server(store, () => []))
     renderWithQueryClient(<HomeUnderTest />)
 
-    expect((await screen.findByText(/Nothing is on your home screen/)).textContent).toBe(
-      'Nothing is on your home screen, and no app is set up on your server yet. Apps are added to your server in the App Catalog.'
-    )
+    expect([
+      (await screen.findByText(/Nothing is on your home screen/)).textContent,
+      (await screen.findByRole('link', { name: 'Open the App Catalog' })).getAttribute('href'),
+    ]).toEqual([
+      'Nothing is on your home screen, and no app is set up on your server. Apps are added to your server in the App Catalog.',
+      `https://app-catalog.wildflowerhealth.io/?iss=${encodeURIComponent(SERVER_ORIGIN)}`,
+    ])
   })
 
   test('take nothing off when the home screen is newer than the list of clients the page holds', async () => {

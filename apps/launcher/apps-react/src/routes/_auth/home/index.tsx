@@ -40,8 +40,8 @@ import {
   walkthroughAnchor,
 } from '@wildflowerhealthio/walkthrough-core'
 import { Walkthrough } from '@wildflowerhealthio/walkthrough-react'
-import { Array, Either, Match, Option, Schema } from 'effect'
-import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
+import { Array, Either, Equal, Match, Option, Schema } from 'effect'
+import { Fragment, type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { useAppsNotSetUpTakenOff } from '../../../home-screen/apps-not-set-up.ts'
 import { runFirstRun } from '../../../home-screen/first-run.ts'
@@ -62,6 +62,7 @@ import { ServerNeedsUpdate } from '../../../home-screen/server-needs-update.tsx'
 import { UnknownEntriesNote } from '../../../home-screen/unknown-entries-note.tsx'
 import { useRunAuthed } from '../../../router-context.ts'
 import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.ts'
+import { AppCatalogPageLink } from '../../../set-up-apps/app-catalog-page-link.tsx'
 import {
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
@@ -79,7 +80,12 @@ import {
   useHomeWalkthrough,
 } from './-home-walkthrough.ts'
 import type { LaunchProblem } from './-launch-error.ts'
-import { forgetLaunchProblem, rememberLaunchProblem, useLaunchProblem } from './-launch-error.ts'
+import {
+  forgetLaunchProblem,
+  rememberLaunchProblem,
+  SET_UP_APPS_UNREAD,
+  useLaunchProblem,
+} from './-launch-error.ts'
 import { launchApp, type LaunchContext } from './-launch.ts'
 import { type LaunchPlace, SortableHomeTile, tileNameOf } from './-tiles.tsx'
 import tileStyles from '../../../styles/app-tiles.module.css'
@@ -437,7 +443,18 @@ const HomeTiles = ({
     homeScreen,
     Option.getOrElse(setUpApps, () => [])
   )
-  const launchProblem = useLaunchProblem(launchError)
+  // The page says itself that it couldn't read the apps set up: a launch
+  // that failed for that reason isn't said a second time.
+  const launchProblem = useLaunchProblem(launchError).pipe(
+    Option.filter(
+      (problem) =>
+        !(
+          Equal.equals(problem, SET_UP_APPS_UNREAD) &&
+          SetUpAppsReading.$is('Unread')(setUpAppsOnPage.reading) &&
+          Option.isSome(setUpAppsOnPage.reading.failure)
+        )
+    )
+  )
   // Dismiss takes focus back to the tile the notice was about, not to the
   // top of the page, where the notice was.
   const dismissLaunchProblem = (): void => {
@@ -567,13 +584,22 @@ const HomeTiles = ({
         </DndContext>
       ) : (
         setUpApps.pipe(
-          Option.map((readSetUpApps) => (
-            <p key="empty" className="text-body-2">
-              {Array.isNonEmptyReadonlyArray(readSetUpApps)
-                ? 'Nothing is on your home screen. Add the apps set up on your server in Settings, under Apps.'
-                : 'Nothing is on your home screen, and no app is set up on your server yet. Apps are added to your server in the App Catalog.'}
-            </p>
-          )),
+          Option.map((readSetUpApps) =>
+            Array.isNonEmptyReadonlyArray(readSetUpApps) ? (
+              <p key="empty" className="text-body-2">
+                Nothing is on your home screen. Add the apps set up on your server in Settings,
+                under Apps.
+              </p>
+            ) : (
+              <Fragment key="none-set-up">
+                <p className="text-body-2">
+                  Nothing is on your home screen, and no app is set up on your server. Apps are
+                  added to your server in the App Catalog.
+                </p>
+                <AppCatalogPageLink />
+              </Fragment>
+            )
+          ),
           // Still reading, with nothing yet to show: say so, never a blank page.
           Option.getOrElse(() =>
             SetUpAppsReading.$is('Unread')(setUpAppsOnPage.reading) &&
@@ -799,7 +825,12 @@ const AppsHomeScreen = (): JSX.Element => {
       />
       <Walkthrough
         steps={LAUNCHER_WALKTHROUGH_STEPS}
-        open={walkthrough.open && edit !== true && showsTiles}
+        open={
+          walkthrough.open &&
+          edit !== true &&
+          showsTiles &&
+          Option.isSome(setUpAppsOf(setUpAppsOnPage.reading))
+        }
         onFinish={walkthrough.finish}
         onSkip={walkthrough.skip}
         onPostpone={walkthrough.postpone}

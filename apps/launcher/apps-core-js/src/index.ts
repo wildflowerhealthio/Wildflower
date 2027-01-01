@@ -44,6 +44,7 @@ export { makeLaunchTarget } from './launch/launch-target.ts'
 export type { LaunchTargetParts } from './launch/launch-target.ts'
 export { hasWhatTheLauncherNeeds, readServerSupport } from './server-support.ts'
 export type { ServerSupport } from './server-support.ts'
+export { appCatalogPageFor, signedInAppCatalogPage } from './set-up-apps/app-catalog-page.ts'
 export {
   readServerCatalogSoftwareIds,
   SERVER_CATALOG_SOFTWARE_IDS,
