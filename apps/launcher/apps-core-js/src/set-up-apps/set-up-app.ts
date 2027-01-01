@@ -8,6 +8,7 @@
 
 import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
 import type { Client } from '@wildflowerhealthio/authorization-core/domain'
+import { isLoopbackHost } from '@wildflowerhealthio/authorization-core/smart-client'
 import { Array, Effect, Option, Schema } from 'effect'
 
 /**
@@ -15,12 +16,6 @@ import { Array, Effect, Option, Schema } from 'effect'
  * an app by it: on the home screen, and as `$set-context`'s `appID`.
  */
 const SoftwareId = Schema.NonEmptyTrimmedString
-
-/** Whether `hostname`, as a `URL` writes it, is a loopback host: `localhost`, `127.0.0.0/8` or `[::1]`. */
-const isLoopbackHostname = (hostname: string): boolean =>
-  hostname.toLowerCase() === 'localhost' ||
-  hostname === '[::1]' ||
-  /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)
 
 /**
  * A page the launcher sends the browser to with a launch: an absolute
@@ -33,7 +28,7 @@ const LaunchPage = Schema.String.pipe(
     if (!URL.canParse(text)) return `${JSON.stringify(text)} is not a URL`
     const url = new URL(text)
     const httpsOrLoopback =
-      url.protocol === 'https:' || (url.protocol === 'http:' && isLoopbackHostname(url.hostname))
+      url.protocol === 'https:' || (url.protocol === 'http:' && isLoopbackHost(url.hostname))
     if (!httpsOrLoopback) {
       return `${JSON.stringify(text)} is neither https nor http to a loopback host`
     }

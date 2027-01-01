@@ -101,8 +101,7 @@ the host runs, in
     doesn't advertise what the launcher needs gets one state saying it needs
     an update, the same on Settings → Apps, and nothing is read of its apps or
     written (`useSetUpAppsReading`). No page depends on the list of clients
-    as a whole: while it is unread, or its read failed (after the query
-    client's usual tries), Home and Settings → Apps show the home screen's
+    as a whole: while it is unread, or its read failed, Home and Settings → Apps show the home screen's
     bookmarks, no app (nothing names one) and nothing offered to add, and say
     above them "Couldn’t read the apps set up on your server. Try again in a
     moment." with Try again (`SetUpAppsUnreadNotice`), which stays, reading

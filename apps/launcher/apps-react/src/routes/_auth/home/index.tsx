@@ -443,17 +443,11 @@ const HomeTiles = ({
     homeScreen,
     Option.getOrElse(setUpApps, () => [])
   )
-  // The page says itself that it couldn't read the apps set up: a launch
-  // that failed for that reason isn't said a second time.
+  // The page reads the apps set up again and says itself when it can't: a
+  // launch that failed for that reason is neither said a second time nor
+  // left up over the apps once they are read.
   const launchProblem = useLaunchProblem(launchError).pipe(
-    Option.filter(
-      (problem) =>
-        !(
-          Equal.equals(problem, SET_UP_APPS_UNREAD) &&
-          SetUpAppsReading.$is('Unread')(setUpAppsOnPage.reading) &&
-          Option.isSome(setUpAppsOnPage.reading.failure)
-        )
-    )
+    Option.filter((problem) => !Equal.equals(problem, SET_UP_APPS_UNREAD))
   )
   // Dismiss takes focus back to the tile the notice was about, not to the
   // top of the page, where the notice was.
@@ -774,11 +768,11 @@ const AppsHomeBody = ({
 }
 
 /**
- * Owner-facing apps landing. The route `loader` reads the home screen and
- * the apps set up on the server into the shared
- * `QueryClient`, so the component renders them synchronously from cache;
- * read failures propagate to the route's `errorComponent`,
- * {@link AppsHomeError}.
+ * Owner-facing apps landing. The route `loader` reads the home screen into
+ * the shared `QueryClient`, so the component renders it synchronously from
+ * cache; a failure of that read propagates to the route's `errorComponent`,
+ * {@link AppsHomeError}. The loader only starts the read of the apps set up
+ * on the server: the page shows them once read, or a notice that it couldn't.
  *
  * The search params live in the URL, not in component state, so each change
  * to one keeps the others: a launch outcome arriving while the screen is being

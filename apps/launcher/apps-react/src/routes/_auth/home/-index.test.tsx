@@ -515,6 +515,21 @@ describe('tiles', () => {
     ]).toEqual([1, null])
   })
 
+  test('a launch that couldn’t read the apps says nothing over them once the page has', async () => {
+    const appCatalogKey = HomeScreen.entryKeyOf(appCatalog)
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog])))
+    stubServer(server(store))
+    renderWithQueryClient(
+      <>
+        <RememberingLaunchProblem entryKey={appCatalogKey} problem={SET_UP_APPS_UNREAD} />
+        <HomeUnderTest launchError={appCatalogKey} />
+      </>
+    )
+
+    await screen.findByRole('link', { name: 'Wildflower App Catalog' })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   test('while the list of clients can’t be read, bookmarks can still be removed', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
     stubServer((request) =>

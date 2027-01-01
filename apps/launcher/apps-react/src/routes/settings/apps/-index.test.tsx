@@ -463,6 +463,29 @@ describe('<AppsListBody> rows', () => {
 })
 
 describe('Settings → Apps against a server', () => {
+  test('the first app added to an empty home screen takes focus to the list it starts', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([])))
+    stubServer((request) =>
+      store.answer(request).pipe(
+        Option.orElse(() => listingClients([SERVER_DOCS])(request)),
+        Option.getOrElse(() => servingNothingElse(request))
+      )
+    )
+    renderAppsList()
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Add Wildflower Server Docs to home screen' })
+    )
+
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(
+        Option.some(HomeScreen.make([HomeScreen.makeApp(SERVER_DOCS.softwareId)]))
+      )
+    })
+    await screen.findByText('On your home screen')
+    expect(document.activeElement?.textContent).toBe('On your home screen')
+  })
+
   test('Add to home screen writes over the version read, and focus follows the app to its new list', async () => {
     const store = homeScreenStore(
       Option.some(HomeScreen.make([HomeScreen.makeApp(APP_CATALOG.softwareId)]))
