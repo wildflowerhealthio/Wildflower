@@ -33,9 +33,9 @@ import {
  *   which is where it goes. It is in no combination, as the terminal constituent
  *   or as another.
  * - `RecordIsNotTerminal`: `record` is combined into an incoming record
- *   already, so it is another record's constituent and not terminal. It is
- *   taken out of that combination first, by any other choice; its terminal record
- *   stands for it in a combination meanwhile.
+ *   already, so it is another record's constituent and not terminal. Its
+ *   terminal record stands for it in a combination, until an answer that
+ *   does not combine it.
  */
 type CombineRefusal = Data.TaggedEnum<{
   UndefinedForConstituents: { readonly record: RecordKey.Type }
@@ -136,8 +136,8 @@ const entryInCombination = (entry: PlanEntry.Type): Either.Either<PlanEntry.Type
  * @remarks
  * Nothing is copied from the other constituents by this. What is wanted of
  * them is in the edit (`synthesizedCombinationOf` makes one to start from), and from
- * then on it is the terminal record's edit and nothing more: it stays
- * when a combination is undone, a choice it does not stand under removes it
+ * then on it is the terminal record's edit and nothing more: an
+ * answer given again clears it, a choice it does not stand under removes it
  * (`PlanEntry.keepsEdit`: a server record chosen for a record that had
  * none), and a read again drops it, as it drops every edit.
  */

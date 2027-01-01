@@ -145,31 +145,42 @@ const withAnswersApplied = (plan: ImportPlan.Type): ImportPlan.Type =>
   )
 
 /**
- * The keys of the records whose edit, made in their own sheet, answering
- * `answer` removes: each edited one it combines that no answer before it
- * did.
+ * The keys of the records whose edit, made in their own sheet, is gone from
+ * `after`, `before` once the question about the record under `key` is
+ * answered: each edited one it combines that the answer before it did not,
+ * and each whose edit its choices move the start of
+ * (`ImportPlan.keysWithEditRemoved`), as those of records that go into one
+ * existing record after one it combines.
  *
  * @remarks
  * The combined record is an edit of its first record, as built or as the
  * reviewer edited it. That one is the answer's (`editOfCombined`), and is
- * not among these: who changes the ticks says what becomes of it.
+ * not among these: who changes the ticks says what becomes of it. And a
+ * record it combines first can hold that edit in place of its own, so the
+ * two plans alone do not say that its own is gone.
  */
-const editsRemovedByAnswer = (
-  plan: ImportPlan.Type,
-  key: RecordKey.Type,
-  answer: SamePersonQuestion.Answer
-): readonly RecordKey.Type[] => {
-  const combinedBefore = HashSet.fromIterable(
+const editsRemovedByAnswer = ({
+  before,
+  after,
+  key,
+}: {
+  readonly before: ImportPlan.Type
+  readonly after: ImportPlan.Type
+  readonly key: RecordKey.Type
+}): readonly RecordKey.Type[] => {
+  const keysCombinedIn = (plan: ImportPlan.Type): readonly RecordKey.Type[] =>
     Option.match(ImportPlan.samePersonQuestionAbout(plan, key), {
       onNone: () => [],
-      onSome: ({ answer: before }) => SamePersonQuestion.keysCombinedBy(before),
+      onSome: ({ answer }) => SamePersonQuestion.keysCombinedBy(answer),
     })
+  const combinedBefore = HashSet.fromIterable(keysCombinedIn(before))
+  const editedAndNowCombined = keysCombinedIn(after).filter((combined) =>
+    Option.exists(ImportPlan.get(before, combined), RecordReviewed.isEdited)
   )
-  return SamePersonQuestion.keysCombinedBy(answer).filter(
-    (ticked) =>
-      !HashSet.has(combinedBefore, ticked) &&
-      Option.exists(ImportPlan.get(plan, ticked), RecordReviewed.isEdited)
-  )
+  return Arr.dedupe([
+    ...editedAndNowCombined,
+    ...ImportPlan.keysWithEditRemoved({ before, after }),
+  ]).filter((removed) => !HashSet.has(combinedBefore, removed))
 }
 
 export { answerSamePersonQuestion, combinedRecordOf, editsRemovedByAnswer, withAnswersApplied }

@@ -52,8 +52,14 @@ const makeConfirmScope = (
       ChoiceMade: ({ keys }) => scopeOfChoices(keys, removed),
       ChoicesReset: ({ keys }) => scopeOfChoices(keys, removed),
       ExistingRecordPicked: ({ key }) => scopeOfChoices([key], removed),
-      SamePersonQuestionAnswered: () =>
-        ChoiceChangeConfirmScope.SamePersonAnswer({ editsRemoved: removed.length }),
+      SamePersonQuestionAnswered: ({ answer: { onePerson } }) => {
+        const isOfCombinedOnly = removed.every((key) =>
+          onePerson.some((combined) => RecordKeyed.sameKey(combined, key))
+        )
+        return isOfCombinedOnly
+          ? ChoiceChangeConfirmScope.SamePersonAnswer({ editsRemoved: removed.length })
+          : ChoiceChangeConfirmScope.RecordsAndLaterRecords({ editsRemoved: removed.length })
+      },
     })
   )
 

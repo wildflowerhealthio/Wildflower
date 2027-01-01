@@ -32,8 +32,13 @@ import {
 } from '../testing/import-plan.test-helpers.ts'
 import { plannedBatchOf } from '../testing/planned-batch.test-helpers.ts'
 import { planAsSuggestedOf, resolutionOf } from '../testing/resolve-plan.test-helpers.ts'
-import { answerSamePersonQuestion, combinedRecordOf } from './answer-same-person-question.ts'
+import {
+  answerSamePersonQuestion,
+  combinedRecordOf,
+  withAnswersApplied,
+} from './answer-same-person-question.ts'
 import { carryChoicesOver } from './carry-choices-over.ts'
+import { chooseExisting } from './choose-existing.ts'
 import { countTotals } from './resolve/count-totals.ts'
 import * as ReviewMachine from './review-machine.ts'
 import { reviewOf } from './review.ts'
@@ -248,6 +253,36 @@ describe('The edit a reviewer made of a record a question asks about', () => {
       ]),
     }).toEqual({ kept: [keyOf(fromLab)], alone: [], ofAnswerBefore: [] })
   })
+
+  it('should be said to be removed from a record left unticked, when one before it into the same server record is combined', () => {
+    // Arrange: two people left apart both go into one server record, the later one edited
+    const apart = [fromPharmacy, fromClinic].reduce(
+      (plan, fileSetRecord) =>
+        Option.getOrThrow(chooseExisting(plan, keyOf(fileSetRecord), storedTyra)),
+      answered(asked(), [])
+    )
+    const clinicEdited = ImportPlan.setEdit(
+      apart,
+      keyOf(fromClinic),
+      Option.some({ ...storedTyra, gender: 'other' })
+    )
+    const answer = {
+      onePerson: [fromLab, fromPharmacy].map(keyOf),
+      editOfCombined: Option.none(),
+    }
+
+    // Act
+    const removed = ReviewMachine.editsRemovedBy({
+      state: {
+        ...ReviewMachine.startReviewing(plannedBatchOf(asked())),
+        review: reviewOf(plannedBatchOf(clinicEdited)),
+      },
+      event: ReviewMachine.Event.SamePersonQuestionAnswered({ key: keyOf(fromLab), answer }),
+    })
+
+    // Assert
+    expect(removed).toEqual([keyOf(fromClinic)])
+  })
 })
 
 describe('A record a same-person question asks about', () => {
@@ -313,13 +348,14 @@ describe('A record a same-person question asks about', () => {
     ).toEqual([3, 3])
   })
 
-  it('should be asked about afresh when the files are read again, a confirmed answer named once as not carried over, one never confirmed not at all', () => {
+  it('should be asked about afresh when the files are read again, an answer the reviewer confirmed or changed named once as not carried over, the presumed one not at all', () => {
     // Arrange
-    const from = answered(asked(), [fromLab, fromPharmacy])
-    const confirmed = ImportPlan.withSamePersonAnswerConfirmed(from, keyOf(fromLab))
+    const presumed = withAnswersApplied(asked())
+    const confirmed = ImportPlan.withSamePersonAnswerConfirmed(presumed, keyOf(fromLab))
+    const changed = answered(presumed, [])
 
     // Act
-    const carriedOver = [confirmed, from].map((plan) =>
+    const carriedOver = [confirmed, changed, presumed].map((plan) =>
       carryChoicesOver({ from: plan, onto: asked() })
     )
 
@@ -331,6 +367,11 @@ describe('A record a same-person question asks about', () => {
         keysOfEditsNotCarriedOver,
       }))
     ).toEqual([
+      {
+        toDecide: [keyOf(fromLab)],
+        keysOfChoicesNotCarriedOver: [keyOf(fromLab)],
+        keysOfEditsNotCarriedOver: [],
+      },
       {
         toDecide: [keyOf(fromLab)],
         keysOfChoicesNotCarriedOver: [keyOf(fromLab)],

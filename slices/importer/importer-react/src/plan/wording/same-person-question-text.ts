@@ -81,9 +81,7 @@ const answerLabel = ({
 /** What the card says once the answer is confirmed, by how many records are combined: "3 records combined into one new person. Change the ticks to change this." */
 const answeredText = (ticked: number): string =>
   `${
-    ticked > 1
-      ? `${ticked} records combined into one new person`
-      : 'Each record kept as its own person'
+    ticked > 1 ? `${ticked} records combined into one new person` : 'No records combined'
   }. Change the ticks to change this.`
 
 /** The title of the confirm before a tick rebuilds a combined record the reviewer edited. */
@@ -95,9 +93,16 @@ const REBUILD_LOSS_LINE = 'Changing who’s included rebuilds this record. Your 
 /** The confirm's action. */
 const REBUILD_LABEL = 'Rebuild'
 
-/** What a record's row and sheet say in place of its choice, by the name the combined person is saved under: "This record is being combined above into Tyra Banks." */
+/** What a record's row says in place of its choice, by the name the combined person is saved under: "This record is being combined above into Tyra Banks." */
 const combinedAboveText = (savedAs: string): string =>
   `This record is being combined above into ${savedAs}.`
+
+/** {@link combinedAboveText} in the record's sheet, which the card is not above. */
+const combinedText = (savedAs: string): string => `This record is being combined into ${savedAs}.`
+
+/** On the card, once a read again asked its question afresh and lost what was typed in the combined record's JSON and not yet in the plan. */
+const TYPED_JSON_LOST_LINE =
+  'The files were read again, so what you had typed in the combined record’s JSON was lost.'
 
 /** The link beside {@link combinedAboveText}, to the question's card. */
 const GO_TO_QUESTION_LABEL = 'Go to the question'
@@ -107,6 +112,7 @@ export {
   answerLabel,
   birthDatesAtOddsWarning,
   combinedAboveText,
+  combinedText,
   COMBINED_RECORD_HEADING,
   COMBINED_RECORD_JSON_HELP,
   differentBirthDateText,
@@ -123,6 +129,7 @@ export {
   SAME_PERSON_QUESTION,
   sameIdentifierText,
   SHOW_JSON_LABEL,
+  TYPED_JSON_LOST_LINE,
   untickedText,
 }
 export type { SharedIdentifierName }

@@ -18,6 +18,7 @@ import {
   REBUILD_LOSS_LINE,
   REBUILD_QUESTION,
   SAME_PERSON_QUESTION,
+  TYPED_JSON_LOST_LINE,
   untickedText,
 } from '../../wording/same-person-question-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
@@ -69,6 +70,7 @@ const SamePersonQuestionCard = ({
     isAskingToRebuild,
     handleRebuild,
     handleGoBack,
+    isTypedJsonLost,
     handleDraftChange,
     handleDraftDone,
     handleConfirm,
@@ -113,6 +115,7 @@ const SamePersonQuestionCard = ({
             {warning}
           </Notice>
         ))}
+        {isTypedJsonLost ? <Notice tone="warning">{TYPED_JSON_LOST_LINE}</Notice> : null}
         {combinedRecord.pipe(
           Option.map((draft) => (
             <CombinedRecordSection

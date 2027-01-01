@@ -27,12 +27,15 @@ interface DraftForTicks {
   readonly onePerson: readonly RecordKey.Type[]
   /** `None` while fewer than two are ticked. */
   readonly combinedRecord: Option.Option<CombinedRecordDraft.Type>
+  /** Whether a read again asked the question afresh while the JSON held something the plan did not, which is lost. */
+  readonly isTypedJsonLost: boolean
 }
 
 /** The draft of the combined record of the answer `questionInPlan` holds. */
 const draftForTicksOf = (
   plan: ImportPlan.Type,
-  questionInPlan: SamePersonQuestion.QuestionInPlan
+  questionInPlan: SamePersonQuestion.QuestionInPlan,
+  isTypedJsonLost = false
 ): DraftForTicks => {
   const { question, answer } = questionInPlan
   return {
@@ -41,6 +44,7 @@ const draftForTicksOf = (
     combinedRecord: Option.map(combinedRecordOf(plan, questionInPlan, answer.onePerson), (built) =>
       CombinedRecordDraft.make(built, answer.editOfCombined)
     ),
+    isTypedJsonLost,
   }
 }
 
@@ -58,6 +62,8 @@ interface SamePersonAnswerModel {
   readonly handleDraftChange: (draft: CombinedRecordDraft.Type) => void
   /** The reviewer is done typing for now: the draft is `draft`, and the plan's answer is edited to the last text of it that read. */
   readonly handleDraftDone: (draft: CombinedRecordDraft.Type) => void
+  /** Whether a read again lost what was typed in the JSON and not yet in the plan, until the ticks or the JSON change. */
+  readonly isTypedJsonLost: boolean
   /** Confirm the answer, which the write waits for. */
   readonly handleConfirm: () => void
 }
@@ -90,14 +96,17 @@ const useSamePersonAnswer = (
   const [ticksAwaitingRebuild, setTicksAwaitingRebuild] = useState<
     Option.Option<readonly RecordKey.Type[]>
   >(Option.none())
+  const [hasUnsavedText, setHasUnsavedText] = useState(false)
   if (draft.question !== question || draft.onePerson !== answer.onePerson) {
-    setDraft(draftForTicksOf(plan, questionInPlan))
+    const isAskedAfresh = draft.question !== question
+    setDraft(draftForTicksOf(plan, questionInPlan, isAskedAfresh && hasUnsavedText))
+    setHasUnsavedText(false)
     setTicksAwaitingRebuild(Option.none())
   }
   const { combinedRecord } = draft
 
   const changeDraft = (changed: CombinedRecordDraft.Type): void => {
-    setDraft({ ...draft, combinedRecord: Option.some(changed) })
+    setDraft({ ...draft, combinedRecord: Option.some(changed), isTypedJsonLost: false })
   }
   const answerWith = (changed: SamePersonQuestion.Answer): void => {
     const firstKey = Arr.head(question.recordKeys)
@@ -127,9 +136,14 @@ const useSamePersonAnswer = (
     handleGoBack: () => {
       setTicksAwaitingRebuild(Option.none())
     },
-    handleDraftChange: changeDraft,
+    isTypedJsonLost: draft.isTypedJsonLost,
+    handleDraftChange: (changed) => {
+      changeDraft(changed)
+      setHasUnsavedText(true)
+    },
     handleDraftDone: (done) => {
       changeDraft(done)
+      setHasUnsavedText(Option.isSome(done.refusal))
       const editOfCombined = CombinedRecordDraft.editOfCombinedOf(done)
       if (!isSameEdit(editOfCombined, answer.editOfCombined)) {
         answerWith({ onePerson: answer.onePerson, editOfCombined })

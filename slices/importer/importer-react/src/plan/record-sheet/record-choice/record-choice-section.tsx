@@ -49,7 +49,11 @@ const RecordChoiceSection = ({
             disabled={writeInFlight}
             className={styles['record-choice-section__combined']}
           >
-            <CombinedByAnswerLine combinedByAnswer={combinedByAnswer} onGoToCard={onGoToCard} />
+            <CombinedByAnswerLine
+              combinedByAnswer={combinedByAnswer}
+              isBelowCard={false}
+              onGoToCard={onGoToCard}
+            />
           </fieldset>
         )),
         Option.getOrElse(() => (

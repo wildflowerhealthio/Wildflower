@@ -1363,7 +1363,7 @@ describe('RecordSheet of merged records', () => {
     ).toEqual([
       { says: null, selected: ['SaveAsNewRecord'], editLinks: 1 },
       ...[kept, merged].map(() => ({
-        says: 'This record is being combined above into Tyra Banks. Go to the question',
+        says: 'This record is being combined into Tyra Banks. Go to the question',
         selected: [],
         editLinks: 0,
       })),

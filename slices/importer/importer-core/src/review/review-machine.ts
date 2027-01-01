@@ -230,9 +230,9 @@ const withChoicesReset = (
  *   refuses. So does a choice that combines a record into an incoming
  *   record, which only an answer makes, and an edit of a
  *   record combined into one, which writes nothing of its own. Nothing but
- *   `SamePersonQuestionAnswered` changes the choice of a record a
- *   same-person question asks about, or the edit of one it combines: a
- *   choice or a reset of several records leaves those as they are.
+ *   `SamePersonQuestionAnswered` changes the choice or the edit of a record
+ *   an answer combines: a choice or a reset of several records leaves
+ *   those as they are.
  */
 const planChangedBy = ({
   state: {
@@ -328,7 +328,7 @@ const editsRemovedBy = ({
       onNone: () => [],
       onSome: (after) =>
         event._tag === 'SamePersonQuestionAnswered'
-          ? editsRemovedByAnswer(state.review.plan, event.key, event.answer)
+          ? editsRemovedByAnswer({ before: state.review.plan, after, key: event.key })
           : ImportPlan.keysWithEditRemoved({ before: state.review.plan, after }),
     })
   )

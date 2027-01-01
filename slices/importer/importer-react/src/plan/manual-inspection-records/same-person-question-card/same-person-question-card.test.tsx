@@ -516,6 +516,23 @@ describe('SamePersonQuestionCard', () => {
     })
   })
 
+  it('says that what was typed is lost when the files are read again before it is in the plan, and not when nothing was', () => {
+    // Arrange
+    const { readAgain } = renderCard(planOfFour())
+    const isSaid = (): boolean => within(card()).queryByText(TYPED_JSON_LOST_LINE) !== null
+
+    // Act
+    readAgain()
+    const nothingTyped = isSaid()
+    typeJson('{')
+    readAgain()
+    const typedLost = isSaid()
+    typeJson(`${json().value} `)
+
+    // Assert
+    expect([nothingTyped, typedLost, isSaid()]).toEqual([false, true, false])
+  })
+
   it('disables every control while the write is in flight', () => {
     renderCard(planOfFour(), { writeInFlight: true })
 

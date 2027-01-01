@@ -1820,7 +1820,7 @@ Beside it:
   `Some` sets it, and `None` clears the one it had.
   Nothing is copied from the other constituents by this: what is wanted of
   them is in the edit, and from then on it is that record's edit and
-  nothing more. It stays when a combination is undone, a server record chosen
+  nothing more. An answer given again clears it, a server record chosen
   for a record that had none removes it (`PlanEntry.keepsEdit`), and a
   read again drops it, as it drops every edit. It is all or nothing, and
   gives the first
@@ -1832,7 +1832,7 @@ Beside it:
   no other constituent named), `GoesToExistingRecord` (the record has an
   identity match on the server that may be its own) or
   `RecordIsNotTerminal` (the record is combined into an incoming record
-  already; it is taken out of that combination first, by any other choice). The last two
+  already, until an answer that does not combine it). The last two
   are one rule for who can be in a combination, stated once
   (`refusalIfInCombination`) and asked of the terminal constituent and of each
   other constituent alike.

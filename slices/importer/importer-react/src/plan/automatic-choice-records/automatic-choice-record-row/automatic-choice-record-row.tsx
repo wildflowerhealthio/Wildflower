@@ -133,6 +133,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
             <CombinedByAnswerLine
               key="combined"
               combinedByAnswer={combinedByAnswer}
+              isBelowCard
               onGoToCard={goToCard}
             />
           )),

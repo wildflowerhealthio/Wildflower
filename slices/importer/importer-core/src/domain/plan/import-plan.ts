@@ -53,8 +53,9 @@ interface Type {
   readonly externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
   /**
    * Which of its records may be one person, each question beside the
-   * reviewer's answer. The choices of every record asked about are written
-   * from the answer (`answerSamePersonQuestion`), and by nothing else.
+   * answer. The choices of the records an answer combines are written from
+   * it (`answerSamePersonQuestion`), and by nothing else; anyone else asked
+   * about takes choices as any record does.
    */
   readonly samePersonQuestions: readonly SamePersonQuestion.QuestionInPlan[]
   /** Where in `samePersonQuestions` the question that asks about each record is, under the record's key. */

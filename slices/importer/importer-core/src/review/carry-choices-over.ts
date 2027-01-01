@@ -12,7 +12,7 @@ import {
   literalReferenceOf,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, HashMap, HashSet, Match, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
 import {
   ExistingRecord,
@@ -43,15 +43,29 @@ interface ChoicesCarriedOver {
   readonly keysOfEditsNotCarriedOver: readonly RecordKey.Type[]
 }
 
-/** Whether `choice`, which `entry` of `plan` holds, is one the reviewer made: not one a question's answer made before they confirmed it. */
+/**
+ * Whether `choice`, which `entry` of `plan` holds, is one the reviewer made,
+ * and not one the presumed answer to a same-person question did: the answer
+ * is confirmed or its ticks were changed, or the choice is one no answer
+ * makes.
+ */
 const isChosenByReviewer = (
   plan: ImportPlan.Type,
   entry: PlanEntry.Type,
   choice: RecordChoice.Type
-): boolean =>
-  !ImportPlan.isAwaitingSamePersonAnswer(plan, RecordKeyed.keyOf(entry)) ||
-  RecordChoice.is('DontAdd')(choice) ||
-  RecordChoice.is('MergeIntoExistingRecord')(choice)
+): boolean => {
+  const isOfPresumedAnswer = Option.exists(
+    ImportPlan.samePersonQuestionAbout(plan, RecordKeyed.keyOf(entry)),
+    ({ question, answer, isConfirmed }) =>
+      !isConfirmed &&
+      Equal.equals(Data.array(answer.onePerson), Data.array(question.presumedOnePerson))
+  )
+  return (
+    !isOfPresumedAnswer ||
+    RecordChoice.is('DontAdd')(choice) ||
+    RecordChoice.is('MergeIntoExistingRecord')(choice)
+  )
+}
 
 /** Whether the reviewer edited `entry` of `plan`: not the edit that is a combined record as built, which nobody typed. */
 const isEditedByReviewer = (plan: ImportPlan.Type, entry: PlanEntry.Type): boolean => {
