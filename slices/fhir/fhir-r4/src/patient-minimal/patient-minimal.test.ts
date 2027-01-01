@@ -6,7 +6,7 @@ import { Either, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import * as HumanName from '../data-types/complex/human-name.ts'
-import { PatientMinimal, displayName } from './index.ts'
+import { LoosePatientSearchset, PatientMinimal, displayName } from './index.ts'
 
 const decode = Schema.decodeUnknownEither(PatientMinimal.Schema)
 
@@ -86,6 +86,67 @@ describe('PatientMinimal', () => {
 
   test('displayName is HumanName.displayName', () => {
     expect(displayName).toBe(HumanName.displayName)
+  })
+})
+
+describe('LoosePatientSearchset', () => {
+  const decodeSearchset = Schema.decodeUnknownEither(LoosePatientSearchset.Schema)
+  const lovelace = { resourceType: 'Patient', id: 'lovelace', birthDate: '1815-12' }
+  const osler = { resourceType: 'Patient', id: 'osler' }
+
+  test('lists each entry that reads as a patient, in order, and counts the others but an outcome', () => {
+    expect(
+      decodeSearchset({
+        resourceType: 'Bundle',
+        type: 'searchset',
+        entry: [
+          { resource: lovelace, search: { mode: 'match' } },
+          {
+            resource: { resourceType: 'OperationOutcome', issue: [] },
+            search: { mode: 'outcome' },
+          },
+          { resource: { resourceType: 'Patient' }, search: { mode: 'match' } },
+          { resource: { resourceType: 'Practitioner', id: 'snow' } },
+          { search: { mode: 'match' } },
+          { resource: osler, search: null },
+        ],
+      })
+    ).toEqual(
+      Either.right({
+        patients: [
+          { ...lovelace, name: [], gender: null },
+          { ...osler, name: [], birthDate: null, gender: null },
+        ],
+        droppedEntryCount: 3,
+      })
+    )
+  })
+
+  test.each([
+    ['no entry', {}],
+    ['a null entry', { entry: null }],
+    ['no entries', { entry: [] }],
+  ])('a searchset with %s lists nobody, and drops nothing', (_case, fields) => {
+    expect(decodeSearchset({ resourceType: 'Bundle', type: 'searchset', ...fields })).toEqual(
+      Either.right({ patients: [], droppedEntryCount: 0 })
+    )
+  })
+
+  test('a body that is no Bundle is not a searchset', () => {
+    expect(Either.isLeft(decodeSearchset({ resourceType: 'OperationOutcome', issue: [] }))).toBe(
+      true
+    )
+  })
+
+  test('encodes to a searchset of the patients alone, which decodes back to them', () => {
+    const decoded = decodeSearchset({
+      resourceType: 'Bundle',
+      entry: [{ resource: lovelace }, { resource: { resourceType: 'Patient' } }],
+    })
+    const encodedAgain = Either.map(decoded, Schema.encodeSync(LoosePatientSearchset.Schema))
+    expect(Either.flatMap(encodedAgain, decodeSearchset)).toEqual(
+      Either.right({ patients: [{ ...lovelace, name: [], gender: null }], droppedEntryCount: 0 })
+    )
   })
 })
 

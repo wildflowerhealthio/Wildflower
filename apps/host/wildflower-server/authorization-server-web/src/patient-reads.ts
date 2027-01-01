@@ -1,36 +1,16 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
 import type { HttpClientError } from '@effect/platform'
-import { PatientMinimal, displayName } from '@wildflowerhealthio/fhir-r4/patient-minimal'
+import {
+  LoosePatientSearchset,
+  PatientMinimal,
+  displayName,
+} from '@wildflowerhealthio/fhir-r4/patient-minimal'
 import type { PatientOption } from '@wildflowerhealthio/patients-react'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 import type { ParseResult } from 'effect'
 
 /** How many patients one search lists: enough to pick from, few enough to read. */
 const PATIENT_SEARCH_PAGE_SIZE = 20
-
-/**
- * Any other resource a searchset carries beside its matches, such as an
- * `OperationOutcome` about the search itself, or a `Patient` that doesn't read
- * as a `PatientMinimal` (one without an `id`, which nothing could bind). Read
- * only to be left out.
- */
-const OtherSearchResourceSchema = Schema.Struct({ resourceType: Schema.String })
-
-/** A FHIR searchset `Bundle` of patients, absent `entry` read as none. */
-const PatientSearchBundleSchema = Schema.Struct({
-  resourceType: Schema.Literal('Bundle'),
-  entry: Schema.optionalWith(
-    Schema.Array(
-      Schema.Struct({
-        resource: Schema.Union(PatientMinimal.Schema, OtherSearchResourceSchema),
-      })
-    ),
-    { default: () => [] }
-  ),
-})
-
-/** Whether a searchset `resource` is a patient the search found. */
-const isPatientSearchHit = Schema.is(PatientMinimal.Schema)
 
 /**
  * The option a card shows `patient` as: its display name, else its id, and
@@ -66,13 +46,8 @@ const searchPatientsByName = (
   return Effect.flatMap(HttpClient.HttpClient, (client) =>
     HttpClient.filterStatusOk(client).execute(request)
   ).pipe(
-    Effect.flatMap(HttpClientResponse.schemaBodyJson(PatientSearchBundleSchema)),
-    Effect.map((bundle) =>
-      bundle.entry
-        .map((entry) => entry.resource)
-        .filter(isPatientSearchHit)
-        .map(patientOptionOf)
-    ),
+    Effect.flatMap(HttpClientResponse.schemaBodyJson(LoosePatientSearchset.Schema)),
+    Effect.map(({ patients }) => patients.map(patientOptionOf)),
     Effect.scoped
   )
 }
