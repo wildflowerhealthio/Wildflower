@@ -265,8 +265,8 @@ const tyraMatchedByIdentifier = (fileName: string, stored: FhirResourceWithId): 
 const STORED_TYRA = storedOf({ ...tyraWire(), id: 's-1' })
 
 /**
- * `plan` with its first same-person question answered: the records of
- * `onePerson` are one person, their combined record edited to
+ * `plan` with its first same-person question answered and the answer
+ * confirmed: the records of `onePerson` are one person, their combined record edited to
  * `editOfCombined` when given.
  *
  * @throws When it asks nothing, or not about `onePerson`.
@@ -283,7 +283,7 @@ const answeredPlanOf = (
         answerSamePersonQuestion(plan, key, {
           onePerson: onePerson.map(RecordKeyed.keyOf),
           editOfCombined,
-        })
+        }).pipe(Option.map((answered) => ImportPlan.withSamePersonAnswerConfirmed(answered, key)))
       )
     )
   )
@@ -291,7 +291,7 @@ const answeredPlanOf = (
 /**
  * Two imported Tyras said to be one: `b.har`'s, `merged`, combined into
  * `a.har`'s, `kept`, each as `plan`, the answered plan, holds it. `asked` is
- * the plan before the answer.
+ * the plan as suggested, its answer as presumed and not confirmed.
  */
 const combinedPairOf = (): {
   readonly kept: PlanEntry.Type

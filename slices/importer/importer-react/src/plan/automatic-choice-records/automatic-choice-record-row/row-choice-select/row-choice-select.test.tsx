@@ -169,7 +169,7 @@ describe('RowChoiceSelect', () => {
       detail: row.detail,
       reasonLine: row.reasonLine,
       recordsCombinedIntoIt: 0,
-      askedRecord: Option.none(),
+      combinedByAnswer: Option.none(),
       entry: Option.getOrThrow(
         Option.liftPredicate(
           PlanEntry.withChoice(row.entry, RecordChoice.mergeTakingNoField(elsewhere)),

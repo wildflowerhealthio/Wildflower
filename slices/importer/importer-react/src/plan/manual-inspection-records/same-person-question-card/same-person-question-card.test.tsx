@@ -88,15 +88,21 @@ const renderCard = (
     }
     const [questionInPlan] = state.review.plan.samePersonQuestions
     if (questionInPlan === undefined) throw new Error('The plan asks one question')
+    const take = (event: ReviewMachine.Event): void => {
+      setState((before) => {
+        const outcome = ReviewMachine.apply({ state: before, event })
+        return outcome._tag === 'Continues' ? outcome.destination : before
+      })
+    }
     return (
       <ImportActionsProvider
         actions={importActionsOf({
           changeChoices: (event) => {
-            setState((before) => {
-              const outcome = ReviewMachine.apply({ state: before, event })
-              return outcome._tag === 'Continues' ? outcome.destination : before
-            })
+            take(event)
             return Promise.resolve('Changed')
+          },
+          confirmSamePersonAnswer: (key) => {
+            take(ReviewMachine.Event.SamePersonAnswerConfirmed({ key }))
           },
         })}
         reviewMachineState={state}
@@ -138,7 +144,11 @@ const detailOf = (fileName: string): readonly (string | null)[] =>
       []),
   ].map((line) => line.textContent)
 const json = (): HTMLTextAreaElement => within(card()).getByLabelText(COMBINED_RECORD_JSON_LABEL)
+/** Type `text` in the JSON, where focus stays. */
 const typeJson = (text: string): void => {
+  act(() => {
+    json().focus()
+  })
   fireEvent.change(json(), { target: { value: text } })
 }
 /** The combined record's lines, each its term, then its value and where it is from. */
@@ -150,23 +160,51 @@ const combinedFields = (): Readonly<Record<string, string | null>> =>
   )
 const answerButton = (): HTMLButtonElement | null =>
   within(card()).queryByRole('button', { name: /^(?:Combine these|Keep)/u })
-/** The files `plan`'s answer says are one person, and the birth date of their edited record; `null` while unanswered. */
-const answerIn = (plan: ImportPlan.Type): object | null =>
-  plan.samePersonQuestions[0]?.answer.pipe(
-    Option.map(({ onePerson, editOfCombined }) => ({
-      onePerson: Object.entries(fourTyras)
-        .filter(([, record]) =>
-          onePerson.some((key) => RecordKeyed.sameKey(key, RecordKeyed.keyOf(record)))
-        )
-        .map(([name]) => name),
-      isEdited: Option.isSome(editOfCombined),
-    })),
-    Option.getOrNull
-  ) ?? null
+/** What `plan` holds of the answer: whose records are one person, whether their record is edited, and whether it is confirmed. */
+const answerIn = (plan: ImportPlan.Type): object | undefined =>
+  plan.samePersonQuestions.map(({ answer: { onePerson, editOfCombined }, isConfirmed }) => ({
+    onePerson: Object.entries(fourTyras)
+      .filter(([, record]) =>
+        onePerson.some((key) => RecordKeyed.sameKey(key, RecordKeyed.keyOf(record)))
+      )
+      .map(([name]) => name),
+    isEdited: Option.isSome(editOfCombined),
+    isConfirmed,
+  }))[0]
 const withBirthDate = (text: string, birthDate: string): string =>
   text.replace('1990-01-02', birthDate)
 
+/** Take focus from the JSON. */
+const leaveJson = (): void => {
+  act(() => {
+    json().blur()
+  })
+}
+
 describe('SamePersonQuestionCard', () => {
+  it('asks of Practitioners alike, saying of each only what its file states', () => {
+    const smithFrom = (fileName: string, given: readonly string[]): IncomingRecord.Type =>
+      incomingRecordOf(
+        { resourceType: 'Practitioner', name: [{ family: 'Smith', given, prefix: ['Dr'] }] },
+        'Dr Smith',
+        fileName
+      )
+
+    renderCard(askedPlanOf([smithFrom('a.har', ['Jo']), smithFrom('b.har', [])]))
+
+    expect({
+      ticked: tickedFiles(),
+      details: ['a.har', 'b.har'].map(detailOf),
+      terms: Object.keys(combinedFields()),
+      button: answerButton()?.textContent,
+    }).toEqual({
+      ticked: ['a.har', 'b.har'],
+      details: [['a.har'], ['b.har']],
+      terms: ['Name', 'Identifiers'],
+      button: 'Combine these 2 records',
+    })
+  })
+
   it('lists each record with its birth date and gender, its file and its strongest reasons, the likely ones ticked', () => {
     renderCard(planOfFour())
 
@@ -184,7 +222,7 @@ describe('SamePersonQuestionCard', () => {
         ['1962-11-30 · other-lab.har', 'Different birth date from lab.har and clinic.har'],
       ],
       button: 'Combine these 2 records',
-      unticked: 'The 2 unticked records are each saved as their own person.',
+      unticked: 'The 2 unticked records are each their own person.',
     })
   })
 
@@ -221,8 +259,9 @@ describe('SamePersonQuestionCard', () => {
     })
   })
 
-  it('follows the ticks: the combined record, the button’s label and what becomes of the rest', async () => {
-    renderCard(planOfFour())
+  it('follows the ticks, and the plan with it, unconfirmed: the combined record, the button’s label and what becomes of the rest', async () => {
+    const { planNow } = renderCard(planOfFour())
+    const atFirst = answerIn(planNow())
 
     await userEvent.click(box('pharmacy.har'))
     const three = {
@@ -234,19 +273,27 @@ describe('SamePersonQuestionCard', () => {
     await userEvent.click(box('lab.har'))
 
     expect({
+      atFirst,
       three,
       one: {
+        answer: answerIn(planNow()),
         fields: combinedFields(),
         button: answerButton()?.textContent,
         unticked: within(card()).queryByText(/unticked/u),
       },
     }).toEqual({
+      atFirst: { onePerson: ['lab', 'clinic'], isEdited: false, isConfirmed: false },
       three: {
         contact: 'phone 555-0142 · pharmacy.har',
         button: 'Combine these 3 records',
-        unticked: 'The unticked record is saved as its own person.',
+        unticked: 'The unticked record is its own person.',
       },
-      one: { fields: {}, button: 'Keep all 4 separate', unticked: null },
+      one: {
+        answer: { onePerson: ['clinic'], isEdited: false, isConfirmed: false },
+        fields: {},
+        button: 'Keep all 4 separate',
+        unticked: null,
+      },
     })
   })
 
@@ -288,16 +335,19 @@ describe('SamePersonQuestionCard', () => {
     })
   })
 
-  it('answers on its button with what is ticked and edited, then says so in its place, focus on the title', async () => {
+  it('holds an edit as it is typed, answers with it as the JSON is left, and confirms on its button, then says so in its place, focus on the title', async () => {
     const { planNow } = renderCard(planOfFour())
     typeJson(withBirthDate(json().value, '1990-01-03'))
-    const before = { answer: answerIn(planNow()), birthDate: combinedFields()['Birth date'] }
+    const typed = { answer: answerIn(planNow()), birthDate: combinedFields()['Birth date'] }
+    leaveJson()
+    const left = answerIn(planNow())
 
     await userEvent.click(answerButton() ?? card())
 
     const kept = ImportPlan.get(planNow(), RecordKeyed.keyOf(fourTyras.lab))
     expect({
-      before,
+      typed,
+      left,
       answer: answerIn(planNow()),
       written: Option.map(kept, (entry) => {
         const resource = RecordReviewed.reviewedResourceOf(entry)
@@ -309,8 +359,12 @@ describe('SamePersonQuestionCard', () => {
       says: within(card()).getByText(/Change the ticks/u).textContent,
       focused: document.activeElement?.textContent,
     }).toEqual({
-      before: { answer: null, birthDate: '1990-01-03 · edited' },
-      answer: { onePerson: ['lab', 'clinic'], isEdited: true },
+      typed: {
+        answer: { onePerson: ['lab', 'clinic'], isEdited: false, isConfirmed: false },
+        birthDate: '1990-01-03 · edited',
+      },
+      left: { onePerson: ['lab', 'clinic'], isEdited: true, isConfirmed: false },
+      answer: { onePerson: ['lab', 'clinic'], isEdited: true, isConfirmed: true },
       written: Option.some('true'),
       button: null,
       says: '✓ 2 records combined into one new person. Change the ticks to change this.',
@@ -318,15 +372,15 @@ describe('SamePersonQuestionCard', () => {
     })
   })
 
-  it('takes each change as the answer once answered: a tick, and text that reads, but not text that does not', async () => {
+  it('stays confirmed through each change after: a tick, and text that reads, while text that does not leaves the last that did', async () => {
     const { planNow } = renderCard(planOfFour())
     await userEvent.click(answerButton() ?? card())
 
     await userEvent.click(box('pharmacy.har'))
     const ticked = { answer: answerIn(planNow()), ticks: tickedFiles() }
     typeJson(withBirthDate(json().value, '1990-01-03'))
-    const edited = answerIn(planNow())
     typeJson('{ not json')
+    leaveJson()
     const unreadable = {
       answer: answerIn(planNow()),
       error: within(card()).getByRole('alert').textContent.includes('not valid JSON'),
@@ -334,14 +388,13 @@ describe('SamePersonQuestionCard', () => {
       birthDate: combinedFields()['Birth date'],
     }
 
-    expect({ ticked, edited, unreadable }).toEqual({
+    expect({ ticked, unreadable }).toEqual({
       ticked: {
-        answer: { onePerson: ['pharmacy', 'lab', 'clinic'], isEdited: false },
+        answer: { onePerson: ['pharmacy', 'lab', 'clinic'], isEdited: false, isConfirmed: true },
         ticks: ['pharmacy.har', 'lab.har', 'clinic.har'],
       },
-      edited: { onePerson: ['pharmacy', 'lab', 'clinic'], isEdited: true },
       unreadable: {
-        answer: { onePerson: ['pharmacy', 'lab', 'clinic'], isEdited: true },
+        answer: { onePerson: ['pharmacy', 'lab', 'clinic'], isEdited: true, isConfirmed: true },
         error: true,
         says: true,
         birthDate: '1990-01-03 · edited',
@@ -349,7 +402,7 @@ describe('SamePersonQuestionCard', () => {
     })
   })
 
-  it('cannot be answered while the JSON does not read, or changes the resourceType or the identifiers', () => {
+  it('cannot be confirmed while the JSON does not read, or changes the resourceType or the identifiers', () => {
     renderCard(planOfFour())
     const seeded = json().value
 
@@ -404,12 +457,12 @@ describe('SamePersonQuestionCard', () => {
         ticks: ['lab.har', 'clinic.har'],
         birthDate: '1990-01-02 · lab.har, clinic.har',
       },
-      answer: null,
+      answer: { onePerson: ['lab', 'clinic'], isEdited: false, isConfirmed: false },
     })
   })
 
   it('asks before an answer removes an edit made in a record’s own sheet, and leaves the tick as it was on Cancel', async () => {
-    // Arrange — answered, then the unticked pharmacy record edited in its sheet
+    // Arrange — confirmed, with the unticked pharmacy record edited in its sheet
     const edited = ImportPlan.setEdit(
       planOfFour(),
       RecordKeyed.keyOf(fourTyras.pharmacy),
@@ -430,7 +483,7 @@ describe('SamePersonQuestionCard', () => {
     expect({ cancelled, confirmed: tickedFiles() }).toEqual({
       cancelled: {
         ticks: ['lab.har', 'clinic.har'],
-        answer: { onePerson: ['lab', 'clinic'], isEdited: false },
+        answer: { onePerson: ['lab', 'clinic'], isEdited: false, isConfirmed: true },
       },
       confirmed: ['pharmacy.har', 'lab.har', 'clinic.har'],
     })

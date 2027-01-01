@@ -502,25 +502,25 @@ const DECIDED_AUTOMATICALLY_HEADING = 'Decided automatically'
  * The line under the Decided automatically heading: "47 records. Matched by
  * identifier, or with no similar existing record. Change any; changes are
  * listed first." Then how many more are listed there that a same-person
- * question asks about, when any: "3 more are listed here but not decided
- * automatically: your answer above decides them."
+ * question's answer combines, when any: "3 more are listed here but not
+ * decided automatically: your answer above combines them."
  */
 const decidedAutomaticallyLine = ({
   records,
-  askedWhetherSamePerson,
+  combinedByAnswer,
 }: {
   /** How many are listed that were decided automatically. */
   readonly records: number
-  /** How many more are listed that a same-person question's answer decides. */
-  readonly askedWhetherSamePerson: number
+  /** How many more are listed that a same-person question's answer combines. */
+  readonly combinedByAnswer: number
 }): string => {
   const automatic = `${countOf(records, 'record')}. Matched by identifier, or with no similar existing record. Change any; changes are listed first.`
-  if (askedWhetherSamePerson === 0) return automatic
-  const [are, them] = askedWhetherSamePerson === 1 ? ['is', 'it'] : ['are', 'them']
-  const byAnswer = `${are} listed here but not decided automatically: your answer above decides ${them}.`
+  if (combinedByAnswer === 0) return automatic
+  const [are, them] = combinedByAnswer === 1 ? ['is', 'it'] : ['are', 'them']
+  const byAnswer = `${are} listed here but not decided automatically: your answer above combines ${them}.`
   return records === 0
-    ? `${countOf(askedWhetherSamePerson, 'record')} ${byAnswer}`
-    : `${automatic} ${askedWhetherSamePerson} more ${byAnswer}`
+    ? `${countOf(combinedByAnswer, 'record')} ${byAnswer}`
+    : `${automatic} ${combinedByAnswer} more ${byAnswer}`
 }
 
 /** The heading of the people the other records reference. */

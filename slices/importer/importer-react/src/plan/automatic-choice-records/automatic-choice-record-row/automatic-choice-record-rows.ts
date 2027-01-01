@@ -21,7 +21,7 @@ import {
 } from '@wildflowerhealthio/importer-core/review'
 import { Data, type Option } from 'effect'
 
-import * as AskedRecord from '../../asked-record.ts'
+import * as CombinedByAnswer from '../../combined-by-answer.ts'
 import { personReasonLine, recordReasonLine } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as RecordText from '../../wording/record-text.ts'
@@ -30,8 +30,7 @@ import * as RowText from '../../wording/row-text.ts'
 /**
  * What of a record review (`recordReviewOf`) the row of a record decided
  * automatically holds: its entry, suggested for a reason a row shows; its
- * label, `Open` only for one that waits for a same-person question's
- * answer; and its referrers.
+ * label; and its referrers.
  * Its possible merges the row holds titled ({@link RowPossibleMerge}).
  */
 interface DecidedRecordReview extends Pick<RecordReview, 'referrers'> {
@@ -54,8 +53,8 @@ interface RowParts extends DecidedRecordReview {
   readonly reasonLine: string
   /** How many records are combined into it, which its edit chip reads (`editChipOf`). */
   readonly recordsCombinedIntoIt: number
-  /** What it shows in place of a choice, when a same-person question asks about it (`AskedRecord.ifAsked`). */
-  readonly askedRecord: Option.Option<AskedRecord.Type>
+  /** What it shows in place of a choice, when a same-person question's answer combines it (`CombinedByAnswer.ifCombined`). */
+  readonly combinedByAnswer: Option.Option<CombinedByAnswer.Type>
   /** The existing records it could merge into, each with the title its option names it by. */
   readonly possibleMerges: readonly RowPossibleMerge[]
 }
@@ -167,7 +166,7 @@ const isDecidedRecord = (resolved: PlanResolution.ResolvedRecord): resolved is D
  * The row of `decided`, a record of `review` decided automatically: what
  * `review` says of it (`recordReviewOf`), titled as `referencedRecords`
  * titles it, each existing record it could merge into titled once, and what
- * it shows in place of a choice, if a same-person question asks about it.
+ * it shows in place of a choice, if a same-person question's answer combines it.
  */
 const rowFromResolved = (
   review: ReviewForRows,
@@ -183,7 +182,7 @@ const rowFromResolved = (
     detail: RowText.detailOf(review.readAt, referencedRecords, decided),
     reasonLine: reasonLineOf({ batch: review, decided: decidedReview }),
     recordsCombinedIntoIt: otherConstituents.length,
-    askedRecord: AskedRecord.ifAsked(review, key),
+    combinedByAnswer: CombinedByAnswer.ifCombined(review, key),
     possibleMerges: Data.array(
       possibleMerges.map((possibleMerge) =>
         Data.struct({

@@ -1,6 +1,6 @@
 /**
- * The answer a same-person question's card holds: who is ticked, the record
- * they make and its edit, and when each change is sent to the plan.
+ * The answer a same-person question's card changes: the plan holds who is
+ * ticked and the record they make, and the card the JSON as it is typed.
  *
  * @packageDocumentation
  */
@@ -11,50 +11,42 @@ import {
   type SamePersonQuestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { combinedRecordOf } from '@wildflowerhealthio/importer-core/review'
-import { Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 import { useState } from 'react'
 
 import { useImportActions } from '../../import-actions-context.ts'
 import { isSameResource } from '../../record-sheet/resource-editor/resource-editor-helpers.ts'
 import * as CombinedRecordDraft from './combined-record-draft.ts'
 
-/** Who is ticked, in the question's order, and the draft of the record they make; `None` while fewer than two are. */
-interface AnswerDraft {
+/** Whether two edits of a combined record are one, or both none. */
+const isSameEdit = Option.getEquivalence(isSameResource)
+
+/** The draft of the record `onePerson` make, held for as long as they are who the plan's answer to `question` says. */
+interface DraftForTicks {
   readonly question: SamePersonQuestion.Type
   readonly onePerson: readonly RecordKey.Type[]
+  /** `None` while fewer than two are ticked. */
   readonly combinedRecord: Option.Option<CombinedRecordDraft.Type>
 }
 
-/** The draft of `onePerson` ticked, their record as built from `plan`, or at `editOfCombined`. */
-const answerDraftOf = (
-  plan: ImportPlan.Type,
-  questionInPlan: SamePersonQuestion.QuestionInPlan,
-  { onePerson, editOfCombined }: SamePersonQuestion.Answer
-): AnswerDraft => ({
-  question: questionInPlan.question,
-  onePerson,
-  combinedRecord: Option.map(combinedRecordOf(plan, questionInPlan, onePerson), (built) =>
-    CombinedRecordDraft.make(built, editOfCombined)
-  ),
-})
-
-/** The draft the card opens with: the answer, when there is one, else those presumed one person. */
-const firstDraftOf = (
+/** The draft of the combined record of the answer `questionInPlan` holds. */
+const draftForTicksOf = (
   plan: ImportPlan.Type,
   questionInPlan: SamePersonQuestion.QuestionInPlan
-): AnswerDraft =>
-  answerDraftOf(
-    plan,
-    questionInPlan,
-    Option.getOrElse(questionInPlan.answer, () => ({
-      onePerson: questionInPlan.question.presumedOnePerson,
-      editOfCombined: Option.none(),
-    }))
-  )
+): DraftForTicks => {
+  const { question, answer } = questionInPlan
+  return {
+    question,
+    onePerson: answer.onePerson,
+    combinedRecord: Option.map(combinedRecordOf(plan, questionInPlan, answer.onePerson), (built) =>
+      CombinedRecordDraft.make(built, answer.editOfCombined)
+    ),
+  }
+}
 
 /** What {@link useSamePersonAnswer} gives the card. */
-interface SamePersonAnswerDraft {
-  readonly onePerson: readonly RecordKey.Type[]
+interface SamePersonAnswerModel {
+  /** The record the ticked ones make, its JSON as typed; `None` while fewer than two are ticked. */
   readonly combinedRecord: Option.Option<CombinedRecordDraft.Type>
   /** Tick or untick the record under `key`: at once, or once the reviewer agrees to rebuild an edited combined record. */
   readonly handleToggle: (key: RecordKey.Type) => void
@@ -62,71 +54,68 @@ interface SamePersonAnswerDraft {
   readonly isAskingToRebuild: boolean
   readonly handleRebuild: () => void
   readonly handleGoBack: () => void
-  /** The combined record's draft changed to `draft`. */
+  /** The JSON was typed in: the draft is `draft`, and the plan is as it was. */
   readonly handleDraftChange: (draft: CombinedRecordDraft.Type) => void
-  /** Answer with what is ticked; `onAnswered` once the plan holds it, not when the reviewer cancels. */
-  readonly handleAnswer: (onAnswered: () => void) => void
+  /** The reviewer is done typing for now: the draft is `draft`, and the plan's answer is edited to the last text of it that read. */
+  readonly handleDraftDone: (draft: CombinedRecordDraft.Type) => void
+  /** Confirm the answer, which the write waits for. */
+  readonly handleConfirm: () => void
 }
 
 /**
- * The answer the card of `questionInPlan` holds.
+ * What the card of `questionInPlan` changes of its answer in `plan`.
  *
  * @remarks
- * Until the question is answered, ticks and edits stay here. From then on
- * each is sent as it is made: a tick answers again, and so does each text
- * that reads as another record; one that does not read leaves the plan's
- * last answer. An answer that would remove an edit made in a record's own
- * sheet asks first (`ImportActionsProvider`), and a tick it cancels is not
- * made.
+ * Every tick answers the question at once, confirmed or not
+ * (`answerSamePersonQuestion`), and so does an edit as the reviewer leaves
+ * the JSON, not at each key: an answer resolves the whole plan again, which
+ * takes about a second of a large import. Until then the edit is here alone.
+ * Whatever would use it, a tick, the button or Import, takes focus from the
+ * JSON first. Text that does not read stays here, and the plan has the last
+ * that did. A tick that would remove an edit made in a
+ * record's own sheet asks first (`ImportActionsProvider`), and is not made
+ * when cancelled.
  *
- * The combined record is built when the ticks change, never as the reviewer
- * types. A read again asks every question afresh, as another question, and
- * the draft starts over with it.
+ * The combined record is built when the plan's ticks are others, never as
+ * the reviewer types: an edit answers with the ticks the plan holds, the
+ * same array, so the draft stays.
  */
 const useSamePersonAnswer = (
   plan: ImportPlan.Type,
   questionInPlan: SamePersonQuestion.QuestionInPlan
-): SamePersonAnswerDraft => {
+): SamePersonAnswerModel => {
   const { question, answer } = questionInPlan
-  const { answerSamePersonQuestion } = useImportActions()
-  const [draft, setDraft] = useState(() => firstDraftOf(plan, questionInPlan))
+  const { answerSamePersonQuestion, confirmSamePersonAnswer } = useImportActions()
+  const [draft, setDraft] = useState(() => draftForTicksOf(plan, questionInPlan))
   const [ticksAwaitingRebuild, setTicksAwaitingRebuild] = useState<
     Option.Option<readonly RecordKey.Type[]>
   >(Option.none())
-  if (draft.question !== question) {
-    setDraft(firstDraftOf(plan, questionInPlan))
+  if (draft.question !== question || draft.onePerson !== answer.onePerson) {
+    setDraft(draftForTicksOf(plan, questionInPlan))
     setTicksAwaitingRebuild(Option.none())
   }
-  const isAnswered = Option.isSome(answer)
+  const { combinedRecord } = draft
 
-  const sendAnswer = ({ onePerson, combinedRecord }: AnswerDraft): Promise<boolean> => {
-    const [firstKey] = question.recordKeys
-    if (firstKey === undefined) return Promise.resolve(false)
-    return answerSamePersonQuestion(firstKey, {
-      onePerson,
-      editOfCombined: Option.flatMap(combinedRecord, CombinedRecordDraft.editOfCombinedOf),
-    }).then((outcome) => outcome === 'Changed')
+  const changeDraft = (changed: CombinedRecordDraft.Type): void => {
+    setDraft({ ...draft, combinedRecord: Option.some(changed) })
+  }
+  const answerWith = (changed: SamePersonQuestion.Answer): void => {
+    const firstKey = Arr.head(question.recordKeys)
+    if (Option.isSome(firstKey)) void answerSamePersonQuestion(firstKey.value, changed)
   }
   const tickOnly = (onePerson: readonly RecordKey.Type[]): void => {
-    const next = answerDraftOf(plan, questionInPlan, { onePerson, editOfCombined: Option.none() })
-    if (!isAnswered) setDraft(next)
-    else {
-      void sendAnswer(next).then((isChanged) => {
-        if (isChanged) setDraft(next)
-      })
-    }
+    answerWith({ onePerson, editOfCombined: Option.none() })
   }
 
   return {
-    onePerson: draft.onePerson,
-    combinedRecord: draft.combinedRecord,
+    combinedRecord,
     handleToggle: (toggled) => {
-      const isTicked = (key: RecordKey.Type): boolean =>
-        draft.onePerson.some((ticked) => RecordKeyed.sameKey(ticked, key))
       const onePerson = question.recordKeys.filter(
-        (key) => isTicked(key) !== RecordKeyed.sameKey(key, toggled)
+        (key) =>
+          answer.onePerson.some((ticked) => RecordKeyed.sameKey(ticked, key)) !==
+          RecordKeyed.sameKey(key, toggled)
       )
-      if (Option.exists(draft.combinedRecord, CombinedRecordDraft.isEdited)) {
+      if (Option.exists(combinedRecord, CombinedRecordDraft.isEdited)) {
         setTicksAwaitingRebuild(Option.some(onePerson))
       } else tickOnly(onePerson)
     },
@@ -138,18 +127,17 @@ const useSamePersonAnswer = (
     handleGoBack: () => {
       setTicksAwaitingRebuild(Option.none())
     },
-    handleDraftChange: (combinedRecord) => {
-      const next = { ...draft, combinedRecord: Option.some(combinedRecord) }
-      setDraft(next)
-      const isAnotherRecord = !Option.exists(draft.combinedRecord, ({ lastRead }) =>
-        isSameResource(lastRead.record, combinedRecord.lastRead.record)
-      )
-      if (isAnswered && isAnotherRecord) void sendAnswer(next)
+    handleDraftChange: changeDraft,
+    handleDraftDone: (done) => {
+      changeDraft(done)
+      const editOfCombined = CombinedRecordDraft.editOfCombinedOf(done)
+      if (!isSameEdit(editOfCombined, answer.editOfCombined)) {
+        answerWith({ onePerson: answer.onePerson, editOfCombined })
+      }
     },
-    handleAnswer: (onAnswered) => {
-      void sendAnswer(draft).then((isChanged) => {
-        if (isChanged) onAnswered()
-      })
+    handleConfirm: () => {
+      const firstKey = Arr.head(question.recordKeys)
+      if (Option.isSome(firstKey)) confirmSamePersonAnswer(firstKey.value)
     },
   }
 }

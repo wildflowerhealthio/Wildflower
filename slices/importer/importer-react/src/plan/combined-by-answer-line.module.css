@@ -1,5 +1,5 @@
-/* What becomes of a record its question's answer decides, then the link to the question. */
-.asked-record-line {
+/* Whom a record is combined into, then the link to the question. */
+.combined-by-answer-line {
   margin: 0;
   font-size: var(--font-size-3);
   line-height: var(--line-height-4);

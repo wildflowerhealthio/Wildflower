@@ -24,6 +24,7 @@ import { ImportActionsProvider } from './import-actions-provider.tsx'
 import { MANY_REFERRERS_RETARGETED } from './many-referrers-retargeted.ts'
 import { importActionsOf } from './plan-contexts.test-helpers.tsx'
 import {
+  answeredPlanOf,
   batchOf,
   combinedPairOf,
   exactMatches,
@@ -179,10 +180,11 @@ describe('ImportActionsProvider', () => {
   })
 
   it('answers a same-person question at once, and asks first when the answer combines a record the reviewer edited, the one the others go into too', async () => {
-    // Arrange — two Tyras asked about together; the first, which the other would go into, is edited
+    // Arrange — two Tyras said to be two people; then the first, which the other would go into, edited
     const { kept, merged, asked } = combinedPairOf()
+    const apart = answeredPlanOf(asked, [])
     const edited = ImportPlan.setEdit(
-      asked,
+      apart,
       RecordKeyed.keyOf(kept),
       Option.some(IncomingResource.resourceOf(kept))
     )
@@ -192,12 +194,12 @@ describe('ImportActionsProvider', () => {
       editOfCombined: Option.none(),
     }
     const changeChoices = changeChoicesChanging()
-    const { providedActions, renderOver } = renderHost(asked, importActionsOf({ changeChoices }))
+    const { providedActions, renderOver } = renderHost(apart, importActionsOf({ changeChoices }))
 
     // Act
     const unedited = await providedActions().answerSamePersonQuestion(key, combining)
     renderOver(edited)
-    const apart = await providedActions().answerSamePersonQuestion(key, {
+    const keptApart = await providedActions().answerSamePersonQuestion(key, {
       onePerson: [],
       editOfCombined: Option.none(),
     })
@@ -214,13 +216,13 @@ describe('ImportActionsProvider', () => {
     // Assert
     expect({
       unedited,
-      apart,
+      keptApart,
       says,
       cancelled: await cancelled,
       made: changeChoices.mock.calls.length,
     }).toEqual({
       unedited: 'Changed',
-      apart: 'Changed',
+      keptApart: 'Changed',
       says: true,
       cancelled: 'Cancelled',
       made: 2,

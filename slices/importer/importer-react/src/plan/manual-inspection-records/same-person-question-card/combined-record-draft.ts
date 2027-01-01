@@ -19,6 +19,8 @@ import {
 interface Type {
   /** The ticked records combined, as built from them (`combinedRecordOf`). */
   readonly built: OnePersonCombined
+  /** The JSON of the record as built, which says what an edit changed that it cannot. */
+  readonly builtJson: unknown
   /** The JSON as the reviewer has it. */
   readonly text: string
   /** The last text that read as an edit of the record (`tryKeep`), and the record it read as. */
@@ -40,6 +42,7 @@ const make = (
   const { text, substitutions } = prettyPrintResource(editableJsonOf(record))
   return {
     built,
+    builtJson: editableJsonOf(built.combination.synthesized),
     text,
     lastRead: { text, record },
     refusal: Option.none(),
@@ -52,7 +55,7 @@ const make = (
 const withText = (draft: Type, text: string): Type =>
   Either.match(
     tryKeep({
-      original: editableJsonOf(draft.built.combination.synthesized),
+      original: draft.builtJson,
       substitutions: draft.shortened,
       text,
       keepEditedShortenedValues: draft.keepsEditedShortenedValues,

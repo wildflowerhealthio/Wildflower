@@ -716,16 +716,16 @@ describe('decidedAutomaticallyLine', () => {
   it('counts the records, singular for one, before what decided them, and apart those an answer decides', () => {
     expect(
       [
-        { records: 1, askedWhetherSamePerson: 0 },
-        { records: 47, askedWhetherSamePerson: 0 },
-        { records: 47, askedWhetherSamePerson: 3 },
-        { records: 0, askedWhetherSamePerson: 1 },
+        { records: 1, combinedByAnswer: 0 },
+        { records: 47, combinedByAnswer: 0 },
+        { records: 47, combinedByAnswer: 3 },
+        { records: 0, combinedByAnswer: 1 },
       ].map(decidedAutomaticallyLine)
     ).toEqual([
       '1 record. Matched by identifier, or with no similar existing record. Change any; changes are listed first.',
       '47 records. Matched by identifier, or with no similar existing record. Change any; changes are listed first.',
-      '47 records. Matched by identifier, or with no similar existing record. Change any; changes are listed first. 3 more are listed here but not decided automatically: your answer above decides them.',
-      '1 record is listed here but not decided automatically: your answer above decides it.',
+      '47 records. Matched by identifier, or with no similar existing record. Change any; changes are listed first. 3 more are listed here but not decided automatically: your answer above combines them.',
+      '1 record is listed here but not decided automatically: your answer above combines it.',
     ])
   })
 })

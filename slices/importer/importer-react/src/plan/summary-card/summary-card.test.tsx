@@ -55,7 +55,7 @@ describe('SummaryCard', () => {
     ])
   })
 
-  it('counts every record a same-person question asks about as needing a decision, and the question as one open until it is answered', () => {
+  it('counts every record a same-person question asks about as needing a decision, and the question as one open until its answer is confirmed', () => {
     const { asked, plan } = combinedPairOf()
 
     const shown = [asked, plan].map((planShown) => {

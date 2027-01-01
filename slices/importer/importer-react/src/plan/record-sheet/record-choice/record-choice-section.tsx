@@ -7,8 +7,8 @@ import {
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { AskedRecordLine } from '../../asked-record-line.tsx'
-import * as AskedRecord from '../../asked-record.ts'
+import { CombinedByAnswerLine } from '../../combined-by-answer-line.tsx'
+import * as CombinedByAnswer from '../../combined-by-answer.ts'
 import { ON_IMPORT_HEADING } from '../../wording/plan-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import { RecordSheetSection } from '../record-sheet-section.tsx'
@@ -30,8 +30,8 @@ interface RecordChoiceSectionProps {
 /**
  * The **On import** of a record's sheet: its choice
  * (`RecordChoiceRadioGroup`), from what the review says of the record
- * (`recordReviewOf`); or, for a record a same-person question asks about,
- * what becomes of it and a link to the question's card (`AskedRecordLine`).
+ * (`recordReviewOf`); or, for a record a same-person question's answer combines,
+ * whom it is combined into and a link to the question's card (`CombinedByAnswerLine`).
  */
 const RecordChoiceSection = ({
   review,
@@ -42,14 +42,14 @@ const RecordChoiceSection = ({
   const writeInFlight = useWriteInFlight()
   return (
     <RecordSheetSection heading={ON_IMPORT_HEADING}>
-      {AskedRecord.ifAsked(review, RecordKeyed.keyOf(resolved)).pipe(
-        Option.map((askedRecord) => (
+      {CombinedByAnswer.ifCombined(review, RecordKeyed.keyOf(resolved)).pipe(
+        Option.map((combinedByAnswer) => (
           <fieldset
-            key="asked"
+            key="combined"
             disabled={writeInFlight}
-            className={styles['record-choice-section__asked']}
+            className={styles['record-choice-section__combined']}
           >
-            <AskedRecordLine askedRecord={askedRecord} onGoToCard={onGoToCard} />
+            <CombinedByAnswerLine combinedByAnswer={combinedByAnswer} onGoToCard={onGoToCard} />
           </fieldset>
         )),
         Option.getOrElse(() => (

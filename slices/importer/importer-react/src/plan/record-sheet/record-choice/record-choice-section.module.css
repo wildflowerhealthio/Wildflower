@@ -1,5 +1,5 @@
 /* Disables the link to the question's card while the write is in flight, and draws nothing itself. */
-.record-choice-section__asked {
+.record-choice-section__combined {
   min-inline-size: 0;
   margin: 0;
   padding: 0;

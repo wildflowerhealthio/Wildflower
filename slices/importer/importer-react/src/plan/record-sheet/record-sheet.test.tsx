@@ -40,6 +40,7 @@ import * as PlanPageMemo from '../plan-page-memo.ts'
 import {
   exactMatches,
   fuzzyMatches,
+  answeredPlanOf,
   incomingRecordOf,
   combinedPairOf,
   planOfEntries,
@@ -1334,21 +1335,25 @@ describe('RecordSheet of merged records', () => {
     )
   }
 
-  it('says what the answer makes of a record in place of its choice, and offers no edit of one it combines', () => {
+  it('says of a record the answer combines whom it is combined into, with no choice and no edit of its own, and gives one left unticked both', () => {
     const { kept, merged, plan, asked } = combinedPairOf()
+    const apart = answeredPlanOf(asked, [])
 
     const shown = [
-      [asked, kept],
+      [apart, kept],
       [plan, kept],
       [plan, merged],
     ] as const
     expect(
       shown.map(([planShown, { record }]) => {
         renderSheetIn(planShown, RecordKeyed.keyOf(record))
-        const link = within(sheet()).getByRole('button', { name: 'Go to the question' })
+        const link = within(sheet()).queryByRole('button', { name: 'Go to the question' })
         const read = {
-          says: link.parentElement?.textContent,
-          radios: within(sheet()).queryAllByRole('radio').length,
+          says: link?.parentElement?.textContent ?? null,
+          selected: within(sheet())
+            .queryAllByRole<HTMLInputElement>('radio')
+            .filter(({ checked }) => checked)
+            .map(({ value }) => value),
           editLinks: within(sheet()).queryAllByRole('button', { name: /Edit JSON|Change edit/u })
             .length,
         }
@@ -1356,32 +1361,23 @@ describe('RecordSheet of merged records', () => {
         return read
       })
     ).toEqual([
-      {
-        says: 'This record waits for your answer: is it the same person as another? Go to the question',
-        radios: 0,
-        editLinks: 1,
-      },
-      {
-        says: 'This record is being combined with Tyra Banks from b.har. Go to the question',
-        radios: 0,
+      { says: null, selected: ['SaveAsNewRecord'], editLinks: 1 },
+      ...[kept, merged].map(() => ({
+        says: 'This record is being combined above into Tyra Banks. Go to the question',
+        selected: [],
         editLinks: 0,
-      },
-      {
-        says: 'This record is being combined with Tyra Banks from a.har. Go to the question',
-        radios: 0,
-        editLinks: 0,
-      },
+      })),
     ])
   })
 
   it('closes for the link to the question, which scrolls to its card and focuses its first checkbox', async () => {
     // Arrange — the card under Needs a decision is on the page beside the sheet
-    const { kept, asked } = combinedPairOf()
-    renderSheetIn(asked, RecordKeyed.keyOf(kept))
+    const { kept, plan } = combinedPairOf()
+    renderSheetIn(plan, RecordKeyed.keyOf(kept))
     // jsdom has no `scrollIntoView`
     const scrollIntoView = vi.fn()
     Element.prototype.scrollIntoView = scrollIntoView
-    renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(asked)} />)
+    renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(plan)} />)
 
     // Act
     await userEvent.click(within(sheet()).getByRole('button', { name: 'Go to the question' }))

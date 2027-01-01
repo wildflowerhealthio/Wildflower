@@ -29,9 +29,12 @@ interface CombinedRecordSectionProps {
   readonly ticked: readonly PlanEntry.Type[]
   /** The entries of every record the card lists. */
   readonly entries: readonly PlanEntry.Type[]
-  /** Whether the plan holds an answer, which a text that does not read leaves as it is. */
-  readonly isAnswered: boolean
+  /** Whether the answer is confirmed: a text that does not read then leaves what is imported as it was. */
+  readonly isConfirmed: boolean
+  /** The JSON was typed in. */
   readonly onDraftChange: (draft: CombinedRecordDraft.Type) => void
+  /** The reviewer left the JSON, or answered what it warned of. */
+  readonly onDraftDone: (draft: CombinedRecordDraft.Type) => void
 }
 
 /**
@@ -47,8 +50,9 @@ const CombinedRecordSection = ({
   draft,
   ticked,
   entries,
-  isAnswered,
+  isConfirmed,
   onDraftChange,
+  onDraftDone,
 }: CombinedRecordSectionProps): JSX.Element => {
   const headingDomId = useId()
   const helpDomId = useId()
@@ -108,6 +112,9 @@ const CombinedRecordSection = ({
           onChange={(event) => {
             onDraftChange(CombinedRecordDraft.withText(draft, event.target.value))
           }}
+          onBlur={() => {
+            onDraftDone(draft)
+          }}
           rows={18}
         />
       </details>
@@ -117,13 +124,13 @@ const CombinedRecordSection = ({
             <EditRefusalBanner
               refusal={shown}
               onGoBack={() => {
-                onDraftChange(CombinedRecordDraft.withLastRead(draft))
+                onDraftDone(CombinedRecordDraft.withLastRead(draft))
               }}
               onKeepAnyway={() => {
-                onDraftChange(CombinedRecordDraft.withEditedShortenedValuesKept(draft))
+                onDraftDone(CombinedRecordDraft.withEditedShortenedValuesKept(draft))
               }}
             />
-            {isAnswered ? (
+            {isConfirmed ? (
               <p className={styles['combined-record-section__help']}>{LAST_GOOD_JSON_LINE}</p>
             ) : null}
           </div>

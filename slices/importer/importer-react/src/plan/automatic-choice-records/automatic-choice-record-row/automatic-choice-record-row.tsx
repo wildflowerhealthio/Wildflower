@@ -1,4 +1,4 @@
-// oxlint-disable import/max-dependencies -- the row shows a record's choice or its question's answer, its chips and its links, each a module of its own
+// oxlint-disable import/max-dependencies -- the row shows a record's choice or whom it is combined into, its chips and its links, each a module of its own
 import {
   type RecordKey,
   RecordKeyed,
@@ -12,7 +12,7 @@ import { Chip, LinkButton, widestLabel } from '@wildflowerhealthio/react-tundrai
 import { Option } from 'effect'
 import { type JSX, memo, type RefObject, useRef } from 'react'
 
-import { AskedRecordLine } from '../../asked-record-line.tsx'
+import { CombinedByAnswerLine } from '../../combined-by-answer-line.tsx'
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { goToCard } from '../../go-to-card.ts'
 import { useImportActions } from '../../import-actions-context.ts'
@@ -56,9 +56,9 @@ interface AutomaticChoiceRecordRowProps {
  * picker: "Use existing…" while it has no existing record, else
  * "Choose another existing record…". Its group holds which record the picker is
  * open for and shows the picker; the picker puts focus back on the link
- * when it closes. The row of a record a same-person question asks about has
- * no choice, Reset, Changed chip nor picker link: it says what becomes of
- * the record, with a link to the question's card (`AskedRecordLine`).
+ * when it closes. The row of a record a same-person question's answer
+ * combines has no choice, Reset, Changed chip nor picker link: it says whom
+ * the record is combined into, with a link to the question's card (`CombinedByAnswerLine`).
  * Below 768px the choice drops under the text at full width.
  *
  * @remarks
@@ -77,7 +77,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
 }: AutomaticChoiceRecordRowProps): JSX.Element => {
   const { resetChoices } = useImportActions()
   const openRecord = useOpenRecordAction()
-  const isChanged = ReasonTag.isChangedFromSuggestion(row)
+  const isChanged = ReasonTag.isChoiceChanged(row)
   const rowRef = useRef<HTMLDivElement>(null)
   const key = RecordKeyed.keyOf(row)
   const queriableType = ExistingRecordQuery.queriableResourceTypeOf(row)
@@ -128,9 +128,13 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
         </LinkButton>
       ) : null}
       <span className={styles['automatic-choice-record-row__end']}>
-        {row.askedRecord.pipe(
-          Option.map((askedRecord) => (
-            <AskedRecordLine key="asked" askedRecord={askedRecord} onGoToCard={goToCard} />
+        {row.combinedByAnswer.pipe(
+          Option.map((combinedByAnswer) => (
+            <CombinedByAnswerLine
+              key="combined"
+              combinedByAnswer={combinedByAnswer}
+              onGoToCard={goToCard}
+            />
           )),
           Option.getOrElse(() => (
             <>

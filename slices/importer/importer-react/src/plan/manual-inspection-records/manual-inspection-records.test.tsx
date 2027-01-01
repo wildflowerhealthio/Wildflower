@@ -1,7 +1,10 @@
 import { cleanup, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import type { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
-import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type ImportPlan,
+  type RecordKey,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
 import type { JSX } from 'react'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'

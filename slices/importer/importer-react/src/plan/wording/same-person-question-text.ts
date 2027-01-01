@@ -5,9 +5,9 @@
  *
  * @packageDocumentation
  */
-import { type Array as Arr, Data } from 'effect'
+import type { Array as Arr } from 'effect'
 
-import { countOf, recordList } from './plan-text.ts'
+import { recordList } from './plan-text.ts'
 
 /** The card's title. */
 const SAME_PERSON_QUESTION = 'Are these the same person?'
@@ -56,14 +56,14 @@ const COMBINED_RECORD_JSON_HELP =
 const notCombinedText = (keptRecord: string): string =>
   `The contents of these records could not be put together, so this is ${keptRecord} alone, with the identifiers of them all. Add what you need from the others in the JSON.`
 
-/** Under a refused edit of a question already answered: what the import writes meanwhile. */
+/** Under a refused edit once the answer is confirmed: what the import writes meanwhile. */
 const LAST_GOOD_JSON_LINE = 'Until this is fixed, the last version that could be used is imported.'
 
-/** What becomes of those left unticked while two or more are ticked: "The 2 unticked records are each saved as their own person." */
+/** Who those left unticked are while two or more are ticked, whatever is chosen for them: "The 2 unticked records are each their own person." */
 const untickedText = (unticked: number): string =>
   unticked === 1
-    ? 'The unticked record is saved as its own person.'
-    : `The ${unticked} unticked records are each saved as their own person.`
+    ? 'The unticked record is its own person.'
+    : `The ${unticked} unticked records are each their own person.`
 
 /** The card's button, by what is ticked: "Combine these 2 records", "Keep all 4 separate". */
 const answerLabel = ({
@@ -78,12 +78,12 @@ const answerLabel = ({
   return asked === 2 ? 'Keep both separate' : `Keep all ${asked} separate`
 }
 
-/** What the card says once answered, by how many records are combined: "3 records combined into one new person. Change the ticks to change this." */
+/** What the card says once the answer is confirmed, by how many records are combined: "3 records combined into one new person. Change the ticks to change this." */
 const answeredText = (ticked: number): string =>
   `${
     ticked > 1
       ? `${ticked} records combined into one new person`
-      : 'Each record saved as its own person'
+      : 'Each record kept as its own person'
   }. Change the ticks to change this.`
 
 /** The title of the confirm before a tick rebuilds a combined record the reviewer edited. */
@@ -95,41 +95,18 @@ const REBUILD_LOSS_LINE = 'Changing who’s included rebuilds this record. Your 
 /** The confirm's action. */
 const REBUILD_LABEL = 'Rebuild'
 
-/**
- * What becomes of one record a question asks about: it waits for the answer
- * (`Waiting`), is saved as its own person (`Separate`), or is combined with
- * `others` more, `named` being one of them as a sentence names it
- * (`Combined`).
- */
-type AskedRecordState = Data.TaggedEnum<{
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  Waiting: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  Separate: Record<never, never>
-  Combined: { readonly named: string; readonly others: number }
-}>
+/** What a record's row and sheet say in place of its choice, by the name the combined person is saved under: "This record is being combined above into Tyra Banks." */
+const combinedAboveText = (savedAs: string): string =>
+  `This record is being combined above into ${savedAs}.`
 
-const AskedRecordState = Data.taggedEnum<AskedRecordState>()
-
-/** What a record's row and sheet say in place of its choice: "This record is being combined with Tyra Banks from lab.har and 2 other records." */
-const askedRecordText: (state: AskedRecordState) => string = AskedRecordState.$match({
-  Waiting: () => 'This record waits for your answer: is it the same person as another?',
-  Separate: () => 'This record is saved as its own person.',
-  Combined: ({ named, others }) =>
-    `This record is being combined with ${named}${
-      others > 1 ? ` and ${countOf(others - 1, 'other record')}` : ''
-    }.`,
-})
-
-/** The link beside {@link askedRecordText}, to the question's card. */
+/** The link beside {@link combinedAboveText}, to the question's card. */
 const GO_TO_QUESTION_LABEL = 'Go to the question'
 
 export {
   answeredText,
   answerLabel,
-  askedRecordText,
-  AskedRecordState,
   birthDatesAtOddsWarning,
+  combinedAboveText,
   COMBINED_RECORD_HEADING,
   COMBINED_RECORD_JSON_HELP,
   differentBirthDateText,

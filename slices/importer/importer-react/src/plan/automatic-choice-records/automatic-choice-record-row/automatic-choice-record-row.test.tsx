@@ -2,7 +2,7 @@ import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
-  type ImportPlan,
+  ImportPlan,
   Difference,
   PlanEntry,
   RecordChoice,
@@ -250,61 +250,92 @@ describe('AutomaticChoiceRecordRow', () => {
   })
 
   describe('of a record a same-person question asks about', () => {
-    /** What the row of `record` in `plan` shows in place of a choice, its chips, and whether any control of its own changes the choice. */
-    const askedRowOf = (plan: ImportPlan.Type, record: RecordKeyed.Type): object => {
+    /** What the row of `record` in `plan` shows: what it says with a link to the question, its select's choice, its chips and its other buttons. */
+    const rowIn = (plan: ImportPlan.Type, record: RecordKeyed.Type): object => {
       renderRowIn(plan, record)
-      const link = screen.getByRole('button', { name: 'Go to the question' })
+      const link = screen.queryByRole('button', { name: 'Go to the question' })
       const read = {
-        says: link.parentElement?.textContent,
+        says: link?.parentElement?.textContent ?? null,
+        selected: screen.queryByRole('combobox') === null ? null : selectedLabel(),
         chips: ['Changed', 'Edited', 'Combined'].filter(
           (chip) => screen.queryByText(chip) !== null
         ),
-        choices: screen.queryAllByRole('combobox').length,
-        buttons: screen.getAllByRole('button').length,
+        links: ['Reset', 'Use existing…'].filter(
+          (name) => screen.queryByRole('button', { name }) !== null
+        ),
       }
       cleanup()
       return read
     }
 
-    it('says it waits for the answer, then what the answer makes of it, naming one record it is combined with and counting the rest, with no choice, Reset nor picker link', () => {
+    it('says of one the answer combines, in place of a choice, whom it is combined into as they are saved, and leaves one unticked or ticked alone its own choice', () => {
       // Arrange — b.har states a gender, which the combined record takes
-      const records = ['a.har', 'b.har', 'c.har', 'd.har'].map((fileName) =>
-        incomingRecordOf(
-          tyraWire(fileName === 'b.har' ? { gender: 'female' } : {}),
-          'Tyra Banks',
-          fileName
-        )
-      )
-      const [a, b, c, d] = records
-      if (a === undefined || b === undefined || c === undefined || d === undefined) {
-        throw new Error('Four records expected')
-      }
-      const asked = askedPlanOf(records)
+      const [a, b, c] = [
+        incomingRecordOf(tyraWire(), 'Tyra Banks', 'a.har'),
+        incomingRecordOf(tyraWire({ gender: 'female' }), 'Tyra Banks', 'b.har'),
+        incomingRecordOf(tyraWire(), 'Tyra Banks', 'c.har'),
+      ]
+      const asked = askedPlanOf([a, b, c])
       const two = answeredPlanOf(asked, [a, b])
-      const three = answeredPlanOf(asked, [a, b, c])
-
-      // Act & Assert — the row's own button and the link are its only controls
-      const shown = (says: string, chips: readonly string[] = []): object => ({
-        says: `${says} Go to the question`,
+      const renamed = answeredPlanOf(
+        asked,
+        [a, b],
+        Option.some(storedOf({ ...tyraWire({ name: [{ text: 'Tyra L. Banks' }] }), id: 'x' }))
+      )
+      const unticked = {
+        says: null,
+        selected: 'Save as a new record',
+        chips: [],
+        links: ['Use existing…'],
+      }
+      const combined = (savedAs: string, chips: readonly string[]): object => ({
+        says: `This record is being combined above into ${savedAs}. Go to the question`,
+        selected: null,
         chips,
-        choices: 0,
-        buttons: 2,
+        links: [],
       })
+
+      // Act & Assert
       expect({
-        waiting: askedRowOf(asked, a),
-        keptOfTwo: askedRowOf(two, a),
-        otherOfTwo: askedRowOf(two, b),
-        ofThree: askedRowOf(three, c),
-        unticked: askedRowOf(two, d),
+        kept: rowIn(two, a),
+        other: rowIn(two, b),
+        otherOfEdited: rowIn(renamed, b),
+        unticked: rowIn(two, c),
+        tickedAlone: rowIn(answeredPlanOf(asked, [a]), a),
       }).toEqual({
-        waiting: shown('This record waits for your answer: is it the same person as another?'),
-        keptOfTwo: shown('This record is being combined with Tyra Banks from b.har.', ['Combined']),
-        otherOfTwo: shown('This record is being combined with Tyra Banks from a.har.'),
-        ofThree: shown(
-          'This record is being combined with Tyra Banks from a.har and 1 other record.'
-        ),
-        unticked: shown('This record is saved as its own person.'),
+        kept: combined('Tyra Banks', ['Combined']),
+        other: combined('Tyra Banks', []),
+        otherOfEdited: combined('Tyra L. Banks', []),
+        unticked,
+        tickedAlone: unticked,
       })
+    })
+
+    it('has a Changed chip and Reset for one unticked once its choice is not to save it as new', () => {
+      const [a, b] = ['a.har', 'b.har'].map((fileName) =>
+        incomingRecordOf(tyraWire(), 'Tyra Banks', fileName)
+      )
+      if (a === undefined || b === undefined) throw new Error('Two records expected')
+      const apart = answeredPlanOf(askedPlanOf([a, b]), [])
+
+      const rows = [RecordChoice.SaveAsNewRecord(), RecordChoice.DontAdd()].map((choiceMade) =>
+        rowIn(ImportPlan.choose(apart, [RecordKeyed.keyOf(a)], choiceMade), a)
+      )
+
+      expect(rows).toEqual([
+        {
+          says: null,
+          selected: 'Save as a new record',
+          chips: [],
+          links: ['Use existing…'],
+        },
+        {
+          says: null,
+          selected: "Don't add",
+          chips: ['Changed'],
+          links: ['Reset', 'Use existing…'],
+        },
+      ])
     })
 
     it('tags it as new and similar to others, not as decided with no match', () => {

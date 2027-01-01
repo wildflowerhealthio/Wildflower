@@ -41,15 +41,16 @@ interface SamePersonQuestionCardProps {
  * one person. A checkbox per record (`RecordsToTick`); a warning when those
  * ticked say they are different people; with two or more ticked, the record
  * they make (`CombinedRecordSection`); what becomes of the rest; then one
- * button that answers, its label following the ticks.
+ * button that confirms them, its label following the ticks.
  *
- * Once answered, a line says so in place of the button, and every change is
- * the answer from then on (`useSamePersonAnswer`). A tick that rebuilds a
- * combined record the reviewer edited asks first. Its edge is the warning
- * colour until it is answered.
+ * The plan holds the answer from the start, as presumed, and every tick and
+ * edit changes it there (`useSamePersonAnswer`), so the records' rows follow.
+ * The write waits for the button, which confirms it; a line then says so in
+ * its place. A tick that rebuilds a combined record the reviewer edited asks
+ * first. Its edge is the warning colour until it is confirmed.
  *
  * @remarks
- * The button goes as it answers, so focus moves to the card's title. Every
+ * The button goes as it confirms, so focus moves to the card's title. Every
  * control is disabled while the write is in flight.
  */
 const SamePersonQuestionCard = ({
@@ -58,25 +59,24 @@ const SamePersonQuestionCard = ({
   domId,
 }: SamePersonQuestionCardProps): JSX.Element => {
   const { plan, readAt } = review
-  const { question, answer } = questionInPlan
+  const { question, answer, isConfirmed } = questionInPlan
   const writeInFlight = useWriteInFlight()
   const titleDomId = useId()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const {
-    onePerson,
     combinedRecord,
     handleToggle,
     isAskingToRebuild,
     handleRebuild,
     handleGoBack,
     handleDraftChange,
-    handleAnswer,
+    handleDraftDone,
+    handleConfirm,
   } = useSamePersonAnswer(plan, questionInPlan)
   const entries = Arr.filterMap(question.recordKeys, (key) => ImportPlan.get(plan, key))
   const ticked = entries.filter((entry: PlanEntry.Type) =>
-    onePerson.some((key) => RecordKeyed.sameKey(entry, key))
+    answer.onePerson.some((key) => RecordKeyed.sameKey(entry, key))
   )
-  const isAnswered = Option.isSome(answer)
   const unticked = entries.length - ticked.length
   return (
     <section
@@ -84,7 +84,7 @@ const SamePersonQuestionCard = ({
       aria-labelledby={titleDomId}
       className={cn(
         styles['same-person-question-card'],
-        !isAnswered && styles['same-person-question-card--open']
+        !isConfirmed && styles['same-person-question-card--open']
       )}
     >
       <h3
@@ -104,7 +104,7 @@ const SamePersonQuestionCard = ({
           review={review}
           question={question}
           entries={entries}
-          onePerson={onePerson}
+          onePerson={answer.onePerson}
           labelledBy={titleDomId}
           onToggle={handleToggle}
         />
@@ -121,8 +121,9 @@ const SamePersonQuestionCard = ({
               draft={draft}
               ticked={ticked}
               entries={entries}
-              isAnswered={isAnswered}
+              isConfirmed={isConfirmed}
               onDraftChange={handleDraftChange}
+              onDraftDone={handleDraftDone}
             />
           )),
           Option.getOrNull
@@ -131,23 +132,22 @@ const SamePersonQuestionCard = ({
           <p className={styles['same-person-question-card__line']}>{untickedText(unticked)}</p>
         ) : null}
         <p aria-live="polite" className={styles['same-person-question-card__answered']}>
-          {isAnswered ? (
+          {isConfirmed ? (
             <>
               <span aria-hidden="true">✓ </span>
               {answeredText(ticked.length)}
             </>
           ) : null}
         </p>
-        {isAnswered ? null : (
+        {isConfirmed ? null : (
           <div className={styles['same-person-question-card__buttons']}>
             <button
               type="button"
               className="button-3 filled"
               disabled={Option.exists(combinedRecord, ({ refusal }) => Option.isSome(refusal))}
               onClick={() => {
-                handleAnswer(() => {
-                  titleRef.current?.focus()
-                })
+                titleRef.current?.focus()
+                handleConfirm()
               }}
               {...widestLabel({
                 labels: [0, entries.length].map((count) =>

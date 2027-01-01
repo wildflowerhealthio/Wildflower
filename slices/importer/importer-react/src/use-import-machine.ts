@@ -87,15 +87,22 @@ interface ImportActions {
     existing: FhirResourceWithId
   ) => Promise<ChoiceChangeOutcome>
   /**
-   * Deliver the Review machine's `SamePersonQuestionAnswered`: answer, or
-   * answer again, the same-person question that asks about the record under
-   * `key`. It is a choice, as `makeChoice` makes one, for every record the
-   * question asks about. Taken only at Reviewing.
+   * Deliver the Review machine's `SamePersonQuestionAnswered`: make `answer`
+   * the answer to the same-person question that asks about the record under
+   * `key`, confirmed or not as it was. It is a choice, as `makeChoice` makes
+   * one, for every record it combines or leaves. Taken only at Reviewing.
    */
   readonly answerSamePersonQuestion: (
     key: RecordKey.Type,
     answer: SamePersonQuestion.Answer
   ) => Promise<ChoiceChangeOutcome>
+  /**
+   * Deliver the Review machine's `SamePersonAnswerConfirmed`: confirm the
+   * answer to the same-person question that asks about the record under
+   * `key`, which the write waits for. It changes no choice, so it asks
+   * nothing. Taken only at Reviewing.
+   */
+  readonly confirmSamePersonAnswer: (key: RecordKey.Type) => void
   /**
    * Deliver the Review machine's `RecordEditSet`: make `edit` the resource
    * of the record under `key`, in place of the one decoded, or take its
@@ -319,6 +326,9 @@ const actionsOf = (
     },
     ...choiceActionsOf(changeChoices),
     changeChoices,
+    confirmSamePersonAnswer: (key) => {
+      deliverToReview(ReviewMachine.Event.SamePersonAnswerConfirmed({ key }))
+    },
     setRecordEdit: (key, edit) => {
       deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
     },

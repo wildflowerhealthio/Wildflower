@@ -19,8 +19,8 @@ interface SectionsWithRecordCount {
   readonly sections: AutomaticChoiceSections.Sections
   /** How many records the sections hold. */
   readonly recordCount: number
-  /** How many of those a same-person question asks about, whose answer decides them. */
-  readonly askedWhetherSamePerson: number
+  /** How many of those a same-person question's answer combines. */
+  readonly combinedByAnswer: number
 }
 
 /** The sections of `review`'s automatic-choice records, each record titled as `referencedRecords` titles it and its row as `planPageMemo` holds it, and how many records they hold. */
@@ -38,9 +38,9 @@ const useAutomaticChoiceRecords = (
     return {
       sections,
       recordCount: AutomaticChoiceSections.recordCountOf(sections),
-      askedWhetherSamePerson: sections.people
+      combinedByAnswer: sections.people
         .flatMap(ResourceTypeRows.everyRowOf)
-        .filter(({ askedRecord }) => Option.isSome(askedRecord)).length,
+        .filter((row) => Option.isSome(row.combinedByAnswer)).length,
     }
   }, [planPageMemo, review, referencedRecords])
 

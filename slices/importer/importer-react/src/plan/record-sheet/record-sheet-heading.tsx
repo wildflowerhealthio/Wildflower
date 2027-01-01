@@ -38,7 +38,7 @@ const RecordSheetHeading = ({
       <h3 ref={ref} tabIndex={-1} className={styles['record-sheet-heading__title']}>
         {title}
       </h3>
-      {ReasonTag.isChangedFromSuggestion(record) ? <Chip>{CHANGED_CHIP}</Chip> : null}
+      {ReasonTag.isChoiceChanged(record) ? <Chip>{CHANGED_CHIP}</Chip> : null}
       {RecordReviewed.isEdited(record) ? <Chip>{editChipOf(recordsCombinedIntoIt)}</Chip> : null}
     </div>
     <span className={styles['record-sheet-heading__file']}>{fileTitle}</span>

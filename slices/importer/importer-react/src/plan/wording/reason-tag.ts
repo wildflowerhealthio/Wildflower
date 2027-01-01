@@ -9,6 +9,7 @@
 import { MatchBasis, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type PlanEntry,
+  RecordChoice,
   Suggestion,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -55,10 +56,20 @@ type DecidedEntry = PlanEntry.Type & {
 const isDecidedEntry = (entry: PlanEntry.Type): entry is DecidedEntry =>
   isDecided(entry.suggestion.reason)
 
-/** Whether `record`'s choice is changed from its suggestion, as its Changed chip says: never so of one a same-person question asks about, for which nothing was suggested. */
-const isChangedFromSuggestion = (record: RecordReviewed.Type): boolean =>
-  RecordReviewed.isChanged(record) &&
-  RecordReviewed.reviewOf(record).suggestion.reason._tag !== 'AskedWhetherSamePerson'
+/**
+ * Whether the reviewer changed `record`'s choice, as its Changed chip and
+ * Reset say: from its suggestion, or, for one a same-person question asks
+ * about, from being saved as new. One its answer combines is not changed.
+ */
+const isChoiceChanged = (record: RecordReviewed.Type): boolean =>
+  RecordReviewed.reviewOf(record).suggestion.reason._tag === 'AskedWhetherSamePerson'
+    ? Option.exists(
+        RecordReviewed.effectiveChoiceOf(record),
+        (choice) =>
+          !RecordChoice.is('SaveAsNewRecord')(choice) &&
+          !RecordChoice.is('CombineIntoIncomingRecord')(choice)
+      )
+    : RecordReviewed.isChanged(record)
 
 /**
  * Whether `reason` is one identity match whose suggested merge changes
@@ -208,7 +219,7 @@ export {
   decisionReasonOf,
   isAskedEntry,
   isAskedRecordReview,
-  isChangedFromSuggestion,
+  isChoiceChanged,
   isDecided,
   isDecidedEntry,
   isSameAsExisting,
