@@ -93,6 +93,21 @@ describe('differencesOf', () => {
     })
   })
 
+  it('should count a field the existing record states in another form of its choice element as a difference that overwrites it', () => {
+    // Arrange
+    const incoming = detached(tyraWire('tyra', { deceasedDateTime: '2020-01-01' }))
+    const existing = stored({ ...tyraWire('tyra'), deceasedBoolean: false, id: 'p-1' })
+
+    // Act
+    const differences = differencesOf(incoming, existing, NO_RECORDS)
+
+    // Assert
+    expect(summaryOf(differences)).toEqual({
+      gapFilling: [],
+      overwriting: ['deceasedDateTime'],
+    })
+  })
+
   it('should find no difference in a field the incoming record has no value for', () => {
     // Arrange
     const incoming = detached(tyraWire('tyra'))

@@ -103,6 +103,70 @@ const demographicsOf = (resource: FhirResourceWithId): unknown =>
     : null
 
 describe('MergeSequence.existingWithContributionsApplied, an edit among the contributions', () => {
+  it('should state a choice element in the form last taken alone, the existing record’s other form and an earlier contribution’s dropped', () => {
+    // Arrange
+    const existing = stored({ ...tyraWire('tyra'), deceasedBoolean: false, id: 'p-1' })
+    const withDate = detached(tyraWire('tyra', { deceasedDateTime: '2020-01-01' }))
+    const withBoolean = detached(tyraWire('tyra', { deceasedBoolean: true }))
+
+    // Act
+    const [dateTaken, booleanTakenAfter] = [
+      [contributionTo(existing, withDate, HashSet.make('deceasedDateTime'))] as const,
+      [
+        contributionTo(existing, withDate, HashSet.make('deceasedDateTime')),
+        contributionTo(existing, withBoolean, HashSet.make('deceasedBoolean')),
+      ] as const,
+    ].map((mergeSequence) => MergeSequence.existingWithContributionsApplied(mergeSequence))
+
+    // Assert
+    expect(
+      [dateTaken, booleanTakenAfter].map((applied) =>
+        applied?.resourceType === 'Patient'
+          ? { boolean: applied.deceasedBoolean, hasDateTime: applied.deceasedDateTime !== null }
+          : null
+      )
+    ).toEqual([
+      { boolean: null, hasDateTime: true },
+      { boolean: true, hasDateTime: false },
+    ])
+  })
+
+  it('should state a choice element in one form at most, whichever forms the existing record and each contribution state and take', () => {
+    const form = fc.constantFrom({ deceasedBoolean: true }, { deceasedDateTime: '2020-01-01' }, {})
+    fc.assert(
+      fc.property(
+        form,
+        fc.array(fc.tuple(form, fc.subarray(['deceasedBoolean', 'deceasedDateTime'])), {
+          minLength: 1,
+          maxLength: 4,
+        }),
+        (existingForm, contributions) => {
+          // Arrange
+          const existing = stored({ ...tyraWire('tyra'), ...existingForm, id: 'p-1' })
+          const [first, ...rest] = contributions.map(([incomingForm, fieldsTaken]) =>
+            contributionTo(
+              existing,
+              detached(tyraWire('tyra', incomingForm)),
+              HashSet.fromIterable(fieldsTaken)
+            )
+          )
+          if (first === undefined) return
+
+          // Act
+          const applied = MergeSequence.existingWithContributionsApplied([first, ...rest])
+
+          // Assert
+          expect(
+            applied.resourceType === 'Patient' &&
+              applied.deceasedBoolean !== null &&
+              applied.deceasedDateTime !== null
+          ).toBe(false)
+        }
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
   it('should replace the existing record’s content with the last edit, lay later taken fields over it, and keep every identifier', () => {
     // Arrange
     const storedWithOther = stored({
