@@ -7,6 +7,8 @@
 //! - a request for a `patient/` scope skips the Owner only when its launch
 //!   names a patient in the limit; a request with none isn't held to it;
 //! - an approval adds to the limit and the scopes, and removes nobody;
+//! - the consent read carries the patient the launch names
+//!   (`launchBoundPatient`), whom an approval must name;
 //! - the consent read carries the grant's FHIR scopes and its limit
 //!   (`standingPatientAccess`), and an approval that gives somebody access
 //!   beyond what it names takes `acknowledgedPatientAccessWidening`, and is
@@ -483,6 +485,46 @@ async fn an_approval_whose_patients_do_not_hold_together_is_refused() {
         assert_eq!(res.status(), StatusCode::CONFLICT);
         assert_eq!(body_json(res.into_body()).await, refusal);
     }
+    assert_eq!(standing_grant(&g, &owner_token).await, Value::Null);
+}
+
+/// The consent read names the patient a launch names, and nobody for a
+/// request no launch names. An approval naming anybody else is a `409`, and
+/// writes nothing.
+#[tokio::test]
+async fn the_consent_read_names_the_launch_s_patient_whom_an_approval_must_name() {
+    let (g, owner_token, db) = spin_up();
+    seed_app(&db);
+    let unlaunched = park_request(&g, &db, "patient%2FObservation.r").await;
+    assert_eq!(
+        get_oauth_consent(&g, &owner_token, &unlaunched)
+            .await
+            .get("launchBoundPatient"),
+        Some(&Value::Null)
+    );
+
+    let launched = parked_request_id(
+        &authorize_launched_for(&g, &db, "patient%2FObservation.r", "grace").await,
+    );
+    assert_eq!(
+        get_oauth_consent(&g, &owner_token, &launched).await["launchBoundPatient"],
+        "grace"
+    );
+    let res = approve(
+        &g,
+        &owner_token,
+        &launched,
+        &["patient/Observation.r"],
+        Some("ada"),
+        patients(&["ada"]),
+        true,
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        body_json(res.into_body()).await,
+        serde_json::json!({ "error": "LaunchPatientMismatch", "id": launched })
+    );
     assert_eq!(standing_grant(&g, &owner_token).await, Value::Null);
 }
 

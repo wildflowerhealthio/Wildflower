@@ -144,7 +144,9 @@ which this doc assumes rather than repeats.
   token carries that patient and no other; the FHIR server is what confines
   the scope to them, but for the records that name no patient (under "The FHIR
   server's own authorization"). A `user/` or `system/` scope reaches every patient
-  whatever the limit says, so a request for only those isn't held to it. An
+  whatever the limit says, so a request for only those isn't held to it.
+  When a launch's request reaches the consent card, the card is told whom
+  the launch names, and an approval naming anybody else is refused. An
   approval only ever adds. In the code flow, one that would give a patient
   more than it names is refused until the Owner acknowledges it; the
   acknowledgement is a yes, not tied to the list the card showed, so a second

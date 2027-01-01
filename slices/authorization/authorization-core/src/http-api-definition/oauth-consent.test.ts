@@ -96,7 +96,7 @@ describe('OAuthConsentSchema', () => {
       scopes: ['patient/Observation.r'],
       redirectUri: 'https://app.example/cb',
       preApprovedScopes: [],
-      patient: null,
+      launchBoundPatient: null,
     }
 
     // Act / Assert — decoding without `registration` fails now that it's required.
@@ -112,7 +112,7 @@ describe('OAuthConsentSchema', () => {
       scopes: ['patient/Observation.r'],
       redirectUri: 'https://app.example/cb',
       preApprovedScopes: [],
-      patient: null,
+      launchBoundPatient: null,
       registration: { status: 'changed', redirectUriIsNew: false, newScopes: [] },
       missingApprovalScopes: ['wildflower/Client.u'],
       standingPatientAccess: {
@@ -146,7 +146,7 @@ describe('OAuthConsentSchema', () => {
       scopes: ['patient/Observation.r'],
       redirectUri: 'https://app.example/cb',
       preApprovedScopes: [],
-      patient: null,
+      launchBoundPatient: null,
       registration: { status: 'registered' },
       standingPatientAccess: null,
     }
@@ -164,7 +164,7 @@ describe('OAuthConsentSchema', () => {
       scopes: ['patient/Observation.r'],
       redirectUri: 'https://app.example/cb',
       preApprovedScopes: [],
-      patient: null,
+      launchBoundPatient: null,
       registration: { status: 'registered' },
       missingApprovalScopes: [],
     }
@@ -174,6 +174,37 @@ describe('OAuthConsentSchema', () => {
     expect(
       Schema.decodeUnknownSync(OAuthConsentSchema)({ ...withoutIt, standingPatientAccess: null })
         .standingPatientAccess
+    ).toBeNull()
+  })
+})
+
+describe('OAuthConsentSchema launchBoundPatient', () => {
+  const consent = {
+    id: 'consent-1',
+    clientId: 'app.example',
+    clientName: 'App Example',
+    scopes: ['patient/Observation.r'],
+    redirectUri: 'https://app.example/cb',
+    preApprovedScopes: [],
+    registration: { status: 'registered' },
+    missingApprovalScopes: [],
+    standingPatientAccess: null,
+  }
+
+  it('decodes the patient a launch names', () => {
+    const decoded = Schema.decodeUnknownSync(OAuthConsentSchema)({
+      ...consent,
+      launchBoundPatient: 'grace',
+    })
+
+    expect(decoded.launchBoundPatient).toBe('grace')
+  })
+
+  it('is required, and null when no launch names a patient', () => {
+    expect(() => Schema.decodeUnknownSync(OAuthConsentSchema)(consent)).toThrow()
+    expect(
+      Schema.decodeUnknownSync(OAuthConsentSchema)({ ...consent, launchBoundPatient: null })
+        .launchBoundPatient
     ).toBeNull()
   })
 })

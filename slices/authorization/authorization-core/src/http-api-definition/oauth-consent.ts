@@ -53,7 +53,12 @@ const OAuthConsentSchema = Schema.Struct({
   scopes: Schema.Array(Schema.String),
   redirectUri: Schema.String,
   preApprovedScopes: Schema.Array(Schema.String),
-  patient: Schema.NullishOr(Schema.String),
+  /**
+   * The patient the request's SMART launch names, whom an approval must name
+   * (`409` {@link LaunchPatientMismatchSchema} otherwise); `null` when no
+   * launch names one, as for a plain OAuth request.
+   */
+  launchBoundPatient: Schema.NullOr(Schema.String),
   /**
    * The trust-on-first-use standing this request was resolved with — see
    * {@link OAuthConsentRegistrationSchema}. Drives the Owner-facing warning

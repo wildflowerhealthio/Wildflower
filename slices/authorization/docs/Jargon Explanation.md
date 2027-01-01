@@ -496,7 +496,8 @@ scopes per patient.
   limit that approval sets (`409 PatientOutsideApprovedLimit`). Approving a
   `patient/` scope with no patient named is a `409 PatientNotNamed`. The
   [consent card](#consent-card) and the [device page](#device-page)'s card each
-  send the one patient the Owner picks, with a limit of that patient alone.
+  send one patient with a limit of that patient alone: the one the Owner
+  picks, or on the consent card the one the request's launch names.
 - **The [fast path](#grant) is held to it.** A request for a `patient/` scope
   takes it only when its launch names a patient in the limit. One whose launch
   names nobody always goes to the consent card, which asks whom it is for
@@ -850,7 +851,8 @@ cookie→bearer layer presents as the bearer, and which every request asks for
 with `Wildflower-Session: browser` (so a browser also signed in to the
 FHIR web UI still acts as the Owner), it reads
 `GET /authorization/oauth-consents/{id}`, searches FHIR `GET /Patient?name=…`
-when the request asks for a patient, and posts `/approve` or `/deny`. The card
+when the request asks for a patient, or reads `GET /Patient/{id}` when its
+launch names one (`launchBoundPatient`), and posts `/approve` or `/deny`. The card
 is `authorization-react`'s `OAuthConsentCard`: the app's identity and where it
 sends the browser back to, the [trust-on-first-use](#trust-on-first-use)
 warning and its acknowledgement, the requested scopes (unticking only), the
@@ -863,12 +865,16 @@ lacks some of the request's [approval scopes](#approval-scopes) (the read's
 `missingApprovalScopes`) sees "This browser can't allow this app." above the
 buttons, none of the patient search, registration warning or scopes, and "Ask
 the server's owner" in place of Allow, with no Deny either when what it lacks
-includes `wildflower/AuthorizationRequest.u`. Asking posts
+includes `wildflower/AuthorizationRequest.u`. For that browser the page reads
+no patient, neither the search nor the launch's. Asking posts
 `/authorization/oauth-consents/{id}/ask-owner`, which raises the request for
 the Owner so the host notifies them, then goes to the wait page; if the post
 fails, the page says to approve on the device running the server.
 A `patient/` scope reaches nothing unless the token names a patient, so while
 the draft grants one the card asks for a patient before it can be allowed.
+When the request's launch names the patient, the card asks for
+nobody: a fixed line in place of the patient search says whom the app was
+opened for, and the approval is for that patient, whatever the draft grants.
 
 The host app opens the card as `/oauth/authorize/{id}/consent?then=back` in a
 browser signed in as the Owner (the desktop's default browser, an in-app

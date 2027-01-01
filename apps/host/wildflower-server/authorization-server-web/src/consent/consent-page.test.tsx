@@ -88,14 +88,14 @@ const stubServer: Layer.Layer<HttpClient.HttpClient> = Layer.succeed(
 const consentFor = (
   scopes: readonly string[],
   missingApprovalScopes: readonly string[] = []
-): unknown => ({
+): Record<string, unknown> => ({
   id: 'req-1',
   clientId: 'fitbit-sync',
   clientName: 'Fitbit Sync',
   scopes,
   redirectUri: 'https://app.example/cb',
   preApprovedScopes: [],
-  patient: null,
+  launchBoundPatient: null,
   registration: { status: 'registered' },
   missingApprovalScopes,
   standingPatientAccess: null,
@@ -152,7 +152,8 @@ type OpenedWith = 'no-then' | 'then-back'
 const renderPage = (
   openedWith: OpenedWith = 'no-then'
 ): { readonly user: ReturnType<typeof userEvent.setup>; readonly queryClient: QueryClient } => {
-  const queryClient = new QueryClient()
+  // A read the page sends again is sent again at once.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
   const wrapper = ({ children }: { readonly children: ReactNode }): JSX.Element => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
@@ -523,5 +524,149 @@ describe('ConsentPage — patient search', () => {
       ])
     )
     expect(new Set(sessionsAskedFor())).toEqual(new Set([BROWSER_SESSION_HEADER.value]))
+  })
+
+  test('a launch that names its patient reads them by id, searches for nobody, and approves for them', async () => {
+    const holding = serverHolding(
+      { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
+      { status: 'approved', redirect: 'https://app.example/cb?code=c&state=s' }
+    )
+    answer = (request) =>
+      request.path === '/Patient/pat-1'
+        ? {
+            status: 200,
+            body: {
+              resourceType: 'Patient',
+              id: 'pat-1',
+              name: [{ given: ['Jordan'], family: 'Lee' }],
+            },
+          }
+        : holding(request)
+    const { user } = renderPage()
+
+    expect((await screen.findByText('Jordan Lee')).closest('p')?.textContent).toBe(
+      'Opened for Jordan Lee'
+    )
+    expect(screen.queryByRole('searchbox', { name: 'Find a patient' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+
+    await waitFor(() => {
+      expect(approvals()).toEqual([
+        {
+          approvedScopes: ['patient/Observation.rs'],
+          patient: 'pat-1',
+          patientLimit: { kind: 'patients', ids: ['pat-1'] },
+          acknowledgedRegistrationChange: false,
+          acknowledgedPatientAccessWidening: false,
+        },
+      ])
+    })
+    expect(seen.some((request) => request.path === '/Patient')).toBe(false)
+  })
+
+  test.each([
+    ["the server won't give", { status: 404, body: {} }],
+    ['the server answers with no patient', { status: 200, body: { resourceType: 'Basic' } }],
+  ])("a launch's patient %s says so by id, at once", async (_case, patientAnswer) => {
+    const holding = serverHolding(
+      { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
+      { status: 'denied' }
+    )
+    answer = (request) => (request.path === '/Patient/pat-1' ? patientAnswer : holding(request))
+    renderPage()
+
+    const line = await screen.findByText(/Couldn't read their name/)
+    expect(line.textContent).toBe("Opened for the patient pat-1. Couldn't read their name.")
+    expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(1)
+  })
+
+  test("a launch's patient's name is read again after a read the server failed", async () => {
+    const holding = serverHolding(
+      { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
+      { status: 'denied' }
+    )
+    let patientStatus = 500
+    answer = (request) => {
+      if (request.path !== '/Patient/pat-1') return holding(request)
+      const status = patientStatus
+      patientStatus = 200
+      return {
+        status,
+        body: {
+          resourceType: 'Patient',
+          id: 'pat-1',
+          name: [{ given: ['Jordan'], family: 'Lee' }],
+        },
+      }
+    }
+    renderPage()
+
+    expect((await screen.findByText('Jordan Lee')).closest('p')?.textContent).toBe(
+      'Opened for Jordan Lee'
+    )
+    expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(2)
+  })
+
+  test.each([500, 408, 429])(
+    "a launch's patient's name that keeps failing (%d) says so by id, after a few reads",
+    async (status) => {
+      const holding = serverHolding(
+        { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
+        { status: 'denied' }
+      )
+      answer = (request) =>
+        request.path === '/Patient/pat-1' ? { status, body: {} } : holding(request)
+      renderPage()
+
+      const line = await screen.findByText(/Couldn't read their name/)
+      expect(line.textContent).toBe("Opened for the patient pat-1. Couldn't read their name.")
+      expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(4)
+    }
+  )
+
+  test.each([
+    ["a launch's patient", 'pat-1', ['patient/Observation.rs']],
+    ['a patient to search for', null, ['launch/patient', 'openid']],
+  ])(
+    "a browser that can't allow the request reads no patient: %s",
+    async (_case, launchBoundPatient, scopes) => {
+      answer = serverHolding(
+        { ...consentFor(scopes, ['user/Observation.rs']), launchBoundPatient },
+        { status: 'denied' }
+      )
+      const { queryClient } = renderPage()
+
+      await screen.findByRole('button', { name: "Ask the server's owner" })
+      await returnToTab(queryClient)
+
+      expect(seen.some((request) => request.path.startsWith('/Patient'))).toBe(false)
+    }
+  )
+
+  test("a launch's patient's name once read stays when a later read fails", async () => {
+    const holding = serverHolding(
+      { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
+      { status: 'denied' }
+    )
+    let patientStatus = 200
+    answer = (request) =>
+      request.path === '/Patient/pat-1'
+        ? {
+            status: patientStatus,
+            body: {
+              resourceType: 'Patient',
+              id: 'pat-1',
+              name: [{ given: ['Jordan'], family: 'Lee' }],
+            },
+          }
+        : holding(request)
+    const { queryClient } = renderPage()
+    await screen.findByText('Jordan Lee')
+
+    patientStatus = 500
+    await returnToTab(queryClient)
+
+    expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(1 + 1 + 3)
+    expect(screen.getByText('Jordan Lee').closest('p')?.textContent).toBe('Opened for Jordan Lee')
   })
 })

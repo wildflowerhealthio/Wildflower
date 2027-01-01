@@ -7,7 +7,7 @@ import type {
 import { useDebouncedCallback } from '@wildflowerhealthio/react-kitchen-sink'
 import { useState } from 'react'
 
-import { searchPatientsByName } from './patient-search.ts'
+import { searchPatientsByName } from './patient-reads.ts'
 
 /** How long the name search waits after the last keystroke before it asks the server. */
 const PATIENT_SEARCH_DELAY_MS = 300

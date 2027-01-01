@@ -39,11 +39,11 @@ pub(crate) struct OAuthConsent {
     /// The requested scopes a standing grant already covers, ticked to start
     /// with.
     pub(crate) pre_approved_scopes: Vec<String>,
-    /// The patient on the request's approval. A request the card can load is
-    /// pending, so it carries no approval and this is `null`; the patient a
-    /// SMART launch bound is not sent. The field stays on the wire so the card
-    /// can be told of a patient a request asks for, once a launch can.
-    pub(crate) patient: Option<String>,
+    /// The patient the request's SMART launch names. An approval must name
+    /// this patient, or it is refused with `409 LaunchPatientMismatch`.
+    /// `null` when no launch names one, as for a plain OAuth request.
+    #[schema(required = true)]
+    pub(crate) launch_bound_patient: Option<String>,
     /// How this request compares against the client's registration **right
     /// now** — the warning the consent UI leads with, and the flag that makes
     /// its acknowledgement checkbox mandatory.
@@ -165,10 +165,7 @@ pub(super) async fn handle_get_oauth_consent(
     } = consents.oauth_consent(&id, Utc::now())?;
     Ok(Json(OAuthConsent {
         id: id.clone(),
-        patient: pending_request
-            .state
-            .approval()
-            .and_then(|approval| approval.patient.clone()),
+        launch_bound_patient: pending_request.launch_bound_patient,
         client_id: pending_request.client_id,
         client_name,
         scopes: pending_request.requested_scopes,

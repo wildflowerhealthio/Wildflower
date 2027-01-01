@@ -18,6 +18,7 @@ import { useEffect, useState, type JSX } from 'react'
 
 import { followableClientCallback } from '../client-callback.ts'
 import { DecidedThenBack } from '../decided-then-back.tsx'
+import { useLaunchPatientNameRead } from '../use-launch-patient-name-read.ts'
 import { usePatientSearch } from '../use-patient-search.ts'
 import styles from './consent-page.module.css'
 
@@ -131,8 +132,9 @@ const askOwner = (
  * @remarks
  * Everything goes through `runAuthed` on the browser session: the
  * consent read and the decision through the authorization API, and the
- * patient search through FHIR `GET /Patient`, so the search lists exactly the
- * patients the Owner's token may read.
+ * patients through FHIR: the search through `GET /Patient`, so it lists
+ * exactly the patients the Owner's token may read, and the patient a launch
+ * names through `GET /Patient/{id}`.
  */
 const ConsentPage = ({
   requestId,
@@ -236,8 +238,10 @@ interface DecidableConsentProps {
 }
 
 /**
- * The card for a consent this browser can decide, with the patient search the
- * card shows when the request asks for a patient.
+ * The card for a consent this browser can decide. When the launch names the
+ * patient, the card is given their name, read by id; otherwise the patient
+ * search the card shows when the request asks for a patient. A reader who
+ * can't allow the request is shown no patient, so none is read.
  */
 const DecidableConsent = ({
   consent,
@@ -246,9 +250,20 @@ const DecidableConsent = ({
   onDone,
   onAskOwner,
 }: DecidableConsentProps): JSX.Element => {
+  const { launchBoundPatient } = consent
+  // The card shows a patient, searched for or named, only to a reader who can
+  // allow the request; for any other, no patient is read.
+  const showsPatient = consent.missingApprovalScopes.length === 0
+  // A launch that names its patient leaves nobody to search for: the card
+  // names them instead.
   const { patients, patientSearch } = usePatientSearch({
     runAuthed,
-    enabled: consentAsksForPatient(consent),
+    enabled: showsPatient && launchBoundPatient === null && consentAsksForPatient(consent),
+  })
+  const launchPatientName = useLaunchPatientNameRead({
+    runAuthed,
+    launchBoundPatient,
+    enabled: showsPatient,
   })
   return (
     <OAuthConsentCard
@@ -256,6 +271,7 @@ const DecidableConsent = ({
       consentMutation={consentMutation}
       patients={patients}
       patientSearch={patientSearch}
+      launchPatientName={launchPatientName}
       onDone={onDone}
       onAskOwner={onAskOwner}
     />

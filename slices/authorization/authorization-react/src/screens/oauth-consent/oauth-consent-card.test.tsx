@@ -13,6 +13,7 @@ import { type JSX, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import type { OAuthConsentResource, OAuthConsentResult } from '../../queries/index.ts'
+import { LaunchPatientNameRead } from '../patient-bar/index.ts'
 import { consentAsksForPatient } from './consent-asks-for-patient.ts'
 import { OAuthConsentCard, type OAuthConsentMutation } from './oauth-consent-card.tsx'
 
@@ -28,10 +29,10 @@ import { OAuthConsentCard, type OAuthConsentMutation } from './oauth-consent-car
  *   - `patients` — the launch-patient picker's options; empty by default, with
  *     per-test overrides via `patientOptions` / `patientsError`.
  *
- * A patient-context grant cannot be approved without a launch patient, so
- * {@link makeConsent} binds one by default (as an EHR launch does) and the tests
- * about scope editing stay about scopes; the launch-patient tests start from
- * `patient: null`.
+ * A patient-context grant cannot be approved without a patient, so
+ * {@link makeConsent}'s launch names one by default (`launchBoundPatient`) and
+ * the tests about scope editing stay about scopes; the patient-picking tests
+ * start from {@link unboundConsent}.
  */
 
 type ApproveVars = {
@@ -75,11 +76,16 @@ const stubConsentMutation = (error: Error | null): OAuthConsentMutation => ({
 let patientOptions: readonly PatientOption[] = []
 /** The patient list's read failure, or `null` when it reads. */
 let patientsError: Error | null = null
+/** How far the composer has read the name of the patient a consent's launch names. */
+let launchPatientName: LaunchPatientNameRead = LaunchPatientNameRead.Read({
+  displayName: 'Jordan Lee',
+})
 
 beforeEach(() => {
   mutationError = null
   patientOptions = []
   patientsError = null
+  launchPatientName = LaunchPatientNameRead.Read({ displayName: 'Jordan Lee' })
   // jsdom doesn't implement scrollIntoView; the card calls it to bring the error
   // banner / patient bar into view. Stub it so those code paths don't throw (and
   // so tests can assert the scroll-into-view happened).
@@ -116,7 +122,7 @@ const consentFor = (scopes: readonly string[]): OAuthConsentResource => ({
   scopes,
   redirectUri: 'https://app.example/cb',
   preApprovedScopes: [],
-  patient: null,
+  launchBoundPatient: null,
   registration: { status: 'registered' },
   missingApprovalScopes: [],
   standingPatientAccess: null,
@@ -143,6 +149,7 @@ describe('OAuthConsentCard — patient search', () => {
         consentMutation={{ mutate: vi.fn(), isPending: false, error: null }}
         patients={{ options: [], loading: false, error: null }}
         patientSearch={patientSearch}
+        launchPatientName={LaunchPatientNameRead.Reading()}
         onDone={vi.fn()}
         onAskOwner={vi.fn()}
       />
@@ -182,6 +189,7 @@ describe('OAuthConsentCard — searching for a patient', () => {
       consentMutation={{ mutate: vi.fn(), isPending: false, error: null }}
       patients={{ options: patients, loading: false, error: null }}
       patientSearch={{ name, onNameChange: vi.fn() }}
+      launchPatientName={LaunchPatientNameRead.Reading()}
       onDone={vi.fn()}
       onAskOwner={vi.fn()}
     />
@@ -642,6 +650,7 @@ describe('OAuthConsentCard — registration warning', () => {
             })}
             consentMutation={stubConsentMutation(null)}
             patients={{ options: [], loading: false, error: null }}
+            launchPatientName={launchPatientName}
             onDone={vi.fn()}
             onAskOwner={vi.fn()}
           />
@@ -812,7 +821,7 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
   const consentWithAccessForAda = (): OAuthConsentResource =>
     makeConsent({
       scopes: ['patient/Observation.r'],
-      patient: null,
+      launchBoundPatient: null,
       standingPatientAccess: {
         patientLimit: { kind: 'patients', ids: ['ada'] },
         scopes: ['patient/*.cruds'],
@@ -903,7 +912,7 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     const { user } = renderCard(
       makeConsent({
         scopes: ['patient/Observation.r', 'patient/Condition.r'],
-        patient: null,
+        launchBoundPatient: null,
         standingPatientAccess: {
           patientLimit: { kind: 'patients', ids: ['ada', 'grace'] },
           scopes: ['patient/Observation.rs'],
@@ -981,36 +990,22 @@ describe('OAuthConsentCard — optional launch patient', () => {
     })
   })
 
-  test('choosing "No patient" after a patient drops it from the approval', async () => {
-    // Arrange — the launch already carries a patient.
-    patientOptions = [{ id: 'pat-launch', displayName: 'Jordan Lee' }]
-    const { user } = renderCard(makeConsent({ scopes: ['launch/patient'] }), vi.fn())
+  test('choosing "No patient" after a patient drops them from the approval', async () => {
+    // Arrange
+    patientOptions = [{ id: 'pat-1', displayName: 'Jordan Lee' }]
+    const { user } = renderCard(unboundConsent(['launch/patient', 'openid']), vi.fn())
 
-    // Act — the bound patient is preselected; switch to "No patient".
+    // Act — pick Jordan Lee, then go back to "No patient".
+    await user.click(screen.getByRole('button', { name: /No patient/ }))
+    await user.click(screen.getByRole('option', { name: /Jordan Lee/ }))
     await user.click(screen.getByRole('button', { name: /Jordan Lee/ }))
     await user.click(screen.getByRole('option', { name: /No patient/ }))
     await user.click(screen.getByRole('button', { name: 'Allow access' }))
 
-    // Assert
+    // Assert — nobody is named, and nobody is in the limit.
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
-      payload: { patient: null },
-    })
-  })
-
-  test('a consent that carries a patient preselects and sends it', async () => {
-    // Arrange
-    patientOptions = [{ id: 'pat-launch', displayName: 'Jordan Lee' }]
-    const { user } = renderCard(makeConsent({ scopes: ['launch/patient'] }), vi.fn())
-
-    // Act
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
-
-    // Assert
-    expect(screen.getByRole('button', { name: /Jordan Lee/ })).toBeDefined()
-    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
-      kind: 'approve',
-      payload: { patient: 'pat-launch' },
+      payload: { patient: null, patientLimit: { kind: 'patients', ids: [] } },
     })
   })
 
@@ -1042,6 +1037,115 @@ describe('OAuthConsentCard — optional launch patient', () => {
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
       payload: { patient: null },
+    })
+  })
+})
+
+describe('OAuthConsentCard — a launch that names its patient', () => {
+  /** The text of the line naming the launch's patient. */
+  const launchPatientLine = (): string | null =>
+    within(screen.getByRole('group', { name: 'Patient' })).getByText(/^Opened for/).textContent
+
+  /** A request for `scopes`, launched for Grace, from an app already allowed `patient/*.cruds` for Ada. */
+  const launchedForGraceBesideAda = (scopes: readonly string[]): OAuthConsentResource =>
+    makeConsent({
+      scopes,
+      launchBoundPatient: 'grace',
+      standingPatientAccess: {
+        patientLimit: { kind: 'patients', ids: ['ada'] },
+        scopes: ['patient/*.cruds'],
+      },
+    })
+
+  test('names the patient, fixed, with nobody to search for or pick', async () => {
+    const { user } = renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
+
+    expect(launchPatientLine()).toBe('Opened for Jordan Lee')
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Select a Patient|No patient/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'pat-launch', patientLimit: { kind: 'patients', ids: ['pat-launch'] } },
+    })
+  })
+
+  test.each([[['system/Observation.r', 'openid']], [['launch/patient']]])(
+    'says who the launch is for, and approves for them, asking for %j',
+    async (scopes) => {
+      const { user } = renderCard(makeConsent({ scopes }), vi.fn())
+
+      expect(launchPatientLine()).toBe('Opened for Jordan Lee')
+      expect(screen.queryByRole('button', { name: /No patient/ })).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Allow access' }))
+      expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+        kind: 'approve',
+        payload: { patient: 'pat-launch', patientLimit: { kind: 'patients', ids: ['pat-launch'] } },
+      })
+    }
+  )
+
+  test.each([
+    [
+      'reading',
+      LaunchPatientNameRead.Reading(),
+      'Opened for the patient pat-launch. Reading their name…',
+    ],
+    [
+      'unreadable',
+      LaunchPatientNameRead.Unreadable(),
+      "Opened for the patient pat-launch. Couldn't read their name.",
+    ],
+  ])('while their name is %s, says so', (_state, nameRead, line) => {
+    launchPatientName = nameRead
+    renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
+
+    expect(launchPatientLine()).toBe(line)
+  })
+
+  test('a reader who cannot allow is shown no patient line', () => {
+    renderCard(
+      makeConsent({
+        scopes: ['patient/Observation.r'],
+        missingApprovalScopes: ['wildflower/Grant.c'],
+      }),
+      vi.fn()
+    )
+
+    expect(screen.queryByRole('group', { name: 'Patient' })).toBeNull()
+  })
+
+  test.each([
+    ['is being read', LaunchPatientNameRead.Reading()],
+    ["couldn't be read", LaunchPatientNameRead.Unreadable()],
+  ])("the callout names the launch's patient by id while their name %s", (_, nameRead) => {
+    launchPatientName = nameRead
+    renderCard(launchedForGraceBesideAda(['patient/Observation.r']), vi.fn())
+
+    expect(
+      within(screen.getByRole('note')).getByText(/all of\s+this access to grace's records/)
+    ).toBeDefined()
+  })
+
+  test('with no patient/ scope, adding them to the limit still takes the acknowledgment', async () => {
+    launchPatientName = LaunchPatientNameRead.Read({ displayName: 'Grace Hopper' })
+    const { user } = renderCard(launchedForGraceBesideAda(['system/Observation.r']), vi.fn())
+
+    expect(
+      within(screen.getByRole('note')).getByText(/all of\s+this access to Grace Hopper's records/)
+    ).toBeDefined()
+    const allow = screen.getByRole<HTMLButtonElement>('button', { name: 'Allow access' })
+    expect(allow.disabled).toBe(true)
+    await user.click(screen.getByRole('checkbox', { name: /all of this access/ }))
+    await user.click(allow)
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: {
+        approvedScopes: ['system/Observation.r'],
+        patient: 'grace',
+        patientLimit: { kind: 'patients', ids: ['grace'] },
+        acknowledgedPatientAccessWidening: true,
+      },
     })
   })
 })
@@ -1086,16 +1190,16 @@ const makeConsent = (
   clientName: 'Fitbit Sync',
   redirectUri: 'https://app.example/cb',
   preApprovedScopes: [],
-  patient: 'pat-launch',
+  launchBoundPatient: 'pat-launch',
   registration: { status: 'registered' },
   missingApprovalScopes: [],
   standingPatientAccess: null,
   ...overrides,
 })
 
-/** A consent for `scopes` with no launch patient bound yet — a standalone launch. */
+/** A consent for `scopes` whose launch names no patient, or that no launch started. */
 const unboundConsent = (scopes: readonly string[]): OAuthConsentResource =>
-  makeConsent({ scopes, patient: null })
+  makeConsent({ scopes, launchBoundPatient: null })
 
 const renderCard = (
   consent: OAuthConsentResource,
@@ -1115,6 +1219,7 @@ const renderCard = (
       consent={consent}
       consentMutation={stubConsentMutation(mutationError)}
       patients={{ options: patientOptions, loading: false, error: patientsError }}
+      launchPatientName={launchPatientName}
       onDone={onDone}
       onAskOwner={onAskOwner}
     />,

@@ -73,4 +73,27 @@ const searchPatientsByName = (
   )
 }
 
-export { searchPatientsByName }
+/**
+ * The patient `patientId` (FHIR `GET /Patient/{id}`), as a patient-picker
+ * option, on whatever session the `HttpClient` carries.
+ */
+const readPatientById = (
+  patientId: string
+): Effect.Effect<
+  PatientOption,
+  HttpClientError.HttpClientError | ParseResult.ParseError,
+  HttpClient.HttpClient
+> =>
+  Effect.flatMap(HttpClient.HttpClient, (client) =>
+    HttpClient.filterStatusOk(client).execute(
+      HttpClientRequest.get(`/Patient/${encodeURIComponent(patientId)}`).pipe(
+        HttpClientRequest.acceptJson
+      )
+    )
+  ).pipe(
+    Effect.flatMap(HttpClientResponse.schemaBodyJson(PatientMinimal.Schema)),
+    Effect.map(patientOptionOf),
+    Effect.scoped
+  )
+
+export { readPatientById, searchPatientsByName }

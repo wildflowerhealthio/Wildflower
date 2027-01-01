@@ -47,8 +47,10 @@ pub struct CodeRequest {
     /// The SMART App Launch `launch` value the request consumed, or `None`
     /// for a plain OAuth request.
     pub launch: Option<String>,
-    /// The patient the consumed launch binds, if any. An approval must name
-    /// this patient ([`CodeRequest::admits_patient`]).
+    /// The patient the consumed launch binds, if any: a bare `Patient` id
+    /// (see [`LaunchContext`](crate::domain::launch_context::LaunchContext)).
+    /// An approval must name this patient
+    /// ([`CodeRequest::admits_patient`]).
     pub launch_bound_patient: Option<String>,
     /// The requested scopes a standing grant already covered when it parked;
     /// the consent card shows them ticked.
@@ -505,13 +507,13 @@ mod tests {
     fn admits_patient_holds_an_approval_to_the_launch_s_patient() {
         let unbound = started(false);
         assert!(unbound.admits_patient(None));
-        assert!(unbound.admits_patient(Some("Patient/2")));
+        assert!(unbound.admits_patient(Some("pat-2")));
         let bound = CodeRequest {
-            launch_bound_patient: Some("Patient/1".to_owned()),
+            launch_bound_patient: Some("pat-1".to_owned()),
             ..started(false)
         };
-        assert!(bound.admits_patient(Some("Patient/1")));
-        assert!(!bound.admits_patient(Some("Patient/2")));
+        assert!(bound.admits_patient(Some("pat-1")));
+        assert!(!bound.admits_patient(Some("pat-2")));
         assert!(!bound.admits_patient(None));
     }
 }

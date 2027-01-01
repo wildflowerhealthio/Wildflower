@@ -34,6 +34,8 @@ Asking the Owner raises a request for the Owner's attention, so that route alone
 
 ### `OAuthConsent`
 
+**The card is told whom a launch names**, as `launchBoundPatient`, since an approval must name that patient or is [refused](<../../Capabilities/Access/OAuth Consents Explanation.md#item-ConsentDecider--approve_oauth_in>).
+
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth_consents/get.rs OAuthConsent}}
 
 ### `ClientRegistrationBody`

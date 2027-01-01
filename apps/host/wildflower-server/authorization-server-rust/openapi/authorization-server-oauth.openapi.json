@@ -3154,6 +3154,7 @@
           "scopes",
           "redirectUri",
           "preApprovedScopes",
+          "launchBoundPatient",
           "registration",
           "missingApprovalScopes",
           "standingPatientAccess"
@@ -3189,12 +3190,12 @@
             },
             "description": "The requested scopes a standing grant already covers, ticked to start\nwith."
           },
-          "patient": {
+          "launchBoundPatient": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The patient on the request's approval. A request the card can load is\npending, so it carries no approval and this is `null`; the patient a\nSMART launch bound is not sent. The field stays on the wire so the card\ncan be told of a patient a request asks for, once a launch can."
+            "description": "The patient the request's SMART launch names. An approval must name\nthis patient, or it is refused with `409 LaunchPatientMismatch`.\n`null` when no launch names one, as for a plain OAuth request."
           },
           "registration": {
             "$ref": "#/components/schemas/ClientRegistrationBody",

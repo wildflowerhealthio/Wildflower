@@ -51,7 +51,8 @@ Security Policy (below).
   query (`src/then-query.ts`), and mounts `ConsentPage`, with `SessionFooter` under
   it, over `browserSessionRunner(location.origin, FetchHttpClient.layer)`.
 - `src/consent/consent-page.tsx` — reads the consent, renders the card with a
-  patient search (`src/use-patient-search.ts`), and leaves
+  patient search (`src/use-patient-search.ts`) or, when the launch names the
+  patient, their name (`src/use-launch-patient-name-read.ts`), and leaves
   for the callback the decision's answer carries, only an http(s) one
   (`src/client-callback.ts`). With `then=back` it leaves for no callback (the
   wait page in the browser that made the request finishes the flow): it shows
@@ -159,8 +160,14 @@ Security Policy (below).
   under none, gets no footer.
 - `src/use-patient-search.ts` — `usePatientSearch`: the patients the consent
   card and the device card offer, searched as the Owner types through
-  `src/patient-search.ts` (FHIR `GET /Patient?name=`, each hit read as a
+  `src/patient-reads.ts` (FHIR `GET /Patient?name=`, each hit read as a
   `PatientMinimal`). A card that asks for no patient reads none.
+- `src/use-launch-patient-name-read.ts` — `useLaunchPatientNameRead`: the
+  name of the patient a consent's launch names, read by id through
+  `src/patient-reads.ts` (FHIR `GET /Patient/{id}`) as the card's
+  `LaunchPatientNameRead`. A read that got no answer, a `5xx`, a `408` or a `429` is
+  tried three more times; any other failure ends at once. Nothing is read for a reader
+  who can't allow the request.
 - `src/then-query.ts` — `goBackOnceDecidedOf`: the query's `then`, decoded at
   the entry into `Some` step back out of the window for `then=back` and
   `None` for anything else. The pages take it as the `goBackOnceDecided`
@@ -200,7 +207,7 @@ Security Policy (below).
   (`@wildflowerhealthio/fhir-r4/data-types`, `/resources`, `fhir-r4-react`)
   brings `fast-check` and the whole registry into the page: read patients
   with `@wildflowerhealthio/fhir-r4/patient-minimal` (`PatientMinimal.Schema`
-  and `displayName`), as `src/patient-search.ts` does, which loads only `effect`.
+  and `displayName`), as `src/patient-reads.ts` does, which loads only `effect`.
 - **`dist/` is embedded at compile time.** Building
   `wildflowerhealthio-authorization-server` (and so the server and the host
   app) needs it: run `vp run -F @wildflowerhealthio/authorization-server-web build`
