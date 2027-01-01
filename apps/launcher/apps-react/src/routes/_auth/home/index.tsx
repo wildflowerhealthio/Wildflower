@@ -553,8 +553,16 @@ const HomeTiles = ({
   // home screen is being arranged. After an answer, focus goes to the next
   // offer, else, once the home screen shows the answer, to the app just
   // added, or to the first tile.
-  // An answered offer goes at once, before the queued change shows it.
-  const [answeredOffers, setAnsweredOffers] = useState<ReadonlySet<string>>(new Set())
+  // An answered offer goes at once, before the queued change shows it: it
+  // is hidden only while the home screen is the one it was answered on.
+  // Once the change shows, the home screen decides; a change that fails to
+  // save is taken back, and the app is offered again.
+  const [answeredOn, setAnsweredOn] = useState({
+    homeScreen,
+    softwareIds: new Set<string>(),
+  })
+  const answeredOffers =
+    answeredOn.homeScreen === homeScreen ? answeredOn.softwareIds : new Set<string>()
   const offeredApps = editing
     ? []
     : makeAppsOfferedForHomeScreen(
@@ -581,7 +589,7 @@ const HomeTiles = ({
     if (!focusNextOffer(softwareId, answeredOffers)) {
       focusAfterAnswering.current = Option.some({ softwareId, added })
     }
-    setAnsweredOffers((before) => new Set([...before, softwareId]))
+    setAnsweredOn({ homeScreen, softwareIds: new Set([...answeredOffers, softwareId]) })
     changeHomeScreen((current) =>
       added
         ? HomeScreen.withApp(current, softwareId)

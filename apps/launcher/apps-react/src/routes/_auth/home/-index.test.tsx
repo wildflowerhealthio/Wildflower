@@ -528,6 +528,24 @@ describe('apps offered for the home screen', () => {
     })
   })
 
+  test('offers the app again when its answer could not be saved', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    stubServer(server(store, () => [APP_CATALOG, SERVER_DOCS, LAB_RESULTS]))
+    renderWithQueryClient(<HomeUnderTest />)
+
+    const add = await screen.findByRole('button', { name: 'Add Lab Results to home screen' })
+    store.changeElsewhere(HomeScreen.make([appCatalog, serverDocs, clinic]))
+    fireEvent.click(add)
+
+    expect(
+      await screen.findByRole('button', { name: 'Add Lab Results to home screen' })
+    ).toBeDefined()
+    await screen.findByRole('link', { name: 'My clinic, Book a visit' })
+    expect(store.storedHomeScreen()).toEqual(
+      Option.some(HomeScreen.make([appCatalog, serverDocs, clinic]))
+    )
+  })
+
   test('offers nothing while the home screen is being arranged', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
     stubServer(server(store, () => [APP_CATALOG, SERVER_DOCS, LAB_RESULTS]))
