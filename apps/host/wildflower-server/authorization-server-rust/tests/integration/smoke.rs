@@ -85,6 +85,28 @@ async fn access_grants_without_auth_returns_401() {
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 }
 
+/// A `401` from the session gate carries RFC 6750 §3's `WWW-Authenticate`
+/// challenge: a bare one for a request with no token, and `invalid_token` for
+/// one whose token is refused.
+#[tokio::test]
+async fn a_401_carries_a_bearer_challenge() {
+    let (g, _owner_token, _db) = spin_up();
+    for (request, challenge) in [
+        (
+            build_request(Request::get("/authorization/grants"), Body::empty()),
+            r#"Bearer realm="wildflower-authorization""#,
+        ),
+        (
+            owner_grants_probe("not-a-token"),
+            r#"Bearer realm="wildflower-authorization", error="invalid_token""#,
+        ),
+    ] {
+        let res = g.router.clone().oneshot(request).await.expect("oneshot");
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(res.headers()["www-authenticate"], challenge);
+    }
+}
+
 /// The Owner's token lists the grants: none, on a fresh server.
 #[tokio::test]
 async fn access_grants_with_owner_token_returns_empty_list() {

@@ -28,6 +28,12 @@ Relies on [`authorization_server_auth_middleware`](<../HTTP/Middleware Explanati
 
 Relies on [`require_valid_session`](<../HTTP/Middleware Explanation.md#item-require_valid_session>).
 
+### `a_401_carries_a_bearer_challenge`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/smoke.rs a_401_carries_a_bearer_challenge}}
+
+Relies on [`unauthorized`](<../HTTP/Errors and Wire Shapes Explanation.md#item-unauthorized>).
+
 ### `access_grants_with_owner_token_returns_empty_list`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/smoke.rs access_grants_with_owner_token_returns_empty_list}}

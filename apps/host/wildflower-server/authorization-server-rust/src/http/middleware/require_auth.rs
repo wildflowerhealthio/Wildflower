@@ -1,7 +1,8 @@
 //! The session gate on `/authorization` ([`require_valid_session`]), and the
 //! token-to-claims pipeline it shares with the host's bearer gate: a request
 //! is admitted only with a valid, unrevoked `Authorization: Bearer` access
-//! token for this server; any other request is a bare `401` stamped with why.
+//! token for this server; any other request is a `401` with a bearer
+//! challenge, stamped with why.
 
 use std::sync::Arc;
 
