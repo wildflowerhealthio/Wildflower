@@ -1,0 +1,22 @@
+/* RestorableApps: the apps that came with the server and were removed. */
+.restorable-apps__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* Why a restore failed, above the list: the banner, then the server's words. */
+.restorable-apps__failure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.restorable-apps__server-said {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-5);
+  overflow-wrap: anywhere;
+}

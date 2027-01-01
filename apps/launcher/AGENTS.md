@@ -39,8 +39,12 @@ the host runs, in
     with no credentials and no headers at all, so never the session's bearer
     nor the `traceparent` and `b3` headers `HttpClient` propagates by default.
     `SERVER_CATALOG_SOFTWARE_IDS` names its two apps, the App Catalog and the
-    Server Docs. Apps are added to and removed from the server in the App
-    Catalog; the launcher adds and removes none.
+    Server Docs; `readServerCatalog` reads its entries whole, as the App
+    Catalog does. Apps are added to and removed from the server in the App
+    Catalog; the launcher adds none but one the server came with and that
+    was removed, which Settings offers to restore (`makeRestorableApps`:
+    an entry of the server's own catalog no set-up app is registered for,
+    with the registration its entry asks for).
   - **The home screen** (`home-screen/`) is one `Basic` the launcher owns on
     the signed-in server, kept as SMART App State: `code`
     `https://launcher.wildflowerhealth.io|home-screen` (the published
@@ -167,7 +171,13 @@ the host runs, in
     it ("Not on your home screen", by name), each with Add to home screen
     beneath its name and host, so a phone's width cuts neither, focus then
     following the app to the list above. An app's row shows its logo; it
-    says to tap a bookmark only when one is listed. Its "+" adds
+    says to tap a bookmark only when one is listed. Then, under "Came
+    with your server", each app the server's own catalog lists that isn't
+    set up now, with Restore (`-restorable-apps.tsx`): it asks once, then
+    registers the app's client again from its entry there (RFC 7591,
+    `app-catalog-core-js/registration`'s `addCatalogApp`, over the session)
+    and puts it on the home screen; a refusal is said above the list in
+    the App Catalog's words. Its "+" adds
     a bookmark, and a bookmark's page edits or removes it, focus then going
     to the list's heading. Removing a tile in edit mode is announced in a
     live region of its own (dnd-kit's takes only drag announcements); Dismiss

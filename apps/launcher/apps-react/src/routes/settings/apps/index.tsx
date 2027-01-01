@@ -44,6 +44,7 @@ import {
 import { SetUpAppsUnreadNotice } from '../../../set-up-apps/set-up-apps-unread-notice.tsx'
 import { AppCatalogNote } from './-app-catalog-note.tsx'
 import { AppsNotOnHomeScreen } from './-apps-not-on-home-screen.tsx'
+import { RestorableApps } from './-restorable-apps.tsx'
 
 /** The row of one home-screen tile: a bookmark links to its page; an app shows its name and where it comes from. */
 const rowOfHomeTile = (homeTile: HomeTile): ItemListItem =>
@@ -154,6 +155,16 @@ const HomeScreenEntries = ({
               focusAfterAdding.current = true
               homeScreenEdits.addToHomeScreen(softwareId)
             }}
+          />
+        )),
+        Option.getOrNull
+      )}
+      {setUpApps.pipe(
+        Option.map((readSetUpApps) => (
+          <RestorableApps
+            key="restorable"
+            setUpApps={readSetUpApps}
+            addToHomeScreen={homeScreenEdits.addToHomeScreen}
           />
         )),
         Option.getOrNull
