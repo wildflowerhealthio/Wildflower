@@ -95,9 +95,11 @@ that exports a `SeriesSource` and joins `SERIES_SOURCES` (and
   `mmol/L` and in `mg/dL` is two series, and so are one drug's doses per
   administration and per day. One line that silently changes scale mid-plot is
   a clinical hazard, not a convenience.
-- **Nothing disappears silently.** Every source's `read` returns `undated` and
-  `dropped` counts alongside its series, every input moves at most one of them,
-  and `readRecord` carries them up, so the UI can say what it could not plot.
+- **Nothing disappears silently.** Every source's `read` returns `undated`,
+  `retracted` and `dropped` counts alongside its series, every input moves at
+  most one of them, and `readRecord` carries them up, so the UI can say what it
+  could not plot. A retracted record was read and says it is not data, so no
+  note counts it.
 - **`ValueAxis.CAP` and `SpanSeries.LANE_CAP` are rendering limits.**
   `ValueAxis.assign` throws past four value series and the chart past two
   lanes, rather than truncating, so a selection UI caps against the constants

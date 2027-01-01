@@ -11,7 +11,7 @@ lives in each domain package.
 - `src/series-sources.ts` — `SERIES_SOURCES` (the closed list:
   `observationSource`, then `medicationSource`), `readRecord` (hands each source its resources and
   files every series under the group the source names, summing the `undated` /
-  `dropped` accounting), `CATALOG_GROUPS` (each source's groups, source by
+  `retracted` / `dropped` accounting), `CATALOG_GROUPS` (each source's groups, source by
   source) and `seriesKindOfId` (the kind of series an id names, through the
   source that can read it; `null` when none can).
 - `src/catalog.ts` — `groupForPanel` (filed series → non-empty groups in

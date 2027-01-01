@@ -131,16 +131,6 @@ type ValueSlots = Schema.Schema.Type<typeof ComponentView>
 
 const decodeObservationView = Schema.decodeUnknownOption(ObservationView)
 
-/**
- * `Observation.status` codes whose readings are never plotted — fhir-r4's
- * `Observation.RETRACTED_STATUSES`, FHIR's own "this never happened" pair.
- *
- * @remarks
- * Every other status, `preliminary` and `unknown` included, is plotted: a
- * patient-facing viewer that hid unverified results would under-report.
- */
-const EXCLUDED_STATUSES: typeof Observation.RETRACTED_STATUSES = Observation.RETRACTED_STATUSES
-
 /** Whether a status read through the permissive local schema is a known `Observation.status` code. */
 const isObservationStatus = Schema.is(Observation.StatusSchema)
 
@@ -561,11 +551,16 @@ const seriesOfGroups = <TMeta, TItem, TSeries>(
  *   did not make it in so the UI can say "12 results could not be dated"
  *   rather than silently shrinking: `undated` for observations that carried a
  *   plottable number but no resolvable effective time (for a
- *   `valueSampledData`, no stated start to offset samples from), `dropped`
- *   for those that contributed nothing (an excluded status, no plottable
- *   number, and no span — see {@link spanOf})
+ *   `valueSampledData`, no stated start to offset samples from), `retracted`
+ *   for those with one of fhir-r4's `Observation.RETRACTED_STATUSES`, and
+ *   `dropped` for the rest that contributed nothing (no plottable number and
+ *   no span — see {@link spanOf})
  *
  * @remarks
+ * Every status but the retracted ones, `preliminary` and `unknown` included,
+ * is plotted: a patient-facing viewer that hid unverified results would
+ * under-report.
+ *
  * Readings group by their series id, so one code in two units is two series
  * rather than one line that jumps scale. A series takes its metadata from its
  * first reading in input order, its value type included. A `valueSampledData` contributes one point per
@@ -582,6 +577,7 @@ const observationsToSeries = (
   const pointGroups = new Map<string, SeriesGroup<Reading, PointSeries.Point>>()
   const spanGroups = new Map<string, SeriesGroup<SpanReading, SpanSeries.Span>>()
   let undated = 0
+  let retracted = 0
   let dropped = 0
 
   for (const resource of observations) {
@@ -592,8 +588,12 @@ const observationsToSeries = (
     }
     const observation = decoded.value
     const { status } = observation
-    if (status !== null && isObservationStatus(status) && EXCLUDED_STATUSES.has(status)) {
-      dropped += 1
+    if (
+      status !== null &&
+      isObservationStatus(status) &&
+      Observation.RETRACTED_STATUSES.has(status)
+    ) {
+      retracted += 1
       continue
     }
     const readings = readingsOf(observation)
@@ -659,7 +659,7 @@ const observationsToSeries = (
     })
   )
 
-  return { series: [...pointSeries, ...spanSeries], undated, dropped }
+  return { series: [...pointSeries, ...spanSeries], undated, retracted, dropped }
 }
 
 export type {
@@ -668,4 +668,4 @@ export type {
   ObservationSeries,
   ObservationSpanSeries,
 }
-export { EXCLUDED_STATUSES, LOINC_SYSTEM, observationsToSeries }
+export { LOINC_SYSTEM, observationsToSeries }

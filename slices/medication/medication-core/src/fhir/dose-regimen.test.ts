@@ -123,25 +123,27 @@ describe('medicationRequestToDoseRegimen', () => {
 })
 
 describe('medicationRequestsToDoseRegimens', () => {
-  test('every request lands in exactly one of regimens, undated or dropped', () => {
+  test('every request lands in exactly one of regimens, undated, retracted or dropped', () => {
     fc.assert(
       fc.property(fc.array(medicationRequestWithIdArb, { maxLength: 4 }), (requests) => {
-        const { regimens, undated, dropped } = medicationRequestsToDoseRegimens(requests)
-        expect(regimens.length + undated + dropped).toBe(requests.length)
+        const { regimens, undated, retracted, dropped } = medicationRequestsToDoseRegimens(requests)
+        expect(regimens.length + undated + retracted + dropped).toBe(requests.length)
       }),
       { numRuns: RUNS }
     )
   })
 
-  test('counts an excluded status or a missing dose as dropped, and a missing start as undated', () => {
-    const doseRegimenBatch = medicationRequestsToDoseRegimens([
+  test('counts a cancelled or mistaken request as retracted, any other excluded status or a missing dose as dropped, and a missing start as undated', () => {
+    const { regimens, ...counts } = medicationRequestsToDoseRegimens([
       metformin({ id: 'mr-usable' }),
       metformin({ id: 'mr-cancelled', status: 'cancelled' }),
+      metformin({ id: 'mr-mistaken', status: 'entered-in-error', dosageInstruction: [] }),
+      metformin({ id: 'mr-draft', status: 'draft' }),
+      metformin({ id: 'mr-unknown', status: 'unknown' }),
       metformin({ id: 'mr-no-dose', dosageInstruction: [] }),
       metformin({ id: 'mr-undated', authoredOn: undefined }),
     ])
-    expect(doseRegimenBatch.regimens.map((regimen) => regimen.requestId)).toEqual(['mr-usable'])
-    expect(doseRegimenBatch.dropped).toBe(2)
-    expect(doseRegimenBatch.undated).toBe(1)
+    expect(regimens.map((regimen) => regimen.requestId)).toEqual(['mr-usable'])
+    expect(counts).toEqual({ undated: 1, retracted: 2, dropped: 3 })
   })
 })

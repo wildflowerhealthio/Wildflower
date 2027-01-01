@@ -92,7 +92,8 @@ their record, lay it out.
 - **What the read left out**, under the view: `n undated records skipped` and
   `n records couldn't be read` — the latter counts both what the sources could
   not read and page entries that did not decode (a MedicationRequest without an
-  `id` among them).
+  `id` among them). A record that was read and whose own status retracts it
+  (`entered-in-error`, `cancelled`) is in neither.
 - **Walkthrough** (`src/plots-walkthrough.ts`, on `walkthrough-react`). Once
   every read has its first page, `RecordView` shows the Plots walkthrough on a
   first visit: the patient line (anchored in `App`), then the series panel,

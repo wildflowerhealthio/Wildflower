@@ -86,7 +86,8 @@ interface RecordReadFailure {
  *   halted by a failed later page, whose earlier pages are kept.
  *   `undatedCount` and `unreadableCount` are what the chart leaves out:
  *   inputs with no time, and inputs no source could read plus page entries
- *   that did not decode.
+ *   that did not decode. Retracted inputs are in neither: they were read, and
+ *   say they are not data.
  */
 type RecordRead =
   | { readonly kind: 'loading' }

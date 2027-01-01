@@ -132,47 +132,42 @@ describe('readRecord', () => {
       glucose('mg/dL', null),
       decodeObservation({ resourceType: 'Observation', status: 'final', code: { text: 'Note' } }),
     ]
-    const expected = observationSource.read(observations)
-    const reading = readRecord({ observations, medicationRequests: [] })
-    expect(reading.filed).toEqual(
-      expected.series.map((series) => ({ groupId: observationSource.groupIdOf(series), series }))
+    const { series: expectedSeries } = observationSource.read(observations)
+    const { filed, ...counts } = readRecord({ observations, medicationRequests: [] })
+    expect(filed).toEqual(
+      expectedSeries.map((series) => ({ groupId: observationSource.groupIdOf(series), series }))
     )
-    expect(reading.filed.map((entry) => entry.groupId)).toEqual(['laboratory', 'other'])
-    expect({ undated: reading.undated, dropped: reading.dropped }).toEqual({
-      undated: expected.undated,
-      dropped: expected.dropped,
-    })
-    expect(reading.dropped).toBe(1)
+    expect(filed.map((entry) => entry.groupId)).toEqual(['laboratory', 'other'])
+    expect(counts).toEqual({ undated: 0, retracted: 0, dropped: 1 })
   })
 
   test('files medication series under Medications after the observations, summing both sources’ accounting', () => {
     const observations = [
       glucose('mmol/L', 'laboratory'),
       decodeObservation({ resourceType: 'Observation', status: 'final', code: { text: 'Note' } }),
+      decodeObservation({
+        resourceType: 'Observation',
+        status: 'entered-in-error',
+        code: { text: 'Mistake' },
+      }),
     ]
     const medicationRequests = [
       metformin('mr-1', {}),
       metformin('mr-undated', { authoredOn: undefined }),
       metformin('mr-cancelled', { status: 'cancelled' }),
+      metformin('mr-no-dose', { dosageInstruction: [] }),
     ]
     const observationReading = observationSource.read(observations)
     const medicationReading = medicationSource.read(medicationRequests)
-    const reading = readRecord({ observations, medicationRequests })
-    expect(reading.filed).toEqual([
+    const { filed, ...counts } = readRecord({ observations, medicationRequests })
+    expect(filed).toEqual([
       ...observationReading.series.map((series) => ({ groupId: 'laboratory', series })),
       ...medicationReading.series.map((series) => ({ groupId: 'medications', series })),
     ])
-    expect(reading.filed.map((entry) => entry.series.id)).toEqual([
+    expect(filed.map((entry) => entry.series.id)).toEqual([
       'o:http://loinc.org|2339-0|mmol/L',
       'm:metformin tablet|mg|administration',
     ])
-    expect({ undated: reading.undated, dropped: reading.dropped }).toEqual({
-      undated: observationReading.undated + medicationReading.undated,
-      dropped: observationReading.dropped + medicationReading.dropped,
-    })
-    expect({ undated: reading.undated, dropped: reading.dropped }).toEqual({
-      undated: 1,
-      dropped: 2,
-    })
+    expect(counts).toEqual({ undated: 1, retracted: 2, dropped: 2 })
   })
 })

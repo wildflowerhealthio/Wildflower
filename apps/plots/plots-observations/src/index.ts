@@ -19,4 +19,4 @@ export type {
   ObservationSeries,
   ObservationSpanSeries,
 } from './observation-series.ts'
-export { EXCLUDED_STATUSES, LOINC_SYSTEM } from './observation-series.ts'
+export { LOINC_SYSTEM } from './observation-series.ts'
