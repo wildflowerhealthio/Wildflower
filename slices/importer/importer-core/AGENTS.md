@@ -644,11 +644,24 @@ gives candidates, grading turns them into matches
   existing record has no value) or **`Overwrites`** `{ field }`, with **`is`**.
   It carries no value: callers read values from the two records by field
   name. `differencesOf` computes them.
+- **`ChoiceGroup`** (`choice-group.ts`) — the top-level fields of a
+  resource that are forms of one choice element (`deceasedBoolean` and
+  `deceasedDateTime` for `deceased[x]`), of which a resource states at
+  most one. **`groupsOf(resourceType)`** reads them off fhir-r4's table of
+  choice elements, a table built once; **`otherFormsOf(resourceType, field)`**
+  is the other forms of the element `field` is a form of;
+  **`laidOver(resourceType, under, over)`** lays encoded fields over
+  others, each field of `over` in place of `under`'s and, when it has a
+  value, of any other form of its element, so the result states one form
+  at most.
 - **`differencesOf(incoming, existing, equivalentLiteralReferences)`** (`differences-of.ts`) —
   the gap rule over two plain resources: the incoming record's, and the
   existing record as it stands. It knows nothing of plan order. A
   `Difference` fills a gap when the existing record has no value for its
-  field, and overwrites one otherwise. There is one difference per
+  field, and overwrites one otherwise. A value the existing record states
+  in another form of the field's choice element (`ChoiceGroup.otherFormsOf`)
+  is a value for it: taking the field replaces that one, so it overwrites
+  and is never taken unasked. There is one difference per
   top-level field that differs (`diffJson` over both sides' normalized
   fields) and that the incoming record has a value for. They are in the
   incoming record's field order, as `normalizedFieldsOf` writes it. An empty
@@ -663,7 +676,9 @@ gives candidates, grading turns them into matches
   `normalizedFieldsOf` writes them, so a field empty on either side has no
   value there. `identifier` is never removed, since the write keeps the
   existing record's own; a narrative or the rest of `meta`, though never
-  a difference, is removed like any field. The page reads it for an
+  a difference, is removed like any field. A field the incoming record
+  states in another form of its choice element is replaced, not removed.
+  The page reads it for an
   edited merge's changed fields.
   `differencesOf` compares references by what they name, not by how they
   are spelt: a reference with a type and a qualified identifier drops its
@@ -924,7 +939,8 @@ gives candidates, grading turns them into matches
   one that gives back what it read before (`ContributionsMemo`).
   **`existingWithContributionsAppliedFrom(readFields, applied)`** rebuilds
   the existing record from an `Applied`, under its own id, its base's fields
-  with the taken fields over them and the identifiers so far, when the
+  with the taken fields over them (`ChoiceGroup.laidOver`: a field taken
+  replaces any other form of its choice element) and the identifiers so far, when the
   contributions change it: one is a `Rewrite`, takes a field or adds an
   identifier. Else it is the existing record itself, the same object.
   **`rebuiltIfChanged(mergeSequence)`** and

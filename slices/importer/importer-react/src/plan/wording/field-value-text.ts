@@ -16,6 +16,7 @@ import {
   Quantity,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { ChoiceGroup } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, type DateTime, Equal, Match, Option, Record, Schema } from 'effect'
 
 /**
@@ -317,9 +318,29 @@ const readAlike = (
   )
 
 /**
+ * What `existing` states in another form of `field`'s choice element
+ * (`ChoiceGroup.otherFormsOf`), as shown after that form's name:
+ * `deceasedBoolean: false` for `deceasedDateTime`. `None` when `field` is
+ * no form of one, or `existing` states none of the others.
+ */
+const shownInAnotherFormOf = (
+  now: DateTime.DateTime,
+  existing: FhirResource,
+  field: string
+): Option.Option<ShownValue> =>
+  Arr.findFirst(ChoiceGroup.otherFormsOf(existing.resourceType, field), (form) =>
+    Option.map(shownValueOf(now, existing, form), ({ text, whole }): ShownValue => ({
+      text: `${form}: ${text}`,
+      whole,
+    }))
+  )
+
+/**
  * The values as shown of a field `existing` and `incoming` differ on: each as
  * {@link shownValueOf}, unless they read alike, when each is its JSON, so a
- * reader sees what differs.
+ * reader sees what differs. Where `existing` has no value for the field and
+ * states its choice element in another form, that is its value
+ * ({@link shownInAnotherFormOf}): taking the field replaces it.
  */
 const differenceValuesOf = (
   now: DateTime.DateTime,
@@ -332,7 +353,12 @@ const differenceValuesOf = (
 } =>
   readAlike(now, field, existing, incoming)
     ? { existing: shownAsJsonOf(existing, field), incoming: shownAsJsonOf(incoming, field) }
-    : { existing: shownValueOf(now, existing, field), incoming: shownValueOf(now, incoming, field) }
+    : {
+        existing: Option.orElse(shownValueOf(now, existing, field), () =>
+          shownInAnotherFormOf(now, existing, field)
+        ),
+        incoming: shownValueOf(now, incoming, field),
+      }
 
 export {
   differenceValuesOf,

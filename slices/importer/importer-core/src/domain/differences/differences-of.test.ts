@@ -93,6 +93,21 @@ describe('differencesOf', () => {
     })
   })
 
+  it('should count a field the existing record states in another form of its choice element as a difference that overwrites it', () => {
+    // Arrange
+    const incoming = detached(tyraWire('tyra', { deceasedDateTime: '2020-01-01' }))
+    const existing = stored({ ...tyraWire('tyra'), deceasedBoolean: false, id: 'p-1' })
+
+    // Act
+    const differences = differencesOf(incoming, existing, NO_RECORDS)
+
+    // Assert
+    expect(summaryOf(differences)).toEqual({
+      gapFilling: [],
+      overwriting: ['deceasedDateTime'],
+    })
+  })
+
   it('should find no difference in a field the incoming record has no value for', () => {
     // Arrange
     const incoming = detached(tyraWire('tyra'))
@@ -514,6 +529,18 @@ describe('differencesOf, as one list', () => {
 })
 
 describe('fieldsRemovedBy', () => {
+  it('should not count as removed a field the incoming record states in another form of its choice element', () => {
+    // Arrange
+    const incoming = detached(tyraWire('tyra', { deceasedDateTime: '2020-01-01' }))
+    const existing = stored({ ...tyraWire('tyra'), deceasedBoolean: false, id: 'p-1' })
+
+    // Act
+    const removed = fieldsRemovedBy(incoming, existing)
+
+    // Assert
+    expect(removed).toEqual([])
+  })
+
   it('should list each field the existing record has a value for and the incoming record none, in the existing record’s order', () => {
     // Arrange
     const incoming = detached({
