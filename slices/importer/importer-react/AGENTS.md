@@ -2144,7 +2144,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   lines and picked-file count, and
   `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per
   record that needs a decision, under its DOM id, its title opening its
-  record's sheet but not while the write is in flight;
+  record's sheet but not while the write is in flight, and a same-person
+  question's card before them;
   `plan/automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.test.tsx` renders a row suggested new, whose text
   opens its record's sheet, an
   identity match's update, each with its choices only and its link into
