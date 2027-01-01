@@ -1,8 +1,6 @@
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  type CatalogReading,
-  findListedApp,
-  HomeScreen,
+  type HomeScreen,
   HomeScreenChangedElsewhere,
   HomeScreenText,
   saveHomeScreen,
@@ -11,8 +9,6 @@ import {
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Effect, Option } from 'effect'
 
-import { catalogReadingsQueryOptions } from '../catalog-apps/catalog-readings-query.ts'
-import { LAUNCHER_CATALOG_SOURCES } from '../catalog-apps/catalog-sources.ts'
 import { useRunAuthed } from '../router-context.ts'
 import { runFirstRun } from './first-run.ts'
 import { HOME_SCREEN_QUERY_KEY, homeScreenQueryOptions } from './home-screen-query.ts'
@@ -92,21 +88,11 @@ const HOME_SCREEN_CHANGES = 'home-screen-changes'
  * part of the page queue behind each other, each made to the home screen as
  * the one before left it, so two quick edits both land. A change shows at
  * once; one that isn't saved is taken back and the home screen read again,
- * since a write whose answer was lost may still have landed. Each catalog
- * app's last-known name is refreshed from the catalogs read as it is written.
+ * since a write whose answer was lost may still have landed.
  */
 const useHomeScreenChanges = (): HomeScreenChanges => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
-  const nameOf = (catalogApp: HomeScreen.CatalogApp): Option.Option<string> =>
-    Option.fromNullable(
-      queryClient.getQueryData<readonly CatalogReading[]>(
-        catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES).queryKey
-      )
-    ).pipe(
-      Option.flatMap((catalogReadings) => findListedApp(catalogReadings, catalogApp)),
-      Option.map(({ name }) => name)
-    )
   const showStored = (storedHomeScreen: StoredHomeScreen): void => {
     queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(storedHomeScreen))
   }
@@ -126,9 +112,8 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
           const homeScreen = yield* changeableHomeScreenOf(current.text)
           const changed = change(homeScreen)
           if (changed === homeScreen) return current
-          const named = HomeScreen.withCatalogAppNames(changed, nameOf)
-          showStored({ ...current, text: HomeScreenText.Readable({ homeScreen: named }) })
-          return yield* saveHomeScreen(Option.some(current), named).pipe(
+          showStored({ ...current, text: HomeScreenText.Readable({ homeScreen: changed }) })
+          return yield* saveHomeScreen(Option.some(current), changed).pipe(
             Effect.tapError(() => Effect.sync(() => showStored(current)))
           )
         })

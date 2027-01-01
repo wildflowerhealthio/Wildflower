@@ -21,27 +21,18 @@ import { Array, Effect, Option, Schema } from 'effect'
 const KeptProperties = Schema.Record({ key: Schema.String, value: Schema.Unknown })
 
 /**
- * An app of a HALO catalog, named by the catalog and the app's `id` in it.
- * Its name, icon, launch URL and client id are read from the catalog
- * whenever it is shown; `name` is only a last-known copy, for when no
- * catalog lists it any more.
+ * An app set up on the server, named by the `softwareId` its client was
+ * registered for. Its name, logo and launch page are read from the server's
+ * list of clients whenever it is shown (`SetUpApp`).
  */
-const CatalogApp = Schema.Struct(
+const App = Schema.Struct(
   {
-    type: Schema.Literal('catalog-app'),
-    /** The catalog's base URL, slash-terminated, as the launcher reads it (`CatalogSource.baseUrl`). */
-    catalog: AppCatalog.HttpsUrl,
-    /** The app's `id` in that catalog. */
-    id: Schema.NonEmptyTrimmedString,
-    /**
-     * The app's name as its catalog last listed it when the home screen was
-     * written: shown only for an app no catalog lists any more.
-     */
-    name: Schema.optionalWith(Schema.NonEmptyTrimmedString, { as: 'Option' }),
+    type: Schema.Literal('app'),
+    softwareId: Schema.NonEmptyTrimmedString,
   },
   KeptProperties
 )
-type CatalogApp = typeof CatalogApp.Type
+type App = typeof App.Type
 
 /** A web page the Owner put on the home screen themselves, opened as a plain link. */
 const Bookmark = Schema.Struct(
@@ -58,8 +49,8 @@ const Bookmark = Schema.Struct(
 )
 type Bookmark = typeof Bookmark.Type
 
-/** An entry this build understands: a catalog app or a bookmark. */
-const KnownEntry = Schema.Union(CatalogApp, Bookmark)
+/** An entry this build understands: an app or a bookmark. */
+const KnownEntry = Schema.Union(App, Bookmark)
 type KnownEntry = typeof KnownEntry.Type
 
 /**
@@ -92,17 +83,14 @@ const withEntries = (homeScreen: HomeScreen, entries: readonly Entry[]): HomeScr
 
 const isKnownEntry = (entry: Entry): entry is KnownEntry => entry.type !== 'unknown-entry'
 
-const isCatalogApp = (entry: Entry): entry is CatalogApp => entry.type === 'catalog-app'
+const isApp = (entry: Entry): entry is App => entry.type === 'app'
 
 /**
  * The key an entry is found by, one for each entry the home screen can hold:
- * a catalog app's catalog and `id` together (two catalogs may each list an
- * app with one `id`), a bookmark's minted id.
+ * an app's `softwareId`, a bookmark's minted id.
  */
 const entryKeyOf = (entry: KnownEntry): string =>
-  JSON.stringify(
-    entry.type === 'catalog-app' ? [entry.type, entry.catalog, entry.id] : [entry.type, entry.id]
-  )
+  JSON.stringify(entry.type === 'app' ? [entry.type, entry.softwareId] : [entry.type, entry.id])
 
 /** The entries the launcher understands, in order. */
 const knownEntriesOf = (homeScreen: HomeScreen): readonly KnownEntry[] =>
@@ -122,30 +110,24 @@ const hasKey =
 const findEntry = (homeScreen: HomeScreen, entryKey: string): Option.Option<KnownEntry> =>
   Array.findFirst(knownEntriesOf(homeScreen), (entry) => entryKeyOf(entry) === entryKey)
 
-/** What names a catalog app: its catalog and its `id` there. */
-type CatalogAppName = Pick<CatalogApp, 'catalog' | 'id'>
+/** The home screen's entry for the app registered for `softwareId`. */
+const makeApp = (softwareId: string): App => ({ type: 'app', softwareId })
 
-/** The home screen's entry for the catalog app `catalogApp`, its name `name` as last listed. */
-const makeCatalogApp = (catalogApp: CatalogAppName, name: Option.Option<string>): CatalogApp => ({
-  type: 'catalog-app',
-  catalog: catalogApp.catalog,
-  id: catalogApp.id,
-  name,
-})
+/** The key of the app registered for `softwareId`. */
+const appKeyOf = (softwareId: string): string => entryKeyOf(makeApp(softwareId))
 
-/** The key of the catalog app `catalogApp`. */
-const catalogAppKeyOf = (catalogApp: CatalogAppName): string =>
-  entryKeyOf(makeCatalogApp(catalogApp, Option.none()))
+/** The apps on the home screen, in order. */
+const appsOf = (homeScreen: HomeScreen): readonly App[] => Array.filter(homeScreen.entries, isApp)
 
-/** Whether the home screen shows the catalog app `catalogApp`. */
-const showsCatalogApp = (homeScreen: HomeScreen, catalogApp: CatalogAppName): boolean =>
-  Option.isSome(findEntry(homeScreen, catalogAppKeyOf(catalogApp)))
+/** Whether the home screen shows the app registered for `softwareId`. */
+const showsApp = (homeScreen: HomeScreen, softwareId: string): boolean =>
+  Option.isSome(findEntry(homeScreen, appKeyOf(softwareId)))
 
-/** The home screen with `catalogApp` at its end, unless it shows that app already. */
-const withCatalogApp = (homeScreen: HomeScreen, catalogApp: CatalogApp): HomeScreen =>
-  showsCatalogApp(homeScreen, catalogApp)
+/** The home screen with the app registered for `softwareId` at its end, unless it shows that app already. */
+const withApp = (homeScreen: HomeScreen, softwareId: string): HomeScreen =>
+  showsApp(homeScreen, softwareId)
     ? homeScreen
-    : withEntries(homeScreen, Array.append(homeScreen.entries, catalogApp))
+    : withEntries(homeScreen, Array.append(homeScreen.entries, makeApp(softwareId)))
 
 /** The home screen without the entry found by `entryKey`; unchanged when it holds none. */
 const withoutEntry = (homeScreen: HomeScreen, entryKey: string): HomeScreen =>
@@ -155,10 +137,6 @@ const withoutEntry = (homeScreen: HomeScreen, entryKey: string): HomeScreen =>
         Array.filter(homeScreen.entries, (entry) => !hasKey(entryKey)(entry))
       )
     : homeScreen
-
-/** The home screen without the catalog app `catalogApp`. */
-const withoutCatalogApp = (homeScreen: HomeScreen, catalogApp: CatalogAppName): HomeScreen =>
-  withoutEntry(homeScreen, catalogAppKeyOf(catalogApp))
 
 /**
  * The home screen with the entry `movedEntryKey` moved to where the entry
@@ -186,21 +164,16 @@ const withEntryMoved = (
   )
 
 /**
- * The home screen with each catalog app's last-known name as `nameOf` gives
- * it now; an app `nameOf` names nothing for keeps the name it had.
+ * The home screen without the apps `isKept` turns down, keeping everything
+ * else in place; the very home screen given when it turns none down.
  */
-const withCatalogAppNames = (
-  homeScreen: HomeScreen,
-  nameOf: (catalogApp: CatalogApp) => Option.Option<string>
-): HomeScreen =>
-  withEntries(
-    homeScreen,
-    Array.map(homeScreen.entries, (entry) =>
-      isCatalogApp(entry)
-        ? { ...entry, name: Option.orElse(nameOf(entry), () => entry.name) }
-        : entry
-    )
-  )
+const withAppsKeptIf = (homeScreen: HomeScreen, isKept: (app: App) => boolean): HomeScreen =>
+  Array.every(appsOf(homeScreen), isKept)
+    ? homeScreen
+    : withEntries(
+        homeScreen,
+        Array.filter(homeScreen.entries, (entry) => !isApp(entry) || isKept(entry))
+      )
 
 /** What the Owner fills in for a bookmark. */
 interface BookmarkFields {
@@ -238,25 +211,25 @@ const withBookmarkEdited = (
   )
 
 export {
+  App,
+  appKeyOf,
+  appsOf,
   Bookmark,
-  CatalogApp,
-  catalogAppKeyOf,
   entryKeyOf,
   findEntry,
   KeptProperties,
   KnownEntry,
   knownEntriesOf,
   make,
+  makeApp,
   makeBookmark,
-  makeCatalogApp,
-  showsCatalogApp,
+  showsApp,
   unknownEntryCountOf,
+  withApp,
+  withAppsKeptIf,
   withBookmark,
   withBookmarkEdited,
-  withCatalogApp,
-  withCatalogAppNames,
   withEntryMoved,
-  withoutCatalogApp,
   withoutEntry,
 }
-export type { BookmarkFields, CatalogAppName, Entry, HomeScreen as Type, UnknownEntry }
+export type { BookmarkFields, Entry, HomeScreen as Type, UnknownEntry }

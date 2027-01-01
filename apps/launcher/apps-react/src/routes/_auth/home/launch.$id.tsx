@@ -1,23 +1,21 @@
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import {
-  type CatalogReading,
-  findListedApp,
-  HomeScreen,
-  HomeScreenText,
-} from '@wildflowerhealthio/apps-core-js'
-import { Either, Match, Option } from 'effect'
+import { HomeScreen, HomeScreenText, type SetUpApp } from '@wildflowerhealthio/apps-core-js'
+import { Array, Either, Option } from 'effect'
 import { useEffect, useRef, type JSX } from 'react'
 
-import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
-import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
 import {
   homeScreenQueryOptions,
   useStoredHomeScreen,
 } from '../../../home-screen/home-screen-query.ts'
 import { useRunAuthed } from '../../../router-context.ts'
+import {
+  SET_UP_APPS_QUERY_KEY,
+  setUpAppsQueryOptions,
+  useSetUpApps,
+} from '../../../set-up-apps/set-up-apps-query.ts'
 import { type LaunchProblem, NOT_ON_HOME_SCREEN, rememberLaunchProblem } from './-launch-error.ts'
-import { launchApp, launchableAppOf, type LaunchContext } from './-launch.ts'
+import { launchApp, type LaunchContext } from './-launch.ts'
 
 /**
  * Opens the home-screen entry whose key is `id` on arrival, then gets out of
@@ -55,39 +53,33 @@ function LaunchScreen({
 interface HomeScreenAsRead {
   /** The home screen, when the server keeps one this launcher can read. */
   readonly homeScreen: Option.Option<HomeScreen.Type>
-  readonly catalogReadings: readonly CatalogReading[]
+  readonly setUpApps: readonly SetUpApp[]
 }
 
 /**
- * Opens the entry found by `entryKey` on the home screen: a bookmark's page, with no
- * server call, or a listed catalog app through `$set-context`. An entry
- * that isn't there, or a catalog app no catalog lists or with no launch URL,
- * goes home saying so.
+ * Opens what `entryKey` finds: a bookmark on the home screen, its page with
+ * no server call, or an app set up on the server, through `$set-context`,
+ * whether or not the home screen shows it (Settings opens the App Catalog
+ * here). A key that finds neither goes home saying so.
  */
 const openEntry = (
   context: LaunchContext,
-  { homeScreen, catalogReadings }: HomeScreenAsRead,
+  { homeScreen, setUpApps }: HomeScreenAsRead,
   entryKey: string
 ): Promise<Either.Either<void, LaunchProblem>> =>
   Option.flatMap(homeScreen, (shown) => HomeScreen.findEntry(shown, entryKey)).pipe(
-    Option.flatMap((entry) =>
-      Match.value(entry).pipe(
-        Match.when({ type: 'bookmark' }, ({ url }) =>
-          Option.some(
-            Promise.resolve().then(() => {
-              context.navigate(url)
-              return Either.void
-            })
-          )
-        ),
-        Match.when({ type: 'catalog-app' }, (catalogApp) =>
-          findListedApp(catalogReadings, catalogApp).pipe(
-            Option.flatMap(launchableAppOf),
-            Option.map((launchableApp) => launchApp(context, launchableApp))
-          )
-        ),
-        Match.exhaustive
-      )
+    Option.filter((entry): entry is HomeScreen.Bookmark => entry.type === 'bookmark'),
+    Option.map(({ url }) =>
+      Promise.resolve().then(() => {
+        context.navigate(url)
+        return Either.void
+      })
+    ),
+    Option.orElse(() =>
+      Array.findFirst(
+        setUpApps,
+        ({ softwareId }) => HomeScreen.appKeyOf(softwareId) === entryKey
+      ).pipe(Option.map((setUpApp) => launchApp(context, setUpApp)))
     ),
     Option.getOrElse(() => Promise.resolve(Either.left(NOT_ON_HOME_SCREEN)))
   )
@@ -98,9 +90,7 @@ function LaunchRoute(): JSX.Element {
   const queryClient = useQueryClient()
   const runAuthed = useRunAuthed()
   const { data: storedHomeScreen } = useStoredHomeScreen()
-  const { data: catalogReadings } = useSuspenseQuery(
-    catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES)
-  )
+  const { data: setUpApps } = useSetUpApps()
   const context: LaunchContext = {
     runAuthed,
     // Replace, so Back from the app skips this transient page.
@@ -114,9 +104,12 @@ function LaunchRoute(): JSX.Element {
   return (
     <LaunchScreen
       id={id}
-      launch={(entryKey) => openEntry(context, { homeScreen, catalogReadings }, entryKey)}
+      launch={(entryKey) => openEntry(context, { homeScreen, setUpApps }, entryKey)}
       goHome={(problem) => {
         rememberLaunchProblem(queryClient, id, problem)
+        if (problem._tag === 'NotSetUp') {
+          void queryClient.invalidateQueries({ queryKey: SET_UP_APPS_QUERY_KEY })
+        }
         void navigate({ to: '/home', search: { launchError: id }, replace: true })
       }}
     />
@@ -131,7 +124,7 @@ const Route = createFileRoute('/_auth/home/launch/$id')({
         staleTime: 'static',
       }),
       context.queryClient.query({
-        ...catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES),
+        ...setUpAppsQueryOptions(context.runAuthed),
         staleTime: 'static',
       }),
     ]),

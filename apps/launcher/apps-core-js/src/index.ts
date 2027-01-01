@@ -1,21 +1,21 @@
 /**
- * `apps-core-js` — the HALO app catalogs the launcher reads apps from, the
- * Owner's home screen as the server keeps it, and launching a catalog app.
- * Adding and removing one is `app-catalog-core-js/registration`. The `HttpApi`s and clients it calls are the `./http-api-definition`
- * and `./clients` subpaths.
+ * `apps-core-js` — the launcher's apps: the apps set up on the signed-in
+ * server, read from its list of clients, the Owner's home screen as the
+ * server keeps it, and launching an app. The `HttpApi`s and clients it calls
+ * are the `./http-api-definition` and `./clients` subpaths.
  */
 
-export { CatalogReading, catalogTransport, readCatalogs } from './catalogs/catalog-reading.ts'
-export type { CatalogReadFailure, CatalogSource } from './catalogs/catalog-reading.ts'
-export { WILDFLOWER_CATALOG_SOURCE } from './catalogs/wildflower-catalog.ts'
 export { createHomeScreen, HomeScreenCreation } from './home-screen/create-home-screen.ts'
-export {
-  bundledDefaultAppsOf,
-  defaultAppsOf,
-  makeDefaultHomeScreen,
-} from './home-screen/default-home-screen.ts'
-export type { DefaultApp } from './home-screen/default-home-screen.ts'
 export * as HomeScreen from './home-screen/home-screen.ts'
+export {
+  entryOfHomeTile,
+  findSetUpApp,
+  HomeTile,
+  makeAppsNotOnHomeScreen,
+  makeFirstHomeScreen,
+  makeHomeTiles,
+  withoutAppsNotSetUp,
+} from './home-screen/home-screen-apps.ts'
 export {
   HOME_SCREEN_PAYLOAD_VERSION,
   HomeScreenText,
@@ -34,15 +34,21 @@ export {
   versionTagOf,
 } from './home-screen/home-screen-resource.ts'
 export type { ResourceJson, StoredHomeScreen } from './home-screen/home-screen-resource.ts'
-export { findListedApp } from './home-screen/listed-app.ts'
 export { readHomeScreen, storedHomeScreenAfterWrite } from './home-screen/read-home-screen.ts'
 export { replaceHomeScreen } from './home-screen/replace-home-screen.ts'
 export { HomeScreenChangedElsewhere, saveHomeScreen } from './home-screen/save-home-screen.ts'
 export { setUpHomeScreen } from './home-screen/set-up-home-screen.ts'
 export { startNewHomeScreen } from './home-screen/start-new-home-screen.ts'
-export { launchCatalogApp } from './launch/launch-catalog-app.ts'
+export { launchSetUpApp } from './launch/launch-set-up-app.ts'
 export { makeLaunchTarget } from './launch/launch-target.ts'
 export type { LaunchTargetParts } from './launch/launch-target.ts'
 export { hasWhatTheLauncherNeeds, readServerSupport } from './server-support.ts'
 export type { ServerSupport } from './server-support.ts'
+export {
+  readServerCatalogSoftwareIds,
+  SERVER_CATALOG_SOFTWARE_IDS,
+} from './set-up-apps/server-catalog.ts'
+export type { ServerCatalogReadFailure } from './set-up-apps/server-catalog.ts'
+export { readSetUpApps, setUpAppOf } from './set-up-apps/set-up-app.ts'
+export type { SetUpApp } from './set-up-apps/set-up-app.ts'
 export { SignedInFhirBase, signedInFhirBaseUrl } from './signed-in-fhir-base.ts'

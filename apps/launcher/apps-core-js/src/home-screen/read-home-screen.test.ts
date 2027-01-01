@@ -4,15 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { HomeScreen, HomeScreenText, makeHomeScreenResource, readHomeScreen } from '../index.ts'
 import { runAgainstServer, SERVER_ORIGIN } from '../test-server.test-helpers.ts'
 
-const medications = HomeScreen.make([
-  HomeScreen.makeCatalogApp(
-    {
-      catalog: 'https://app-catalog.wildflowerhealth.io/',
-      id: '51a557fd-12cb-427b-8136-5150f6ae5628',
-    },
-    Option.none()
-  ),
-])
+const appCatalogOnly = HomeScreen.make([HomeScreen.makeApp('06aca74c-62ff-491a-a66f-400c23e5e945')])
 
 /** A searchset holding `resources`, as the server answers a search. */
 const searchsetOf = (resources: readonly object[]): object => ({
@@ -23,7 +15,7 @@ const searchsetOf = (resources: readonly object[]): object => ({
 })
 
 /** A stored home-screen resource holding `homeScreen`, as resource `id` at `versionId`. */
-const storedResource = (id: string, versionId: string, homeScreen = medications): object => ({
+const storedResource = (id: string, versionId: string, homeScreen = appCatalogOnly): object => ({
   ...makeHomeScreenResource(SERVER_ORIGIN, homeScreen),
   id,
   meta: { versionId },
@@ -83,7 +75,7 @@ describe('readHomeScreen', () => {
         Option.some({
           id: 'home',
           versionId: '4',
-          text: HomeScreenText.Readable({ homeScreen: medications }),
+          text: HomeScreenText.Readable({ homeScreen: appCatalogOnly }),
         })
       )
     )
@@ -110,7 +102,7 @@ describe('readHomeScreen', () => {
       extension: [{ url: 'https://launcher.wildflowerhealth.io/home-screen', valueString }],
     })
     const outcomes = await Promise.all(
-      [withText('{"version":2}'), withText('{')].map((resource) =>
+      [withText('{"version":3}'), withText('{')].map((resource) =>
         runAgainstServer(readHomeScreen, () => ({ status: 200, body: searchsetOf([resource]) }))
       )
     )

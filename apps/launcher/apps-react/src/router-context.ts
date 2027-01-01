@@ -1,12 +1,12 @@
 import { type QueryClient } from '@tanstack/react-query'
 import { useRouteContext } from '@tanstack/react-router'
-import { ClientRegistrationHttpApiClient } from '@wildflowerhealthio/app-catalog-core-js/registration'
 import type { SignedInFhirBase } from '@wildflowerhealthio/apps-core-js'
 import {
   HomeScreenHttpApiClient,
   ServerSupportHttpApiClient,
   SetContextHttpApiClient,
 } from '@wildflowerhealthio/apps-core-js/clients'
+import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
 import {
   type CryptoRandom,
   cryptoRandomLayerFromWebCrypto,
@@ -16,7 +16,7 @@ import { type Effect, Layer } from 'effect'
 
 /** The services {@link sliceRuntimeLayer} provides. */
 type SliceServices =
-  | ClientRegistrationHttpApiClient
+  | AuthorizationServerHttpApiClient
   | CryptoRandom
   | HomeScreenHttpApiClient
   | ServerSupportHttpApiClient
@@ -44,15 +44,16 @@ interface RouterContext {
 
 /**
  * The slice's clients, over the composing app's `HttpClient`, which sends
- * them to the session's server with its bearer, and the platform's Web
- * Crypto, which mints a bookmark's id.
+ * them to the session's server with its bearer: the server's list of
+ * clients among them, which says what apps are set up. And the platform's
+ * Web Crypto, which mints a bookmark's id.
  */
 const sliceRuntimeLayer: Layer.Layer<
   SliceServices,
   never,
   Layer.Layer.Success<BaseRouterContext.RuntimeLayer>
 > = Layer.mergeAll(
-  ClientRegistrationHttpApiClient.layer,
+  AuthorizationServerHttpApiClient.layer,
   HomeScreenHttpApiClient.layer,
   ServerSupportHttpApiClient.layer,
   SetContextHttpApiClient.layer,

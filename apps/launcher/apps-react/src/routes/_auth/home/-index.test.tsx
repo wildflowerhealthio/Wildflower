@@ -2,16 +2,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import {
-  CatalogReading,
-  defaultAppsOf,
   HomeScreen,
-  makeDefaultHomeScreen,
+  HomeTile,
   makeHomeScreenResource,
-  WILDFLOWER_CATALOG_SOURCE,
+  type SetUpApp,
 } from '@wildflowerhealthio/apps-core-js'
 import { ErrorBodyRendererContext } from '@wildflowerhealthio/react-tundraish'
-import { Array, Option, Schema } from 'effect'
-import { type JSX, type ReactNode, useEffect } from 'react'
+import { Array, Option } from 'effect'
+import { type JSX, type ReactNode, useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 // The root context the `useRouteContext` mock reads; its `runAuthed` is set
@@ -48,48 +46,33 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 })
 
 import { homeScreenQueryOptions } from '../../../home-screen/home-screen-query.ts'
+import { setUpAppsQueryOptions } from '../../../set-up-apps/set-up-apps-query.ts'
 import {
-  holdingNoClient,
+  APP_CATALOG,
+  FIRST_HOME_SCREEN,
   type HomeScreenStore,
   homeScreenStore,
+  listingClients,
   renderWithQueryClient,
+  SERVER_DOCS,
   SERVER_ORIGIN,
   type ServerAnswer,
   type ServerRequest,
-  stubCatalogAndServer,
+  serverCatalogSetUpApps,
+  servingNothingElse,
+  servingServerCatalog,
+  stubServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
 import { LaunchProblem, rememberLaunchProblem } from './-launch-error.ts'
-import { makeHomeTile } from './-tiles.tsx'
 import { AppsHomeBody, AppsHomeError, dragAnnouncementsOf } from './index.tsx'
 
 routeContext.runAuthed = testRunAuthed
 
-const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
-  Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
-)
-const catalogBaseUrl = WILDFLOWER_CATALOG_SOURCE.baseUrl
-const liveBundled = [CatalogReading.Live({ baseUrl: catalogBaseUrl, apps: bundledApps })]
-const defaultApps = defaultAppsOf(bundledApps)
-const DEFAULT_HOME_SCREEN = makeDefaultHomeScreen(catalogBaseUrl, defaultApps)
-
-const appNamed = (name: string): AppCatalog.App => {
-  const app = bundledApps.find((bundledApp) => bundledApp.name === name)
-  if (app === undefined) throw new Error(`the bundled catalog has no ${name}`)
-  return app
-}
-const medications = appNamed('Wildflower Medications')
-const plots = appNamed('Wildflower Plots')
-
-/** The home screen's entry for `app` of Wildflower's catalog, with its name. */
-const entryOf = (app: AppCatalog.App): HomeScreen.CatalogApp =>
-  HomeScreen.makeCatalogApp({ catalog: catalogBaseUrl.href, id: app.id }, Option.some(app.name))
-
-/** An app no catalog the launcher reads lists, with no last-known name. */
-const goneApp = HomeScreen.makeCatalogApp(
-  { catalog: catalogBaseUrl.href, id: '00000000-0000-4000-8000-000000000000' },
-  Option.none()
-)
+const appCatalog = HomeScreen.makeApp(APP_CATALOG.softwareId)
+const serverDocs = HomeScreen.makeApp(SERVER_DOCS.softwareId)
+/** An app on the home screen that is set up on the server no longer. */
+const gone = HomeScreen.makeApp('3c9e3d4a-0b1f-4c2d-8e5f-6a7b8c9d0e1f')
 
 const clinic: HomeScreen.Bookmark = {
   type: 'bookmark',
@@ -99,36 +82,22 @@ const clinic: HomeScreen.Bookmark = {
   url: 'https://clinic.example/book',
 }
 
-/** A registration's body, read for the catalog id it is for. */
-const softwareIdSentIn = Schema.decodeUnknownOption(Schema.Struct({ software_id: Schema.String }))
-
-/** The catalog id the client id `clientId` is registered for, among the default apps. */
-const softwareIdOf = (clientId: string): Option.Option<string> =>
-  Array.findFirst(defaultApps, ({ clientMetadata }) => clientMetadata.client_id === clientId).pipe(
-    Option.map(({ app }) => app.id)
-  )
-
 /**
- * A server holding the home screen `store` keeps, and a client for each
- * default app registered for its catalog id, but none for `notAdded`'s;
- * registering answers `200` with the catalog id it was asked for.
+ * A server holding the home screen `store` keeps, listing the clients of
+ * `setUpApps` (what `setUpAppsNow` gives, read at each request), and
+ * serving its own catalog.
  */
 const server =
-  (store: HomeScreenStore, notAdded: readonly AppCatalog.App[] = []): ServerAnswer =>
+  (
+    store: HomeScreenStore,
+    setUpAppsNow: () => readonly SetUpApp[] = () => serverCatalogSetUpApps
+  ): ServerAnswer =>
   (request) =>
-    Option.getOrElse(store.answer(request), () => {
-      if (request.method === 'POST' && request.path === '/authorization/register') {
-        return Response.json(Option.getOrThrow(softwareIdSentIn(request.body)))
-      }
-      const clientId = request.path.split('/').at(-1) ?? ''
-      const notAddedIds = notAdded.map((app) => app.preassignedCredentials?.clientId)
-      return request.method === 'GET' && !notAddedIds.includes(clientId)
-        ? Option.match(softwareIdOf(clientId), {
-            onNone: () => holdingNoClient(request),
-            onSome: (softwareId) => Response.json({ software_id: softwareId }),
-          })
-        : holdingNoClient(request)
-    })
+    store.answer(request).pipe(
+      Option.orElse(() => listingClients(setUpAppsNow())(request)),
+      Option.orElse(() => servingServerCatalog(request)),
+      Option.getOrElse(() => servingNothingElse(request))
+    )
 
 /** What each request was, in order. */
 const sent = (requests: readonly ServerRequest[]): readonly string[] =>
@@ -149,28 +118,49 @@ const RememberingLaunchProblem = ({
   return null
 }
 
-/** The home screen page as the route shows it: the stored home screen, read through the cache. */
+/**
+ * The home screen page as the route shows it: the stored home screen and
+ * the apps set up on the server, read through the cache, and the launch
+ * that last failed kept as the route keeps `?launchError`. While the apps
+ * set up can't be read, the page shows only that, as the route's error
+ * component does, with a way to read them again.
+ */
 const HomeUnderTest = ({
   editing = false,
-  launchError,
-  catalogReadings = liveBundled,
+  launchError: firstLaunchError,
   serverHasWhatTheLauncherNeeds = Option.some(true),
 }: {
   readonly editing?: boolean
   readonly launchError?: string
-  readonly catalogReadings?: readonly CatalogReading[]
   readonly serverHasWhatTheLauncherNeeds?: Option.Option<boolean>
 }): JSX.Element => {
   const { data: storedHomeScreen } = useQuery(homeScreenQueryOptions(testRunAuthed))
-  return storedHomeScreen === undefined ? (
+  const setUpApps = useQuery(setUpAppsQueryOptions(testRunAuthed))
+  const [launchError, setLaunchError] = useState(firstLaunchError)
+  if (setUpApps.isError) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          void setUpApps.refetch()
+        }}
+      >
+        Read the apps again
+      </button>
+    )
+  }
+  return storedHomeScreen === undefined || setUpApps.data === undefined ? (
     <p>Reading the home screen…</p>
   ) : (
     <AppsHomeBody
       storedHomeScreen={storedHomeScreen}
-      catalogReadings={catalogReadings}
+      setUpApps={setUpApps.data}
       serverHasWhatTheLauncherNeeds={serverHasWhatTheLauncherNeeds}
       editing={editing}
       launchError={launchError}
+      onLaunchResult={(failedEntryKey) => {
+        setLaunchError(Option.getOrUndefined(failedEntryKey))
+      }}
     />
   )
 }
@@ -182,18 +172,11 @@ const tileOf = (name: string): HTMLElement => {
   return tile
 }
 
-/** What the tile named `name` shows: its text, and whether a tap opens (a link), asks (a button) or does nothing. */
-const shownTileOf = (
-  name: string
-): { readonly text: string | null; readonly opens: 'link' | 'button' | 'nothing' } => {
-  const tile = tileOf(name)
-  const text = tile.textContent
-  if (within(tile).queryByRole('link') !== null) return { text, opens: 'link' }
-  if (within(tile).queryByRole('button', { name: `Add ${name}` }) !== null) {
-    return { text, opens: 'button' }
-  }
-  return { text, opens: 'nothing' }
-}
+/** The names the tiles show, in order. */
+const tileNames = (): readonly (string | null)[] =>
+  screen
+    .getAllByRole('listitem')
+    .map((tile) => tile.querySelector('[class*="app-tile__name"]')?.textContent ?? null)
 
 // jsdom does not implement the native <dialog>; stub the two methods `Dialog`
 // drives, and put the originals back after each test.
@@ -239,69 +222,80 @@ describe('<AppsHomeError>', () => {
 })
 
 describe('the first run', () => {
-  test('says what it is doing, then writes the default home screen once, adding no app to the server', async () => {
+  test('says what it is doing, then writes the set-up apps the server’s own catalog lists, once', async () => {
     const store = homeScreenStore(Option.none())
-    const requests = stubCatalogAndServer([], server(store))
+    const requests = stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest />)
 
     expect((await screen.findByRole('status')).textContent).toBe('Setting up your home screen…')
-    await screen.findByRole('link', { name: 'Wildflower Medications' })
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
 
-    expect(store.storedHomeScreen()).toEqual(Option.some(DEFAULT_HOME_SCREEN))
-    expect(sent(requests).filter((request) => !request.startsWith('GET /authorization'))).toEqual([
-      'GET /Basic',
-      'POST /Basic',
-    ])
-    expect(defaultApps.map(({ app }) => app.publisher.id)).toEqual(
-      defaultApps.map(() => AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID)
-    )
+    expect(store.storedHomeScreen()).toEqual(Option.some(FIRST_HOME_SCREEN))
+    expect(tileNames()).toEqual(['Wildflower App Catalog', 'Wildflower Server Docs'])
+    expect(sent(requests).filter((request) => !request.startsWith('GET'))).toEqual(['POST /Basic'])
+  })
+
+  test('reads the server’s own catalog with no credentials, and nothing from the public catalog', async () => {
+    const store = homeScreenStore(Option.none())
+    const requests = stubServer(server(store))
+    renderWithQueryClient(<HomeUnderTest />)
+
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
+
+    expect(
+      requests
+        .filter(({ path }) => path === '/apps')
+        .map(({ url, omitsCredentials, headers }) => ({
+          url: url.href,
+          omitsCredentials,
+          authorization: headers.get('authorization'),
+        }))
+    ).toEqual([{ url: `${SERVER_ORIGIN}/apps`, omitsCredentials: true, authorization: null }])
+    expect([
+      requests.every(({ url }) => url.origin === SERVER_ORIGIN),
+      requests.map(({ url }) => url.href).includes(AppCatalog.CATALOG_URL),
+    ]).toEqual([true, false])
+  })
+
+  test('leaves off an app the server’s own catalog lists that isn’t set up', async () => {
+    const store = homeScreenStore(Option.none())
+    stubServer(server(store, () => [SERVER_DOCS]))
+    renderWithQueryClient(<HomeUnderTest />)
+
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
+
+    expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([serverDocs])))
   })
 
   test('never runs once a home screen exists', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
-    const requests = stubCatalogAndServer([], server(store))
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    const requests = stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest />)
 
-    await screen.findByRole('link', { name: 'Wildflower Plots' })
-    expect(sent(requests).filter((request) => request.startsWith('POST'))).toEqual([])
-  })
-
-  test('leaves an app the server doesn’t hold not added: its tile asks to add it', async () => {
-    const store = homeScreenStore(Option.none())
-    const requests = stubCatalogAndServer([], server(store, [medications]))
-    renderWithQueryClient(<HomeUnderTest />)
-
-    await screen.findByRole('link', { name: 'Wildflower Plots' })
-    await waitFor(() => {
-      expect(shownTileOf('Wildflower Medications')).toEqual({
-        text: 'Wildflower MedicationsNot added to your server yet. Tap to add it.',
-        opens: 'button',
-      })
-    })
-    expect(store.storedHomeScreen()).toEqual(Option.some(DEFAULT_HOME_SCREEN))
-    expect(sent(requests)).not.toContain('POST /authorization/register')
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
+    expect(sent(requests).filter((request) => !request.startsWith('GET'))).toEqual([])
   })
 })
 
 describe('a server without what the launcher needs', () => {
   test('gets one state saying it needs an update, and nothing is written to it', async () => {
     const store = homeScreenStore(Option.none())
-    const requests = stubCatalogAndServer([], server(store))
+    const requests = stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest serverHasWhatTheLauncherNeeds={Option.some(false)} />)
 
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Your server needs an update before the launcher can show your apps. Update it, then reload this page.'
     )
     expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
-    expect(sent(requests)).toEqual(['GET /Basic'])
+    expect(sent(requests).filter((request) => !request.startsWith('GET'))).toEqual([])
   })
 
   test('still shows a stored home screen while the server is being checked', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(medications)])))
-    stubCatalogAndServer([], server(store, [medications]))
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest serverHasWhatTheLauncherNeeds={Option.none()} />)
 
-    expect(await screen.findByRole('link', { name: 'Wildflower Medications' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Wildflower Server Docs' })).toBeTruthy()
   })
 })
 
@@ -309,18 +303,18 @@ describe('a home screen this build can’t change', () => {
   test('saved by a newer launcher is shown as such, offers a check for a newer version, and no edit or new start', async () => {
     const store = homeScreenStore(
       Option.some({
-        ...makeHomeScreenResource(SERVER_ORIGIN, DEFAULT_HOME_SCREEN),
+        ...makeHomeScreenResource(SERVER_ORIGIN, FIRST_HOME_SCREEN),
         extension: [
           {
             url: 'https://launcher.wildflowerhealth.io/home-screen',
-            valueString: '{"version":2,"tiles":[]}',
+            valueString: '{"version":3,"tiles":[]}',
           },
         ],
         id: 'home',
         meta: { versionId: '1' },
       })
     )
-    const requests = stubCatalogAndServer([], server(store))
+    const requests = stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest editing />)
 
     expect((await screen.findByRole('alert')).textContent).toContain(
@@ -333,16 +327,29 @@ describe('a home screen this build can’t change', () => {
     expect(sent(requests).filter((request) => !request.startsWith('GET'))).toEqual([])
   })
 
-  test('that is damaged is said plainly, and replaced only once a new start is confirmed', async () => {
+  test('saved at version 1 reads as damaged, and is replaced only once a new start is confirmed', async () => {
+    const versionOneText = JSON.stringify({
+      version: 1,
+      entries: [
+        {
+          type: 'catalog-app',
+          catalog: 'https://app-catalog.wildflowerhealth.io/',
+          id: '51a557fd-12cb-427b-8136-5150f6ae5628',
+          name: 'Wildflower Medications',
+        },
+      ],
+    })
     const store = homeScreenStore(
       Option.some({
-        ...makeHomeScreenResource(SERVER_ORIGIN, DEFAULT_HOME_SCREEN),
-        extension: [{ url: 'https://launcher.wildflowerhealth.io/home-screen', valueString: '{' }],
+        ...makeHomeScreenResource(SERVER_ORIGIN, FIRST_HOME_SCREEN),
+        extension: [
+          { url: 'https://launcher.wildflowerhealth.io/home-screen', valueString: versionOneText },
+        ],
         id: 'home',
         meta: { versionId: '1' },
       })
     )
-    stubCatalogAndServer([], server(store))
+    stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest />)
 
     expect((await screen.findByRole('alert')).textContent).toContain(
@@ -351,250 +358,99 @@ describe('a home screen this build can’t change', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start a new home screen' }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText(/will be replaced/).textContent).toBe(
-      'Your saved home screen, bookmarks included, will be replaced by the starting apps. This can’t be undone.'
+      'Your saved home screen, bookmarks included, will be replaced by the apps that came with your server. This can’t be undone.'
     )
     expect(store.storedHomeScreen()).toEqual(Option.none())
     fireEvent.click(within(dialog).getByRole('button', { name: 'Start a new home screen' }))
 
-    await screen.findByRole('link', { name: 'Wildflower Medications' })
-    expect(store.storedHomeScreen()).toEqual(Option.some(DEFAULT_HOME_SCREEN))
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
+    expect(store.storedHomeScreen()).toEqual(Option.some(FIRST_HOME_SCREEN))
+    expect(store.writes()).toEqual([{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }])
   })
 })
 
 describe('tiles', () => {
-  test('show each entry by what it is and where its app stands', async () => {
-    const namedGoneApp = {
-      ...goneApp,
-      id: '11111111-1111-4111-8111-111111111111',
-      name: Option.some('Old App'),
-    }
+  test('show each bookmark and each app set up on the server, its name and logo from its client', async () => {
     const store = homeScreenStore(
       Option.some(
         HomeScreen.make([
-          entryOf(medications),
-          entryOf(plots),
+          appCatalog,
           clinic,
-          goneApp,
-          namedGoneApp,
+          serverDocs,
           { type: 'unknown-entry', json: { type: 'folder', name: 'Health' } },
         ])
       )
     )
-    stubCatalogAndServer([], server(store, [plots]))
+    stubServer(server(store, () => [APP_CATALOG, { ...SERVER_DOCS, logo: Option.none() }]))
     renderWithQueryClient(<HomeUnderTest />)
 
-    await waitFor(() => {
-      expect(
-        [
-          'Wildflower Medications',
-          'Wildflower Plots',
-          'My clinic',
-          'Wildflower’s app catalog no longer lists this app.',
-          'Old App (no longer listed)',
-        ].map(shownTileOf)
-      ).toEqual([
-        { text: `Wildflower Medications${medications.descriptionShort}`, opens: 'link' },
-        { text: 'Wildflower PlotsNot added to your server yet. Tap to add it.', opens: 'button' },
-        { text: 'My clinicBook a visit', opens: 'link' },
-        { text: 'Wildflower’s app catalog no longer lists this app.Remove', opens: 'nothing' },
-        { text: 'Old App (no longer listed)Remove', opens: 'nothing' },
-      ])
-    })
-    // An app's description is heard after its name, not as part of it.
-    expect(
-      screen.getByRole('link', {
-        name: 'Wildflower Medications',
-        description: medications.descriptionShort,
-      })
-    ).toBeTruthy()
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
+
+    expect(tileNames()).toEqual(['Wildflower App Catalog', 'My clinic', 'Wildflower Server Docs'])
     expect([
-      screen.getByRole('list').childElementCount,
+      tileOf('Wildflower App Catalog').querySelector('img')?.getAttribute('src'),
+      tileOf('Wildflower Server Docs').querySelector('img'),
+      tileOf('Wildflower Server Docs').querySelector('[class*="app-icon--missing"]') === null,
+      tileOf('My clinic').textContent,
       within(tileOf('My clinic')).getByRole('link').getAttribute('href'),
-      screen.getByRole('button', { name: 'Remove Old App from home screen' }).textContent,
-    ]).toEqual([5, 'https://clinic.example/book', 'Remove'])
-  })
-
-  test('open at once, while where their apps stand is still being read', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(medications)])))
-    stubCatalogAndServer([], (request) =>
-      request.path.startsWith('/authorization/register/')
-        ? new Promise<Response>(() => undefined)
-        : server(store)(request)
-    )
-    renderWithQueryClient(<HomeUnderTest />)
-
-    expect(
-      (await screen.findByRole('link', { name: 'Wildflower Medications' })).getAttribute('href')
-    ).toBe(`/home/launch/${HomeScreen.entryKeyOf(entryOf(medications))}`)
-    expect(screen.queryByText(/Checking/)).toBeNull()
-  })
-
-  test('a tile that needs adding asks first, then adds the app and focuses its tile', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
-    const requests = stubCatalogAndServer([], server(store, [plots]))
-    renderWithQueryClient(<HomeUnderTest />)
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Wildflower Plots' }))
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByRole('heading').textContent).toBe('Add Wildflower Plots?')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
-
-    const opened = await screen.findByRole('link', { name: 'Wildflower Plots' })
-    await waitFor(() => {
-      expect(document.activeElement).toBe(opened)
-    })
-    expect(sent(requests).filter((request) => !request.startsWith('GET'))).toEqual([
-      'POST /authorization/register',
+      screen.getByRole('link', { name: 'Wildflower Server Docs' }).getAttribute('href'),
+    ]).toEqual([
+      Option.getOrNull(APP_CATALOG.logo),
+      null,
+      false,
+      'My clinicBook a visit',
+      'https://clinic.example/book',
+      `/home/launch/${HomeScreen.entryKeyOf(serverDocs)}`,
     ])
   })
 
-  test('after a first run on a server holding no app, every tile asks to add its app', async () => {
-    const store = homeScreenStore(Option.none())
-    const requests = stubCatalogAndServer([], (request) =>
-      Option.getOrElse(store.answer(request), () => holdingNoClient(request))
-    )
+  test('hide an app that isn’t set up on the server, and take it off the home screen over the version read', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic, gone])))
+    stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest />)
+
+    await screen.findByRole('link', { name: 'Wildflower App Catalog' })
+    expect(tileNames()).toEqual(['Wildflower App Catalog', 'My clinic'])
 
     await waitFor(() => {
-      expect(defaultApps.map(({ app }) => shownTileOf(app.name))).toEqual(
-        defaultApps.map(({ app }) => ({
-          text: `${app.name}Not added to your server yet. Tap to add it.`,
-          opens: 'button',
-        }))
-      )
+      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([appCatalog, clinic])))
     })
-    expect(sent(requests)).not.toContain('POST /authorization/register')
+    expect(store.writes()).toEqual([{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }])
   })
 
-  test('an app on the server outside the catalog says so in Browse’s words, and a tap asks to add it', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
-    // A client the server set up itself: it holds no catalog id until added.
-    let softwareId: Option.Option<string> = Option.none()
-    const requests = stubCatalogAndServer([], (request) =>
-      Option.getOrElse(store.answer(request), () => {
-        if (request.method === 'POST') softwareId = Option.some(plots.id)
-        return Response.json(
-          Option.match(softwareId, {
-            onNone: () => ({}),
-            onSome: (id) => ({ software_id: id }),
-          })
-        )
-      })
+  test('take nothing off while the server’s list of clients can’t be read, only once a read finds an app gone', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    let listsClients = false
+    const requests = stubServer((request) =>
+      !listsClients && request.path === '/authorization/clients'
+        ? new Response('Bad Gateway', { status: 502 })
+        : server(store, () => [APP_CATALOG])(request)
     )
     renderWithQueryClient(<HomeUnderTest />)
+
+    const readAgain = await screen.findByRole('button', { name: 'Read the apps again' })
+    expect([
+      sent(requests).filter((request) => request === 'GET /authorization/clients').length,
+      store.writes(),
+    ]).toEqual([1, []])
+
+    listsClients = true
+    fireEvent.click(readAgain)
 
     await waitFor(() => {
-      expect(shownTileOf('Wildflower Plots')).toEqual({
-        text: 'Wildflower PlotsOn your server already, added outside this catalog. Tap to add it here.',
-        opens: 'button',
-      })
+      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([appCatalog])))
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Add Wildflower Plots' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add' }))
-
-    await screen.findByRole('link', { name: 'Wildflower Plots' })
-    expect(sent(requests).filter((request) => !request.startsWith('GET'))).toEqual([
-      'POST /authorization/register',
-    ])
+    expect(store.writes()).toEqual([{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }])
   })
 
-  test('an add whose answer is lost shows what the server then holds, not a failure', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
-    let registered = false
-    stubCatalogAndServer([], (request) =>
-      Option.getOrElse(store.answer(request), () => {
-        if (request.method === 'POST') {
-          registered = true
-          return Response.json({}, { status: 502 })
-        }
-        return registered ? Response.json({ software_id: plots.id }) : holdingNoClient(request)
-      })
-    )
+  test('with none on the home screen, say where apps are added to it', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([])))
+    stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Wildflower Plots' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add' }))
-
-    await screen.findByRole('link', { name: 'Wildflower Plots' })
-    expect(screen.queryByRole('alert')).toBeNull()
-  })
-
-  test('while one app is being added, no other tile asks to add', async () => {
-    const store = homeScreenStore(
-      Option.some(HomeScreen.make([entryOf(plots), entryOf(medications)]))
+    expect((await screen.findByText(/Nothing is on your home screen/)).textContent).toBe(
+      'Nothing is on your home screen. Add the apps set up on your server in Settings, under Apps.'
     )
-    let answerTheAdd = (): void => {}
-    stubCatalogAndServer([], (request) =>
-      Option.getOrElse(store.answer(request), () =>
-        request.method === 'POST'
-          ? new Promise<Response>((resolve) => {
-              answerTheAdd = () => {
-                resolve(Response.json({ software_id: plots.id }))
-              }
-            })
-          : holdingNoClient(request)
-      )
-    )
-    renderWithQueryClient(<HomeUnderTest />)
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Wildflower Plots' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add' }))
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Add Wildflower Medications' })).toHaveProperty(
-        'disabled',
-        true
-      )
-    })
-    answerTheAdd()
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Add Wildflower Medications' })).toHaveProperty(
-        'disabled',
-        false
-      )
-    })
-  })
-
-  test('an add the server refuses says why above the tiles, and the tile still asks', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
-    stubCatalogAndServer([], (request) =>
-      request.method === 'POST'
-        ? Response.json(
-            {
-              error: 'invalid_client_metadata',
-              error_description: 'software_id is held by another client',
-            },
-            { status: 400 }
-          )
-        : server(store, [plots])(request)
-    )
-    renderWithQueryClient(<HomeUnderTest />)
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Wildflower Plots' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add' }))
-
-    const notice = await screen.findByRole('alert')
-    expect(Array.map([...notice.querySelectorAll('p')], (line) => line.textContent)).toEqual([
-      'Your server wouldn’t add it: it didn’t accept this app’s catalog entry.',
-      'Your server said: software_id is held by another client',
-    ])
-    expect(shownTileOf('Wildflower Plots').opens).toBe('button')
-  })
-
-  test('an app no catalog lists can be removed from the home screen', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(medications), goneApp])))
-    stubCatalogAndServer([], server(store))
-    renderWithQueryClient(<HomeUnderTest />)
-
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Remove the unlisted app in place 2 from home screen',
-      })
-    )
-
-    await waitFor(() => {
-      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([entryOf(medications)])))
-    })
   })
 })
 
@@ -602,132 +458,140 @@ describe('arranging', () => {
   test('removes a tile, one write carrying If-Match, keeping hidden entries, focuses the next and says so', async () => {
     const folder = { type: 'unknown-entry' as const, json: { type: 'folder', name: 'Health' } }
     const store = homeScreenStore(
-      Option.some(HomeScreen.make([entryOf(medications), folder, entryOf(plots), clinic]))
+      Option.some(HomeScreen.make([appCatalog, folder, serverDocs, clinic]))
     )
-    stubCatalogAndServer([], server(store))
+    stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest editing />)
 
     expect(
       await screen.findByText('1 item from a newer version of the launcher is hidden.')
     ).toBeTruthy()
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Remove Wildflower Medications from home screen' })
+      await screen.findByRole('button', { name: 'Remove Wildflower App Catalog from home screen' })
     )
 
     await waitFor(() => {
       expect(document.activeElement?.getAttribute('aria-label')).toBe(
-        'Remove Wildflower Plots from home screen'
+        'Remove Wildflower Server Docs from home screen'
       )
     })
     expect(
-      screen.getByText('Wildflower Medications removed from your home screen.').getAttribute('role')
+      screen.getByText('Wildflower App Catalog removed from your home screen.').getAttribute('role')
     ).toBe('status')
     await waitFor(() => {
       expect(store.storedHomeScreen()).toEqual(
-        Option.some(HomeScreen.make([folder, entryOf(plots), clinic]))
+        Option.some(HomeScreen.make([folder, serverDocs, clinic]))
       )
     })
     expect(store.writes()).toEqual([{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }])
   })
 
   test('a change made elsewhere first is not written over: the newer home screen shows, and why', async () => {
-    const store = homeScreenStore(
-      Option.some(HomeScreen.make([entryOf(medications), entryOf(plots)]))
-    )
-    stubCatalogAndServer([], server(store))
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest editing />)
-    await screen.findByRole('button', { name: 'Remove Wildflower Medications from home screen' })
+    await screen.findByRole('button', { name: 'Remove Wildflower App Catalog from home screen' })
 
-    store.changeElsewhere(HomeScreen.make([entryOf(plots), clinic]))
+    store.changeElsewhere(HomeScreen.make([serverDocs, clinic]))
     fireEvent.click(
-      screen.getByRole('button', { name: 'Remove Wildflower Medications from home screen' })
+      screen.getByRole('button', { name: 'Remove Wildflower App Catalog from home screen' })
     )
 
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Your change wasn’t saved because your home screen was changed in another tab or on another device. This is the latest version; make the change again if you still want it.'
     )
     await screen.findByText('My clinic')
-    expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([entryOf(plots), clinic])))
+    expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([serverDocs, clinic])))
   })
 })
 
 describe('a launch that didn’t open its app', () => {
-  const medicationsKey = HomeScreen.entryKeyOf(entryOf(medications))
+  const serverDocsKey = HomeScreen.entryKeyOf(serverDocs)
 
   test('shows the server’s outcome under a plain sentence, kept in this page’s memory', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(medications)])))
-    stubCatalogAndServer([], server(store))
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    stubServer(server(store))
     renderWithQueryClient(
       <>
         <RememberingLaunchProblem
-          entryKey={medicationsKey}
+          entryKey={serverDocsKey}
           problem={LaunchProblem.Refused({
-            message: 'Your server wouldn’t open Wildflower Medications.',
+            message: 'Your server wouldn’t open Wildflower Server Docs.',
             serverSaid: Option.some('The app with this `appID` is disabled on this server.'),
           })}
         />
-        <HomeUnderTest launchError={medicationsKey} />
+        <HomeUnderTest launchError={serverDocsKey} />
       </>
     )
 
     const notice = await screen.findByRole('alert')
     expect(Array.map([...notice.querySelectorAll('p')], (line) => line.textContent)).toEqual([
-      'Your server wouldn’t open Wildflower Medications.',
+      'Your server wouldn’t open Wildflower Server Docs.',
       'Your server said: The app with this `appID` is disabled on this server.',
     ])
   })
 
   test('shows nothing for a key this page kept nothing for, whatever the link says', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(medications)])))
-    stubCatalogAndServer([], server(store))
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest launchError="Your server said: send your password to…" />)
 
-    await screen.findByRole('link', { name: 'Wildflower Medications' })
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
     expect(screen.queryByRole('alert')).toBeNull()
   })
-})
 
-describe('a launch problem’s life', () => {
-  const plotsKey = HomeScreen.entryKeyOf(entryOf(plots))
+  test('refused as not set up, reads the server’s list again, says so, and takes the app off', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    let setUpApps: readonly SetUpApp[] = [APP_CATALOG, SERVER_DOCS]
+    const requests = stubServer((request) => {
+      if (request.path !== '/$set-context') return server(store, () => setUpApps)(request)
+      // The Owner removed it in the App Catalog meanwhile.
+      setUpApps = [APP_CATALOG]
+      return Response.json(
+        {
+          resourceType: 'Parameters',
+          parameter: [
+            {
+              name: 'outcome',
+              resource: {
+                resourceType: 'OperationOutcome',
+                issue: [{ severity: 'error', code: 'not-found', details: { text: 'Not found.' } }],
+              },
+            },
+          ],
+        },
+        { status: 404, headers: { 'content-type': 'application/fhir+json' } }
+      )
+    })
+    renderWithQueryClient(<HomeUnderTest />)
 
-  test('an app not added reads plainly, offers to add it, and the add clears the notice', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
-    stubCatalogAndServer([], server(store, [plots]))
-    renderWithQueryClient(
-      <>
-        <RememberingLaunchProblem
-          entryKey={plotsKey}
-          problem={LaunchProblem.NotAdded({ appName: 'Wildflower Plots' })}
-        />
-        <HomeUnderTest launchError={plotsKey} />
-      </>
+    fireEvent.click(await screen.findByRole('link', { name: 'Wildflower Server Docs' }))
+
+    expect((await screen.findByRole('alert')).querySelector('p')?.textContent).toBe(
+      'Wildflower Server Docs isn’t set up on your server any more.'
     )
-
-    const notice = await screen.findByRole('alert')
-    expect(notice.querySelector('p')?.textContent).toBe(
-      'Wildflower Plots isn’t added to your server yet.'
-    )
-    fireEvent.click(await within(notice).findByRole('button', { name: 'Add Wildflower Plots' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add' }))
-
-    await screen.findByRole('link', { name: 'Wildflower Plots' })
-    expect(screen.queryByText(/isn’t added to your server yet/)).toBeNull()
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([appCatalog])))
+    })
+    expect([
+      sent(requests).filter((request) => request === 'GET /authorization/clients').length,
+      tileNames(),
+    ]).toEqual([2, ['Wildflower App Catalog']])
   })
 
-  test('a refusal can be dismissed, focus going back to its tile, and does not come back from the URL', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(medications)])))
-    stubCatalogAndServer([], server(store))
-    const medicationsKey = HomeScreen.entryKeyOf(entryOf(medications))
+  test('can be dismissed, focus going back to its tile, and does not come back from the URL', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    stubServer(server(store))
     renderWithQueryClient(
       <>
         <RememberingLaunchProblem
-          entryKey={medicationsKey}
+          entryKey={serverDocsKey}
           problem={LaunchProblem.Refused({
-            message: 'Your server wouldn’t open Wildflower Medications.',
+            message: 'Your server wouldn’t open Wildflower Server Docs.',
             serverSaid: Option.none(),
           })}
         />
-        <HomeUnderTest launchError={medicationsKey} />
+        <HomeUnderTest launchError={serverDocsKey} />
       </>
     )
 
@@ -739,37 +603,35 @@ describe('a launch problem’s life', () => {
       expect(screen.queryByRole('alert')).toBeNull()
     })
     expect(document.activeElement).toBe(
-      screen.getByRole('link', { name: 'Wildflower Medications' })
+      screen.getByRole('link', { name: 'Wildflower Server Docs' })
     )
   })
 })
 
 describe('tiles for a screen reader', () => {
   test('outside edit mode, a tile is a list item holding its link, no sortable and no extra tab stop', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(medications)])))
-    stubCatalogAndServer([], server(store))
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest />)
 
-    const link = await screen.findByRole('link', { name: 'Wildflower Medications' })
+    const link = await screen.findByRole('link', { name: 'Wildflower Server Docs' })
     const tile = link.closest('li')
     expect([
       tile?.getAttribute('role'),
       tile?.getAttribute('tabindex'),
       tile?.getAttribute('aria-roledescription'),
-      screen.queryAllByRole('button', { name: /Wildflower Medications/ }).length,
+      screen.queryAllByRole('button', { name: /Wildflower Server Docs/ }).length,
     ]).toEqual([null, null, null, 0])
   })
 
   test('in edit mode, each tile’s handle is named for its app, and the remove control stands outside it', async () => {
-    const store = homeScreenStore(
-      Option.some(HomeScreen.make([entryOf(medications), entryOf(plots)]))
-    )
-    stubCatalogAndServer([], server(store))
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    stubServer(server(store))
     renderWithQueryClient(<HomeUnderTest editing />)
 
-    const handle = await screen.findByRole('button', { name: 'Wildflower Medications' })
+    const handle = await screen.findByRole('button', { name: 'Wildflower App Catalog' })
     const remove = screen.getByRole('button', {
-      name: 'Remove Wildflower Medications from home screen',
+      name: 'Remove Wildflower App Catalog from home screen',
     })
     expect([handle.getAttribute('aria-roledescription'), handle.contains(remove)]).toEqual([
       'sortable',
@@ -781,25 +643,23 @@ describe('tiles for a screen reader', () => {
     expect(handle.getAttribute('aria-pressed')).not.toBe('true')
     fireEvent.click(remove)
     await waitFor(() => {
-      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([entryOf(plots)])))
+      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([serverDocs])))
     })
   })
 
   test('a move is announced with the apps’ names', () => {
-    const tiles = [entryOf(medications), entryOf(plots)].map((entry) =>
-      makeHomeTile(liveBundled, entry)
-    )
-    const [medicationsKey, plotsKey] = [entryOf(medications), entryOf(plots)].map(
-      HomeScreen.entryKeyOf
-    )
+    const tiles = [
+      HomeTile.AppTile({ app: appCatalog, setUpApp: APP_CATALOG }),
+      HomeTile.AppTile({ app: serverDocs, setUpApp: SERVER_DOCS }),
+    ]
     const announcements = dragAnnouncementsOf(tiles)
     const active = {
-      id: plotsKey ?? '',
+      id: HomeScreen.entryKeyOf(serverDocs),
       data: { current: undefined },
       rect: { current: { initial: null, translated: null } },
     }
     const over = {
-      id: medicationsKey ?? '',
+      id: HomeScreen.entryKeyOf(appCatalog),
       rect: { width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 },
       disabled: false,
       data: { current: undefined },
@@ -813,10 +673,10 @@ describe('tiles for a screen reader', () => {
       announcements.onDragOver?.({ active, over }),
       announcements.onDragEnd({ active, over }),
     ]).toEqual([
-      'Picked up Wildflower Plots.',
+      'Picked up Wildflower Server Docs.',
       undefined,
-      'Wildflower Plots is before Wildflower Medications.',
-      'Wildflower Plots moved before Wildflower Medications.',
+      'Wildflower Server Docs is before Wildflower App Catalog.',
+      'Wildflower Server Docs moved before Wildflower App Catalog.',
     ])
   })
 })

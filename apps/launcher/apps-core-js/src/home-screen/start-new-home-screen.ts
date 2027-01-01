@@ -4,34 +4,37 @@
  * stored.
  */
 
-import { Effect, Option, type ParseResult } from 'effect'
+import { Effect, Option } from 'effect'
 
-import type { CatalogSource } from '../catalogs/catalog-reading.ts'
 import type { HomeScreenHttpApiClient } from '../clients/index.ts'
+import {
+  readServerCatalogSoftwareIds,
+  type ServerCatalogReadFailure,
+} from '../set-up-apps/server-catalog.ts'
+import type { SetUpApp } from '../set-up-apps/set-up-app.ts'
 import type { SignedInFhirBase } from '../signed-in-fhir-base.ts'
-import { bundledDefaultAppsOf, makeDefaultHomeScreen } from './default-home-screen.ts'
+import { makeFirstHomeScreen } from './home-screen-apps.ts'
 import type { StoredHomeScreen } from './home-screen-resource.ts'
 import { saveHomeScreen } from './save-home-screen.ts'
 
 /**
- * Replaces `storedHomeScreen` with the default home screen of the copy of
- * `catalogSource` this build carries, over the version read, and answers it
- * as stored. Like a first run it registers nothing: a tile whose app isn't
- * added says so. Fails with `HomeScreenChangedElsewhere` when the server
- * holds a later version.
+ * Replaces `storedHomeScreen` with the home screen a first run writes (the
+ * set-up apps of `setUpApps` that the server's own catalog lists), over the
+ * version read, and answers it as stored. Fails with
+ * `HomeScreenChangedElsewhere` when the server holds a later version.
  */
 const startNewHomeScreen = (
   storedHomeScreen: StoredHomeScreen,
-  catalogSource: CatalogSource
+  setUpApps: readonly SetUpApp[]
 ): Effect.Effect<
   StoredHomeScreen,
-  Effect.Effect.Error<ReturnType<typeof saveHomeScreen>> | ParseResult.ParseError,
+  Effect.Effect.Error<ReturnType<typeof saveHomeScreen>> | ServerCatalogReadFailure,
   HomeScreenHttpApiClient | SignedInFhirBase
 > =>
-  Effect.flatMap(bundledDefaultAppsOf(catalogSource), (defaultApps) =>
+  Effect.flatMap(readServerCatalogSoftwareIds, (serverCatalogSoftwareIds) =>
     saveHomeScreen(
       Option.some(storedHomeScreen),
-      makeDefaultHomeScreen(catalogSource.baseUrl, defaultApps)
+      makeFirstHomeScreen(serverCatalogSoftwareIds, setUpApps)
     )
   )
 

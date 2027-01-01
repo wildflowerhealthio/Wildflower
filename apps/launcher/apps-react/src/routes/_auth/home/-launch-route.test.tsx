@@ -1,14 +1,14 @@
 import { cleanup, render, waitFor } from '@testing-library/react'
-import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import {
-  CatalogReading,
-  HomeScreen,
-  WILDFLOWER_CATALOG_SOURCE,
-} from '@wildflowerhealthio/apps-core-js'
-import { Either, Option, Schema } from 'effect'
+import { HomeScreen } from '@wildflowerhealthio/apps-core-js'
+import { Either, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { stubCatalogAndServer, testRunAuthed } from '../../../stub-server.test-helpers.tsx'
+import {
+  APP_CATALOG,
+  SERVER_DOCS,
+  stubServer,
+  testRunAuthed,
+} from '../../../stub-server.test-helpers.tsx'
 import { type LaunchProblem, NOT_ON_HOME_SCREEN } from './-launch-error.ts'
 import { LaunchScreen, openEntry } from './launch.$id.tsx'
 
@@ -44,12 +44,6 @@ describe('LaunchScreen', () => {
 })
 
 describe('openEntry', () => {
-  const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
-    Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
-  )
-  const catalogReadings = [
-    CatalogReading.Live({ baseUrl: WILDFLOWER_CATALOG_SOURCE.baseUrl, apps: bundledApps }),
-  ]
   const clinic: HomeScreen.Bookmark = {
     type: 'bookmark',
     id: 'clinic-bookmark',
@@ -57,11 +51,9 @@ describe('openEntry', () => {
     subtitle: Option.none(),
     url: 'https://clinic.example/book',
   }
-  const plots = HomeScreen.makeCatalogApp(
-    { catalog: WILDFLOWER_CATALOG_SOURCE.baseUrl.href, id: 'a5ad037f-9814-4ffc-b8d3-9ef3ca0d0e0a' },
-    Option.none()
-  )
-  const homeScreen = Option.some(HomeScreen.make([clinic, plots]))
+  const serverDocs = HomeScreen.makeApp(SERVER_DOCS.softwareId)
+  const homeScreen = Option.some(HomeScreen.make([clinic, serverDocs]))
+  const setUpApps = [APP_CATALOG, SERVER_DOCS]
 
   /** Opens `entryId` against a server minting `minted-launch`, giving the result, where it went and what was sent. */
   const open = async (
@@ -71,7 +63,7 @@ describe('openEntry', () => {
     readonly navigatedTo: readonly string[]
     readonly sent: readonly string[]
   }> => {
-    const requests = stubCatalogAndServer([], () =>
+    const requests = stubServer(() =>
       Response.json({
         resourceType: 'Parameters',
         parameter: [{ name: 'launchID', valueString: 'minted-launch' }],
@@ -85,7 +77,7 @@ describe('openEntry', () => {
           navigatedTo.push(url)
         },
       },
-      { homeScreen, catalogReadings },
+      { homeScreen, setUpApps },
       entryId
     )
     return { result, navigatedTo, sent: requests.map(({ method, path }) => `${method} ${path}`) }
@@ -103,13 +95,31 @@ describe('openEntry', () => {
     })
   })
 
-  it('launches a catalog app through $set-context', async () => {
-    expect(await open(HomeScreen.entryKeyOf(plots))).toEqual({
+  it('launches an app through $set-context, at the launch page its client registered', async () => {
+    expect(await open(HomeScreen.entryKeyOf(serverDocs))).toEqual({
       result: Either.void,
       navigatedTo: [
-        'https://plots.wildflowerhealth.io/?iss=https%3A%2F%2Fserver.example&launch=minted-launch',
+        'https://server-docs.wildflowerhealth.io/?iss=https%3A%2F%2Fserver.example&launch=minted-launch',
       ],
       sent: ['POST /$set-context'],
+    })
+  })
+
+  it('launches an app set up on the server that the home screen doesn’t show', async () => {
+    expect(await open(HomeScreen.appKeyOf(APP_CATALOG.softwareId))).toEqual({
+      result: Either.void,
+      navigatedTo: [
+        'https://app-catalog.wildflowerhealth.io/?iss=https%3A%2F%2Fserver.example&launch=minted-launch',
+      ],
+      sent: ['POST /$set-context'],
+    })
+  })
+
+  it('goes home saying so for an app that isn’t set up on the server', async () => {
+    expect(await open(HomeScreen.appKeyOf('gone'))).toEqual({
+      result: Either.left(NOT_ON_HOME_SCREEN),
+      navigatedTo: [],
+      sent: [],
     })
   })
 

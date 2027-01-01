@@ -18,8 +18,8 @@ type LaunchProblem = Data.TaggedEnum<{
   NotAllowed: { readonly insufficientScope: typeof InsufficientScopeSchema.Type }
   /** A plain sentence, and the server's own words beneath it as detail, when it gave any. */
   Refused: { readonly message: string; readonly serverSaid: Option.Option<string> }
-  /** The app isn't added to the server: its tile offers to add it. */
-  NotAdded: { readonly appName: string }
+  /** The app isn't set up on the server any more: the server's list of clients is read again. */
+  NotSetUp: { readonly appName: string }
 }>
 const LaunchProblem = Data.taggedEnum<LaunchProblem>()
 
@@ -37,7 +37,7 @@ const makeLaunchProblem = (appName: string, failure: unknown): LaunchProblem =>
       LaunchProblem.NotAllowed({ insufficientScope })
     ),
     Match.when(Match.instanceOf(SetContext.AppNotRegistered), () =>
-      LaunchProblem.NotAdded({ appName })
+      LaunchProblem.NotSetUp({ appName })
     ),
     Match.when(Match.instanceOf(SetContext.SetContextRefused), ({ outcomeText }) =>
       LaunchProblem.Refused({

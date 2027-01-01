@@ -2,7 +2,7 @@
  * How the home screen is written down: JSON text, kept in the home-screen
  * resource's one extension (`home-screen-resource.ts`).
  *
- * The JSON is versioned, `{ "version": 1, "entries": [...] }`, so a newer
+ * The JSON is versioned, `{ "version": 2, "entries": [...] }`, so a newer
  * launcher can change its shape. Reading it:
  *
  * - at this build's version, each entry is read on its own: one this build
@@ -10,7 +10,7 @@
  *   property it doesn't know, and every write puts them back in place;
  * - at a later version, the text is the newer launcher's: this build reads
  *   none of it and writes nothing over it;
- * - text that isn't this shape at all is damaged.
+ * - text at an earlier version, or that isn't this shape at all, is damaged.
  */
 
 import { Array, Data, Either, Option, ParseResult, Schema } from 'effect'
@@ -18,7 +18,7 @@ import { Array, Data, Either, Option, ParseResult, Schema } from 'effect'
 import * as HomeScreen from './home-screen.ts'
 
 /** The version of the JSON this launcher writes, and the latest it reads. */
-const HOME_SCREEN_PAYLOAD_VERSION = 1
+const HOME_SCREEN_PAYLOAD_VERSION = 2
 
 const decodeKnownEntry = Schema.decodeUnknownEither(HomeScreen.KnownEntry)
 const encodeKnownEntry = Schema.encodeSync(HomeScreen.KnownEntry)

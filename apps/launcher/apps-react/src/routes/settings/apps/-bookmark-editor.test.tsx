@@ -24,7 +24,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 import {
   homeScreenStore,
   renderWithQueryClient,
-  stubCatalogAndServer,
+  stubServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
 import { BookmarkEditor } from './-bookmark-editor.tsx'
@@ -82,7 +82,7 @@ afterEach(() => {
 describe('<BookmarkEditor>', () => {
   test('saves an edit where the bookmark stands, then goes back', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([clinic, pharmacy])))
-    stubCatalogAndServer([], (request) => Option.getOrThrow(store.answer(request)))
+    stubServer((request) => Option.getOrThrow(store.answer(request)))
     const onDone = vi.fn()
     renderWithQueryClient(<BookmarkEditor bookmark={clinic} onDone={onDone} />)
 
@@ -107,7 +107,7 @@ describe('<BookmarkEditor>', () => {
 
   test('removes the bookmark only once confirmed', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([clinic, pharmacy])))
-    stubCatalogAndServer([], (request) => Option.getOrThrow(store.answer(request)))
+    stubServer((request) => Option.getOrThrow(store.answer(request)))
     const onDone = vi.fn()
     renderWithQueryClient(<BookmarkEditor bookmark={clinic} onDone={onDone} />)
 
@@ -126,7 +126,7 @@ describe('<BookmarkEditor>', () => {
 
   test('saves nothing over a home screen changed elsewhere since it was read, and says so', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([clinic, pharmacy])))
-    stubCatalogAndServer([], (request) => Option.getOrThrow(store.answer(request)))
+    stubServer((request) => Option.getOrThrow(store.answer(request)))
     const onDone = vi.fn()
     renderWithQueryClient(<BookmarkEditor bookmark={clinic} onDone={onDone} />)
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))

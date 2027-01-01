@@ -1,13 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import {
-  CatalogReading,
-  HomeScreen,
-  HomeScreenText,
-  type StoredHomeScreen,
-  WILDFLOWER_CATALOG_SOURCE,
-} from '@wildflowerhealthio/apps-core-js'
-import { Option, Schema } from 'effect'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { HomeScreen, HomeScreenText, type StoredHomeScreen } from '@wildflowerhealthio/apps-core-js'
+import { Option } from 'effect'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
@@ -18,23 +11,25 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   return {
     ...actual,
     createFileRoute: () => (config: unknown) => config,
-    Link: ({ to, children, ...rest }: { to?: string; children?: ReactNode }) => (
-      <a href={to} {...rest}>
+    Link: ({
+      to,
+      params,
+      children,
+      ...rest
+    }: {
+      to?: string
+      params?: { readonly id: string }
+      children?: ReactNode
+    }) => (
+      <a href={params === undefined ? to : to?.replace('$id', params.id)} {...rest}>
         {children}
       </a>
     ),
   }
 })
 
+import { APP_CATALOG, SERVER_DOCS } from '../../../stub-server.test-helpers.tsx'
 import { AppsListBody } from './index.tsx'
-
-const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
-  Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
-)
-const [medications] = bundledApps
-const catalogReadings = [
-  CatalogReading.Live({ baseUrl: WILDFLOWER_CATALOG_SOURCE.baseUrl, apps: bundledApps }),
-]
 
 const clinic: HomeScreen.Bookmark = {
   type: 'bookmark',
@@ -42,6 +37,15 @@ const clinic: HomeScreen.Bookmark = {
   name: 'My clinic',
   subtitle: Option.none(),
   url: 'https://clinic.example/book',
+}
+
+/** An app set up on the server that no first run puts on the home screen. */
+const LISTER = {
+  softwareId: '7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+  clientId: 'lister',
+  name: 'Lister’s Lab Results',
+  launchPage: 'https://lab-results.example/launch',
+  logo: Option.none(),
 }
 
 /** The home screen stored as holding `entries`. */
@@ -52,96 +56,169 @@ const storedWith = (entries: readonly HomeScreen.Entry[]): Option.Option<StoredH
 const storedText = (text: HomeScreenText): Option.Option<StoredHomeScreen> =>
   Option.some({ id: 'home', versionId: '1', text, resource: {} })
 
+/** What the page can do to the home screen: nothing in flight, nothing failed, each add recorded. */
+const homeScreenEditsRecording = (
+  added: string[] = []
+): Parameters<typeof AppsListBody>[0]['homeScreenEdits'] => ({
+  addToHomeScreen: (softwareId) => {
+    added.push(softwareId)
+  },
+  isSaving: false,
+  saveFailure: Option.none(),
+})
+
 afterEach(() => {
   cleanup()
 })
 
 describe('<AppsListBody>', () => {
-  test('links to Browse apps, and offers to add a bookmark', () => {
+  test('opens the App Catalog, where apps are added, when it is set up, and offers to add a bookmark', () => {
     render(
       <AppsListBody
         storedHomeScreen={storedWith([])}
-        catalogReadings={catalogReadings}
+        setUpApps={[APP_CATALOG, SERVER_DOCS]}
+        homeScreenEdits={homeScreenEditsRecording()}
         serverHasWhatTheLauncherNeeds={Option.some(true)}
       />
     )
 
     expect([
-      screen.getByRole('link', { name: /Browse apps/ }).getAttribute('href'),
+      screen.getByText(/Apps are added to your server/).textContent,
+      screen.getByRole('link', { name: 'Open the App Catalog' }).getAttribute('href'),
       screen.getByRole('link', { name: 'Add bookmark' }).getAttribute('href'),
-    ]).toEqual(['/settings/apps/browse', '/settings/apps/new'])
+    ]).toEqual([
+      'Apps are added to your server, and removed, in the App Catalog.',
+      `/home/launch/${HomeScreen.appKeyOf(APP_CATALOG.softwareId)}`,
+      '/settings/apps/new',
+    ])
   })
 
-  test('lists the home screen’s entries in its order: an app by its catalog name, a bookmark linking to its page', () => {
-    const missing = HomeScreen.makeCatalogApp(
-      {
-        catalog: WILDFLOWER_CATALOG_SOURCE.baseUrl.href,
-        id: '00000000-0000-4000-8000-000000000000',
-      },
-      Option.none()
+  test('says where apps are added when the App Catalog isn’t set up', () => {
+    render(
+      <AppsListBody
+        storedHomeScreen={storedWith([])}
+        setUpApps={[SERVER_DOCS]}
+        homeScreenEdits={homeScreenEditsRecording()}
+        serverHasWhatTheLauncherNeeds={Option.some(true)}
+      />
     )
+
+    expect([
+      screen.getByText(/Apps are added to your server/).textContent,
+      screen.queryByRole('link', { name: 'Open the App Catalog' }),
+    ]).toEqual(['Apps are added to your server in the App Catalog.', null])
+  })
+
+  test('lists the home screen’s entries in its order, its apps by their clients’ names, and none that isn’t set up', () => {
     render(
       <AppsListBody
         storedHomeScreen={storedWith([
-          HomeScreen.makeCatalogApp(
-            { catalog: WILDFLOWER_CATALOG_SOURCE.baseUrl.href, id: medications?.id ?? '' },
-            Option.none()
-          ),
+          HomeScreen.makeApp(SERVER_DOCS.softwareId),
           clinic,
-          missing,
+          HomeScreen.makeApp('3c9e3d4a-0b1f-4c2d-8e5f-6a7b8c9d0e1f'),
           { type: 'unknown-entry', json: { type: 'folder' } },
         ])}
-        catalogReadings={catalogReadings}
+        setUpApps={[SERVER_DOCS]}
+        homeScreenEdits={homeScreenEditsRecording()}
         serverHasWhatTheLauncherNeeds={Option.some(true)}
       />
     )
 
+    const onHomeScreen = screen.getByText('On your home screen').closest('section')
+    if (onHomeScreen === null) throw new Error('no list of the home screen’s entries')
     expect([
-      screen.getByText('Wildflower Medications').closest('a'),
+      within(onHomeScreen)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
       screen.getByText('My clinic').closest('a')?.getAttribute('href'),
-      screen.getByText('Wildflower’s app catalog no longer lists this app.').closest('a'),
+      screen.getByText('Wildflower Server Docs').closest('a'),
       screen.getByText('1 item from a newer version of the launcher is hidden.').textContent,
     ]).toEqual([
-      null,
+      ['Wildflower Server Docsserver-docs.wildflowerhealth.io', 'My clinicclinic.example'],
       '/settings/apps/clinic-bookmark',
       null,
       '1 item from a newer version of the launcher is hidden.',
     ])
   })
 
-  test('says what it can of a home screen it can’t list', () => {
+  test('lists the set-up apps not on the home screen, by name, each with Add to home screen', () => {
+    const added: string[] = []
+    render(
+      <AppsListBody
+        storedHomeScreen={storedWith([HomeScreen.makeApp(SERVER_DOCS.softwareId)])}
+        setUpApps={[SERVER_DOCS, LISTER, APP_CATALOG]}
+        homeScreenEdits={homeScreenEditsRecording(added)}
+        serverHasWhatTheLauncherNeeds={Option.some(true)}
+      />
+    )
+
+    const notOnHomeScreen = screen.getByText('Not on your home screen').closest('section')
+    if (notOnHomeScreen === null) throw new Error('no list of the apps not on the home screen')
+    expect(
+      within(notOnHomeScreen)
+        .getAllByRole('listitem')
+        .map((row) => row.querySelector('[class*="item-list__name"]')?.textContent)
+    ).toEqual(['Lister’s Lab Results', 'Wildflower App Catalog'])
+    fireEvent.click(screen.getByRole('button', { name: 'Add Lister’s Lab Results to home screen' }))
+    expect(added).toEqual([LISTER.softwareId])
+  })
+
+  test('offers no Add while a change is being saved', () => {
+    render(
+      <AppsListBody
+        storedHomeScreen={storedWith([])}
+        setUpApps={[LISTER]}
+        homeScreenEdits={{ ...homeScreenEditsRecording(), isSaving: true }}
+        serverHasWhatTheLauncherNeeds={Option.some(true)}
+      />
+    )
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Add Lister’s Lab Results to home screen' })
+        .hasAttribute('disabled')
+    ).toBe(true)
+  })
+
+  test('says what it can of a home screen it can’t list, and offers no app to add to it', () => {
     const shown = [
       Option.none(),
-      storedText(HomeScreenText.FromNewerLauncher({ version: 2 })),
+      storedText(HomeScreenText.FromNewerLauncher({ version: 3 })),
       storedText(HomeScreenText.Damaged({ reason: 'not JSON' })),
     ].map((storedHomeScreen) => {
       const { unmount } = render(
         <AppsListBody
           storedHomeScreen={storedHomeScreen}
-          catalogReadings={catalogReadings}
+          setUpApps={[LISTER]}
+          homeScreenEdits={homeScreenEditsRecording()}
           serverHasWhatTheLauncherNeeds={Option.some(true)}
         />
       )
       const text = screen.getByText(/home screen/i, { selector: 'p:not(.text-body-3)' }).textContent
+      const addButtons = screen.queryAllByRole('button', { name: /to home screen/ })
       unmount()
-      return text
+      return [text, addButtons.length]
     })
     expect(shown).toEqual([
-      'Open Home to set up your home screen.',
-      'Your home screen was saved by a newer version of the launcher. This version can’t show or change it.',
-      'Your saved home screen is damaged and can’t be shown. Open Home to start a new one.',
+      ['Open Home to set up your home screen.', 0],
+      [
+        'Your home screen was saved by a newer version of the launcher. This version can’t show or change it.',
+        0,
+      ],
+      ['Your saved home screen is damaged and can’t be shown. Open Home to start a new one.', 0],
     ])
   })
 
   test('offers no way to add a bookmark to a home screen it can’t change', () => {
     const offered = [
-      storedText(HomeScreenText.FromNewerLauncher({ version: 2 })),
+      storedText(HomeScreenText.FromNewerLauncher({ version: 3 })),
       storedText(HomeScreenText.Damaged({ reason: 'not JSON' })),
     ].map((storedHomeScreen) => {
       const { unmount } = render(
         <AppsListBody
           storedHomeScreen={storedHomeScreen}
-          catalogReadings={catalogReadings}
+          setUpApps={[]}
+          homeScreenEdits={homeScreenEditsRecording()}
           serverHasWhatTheLauncherNeeds={Option.some(true)}
         />
       )
@@ -156,7 +233,8 @@ describe('<AppsListBody>', () => {
     render(
       <AppsListBody
         storedHomeScreen={storedWith([clinic])}
-        catalogReadings={catalogReadings}
+        setUpApps={[APP_CATALOG]}
+        homeScreenEdits={homeScreenEditsRecording()}
         serverHasWhatTheLauncherNeeds={Option.some(false)}
       />
     )
@@ -173,7 +251,8 @@ describe('<AppsListBody>', () => {
     render(
       <AppsListBody
         storedHomeScreen={storedWith([clinic])}
-        catalogReadings={catalogReadings}
+        setUpApps={[]}
+        homeScreenEdits={homeScreenEditsRecording()}
         serverHasWhatTheLauncherNeeds={Option.some(true)}
         focusesEntries
       />

@@ -4,7 +4,7 @@
  */
 
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
-import { ClientRegistrationHttpApiClient } from '@wildflowerhealthio/app-catalog-core-js/registration'
+import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
 import type { Either } from 'effect'
 import { Effect, Layer } from 'effect'
 
@@ -37,7 +37,7 @@ interface StubAnswer {
 }
 
 type StubServices =
-  | ClientRegistrationHttpApiClient
+  | AuthorizationServerHttpApiClient
   | HomeScreenHttpApiClient
   | ServerSupportHttpApiClient
   | SetContextHttpApiClient
@@ -92,7 +92,7 @@ const runAgainstServer = async <A, E>(
       Effect.either,
       Effect.provide(
         Layer.mergeAll(
-          ClientRegistrationHttpApiClient.layer,
+          AuthorizationServerHttpApiClient.layer,
           HomeScreenHttpApiClient.layer,
           ServerSupportHttpApiClient.layer,
           SetContextHttpApiClient.layer

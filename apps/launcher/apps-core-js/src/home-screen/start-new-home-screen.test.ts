@@ -1,56 +1,61 @@
-import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import { Either, Option, Schema } from 'effect'
-import { describe, expect, it } from 'vite-plus/test'
+import { Either, Schema } from 'effect'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
-  defaultAppsOf,
-  makeDefaultHomeScreen,
+  HomeScreen,
   HomeScreenChangedElsewhere,
   HomeScreenText,
   makeHomeScreenResource,
+  SERVER_CATALOG_SOFTWARE_IDS,
   startNewHomeScreen,
   type StoredHomeScreen,
   storedHomeScreenOf,
-  WILDFLOWER_CATALOG_SOURCE,
 } from '../index.ts'
+import {
+  serverCatalogJson,
+  serverCatalogSetUpApps,
+  stubServerCatalog,
+} from '../set-up-apps/set-up-apps.test-helpers.ts'
 import { runAgainstServer, SERVER_ORIGIN } from '../test-server.test-helpers.ts'
 
-const defaultHomeScreen = makeDefaultHomeScreen(
-  WILDFLOWER_CATALOG_SOURCE.baseUrl,
-  defaultAppsOf(
-    Schema.decodeUnknownSync(AppCatalog.Catalog)(
-      Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
-    )
-  )
+const firstHomeScreen = HomeScreen.make([
+  HomeScreen.makeApp(SERVER_CATALOG_SOFTWARE_IDS.appCatalog),
+  HomeScreen.makeApp(SERVER_CATALOG_SOFTWARE_IDS.serverDocs),
+])
+
+/** A request's JSON body, read as an object. */
+const decodeJsonObject = Schema.decodeUnknownSync(
+  Schema.Record({ key: Schema.String, value: Schema.Unknown })
 )
 
 /** A stored home screen whose text is damaged. */
 const unreadable: StoredHomeScreen = Either.getOrThrow(
   storedHomeScreenOf({
-    ...makeHomeScreenResource(SERVER_ORIGIN, defaultHomeScreen),
+    ...makeHomeScreenResource(SERVER_ORIGIN, firstHomeScreen),
     extension: [{ url: 'https://launcher.wildflowerhealth.io/home-screen', valueString: '{' }],
     id: 'home',
     meta: { versionId: '6' },
   })
 )
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe('startNewHomeScreen', () => {
-  it('replaces the unreadable home screen with the default one, over the version read, registering nothing', async () => {
+  it('replaces the unreadable home screen with the first one, over the version read', async () => {
+    stubServerCatalog(() => Response.json(serverCatalogJson))
     const { outcome, requests } = await runAgainstServer(
-      startNewHomeScreen(unreadable, WILDFLOWER_CATALOG_SOURCE),
-      () => ({
+      startNewHomeScreen(unreadable, serverCatalogSetUpApps),
+      ({ body }) => ({
         status: 200,
-        body: {
-          ...makeHomeScreenResource(SERVER_ORIGIN, defaultHomeScreen),
-          id: 'home',
-          meta: { versionId: '7' },
-        },
+        body: { ...decodeJsonObject(body), id: 'home', meta: { versionId: '7' } },
       })
     )
     expect(Either.map(outcome, ({ versionId, text }) => ({ versionId, text }))).toEqual(
       Either.right({
         versionId: '7',
-        text: HomeScreenText.Readable({ homeScreen: defaultHomeScreen }),
+        text: HomeScreenText.Readable({ homeScreen: firstHomeScreen }),
       })
     )
     expect(requests.map(({ method, url, headers }) => [method, url, headers['if-match']])).toEqual([
@@ -59,8 +64,9 @@ describe('startNewHomeScreen', () => {
   })
 
   it('replaces nothing changed elsewhere since it was read', async () => {
+    stubServerCatalog(() => Response.json(serverCatalogJson))
     const { outcome } = await runAgainstServer(
-      startNewHomeScreen(unreadable, WILDFLOWER_CATALOG_SOURCE),
+      startNewHomeScreen(unreadable, serverCatalogSetUpApps),
       () => ({ status: 412 })
     )
     expect(outcome).toEqual(Either.left(new HomeScreenChangedElsewhere()))

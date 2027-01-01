@@ -1507,6 +1507,9 @@ importers:
       '@wildflowerhealthio/app-catalog-core-js':
         specifier: workspace:*
         version: link:../../../slices/app-catalog-core-js
+      '@wildflowerhealthio/authorization-core':
+        specifier: workspace:*
+        version: link:../../../slices/authorization/authorization-core
       '@wildflowerhealthio/branding-core':
         specifier: workspace:*
         version: link:../../../slices/branding/branding-core
@@ -1573,6 +1576,9 @@ importers:
       '@wildflowerhealthio/apps-core-js':
         specifier: workspace:*
         version: link:../apps-core-js
+      '@wildflowerhealthio/authorization-core':
+        specifier: workspace:*
+        version: link:../../../slices/authorization/authorization-core
       '@wildflowerhealthio/effect-messaging-react':
         specifier: workspace:*
         version: link:../../../global/effect-messaging/effect-messaging-react

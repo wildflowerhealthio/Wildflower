@@ -25,20 +25,15 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 import {
   homeScreenStore,
   renderWithQueryClient,
-  stubCatalogAndServer,
+  stubServer,
   testRunAuthed,
+  SERVER_DOCS,
 } from '../../../stub-server.test-helpers.tsx'
 import { NewBookmarkBody } from './new.tsx'
 
 routeContext.runAuthed = testRunAuthed
 
-const medications = HomeScreen.makeCatalogApp(
-  {
-    catalog: 'https://app-catalog.wildflowerhealth.io/',
-    id: '51a557fd-12cb-427b-8136-5150f6ae5628',
-  },
-  Option.none()
-)
+const serverDocs = HomeScreen.makeApp(SERVER_DOCS.softwareId)
 
 afterEach(() => {
   cleanup()
@@ -58,10 +53,8 @@ const fillIn = (fields: {
 
 describe('<NewBookmarkBody>', () => {
   test('puts the bookmark at the end of the home screen, one write, then goes back', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([medications])))
-    const serverRequests = stubCatalogAndServer([], (request) =>
-      Option.getOrThrow(store.answer(request))
-    )
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    const serverRequests = stubServer((request) => Option.getOrThrow(store.answer(request)))
     const onAdded = vi.fn()
     renderWithQueryClient(<NewBookmarkBody onAdded={onAdded} />)
 
@@ -74,13 +67,14 @@ describe('<NewBookmarkBody>', () => {
     // The bookmark's id is minted as it is made: taken from what was stored.
     const mintedId = store.storedHomeScreen().pipe(
       Option.flatMap((homeScreen) => Option.fromNullable(HomeScreen.knownEntriesOf(homeScreen)[1])),
+      Option.filter((entry): entry is HomeScreen.Bookmark => entry.type === 'bookmark'),
       Option.map(({ id }) => id),
       Option.getOrElse(() => '')
     )
     expect(store.storedHomeScreen()).toEqual(
       Option.some(
         HomeScreen.make([
-          medications,
+          serverDocs,
           {
             type: 'bookmark',
             id: mintedId,
@@ -98,7 +92,7 @@ describe('<NewBookmarkBody>', () => {
   })
 
   test('says which field has a problem instead of saving', () => {
-    const serverRequests = stubCatalogAndServer([], () => new Response(null, { status: 500 }))
+    const serverRequests = stubServer(() => new Response(null, { status: 500 }))
     renderWithQueryClient(<NewBookmarkBody onAdded={() => undefined} />)
 
     fillIn({ name: ' ', subtitle: '', url: '' })

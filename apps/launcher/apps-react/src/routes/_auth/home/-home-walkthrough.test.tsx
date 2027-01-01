@@ -1,55 +1,31 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import { CatalogAppStanding } from '@wildflowerhealthio/app-catalog-core-js/registration'
 import {
-  CatalogReading,
-  defaultAppsOf,
-  makeDefaultHomeScreen,
   HomeScreen,
   HomeScreenText,
-  WILDFLOWER_CATALOG_SOURCE,
+  SERVER_CATALOG_SOFTWARE_IDS,
 } from '@wildflowerhealthio/apps-core-js'
 import {
   readSeenWalkthrough,
   WALKTHROUGH_ANCHOR_ATTRIBUTE,
   writeSeenWalkthrough,
 } from '@wildflowerhealthio/walkthrough-core'
-import { DateTime, Layer, Option, Schema } from 'effect'
+import { DateTime, Layer, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
-import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
-import { catalogAppStandingQueryKey } from '../../../catalog-apps/standing-cache.ts'
 import { HOME_SCREEN_QUERY_KEY } from '../../../home-screen/home-screen-query.ts'
 import type { RunAuthed } from '../../../router-context.ts'
 import { routeTree } from '../../../routeTree.gen.ts'
+import { SET_UP_APPS_QUERY_KEY } from '../../../set-up-apps/set-up-apps-query.ts'
+import { FIRST_HOME_SCREEN, serverCatalogSetUpApps } from '../../../stub-server.test-helpers.tsx'
 import {
   appTileAnchor,
   LAUNCHER_WALKTHROUGH_ID,
   LAUNCHER_WALKTHROUGH_STEPS,
   LAUNCHER_WALKTHROUGH_VERSION,
   LauncherWalkthroughAnchor,
-  WALKTHROUGH_APP_IDS,
 } from './-home-walkthrough.ts'
-
-const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
-  Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
-)
-const defaultApps = defaultAppsOf(bundledApps)
-const catalogBaseUrl = WILDFLOWER_CATALOG_SOURCE.baseUrl
-
-/** The home screen a first run writes. */
-const DEFAULT_HOME_SCREEN = makeDefaultHomeScreen(catalogBaseUrl, defaultApps)
-
-/** A home screen of only the default apps whose catalog ids are `appIds`. */
-const homeScreenOf = (appIds: readonly string[]): HomeScreen.Type =>
-  HomeScreen.make(
-    HomeScreen.knownEntriesOf(DEFAULT_HOME_SCREEN).filter(
-      (entry) => entry.type === 'catalog-app' && appIds.includes(entry.id)
-    )
-  )
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -77,11 +53,11 @@ afterEach(() => {
  */
 const renderHomeAt = (
   path: string,
-  homeScreen: HomeScreen.Type = DEFAULT_HOME_SCREEN
+  homeScreen: HomeScreen.Type = FIRST_HOME_SCREEN
 ): ReturnType<typeof createMemoryHistory> => {
   const history = createMemoryHistory({ initialEntries: [path] })
-  // Home's reads, the home screen, the catalog and where each app stands
-  // (every one added), are already in the cache, and stay current.
+  // Home's reads, the home screen and the apps set up on a new server, are
+  // already in the cache, and stay current.
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   queryClient.setQueryData(
     HOME_SCREEN_QUERY_KEY,
@@ -93,15 +69,7 @@ const renderHomeAt = (
     })
   )
   queryClient.setQueryData(['server-support'], true)
-  queryClient.setQueryData(catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES).queryKey, [
-    CatalogReading.Live({ baseUrl: catalogBaseUrl, apps: bundledApps }),
-  ])
-  for (const { app, clientMetadata } of defaultApps) {
-    queryClient.setQueryData(
-      catalogAppStandingQueryKey({ catalogBaseUrl, app }),
-      CatalogAppStanding.Added({ clientMetadata })
-    )
-  }
+  queryClient.setQueryData(SET_UP_APPS_QUERY_KEY, serverCatalogSetUpApps)
   const runAuthed: RunAuthed = () => Promise.reject(new Error('the home screen is already read'))
   const router = createRouter({
     routeTree,
@@ -157,13 +125,8 @@ if (firstStep === undefined) {
 describe("the launcher's walkthrough", () => {
   it('should point only at apps a first run puts on the home screen', () => {
     expect(
-      Object.values(WALKTHROUGH_APP_IDS).filter((appId) =>
-        Option.isNone(
-          HomeScreen.findEntry(
-            DEFAULT_HOME_SCREEN,
-            HomeScreen.catalogAppKeyOf({ catalog: catalogBaseUrl.href, id: appId })
-          )
-        )
+      Object.values(SERVER_CATALOG_SOFTWARE_IDS).filter(
+        (softwareId) => !HomeScreen.showsApp(FIRST_HOME_SCREEN, softwareId)
       )
     ).toStrictEqual([])
   })
@@ -174,7 +137,7 @@ describe("the launcher's walkthrough", () => {
 
     // Act
     renderHomeAt('/home')
-    await screen.findByRole('link', { name: 'Wildflower Plots' })
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
 
     // Assert
     expect(anchorsOnPage()).toStrictEqual(LAUNCHER_WALKTHROUGH_STEPS.map(({ anchor }) => anchor))
@@ -185,21 +148,20 @@ describe("the launcher's walkthrough", () => {
     recordSeen()
 
     // Act
-    renderHomeAt('/home', homeScreenOf([WALKTHROUGH_APP_IDS.plots]))
-    await screen.findByRole('link', { name: 'Wildflower Plots' })
+    renderHomeAt(
+      '/home',
+      HomeScreen.make([HomeScreen.makeApp(SERVER_CATALOG_SOFTWARE_IDS.serverDocs)])
+    )
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
 
     // Assert
-    const missingAnchors = [
-      appTileAnchor(WALKTHROUGH_APP_IDS.syntheticDataLoader),
-      appTileAnchor(WALKTHROUGH_APP_IDS.importer),
-      appTileAnchor(WALKTHROUGH_APP_IDS.medications),
-    ]
+    const missingAnchor = appTileAnchor(SERVER_CATALOG_SOFTWARE_IDS.appCatalog)
     expect(anchorsOnPage()).toStrictEqual(
       LAUNCHER_WALKTHROUGH_STEPS.map(({ anchor }) => anchor).filter(
-        (anchor) => !missingAnchors.includes(anchor)
+        (anchor) => anchor !== missingAnchor
       )
     )
-    expect(anchorsOnPage()).toContain(appTileAnchor(WALKTHROUGH_APP_IDS.plots))
+    expect(anchorsOnPage()).toContain(appTileAnchor(SERVER_CATALOG_SOFTWARE_IDS.serverDocs))
   })
 
   it('should keep only Settings on a home screen with no apps', async () => {
@@ -208,7 +170,7 @@ describe("the launcher's walkthrough", () => {
 
     // Act
     renderHomeAt('/home', HomeScreen.make([]))
-    await screen.findByText(/No apps on your home screen/)
+    await screen.findByText(/Nothing is on your home screen/)
 
     // Assert
     expect(anchorsOnPage()).toStrictEqual([LauncherWalkthroughAnchor.settings])

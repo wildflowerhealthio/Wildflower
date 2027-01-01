@@ -1,13 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { act, cleanup, screen, waitFor } from '@testing-library/react'
-import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import {
-  defaultAppsOf,
-  HomeScreen,
-  makeDefaultHomeScreen,
-  WILDFLOWER_CATALOG_SOURCE,
-} from '@wildflowerhealthio/apps-core-js'
-import { Option, Schema } from 'effect'
+import { HomeScreen } from '@wildflowerhealthio/apps-core-js'
+import { Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
@@ -25,12 +19,18 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 })
 
 import {
-  holdingNoClient,
+  APP_CATALOG,
+  FIRST_HOME_SCREEN,
   type HomeScreenStore,
   homeScreenStore,
+  listingClients,
   renderWithQueryClient,
+  SERVER_DOCS,
   type ServerAnswer,
-  stubCatalogAndServer,
+  serverCatalogSetUpApps,
+  servingNothingElse,
+  servingServerCatalog,
+  stubServer,
   testRunAuthed,
 } from '../stub-server.test-helpers.tsx'
 import { type HomeScreenChanges, useHomeScreenChanges } from './home-screen-changes.ts'
@@ -39,23 +39,8 @@ import { HomeScreenSaveNotice } from './home-screen-save-notice.tsx'
 
 routeContext.runAuthed = testRunAuthed
 
-const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
-  Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
-)
-const defaultApps = defaultAppsOf(bundledApps)
-const catalogBaseUrl = WILDFLOWER_CATALOG_SOURCE.baseUrl
-
-const entryOf = (name: string): HomeScreen.CatalogApp => {
-  const app = bundledApps.find((bundledApp) => bundledApp.name === name)
-  if (app === undefined) throw new Error(`the bundled catalog has no ${name}`)
-  return HomeScreen.makeCatalogApp(
-    { catalog: catalogBaseUrl.href, id: app.id },
-    Option.some(app.name)
-  )
-}
-const medications = entryOf('Wildflower Medications')
-const plots = entryOf('Wildflower Plots')
-const medicationViewer = entryOf('Medication Viewer')
+const appCatalog = HomeScreen.makeApp(APP_CATALOG.softwareId)
+const serverDocs = HomeScreen.makeApp(SERVER_DOCS.softwareId)
 const clinic: HomeScreen.Bookmark = {
   type: 'bookmark',
   id: 'clinic',
@@ -64,12 +49,14 @@ const clinic: HomeScreen.Bookmark = {
   url: 'https://clinic.example/',
 }
 
-/** A server whose `Basic` endpoints are `store`'s, registering every client it is sent. */
+/** A new server whose `Basic` endpoints are `store`'s. */
 const keeping =
   (store: HomeScreenStore): ServerAnswer =>
   (request) =>
-    Option.getOrElse(store.answer(request), () =>
-      request.method === 'POST' ? Response.json({}, { status: 201 }) : holdingNoClient(request)
+    store.answer(request).pipe(
+      Option.orElse(() => listingClients(serverCatalogSetUpApps)(request)),
+      Option.orElse(() => servingServerCatalog(request)),
+      Option.getOrElse(() => servingNothingElse(request))
     )
 
 /** Two parts of one page, each changing the home screen, and what the page shows of it and of their failures. */
@@ -101,8 +88,8 @@ afterEach(() => {
 
 describe('useHomeScreenChanges', () => {
   test('lands two quick changes from two parts of a page, each over the one before', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([medications, plots, clinic])))
-    stubCatalogAndServer([], keeping(store))
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs, clinic])))
+    stubServer(keeping(store))
     renderWithQueryClient(<TwoParts />)
     await screen.findByText('read')
 
@@ -111,18 +98,18 @@ describe('useHomeScreenChanges', () => {
         Option.getOrElse(
           HomeScreen.withEntryMoved(homeScreen, {
             movedEntryKey: HomeScreen.entryKeyOf(clinic),
-            toEntryKey: HomeScreen.entryKeyOf(medications),
+            toEntryKey: HomeScreen.entryKeyOf(appCatalog),
           }),
           () => homeScreen
         )
       )
       parts().second.changeHomeScreen((homeScreen) =>
-        HomeScreen.withoutEntry(homeScreen, HomeScreen.entryKeyOf(plots))
+        HomeScreen.withoutEntry(homeScreen, HomeScreen.entryKeyOf(serverDocs))
       )
     })
 
     await waitFor(() => {
-      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([clinic, medications])))
+      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([clinic, appCatalog])))
     })
     expect(store.writes()).toEqual([
       { method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' },
@@ -133,24 +120,17 @@ describe('useHomeScreenChanges', () => {
 
   test('with no home screen yet, sets it up first, then makes the change to it', async () => {
     const store = homeScreenStore(Option.none())
-    const requests = stubCatalogAndServer([], keeping(store))
+    const requests = stubServer(keeping(store))
     renderWithQueryClient(<TwoParts />)
     await screen.findByText('read')
 
     act(() => {
-      parts().first.changeHomeScreen((homeScreen) =>
-        HomeScreen.withCatalogApp(homeScreen, medicationViewer)
-      )
+      parts().first.changeHomeScreen((homeScreen) => HomeScreen.withBookmark(homeScreen, clinic))
     })
 
     await waitFor(() => {
       expect(store.storedHomeScreen()).toEqual(
-        Option.some(
-          HomeScreen.withCatalogApp(
-            makeDefaultHomeScreen(catalogBaseUrl, defaultApps),
-            medicationViewer
-          )
-        )
+        Option.some(HomeScreen.withBookmark(FIRST_HOME_SCREEN, clinic))
       )
     })
     expect(
@@ -161,9 +141,9 @@ describe('useHomeScreenChanges', () => {
   })
 
   test('reads again after a write that failed but landed, so the next change carries the right version', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([medications, plots])))
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
     let loseTheNextAnswer = true
-    stubCatalogAndServer([], (request) => {
+    stubServer((request) => {
       const answer = keeping(store)(request)
       if (request.method !== 'PUT' || !loseTheNextAnswer) return answer
       loseTheNextAnswer = false
@@ -174,7 +154,7 @@ describe('useHomeScreenChanges', () => {
 
     act(() => {
       parts().first.changeHomeScreen((homeScreen) =>
-        HomeScreen.withoutEntry(homeScreen, HomeScreen.entryKeyOf(plots))
+        HomeScreen.withoutEntry(homeScreen, HomeScreen.entryKeyOf(serverDocs))
       )
     })
     expect((await screen.findByRole('alert')).textContent).toContain(
@@ -185,14 +165,14 @@ describe('useHomeScreenChanges', () => {
     })
 
     await waitFor(() => {
-      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([medications, clinic])))
+      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([appCatalog, clinic])))
     })
     expect(store.writes().map(({ ifMatch }) => ifMatch)).toEqual(['W/"1"', 'W/"2"'])
   })
 
   test('reads again when a write answers no stored resource', async () => {
-    const store = homeScreenStore(Option.some(HomeScreen.make([medications, plots])))
-    stubCatalogAndServer([], (request) => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    stubServer((request) => {
       const answer = keeping(store)(request)
       return request.method === 'PUT' ? new Response(null, { status: 200 }) : answer
     })
@@ -201,7 +181,7 @@ describe('useHomeScreenChanges', () => {
 
     act(() => {
       parts().first.changeHomeScreen((homeScreen) =>
-        HomeScreen.withoutEntry(homeScreen, HomeScreen.entryKeyOf(plots))
+        HomeScreen.withoutEntry(homeScreen, HomeScreen.entryKeyOf(serverDocs))
       )
     })
     await waitFor(() => {
@@ -212,7 +192,7 @@ describe('useHomeScreenChanges', () => {
     })
 
     await waitFor(() => {
-      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([medications, clinic])))
+      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([appCatalog, clinic])))
     })
     expect(screen.queryByRole('alert')).toBeNull()
   })
