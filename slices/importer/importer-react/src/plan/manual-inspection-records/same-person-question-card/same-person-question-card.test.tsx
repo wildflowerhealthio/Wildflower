@@ -42,6 +42,7 @@ import {
   COMBINED_RECORD_JSON_LABEL,
   decisionsToMakeLabel,
   SAVE_AS_NEW_LABEL,
+  SHOW_JSON_LABEL,
   TICK_TWO_OR_MORE_LABEL,
 } from '../../wording/plan-text.ts'
 import {
@@ -382,12 +383,19 @@ describe('SamePersonQuestionCard', () => {
     // Act
     await userEvent.click(button(CHECK_COMBINED_RECORD_LABEL))
     const dialog = screen.getByRole('dialog')
+    const savedAsNew = within(dialog).getByText(/^This is saved as a new record/u)
+    const step = within(dialog)
+      .getAllByRole('heading', { level: 3 })
+      .map(({ textContent }) => textContent)
+    await userEvent.click(within(dialog).getByText(SHOW_JSON_LABEL))
     const opened = {
-      step: within(dialog)
-        .getAllByRole('heading', { level: 3 })
-        .map(({ textContent }) => textContent),
-      saysSavedAsNew:
-        within(dialog).queryByText(/^The records are saved as one new record/u) !== null,
+      step,
+      saysSavedAsNewAboveActions:
+        (savedAsNew.compareDocumentPosition(
+          within(dialog).getByRole('button', { name: COMBINE_RECORDS_LABEL })
+        ) &
+          Node.DOCUMENT_POSITION_FOLLOWING) !==
+        0,
       birthDate: Schema.decodeUnknownSync(Schema.Struct({ birthDate: Schema.String }))(
         JSON.parse(
           within(dialog).getByLabelText<HTMLTextAreaElement>(COMBINED_RECORD_JSON_LABEL).value
@@ -406,7 +414,7 @@ describe('SamePersonQuestionCard', () => {
     }).toEqual({
       opened: {
         step: [COMBINED_RECORD_HEADING],
-        saysSavedAsNew: true,
+        saysSavedAsNewAboveActions: true,
         birthDate: '1990-04-02',
         back: false,
       },

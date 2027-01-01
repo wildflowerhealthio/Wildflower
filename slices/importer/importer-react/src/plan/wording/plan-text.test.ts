@@ -136,7 +136,6 @@ import {
   COMBINE_EXPLANATION,
   EDIT_KEPT_RECORD_LINE,
   editRemovedByLaterChoiceLine,
-  editRemovedWithAnswerLine,
   KEPT_RECORD_TAG,
   notCombinedLine,
   TAKE_OUT_OF_COMBINATION_LINE,
@@ -148,6 +147,11 @@ import {
   CHECK_COMBINED_RECORD_LABEL,
   COMBINED_RECORD_HEADING,
   madeFromLine,
+  ANSWER_CHANGE_REMOVES_LINE,
+  disagreementLine,
+  JSON_UNREADABLE_LINE,
+  SHOW_JSON_LABEL,
+  whereCombinedRecordGoesLine,
   COMBINED_RECORD_JSON_LABEL,
   MADE_FROM_HEADING,
   combinationReplacesEditsLine,
@@ -1535,8 +1539,19 @@ describe('combined records', () => {
       madeFromLine({
         keptRecord: 'Tyra Banks from a.har',
         whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
-        isAnyValueSetAside: false,
       }),
+      disagreementLine({
+        keptRecord: 'Tyra Banks from a.har',
+        whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+        isAnyNameCovered: false,
+      }),
+      disagreementLine({
+        keptRecord: 'Tyra Banks from a.har',
+        whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+        isAnyNameCovered: true,
+      }),
+      SHOW_JSON_LABEL,
+      JSON_UNREADABLE_LINE,
       COMBINED_RECORD_JSON_LABEL,
       MADE_FROM_HEADING,
       combinationReplacesEditsLine(2),
@@ -1553,7 +1568,7 @@ describe('combined records', () => {
         keptRecord: 'Tyra Banks from a.har',
         whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
       }),
-      editRemovedWithAnswerLine('Tyra Banks from a.har'),
+      ANSWER_CHANGE_REMOVES_LINE,
       KEPT_RECORD_TAG,
       TAKE_OUT_OF_COMBINATION_LINE,
     ]).toEqual([
@@ -1568,7 +1583,11 @@ describe('combined records', () => {
       'Tick two or more records',
       'Check the combined record',
       'Check the combined record',
-      'It starts from Tyra Banks from a.har, the kept record, and adds each field and list item the others have that it lacks. Where two records disagree, the one listed first under Made from stands, except that a fuller name stands for the shorter names it covers, and a name in mixed case for the same name in capitals. Everything else can be changed here.',
+      'It starts from Tyra Banks from a.har, the kept record, and adds each field and list item the others have that it lacks. Everything else can be changed here.',
+      'Where two records disagree, the one listed first stands.',
+      'Where two records disagree, the one listed first stands, except that a fuller name stands for the shorter names it covers, and a name in mixed case for the same name in capitals.',
+      'Show the JSON',
+      "The JSON can't be read: fix it to see the summary.",
       'Combined record JSON',
       'Made from',
       'This JSON replaces your edits to 2 of these records.',
@@ -1579,7 +1598,7 @@ describe('combined records', () => {
       'This record has nothing of its own to edit while it is combined: only its identifiers go with the record it is combined into, wherever that goes. To change what is written, edit',
       "What the other records hold could not be added to this JSON automatically, so apart from their identifiers it is Tyra Banks from a.har's alone. Copy what you need from the records under Made from.",
       'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the combination leaves what it brought in this JSON. Choosing an existing record for Tyra Banks from a.har later removes the edit. You are asked first if you changed it.',
-      'This JSON is kept as an edit to Tyra Banks from a.har. Changing your answer later removes it. You are asked first if you changed it.',
+      'Changing your answer later removes the combined record. You are asked first if you changed it.',
       'Kept',
       'Choose another option to take this record out of the combination.',
     ])
@@ -1592,17 +1611,19 @@ describe('combined records', () => {
     }
 
     expect([
-      madeFromLine({ ...merged, isAnyValueSetAside: true }),
+      madeFromLine(merged),
+      disagreementLine({ ...merged, isAnyNameCovered: true }),
       notCombinedLine(merged),
       editRemovedByLaterChoiceLine(merged),
     ]).toEqual([
-      'It starts from what Tyra Banks from a.har, the kept record, writes into the existing record T. Banks, and adds each field and list item the records under Made from have that it lacks. Where they disagree, what it starts from stands, then the record listed first, except that a fuller name stands for the shorter names it covers, and a name in mixed case for the same name in capitals. Everything else can be changed here. Not used lists what was left out.',
+      'It starts from what Tyra Banks from a.har, the kept record, writes into the existing record T. Banks, and adds each field and list item the records under Made from have that it lacks. Everything else can be changed here.',
+      'Where two records disagree, what Tyra Banks from a.har writes into the existing record T. Banks stands, then the record listed first, except that a fuller name stands for the shorter names it covers, and a name in mixed case for the same name in capitals.',
       'What the other records hold could not be added to this JSON automatically, so apart from their identifiers it is what Tyra Banks from a.har writes into the existing record T. Banks, nothing added. Copy what you need from the records under Made from.',
       'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the combination leaves what it brought in this JSON. Any choice for Tyra Banks from a.har other than the existing record T. Banks removes the edit. You are asked first if you changed it.',
     ])
   })
 
-  it('says where a record goes now on its line of the list, and where the combined record goes over its JSON', () => {
+  it('says where a record goes now on its line of the list, where the combined record goes over the actions, and what its JSON is', () => {
     const wheres = [
       WhereKeptRecordGoes.SavedAsNew(),
       WhereKeptRecordGoes.IntoServerRecord({ serverRecordTitle: 'T. Banks' }),
@@ -1612,6 +1633,9 @@ describe('combined records', () => {
     expect([
       ...wheres.map(whereRecordGoesNowText),
       ...wheres.map((whereItGoes) =>
+        whereCombinedRecordGoesLine({ keptRecord: 'Tyra Banks from a.har', whereItGoes })
+      ),
+      ...wheres.map((whereItGoes) =>
         combinedRecordJsonLine({ keptRecord: 'Tyra Banks from a.har', whereItGoes })
       ),
     ]).toEqual([
@@ -1619,10 +1643,14 @@ describe('combined records', () => {
       'Goes into the existing record T. Banks',
       'Not added',
       'Needs a decision',
-      "The records are saved as one new record: this JSON, which shows the identifiers of all of them. Its resourceType and identifiers can't be changed here.",
-      "The records go into the existing record T. Banks. This JSON is written there, and shows the identifiers of all of them. Its resourceType, id and identifiers can't be changed here.",
-      "The records are not added. This JSON is used only if you save Tyra Banks from a.har as a new record. Its resourceType and identifiers can't be changed here.",
-      "Nothing is decided for Tyra Banks from a.har yet, so none of the records is added. This JSON is used only if you save Tyra Banks from a.har as a new record. Its resourceType and identifiers can't be changed here.",
+      'The records are saved as one new record.',
+      'The records go into the existing record T. Banks.',
+      'The records are not added.',
+      'Nothing is decided for Tyra Banks from a.har yet, so none of the records is added.',
+      "This JSON is the new record, and shows the identifiers of all the records. Its resourceType and identifiers can't be changed here.",
+      "This JSON is written into the existing record T. Banks, and shows the identifiers of all the records. Its resourceType, id and identifiers can't be changed here.",
+      "This JSON is used only if you save Tyra Banks from a.har as a new record. Its resourceType and identifiers can't be changed here.",
+      "This JSON is used only if you save Tyra Banks from a.har as a new record. Its resourceType and identifiers can't be changed here.",
     ])
   })
 })

@@ -46,9 +46,11 @@ import {
   CHECK_COMBINED_RECORD_LABEL,
   CLOSE_AND_LOSE_LABEL,
   differentEntitiesWarning,
+  disagreementLine,
   editRemovedByLaterChoiceLine,
   KEPT_RECORD_TAG,
   IDENTIFIERS_CHANGED_MESSAGE,
+  JSON_UNREADABLE_LINE,
   LOSE_TYPED_JSON_QUESTION,
   LOSE_TYPED_COMBINED_JSON_LINE,
   madeFromLine,
@@ -58,13 +60,14 @@ import {
   COMBINED_RECORD_JSON_LABEL,
   NOT_USED_HEADING,
   notCombinedLine,
-  combinedRecordJsonLine,
+  SHOW_JSON_LABEL,
   combineRecordsLabel,
   combinationReplacesEditsLine,
   COMBINED_RECORD_HEADING,
   TICK_CHANGE_REPLACES_TYPED_LINE,
   TICK_TWO_OR_MORE_LABEL,
   tickRecordsHeading,
+  whereCombinedRecordGoesLine,
   WhereKeptRecordGoes,
 } from '../wording/plan-text.ts'
 import { CombineRecordsButton } from './combine-records-button.tsx'
@@ -126,12 +129,25 @@ const tickAndCheck = async (names: readonly string[]): Promise<void> => {
   await userEvent.click(screen.getByRole('button', { name: CHECK_COMBINED_RECORD_LABEL }))
 }
 
+/** The disclosure that holds the combined record's JSON. */
+const jsonDisclosure = (): HTMLDetailsElement => {
+  const disclosure = within(dialog()).getByText(SHOW_JSON_LABEL).closest('details')
+  if (disclosure === null) throw new Error('Show the JSON is no disclosure')
+  return disclosure
+}
+
+/** Open the disclosure of the combined record's JSON, as a reviewer does, unless it is open. */
+const showJson = async (): Promise<void> => {
+  if (!jsonDisclosure().open) await userEvent.click(within(dialog()).getByText(SHOW_JSON_LABEL))
+}
+
 /** The combined record's JSON field. */
 const combinedJson = (): HTMLTextAreaElement =>
   screen.getByLabelText<HTMLTextAreaElement>(COMBINED_RECORD_JSON_LABEL)
 
-/** Replace the combined record's JSON with `json`. */
+/** Open the JSON and replace it with `json`. */
 const typeCombinedJson = async (json: string): Promise<void> => {
+  await showJson()
   await userEvent.clear(combinedJson())
   await userEvent.click(combinedJson())
   await userEvent.paste(json)
@@ -150,6 +166,12 @@ const fieldsOfEdit = (edit: Option.Option<FhirResource>): Option.Option<unknown>
     )(Schema.encodeSync(FhirResourceSchema)(resource))
     return { gender, telecom, maritalStatus, identifier }
   })
+
+/** The combined record's summary, a line each, as its label and its value. */
+const summaryLines = (): readonly (readonly (string | null)[])[] =>
+  within(dialog())
+    .getAllByRole('term')
+    .map((term) => [term.textContent, term.nextElementSibling?.textContent ?? null])
 
 /**
  * Press Escape on `dialog` as a browser does: a cancelable `cancel` event,
@@ -278,8 +300,10 @@ describe('CombineRecordsDialog', () => {
     renderDialog()
 
     await tickAndCheck([C, B, A])
+    const focused = document.activeElement?.textContent
+    await showJson()
 
-    const sources = [...dialog().querySelectorAll('details')].map((source) => ({
+    const sources = [...jsonDisclosure().querySelectorAll('details')].map((source) => ({
       name: source.querySelector('summary')?.textContent,
       readOnly: source.querySelector('textarea')?.readOnly,
       open: source.open,
@@ -287,14 +311,17 @@ describe('CombineRecordsDialog', () => {
     expect({
       line:
         screen.queryByText(
-          combinedRecordJsonLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
+          whereCombinedRecordGoesLine({
+            keptRecord: A,
+            whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+          })
         ) !== null,
-      focused: document.activeElement === combinedJson(),
+      focused,
       seeded: JSON.parse(combinedJson().value) as unknown,
       sources,
     }).toEqual({
       line: true,
-      focused: true,
+      focused: COMBINED_RECORD_HEADING,
       seeded: {
         resourceType: 'Patient',
         ...tyraWire(),
@@ -350,6 +377,7 @@ describe('CombineRecordsDialog', () => {
     const { combineIncomingRecords } = renderDialog()
 
     await tickAndCheck([A, B])
+    await showJson()
     await typeCombinedJson(combinedJson().value.replace('"female"', '"other"'))
     await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
 
@@ -381,6 +409,7 @@ describe('CombineRecordsDialog', () => {
     const { combineIncomingRecords, onClosed } = renderDialog()
 
     await tickAndCheck([A, B])
+    await showJson()
     await typeCombinedJson(combinedJson().value.replace('a-1', 'a-9'))
     await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
 
@@ -406,9 +435,10 @@ describe('CombineRecordsDialog', () => {
       .map((checkbox) => checkbox.checked)
     await tickAndCheck([])
     const typedKept = combinedJson().value
-    const hasFocusAgain = document.activeElement === combinedJson()
+    const hasFocusAgain = document.activeElement?.textContent === COMBINED_RECORD_HEADING
     await userEvent.click(screen.getByRole('button', { name: BACK_LABEL }))
     await tickAndCheck([C])
+    await showJson()
     const seededAgain = JSON.parse(combinedJson().value) as unknown
     await userEvent.click(screen.getByRole('button', { name: CANCEL_LABEL }))
 
@@ -438,8 +468,10 @@ describe('CombineRecordsDialog', () => {
     const { combineIncomingRecords } = renderDialog(edited)
 
     await tickAndCheck(['Tyra Banks from x.har', 'Tyra Banks from y.har'])
+    await showJson()
     const seededFromEdit = combinedJson().value.includes('"other"')
     const saysEditsReplaced = screen.queryByText(combinationReplacesEditsLine(1)) !== null
+    await showJson()
     await typeCombinedJson(combinedJson().value.replace(/\s*"gender": "other",?/, ''))
     await userEvent.click(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL }))
 
@@ -474,6 +506,7 @@ describe('CombineRecordsDialog', () => {
     renderDialog()
 
     await tickAndCheck([A, B])
+    await showJson()
 
     const said = within(dialog()).getByText(
       notCombinedLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
@@ -484,11 +517,7 @@ describe('CombineRecordsDialog', () => {
         (said.compareDocumentPosition(combineButton) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
       saysMadeFromOthers:
         screen.queryByText(
-          madeFromLine({
-            keptRecord: A,
-            whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
-            isAnyValueSetAside: false,
-          })
+          madeFromLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
         ) !== null,
       jsonHasOthersPhone: combinedJson().value.includes('555-0100'),
     }).toEqual({ isAboveActions: true, saysMadeFromOthers: false, jsonHasOthersPhone: false })
@@ -554,6 +583,7 @@ describe('CombineRecordsDialog', () => {
 
     await tickAndCheck([A, B, C])
     const madeAtStepTwo = vi.mocked(synthesizedCombinationOf).mock.calls.length - madeBefore
+    await showJson()
     await userEvent.type(combinedJson(), '   ')
 
     expect({
@@ -574,6 +604,7 @@ describe('CombineRecordsDialog', () => {
     renderDialog(plan)
 
     await tickAndCheck([A, B])
+    await showJson()
 
     expect({
       says: screen.queryByText(combinationReplacesEditsLine(1)) !== null,
@@ -672,6 +703,7 @@ describe('CombineRecordsDialog', () => {
     cleanup()
     const typed = renderDialog()
     await tickAndCheck([A, B])
+    await showJson()
     await typeCombinedJson(combinedJson().value.replace('"female"', '"other"'))
     const typedJson = combinedJson().value
     const askedBy: Record<string, boolean> = {}
@@ -752,7 +784,7 @@ describe('CombineRecordsDialog', () => {
     })
   })
 
-  it('lists, between its lines and the JSON, the values the JSON does not use, naming each record', async () => {
+  it('lists, between the summary and the JSON, the values the JSON does not use, naming each record', async () => {
     renderDialog()
 
     await tickAndCheck([A, B])
@@ -768,6 +800,106 @@ describe('CombineRecordsDialog', () => {
       lines: [`gender: female is used; other from ${B} is not.`],
       overJson: true,
     })
+  })
+
+  it('opens with the combined person in plain words, each value with the files that state it, and the JSON closed', async () => {
+    renderDialog()
+
+    await tickAndCheck([A, B, C])
+
+    expect({
+      summary: summaryLines(),
+      notUsed: within(screen.getByRole('region', { name: NOT_USED_HEADING }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+      jsonShown: jsonDisclosure().open,
+    }).toEqual({
+      summary: [
+        ['Name', 'Tyra Banks\u00A0· from a.har, b.har, and c.har'],
+        ['Birth date', '1990-01-02\u00A0· from a.har, b.har, and c.har'],
+        ['Gender', 'female\u00A0· from a.har'],
+        ['Identifiers', '3\u00A0· from a.har, b.har, and c.har'],
+        ['Other fields', 'maritalStatus and telecom'],
+      ],
+      notUsed: [`gender: female is used; other from ${B} is not.`],
+      jsonShown: false,
+    })
+  })
+
+  it('names, for a ticked record with records combined into it, their files with its own', async () => {
+    renderDialog(
+      planWithRecordsCombined(planOfEntries([fromA, fromB, fromC]), { merged: fromB, kept: fromA })
+    )
+
+    await tickAndCheck([A, C])
+
+    expect(summaryLines().filter(([label]) => label === 'Identifiers')).toEqual([
+      ['Identifiers', '3\u00A0· from a.har, b.har, and c.har'],
+    ])
+  })
+
+  it('names the file of the fullest name, says the names it covers are not used, and which stands where records disagree', async () => {
+    const fuller = tyraFrom('clinic.har', {
+      ...identifiedBy('c-1'),
+      name: [{ family: 'Banks', given: ['Tyra', 'Jane'] }],
+    })
+    const capitals = tyraFrom('lab.har', {
+      ...identifiedBy('l-1'),
+      name: [{ family: 'BANKS', given: ['TYRA'] }],
+    })
+    renderDialog(planOfEntries([fuller, capitals, fromB]))
+
+    await tickAndCheck(['Tyra Jane Banks from clinic.har', 'TYRA BANKS from lab.har', B])
+
+    const combineButton = screen.getByRole('button', { name: COMBINE_RECORDS_LABEL })
+    const disagreement = within(dialog()).getByText(
+      disagreementLine({
+        keptRecord: 'Tyra Jane Banks from clinic.har',
+        whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+        isAnyNameCovered: true,
+      })
+    )
+    expect({
+      name: summaryLines()[0],
+      disagreementAboveActions:
+        (disagreement.compareDocumentPosition(combineButton) & Node.DOCUMENT_POSITION_FOLLOWING) !==
+        0,
+    }).toEqual({
+      name: ['Name', 'Tyra Jane Banks\u00A0· from clinic.har'],
+      disagreementAboveActions: true,
+    })
+  })
+
+  it('opens its JSON, closed at first, with its summary, and shows an edit of it in the summary as the reviewer’s', async () => {
+    renderDialog()
+    await tickAndCheck([A, B])
+    const shownAtFirst = jsonDisclosure().open
+
+    await userEvent.click(within(dialog()).getByText(SHOW_JSON_LABEL))
+    const shownOnClick = jsonDisclosure().open
+    await typeCombinedJson(combinedJson().value.replace('"female"', '"unknown"'))
+
+    expect({ shownAtFirst, shownOnClick, gender: summaryLines()[2] }).toEqual({
+      shownAtFirst: false,
+      shownOnClick: true,
+      gender: ['Gender', 'unknown\u00A0· your edit'],
+    })
+  })
+
+  it('says above the actions, in place of the summary, when the JSON cannot be read', async () => {
+    renderDialog()
+    await tickAndCheck([A, B])
+
+    await typeCombinedJson('{ "resourceType": ')
+
+    const said = within(dialog()).getByText(JSON_UNREADABLE_LINE)
+    expect({
+      summary: within(dialog()).queryAllByRole('term').length,
+      aboveActions:
+        (said.compareDocumentPosition(screen.getByRole('button', { name: COMBINE_RECORDS_LABEL })) &
+          Node.DOCUMENT_POSITION_FOLLOWING) !==
+        0,
+    }).toEqual({ summary: 0, aboveActions: true })
   })
 
   it('heads each step with a heading under the dialog’s title, which names the step', async () => {

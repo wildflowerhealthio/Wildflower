@@ -55,6 +55,7 @@ import {
   combineRecordsLabel,
   CHECK_COMBINED_RECORD_LABEL,
   COMBINED_RECORD_JSON_LABEL,
+  SHOW_JSON_LABEL,
   IMPORT_THESE_RECORDS_HEADING,
   IMPORTING_LABEL,
   IMPORTING_PLAN_KICKER,
@@ -2583,6 +2584,7 @@ describe('ImporterScreen', () => {
       await userEvent.click(
         within(dialog).getByRole('button', { name: CHECK_COMBINED_RECORD_LABEL })
       )
+      await userEvent.click(within(dialog).getByText(SHOW_JSON_LABEL))
       const seeded: unknown = JSON.parse(
         within(dialog).getByLabelText<HTMLTextAreaElement>(COMBINED_RECORD_JSON_LABEL).value
       )
