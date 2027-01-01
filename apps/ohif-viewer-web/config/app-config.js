@@ -54,10 +54,12 @@
     extensions: ['@ohif/extension-dicom-pdf', '@ohif/fhir-viewer'],
     modes: [],
     customizationService: {},
-    // The worklist at the basename is the SMART launch entry point: an EHR
-    // launches `<basename>?iss=<fhir base>&launch=<id>`, the FHIR data source
-    // below runs the SMART EHR launch, and the OAuth redirect lands back on
-    // the same path (the only OHIF route GitHub Pages serves natively).
+    // An EHR launches `<basename>fhir-viewer?iss=<fhir base>&launch=<id>`, the
+    // launch URL of the viewer's App Catalog entry. The FHIR data source below
+    // runs the SMART EHR launch and derives its OAuth redirect from the page it
+    // was launched on, so the redirect lands back on `fhir-viewer`, the redirect
+    // the entry registers. GitHub Pages serves that path through its 404.html,
+    // and the redirect restoration above puts it back before the router starts.
     showStudyList: true,
     maxNumberOfWebWorkers: 3,
     showWarningMessageForCrossOrigin: true,
