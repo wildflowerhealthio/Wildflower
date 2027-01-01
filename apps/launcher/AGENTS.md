@@ -96,13 +96,14 @@ the host runs, in
     patient is never in that URL. `readLaunchPatients` lists who a launch can
     be for: the first page (`LAUNCH_PATIENTS_PAGE_SIZE`, 50) of the server's
     `GET /Patient?_sort=family`, read with the session's bearer, so under
-    the launcher's `system/*.cruds`. The answer is `fhir-r4`'s `Bundle` with
-    its resources undecoded; `matchesIn` takes its matches, and each is
-    decoded on its own as a `PatientMinimal`, so a match that doesn't read
-    as one is left out and logged, and the others are kept. `fhir-r4`'s
-    typed `Patient` search isn't used: it declares no `_sort`, and one
-    patient its full schema doesn't read, or an `outcome` entry, fails the
-    whole search.
+    the launcher's `system/*.cruds`. The answer is read with `fhir-r4`'s
+    `LoosePatientSearchset`: each entry decoded on its own as a
+    `PatientMinimal`, so one that doesn't read is left out (and the count
+    logged) while the others are kept. The endpoint is the launcher's own
+    (`http-api-definition/patients.ts`), as every request of its goes through
+    an `HttpApi` client: `fhir-r4`'s typed `Patient` search declares no
+    `_sort`, and fails the whole searchset over one patient its strict
+    schema refuses.
   - **What the server serves** (`server-support.ts`): `readServerSupport`
     reads the SMART configuration's `registration_endpoint`, through which
     apps are set up on the server (by the App Catalog), so a server without

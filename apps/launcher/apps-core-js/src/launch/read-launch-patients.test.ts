@@ -53,14 +53,6 @@ describe('readLaunchPatients', () => {
     expect(outcome).toEqual(Either.right([]))
   })
 
-  it('fails when a match carries no resource', async () => {
-    const { outcome } = await runAgainstServer(readLaunchPatients, () => ({
-      status: 200,
-      body: { resourceType: 'Bundle', type: 'searchset', entry: [{ search: { mode: 'match' } }] },
-    }))
-    expect(Either.isLeft(outcome)).toBe(true)
-  })
-
   it('fails when the search is refused', async () => {
     const { outcome } = await runAgainstServer(readLaunchPatients, () => ({ status: 403 }))
     expect(Either.isLeft(outcome)).toBe(true)

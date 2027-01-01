@@ -5,16 +5,15 @@
  *
  * Namespace module (`import { Patients } from '@wildflowerhealthio/apps-core-js/http-api-definition'`).
  *
- * `fhir-r4`'s typed `Patient` search is not used: it declares no `_sort`,
- * and it decodes the whole searchset through the full `Patient` schema, so
- * one stored patient that schema doesn't read, or an `outcome` entry, fails
- * the search for every patient. Here the answer is `fhir-r4`'s `Bundle`
- * with its entries' resources not yet decoded, as `searchInBatch` reads a
- * searchset, so each patient is decoded on its own.
+ * An endpoint of the launcher's own, since every request of its goes
+ * through an `HttpApi` client over the session's transport, and `fhir-r4`'s
+ * typed `Patient` search declares no `_sort` and fails the whole searchset
+ * over one patient its strict schema refuses. The answer is read with
+ * `fhir-r4`'s `LoosePatientSearchset`, each patient on its own.
  */
 
 import { HttpApiEndpoint, HttpApiGroup } from '@effect/platform'
-import { Bundle } from '@wildflowerhealthio/fhir-r4/data-types'
+import { LoosePatientSearchset } from '@wildflowerhealthio/fhir-r4/patient-minimal'
 import { Schema } from 'effect'
 
 /** `SearchPatients`: `GET /Patient?_sort=family&_count=…`, the server's first patients by family name. */
@@ -23,7 +22,7 @@ const httpApiGroup = HttpApiGroup.make('patients', { topLevel: false }).add(
     .setUrlParams(
       Schema.Struct({ _sort: Schema.Literal('family'), _count: Schema.NumberFromString })
     )
-    .addSuccess(Bundle.Schema(Schema.Unknown))
+    .addSuccess(LoosePatientSearchset.Schema)
 )
 
 export { httpApiGroup }
