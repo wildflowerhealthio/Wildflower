@@ -69,7 +69,7 @@ rewrite `servers.json` over each other. On Windows, macOS and Linux, `run()` in
 mechanisms, in this order:
 
 1. **The single-instance plugin** (`tauri-plugin-single-instance`, registered
-   ahead of every other plugin) is what the person sees. A start that finds
+   ahead of the host's other plugins) is what the person sees. A start that finds
    the running copy asks it to bring its `main` window forward (shown, out of
    the taskbar or dock, focused where the system allows it) and exits with
    code 0, in the plugin's setup.
@@ -90,24 +90,30 @@ too.
 The plugin looks for the app's identifier (`io.wildflowerhealth.hostapp`), not
 the data root, and each platform has its own means:
 
-| Platform | How a start finds the running copy                                             | Within                                   |
-| -------- | ------------------------------------------------------------------------------ | ---------------------------------------- |
-| Windows  | a named mutex (`<identifier>-sim`), then a message to the copy's hidden window | one sign-in session                      |
-| Linux    | the name `<identifier>.SingleInstance` on the D-Bus session bus                | one session bus                          |
-| macOS    | a connection to the copy's socket, `/tmp/io_wildflowerhealth_hostapp_si.sock`  | one account (only its owner can connect) |
+| Platform | How a start finds the running copy                                             | Within              |
+| -------- | ------------------------------------------------------------------------------ | ------------------- |
+| Windows  | a named mutex (`<identifier>-sim`), then a message to the copy's hidden window | one sign-in session |
+| Linux    | the name `<identifier>.SingleInstance` on the D-Bus session bus                | one session bus     |
+| macOS    | a connection to the copy's socket, `/tmp/io_wildflowerhealth_hostapp_si.sock`  | one account         |
 
 It lets a start through to the lock when:
 
-- **Linux has no session bus**, the connection to it fails for any reason but
-  the name being taken, or the start is on a different session bus from the
-  running copy's (a remote shell with its own, say).
+- **The running copy is on its way out.** It gives up its claim as the app
+  exits and holds the lock until the process ends.
+- **Linux has no session bus to connect to**, or the start is on a different
+  session bus from the running copy's (a remote shell with its own, say).
 - **Windows finds the mutex and not the window**, which is a running copy
-  still starting or already ending, or the start is in another sign-in
-  session of the same account.
+  still starting, or the start is in another sign-in session of the same
+  account.
 - **macOS can't connect** for any reason, the running copy couldn't listen on
-  the socket, or two starts at the same moment both find no socket. Launch
-  Services already brings a running app forward for an ordinary launch; the
-  socket covers a start of the binary itself.
+  the socket, or two starts at the same moment both find no socket. After
+  such a pair the one left running may not be found again until it restarts.
+  Launch Services already brings a running app forward for an ordinary
+  launch; the socket covers a start of the binary itself.
+
+On Linux a `DBUS_SESSION_BUS_ADDRESS` that is set to something the plugin can't
+read (empty, `disabled:` or `autolaunch:`) stops the host from starting at all:
+the plugin panics.
 
 A development build has the installed build's identifier, and with it the same
 data root, so `tauri dev` beside an installed host brings the installed one
@@ -116,15 +122,16 @@ forward and exits. Two processes given different data roots (another
 the second exits.
 
 A second start that has found the running copy hands it a message. On Windows
-it waits for the copy to take the message, so a copy that has stopped answering
-keeps it waiting. On Linux it exits whether or not the message arrived, so the
-window may stay where it was. The running copy reads nothing from the message:
-the host takes no command-line arguments. With no `main` window, because it is
+and Linux it waits for the copy to take the message, so a copy that has stopped
+answering keeps it waiting. On Linux it exits with code 0 even if the message
+fails. The running copy uses nothing in the message: the host takes no
+command-line arguments. With no `main` window, because it is
 still starting or is on its way out, the copy logs a warning and shows nothing.
 
-Whether the window comes forward on Linux is the window manager's choice. Under
-GNOME's (Mutter) on X11 it comes to the front from behind other windows, but a
-minimized one stays minimized and is only marked as wanting attention. On
+The window doesn't always come forward on Linux. Under GNOME's window manager
+(Mutter) on X11 it comes to the front from behind other windows, but a minimized
+one stays minimized and is only marked as wanting attention: tao, Tauri's window
+library, drops a focus request while it holds the window to be minimized. On
 Wayland GNOME gives focus only for the activation token the launcher hands the
 second start, which the plugin doesn't pass on, so the window stays where it is.
 

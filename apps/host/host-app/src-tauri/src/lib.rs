@@ -2,6 +2,8 @@ use anyhow::Context;
 use std::path::{Path, PathBuf};
 use tauri::Manager;
 use url::Url;
+#[cfg(desktop)]
+use wildflowerhealthio_browser_sniffer_tauri::events::MAIN_WINDOW_LABEL;
 use wildflowerhealthio_servers::{ServerDetail, ServerRecord};
 use wildflowerhealthio_shared_structures::authorization_app::AuthorizationAppBase;
 use wildflowerhealthio_shared_structures::launcher::LauncherBase;
@@ -226,15 +228,11 @@ fn server_config(
     })
 }
 
-/// The host's own window, the one `tauri.conf.json` declares: it gives the
-/// window no label, so it has Tauri's default.
-#[cfg(desktop)]
-const MAIN_WINDOW_LABEL: &str = "main";
-
 /// Put the running host's `main` window in front of the person who has just
 /// started the host again: shown, out of the taskbar or dock, and focused.
-/// Each step is asked for whatever the others answer, since the system may
-/// refuse any one of them (GNOME on Wayland keeps focus where it is).
+/// Each step is asked for whatever the others answer. One that answers `Ok`
+/// may still do nothing: tao drops the focus request of a window it holds to
+/// be minimized, and GNOME on Wayland keeps focus where it is.
 ///
 /// With no `main` window there is nothing to bring forward. That is a host
 /// still starting, whose window is about to open, or one on its way out:
@@ -287,7 +285,7 @@ pub fn run() {
         BACKGROUND_SESSION_LENGTH,
     );
     let builder = tauri::Builder::default();
-    // First among the plugins, so a second start that finds the running host
+    // First among the host's plugins, so a second start that finds the running host
     // ends in this plugin's setup, before any other plugin's and before the
     // data root is claimed below: it opens no window and touches nothing in
     // the data root. The host reads no command-line arguments, so the second
@@ -584,6 +582,26 @@ mod tests {
             plugin_config.android_foreground_service_types
         );
         assert!(plugin_config.ios_requires_network_connectivity);
+    }
+
+    /// A second start brings forward the window with this label, and a label
+    /// the config doesn't declare would only log a warning.
+    #[cfg(desktop)]
+    #[test]
+    fn the_configured_window_has_the_main_label() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tauri.conf.json");
+        let config: tauri::Config = serde_json::from_str(
+            &std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("failed to read {}: {error}", path.display())),
+        )
+        .expect("tauri.conf.json decodes");
+        let labels: Vec<&str> = config
+            .app
+            .windows
+            .iter()
+            .map(|window| window.label.as_str())
+            .collect();
+        assert_eq!(labels, [super::MAIN_WINDOW_LABEL]);
     }
 
     /// Reads one of the Apple plists next to this crate and flattens it, so a

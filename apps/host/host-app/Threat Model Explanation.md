@@ -83,8 +83,11 @@ didn't find the running copy
 ([One host process on the desktop](./Data%20Directory%20Explanation.md#one-host-process-on-the-desktop)).
 Both guard against an accident and neither is a boundary: a program of the same
 account can read the data root without asking for the lock, and can make the
-request a second start makes. The host reads nothing from that request and only
-brings its window forward.
+request a second start makes. The host uses nothing in that request and only
+brings its window forward. On macOS the plugin's socket is at a fixed path in
+`/tmp` and its owner isn't checked, so another account that listens there first
+keeps the host from starting: each start takes it for the running copy and
+exits. That reaches no data.
 
 ## The Owner's authority on the device
 
