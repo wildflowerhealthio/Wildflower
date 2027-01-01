@@ -85,11 +85,12 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * `DocumentReference` to store. DICOM's sets `context.related` to the
    * study's `ImagingStudy`, so the stored file names the study it holds.
    *
-   * **It must return the `id` and the `subject` it was given.** The id is a
-   * hash of the file's bytes and name and of the patient it is filed under,
-   * which is what makes importing the same file again update the stored
-   * source files instead of adding more; the review row and every record's
-   * `meta.source` use whatever id comes back.
+   * **It must return the `id` it was given.** The id is a hash of the file's
+   * bytes and name and of the patient it is filed under, which is what makes
+   * importing the same file again update the stored source files instead of
+   * adding more; the review row and every record's `meta.source` use whatever
+   * id comes back. The `subject` it returns is not read: which patient a
+   * source file is filed under is the import stage's to say.
    *
    * Left out, the source file is stored as built.
    */

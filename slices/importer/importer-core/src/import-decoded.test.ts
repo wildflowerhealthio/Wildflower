@@ -238,8 +238,6 @@ const referenceValue = (reference: string): typeof IdentifierAndReference.Refere
   reference,
 })
 
-const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
-
 /** A format whose source files name the first resource the set decoded to. */
 const linkingDecode = decodeAndImport(
   {
@@ -253,7 +251,10 @@ const linkingDecode = decodeAndImport(
       return {
         ...sourceFile,
         subject: reference,
-        context: { ...(sourceFile.context ?? emptyContext), related: [reference] },
+        context: {
+          ...(sourceFile.context ?? DocumentReferenceContext.empty),
+          related: [reference],
+        },
       }
     },
   },
@@ -266,7 +267,8 @@ describe('the source file a format links off its import', () => {
       linkingDecode,
       oneFile('scan.bin', new Uint8Array([9]))
     )
-    expect(sourceRow.subject?.reference).toBe(`Organization/${fakeResourceId('9')}`)
+    // The stage files a source file; a hook's `subject` is not read.
+    expect(sourceRow.subject).toBeNull()
     expect(sourceRow.context?.related.map((one) => one.reference)).toEqual([
       `Organization/${fakeResourceId('9')}`,
     ])
@@ -354,8 +356,8 @@ describe("decode and import (across a format's files)", () => {
     expect(seen).toHaveLength(2)
     expect(seen).toEqual(
       expect.arrayContaining([
-        [{ pickedFile: files[0], sourceFile: listed[0], patient: Option.none() }],
-        [{ pickedFile: files[1], sourceFile: listed[1], patient: Option.none() }],
+        [{ pickedFile: files[0], sourceFile: listed[0] }],
+        [{ pickedFile: files[1], sourceFile: listed[1] }],
       ])
     )
   })

@@ -501,14 +501,13 @@ describe('the DICOM decode', () => {
     expect(studySections(result)).toHaveLength(1)
   })
 
-  it('relates each source file to the study its set decoded to, leaving its subject as minted', async () => {
+  it('relates each source file to the study its set decoded to', async () => {
     const result = await run([
       file('1', { SOPInstanceUID: 'I1', InstanceNumber: 1 }),
       file('2', { SOPInstanceUID: 'I2', InstanceNumber: 2 }),
     ])
     const [study] = studiesOf(result)
     for (const sourceFile of linkedSourceFilesOf(result)) {
-      expect(sourceFile.subject).toBe(sourceFileWithId('doc').subject)
       expect(sourceFile.context?.related.map((one) => one.reference)).toEqual([
         `ImagingStudy/${study.id}`,
       ])

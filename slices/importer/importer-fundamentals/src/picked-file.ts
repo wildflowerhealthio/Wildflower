@@ -301,8 +301,8 @@ const FromDocumentReference: Schema.Schema<Type, SourceFile, Format> = Schema.tr
  * from the patient as well as the file.
  */
 const filedUnder = (
-  patientId: string,
-  picked: NamedBytes
+  picked: NamedBytes,
+  patientId: string
 ): Effect.Effect<SourceFile, ParseResult.ParseError, Format> =>
   toSourceFile(picked, Option.some(patientId), FromDocumentReference.ast).pipe(
     Effect.mapError(ParseResult.parseError)

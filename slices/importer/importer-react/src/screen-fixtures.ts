@@ -191,7 +191,7 @@ const storedSourceFile = async (
 ): Promise<StoredSourceFile> => {
   const bytes = new Uint8Array(new TextEncoder().encode(text))
   const resource = await Effect.runPromise(
-    PickedFile.filedUnder(patientId, { fileName, bytes }).pipe(
+    PickedFile.filedUnder({ fileName, bytes }, patientId).pipe(
       Effect.provideService(PickedFile.Format, format)
     )
   )

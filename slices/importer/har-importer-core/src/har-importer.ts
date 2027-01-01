@@ -137,7 +137,7 @@ const sourceFileFormat = {
 }
 
 /**
- * The HAR importer: one source file per pick, its recognized responses
+ * The HAR importer: one file set per pick, its recognized responses
  * folded into per-URL sections.
  *
  * @remarks

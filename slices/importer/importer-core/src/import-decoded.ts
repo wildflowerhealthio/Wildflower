@@ -113,16 +113,28 @@ const importFileSet = (
       (picked) => FiledSourceFile.mintAll(adopted, picked),
       { concurrency: 'unbounded' }
     )
+    // Which patient a source file is filed under is the stage's to say, so
+    // the `subject` a hook returns is not read.
     const linked = Arr.map(Arr.flatten(minted), (filed) =>
       FiledSourceFile.relatedToPractitioners(adopted)({
         ...filed,
-        sourceFile: linkSourceFile(filed.sourceFile, adopted),
+        sourceFile: {
+          ...linkSourceFile(filed.sourceFile, adopted),
+          subject: filed.sourceFile.subject,
+        },
       })
+    )
+    const pickedSourceFiles = Arr.map(
+      linked,
+      ({ pickedFile, sourceFile }): FileImporter.PickedSourceFile => ({ pickedFile, sourceFile })
     )
 
     const linkToSourceFiles = importer.linkToSourceFiles ?? Effect.succeed
     const linkedToSourceFiles = yield* SectionedList.forEach(adopted.sectionedList, (row) =>
-      Effect.map(linkToSourceFiles(row.resource, linked), (resource) => ({ ...row, resource }))
+      Effect.map(linkToSourceFiles(row.resource, pickedSourceFiles), (resource) => ({
+        ...row,
+        resource,
+      }))
     )
     const stamped = MetaSource.stampAdopted(
       { sectionedList: linkedToSourceFiles, notes: adopted.notes },

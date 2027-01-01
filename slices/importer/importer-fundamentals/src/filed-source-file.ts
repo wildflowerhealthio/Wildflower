@@ -16,6 +16,7 @@ import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   DocumentReferenceContext,
   type FhirResourceWithId,
+  literalReferenceOf,
   ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Option, Order, type ParseResult, pipe, Schema } from 'effect'
@@ -37,9 +38,6 @@ interface Type extends FileImporter.PickedSourceFile {
   /** The set's `Patient` row the source file names as `subject`; `None` in a set naming no patient. */
   readonly patient: Option.Option<ReviewRow.Type>
 }
-
-const literalReferenceTo = ({ resource }: ReviewRow.Type): string =>
-  `${resource.resourceType}/${resource.id}`
 
 const rowsOfType = (
   adopted: AdoptedFileSet.Type,
@@ -66,7 +64,7 @@ const mintAll = (
   ): Effect.Effect<Type, ParseResult.ParseError, PickedFile.Format> =>
     Option.match(patient, {
       onNone: () => encodeUnfiled(pickedFile),
-      onSome: ({ resource }) => PickedFile.filedUnder(resource.id, pickedFile),
+      onSome: ({ resource }) => PickedFile.filedUnder(pickedFile, resource.id),
     }).pipe(
       Effect.map((sourceFile) => ({
         pickedFile,
@@ -89,7 +87,7 @@ const mintAll = (
  */
 const patientReferenceOf = (resource: FhirResourceWithId): Option.Option<string> =>
   resource.resourceType === 'Patient'
-    ? Option.some(`Patient/${resource.id}`)
+    ? Option.some(literalReferenceOf(resource))
     : pipe(
         Mention.at(resource, Mention.SUBJECT_PATH),
         Option.flatMapNullable(({ reference }) => reference.reference)
@@ -104,19 +102,17 @@ const referencesOfRecordsAbout = (
     pipe(
       SectionedList.rows(adopted.sectionedList),
       Arr.filter(({ resource }) =>
-        Option.contains(patientReferenceOf(resource), literalReferenceTo(patient))
+        Option.contains(patientReferenceOf(resource), literalReferenceOf(patient.resource))
       ),
       Arr.flatMap(({ resource }) => ResourceReferences.collect(resource)),
       Arr.filterMap(({ reference }) => Option.fromNullable(reference.reference))
     )
   )
 
-const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
-
 /**
  * `filed` with `context.related` also naming each `Practitioner` row of
- * `adopted` that a record about its patient names, in row order, after what
- * is already there; every `Practitioner` row, for a source file filed under
+ * `adopted` that a record about its patient names and it does not name
+ * already, in row order, after what is already there; every `Practitioner` row, for a source file filed under
  * no patient.
  *
  * @remarks
@@ -126,16 +122,19 @@ const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
 const relatedToPractitioners =
   (adopted: AdoptedFileSet.Type) =>
   (filed: Type): Type => {
-    const practitioners = rowsOfType(adopted, 'Practitioner')
+    const context = filed.sourceFile.context ?? DocumentReferenceContext.empty
+    const alreadyRelated = new Set(context.related.map(({ reference }) => reference))
+    const practitioners = rowsOfType(adopted, 'Practitioner').filter(
+      ({ resource }) => !alreadyRelated.has(literalReferenceOf(resource))
+    )
     const named = Option.match(filed.patient, {
       onNone: () => practitioners,
       onSome: (patient) => {
         const references = referencesOfRecordsAbout(adopted, patient)
-        return practitioners.filter((row) => references.has(literalReferenceTo(row)))
+        return practitioners.filter(({ resource }) => references.has(literalReferenceOf(resource)))
       },
     })
     if (named.length === 0) return filed
-    const context = filed.sourceFile.context ?? emptyContext
     return {
       ...filed,
       sourceFile: {
@@ -169,7 +168,7 @@ const sourceOf =
       patientReferenceOf(resource),
       Option.map((reference) =>
         Arr.filter(all, ({ patient }) =>
-          Option.exists(patient, (row) => literalReferenceTo(row) === reference)
+          Option.exists(patient, ({ resource: one }) => literalReferenceOf(one) === reference)
         )
       ),
       Option.flatMap(Option.liftPredicate(Arr.isNonEmptyArray)),

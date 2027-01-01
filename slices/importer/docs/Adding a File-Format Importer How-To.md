@@ -262,15 +262,17 @@ Schema.decode(PickedFile.FromDocumentReference)(resource).pipe(
 )
 ```
 
-Encoding a pick **mints**: the id is the bytes' SHA-256 and the file name
-through `fhir-r4/identity`'s `localResourceId`, namespaced by the coding system,
-so re-importing the same file under the same name upserts rather than piling up
-duplicates — and a file re-picked off the server mints exactly the source file it
-came from, which the server diff then reads as `unchanged` and the initial
-selection pre-excludes. The source file carries **no instant**: what it states is
+The import stage **mints** a picked file's source files, one for each patient
+its set names (`FiledSourceFile.mintAll`): the id is the bytes' SHA-256, the
+file name and that patient's id through `fhir-r4/identity`'s `localResourceId`,
+namespaced by the coding system, so re-importing the same file under the same
+name upserts rather than piling up duplicates — and a file re-picked off the
+server mints exactly the source files it came from, which the server diff then
+reads as `unchanged` and the initial selection pre-excludes. The source file carries **no instant**: what it states is
 what the file _is_, and when it reached the device is the server's own
-`meta.lastUpdated`. The encode ignores the value's own `id`, and reading an
-source file back yields the stored one, so decode-then-encode is the identity on it.
+`meta.lastUpdated`. The codec's own encode mints the source file of a file
+filed under no patient; it ignores the value's own `id`, and reading a source
+file back yields the stored one.
 
 State **`linkSourceFile`** on the importer when the format's source files should
 point at what was read out of them. The import stage calls it once for each
@@ -289,7 +291,7 @@ const relateToStudy = (
 })
 ```
 
-**Do not change the `id` or the `subject`.** The import stage stores a picked
+**Do not change the `id`; a `subject` you set is not read.** The import stage stores a picked
 file as one source file for each `Patient` its set decoded to, filed under
 that patient (`subject`), or as one with no `subject` when the set names no
 patient, so a `patient/` scope and a `?patient=` search reach a file through
@@ -306,8 +308,8 @@ because the import stamped them and nothing downstream rewrites them.
 
 State **`linkToSourceFiles`** on the importer when a record should name the
 file it was read from. The import stage calls it once for each record of a
-set, after `linkSourceFile` has run, with the record and each picked file of
-the set beside its source file (`FileImporter.PickedSourceFile`), and stores
+set, after `linkSourceFile` has run, with the record and each source file of
+the set beside its picked file (`FileImporter.PickedSourceFile`), and stores
 the record its effect returns. It finds a record's file by the source file's
 `masterIdentifier` (§1), reading only FHIR. DICOM's `addGridfsFileIds` sets
 each `ImagingStudy` instance's `gridfsFileId` to the id of the source file

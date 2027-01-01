@@ -155,7 +155,7 @@ describe('the codec as a schema', () => {
         fc.stringMatching(/^[a-z0-9-]{1,20}$/u),
         async (picked, patientId) => {
           const unfiled = await run(encode(picked))
-          const filed = await run(PickedFile.filedUnder(patientId, picked))
+          const filed = await run(PickedFile.filedUnder(picked, patientId))
           expect(filed.subject?.reference).toBe(`Patient/${patientId}`)
           expect(filed.id).not.toBe(unfiled.id)
           expect({ ...filed, id: unfiled.id, subject: unfiled.subject }).toEqual(unfiled)
@@ -169,7 +169,7 @@ describe('the codec as a schema', () => {
   test('the same file filed under two patients is stored under two ids', async () => {
     const picked = example({})
     const [one, other] = await run(
-      Effect.all([PickedFile.filedUnder('p-1', picked), PickedFile.filedUnder('p-2', picked)])
+      Effect.all([PickedFile.filedUnder(picked, 'p-1'), PickedFile.filedUnder(picked, 'p-2')])
     )
     expect(one.id).not.toBe(other.id)
   })

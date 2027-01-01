@@ -59,7 +59,7 @@ package alone and a layer that provides those.
   (`FiledSourceFile.mintAll`); runs `linkSourceFile` over each source file with the
   set's adopted records, adds to its `context.related` the practitioners its
   patient's records name, then runs `linkToSourceFiles` over every record with each
-  picked file and its linked source file; stamps every record's `meta.source`
+  linked source file and its picked file; stamps every record's `meta.source`
   with the **representative** among the source files of the record's own
   patient, or of the whole set for a record about no patient — the source file whose id is
   lexicographically smallest, and a source file id is a content hash, so the

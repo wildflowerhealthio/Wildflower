@@ -36,7 +36,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   records. **`linkSourceFile(sourceFile, adopted)`** makes a source file name
   the records read out of it: it runs once per source file of a set, with the
   source file, as minted, and the set's records, adopted, and returns
-  the source file to list and stamp with (its `id` and `subject` must not change; left out,
+  the source file to list and stamp with (its `id` must not change, and the `subject` it returns is not read; left out,
   the source file is stored exactly as minted). **`linkToSourceFiles(resource,
   sourceFiles)`** makes a record name the source files it was read from: an
   effect run over every adopted record of the set once its source files are
@@ -583,12 +583,12 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   attachment title, decoded bytes — and whose write leg **mints**: SHA-256 of the
   bytes, an id from `fhir-r4/identity`'s `localResourceId` over that hash plus
   the file name namespaced by the coding system, and the resource built around
-  them. The encode ignores the value's own `id`, so decoding a source file and
-  encoding it again is the identity on the id — which is what makes a file
-  re-picked off the server mint the source file it came from rather than a second
-  copy. **`filedUnder(patientId, picked)`** is the same mint for a file filed
+  them. The encode ignores the value's own `id`, so decoding a source file filed
+  under no patient and encoding it again is the identity on the id. **`filedUnder(picked, patientId)`** is the same mint for a file filed
   under a patient: `subject` names that `Patient`, and the patient's id joins
-  the hash and the file name in the source file's id. The source file states **no instant**: what it is, not when it arrived; the
+  the hash and the file name in the source file's id. Either way the id is a
+  fact about the file and its patient, which is what makes a file re-picked off
+  the server mint the source files it came from rather than more of them. The source file states **no instant**: what it is, not when it arrived; the
   server's own `meta.lastUpdated` is what dates a row.
   **`categoryToken`** and **`isSourceFile`** are plain projections of the
   constants — not codec work, so not schemas. **`SourceFile`** is the codec's

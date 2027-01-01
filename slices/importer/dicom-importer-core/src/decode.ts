@@ -206,8 +206,6 @@ const studyReferenceIn = (
     (row) => row.resource.resourceType === 'ImagingStudy'
   ).pipe(Option.map((row) => IdentifierAndReference.referenceTo(row.resource)))
 
-const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
-
 /**
  * Relate a study's source file to the `ImagingStudy` it was read into.
  *
@@ -234,7 +232,7 @@ const relateToStudy = (
     onNone: () => sourceFile,
     onSome: (study) => ({
       ...sourceFile,
-      context: { ...(sourceFile.context ?? emptyContext), related: [study] },
+      context: { ...(sourceFile.context ?? DocumentReferenceContext.empty), related: [study] },
     }),
   })
 
