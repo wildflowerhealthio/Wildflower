@@ -83,7 +83,7 @@ describe('config/app-config.js', () => {
           configuration: {
             smartClientId: '941de68e6b59eb9dcc32df8ede89e636',
             smartScope:
-              'launch openid fhirUser system/Patient.rs system/ImagingStudy.rs system/DocumentReference.rs',
+              'launch openid fhirUser patient/Patient.rs patient/ImagingStudy.rs patient/DocumentReference.rs',
           },
         },
       ],
