@@ -57,7 +57,8 @@ pub(crate) struct OAuthConsent {
     /// The health-record scopes the app's standing grant already holds, and
     /// who its `patient/` ones reach; `null` when it has no standing grant.
     /// Everyone those reach has the same scopes, so an approval that adds a
-    /// patient brings them these, and one that adds a `patient/` scope brings
+    /// patient brings them its
+    /// `patient/` ones, and one that adds a `patient/` scope brings
     /// it to everyone already reached; the card says so and the approval
     /// acknowledges it.
     #[schema(required = true)]

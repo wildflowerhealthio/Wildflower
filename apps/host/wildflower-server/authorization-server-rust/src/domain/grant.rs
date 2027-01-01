@@ -110,8 +110,7 @@ impl PatientLimit {
         token_patient: Option<&str>,
         granted_scopes: &[String],
     ) -> Result<(), AuthorizationServerError> {
-        // An empty id names nobody.
-        match token_patient.filter(|patient| !patient.is_empty()) {
+        match token_patient {
             Some(patient) if self.admits(patient) => Ok(()),
             Some(patient) => Err(AuthorizationServerError::PatientOutsideApprovedLimit {
                 patient: patient.to_owned(),
@@ -528,65 +527,39 @@ mod tests {
         );
     }
 
-    /// An approval takes an acknowledgement when it admits somebody new to
-    /// the standing `patient/` scopes: another patient, or anyone.
+    /// An approval may set a limit of several patients, or of anyone. It takes
+    /// an acknowledgement when that admits anybody new to the standing
+    /// `patient/` scopes, or adds one while the grant's limit holds anybody it
+    /// leaves out. An approval for one patient is in
+    /// [`the_shared_widening_cases_hold`].
     #[test]
-    fn admitting_someone_to_the_standing_patient_scopes_widens_patient_access() {
-        let mut for_ada = code_grant();
-        for_ada.scopes = owned_scopes(&["patient/*.cruds", "openid"]);
-        for_ada.patient_limit = patients(&["ada"]);
-        let covered = owned_scopes(&["patient/Observation.r", "openid"]);
-        assert!(for_ada.would_widen_patient_access(&covered, &patients(&["grace"])));
-        assert!(for_ada.would_widen_patient_access(&covered, &patients(&["ada", "grace"])));
-        assert!(for_ada.would_widen_patient_access(&covered, &PatientLimit::Anyone));
-        assert!(!for_ada.would_widen_patient_access(&covered, &patients(&["ada"])));
-        assert!(!for_ada.would_widen_patient_access(&covered, &PatientLimit::nobody()));
-
-        let mut for_nobody = for_ada.clone();
-        for_nobody.patient_limit = PatientLimit::nobody();
-        assert!(for_nobody.would_widen_patient_access(&covered, &patients(&["grace"])));
-
-        let mut for_anyone = for_ada.clone();
-        for_anyone.patient_limit = PatientLimit::Anyone;
-        assert!(!for_anyone.would_widen_patient_access(&covered, &patients(&["grace"])));
-
-        let mut without_patient_scopes = for_ada;
-        without_patient_scopes.scopes = owned_scopes(&["openid", "system/*.rs"]);
-        assert!(!without_patient_scopes.would_widen_patient_access(&covered, &patients(&["grace"])));
-    }
-
-    /// An approval takes an acknowledgement when it adds a `patient/` scope
-    /// and the limit holds somebody it doesn't name, whoever else it names.
-    /// Scopes the grant covers, together or through a `system/` one, add
-    /// nothing, and neither does a scope that reaches every patient anyway.
-    #[test]
-    fn adding_a_patient_scope_others_receive_widens_patient_access() {
-        let mut for_two = code_grant();
-        for_two.scopes = owned_scopes(&["patient/Patient.r", "patient/Patient.s", "openid"]);
-        for_two.patient_limit = patients(&["ada", "grace"]);
-        let new_scope = owned_scopes(&["patient/Patient.rs", "patient/Observation.r"]);
-        assert!(for_two.would_widen_patient_access(&new_scope, &patients(&["ada"])));
-        assert!(!for_two.would_widen_patient_access(&new_scope, &patients(&["ada", "grace"])));
-        for nothing_new in [
-            owned_scopes(&["patient/Patient.rs", "openid"]),
-            owned_scopes(&["system/Observation.r", "offline_access"]),
+    fn an_approval_for_several_or_anyone_widens_by_whoever_it_leaves_out() {
+        let for_two = AuthorizationCodeGrant {
+            scopes: owned_scopes(&["patient/Patient.rs", "openid"]),
+            patient_limit: patients(&["ada", "grace"]),
+            ..code_grant()
+        };
+        let for_anyone = AuthorizationCodeGrant {
+            patient_limit: PatientLimit::Anyone,
+            ..for_two.clone()
+        };
+        let covered = owned_scopes(&["patient/Patient.r"]);
+        let new_scope = owned_scopes(&["patient/Observation.r"]);
+        for (standing_grant, scopes, approved_limit, widens) in [
+            (&for_two, &covered, patients(&["ada", "alan"]), true),
+            (&for_two, &covered, PatientLimit::Anyone, true),
+            (&for_two, &covered, patients(&["ada", "grace"]), false),
+            (&for_two, &new_scope, patients(&["ada", "grace"]), false),
+            (&for_anyone, &new_scope, patients(&["ada", "grace"]), true),
+            (&for_anyone, &new_scope, PatientLimit::Anyone, false),
         ] {
-            assert!(!for_two.would_widen_patient_access(&nothing_new, &patients(&["ada"])));
+            assert_eq!(
+                standing_grant.would_widen_patient_access(scopes, &approved_limit),
+                widens,
+                "{:?} approved {scopes:?} for {approved_limit:?}",
+                standing_grant.patient_limit
+            );
         }
-
-        let mut for_anyone = for_two.clone();
-        for_anyone.patient_limit = PatientLimit::Anyone;
-        assert!(for_anyone.would_widen_patient_access(&new_scope, &patients(&["ada"])));
-        assert!(!for_anyone.would_widen_patient_access(&new_scope, &PatientLimit::Anyone));
-
-        // The limit counts even while the grant holds no `patient/` scope.
-        let mut openid_alone = for_two.clone();
-        openid_alone.scopes = owned_scopes(&["openid"]);
-        assert!(openid_alone.would_widen_patient_access(&new_scope, &patients(&["ada"])));
-
-        let mut reaching_everyone = for_two;
-        reaching_everyone.scopes = owned_scopes(&["system/*.rs"]);
-        assert!(!reaching_everyone.would_widen_patient_access(&new_scope, &patients(&["ada"])));
     }
 
     /// The cases `authorization-react`'s `makePatientAccessWidening` is held
@@ -655,18 +628,13 @@ mod tests {
             PatientLimit::nobody(),
             patients(&["ada"]),
         ] {
-            for names_nobody in [None, Some("")] {
-                assert_eq!(
-                    limit.check_token_patient(names_nobody, &other_scopes),
-                    Ok(())
-                );
-                assert_eq!(
-                    limit.check_token_patient(names_nobody, &patient_scopes),
-                    Err(AuthorizationServerError::PatientNotNamed {
-                        patient_scopes: owned_scopes(&["patient/Observation.r"])
-                    })
-                );
-            }
+            assert_eq!(limit.check_token_patient(None, &other_scopes), Ok(()));
+            assert_eq!(
+                limit.check_token_patient(None, &patient_scopes),
+                Err(AuthorizationServerError::PatientNotNamed {
+                    patient_scopes: owned_scopes(&["patient/Observation.r"])
+                })
+            );
         }
     }
 

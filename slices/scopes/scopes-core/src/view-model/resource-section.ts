@@ -164,8 +164,8 @@ const extraResourcesFor = <K extends Scope.MultiScope.Kind>(
  * deliberately does NOT follow `requested` alone: the subject switch re-homes the whole draft
  * between contexts, and a requested-but-deselected context lingering as an empty section is
  * exactly the patient/system mixing the switch exists to avoid. A live grant can still never
- * hide — it's in the draft. A context is only offered when the grantable `available` envelope
- * covers it. A shown section's resources union `requested ∪ draft ∪ extra`, so
+ * hide — it's in the draft. Any other context is only offered when the grantable `available`
+ * envelope covers it. A shown section's resources union `requested ∪ draft ∪ extra`, so
  * requested-but-pruned rows stay re-tickable and an expandable approval can add rows beyond
  * what was requested.
  */

@@ -115,7 +115,7 @@ describe('DeviceConsentCard', () => {
     expect(onDone).not.toHaveBeenCalled()
   })
 
-  test.each(['patient/Observation.r', 'patient/Observation.read'])(
+  test.each(['patient/Observation.r', 'patient/Observation.read', 'patient/*.r', 'patient/*.read'])(
     'a requested %s can be turned off, whatever spelling the allowed scopes have',
     async (patientScope) => {
       const { user } = renderCard(

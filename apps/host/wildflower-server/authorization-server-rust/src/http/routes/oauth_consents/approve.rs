@@ -131,7 +131,8 @@ pub(super) async fn handle_approve_oauth_consent(
         &id,
         ApproveOAuthConsentInput {
             owner_approved_scopes: body.approved_scopes,
-            patient: body.patient,
+            // An empty id names nobody.
+            patient: body.patient.filter(|patient| !patient.is_empty()),
             patient_limit: body.patient_limit,
             acknowledged_registration_change: body.acknowledged_registration_change,
             acknowledged_patient_access_widening: body.acknowledged_patient_access_widening,

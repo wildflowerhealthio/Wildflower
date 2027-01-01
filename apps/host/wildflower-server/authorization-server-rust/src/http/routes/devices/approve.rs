@@ -44,7 +44,8 @@ pub(super) async fn handle_approve_device_consent(
         &user_code,
         ApproveDeviceConsentInput {
             owner_approved_scopes: body.approved_scopes,
-            patient: body.patient,
+            // An empty id names nobody.
+            patient: body.patient.filter(|patient| !patient.is_empty()),
             patient_limit: body.patient_limit.unwrap_or_else(PatientLimit::nobody),
             device_name: body.device_name,
         },
