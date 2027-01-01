@@ -240,7 +240,8 @@ interface DecidableConsentProps {
 /**
  * The card for a consent this browser can decide. When the launch names the
  * patient, the card is given that patient, read by id; otherwise the patient
- * search the card shows when the request asks for a patient.
+ * search the card shows when the request asks for a patient. A reader who
+ * can't allow the request is shown no patient, so none is read.
  */
 const DecidableConsent = ({
   consent,

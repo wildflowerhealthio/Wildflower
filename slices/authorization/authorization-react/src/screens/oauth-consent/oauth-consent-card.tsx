@@ -46,7 +46,8 @@ interface OAuthConsentCardProps {
   readonly consentMutation: OAuthConsentMutation
   /**
    * The patients the patient bar offers. Read by the composing surface, which
-   * asks for them only when `consentAsksForPatient` says the bar can show.
+   * asks for them only when `consentAsksForPatient` says the bar can show and
+   * the reader can allow the request.
    */
   readonly patients: PatientOptionsState
   /** A name search beside the patient picker. Absent ⇒ the picker lists `patients` alone. */
