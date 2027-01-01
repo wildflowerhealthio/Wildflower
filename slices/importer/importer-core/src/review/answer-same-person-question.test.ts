@@ -35,6 +35,7 @@ import { planAsSuggestedOf, resolutionOf } from '../testing/resolve-plan.test-he
 import { answerSamePersonQuestion, combinedRecordOf } from './answer-same-person-question.ts'
 import { carryChoicesOver } from './carry-choices-over.ts'
 import { combineCandidatesOfType } from './combine-incoming-records.ts'
+import { countTotals } from './resolve/count-totals.ts'
 import * as ImportWrite from './resolve/import-write.ts'
 import * as ReviewMachine from './review-machine.ts'
 
@@ -170,7 +171,57 @@ describe('answerSamePersonQuestion', () => {
   })
 })
 
+describe('The edit a reviewer made of a record a question asks about', () => {
+  const edit = Option.some(detached(tyraWire('lab-tyra', { gender: 'other' })))
+  const withLabEdited = (plan: ImportPlan.Type): ImportPlan.Type =>
+    ImportPlan.setEdit(plan, keyOf(fromLab), edit)
+
+  it('should stay while nobody is combined with the record, ticked alone or not at all', () => {
+    // Act
+    const edits = [[fromLab], [], [fromPharmacy, fromClinic]].map(
+      (onePerson) => entryIn(answered(withLabEdited(asked()), onePerson), fromLab).edit
+    )
+    const answeredAgain = answered(withLabEdited(answered(asked(), [fromLab])), [])
+
+    // Assert
+    expect([...edits, entryIn(answeredAgain, fromLab).edit]).toEqual([edit, edit, edit, edit])
+  })
+
+  it('should be said to be removed by the answer that combines the record, kept record or not, and never the combined record of an answer before', () => {
+    // Arrange
+    const editsRemovedByAnswer = (
+      plan: ImportPlan.Type,
+      onePerson: readonly FileSetRecord.Type[]
+    ): readonly unknown[] =>
+      ReviewMachine.editsRemovedBy({
+        state: ReviewMachine.startReviewing(plannedBatchOf(plan)),
+        event: ReviewMachine.Event.SamePersonQuestionAnswered({
+          key: keyOf(fromLab),
+          answer: { onePerson: onePerson.map(keyOf), editOfCombined: Option.none() },
+        }),
+      })
+
+    // Act & Assert
+    expect({
+      kept: editsRemovedByAnswer(withLabEdited(asked()), [fromLab, fromPharmacy]),
+      alone: editsRemovedByAnswer(withLabEdited(asked()), [fromLab]),
+      ofAnswerBefore: editsRemovedByAnswer(answered(asked(), [fromLab, fromPharmacy]), [
+        fromPharmacy,
+        fromClinic,
+      ]),
+    }).toEqual({ kept: [keyOf(fromLab)], alone: [], ofAnswerBefore: [] })
+  })
+})
+
 describe('A record a same-person question asks about', () => {
+  it('should count as the reviewer’s to decide, before and after the answer', () => {
+    expect(
+      [asked(), answered(asked(), [fromLab, fromPharmacy])].map(
+        (plan) => countTotals(resolutionOf(plan)).overall.needsDecision
+      )
+    ).toEqual([3, 3])
+  })
+
   it('should be changed by its answer alone: no choice, reset, pick or combination of its own changes the plan', () => {
     // Arrange
     const { Event } = ReviewMachine

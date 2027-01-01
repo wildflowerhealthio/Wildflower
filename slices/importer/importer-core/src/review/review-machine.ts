@@ -301,6 +301,19 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
         Option.getOrElse(() => Machine.Outcome.Unchanged())
       )
 
+/** The keys of the records `answer` combines that the reviewer edited in `plan`, each on its own: not those an answer before it combined. */
+const editsCombinedAwayBy = (
+  plan: ImportPlan.Type,
+  { onePerson }: SamePersonQuestion.Answer
+): readonly RecordKey.Type[] =>
+  onePerson.length < 2
+    ? []
+    : onePerson.filter(
+        (key) =>
+          Option.exists(ImportPlan.get(plan, key), RecordReviewed.isEdited) &&
+          !isCombinedByAnswer(plan, key)
+      )
+
 /**
  * The keys of the records whose edit `event` removes from `state`'s plan:
  * those edited in it whose edit the plan `event` changes it to
@@ -309,7 +322,11 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
  *
  * @remarks
  * A choice removes an edit when it moves where the edit starts: its own
- * record's, or a later record's into the same existing record.
+ * record's, or a later record's into the same existing record. An answer to
+ * a same-person question removes the edits of the records it combines. One
+ * of them is edited to the combined record then, which is not the edit the
+ * reviewer made of it; and a combined record's edit is the answer's, so a
+ * new answer is not said to remove it ({@link editsCombinedAwayBy}).
  */
 const editsRemovedBy = ({
   state,
@@ -322,7 +339,10 @@ const editsRemovedBy = ({
     planChangedBy({ state, event }),
     Option.match({
       onNone: () => [],
-      onSome: (after) => ImportPlan.keysWithEditRemoved({ before: state.review.plan, after }),
+      onSome: (after) =>
+        event._tag === 'SamePersonQuestionAnswered'
+          ? editsCombinedAwayBy(state.review.plan, event.answer)
+          : ImportPlan.keysWithEditRemoved({ before: state.review.plan, after }),
     })
   )
 

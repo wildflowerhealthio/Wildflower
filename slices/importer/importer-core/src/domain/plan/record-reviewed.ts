@@ -133,6 +133,10 @@ const isChanged = (holder: Type): boolean =>
 const isAskedOfReviewer = (holder: Type): boolean =>
   Suggestion.isAskedOfReviewer(reviewOf(holder).suggestion.reason)
 
+/** Whether `holder`'s record is the reviewer's to decide, on a card of its own or on its same-person question's (`Suggestion.isLeftToReviewer`). It stays true once they chose. */
+const isLeftToReviewer = (holder: Type): boolean =>
+  Suggestion.isLeftToReviewer(reviewOf(holder).suggestion.reason)
+
 /** The reviewer's edit of `holder`'s incoming resource; `None` while they made none. */
 const editIfAny = (holder: Type): Option.Option<FhirResource> => reviewOf(holder).edit
 
@@ -152,6 +156,7 @@ export {
   effectiveChoiceOf,
   isAskedOfReviewer,
   isChanged,
+  isLeftToReviewer,
   isEdited,
   isCombinedIntoIncoming,
   isUndecided,

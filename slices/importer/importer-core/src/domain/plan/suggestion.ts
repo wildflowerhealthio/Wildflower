@@ -139,6 +139,10 @@ const isAskedOfReviewer = (reason: Reason): reason is AskedOfReviewerReason =>
     NoMatch: () => false,
   })
 
+/** Whether a record suggested for `reason` is the reviewer's to decide: on a card of its own ({@link isAskedOfReviewer}), or on its question's (`AskedWhetherSamePerson`). */
+const isLeftToReviewer = (reason: Reason): boolean =>
+  isAskedOfReviewer(reason) || reason._tag === 'AskedWhetherSamePerson'
+
 /**
  * Whether a record suggested for `reason` keeps an import with no reviewer
  * from writing anything: one asked of the reviewer whose answer decides
@@ -164,6 +168,7 @@ export {
   AskedWhetherSamePerson,
   blocksImportWithNoReviewer,
   isAskedOfReviewer,
+  isLeftToReviewer,
   isSavedAsNewWithNoReviewer,
   make,
   matchesOf,

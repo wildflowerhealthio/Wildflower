@@ -25,11 +25,15 @@ interface OnePersonCombined {
   readonly combination: SynthesizedCombination
 }
 
+/** Those of `onePerson` an answer combines: all of them, or none for one ticked alone, who is saved on their own. */
+const combinedBy = (onePerson: readonly RecordKey.Type[]): readonly RecordKey.Type[] =>
+  onePerson.length > 1 ? onePerson : []
+
 /**
  * `plan` with every record `question` asks about saved as new and unedited,
  * but for the edits of those neither `plan`'s answer nor `onePerson`
- * combines: each such edit is of a person saved on their own, before and
- * after.
+ * combines ({@link combinedBy}): each such edit is of a person saved on
+ * their own, before and after.
  */
 const withEachSavedAsNew = (
   plan: ImportPlan.Type,
@@ -37,8 +41,11 @@ const withEachSavedAsNew = (
   onePerson: readonly RecordKey.Type[]
 ): ImportPlan.Type =>
   [
-    ...onePerson,
-    ...Option.match(answer, { onNone: () => [], onSome: (before) => before.onePerson }),
+    ...combinedBy(onePerson),
+    ...Option.match(answer, {
+      onNone: () => [],
+      onSome: (before) => combinedBy(before.onePerson),
+    }),
   ].reduce(
     (unedited, key) => ImportPlan.setEdit(unedited, key, Option.none()),
     ImportPlan.choose(plan, question.recordKeys, RecordChoice.SaveAsNewRecord())
