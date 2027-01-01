@@ -75,6 +75,8 @@ const stubConsentMutation = (error: Error | null): OAuthConsentMutation => ({
 
 /** The patients the composer lists. */
 let patientOptions: readonly PatientOption[] = []
+/** The patients the composer has read by id, of those the app is already allowed for. */
+let alreadyAllowedPatients: readonly PatientOption[] = []
 /** Whether the patient list is still being read. */
 let patientsLoading = false
 /** The patient list's read failure, or `null` when it reads. */
@@ -87,6 +89,7 @@ let launchPatientName: LaunchPatientNameRead = LaunchPatientNameRead.Read({
 beforeEach(() => {
   mutationError = null
   patientOptions = []
+  alreadyAllowedPatients = []
   patientsLoading = false
   patientsError = null
   launchPatientName = LaunchPatientNameRead.Read({
@@ -158,6 +161,8 @@ describe('OAuthConsentCard — patient search', () => {
         patients={{ options: [], loading: false, error: null }}
         patientSearch={patientSearch}
         launchPatientName={LaunchPatientNameRead.Reading()}
+
+        alreadyAllowedPatients={[]}
         onDone={vi.fn()}
         onAskOwner={vi.fn()}
       />
@@ -199,6 +204,8 @@ describe('OAuthConsentCard — searching for a patient', () => {
       patients={{ options: patients, loading: false, error: null }}
       patientSearch={{ name, onNameChange }}
       launchPatientName={LaunchPatientNameRead.Reading()}
+
+      alreadyAllowedPatients={[]}
       onDone={vi.fn()}
       onAskOwner={vi.fn()}
     />
@@ -679,6 +686,8 @@ describe('OAuthConsentCard — registration warning', () => {
             consentMutation={stubConsentMutation(null)}
             patients={{ options: [], loading: false, error: null }}
             launchPatientName={launchPatientName}
+
+            alreadyAllowedPatients={alreadyAllowedPatients}
             onDone={vi.fn()}
             onAskOwner={vi.fn()}
           />
@@ -710,8 +719,10 @@ describe('OAuthConsentCard — a sign-in no launch started', () => {
       'Tick at least one patient, or choose Anyone.'
     )
 
+    expect(screen.queryByText(/^This sign-in is for/)).toBeNull()
     await user.click(patientTick('Jordan Lee'))
     expect(screen.queryByRole('note')).toBeNull()
+    expect(screen.getByText('This sign-in is for Jordan Lee')).toBeDefined()
     expect(allowButton().disabled).toBe(false)
     await user.click(allowButton())
 
@@ -991,6 +1002,8 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     expect(patientTick('Ada Lovelace').checked).toBe(true)
     expect(patientTick('Ada Lovelace').disabled).toBe(true)
     expect(patientTick('Grace Hopper').checked).toBe(false)
+    // Ada is the only one the sign-in can be for, and the card names her.
+    expect(screen.getByText('This sign-in is for Ada Lovelace')).toBeDefined()
     expect(
       screen.getByText(
         "Fitbit Sync is already allowed for the patients whose ticks can't be taken off. Allowing this only adds patients."
@@ -1194,6 +1207,31 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     expect(patientTick('pat-unlisted').checked).toBe(true)
     expect(patientTick('pat-unlisted').disabled).toBe(true)
     expect(signInChoice()).not.toBeNull()
+  })
+
+  test('that row carries their name and birth date once the composer has read them by id', () => {
+    alreadyAllowedPatients = [
+      { id: 'pat-unlisted', displayName: 'Rosalind Franklin', birthDate: '1920-07-25' },
+    ]
+    renderCard(
+      makeConsent({
+        scopes: ['patient/Observation.r'],
+        launchBoundPatient: null,
+        standingPatientAccess: {
+          patientLimit: { kind: 'patients', ids: ['pat-unlisted'] },
+          scopes: ['patient/Observation.rs'],
+        },
+      }),
+      vi.fn()
+    )
+
+    expect(patientTick('Rosalind Franklin · born 1920-07-25').disabled).toBe(true)
+    // Nobody else is ticked, so the sign-in is theirs, and the card says so.
+    expect(
+      screen.getByText('This sign-in is for Rosalind Franklin · born 1920-07-25')
+    ).toBeDefined()
+    expect(signInChoice()).toBeNull()
+    expect(allowButton().disabled).toBe(false)
   })
 
   test('an app already allowed for anyone opens on Anyone, with nothing else to choose', async () => {
@@ -1740,6 +1778,8 @@ const renderCard = (
       consentMutation={stubConsentMutation(mutationError)}
       patients={{ options: patientOptions, loading: patientsLoading, error: patientsError }}
       launchPatientName={launchPatientName}
+
+      alreadyAllowedPatients={alreadyAllowedPatients}
       onDone={onDone}
       onAskOwner={onAskOwner}
     />,

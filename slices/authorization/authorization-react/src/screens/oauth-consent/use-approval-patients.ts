@@ -24,6 +24,8 @@ interface UseApprovalPatientsOptions {
   readonly listedPatients: readonly PatientOption[]
   /** The limit the app's standing grant already holds, or `null` when it has none. */
   readonly standingPatientLimit: PatientLimit.Type | null
+  /** The patients `standingPatientLimit` admits, as far as they have been read by id. */
+  readonly alreadyAllowedPatients: readonly PatientOption[]
 }
 
 /** Whom a consent card's approval is for, and what the card shows to choose them. */
@@ -51,7 +53,7 @@ interface ApprovalPatients {
   /**
    * The patients the limit's checklist offers: the launch's patient, the
    * server's, then any already allowed that the server's list doesn't reach,
-   * under their ids.
+   * as read by id, or under their ids.
    */
   readonly checklistPatients: readonly PatientOption[]
   /**
@@ -120,6 +122,7 @@ const useApprovalPatients = ({
   launchPatientName,
   listedPatients,
   standingPatientLimit,
+  alreadyAllowedPatients,
 }: UseApprovalPatientsOptions): ApprovalPatients => {
   const asksForPatientLimit = useMemo(() => approvalTakesPatient(draft), [draft])
   const offersOptionalPatient =
@@ -144,7 +147,8 @@ const useApprovalPatients = ({
 
   // The launch's patient leads, as the server's list has them; where it
   // doesn't reach them, as their own read has them. A patient already
-  // allowed whom the list doesn't reach goes last, under their id.
+  // allowed whom the list doesn't reach goes last, as read by id, or under
+  // their id until they are.
   const checklistPatients = [
     ...Array.fromNullable(launchPatientId).map(
       (patientId) =>
@@ -158,7 +162,13 @@ const useApprovalPatients = ({
           patientId !== launchPatientId &&
           !listedPatients.some((patient) => patient.id === patientId)
       )
-      .map((patientId) => ({ id: patientId, displayName: patientId })),
+      .map(
+        (patientId) =>
+          alreadyAllowedPatients.find((patient) => patient.id === patientId) ?? {
+            id: patientId,
+            displayName: patientId,
+          }
+      ),
   ]
   const signInCandidates = checklistPatients.filter((patient) =>
     PatientLimit.admits(chosenPatientLimit, patient.id)

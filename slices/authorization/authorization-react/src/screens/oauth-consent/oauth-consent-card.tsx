@@ -61,6 +61,12 @@ interface OAuthConsentCardProps {
    * them. Unused when the launch names nobody.
    */
   readonly launchPatientName: LaunchPatientNameRead
+  /**
+   * The patients the app's standing grant already admits, as far as the
+   * composing surface has read them by id. One it hasn't read is named by
+   * their id.
+   */
+  readonly alreadyAllowedPatients: PatientOptionsState['options']
   readonly onDone: (result: OAuthConsentResult) => void
   /**
    * Hand the request to the server's Owner, for a reader whose token lacks
@@ -110,6 +116,7 @@ const OAuthConsentCard = ({
   patients: patientOptions,
   patientSearch,
   launchPatientName,
+  alreadyAllowedPatients,
   onDone,
   onAskOwner,
 }: OAuthConsentCardProps): JSX.Element => {
@@ -148,6 +155,7 @@ const OAuthConsentCard = ({
     launchPatientId,
     launchPatientName,
     listedPatients: patientOptions.options,
+    alreadyAllowedPatients,
     standingPatientLimit: consent.standingPatientAccess?.patientLimit ?? null,
   })
   // What approving gives a patient beyond what the card names. The Owner

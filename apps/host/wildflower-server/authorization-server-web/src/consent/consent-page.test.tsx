@@ -781,3 +781,67 @@ describe('ConsentPage — the patients a limit is chosen from', () => {
     expect(await screen.findByRole('checkbox', { name: 'Jordan Lee' })).toBeDefined()
   })
 })
+
+describe('ConsentPage — patients the app is already allowed for', () => {
+  const holding = serverHolding(
+    {
+      ...consentFor(['patient/Observation.r']),
+      standingPatientAccess: {
+        patientLimit: { kind: 'patients', ids: ['pat-8', 'pat-9'] },
+        scopes: ['patient/Observation.rs'],
+      },
+    },
+    { status: 'denied' }
+  )
+  const byIdReads = (): readonly string[] =>
+    seen.filter((request) => request.query.includes('_id=')).map((request) => request.query)
+
+  test("those the server's list doesn't reach are read by id in one search, for their rows", async () => {
+    answer = (request) =>
+      request.path === '/Patient' && request.query.includes('_id=')
+        ? {
+            status: 200,
+            body: {
+              resourceType: 'Bundle',
+              entry: [
+                {
+                  resource: {
+                    resourceType: 'Patient',
+                    id: 'pat-9',
+                    name: [{ text: 'Rosalind Franklin' }],
+                    birthDate: '1920-07-25',
+                  },
+                },
+              ],
+            },
+          }
+        : holding(request)
+    renderPage()
+
+    const franklin = await screen.findByRole<HTMLInputElement>('checkbox', {
+      name: 'Rosalind Franklin · born 1920-07-25',
+    })
+    expect(franklin.checked).toBe(true)
+    expect(franklin.disabled).toBe(true)
+    // One the search doesn't find keeps a row under their id.
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'pat-8' }).checked).toBe(true)
+    expect(byIdReads()).toEqual(['_id=pat-8%2Cpat-9&_count=2'])
+  })
+
+  test('when that read fails, their rows stay under their ids and the sign-in can still be theirs', async () => {
+    answer = (request) =>
+      request.path === '/Patient' && request.query.includes('_id=')
+        ? { status: 403, body: {} }
+        : holding(request)
+    renderPage()
+
+    const byId = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'pat-9' })
+    await waitFor(() => {
+      expect(byIdReads().length).toBeGreaterThan(0)
+    })
+
+    expect(byId.checked).toBe(true)
+    expect(screen.getByRole('radiogroup', { name: 'This sign-in is for' })).toBeDefined()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})

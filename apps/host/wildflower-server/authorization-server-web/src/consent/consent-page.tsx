@@ -18,6 +18,7 @@ import { useEffect, useState, type JSX } from 'react'
 
 import { followableClientCallback } from '../client-callback.ts'
 import { DecidedThenBack } from '../decided-then-back.tsx'
+import { searchPatientsByIds } from '../patient-reads.ts'
 import { useLaunchPatientNameRead } from '../use-launch-patient-name-read.ts'
 import { usePatientSearch } from '../use-patient-search.ts'
 import styles from './consent-page.module.css'
@@ -263,6 +264,16 @@ const DecidableConsent = ({
     launchBoundPatient,
     enabled: showsPatient,
   })
+  // The patients the app's grant already admits have rows on the card's
+  // checklist whether or not the list above reaches them, so they are read
+  // by id. Until that read lands, and if it fails, the card names them by id.
+  const standingLimit = consent.standingPatientAccess?.patientLimit
+  const alreadyAllowedIds = standingLimit?.kind === 'patients' ? standingLimit.ids : []
+  const alreadyAllowedPatientsQuery = useQuery({
+    queryKey: ['authorization-pages', 'patients-by-id', alreadyAllowedIds],
+    queryFn: () => runAuthed(searchPatientsByIds(alreadyAllowedIds)),
+    enabled: showsPatient && consentListsPatients(consent) && alreadyAllowedIds.length > 0,
+  })
   return (
     <OAuthConsentCard
       consent={consent}
@@ -270,6 +281,7 @@ const DecidableConsent = ({
       patients={patients}
       patientSearch={patientSearch}
       launchPatientName={launchPatientName}
+      alreadyAllowedPatients={alreadyAllowedPatientsQuery.data ?? []}
       onDone={onDone}
       onAskOwner={onAskOwner}
     />
