@@ -8,12 +8,12 @@ import {
 } from '@wildflowerhealthio/react-tundraish'
 import { Grant, GrantDraft, ScopeRequest } from '@wildflowerhealthio/scopes-core'
 import type { PatientOption } from '@wildflowerhealthio/scopes-react'
-import { FastCheck as fc } from 'effect'
+import { FastCheck as fc, Option } from 'effect'
 import { type JSX, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import type { OAuthConsentResource, OAuthConsentResult } from '../../queries/index.ts'
-import type { LaunchPatientName } from '../patient-bar/index.ts'
+import { LaunchPatientRead } from '../patient-bar/index.ts'
 import { consentAsksForPatient } from './consent-asks-for-patient.ts'
 import { OAuthConsentCard, type OAuthConsentMutation } from './oauth-consent-card.tsx'
 
@@ -76,14 +76,16 @@ const stubConsentMutation = (error: Error | null): OAuthConsentMutation => ({
 let patientOptions: readonly PatientOption[] = []
 /** The patient list's read failure, or `null` when it reads. */
 let patientsError: Error | null = null
-/** The launch's patient's name as the composer read it; absent by default. */
-let launchPatientName: LaunchPatientName | undefined = undefined
+/** How far the composer has read the name of the patient a consent's launch names. */
+let launchPatientReadOf: (patientId: string) => LaunchPatientRead = (patientId) =>
+  LaunchPatientRead.Read({ patientId, displayName: 'Jordan Lee' })
 
 beforeEach(() => {
   mutationError = null
   patientOptions = []
   patientsError = null
-  launchPatientName = undefined
+  launchPatientReadOf = (patientId) =>
+    LaunchPatientRead.Read({ patientId, displayName: 'Jordan Lee' })
   // jsdom doesn't implement scrollIntoView; the card calls it to bring the error
   // banner / patient bar into view. Stub it so those code paths don't throw (and
   // so tests can assert the scroll-into-view happened).
@@ -147,6 +149,7 @@ describe('OAuthConsentCard — patient search', () => {
         consentMutation={{ mutate: vi.fn(), isPending: false, error: null }}
         patients={{ options: [], loading: false, error: null }}
         patientSearch={patientSearch}
+        launchPatient={Option.none()}
         onDone={vi.fn()}
         onAskOwner={vi.fn()}
       />
@@ -186,6 +189,7 @@ describe('OAuthConsentCard — searching for a patient', () => {
       consentMutation={{ mutate: vi.fn(), isPending: false, error: null }}
       patients={{ options: patients, loading: false, error: null }}
       patientSearch={{ name, onNameChange: vi.fn() }}
+      launchPatient={Option.none()}
       onDone={vi.fn()}
       onAskOwner={vi.fn()}
     />
@@ -646,6 +650,7 @@ describe('OAuthConsentCard — registration warning', () => {
             })}
             consentMutation={stubConsentMutation(null)}
             patients={{ options: [], loading: false, error: null }}
+            launchPatient={Option.some(launchPatientReadOf('pat-launch'))}
             onDone={vi.fn()}
             onAskOwner={vi.fn()}
           />
@@ -1017,22 +1022,23 @@ describe('OAuthConsentCard — optional launch patient', () => {
   })
 })
 
-// A requested v2 scope set over the real catalog × contexts × cruds letters.
-const contextArb = fc.constantFrom('patient', 'user', 'system')
-const resourceNameArb = fc.constantFrom('Observation', 'Condition', 'Encounter', 'Patient')
-const lettersArb = fc.uniqueArray(fc.constantFrom('c', 'r', 'u', 'd', 's'), { minLength: 1 })
-const scopeStringArb = fc
-  .record({ context: contextArb, name: resourceNameArb, letters: lettersArb })
-  .map(({ context, name, letters }) => `${context}/${name}.${letters.join('')}`)
-const requestedArb = fc.uniqueArray(scopeStringArb, { minLength: 1, maxLength: 5 })
-
 describe('OAuthConsentCard — a launch that names its patient', () => {
   /** The text of the line naming the launch's patient. */
   const launchPatientLine = (): string | null =>
-    screen.getByText('Patient').nextElementSibling?.textContent ?? null
+    within(screen.getByRole('group', { name: 'Patient' })).getByText(/^Opened for/).textContent
+
+  /** A request for `patient/Observation.r` from an app already allowed `patient/*.cruds` for Ada. */
+  const launchedForGraceBesideAda = (scopes: readonly string[]): OAuthConsentResource =>
+    makeConsent({
+      scopes,
+      launchBoundPatient: 'grace',
+      standingPatientAccess: {
+        patientLimit: { kind: 'patients', ids: ['ada'] },
+        scopes: ['patient/*.cruds'],
+      },
+    })
 
   test('names the patient, fixed, with nobody to search for or pick', async () => {
-    launchPatientName = { displayName: 'Jordan Lee', loading: false }
     const { user } = renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
 
     expect(launchPatientLine()).toBe('Opened for Jordan Lee')
@@ -1045,54 +1051,88 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
     })
   })
 
-  test('says who the launch is for, and approves for them, with no patient/ scope', async () => {
-    launchPatientName = { displayName: 'Jordan Lee', loading: false }
-    const { user } = renderCard(
-      makeConsent({ scopes: ['system/Observation.r', 'openid'] }),
-      vi.fn()
-    )
+  test.each([[['system/Observation.r', 'openid']], [['launch/patient']]])(
+    'says who the launch is for, and approves for them, asking for %j',
+    async (scopes) => {
+      const { user } = renderCard(makeConsent({ scopes }), vi.fn())
 
-    expect(launchPatientLine()).toBe('Opened for Jordan Lee')
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
-    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
-      kind: 'approve',
-      payload: { patient: 'pat-launch', patientLimit: { kind: 'patients', ids: ['pat-launch'] } },
-    })
-  })
+      expect(launchPatientLine()).toBe('Opened for Jordan Lee')
+      expect(screen.queryByRole('button', { name: /No patient/ })).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Allow access' }))
+      expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+        kind: 'approve',
+        payload: { patient: 'pat-launch', patientLimit: { kind: 'patients', ids: ['pat-launch'] } },
+      })
+    }
+  )
 
   test.each([
-    [{ displayName: null, loading: true }, 'Opened for a patient. Reading their name…'],
+    ['reading', LaunchPatientRead.Reading, 'Opened for a patient. Reading their name…'],
     [
-      { displayName: null, loading: false },
+      'unreadable',
+      LaunchPatientRead.Unreadable,
       "Opened for the patient pat-launch. Couldn't read their name.",
     ],
-    [undefined, 'Opened for the patient pat-launch'],
-  ])('while their name is %o, says %s', (name, line) => {
-    launchPatientName = name
+  ])('while their name is %s, says so', (_state, readOf, line) => {
+    launchPatientReadOf = (patientId) => readOf({ patientId })
     renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
 
     expect(launchPatientLine()).toBe(line)
   })
 
-  test("the callout names the launch's patient", () => {
-    launchPatientName = { displayName: 'Grace Hopper', loading: false }
+  test('a reader who cannot allow is shown no patient line', () => {
     renderCard(
       makeConsent({
         scopes: ['patient/Observation.r'],
-        launchBoundPatient: 'grace',
-        standingPatientAccess: {
-          patientLimit: { kind: 'patients', ids: ['ada'] },
-          scopes: ['patient/*.cruds'],
-        },
+        missingApprovalScopes: ['wildflower/Grant.c'],
       }),
       vi.fn()
     )
 
+    expect(screen.queryByRole('group', { name: 'Patient' })).toBeNull()
+  })
+
+  test("the callout names the launch's patient, by id until their name is read", () => {
+    launchPatientReadOf = (patientId) => LaunchPatientRead.Unreadable({ patientId })
+    renderCard(launchedForGraceBesideAda(['patient/Observation.r']), vi.fn())
+
+    expect(
+      within(screen.getByRole('note')).getByText(/all of\s+this access to grace's records/)
+    ).toBeDefined()
+  })
+
+  test('with no patient/ scope, adding them to the limit still takes the acknowledgment', async () => {
+    launchPatientReadOf = (patientId) =>
+      LaunchPatientRead.Read({ patientId, displayName: 'Grace Hopper' })
+    const { user } = renderCard(launchedForGraceBesideAda(['system/Observation.r']), vi.fn())
+
     expect(
       within(screen.getByRole('note')).getByText(/all of\s+this access to Grace Hopper's records/)
     ).toBeDefined()
+    const allow = screen.getByRole<HTMLButtonElement>('button', { name: 'Allow access' })
+    expect(allow.disabled).toBe(true)
+    await user.click(screen.getByRole('checkbox', { name: /all of this access/ }))
+    await user.click(allow)
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: {
+        approvedScopes: ['system/Observation.r'],
+        patient: 'grace',
+        patientLimit: { kind: 'patients', ids: ['grace'] },
+        acknowledgedPatientAccessWidening: true,
+      },
+    })
   })
 })
+
+// A requested v2 scope set over the real catalog × contexts × cruds letters.
+const contextArb = fc.constantFrom('patient', 'user', 'system')
+const resourceNameArb = fc.constantFrom('Observation', 'Condition', 'Encounter', 'Patient')
+const lettersArb = fc.uniqueArray(fc.constantFrom('c', 'r', 'u', 'd', 's'), { minLength: 1 })
+const scopeStringArb = fc
+  .record({ context: contextArb, name: resourceNameArb, letters: lettersArb })
+  .map(({ context, name, letters }) => `${context}/${name}.${letters.join('')}`)
+const requestedArb = fc.uniqueArray(scopeStringArb, { minLength: 1, maxLength: 5 })
 
 describe('OAuthConsentCard — property (end-to-end seeding)', () => {
   test('the seeded approve payload always stays within the requested envelope', async () => {
@@ -1154,7 +1194,9 @@ const renderCard = (
       consent={consent}
       consentMutation={stubConsentMutation(mutationError)}
       patients={{ options: patientOptions, loading: false, error: patientsError }}
-      launchPatientName={launchPatientName}
+      launchPatient={Option.fromNullable(consent.launchBoundPatient).pipe(
+        Option.map(launchPatientReadOf)
+      )}
       onDone={onDone}
       onAskOwner={onAskOwner}
     />,

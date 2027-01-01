@@ -6,6 +6,7 @@
 
 export { approvalTakesPatient } from './approval-takes-patient.ts'
 export { hasPatientContextScope } from './has-patient-context-scope.ts'
-export { LaunchPatient, type LaunchPatientName } from './launch-patient.tsx'
+export { LaunchPatient } from './launch-patient.tsx'
+export { LaunchPatientRead, launchPatientNameOf } from './launch-patient-read.ts'
 export { PatientBar, type PatientNameSearch, type PatientOptionsState } from './patient-bar.tsx'
 export { useDraftPatient } from './use-draft-patient.ts'

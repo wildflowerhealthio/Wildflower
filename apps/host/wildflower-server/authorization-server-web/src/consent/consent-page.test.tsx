@@ -562,4 +562,18 @@ describe('ConsentPage — patient search', () => {
     })
     expect(seen.some((request) => request.path === '/Patient')).toBe(false)
   })
+
+  test("a launch's patient the server won't give says so by id, at once", async () => {
+    const holding = serverHolding(
+      { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
+      { status: 'denied' }
+    )
+    answer = (request) =>
+      request.path === '/Patient/pat-1' ? { status: 404, body: {} } : holding(request)
+    renderPage()
+
+    const line = await screen.findByText(/Couldn't read their name/)
+    expect(line.textContent).toBe("Opened for the patient pat-1. Couldn't read their name.")
+    expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(1)
+  })
 })

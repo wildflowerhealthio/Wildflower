@@ -59,6 +59,7 @@ export {
 
 // The patients and name search either card's patient bar takes from the
 // surface that reads them.
+export { LaunchPatientRead } from './screens/patient-bar/index.ts'
 export type { PatientNameSearch, PatientOptionsState } from './screens/patient-bar/index.ts'
 
 // The device-consent card and the code entry before it, for a surface that

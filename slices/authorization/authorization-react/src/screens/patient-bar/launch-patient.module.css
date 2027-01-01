@@ -8,12 +8,7 @@
 }
 
 .launch-patient__eyebrow {
-  margin: 0 0 var(--space-2);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-1);
-  letter-spacing: var(--letter-spacing-4);
-  text-transform: uppercase;
-  color: var(--color-neutral-5);
+  composes: patient-bar__eyebrow from './patient-bar.module.css';
 }
 
 .launch-patient__line {
