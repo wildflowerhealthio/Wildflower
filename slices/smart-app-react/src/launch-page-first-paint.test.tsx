@@ -1,0 +1,104 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { render } from '@testing-library/react'
+import { describe, expect, it } from 'vite-plus/test'
+
+import { FIRST_PAINT_MARKUP, FIRST_PAINT_STYLE } from '../../../vite.launch-page-first-paint.ts'
+import { LaunchPage } from './launch-page.tsx'
+
+// Read from disk: Vitest stubs CSS imports to an empty string.
+const read = (relative: string): string => readFileSync(join(import.meta.dirname, relative), 'utf8')
+
+/** The declarations of `selector`'s rule in `css`, sorted, comments dropped. */
+const declarationsOf = (css: string, selector: string): readonly string[] => {
+  const withoutComments = css.replaceAll(/\/\*[\s\S]*?\*\//g, '')
+  const rule = new RegExp(`(?:^|\\n)\\${selector}\\s*\\{([^}]*)\\}`).exec(withoutComments)
+  return (rule?.[1] ?? '')
+    .split(';')
+    .map((declaration) => declaration.trim().replaceAll(/\s+/g, ' '))
+    .filter((declaration) => declaration !== '')
+    .toSorted()
+}
+
+const brandBar = read('../../branding/branding-react/src/brand-bar.module.css')
+
+/** One rule of the HTML's own style, and the launch page's rule it repeats. */
+interface RepeatedRule {
+  readonly firstPaintSelector: string
+  readonly moduleCss: string
+  readonly moduleSelector: string
+  /** Declarations only the bar's link needs; the HTML draws a `div` there. */
+  readonly linkOnly: readonly string[]
+}
+
+const REPEATED_RULES: readonly RepeatedRule[] = [
+  {
+    firstPaintSelector: '.first-paint__bar',
+    moduleCss: brandBar,
+    moduleSelector: '.brand-bar',
+    linkOnly: [],
+  },
+  {
+    firstPaintSelector: '.first-paint__home',
+    moduleCss: brandBar,
+    moduleSelector: '.brand-bar__home',
+    linkOnly: ['text-decoration: none'],
+  },
+  {
+    firstPaintSelector: '.first-paint__wordmark',
+    moduleCss: brandBar,
+    moduleSelector: '.brand-bar__wordmark',
+    linkOnly: [],
+  },
+  {
+    firstPaintSelector: '.first-paint__icon',
+    moduleCss: read('../../branding/branding-react/src/app-icon.module.css'),
+    moduleSelector: '.app-icon',
+    linkOnly: [],
+  },
+  {
+    firstPaintSelector: '.first-paint__page',
+    moduleCss: read('./launch-page.module.css'),
+    moduleSelector: '.launch-page',
+    linkOnly: [],
+  },
+  {
+    firstPaintSelector: '.first-paint__status',
+    moduleCss: read('./read-status-lines.module.css'),
+    moduleSelector: '.status',
+    linkOnly: [],
+  },
+]
+
+describe('the launch page drawn by the HTML', () => {
+  it.each(REPEATED_RULES)(
+    'should style $firstPaintSelector as the launch page styles its own',
+    ({ firstPaintSelector, moduleCss, moduleSelector, linkOnly }) => {
+      // Act
+      const firstPaint = declarationsOf(FIRST_PAINT_STYLE, firstPaintSelector)
+      const launchPage = declarationsOf(moduleCss, moduleSelector)
+
+      // Assert — React's first commit then moves nothing.
+      expect(launchPage).not.toHaveLength(0)
+      expect(firstPaint).toEqual(
+        launchPage.filter((declaration) => !linkOnly.includes(declaration))
+      )
+    }
+  )
+
+  it('should say what the launch page says, around the same icon', () => {
+    // Arrange
+    const firstPaint = document.createElement('div')
+    firstPaint.innerHTML = FIRST_PAINT_MARKUP
+
+    // Act
+    const { container } = render(<LaunchPage />)
+
+    // Assert
+    expect(firstPaint.textContent).toBe(container.textContent)
+    const iconOf = (page: Element): readonly (string | null | undefined)[] =>
+      ['src', 'width', 'height'].map((name) => page.querySelector('img')?.getAttribute(name))
+    expect(iconOf(firstPaint)).toEqual(iconOf(container))
+  })
+})
