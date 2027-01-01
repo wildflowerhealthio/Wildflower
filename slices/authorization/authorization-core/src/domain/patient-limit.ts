@@ -23,14 +23,20 @@ const PatientLimitSchema = Schema.Union(
 
 type PatientLimitType = typeof PatientLimitSchema.Type
 
+/** The limit admitting every patient. */
+const anyone: PatientLimitType = { kind: 'anyone' }
+
+/** The limit admitting the patients `patientIds` and nobody else. */
+const onlyPatients = (patientIds: readonly string[]): PatientLimitType => ({
+  kind: 'patients',
+  ids: patientIds,
+})
+
 /** The limit admitting nobody. */
-const nobody: PatientLimitType = { kind: 'patients', ids: [] }
+const nobody: PatientLimitType = onlyPatients([])
 
 /** The limit admitting `patientId` alone. */
-const onlyPatient = (patientId: string): PatientLimitType => ({
-  kind: 'patients',
-  ids: [patientId],
-})
+const onlyPatient = (patientId: string): PatientLimitType => onlyPatients([patientId])
 
 /** Whether `limit` admits the patient `patientId`. */
 const admits = (limit: PatientLimitType, patientId: string): boolean =>
@@ -41,4 +47,19 @@ const admits = (limit: PatientLimitType, patientId: string): boolean =>
     })
   )
 
-export { admits, nobody, onlyPatient, PatientLimitSchema as Schema, type PatientLimitType as Type }
+/** Whether `limit` admits somebody `other` does not. */
+const admitsSomeoneOutside = (limit: PatientLimitType, other: PatientLimitType): boolean =>
+  limit.kind === 'anyone'
+    ? other.kind !== 'anyone'
+    : limit.ids.some((patientId) => !admits(other, patientId))
+
+export {
+  admits,
+  admitsSomeoneOutside,
+  anyone,
+  nobody,
+  onlyPatient,
+  onlyPatients,
+  PatientLimitSchema as Schema,
+  type PatientLimitType as Type,
+}

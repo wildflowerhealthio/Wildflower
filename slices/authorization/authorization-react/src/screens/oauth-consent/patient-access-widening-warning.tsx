@@ -30,7 +30,7 @@ interface PatientAccessWideningWarningProps {
 const PatientAccessWideningWarning = ({
   appName,
   patientName,
-  widening: { standingScopesForPatient, addedScopesForOthers },
+  widening: { standingScopesForAddedPatients, addedScopesForOthers },
   acknowledged,
   onAcknowledgeChange,
 }: PatientAccessWideningWarningProps): JSX.Element => (
@@ -41,13 +41,13 @@ const PatientAccessWideningWarning = ({
       </span>
       {appName} has the same access for everyone it is allowed for
     </p>
-    {standingScopesForPatient.length === 0 ? null : (
+    {standingScopesForAddedPatients.length === 0 ? null : (
       <>
         <p className={styles['body']}>
           {appName} was already allowed the access below. Allowing it for {patientName} gives it all
           of this access to {patientName}'s records, whatever you choose further down.
         </p>
-        <ScopeList scopes={standingScopesForPatient} />
+        <ScopeList scopes={standingScopesForAddedPatients} />
       </>
     )}
     {addedScopesForOthers.length === 0 ? null : (

@@ -65,7 +65,7 @@ Both flows' approvals ask this of the limit they approve, before anything is wri
 
 #### `would_widen_patient_access`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/grant.rs AuthorizationCodeGrant::would_widen_patient_access tests="tests::the_shared_widening_cases_hold tests::an_approval_for_several_or_anyone_widens_by_whoever_it_leaves_out"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/grant.rs AuthorizationCodeGrant::would_widen_patient_access tests="tests::the_shared_widening_cases_hold"}}
 
 ### `DeviceGrant`
 

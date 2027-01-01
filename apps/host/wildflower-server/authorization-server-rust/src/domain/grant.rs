@@ -527,41 +527,6 @@ mod tests {
         );
     }
 
-    /// An approval may set a limit of several patients, or of anyone. It takes
-    /// an acknowledgement when that admits anybody new to the standing
-    /// `patient/` scopes, or adds one while the grant's limit holds anybody it
-    /// leaves out. An approval for one patient is in
-    /// [`the_shared_widening_cases_hold`].
-    #[test]
-    fn an_approval_for_several_or_anyone_widens_by_whoever_it_leaves_out() {
-        let for_two = AuthorizationCodeGrant {
-            scopes: owned_scopes(&["patient/Patient.rs", "openid"]),
-            patient_limit: patients(&["ada", "grace"]),
-            ..code_grant()
-        };
-        let for_anyone = AuthorizationCodeGrant {
-            patient_limit: PatientLimit::Anyone,
-            ..for_two.clone()
-        };
-        let covered = owned_scopes(&["patient/Patient.r"]);
-        let new_scope = owned_scopes(&["patient/Observation.r"]);
-        for (standing_grant, scopes, approved_limit, widens) in [
-            (&for_two, &covered, patients(&["ada", "alan"]), true),
-            (&for_two, &covered, PatientLimit::Anyone, true),
-            (&for_two, &covered, patients(&["ada", "grace"]), false),
-            (&for_two, &new_scope, patients(&["ada", "grace"]), false),
-            (&for_anyone, &new_scope, patients(&["ada", "grace"]), true),
-            (&for_anyone, &new_scope, PatientLimit::Anyone, false),
-        ] {
-            assert_eq!(
-                standing_grant.would_widen_patient_access(scopes, &approved_limit),
-                widens,
-                "{:?} approved {scopes:?} for {approved_limit:?}",
-                standing_grant.patient_limit
-            );
-        }
-    }
-
     /// The cases `authorization-react`'s `makePatientAccessWidening` is held
     /// to as well, so the card asks for the acknowledgement exactly when the
     /// server does.
@@ -575,7 +540,7 @@ mod tests {
             standing_limit: PatientLimit,
             standing_scopes: Vec<String>,
             approved_scopes: Vec<String>,
-            approval_patient: Option<String>,
+            approved_limit: PatientLimit,
             widens: bool,
         }
         let cases: Vec<WideningCase> = serde_json::from_str(include_str!(concat!(
@@ -590,10 +555,9 @@ mod tests {
                 patient_limit: case.standing_limit,
                 ..code_grant()
             };
-            let approved_limit =
-                PatientLimit::Patients(case.approval_patient.into_iter().collect());
             assert_eq!(
-                standing_grant.would_widen_patient_access(&case.approved_scopes, &approved_limit),
+                standing_grant
+                    .would_widen_patient_access(&case.approved_scopes, &case.approved_limit),
                 case.widens,
                 "{}",
                 case.name
