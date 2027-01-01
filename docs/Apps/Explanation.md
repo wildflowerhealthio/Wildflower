@@ -66,7 +66,8 @@ server's list of clients; an app no longer set up is taken off the home screen
 once that list has been read. Each change is one write over the version read
 (`If-Match`), so a change made on another device first is never overwritten,
 and what a newer launcher wrote there that an older one doesn't understand is
-kept as it was. Any app holding a wildcard scope can read and write this
+kept as it was, but for Settings' Reset home screen, which clears it with the
+rest after saying so. Any app holding a wildcard scope can read and write this
 resource (#2039).
 
 When the launcher finds no home screen on the server, it writes one: the apps
