@@ -50,7 +50,7 @@ The tests start a request at minute 0 that lives until minute 5, from the [code 
 
 #### `admits_patient`
 
-**The person approving can't bind a patient other than the one the [launch](<../Launch Context Explanation.md>) bound.** The decision checks this before it approves, and the standing-grant fast path checks it against the grant's patient.
+**The person approving can't bind a patient other than the one the [launch](<../Launch Context Explanation.md>) bound.** The decision checks this before it approves. On the standing-grant fast path nobody names a patient: the code carries the launch's.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/authorization_request/code/mod.rs CodeRequest::admits_patient tests="tests::admits_patient_holds_an_approval_to_the_launch_s_patient"}}
 

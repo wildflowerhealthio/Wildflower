@@ -90,6 +90,8 @@ The launch tests plant and spend launches in the starter's own store.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/code_authorization_starter.rs tests::launch_contexts_of}}
 
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/code_authorization_starter.rs tests::plant_launch_for}}
+
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/code_authorization_starter.rs tests::launch_refusal_description}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/code_authorization_starter.rs tests::launch_refusal_page}}
@@ -97,6 +99,12 @@ The launch tests plant and spend launches in the starter's own store.
 The limited-page and standing-grant tests use a store where a standing grant covers the request, so without a shortfall it would take the fast path.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/code_authorization_starter.rs tests::covered_app_store}}
+
+The patient-limit tests ask over a standing grant with a limit of their own, and compare with the fast path's answer.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/code_authorization_starter.rs tests::answer_under_limit}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/code_authorization_starter.rs tests::redirected_to_client}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/code_authorization_starter.rs tests::COVERED_SCOPES}}
 

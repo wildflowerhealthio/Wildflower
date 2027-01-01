@@ -112,9 +112,11 @@ codes, 90 days for the lineage). See the
   verdict (`registered` / `new` / `changed`); approving a `new` or `changed`
   one requires `acknowledgedRegistrationChange: true`. It also carries
   `standingPatientAccess`, the `patient/` scopes the app's standing grant
-  already holds and the patients they reach; approving for any other patient
-  gives the app that access to them too, and requires
-  `acknowledgedPatientAccessWidening: true`. A decision answers with the
+  already holds and its [patient limit](../docs/Jargon%20Explanation.md#patient-limit);
+  approving for a patient outside the limit, or adding a `patient/` scope
+  while the limit holds somebody else, requires
+  `acknowledgedPatientAccessWidening: true`. The approval names its own
+  `patientLimit`, and its token's `patient` inside it. A decision answers with the
   client's callback (`redirect`: the code on an approval, `access_denied` on a
   denial), for the consent card to leave for.
 - `/authorization/devices/:userCode` (+ `/approve`, `/deny`) — Owner actions

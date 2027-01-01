@@ -136,6 +136,16 @@ which this doc assumes rather than repeats.
   use, an id with no row reaches the Owner as a new app's request, and gets
   nothing without their approval. `/oauth/token` refuses it as an unknown
   client.
+- **A grant's patient limit bounds `patient/` scopes, and nothing else.** A
+  standing grant holds one set of scopes and who its `patient/` scopes may
+  reach, anyone or a set of patients
+  ([Grant](./Book/Domain/Grant%20Explanation.md)). A request for such a scope
+  skips the Owner only when its launch names a patient in the limit, and its
+  token carries that patient and no other; the FHIR server is what confines
+  the scope to them. A `user/` or `system/` scope reaches every patient
+  whatever the limit says, so a request for only those isn't held to it. An
+  approval only ever adds, and one that would give a patient more than it
+  names is refused until the Owner acknowledges it.
 - **Codes carry no more than the browser's session.** An authorization code
   holds its approval's resource scopes narrowed to what the session of the
   browser that made the request holds, and `wildflower/launch` only if that
@@ -181,8 +191,8 @@ which this doc assumes rather than repeats.
   over the device-terminated TLS the tunnel provides.
 - **The FHIR server's own authorization.** HFS checks the token again, and
   it is what confines a `patient/` scope to the patient the token names. A
-  `patient/` scope whose token names none, as the device flow's don't, reaches
-  nothing.
+  `patient/` scope whose token names none reaches nothing, so an approval of
+  one must name a patient.
 - **The host app.** It mints sign-in codes in process; whoever can run code
   in that process is the Owner.
 
