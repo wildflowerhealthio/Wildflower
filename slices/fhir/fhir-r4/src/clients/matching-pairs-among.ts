@@ -15,46 +15,19 @@ import * as HumanNameMatching from './human-name-matching.ts'
 import * as MatchBasis from './match-basis.ts'
 import * as MatchQuery from './match-query.ts'
 
+/** A value that holds a FHIR resource, whatever else it holds: what {@link matchingPairsAmong} asks of the items of a batch. */
+interface HoldsResource {
+  readonly resource: FhirResource
+}
+
 /**
- * Two of a list of items whose resources are a match of each other, in the
- * list's order, and the basis they are one on, the same whichever is read
+ * Two items of a batch whose resources are a match of each other, in the
+ * batch's order, and the basis they are one on, the same whichever is read
  * first. Its grade is `MatchBasis.gradeOf`'s to say.
  */
 interface MatchingPair<T> {
   readonly pair: readonly [T, T]
   readonly basis: MatchBasis.Type
-}
-
-/** A resource of a batch, beside the search tokens of the qualified identifiers it carries. */
-interface ResourceWithTokens {
-  readonly resource: FhirResource
-  readonly identifierTokens: readonly string[]
-}
-
-/** `resource` beside the search tokens of its qualified identifiers. */
-const withTokensOf = (resource: FhirResource): ResourceWithTokens => ({
-  resource,
-  identifierTokens: MatchQuery.qualifiedIdentifiersOf(resource).map(
-    TokenSearchParam.fromQualifiedIdentifier
-  ),
-})
-
-/** The basis `first` and `second`, two resources of one batch, are a match of each other on ({@link matchingPairsAmong}); `None` when they are none. */
-const basisBetween = (
-  { resource: first, identifierTokens: firstTokens }: ResourceWithTokens,
-  { resource: second, identifierTokens: secondTokens }: ResourceWithTokens
-): Option.Option<MatchBasis.Type> => {
-  const nameAgreement = HumanNameMatching.mostAgreementBetween(first, second)
-  return Array.isEmptyReadonlyArray(Array.intersection(firstTokens, secondTokens))
-    ? Option.map(nameAgreement, (agreement) => MatchBasis.ByNameOnly({ nameAgreement: agreement }))
-    : Option.some(
-        MatchBasis.ByIdentifier({
-          recordsWithIdentifier: 1,
-          nameAgreement,
-          evidenceOfDifferentEntities: EvidenceOfDifferentEntities.betweenResources(first, second),
-          gradeOfPatientMatch: Option.none(),
-        })
-      )
 }
 
 /**
@@ -71,18 +44,93 @@ interface ComparisonKey {
 const comparisonKeyTextOf = ({ resourceType, text }: ComparisonKey): string =>
   JSON.stringify([resourceType, text])
 
-/** The comparison keys of a resource; none for a type not matched by name, which {@link matchingPairsAmong} does not compare. */
-const comparisonKeysOf = ({
-  resource,
-  identifierTokens,
-}: ResourceWithTokens): readonly ComparisonKey[] => {
-  const { resourceType } = resource
-  return HumanNameMatching.isMatchedResourceType(resourceType)
-    ? [...identifierTokens, ...HumanNameMatching.comparisonKeysOf(resource)].map((text) => ({
-        resourceType,
-        text,
-      }))
-    : []
+/** An item of a batch, beside what it is compared with the others by. */
+interface BatchMember<T extends HoldsResource> {
+  readonly item: T
+  /** Where the item is in the batch. */
+  readonly position: number
+  /** The search tokens of the qualified identifiers its resource carries. */
+  readonly identifierTokens: readonly string[]
+  /** None for a resource of a type not matched by name, which is compared with no other. */
+  readonly comparisonKeys: readonly ComparisonKey[]
+}
+
+/** The members of the batch `items`, in its order. */
+const batchMembersOf = <T extends HoldsResource>(items: readonly T[]): readonly BatchMember<T>[] =>
+  items.map((item, position) => {
+    const { resource } = item
+    const { resourceType } = resource
+    const identifierTokens = MatchQuery.qualifiedIdentifiersOf(resource).map(
+      TokenSearchParam.fromQualifiedIdentifier
+    )
+    const comparisonKeyTexts = HumanNameMatching.isMatchedResourceType(resourceType)
+      ? [...identifierTokens, ...HumanNameMatching.comparisonKeysOf(resource)]
+      : []
+    return {
+      item,
+      position,
+      identifierTokens,
+      comparisonKeys: comparisonKeyTexts.map((text) => ({ resourceType, text })),
+    }
+  })
+
+/** The members of a batch under each comparison key they have. */
+type MembersByComparisonKey<T extends HoldsResource> = TextKeyedMap.Type<
+  ComparisonKey,
+  Array.NonEmptyReadonlyArray<BatchMember<T>>
+>
+
+/** `members` under each comparison key they have. */
+const membersByComparisonKeyOf = <T extends HoldsResource>(
+  members: readonly BatchMember<T>[]
+): MembersByComparisonKey<T> =>
+  TextKeyedMap.fromGroupedEntries({
+    textOf: comparisonKeyTextOf,
+    entries: members.flatMap((member) =>
+      member.comparisonKeys.map((comparisonKey) => [comparisonKey, member] as const)
+    ),
+  })
+
+/**
+ * The members worth comparing with `member`: those after it in the batch
+ * that share a comparison key with it, each once, in the batch's order. Only
+ * those after it, so that each two are compared once.
+ */
+const laterMembersSharingKeyWith = <T extends HoldsResource>(
+  membersByComparisonKey: MembersByComparisonKey<T>,
+  member: BatchMember<T>
+): readonly BatchMember<T>[] =>
+  pipe(
+    member.comparisonKeys.flatMap((comparisonKey) =>
+      TextKeyedMap.listAt(membersByComparisonKey, comparisonKey)
+    ),
+    Array.filter(({ position }) => position > member.position),
+    Array.dedupeWith((one, other) => one.position === other.position),
+    Array.sortWith(({ position }) => position, Order.number)
+  )
+
+/** The basis the resources of `first` and `second` are a match of each other on ({@link matchingPairsAmong}); `None` when they are none. */
+const basisBetween = <T extends HoldsResource>(
+  first: BatchMember<T>,
+  second: BatchMember<T>
+): Option.Option<MatchBasis.Type> => {
+  const { resource: firstResource } = first.item
+  const { resource: secondResource } = second.item
+  const nameAgreement = HumanNameMatching.agreementEitherWay(firstResource, secondResource)
+  const sharedIdentifierTokens = Array.intersection(first.identifierTokens, second.identifierTokens)
+  return Array.isEmptyReadonlyArray(sharedIdentifierTokens)
+    ? Option.map(nameAgreement, (agreement) => MatchBasis.ByNameOnly({ nameAgreement: agreement }))
+    : Option.some(
+        MatchBasis.ByIdentifier({
+          recordsWithIdentifier: 1,
+          nameAgreement,
+          evidenceOfDifferentEntities: EvidenceOfDifferentEntities.betweenResources(
+            firstResource,
+            secondResource
+          ),
+          gradeOfPatientMatch: Option.none(),
+        })
+      )
 }
 
 /**
@@ -102,44 +150,23 @@ const comparisonKeysOf = ({
  *   (`MatchBasis.ByNameOnly`).
  *
  * What their names agree on is the most either way round gives
- * (`HumanNameMatching.mostAgreementBetween`). No other type is compared.
- *
- * @param resourceOf - An item's resource. The pairs hold the items
- *   themselves, so a caller looks nothing up and needs no ids
+ * (`HumanNameMatching.agreementEitherWay`). No other type is compared. The
+ * pairs hold the items themselves, so a caller looks nothing up and needs no
+ * ids.
  *
  * @remarks
  * Only items that share a comparison key ({@link ComparisonKey}) are
  * compared, so the cost grows with how many people share one and not with
  * every pair of the batch.
  */
-const matchingPairsAmong = <T>(
-  items: readonly T[],
-  resourceOf: (item: T) => FhirResource
+const matchingPairsAmong = <T extends HoldsResource>(
+  items: readonly T[]
 ): readonly MatchingPair<T>[] => {
-  const compared = items.map((item, position) => {
-    const withTokens = withTokensOf(resourceOf(item))
-    return { item, position, withTokens, comparisonKeys: comparisonKeysOf(withTokens) }
-  })
-  type Compared = (typeof compared)[number]
-  const comparedByKey = TextKeyedMap.fromGroupedEntries({
-    textOf: comparisonKeyTextOf,
-    entries: compared.flatMap((each) =>
-      each.comparisonKeys.map((comparisonKey) => [comparisonKey, each] as const)
-    ),
-  })
-  /** The items after `first` that share a comparison key with it, each once, in the order of `items`. */
-  const laterSharingKeyWith = (first: Compared): readonly Compared[] =>
-    pipe(
-      first.comparisonKeys.flatMap((comparisonKey) =>
-        TextKeyedMap.listAt(comparedByKey, comparisonKey)
-      ),
-      Array.filter(({ position }) => position > first.position),
-      Array.dedupeWith((one, other) => one.position === other.position),
-      Array.sortWith(({ position }) => position, Order.number)
-    )
-  return compared.flatMap((first) =>
-    Array.filterMap(laterSharingKeyWith(first), (second) =>
-      Option.map(basisBetween(first.withTokens, second.withTokens), (basis): MatchingPair<T> => ({
+  const members = batchMembersOf(items)
+  const membersByComparisonKey = membersByComparisonKeyOf(members)
+  return members.flatMap((first) =>
+    Array.filterMap(laterMembersSharingKeyWith(membersByComparisonKey, first), (second) =>
+      Option.map(basisBetween(first, second), (basis): MatchingPair<T> => ({
         pair: [first.item, second.item],
         basis,
       }))

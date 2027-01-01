@@ -38,11 +38,21 @@ const resourceOf = ({
     identifier: healthCard === undefined ? [] : [{ system: HEALTH_CARD, value: healthCard }],
   })
 
+/** A written person beside the resource a file gives for them: an item of a batch. */
+interface PersonInBatch extends WrittenPerson {
+  readonly resource: FhirResource
+}
+
+const inBatch = (person: WrittenPerson): PersonInBatch => ({
+  ...person,
+  resource: resourceOf(person),
+})
+
 /** Each matching pair of `people`, by label, with its grade. */
 const gradedPairsAmong = (
   people: readonly WrittenPerson[]
 ): readonly (readonly [string, string, string])[] =>
-  matchingPairsAmong(people, resourceOf).map(({ pair: [first, second], basis }) => [
+  matchingPairsAmong(people.map(inBatch)).map(({ pair: [first, second], basis }) => [
     first.label,
     second.label,
     MatchBasis.gradeOf(basis),
@@ -96,11 +106,16 @@ describe('matchingPairsAmong', () => {
     },
   ])('should give $saying', ({ second, evidence, nameAgreement }) => {
     // Arrange
-    const lab = { ...TYRA, label: 'lab', birthDate: '1990-04-02', healthCard: '1234' }
-    const other = { ...second, label: 'other' }
+    const lab = inBatch({
+      ...TYRA,
+      label: 'lab',
+      birthDate: '1990-04-02',
+      healthCard: '1234',
+    })
+    const other = inBatch({ ...second, label: 'other' })
 
     // Act & Assert
-    expect(matchingPairsAmong([lab, other], resourceOf)).toEqual([
+    expect(matchingPairsAmong([lab, other])).toEqual([
       {
         pair: [lab, other],
         basis: MatchBasis.ByIdentifier({
@@ -115,15 +130,15 @@ describe('matchingPairsAmong', () => {
 
   it('should take the most two people’s names agree on whichever comes first, when only one covers the other', () => {
     // Arrange
-    const tyra = { ...TYRA, label: 'tyra', birthDate: '1990-04-02' }
-    const tyraBelle = { ...tyra, label: 'tyra belle', given: ['Tyra', 'Belle'] }
+    const tyra = inBatch({ ...TYRA, label: 'tyra', birthDate: '1990-04-02' })
+    const tyraBelle = inBatch({ ...tyra, label: 'tyra belle', given: ['Tyra', 'Belle'] })
     const basis = MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() })
 
     // Act & Assert
-    expect([
-      matchingPairsAmong([tyra, tyraBelle], resourceOf),
-      matchingPairsAmong([tyraBelle, tyra], resourceOf),
-    ]).toEqual([[{ pair: [tyra, tyraBelle], basis }], [{ pair: [tyraBelle, tyra], basis }]])
+    expect([matchingPairsAmong([tyra, tyraBelle]), matchingPairsAmong([tyraBelle, tyra])]).toEqual([
+      [{ pair: [tyra, tyraBelle], basis }],
+      [{ pair: [tyraBelle, tyra], basis }],
+    ])
   })
 
   it('should match doctors by family name with an initial or alone, and not by family name with different first names', () => {
@@ -197,7 +212,7 @@ describe('matchingPairsAmong', () => {
             .map((second) => [first.label, second.label])
         )
 
-        const pairs = matchingPairsAmong(people, resourceOf)
+        const pairs = matchingPairsAmong(people.map(inBatch))
 
         expect(pairs.map(({ pair }) => pair.map(({ label }) => label))).toEqual(expected)
       }),
@@ -208,7 +223,7 @@ describe('matchingPairsAmong', () => {
   it('should give the same pairs on the same bases whatever order the items are in', () => {
     /** The pairs of `people` as one order writes them: each pair's labels in order, the pairs too. */
     const inOneOrder = (people: readonly WrittenPerson[]): readonly object[] =>
-      matchingPairsAmong(people, resourceOf)
+      matchingPairsAmong(people.map(inBatch))
         .map(({ pair, basis }) => ({
           labels: pair.map(({ label }) => label).toSorted(Order.string),
           basis,

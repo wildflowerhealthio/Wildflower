@@ -54,7 +54,7 @@ const mostAgreementFirst: Order.Order<Type> = Order.mapInput(
 type AgreementOfNames = (queryName: Comparable, storedName: Comparable) => Option.Option<Type>
 
 /** The most of `agreements` ({@link mostAgreementFirst}); `None` when there is none. */
-const mostOf = (agreements: readonly Type[]): Option.Option<Type> =>
+const mostAgreementOf = (agreements: readonly Type[]): Option.Option<Type> =>
   Arr.match(agreements, {
     onEmpty: () => Option.none(),
     onNonEmpty: (some) => Option.some(Arr.min(some, mostAgreementFirst)),
@@ -78,7 +78,7 @@ const mostBetween = (
   const agreements = comparablesOf(queryNames).flatMap((queryName) =>
     Arr.filterMap(comparableStoredNames, (storedName) => agreementOfNames(queryName, storedName))
   )
-  return mostOf(agreements)
+  return mostAgreementOf(agreements)
 }
 
 export {
@@ -89,7 +89,7 @@ export {
   FamilyOnly,
   GivenOnly,
   mostAgreementFirst,
+  mostAgreementOf,
   mostBetween,
-  mostOf,
 }
 export type { AgreementOfNames, Type }

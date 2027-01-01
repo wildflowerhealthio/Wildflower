@@ -239,7 +239,7 @@ const isMatchedResourceType = <TResourceType extends ResourceType.Type>(
 ): resourceType is TResourceType & MatchedResourceType => Object.hasOwn(rulesByType, resourceType)
 
 /** The name-matching rule of `resource`'s type; `None` for a type matched by identifier only. */
-const ruleOf = (resource: FhirResource): Option.Option<Rule> => {
+const nameMatchingRuleOf = (resource: FhirResource): Option.Option<Rule> => {
   const { resourceType } = resource
   return isMatchedResourceType(resourceType)
     ? Option.some(rulesByType[resourceType])
@@ -253,7 +253,7 @@ const ruleOf = (resource: FhirResource): Option.Option<Rule> => {
  * `false` for a type matched by identifier only.
  */
 const canCompare = (queryResource: FhirResource): boolean =>
-  Option.exists(ruleOf(queryResource), (rule) => rule.canCompareByName(queryResource))
+  Option.exists(nameMatchingRuleOf(queryResource), (rule) => rule.canCompareByName(queryResource))
 
 /**
  * What the names of `storedResource` agree with `queryResource`'s on, by the
@@ -265,24 +265,35 @@ const agreementBetween = (
   queryResource: FhirResource,
   storedResource: FhirResource
 ): Option.Option<HumanNameAgreement.Type> =>
-  Option.flatMap(ruleOf(queryResource), (rule) => rule.nameAgreement(queryResource, storedResource))
+  Option.flatMap(nameMatchingRuleOf(queryResource), (rule) =>
+    rule.nameAgreement(queryResource, storedResource)
+  )
 
 /**
- * The most the names of `first` and `second` agree on, whichever of the two
- * is the query ({@link agreementBetween}); `None` when neither way gives any.
+ * What the names of `first` and `second` agree on when neither is a query
+ * and neither is stored, as for two records of one batch: each is taken as
+ * the query in turn ({@link agreementBetween}), and the most agreement
+ * found stands. `None` when they agree on nothing either way.
  *
  * @remarks
- * A type's rule can read one way only: "Tyra Banks" is covered by "Tyra Belle
- * Banks", and not the other way round. Between two resources of which
- * neither is the stored one, both ways count.
+ * {@link agreementBetween} can answer differently when its two resources are
+ * swapped: it asks whether the stored name has every given name of the
+ * query's. Take two Patients born on the same day. "Tyra Belle Banks" has
+ * every one of "Tyra Banks", so they agree on family and given names; "Tyra
+ * Banks" lacks "Belle", so the other way round they agree on the family name
+ * only. Here the answer is family and given names, whichever of the two is
+ * `first`.
  */
-const mostAgreementBetween = (
+const agreementEitherWay = (
   first: FhirResource,
   second: FhirResource
-): Option.Option<HumanNameAgreement.Type> =>
-  HumanNameAgreement.mostOf(
-    Array.getSomes([agreementBetween(first, second), agreementBetween(second, first)])
+): Option.Option<HumanNameAgreement.Type> => {
+  const agreementWithFirstAsQuery = agreementBetween(first, second)
+  const agreementWithSecondAsQuery = agreementBetween(second, first)
+  return HumanNameAgreement.mostAgreementOf(
+    Array.getSomes([agreementWithFirstAsQuery, agreementWithSecondAsQuery])
   )
+}
 
 /**
  * The keys `resource` is compared under, by its type's rule
@@ -290,7 +301,7 @@ const mostAgreementBetween = (
  * only.
  */
 const comparisonKeysOf = (resource: FhirResource): readonly string[] =>
-  ruleOf(resource).pipe(
+  nameMatchingRuleOf(resource).pipe(
     Option.map((rule) => rule.comparisonKeysOf(resource)),
     Option.getOrElse(() => [])
   )
@@ -306,9 +317,9 @@ const searchCandidatesOfType = (
 
 export {
   agreementBetween,
+  agreementEitherWay,
   canCompare,
   isMatchedResourceType,
-  mostAgreementBetween,
   comparisonKeysOf,
   searchCandidatesOfType,
 }
