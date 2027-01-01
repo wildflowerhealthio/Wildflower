@@ -612,6 +612,9 @@ describe('Settings → Apps, restoring an app that came with the server', () => 
       expect.objectContaining({ software_id: APP_CATALOG.softwareId }),
       null,
     ])
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('On your home screen')
+    })
   })
 
   test('lists nothing to restore while every app the server came with is set up', async () => {
