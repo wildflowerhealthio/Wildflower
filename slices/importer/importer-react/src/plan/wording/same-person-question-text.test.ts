@@ -82,22 +82,22 @@ describe('the question', () => {
     ])
   })
 
-  it('says what becomes of the records left unticked, which are asked about next, and which are decided on their own cards', () => {
-    const leftUnticked = { resourceType: 'Patient', askedAboutNext: 0, decidedOnOwnCard: [] }
+  it('says what becomes of the records left unticked, which are asked about next, and which you decide on their own cards', () => {
+    const leftUnticked = { resourceType: 'Patient', askedAboutNext: 0, leftToOwnCard: [] }
     expect([
       leftUntickedLine(leftUnticked),
       leftUntickedLine({ ...leftUnticked, askedAboutNext: 2 }),
-      leftUntickedLine({ ...leftUnticked, decidedOnOwnCard: ['clinic.har'] }),
+      leftUntickedLine({ ...leftUnticked, leftToOwnCard: ['clinic.har'] }),
       leftUntickedLine({
         ...leftUnticked,
         askedAboutNext: 2,
-        decidedOnOwnCard: ['clinic.har', 'hospital.har'],
+        leftToOwnCard: ['clinic.har', 'hospital.har'],
       }),
     ]).toEqual([
       'Records left unticked are saved as new.',
       'Records left unticked are saved as new, apart from 2 that may be the same person, which you are asked about next.',
-      'Records left unticked are saved as new, apart from clinic.har, which is decided on its own card below.',
-      'Records left unticked are saved as new, apart from 2 that may be the same person, which you are asked about next, and clinic.har and hospital.har, which are decided on their own cards below.',
+      'Records left unticked are saved as new, apart from clinic.har, which you decide on its own card below.',
+      'Records left unticked are saved as new, apart from 2 that may be the same person, which you are asked about next, and clinic.har and hospital.har, which you decide on their own cards below.',
     ])
   })
 })

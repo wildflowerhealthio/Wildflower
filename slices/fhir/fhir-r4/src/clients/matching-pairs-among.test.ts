@@ -1,3 +1,4 @@
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc, Option, Order, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -199,7 +200,8 @@ describe('matchingPairsAmong', () => {
         const pairs = matchingPairsAmong(people, resourceOf)
 
         expect(pairs.map(({ pair }) => pair.map(({ label }) => label))).toEqual(expected)
-      })
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 
@@ -224,7 +226,8 @@ describe('matchingPairsAmong', () => {
         ([people, reordered]) => {
           expect(inOneOrder(reordered)).toEqual(inOneOrder(people))
         }
-      )
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 })

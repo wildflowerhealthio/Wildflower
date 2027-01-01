@@ -47,6 +47,7 @@ import {
 import {
   CHANGE_ANSWER_LABEL,
   DECIDED_ON_ITS_OWN_CARD_LINE,
+  DECIDED_WITH_RECORD_COMBINED_INTO_LINE,
   KEEP_SEPARATE_LABEL,
 } from '../../wording/same-person-question-text.ts'
 import { GoToRecordButton } from '../../write-bar/go-to-record-button.tsx'
@@ -1016,7 +1017,7 @@ describe('SamePersonQuestionCard', () => {
         where: recordsAnswered().map((line) => line.split(' | ').at(-1)),
       }).toEqual({
         leftUnticked:
-          'Records left unticked are saved as new, apart from clinic.har, which is decided on its own card below.',
+          'Records left unticked are saved as new, apart from clinic.har, which you decide on its own card below.',
         title: 'Each decided on its own',
         lines: ['1 record needs a decision below. 1 record is saved as new.'],
         where: ['Needs a decision', 'Saved as new'],
@@ -1181,6 +1182,99 @@ describe('SamePersonQuestionCard', () => {
           'Combined into Tyra Banks from clinic.har, which needs a decision',
         ],
         decisionsToMake: decisionsToMakeLabel(1),
+      })
+    })
+  })
+
+  describe('with a record the question lists for its own server match, combined by hand only with a record from outside the question', () => {
+    /** The server's Patient `id`, named `given` `family`. */
+    const storedPatient = (id: string, given: string, family: string): FhirResourceWithId =>
+      storedOf({ resourceType: 'Patient', id, name: [{ family, given: [given] }] })
+    const clinic: Found = [
+      personIn('clinic.har', { birthDate: '1990-04-02', chart: 'C-9' })[0],
+      fuzzyMatches(probableMatch(storedPatient('s-1', 'Tyra', 'Banks'))),
+    ]
+    const nadia: Found = [
+      personIn('export.har', { family: 'Okafor', given: ['Nadia'], birthDate: '1985-01-01' })[0],
+      fuzzyMatches(probableMatch(storedPatient('s-9', 'Nadia', 'Okafor'))),
+    ]
+    const found: readonly Found[] = [
+      clinic,
+      personIn('dentist.har', { given: ['T'], chart: 'C-9' }),
+      nadia,
+    ]
+    /** The import, with `combined` combined by hand into `kept`. */
+    const combinedByHand = (kept: Found, combined: Found): ImportPlan.Type =>
+      Either.getOrThrow(
+        combineIncomingRecords(suggestedPlanOf(found), {
+          terminal: keyOfFound(kept),
+          otherConstituents: [keyOfFound(combined)],
+          editOfTerminal: Option.none(),
+        })
+      )
+    /** The clinic's Tyra's own card. */
+    const clinicCard = (): HTMLElement =>
+      screen.getByRole('region', {
+        name: /^Select a Patient record for Tyra Banks from clinic\.har/u,
+      })
+
+    it('keeps the clinic’s card once it is saved as new there, and lists it as decided on that card, never as answered, with no Change', async () => {
+      // Arrange
+      renderPlan(combinedByHand(clinic, nadia))
+
+      // Act
+      await userEvent.click(within(clinicCard()).getByRole('radio', { name: SAVE_AS_NEW_LABEL }))
+
+      // Assert
+      expect({
+        cards: cardTitles(),
+        lines: linesOf(card()),
+        records: recordsToTick(),
+        answered: recordsAnswered(),
+        answers: answers(),
+      }).toEqual({
+        cards: [
+          'Are these the same person?',
+          'Select a Patient record for Tyra Banks from clinic.har',
+          'Select a Patient record for Nadia Okafor from export.har',
+        ],
+        lines: [
+          '1 Patient record still needs your answer.',
+          'Records left unticked are saved as new.',
+        ],
+        records: [
+          `Tyra Banks | 1990-04-02 | Imported · clinic.har and export.har | Saved as new | Same identifier | ${DECIDED_ON_ITS_OWN_CARD_LINE}`,
+          'T Banks | No birth date | Imported · dentist.har | Same identifier',
+        ],
+        answered: [],
+        answers: [KEEP_SEPARATE_LABEL],
+      })
+    })
+
+    it('lists the clinic’s Tyra, combined into the export’s Nadia, as decided on Nadia’s card, saying where it goes, never as answered, with no Change', () => {
+      renderPlan(combinedByHand(nadia, clinic))
+
+      expect({
+        cards: cardTitles(),
+        lines: linesOf(card()),
+        records: recordsToTick(),
+        answered: recordsAnswered(),
+        answers: answers(),
+      }).toEqual({
+        cards: [
+          'Are these the same person?',
+          'Select a Patient record for Nadia Okafor from export.har',
+        ],
+        lines: [
+          '1 Patient record still needs your answer.',
+          'Records left unticked are saved as new.',
+        ],
+        records: [
+          `Tyra Banks | 1990-04-02 | Imported · clinic.har | Combined into Nadia Okafor from export.har, which needs a decision | Same identifier | ${DECIDED_WITH_RECORD_COMBINED_INTO_LINE}`,
+          'T Banks | No birth date | Imported · dentist.har | Same identifier',
+        ],
+        answered: [],
+        answers: [KEEP_SEPARATE_LABEL],
       })
     })
   })

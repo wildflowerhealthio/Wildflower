@@ -136,6 +136,7 @@ import {
   COMBINE_EXPLANATION,
   EDIT_KEPT_RECORD_LINE,
   editRemovedByLaterChoiceLine,
+  editRemovedWithAnswerLine,
   KEPT_RECORD_TAG,
   notCombinedLine,
   TAKE_OUT_OF_COMBINATION_LINE,
@@ -1552,6 +1553,7 @@ describe('combined records', () => {
         keptRecord: 'Tyra Banks from a.har',
         whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
       }),
+      editRemovedWithAnswerLine('Tyra Banks from a.har'),
       KEPT_RECORD_TAG,
       TAKE_OUT_OF_COMBINATION_LINE,
     ]).toEqual([
@@ -1576,7 +1578,8 @@ describe('combined records', () => {
       'Combine records',
       'This record has nothing of its own to edit while it is combined: only its identifiers go with the record it is combined into, wherever that goes. To change what is written, edit',
       "What the other records hold could not be added to this JSON automatically, so apart from their identifiers it is Tyra Banks from a.har's alone. Copy what you need from the records under Made from.",
-      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the combination leaves what it brought in this JSON. Choosing an existing record for Tyra Banks from a.har later removes the edit, and you are asked first.',
+      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the combination leaves what it brought in this JSON. Choosing an existing record for Tyra Banks from a.har later removes the edit. You are asked first if you changed it.',
+      'This JSON is kept as an edit to Tyra Banks from a.har. Changing your answer later removes it. You are asked first if you changed it.',
       'Kept',
       'Choose another option to take this record out of the combination.',
     ])
@@ -1595,7 +1598,7 @@ describe('combined records', () => {
     ]).toEqual([
       'It starts from what Tyra Banks from a.har, the kept record, writes into the existing record T. Banks, and adds each field and list item the records under Made from have that it lacks. Where they disagree, what it starts from stands, then the record listed first, except that a fuller name stands for the shorter names it covers, and a name in mixed case for the same name in capitals. Everything else can be changed here. Not used lists what was left out.',
       'What the other records hold could not be added to this JSON automatically, so apart from their identifiers it is what Tyra Banks from a.har writes into the existing record T. Banks, nothing added. Copy what you need from the records under Made from.',
-      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the combination leaves what it brought in this JSON. Any choice for Tyra Banks from a.har other than the existing record T. Banks removes the edit, and you are asked first.',
+      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the combination leaves what it brought in this JSON. Any choice for Tyra Banks from a.har other than the existing record T. Banks removes the edit. You are asked first if you changed it.',
     ])
   })
 
