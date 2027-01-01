@@ -22,16 +22,22 @@ interface UseLaunchPatientNameReadOptions {
 /** How many times a name read that might yet succeed is sent again. */
 const NAME_READ_RETRIES = 3
 
+/** The `4xx` answers that say to ask again: a timeout, and too many requests. */
+const PASSING_REFUSAL_STATUSES: readonly number[] = [408, 429]
+
 /**
- * Whether a failed name read is the server's refusal (a `4xx`, such as a
- * patient the session can't read): the same read would be refused again.
+ * Whether a failed name read might succeed if sent again: the request got no
+ * answer, or the server answered with a fault of its own (a `5xx`) or one of
+ * {@link PASSING_REFUSAL_STATUSES}. Any other answer would come back the
+ * same: a refusal (such as a patient the session can't read), or a body that
+ * isn't a patient.
  */
-const isRefusal = (error: unknown): boolean => {
+const mightYetSucceed = (error: unknown): boolean => {
   const failure = unwrapFiberFailure(error)
+  if (failure instanceof HttpClientError.RequestError) return true
   return (
     failure instanceof HttpClientError.ResponseError &&
-    failure.response.status >= 400 &&
-    failure.response.status < 500
+    (failure.response.status >= 500 || PASSING_REFUSAL_STATUSES.includes(failure.response.status))
   )
 }
 
@@ -51,7 +57,8 @@ const nameReadOf = (patientQuery: {
 /**
  * How far the name of the patient a consent's launch names has been read, on
  * the browser session, as the consent card shows it. Nothing is read, and
- * the card uses none of it, when the launch names nobody.
+ * the card uses none of it, when the launch names nobody or the reader
+ * can't allow the request (`enabled` is false).
  */
 const useLaunchPatientNameRead = ({
   runAuthed,
@@ -64,10 +71,9 @@ const useLaunchPatientNameRead = ({
       launchBoundPatient === null || !enabled
         ? skipToken
         : () => runAuthed(readPatientById(launchBoundPatient)),
-    // A refused read won't be allowed on a retry; a dropped connection or a
-    // server fault may pass. The card names the patient by id until their
-    // name is read, or once it can't be.
-    retry: (failureCount, error) => failureCount < NAME_READ_RETRIES && !isRefusal(error),
+    // The card names the patient by id until their name is read, or once it
+    // can't be.
+    retry: (failureCount, error) => failureCount < NAME_READ_RETRIES && mightYetSucceed(error),
   })
   return nameReadOf(patientQuery)
 }

@@ -564,13 +564,15 @@ describe('ConsentPage — patient search', () => {
     expect(seen.some((request) => request.path === '/Patient')).toBe(false)
   })
 
-  test("a launch's patient the server won't give says so by id, at once", async () => {
+  test.each([
+    ["the server won't give", { status: 404, body: {} }],
+    ['the server answers with no patient', { status: 200, body: { resourceType: 'Basic' } }],
+  ])("a launch's patient %s says so by id, at once", async (_case, patientAnswer) => {
     const holding = serverHolding(
       { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
       { status: 'denied' }
     )
-    answer = (request) =>
-      request.path === '/Patient/pat-1' ? { status: 404, body: {} } : holding(request)
+    answer = (request) => (request.path === '/Patient/pat-1' ? patientAnswer : holding(request))
     renderPage()
 
     const line = await screen.findByText(/Couldn't read their name/)
@@ -605,19 +607,22 @@ describe('ConsentPage — patient search', () => {
     expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(2)
   })
 
-  test("a launch's patient's name that keeps failing says so by id, after a few reads", async () => {
-    const holding = serverHolding(
-      { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
-      { status: 'denied' }
-    )
-    answer = (request) =>
-      request.path === '/Patient/pat-1' ? { status: 500, body: {} } : holding(request)
-    renderPage()
+  test.each([500, 408, 429])(
+    "a launch's patient's name that keeps failing (%d) says so by id, after a few reads",
+    async (status) => {
+      const holding = serverHolding(
+        { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
+        { status: 'denied' }
+      )
+      answer = (request) =>
+        request.path === '/Patient/pat-1' ? { status, body: {} } : holding(request)
+      renderPage()
 
-    const line = await screen.findByText(/Couldn't read their name/)
-    expect(line.textContent).toBe("Opened for the patient pat-1. Couldn't read their name.")
-    expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(4)
-  })
+      const line = await screen.findByText(/Couldn't read their name/)
+      expect(line.textContent).toBe("Opened for the patient pat-1. Couldn't read their name.")
+      expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(4)
+    }
+  )
 
   test.each([
     ["a launch's patient", 'pat-1', ['patient/Observation.rs']],

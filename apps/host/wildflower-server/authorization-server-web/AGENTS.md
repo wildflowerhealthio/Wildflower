@@ -165,8 +165,8 @@ Security Policy (below).
 - `src/use-launch-patient-name-read.ts` — `useLaunchPatientNameRead`: the
   name of the patient a consent's launch names, read by id through
   `src/patient-reads.ts` (FHIR `GET /Patient/{id}`) as the card's
-  `LaunchPatientNameRead`. A read the server refuses (a `4xx`) ends at once;
-  any other failure is tried three more times. Nothing is read for a reader
+  `LaunchPatientNameRead`. A read that got no answer, a `5xx`, a `408` or a `429` is
+  tried three more times; any other failure ends at once. Nothing is read for a reader
   who can't allow the request.
 - `src/then-query.ts` — `goBackOnceDecidedOf`: the query's `then`, decoded at
   the entry into `Some` step back out of the window for `then=back` and
