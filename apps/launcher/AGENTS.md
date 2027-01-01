@@ -177,8 +177,8 @@ the host runs, in
     registers the app's client again from its entry there (RFC 7591,
     `app-catalog-core-js/registration`'s `addCatalogApp`, over the session)
     and puts it on the home screen; a refusal is said above the list in
-    the App Catalog's words. Its "+" adds
-    a bookmark, and a bookmark's page edits or removes it, focus then going
+    the App Catalog's words, and focus then goes to the home screen's list.
+    The page's "+" adds a bookmark, and a bookmark's page edits or removes it, focus then going
     to the list's heading. Removing a tile in edit mode is announced in a
     live region of its own (dnd-kit's takes only drag announcements); Dismiss
     on a launch notice puts focus back on its tile, on the first tile left

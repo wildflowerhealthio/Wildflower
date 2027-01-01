@@ -164,7 +164,10 @@ const HomeScreenEntries = ({
           <RestorableApps
             key="restorable"
             setUpApps={readSetUpApps}
-            addToHomeScreen={homeScreenEdits.addToHomeScreen}
+            addToHomeScreen={(softwareId) => {
+              focusAfterAdding.current = true
+              homeScreenEdits.addToHomeScreen(softwareId)
+            }}
           />
         )),
         Option.getOrNull
@@ -188,7 +191,8 @@ interface AppsListBodyProps {
  * The apps settings landing: where apps are added to the server (the App
  * Catalog), then the home screen's entries in its order, each bookmark
  * linking to its page, then the apps set up on the server that the home
- * screen doesn't show, each with Add to home screen. An app's name and
+ * screen doesn't show, each with Add to home screen, then the apps the
+ * server came with that aren't set up now, each with Restore. An app's name and
  * address are its client's, so its row links nowhere. The header's "+" adds
  * a bookmark; arranging the home screen is Home's edit mode. Presentational
  * + prop-driven so it renders in tests without the route loader.

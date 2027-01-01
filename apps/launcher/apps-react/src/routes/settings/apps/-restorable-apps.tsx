@@ -24,7 +24,11 @@ import { AppIcon } from '../../../set-up-apps/app-icon.tsx'
 import { SET_UP_APPS_QUERY_KEY } from '../../../set-up-apps/set-up-apps-query.ts'
 import styles from './-restorable-apps.module.css'
 
-/** The server's own catalog, read once a page: what it lists changes only with the server. */
+/**
+ * The server's own catalog, not read again while the page's queries stand:
+ * what it lists changes only with the server. A new sign-in, or a new token,
+ * clears every query, this one with them.
+ */
 const SERVER_CATALOG_QUERY_KEY = ['server-catalog'] as const
 
 /**
@@ -50,7 +54,10 @@ function RestorableApps({
     staleTime: Number.POSITIVE_INFINITY,
     retry: 1,
   })
-  const [confirming, setConfirming] = useState(Option.none<RestorableApp>())
+  // The app last asked about, kept while the dialog closes, and whether it
+  // is open: the dialog stays mounted, so closing it puts focus back.
+  const [asked, setAsked] = useState(Option.none<RestorableApp>())
+  const [confirming, setConfirming] = useState(false)
   const restore = useMutation({
     mutationFn: ({ clientMetadata }: RestorableApp) => runAuthed(addCatalogApp(clientMetadata)),
     onSuccess: (_standing, { app }) => {
@@ -68,7 +75,7 @@ function RestorableApps({
       {failure.pipe(
         Option.map(({ message, serverSaid }) => (
           <div key="failure" className={styles['restorable-apps__failure']}>
-            <ErrorBanner error={`Couldn’t restore it. ${message}`} />
+            <ErrorBanner error={`${restore.variables?.app.name ?? 'Restore'}: ${message}`} />
             {serverSaid.pipe(
               Option.map((words) => (
                 <p key="server-said" className={styles['restorable-apps__server-said']}>
@@ -99,7 +106,8 @@ function RestorableApps({
                 aria-label={`Restore ${restorable.app.name}`}
                 disabled={restore.isPending}
                 onClick={() => {
-                  setConfirming(Option.some(restorable))
+                  setAsked(Option.some(restorable))
+                  setConfirming(true)
                 }}
               >
                 {restore.isPending && restore.variables?.app.id === restorable.app.id
@@ -110,29 +118,26 @@ function RestorableApps({
           ),
         }))}
       />
-      {confirming.pipe(
-        Option.map((restorable) => (
-          <ConfirmDialog
-            key="confirm"
-            open
-            title={`Restore ${restorable.app.name}?`}
-            confirmLabel="Restore"
-            pending={false}
-            onConfirm={() => {
-              setConfirming(Option.none())
-              restore.mutate(restorable)
-            }}
-            onCancel={() => {
-              setConfirming(Option.none())
-            }}
-          >
-            <p className="text-body-2">
-              It is set up on your server again, as it came, and put on your home screen.
-            </p>
-          </ConfirmDialog>
-        )),
-        Option.getOrNull
-      )}
+      <ConfirmDialog
+        open={confirming}
+        title={`Restore ${asked.pipe(
+          Option.map(({ app }) => app.name),
+          Option.getOrElse(() => 'this app')
+        )}?`}
+        confirmLabel="Restore"
+        pending={false}
+        onConfirm={() => {
+          setConfirming(false)
+          Option.map(asked, (restorable) => {
+            restore.mutate(restorable)
+          })
+        }}
+        onCancel={() => {
+          setConfirming(false)
+        }}
+      >
+        It is set up on your server again, as it came, and put on your home screen.
+      </ConfirmDialog>
     </>
   )
 }
