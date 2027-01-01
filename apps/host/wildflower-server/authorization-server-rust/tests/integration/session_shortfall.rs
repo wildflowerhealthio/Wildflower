@@ -10,12 +10,12 @@
 
 use crate::common::*;
 
-/// `test-app`'s query for `patient/Patient.rs patient/Observation.rs
+/// `test-app`'s query for `system/Patient.rs system/Observation.rs
 /// offline_access`, registered at `https://app.example/cb`.
 fn app_query() -> String {
     authorize_query(
         "test-app",
-        "patient%2FPatient.rs%20patient%2FObservation.rs%20offline_access",
+        "system%2FPatient.rs%20system%2FObservation.rs%20offline_access",
     )
 }
 
@@ -26,8 +26,8 @@ fn seed_app(db: &TestDb) {
         "test-app",
         "https://app.example/cb",
         &[
-            "patient/Patient.rs",
-            "patient/Observation.rs",
+            "system/Patient.rs",
+            "system/Observation.rs",
             "offline_access",
             "wildflower/launch",
         ],
@@ -35,12 +35,12 @@ fn seed_app(db: &TestDb) {
 }
 
 /// The approval of `app_query`'s scopes.
-const APPROVE_APP: &str = r#"{"approvedScopes":["patient/Patient.rs","patient/Observation.rs","offline_access"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#;
+const APPROVE_APP: &str = r#"{"approvedScopes":["system/Patient.rs","system/Observation.rs","offline_access"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":true,"acknowledgedPatientAccessWidening":false}"#;
 
-/// A browser paired with `wildflower/launch` and `patient/Patient.rs` alone:
-/// it falls short of `app_query` by `patient/Observation.rs`.
+/// A browser paired with `wildflower/launch` and `system/Patient.rs` alone:
+/// it falls short of `app_query` by `system/Observation.rs`.
 fn limited_browser(db: &TestDb) -> (String, String) {
-    paired_browser_session_holding(db, &["wildflower/launch", "patient/Patient.rs"])
+    paired_browser_session_holding(db, &["wildflower/launch", "system/Patient.rs"])
 }
 
 /// Leave a standing grant for `app_query`, earned by the test's default
@@ -110,7 +110,7 @@ async fn the_fast_path_stops_at_the_limited_page_then_issues_the_narrowed_code()
         body_json(res.into_body()).await,
         serde_json::json!({
             "clientName": "Integration Test Client",
-            "missingScopes": ["patient/Observation.rs"],
+            "missingScopes": ["system/Observation.rs"],
         })
     );
 
@@ -120,7 +120,7 @@ async fn the_fast_path_stops_at_the_limited_page_then_issues_the_narrowed_code()
         "{callback}"
     );
     let issued = redeem(&g, &code_of(&callback)).await;
-    assert_eq!(issued["scope"], "patient/Patient.rs offline_access");
+    assert_eq!(issued["scope"], "system/Patient.rs offline_access");
     assert_eq!(owner_prompt(&db), None);
 
     let res = post_session_shortfall(&g.router, &session_token, &request_id, "continue").await;
@@ -143,8 +143,8 @@ async fn a_session_that_went_on_for_an_app_skips_the_limited_page_for_it() {
         "other-app",
         "https://app.example/cb",
         &[
-            "patient/Patient.rs",
-            "patient/Observation.rs",
+            "system/Patient.rs",
+            "system/Observation.rs",
             "offline_access",
         ],
     );
@@ -162,13 +162,13 @@ async fn a_session_that_went_on_for_an_app_skips_the_limited_page_for_it() {
         "{callback}"
     );
     let issued = redeem(&g, &code_of(&callback)).await;
-    assert_eq!(issued["scope"], "patient/Patient.rs offline_access");
+    assert_eq!(issued["scope"], "system/Patient.rs offline_access");
 
     let (_, other_session_token) = limited_browser(&db);
     limited_request_id(&get_authorize(&g.router, &other_session_token, &app_query()).await);
     let other_app_query = authorize_query(
         "other-app",
-        "patient%2FPatient.rs%20patient%2FObservation.rs%20offline_access",
+        "system%2FPatient.rs%20system%2FObservation.rs%20offline_access",
     );
     limited_request_id(&get_authorize(&g.router, &session_token, &other_app_query).await);
 }
@@ -343,7 +343,7 @@ async fn a_same_device_session_never_sees_the_limited_page() {
     let same_device_session_token = signed_in_same_device_session_token(&g).await;
     let query = authorize_query(
         "test-app",
-        "patient%2FPatient.rs%20patient%2FObservation.rs%20offline_access%20wildflower%2Flaunch",
+        "system%2FPatient.rs%20system%2FObservation.rs%20offline_access%20wildflower%2Flaunch",
     );
 
     let res = get_authorize(&g.router, &same_device_session_token, &query).await;
@@ -375,7 +375,7 @@ async fn without_a_standing_grant_continue_raises_the_request_for_the_owner() {
     seed_app(&db);
     let launch_query = authorize_query(
         "test-app",
-        "patient%2FPatient.rs%20patient%2FObservation.rs%20offline_access%20wildflower%2Flaunch",
+        "system%2FPatient.rs%20system%2FObservation.rs%20offline_access%20wildflower%2Flaunch",
     );
     let same_device_session_token = signed_in_same_device_session_token(&g).await;
     let owner_sid = decode_jwt_payload(&same_device_session_token)["sid"]

@@ -8,7 +8,7 @@ import {
   OAuthConsentRegistrationSchema,
   OAuthConsentResultSchema,
   OAuthConsentSchema,
-  PatientChangeNotAcknowledgedSchema,
+  PatientAccessWideningNotAcknowledgedSchema,
   RegistrationNotAcknowledgedSchema,
 } from './oauth-consent.ts'
 
@@ -179,14 +179,14 @@ describe('ApproveOAuthConsentBody', () => {
     const wire = {
       approvedScopes: ['patient/Observation.r'],
       patient: null,
-      acknowledgedPatientChange: false,
+      acknowledgedPatientAccessWidening: false,
     }
 
     // Act / Assert
     expect(() => Schema.decodeUnknownSync(ApproveOAuthConsentBody)(wire)).toThrow()
   })
 
-  it('requires acknowledgedPatientChange', () => {
+  it('requires acknowledgedPatientAccessWidening', () => {
     // Arrange
     const wire = {
       approvedScopes: ['patient/Observation.r'],
@@ -204,7 +204,7 @@ describe('ApproveOAuthConsentBody', () => {
       approvedScopes: ['patient/Observation.r'],
       patient: null,
       acknowledgedRegistrationChange: true,
-      acknowledgedPatientChange: false,
+      acknowledgedPatientAccessWidening: false,
     }
 
     // Act
@@ -228,16 +228,16 @@ describe('RegistrationNotAcknowledgedSchema', () => {
   })
 })
 
-describe('PatientChangeNotAcknowledgedSchema', () => {
+describe('PatientAccessWideningNotAcknowledgedSchema', () => {
   it('decodes the tagged error shape', () => {
     // Arrange
-    const wire = { error: 'PatientChangeNotAcknowledged', id: 'consent-1' }
+    const wire = { error: 'PatientAccessWideningNotAcknowledged', id: 'consent-1' }
 
     // Act
-    const decoded = Schema.decodeUnknownSync(PatientChangeNotAcknowledgedSchema)(wire)
+    const decoded = Schema.decodeUnknownSync(PatientAccessWideningNotAcknowledgedSchema)(wire)
 
     // Assert
-    expect(decoded).toEqual({ error: 'PatientChangeNotAcknowledged', id: 'consent-1' })
+    expect(decoded).toEqual({ error: 'PatientAccessWideningNotAcknowledged', id: 'consent-1' })
   })
 })
 

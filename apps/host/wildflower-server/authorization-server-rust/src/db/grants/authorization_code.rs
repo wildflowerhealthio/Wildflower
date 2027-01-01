@@ -10,6 +10,7 @@ use diesel::prelude::*;
 use diesel::sqlite::SqliteConnection;
 use url::Url;
 
+use super::JsonPatientLimit;
 use crate::db::shared::JsonStrings;
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::grant::AuthorizationCodeGrant;
@@ -24,7 +25,7 @@ diesel::table! {
         scopes -> Text,
         granted_at -> TimestamptzSqlite,
         last_used_at -> Nullable<TimestamptzSqlite>,
-        patient -> Nullable<Text>,
+        patient_limit -> Text,
         redirect_uri -> Text,
     }
 }
@@ -70,7 +71,7 @@ pub(super) fn grant_by_client_and_redirect(
         })
 }
 
-/// Overwrite the mutable fields (`scopes`, `granted_at`, `patient`) of the
+/// Overwrite the mutable fields (`scopes`, `granted_at`, `patient_limit`) of the
 /// authorization-code grant identified by `grant.id` — the write half of a
 /// re-approval, after
 /// `GrantRecorder::record_code_grant`
@@ -87,7 +88,8 @@ pub(super) fn update_authorization_code_grant(
         .set((
             authorization_code_grants::scopes.eq(JsonStrings(grant.scopes.clone())),
             authorization_code_grants::granted_at.eq(grant.granted_at),
-            authorization_code_grants::patient.eq(grant.patient.clone()),
+            authorization_code_grants::patient_limit
+                .eq(JsonPatientLimit(grant.patient_limit.clone())),
         ))
         .execute(conn)
         .map_err(|e| {
@@ -123,7 +125,8 @@ mod tests {
     use uuid::Uuid;
 
     use crate::db::SqliteGrantStore;
-    use crate::domain::grant::{AuthorizationCodeGrant, CumulativeConsent};
+    use crate::domain::grant::{AuthorizationCodeGrant, CumulativeConsent, PatientLimit};
+    use crate::domain::test_fake::patients;
 
     /// The create-or-union upsert transaction, inlined here so the db test drives
     /// the real adapter's grant primitives directly instead of reaching up into a
@@ -134,14 +137,14 @@ mod tests {
         client_id: &str,
         redirect: &Url,
         scopes: &[String],
-        patient: Option<&str>,
+        approved_limit: &PatientLimit,
         now: DateTime<Utc>,
     ) {
         store
             .write(
                 |tx| match tx.grant_by_client_and_redirect(client_id, redirect)? {
                     Some(mut grant) => {
-                        grant.absorb_reapproval(scopes, patient, now);
+                        grant.absorb_reapproval(scopes, approved_limit, now);
                         tx.update_authorization_code_grant(&grant)
                     }
                     None => tx.create_authorization_code_grant(&AuthorizationCodeGrant {
@@ -150,7 +153,7 @@ mod tests {
                         scopes: scopes.to_vec(),
                         granted_at: now,
                         last_used_at: None,
-                        patient: patient.map(str::to_owned),
+                        patient_limit: approved_limit.clone(),
                         redirect_uri: redirect.clone(),
                     }),
                 },
@@ -182,7 +185,7 @@ mod tests {
             "client-a",
             &redirect,
             &["read".to_owned()],
-            Some("pat-1"),
+            &patients(&["pat-1"]),
             now,
         );
         let grant = store
@@ -190,7 +193,7 @@ mod tests {
             .expect("query")
             .expect("present");
         assert_eq!(grant.scopes, vec!["read".to_owned()]);
-        assert_eq!(grant.patient.as_deref(), Some("pat-1"));
+        assert_eq!(grant.patient_limit, patients(&["pat-1"]));
 
         // Re-approve with an overlapping + a new scope: union, not replace.
         upsert_code_grant(
@@ -198,7 +201,7 @@ mod tests {
             "client-a",
             &redirect,
             &["read".to_owned(), "write".to_owned()],
-            Some("pat-2"),
+            &patients(&["pat-2"]),
             Utc::now(),
         );
         let updated = store
@@ -210,7 +213,7 @@ mod tests {
             "the same grant is updated, not duplicated"
         );
         assert_eq!(updated.scopes, vec!["read".to_owned(), "write".to_owned()]);
-        assert_eq!(updated.patient.as_deref(), Some("pat-2"));
+        assert_eq!(updated.patient_limit, patients(&["pat-1", "pat-2"]));
         assert_eq!(store.read(|tx| tx.all_grants()).expect("list").len(), 1);
     }
 
@@ -225,7 +228,7 @@ mod tests {
             "client-a",
             &redirect,
             &["read".to_owned()],
-            None,
+            &PatientLimit::nobody(),
             Utc::now(),
         );
         let grant = store
@@ -243,7 +246,7 @@ mod tests {
             "client-a",
             &redirect,
             &["write".to_owned()],
-            None,
+            &PatientLimit::nobody(),
             Utc::now(),
         );
         let reapproved = store

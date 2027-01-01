@@ -4,7 +4,7 @@
 //! a code is issued under with no human in the loop (RFC 6749 §4.1 permits
 //! skipping consent on a prior decision), once the request's other
 //! conditions hold too: see [`AuthorizationCodeGrant`](crate::domain::grant::AuthorizationCodeGrant)
-//! for the browser-session and patient ones. It is only ever built by [`GrantCoverage::resolve`],
+//! for the browser-session and patient-limit ones. It is only ever built by [`GrantCoverage::resolve`],
 //! which is the whole rule: it yields [`GrantCoverage::Full`] only for a request
 //! inside the client's registration, however well an old grant covers one
 //! outside it — the Owner has not yet seen *this* app/redirect/scope
@@ -14,6 +14,7 @@ use url::Url;
 
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::client::presented_change::PresentedClientChange;
+use crate::domain::grant::PatientLimit;
 use crate::domain::grant_store::GrantsTx;
 
 /// How far a standing grant covers a request. Only [`Full`](Self::Full) is a
@@ -81,7 +82,7 @@ impl GrantCoverage {
             Ok(GrantCoverage::Full(StandingGrantCoverage {
                 grant_id: grant.id,
                 covered_scopes: pre_approved_scopes,
-                patient: grant.patient,
+                patient_limit: grant.patient_limit,
             }))
         } else {
             Ok(GrantCoverage::Partial {
@@ -105,7 +106,7 @@ impl GrantCoverage {
 
 /// Proof that a standing grant covers every scope of a registered request.
 /// Carries those scopes (the requested set, verbatim) and the grant's patient
-/// context; the fields are private and only [`GrantCoverage::resolve`] builds
+/// limit; the fields are private and only [`GrantCoverage::resolve`] builds
 /// one.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct StandingGrantCoverage {
@@ -115,9 +116,9 @@ pub(crate) struct StandingGrantCoverage {
     /// The requested scopes, verbatim and all of them: what the request
     /// records and the code may carry, before the browser session bounds it.
     covered_scopes: Vec<String>,
-    /// The SMART-on-FHIR patient context the grant was approved with, which
-    /// the issued code binds.
-    patient: Option<String>,
+    /// Who the grant's `patient/` scopes may reach, which a request for one
+    /// is held to. Never whom a code is for: that is its launch's patient.
+    patient_limit: PatientLimit,
 }
 
 impl StandingGrantCoverage {
@@ -132,9 +133,9 @@ impl StandingGrantCoverage {
         &self.covered_scopes
     }
 
-    /// The grant's SMART-on-FHIR patient context, if any.
-    pub(crate) fn patient(&self) -> Option<&str> {
-        self.patient.as_deref()
+    /// The grant's patient limit.
+    pub(crate) fn patient_limit(&self) -> &PatientLimit {
+        &self.patient_limit
     }
 }
 
@@ -143,7 +144,7 @@ mod tests {
     use super::*;
     use crate::domain::grant::AuthorizationCodeGrant;
 
-    use crate::domain::test_fake::{code_grant, owned_scopes, FakeGrantStore};
+    use crate::domain::test_fake::{code_grant, owned_scopes, patients, FakeGrantStore};
 
     /// The redirect URI every test's grant and request share.
     fn redirect() -> Url {
@@ -151,14 +152,14 @@ mod tests {
     }
 
     /// A store holding standing code grant "g1" for "client" at
-    /// [`redirect`], with `scopes` and `patient`.
-    fn store_with_grant(scopes: &[&str], patient: Option<&str>) -> FakeGrantStore {
+    /// [`redirect`], with `scopes` and `patient_limit`.
+    fn store_with_grant(scopes: &[&str], patient_limit: PatientLimit) -> FakeGrantStore {
         let store = FakeGrantStore::default();
         store
             .tx()
             .create_authorization_code_grant(&AuthorizationCodeGrant {
                 scopes: owned_scopes(scopes),
-                patient: patient.map(str::to_owned),
+                patient_limit,
                 ..code_grant("g1", "client")
             })
             .unwrap();
@@ -167,10 +168,10 @@ mod tests {
 
     /// A registered request every scope of which the grant covers resolves to
     /// the fast-path proof, carrying the requested scopes and the grant's
-    /// patient. Coverage is by permission, not spelling.
+    /// patient limit. Coverage is by permission, not spelling.
     #[test]
     fn full_coverage_is_a_proof_carrying_the_requested_scopes() {
-        let store = store_with_grant(&["patient/*.cruds", "openid"], Some("pat-1"));
+        let store = store_with_grant(&["patient/*.cruds", "openid"], patients(&["pat-1"]));
         let coverage = GrantCoverage::resolve(
             &mut store.tx(),
             &PresentedClientChange::NoChange,
@@ -183,13 +184,13 @@ mod tests {
             panic!("expected full coverage");
         };
         assert_eq!(proof.covered_scopes(), ["patient/Observation.r", "openid"]);
-        assert_eq!(proof.patient(), Some("pat-1"));
+        assert_eq!(proof.patient_limit(), &patients(&["pat-1"]));
     }
 
     /// A grant covering only some scopes pre-ticks those and is not a proof.
     #[test]
     fn partial_coverage_pre_ticks_without_proving() {
-        let store = store_with_grant(&["openid"], None);
+        let store = store_with_grant(&["openid"], PatientLimit::nobody());
         let coverage = GrantCoverage::resolve(
             &mut store.tx(),
             &PresentedClientChange::NoChange,
@@ -207,7 +208,7 @@ mod tests {
     /// no grant has nothing to cover.
     #[test]
     fn unregistered_requests_and_missing_grants_never_prove() {
-        let store = store_with_grant(&["patient/*.cruds", "openid"], None);
+        let store = store_with_grant(&["patient/*.cruds", "openid"], PatientLimit::nobody());
         let requested = owned_scopes(&["openid"]);
         let outside = GrantCoverage::resolve(
             &mut store.tx(),

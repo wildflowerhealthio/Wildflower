@@ -8,9 +8,12 @@
 //! - [`DeviceGrant`] carries the paired `device_name`, so an owner can see
 //!   which devices they've authorized in Settings.
 //!
+//! Each holds one set of scopes and one [`PatientLimit`], who the `patient/`
+//! scopes among them may reach.
+//!
 //! The kinds share **behaviour**, not structure: [`CumulativeConsent`] is the
-//! re-approval rule (scope union — approving a narrower request never
-//! withdraws earlier consent), and the thin [`Grant`] enum is the wire/list
+//! re-approval rule (an approval only adds, to the scopes and to the limit,
+//! so approving a narrower request never withdraws earlier consent), and the thin [`Grant`] enum is the wire/list
 //! seam — its internally-tagged serde writes the `grantType`-tagged JSON the
 //! `access-management` `GrantSchema` decodes. Single-kind operations (upserts, keyed
 //! lookups) never touch the enum; cross-kind reads come off the `grants` SQL
@@ -21,31 +24,145 @@
 //! client holds, deletes the row, and expires every refresh family issued to
 //! the client.
 
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, Utc};
 use diesel::prelude::{Insertable, Queryable, Selectable};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use url::Url;
 use utoipa::ToSchema;
 use wildflowerhealthio_scopes::{ContextLevel, FhirResourceScope, Scope};
 
 use crate::db::grants::authorization_code::authorization_code_grants;
 use crate::db::grants::device::device_grants;
+use crate::db::grants::JsonPatientLimit;
 use crate::db::shared::{JsonStrings, UrlText};
+use crate::domain::authorization_server_error::AuthorizationServerError;
+
+/// Who a grant's `patient/` scopes may reach: anyone, or only the patients it
+/// lists. The scopes apply to every patient in the limit alike; there are no
+/// scopes per patient. The limit bounds only `patient/` scopes: a grant's
+/// `user/` and `system/` scopes reach every patient whatever it says.
+///
+/// On the wire and in the grant tables it is `{"kind":"anyone"}` or
+/// `{"kind":"patients","ids":["…"]}`, the ids being FHIR `Patient` ids.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "kind", content = "ids", rename_all = "lowercase")]
+pub enum PatientLimit {
+    /// Every patient, those the server gains later included.
+    Anyone,
+    /// These patients and nobody else. Empty admits nobody.
+    Patients(BTreeSet<String>),
+}
+
+impl PatientLimit {
+    /// The limit admitting nobody.
+    #[must_use]
+    pub fn nobody() -> Self {
+        PatientLimit::Patients(BTreeSet::new())
+    }
+
+    /// Whether `patient` is in the limit.
+    #[must_use]
+    pub fn admits(&self, patient: &str) -> bool {
+        match self {
+            PatientLimit::Anyone => true,
+            PatientLimit::Patients(patients) => patients.contains(patient),
+        }
+    }
+
+    /// Whether the limit admits somebody `other` does not.
+    #[must_use]
+    pub fn admits_someone_outside(&self, other: &PatientLimit) -> bool {
+        match (self, other) {
+            (_, PatientLimit::Anyone) => false,
+            (PatientLimit::Anyone, PatientLimit::Patients(_)) => true,
+            (PatientLimit::Patients(patients), PatientLimit::Patients(other_patients)) => {
+                !patients.is_subset(other_patients)
+            }
+        }
+    }
+
+    /// Admit everyone `additional` admits as well. Nobody is removed.
+    fn widen(&mut self, additional: &PatientLimit) {
+        match (&mut *self, additional) {
+            (PatientLimit::Anyone, _) => {}
+            (PatientLimit::Patients(_), PatientLimit::Anyone) => *self = PatientLimit::Anyone,
+            (PatientLimit::Patients(patients), PatientLimit::Patients(additional_patients)) => {
+                patients.extend(additional_patients.iter().cloned());
+            }
+        }
+    }
+
+    /// Check `token_patient`, the patient an approval's token is for, against
+    /// this limit, the one it approves, and `granted_scopes`, what it grants.
+    /// A patient named is one the limit admits; and a granted `patient/`
+    /// scope takes one, since the token would otherwise reach nobody. An
+    /// approval granting such a scope to neither a patient nor anyone falls
+    /// under the second.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::PatientOutsideApprovedLimit`] and
+    /// [`AuthorizationServerError::PatientNotNamed`], in that order.
+    pub(crate) fn check_token_patient(
+        &self,
+        token_patient: Option<&str>,
+        granted_scopes: &[String],
+    ) -> Result<(), AuthorizationServerError> {
+        match token_patient {
+            Some(patient) if self.admits(patient) => Ok(()),
+            Some(patient) => Err(AuthorizationServerError::PatientOutsideApprovedLimit {
+                patient: patient.to_owned(),
+            }),
+            None => {
+                let patient_scopes = patient_context_scopes(granted_scopes);
+                if patient_scopes.is_empty() {
+                    Ok(())
+                } else {
+                    Err(AuthorizationServerError::PatientNotNamed { patient_scopes })
+                }
+            }
+        }
+    }
+}
+
+/// The `patient/` scopes among `scopes`, in order: the access a token has to
+/// the one patient it names, and the only access a [`PatientLimit`] bounds.
+#[must_use]
+pub(crate) fn patient_context_scopes(scopes: &[String]) -> Vec<String> {
+    scopes
+        .iter()
+        .filter(|scope| {
+            matches!(
+                Scope::from(scope.as_str()),
+                Scope::FhirResource(FhirResourceScope {
+                    context: ContextLevel::Patient,
+                    ..
+                })
+            )
+        })
+        .cloned()
+        .collect()
+}
 
 /// A standing authorization-code consent: client X may have scopes Y at
 /// redirect URI Z. A later request from the client at that redirect gets its
 /// code without asking the Owner only when it changes nothing in the
 /// client's registration, this grant covers every requested scope, its
 /// browser session is live and holds what it asks for (or its browser has
-/// gone on past the limited page for this client), and a launch's patient,
-/// if any, is this grant's. A grant covering only some scopes pre-ticks them
-/// on the consent card.
+/// gone on past the limited page for this client), and, when it asks for a
+/// `patient/` scope, its launch names a patient this grant's limit admits. A
+/// grant covering only some scopes pre-ticks them on the consent card.
 ///
-/// The grant holds one set of scopes, for whichever patient its latest
-/// approval named: there are no scopes per patient. An approval naming
-/// another patient brings that patient everything the grant already holds,
-/// so such an approval says it has been shown as much
-/// ([`would_carry_patient_scopes_to`](Self::would_carry_patient_scopes_to)).
+/// The grant holds one set of scopes for everyone in its limit: there are no
+/// scopes per patient. An approval that adds a patient brings them every
+/// `patient/` scope the grant holds, and one that adds such a scope brings
+/// it to everyone already in the limit, so either says it has been shown as
+/// much ([`would_widen_patient_access`](Self::would_widen_patient_access)).
+///
+/// The grant never says whom a token is for. That is the launch's patient,
+/// or the one the approval names.
 ///
 /// One grant per `(client_id, redirect_uri)`. Diesel-mapped 1:1 to the
 /// `authorization_code_grants` table; on the wire it rides inside
@@ -75,11 +192,9 @@ pub struct AuthorizationCodeGrant {
     /// it first does. A re-approval keeps it.
     #[schema(value_type = Option<String>, format = DateTime, required = true)]
     pub last_used_at: Option<DateTime<Utc>>,
-    /// The SMART patient the latest approval named, carried forward to the
-    /// codes this grant lets be issued without asking the Owner, with every
-    /// scope the grant holds.
-    #[schema(required = true)]
-    pub patient: Option<String>,
+    /// Who the grant's `patient/` scopes may reach, across every approval.
+    #[diesel(serialize_as = JsonPatientLimit, deserialize_as = JsonPatientLimit)]
+    pub patient_limit: PatientLimit,
     /// The exact redirect URI this grant covers — `/authorize` keys the
     /// consent-skip fast path on `(client_id, redirect_uri)`.
     #[diesel(serialize_as = UrlText, deserialize_as = UrlText)]
@@ -88,34 +203,29 @@ pub struct AuthorizationCodeGrant {
 }
 
 impl AuthorizationCodeGrant {
-    /// The standing `patient/` scopes, in order: the access that reaches the
-    /// grant's patient and nobody else.
+    /// Whether an approval of `granted_scopes` for `approved_limit` would
+    /// give somebody `patient/` access beyond what the approval itself
+    /// names, so the approver has to be told. Either of two ways:
+    ///
+    /// - it admits somebody this grant's limit doesn't, who receives the
+    ///   `patient/` scopes the grant already holds;
+    /// - it adds a `patient/` scope the grant doesn't cover, which somebody
+    ///   in this grant's limit whom the approval doesn't name receives.
     #[must_use]
-    pub fn patient_context_scopes(&self) -> Vec<String> {
-        self.scopes
-            .iter()
-            .filter(|standing_scope| {
-                matches!(
-                    Scope::from(standing_scope.as_str()),
-                    Scope::FhirResource(FhirResourceScope {
-                        context: ContextLevel::Patient,
-                        ..
-                    })
-                )
-            })
-            .cloned()
-            .collect()
-    }
-
-    /// Whether an approval naming `approval_patient` would bring the standing
-    /// `patient/` scopes to a patient they don't reach today: it names a
-    /// patient, not this grant's, and the grant holds such scopes. An
-    /// approval naming the grant's own patient, or none, carries them to
-    /// nobody new.
-    #[must_use]
-    pub fn would_carry_patient_scopes_to(&self, approval_patient: Option<&str>) -> bool {
-        approval_patient.is_some_and(|named| self.patient.as_deref() != Some(named))
-            && !self.patient_context_scopes().is_empty()
+    pub fn would_widen_patient_access(
+        &self,
+        granted_scopes: &[String],
+        approved_limit: &PatientLimit,
+    ) -> bool {
+        let brings_someone_the_standing_scopes = approved_limit
+            .admits_someone_outside(&self.patient_limit)
+            && !patient_context_scopes(&self.scopes).is_empty();
+        let standing_scopes = wildflowerhealthio_scopes::Grant::parse(&self.scopes);
+        let brings_others_a_new_scope = self.patient_limit.admits_someone_outside(approved_limit)
+            && patient_context_scopes(granted_scopes)
+                .iter()
+                .any(|granted| !standing_scopes.covers(&Scope::from(granted.as_str())));
+        brings_someone_the_standing_scopes || brings_others_a_new_scope
     }
 }
 
@@ -147,9 +257,9 @@ pub struct DeviceGrant {
     /// until one first does. A re-pairing keeps it.
     #[schema(value_type = Option<String>, format = DateTime, required = true)]
     pub last_used_at: Option<DateTime<Utc>>,
-    /// The SMART patient the latest approval named, if any.
-    #[schema(required = true)]
-    pub patient: Option<String>,
+    /// Who the pairing's `patient/` scopes may reach, across every approval.
+    #[diesel(serialize_as = JsonPatientLimit, deserialize_as = JsonPatientLimit)]
+    pub patient_limit: PatientLimit,
     /// The human-facing device name this pairing is keyed on. Defaults to
     /// the client's name when the device didn't name itself.
     pub device_name: String,
@@ -157,17 +267,18 @@ pub struct DeviceGrant {
 
 /// The re-approval rule both grant kinds share — behaviour, not structure:
 /// consent is **cumulative**. A later approval unions its scopes into the
-/// standing set (order-preserving, no duplicates) and refreshes the consent
-/// instant and patient context; approving a narrower request never withdraws
-/// previously-consented scopes — revoking the grant is the way to withdraw.
+/// standing set (order-preserving, no duplicates), adds its patients to the
+/// limit and refreshes the consent instant; approving a narrower request, or
+/// for fewer patients, never withdraws what was consented to before —
+/// revoking the grant is the way to withdraw.
 pub trait CumulativeConsent {
     /// Fold a re-approval into this standing grant: union `additional` scopes
-    /// in, stamp `granted_at = at`, and adopt the re-approval's `patient`.
+    /// in, widen the limit by `approved_limit`, and stamp `granted_at = at`.
     /// `last_used_at` is left as it was.
     fn absorb_reapproval(
         &mut self,
         additional: &[String],
-        patient: Option<&str>,
+        approved_limit: &PatientLimit,
         at: DateTime<Utc>,
     );
 }
@@ -176,12 +287,12 @@ impl CumulativeConsent for AuthorizationCodeGrant {
     fn absorb_reapproval(
         &mut self,
         additional: &[String],
-        patient: Option<&str>,
+        approved_limit: &PatientLimit,
         at: DateTime<Utc>,
     ) {
         union_scopes_into(&mut self.scopes, additional);
+        self.patient_limit.widen(approved_limit);
         self.granted_at = at;
-        self.patient = patient.map(str::to_owned);
     }
 }
 
@@ -189,12 +300,12 @@ impl CumulativeConsent for DeviceGrant {
     fn absorb_reapproval(
         &mut self,
         additional: &[String],
-        patient: Option<&str>,
+        approved_limit: &PatientLimit,
         at: DateTime<Utc>,
     ) {
         union_scopes_into(&mut self.scopes, additional);
+        self.patient_limit.widen(approved_limit);
         self.granted_at = at;
-        self.patient = patient.map(str::to_owned);
     }
 }
 
@@ -250,10 +361,13 @@ impl Grant {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::*;
+    use crate::domain::test_fake::{owned_scopes, patients};
 
     /// An authorization-code grant for `client-a` at `https://example.com/cb`,
-    /// with `read` and `offline_access`, no patient and no use yet.
+    /// with `read` and `offline_access`, admitting nobody and with no use yet.
     fn code_grant() -> AuthorizationCodeGrant {
         AuthorizationCodeGrant {
             id: "grant-x".to_owned(),
@@ -261,7 +375,7 @@ mod tests {
             scopes: vec!["read".to_owned(), "offline_access".to_owned()],
             granted_at: "2024-01-01T00:00:00Z".parse().expect("timestamp"),
             last_used_at: None,
-            patient: None,
+            patient_limit: PatientLimit::nobody(),
             redirect_uri: Url::parse("https://example.com/cb").expect("url"),
         }
     }
@@ -275,7 +389,7 @@ mod tests {
             scopes: vec!["read".to_owned(), "offline_access".to_owned()],
             granted_at: "2024-01-01T00:00:00Z".parse().expect("timestamp"),
             last_used_at: None,
-            patient: None,
+            patient_limit: PatientLimit::nobody(),
             device_name: "Ada's laptop".to_owned(),
         }
     }
@@ -287,8 +401,7 @@ mod tests {
 
     /// An authorization-code grant serializes as the `authorization_code`
     /// variant: the `grantType` tag and `redirectUri` sit alongside the shared
-    /// fields, with an absent `patient`/`lastUsedAt` rendered as `null` — the
-    /// exact JSON the TS `access-management` `GrantSchema` decodes.
+    /// fields, with an absent `lastUsedAt` rendered as `null` — the exact JSON the TS `access-management` `GrantSchema` decodes.
     #[test]
     fn authorization_code_grant_serializes_exactly() {
         let grant = Grant::AuthorizationCode(code_grant());
@@ -300,7 +413,7 @@ mod tests {
                 "scopes": ["read", "offline_access"],
                 "grantedAt": "2024-01-01T00:00:00Z",
                 "lastUsedAt": null,
-                "patient": null,
+                "patientLimit": { "kind": "patients", "ids": [] },
                 "grantType": "authorization_code",
                 "redirectUri": "https://example.com/cb",
             }),
@@ -308,11 +421,11 @@ mod tests {
     }
 
     /// A device-code grant serializes as the `device_code` variant carrying
-    /// `deviceName`; a present `patient` surfaces alongside.
+    /// `deviceName`; a limit of anyone carries no ids.
     #[test]
     fn device_grant_serializes_exactly() {
         let mut inner = device_grant();
-        inner.patient = Some("patient-1".to_owned());
+        inner.patient_limit = PatientLimit::Anyone;
         let grant = Grant::DeviceCode(inner);
         assert_eq!(
             to_json(&grant),
@@ -322,7 +435,7 @@ mod tests {
                 "scopes": ["read", "offline_access"],
                 "grantedAt": "2024-01-01T00:00:00Z",
                 "lastUsedAt": null,
-                "patient": "patient-1",
+                "patientLimit": { "kind": "anyone" },
                 "grantType": "device_code",
                 "deviceName": "Ada's laptop",
             }),
@@ -330,39 +443,43 @@ mod tests {
     }
 
     /// The shared re-approval behaviour: scopes union (order-preserving, no
-    /// duplicates — a narrower re-approval withdraws nothing), and the consent
-    /// instant + patient context refresh. Exercised through the trait so both
-    /// kinds share one rule.
+    /// duplicates — a narrower re-approval withdraws nothing), the limit
+    /// gains the approval's patients and loses nobody, and the consent
+    /// instant refreshes. Exercised through the trait so both kinds share one
+    /// rule.
     #[test]
-    fn absorb_reapproval_unions_scopes_and_refreshes_consent() {
+    fn absorb_reapproval_adds_scopes_and_patients_and_refreshes_consent() {
         let later: DateTime<Utc> = "2025-06-01T00:00:00Z".parse().expect("timestamp");
 
         let mut code = code_grant();
+        code.patient_limit = patients(&["ada"]);
         code.absorb_reapproval(
             &["read".to_owned(), "write".to_owned()],
-            Some("pat-2"),
+            &patients(&["grace"]),
             later,
         );
         assert_eq!(
-            code.scopes,
-            vec![
-                "read".to_owned(),
-                "offline_access".to_owned(),
-                "write".to_owned()
-            ],
+            code,
+            AuthorizationCodeGrant {
+                scopes: owned_scopes(&["read", "offline_access", "write"]),
+                patient_limit: patients(&["ada", "grace"]),
+                granted_at: later,
+                ..code_grant()
+            },
         );
-        assert_eq!(code.granted_at, later);
-        assert_eq!(code.patient.as_deref(), Some("pat-2"));
 
         let mut device = device_grant();
-        device.absorb_reapproval(&["read".to_owned()], None, later);
+        device.patient_limit = patients(&["ada"]);
+        device.absorb_reapproval(&["read".to_owned()], &PatientLimit::nobody(), later);
         assert_eq!(
-            device.scopes,
-            vec!["read".to_owned(), "offline_access".to_owned()],
+            device,
+            DeviceGrant {
+                patient_limit: patients(&["ada"]),
+                granted_at: later,
+                ..device_grant()
+            },
             "a narrower re-approval never un-approves earlier consent",
         );
-        assert_eq!(device.granted_at, later);
-        assert_eq!(device.patient, None);
     }
 
     /// The scopes are parsed, not compared as strings: a broader re-approval
@@ -375,7 +492,11 @@ mod tests {
 
         let mut code = code_grant();
         code.scopes = vec!["patient/Patient.r".to_owned(), "openid".to_owned()];
-        code.absorb_reapproval(&["patient/Patient.cruds".to_owned()], None, later);
+        code.absorb_reapproval(
+            &["patient/Patient.cruds".to_owned()],
+            &PatientLimit::nobody(),
+            later,
+        );
         assert_eq!(
             code.scopes,
             vec!["patient/Patient.cruds".to_owned(), "openid".to_owned()],
@@ -383,50 +504,176 @@ mod tests {
 
         let mut device = device_grant();
         device.scopes = vec!["patient/Observation.r".to_owned()];
-        device.absorb_reapproval(&["patient/Observation.s".to_owned()], None, later);
+        device.absorb_reapproval(
+            &["patient/Observation.s".to_owned()],
+            &PatientLimit::nobody(),
+            later,
+        );
         assert_eq!(device.scopes, vec!["patient/Observation.rs".to_owned()]);
     }
 
-    /// The standing `patient/` scopes are the grant's patient-context ones,
-    /// in either spelling, and nothing else it holds.
+    /// The `patient/` scopes are the patient-context ones, in either
+    /// spelling, and nothing else.
     #[test]
     fn patient_context_scopes_are_the_patient_ones_alone() {
-        let mut code = code_grant();
-        code.scopes = vec![
-            "patient/*.cruds".to_owned(),
-            "openid".to_owned(),
-            "system/Observation.rs".to_owned(),
-            "patient/Condition.read".to_owned(),
-            "launch/patient".to_owned(),
-            "wildflower/Grant.r".to_owned(),
-        ];
         assert_eq!(
-            code.patient_context_scopes(),
+            patient_context_scopes(&owned_scopes(&[
+                "patient/*.cruds",
+                "openid",
+                "system/Observation.rs",
+                "user/Observation.rs",
+                "patient/Condition.read",
+                "launch/patient",
+                "wildflower/Grant.r",
+            ])),
             ["patient/*.cruds", "patient/Condition.read"]
         );
     }
 
-    /// An approval carries the standing `patient/` scopes to someone new
-    /// only when it names a patient other than the grant's: the grant's own
-    /// patient and no patient carry them nowhere, and a grant holding no
-    /// `patient/` scope has none to carry.
+    /// An approval takes an acknowledgement when it admits somebody new to
+    /// the standing `patient/` scopes: another patient, or anyone.
     #[test]
-    fn only_an_approval_naming_another_patient_carries_the_patient_scopes() {
+    fn admitting_someone_to_the_standing_patient_scopes_widens_patient_access() {
         let mut for_ada = code_grant();
-        for_ada.scopes = vec!["patient/*.cruds".to_owned(), "openid".to_owned()];
-        for_ada.patient = Some("ada".to_owned());
-        assert!(for_ada.would_carry_patient_scopes_to(Some("grace")));
-        assert!(!for_ada.would_carry_patient_scopes_to(Some("ada")));
-        assert!(!for_ada.would_carry_patient_scopes_to(None));
+        for_ada.scopes = owned_scopes(&["patient/*.cruds", "openid"]);
+        for_ada.patient_limit = patients(&["ada"]);
+        let covered = owned_scopes(&["patient/Observation.r", "openid"]);
+        assert!(for_ada.would_widen_patient_access(&covered, &patients(&["grace"])));
+        assert!(for_ada.would_widen_patient_access(&covered, &patients(&["ada", "grace"])));
+        assert!(for_ada.would_widen_patient_access(&covered, &PatientLimit::Anyone));
+        assert!(!for_ada.would_widen_patient_access(&covered, &patients(&["ada"])));
+        assert!(!for_ada.would_widen_patient_access(&covered, &PatientLimit::nobody()));
 
         let mut for_nobody = for_ada.clone();
-        for_nobody.patient = None;
-        assert!(for_nobody.would_carry_patient_scopes_to(Some("grace")));
-        assert!(!for_nobody.would_carry_patient_scopes_to(None));
+        for_nobody.patient_limit = PatientLimit::nobody();
+        assert!(for_nobody.would_widen_patient_access(&covered, &patients(&["grace"])));
+
+        let mut for_anyone = for_ada.clone();
+        for_anyone.patient_limit = PatientLimit::Anyone;
+        assert!(!for_anyone.would_widen_patient_access(&covered, &patients(&["grace"])));
 
         let mut without_patient_scopes = for_ada;
-        without_patient_scopes.scopes = vec!["openid".to_owned(), "system/*.rs".to_owned()];
-        assert!(!without_patient_scopes.would_carry_patient_scopes_to(Some("grace")));
+        without_patient_scopes.scopes = owned_scopes(&["openid", "system/*.rs"]);
+        assert!(!without_patient_scopes.would_widen_patient_access(&covered, &patients(&["grace"])));
+    }
+
+    /// An approval takes an acknowledgement when it adds a `patient/` scope
+    /// and the limit holds somebody it doesn't name, whoever else it names.
+    /// Scopes the grant covers, together or through a `system/` one, add
+    /// nothing, and neither does a scope that reaches every patient anyway.
+    #[test]
+    fn adding_a_patient_scope_others_receive_widens_patient_access() {
+        let mut for_two = code_grant();
+        for_two.scopes = owned_scopes(&["patient/Patient.r", "patient/Patient.s", "openid"]);
+        for_two.patient_limit = patients(&["ada", "grace"]);
+        let new_scope = owned_scopes(&["patient/Patient.rs", "patient/Observation.r"]);
+        assert!(for_two.would_widen_patient_access(&new_scope, &patients(&["ada"])));
+        assert!(!for_two.would_widen_patient_access(&new_scope, &patients(&["ada", "grace"])));
+        for nothing_new in [
+            owned_scopes(&["patient/Patient.rs", "openid"]),
+            owned_scopes(&["system/Observation.r", "offline_access"]),
+        ] {
+            assert!(!for_two.would_widen_patient_access(&nothing_new, &patients(&["ada"])));
+        }
+
+        let mut for_anyone = for_two.clone();
+        for_anyone.patient_limit = PatientLimit::Anyone;
+        assert!(for_anyone.would_widen_patient_access(&new_scope, &patients(&["ada"])));
+        assert!(!for_anyone.would_widen_patient_access(&new_scope, &PatientLimit::Anyone));
+
+        // The limit counts even while the grant holds no `patient/` scope.
+        let mut openid_alone = for_two.clone();
+        openid_alone.scopes = owned_scopes(&["openid"]);
+        assert!(openid_alone.would_widen_patient_access(&new_scope, &patients(&["ada"])));
+
+        let mut reaching_everyone = for_two;
+        reaching_everyone.scopes = owned_scopes(&["system/*.rs"]);
+        assert!(!reaching_everyone.would_widen_patient_access(&new_scope, &patients(&["ada"])));
+    }
+
+    /// An approval's token is for a patient inside the limit it approves, and
+    /// names one whenever it grants a `patient/` scope.
+    #[test]
+    fn a_token_patient_is_inside_the_limit_and_named_for_a_patient_scope() {
+        let patient_scopes = owned_scopes(&["patient/Observation.r", "openid"]);
+        let other_scopes = owned_scopes(&["system/Observation.r", "launch/patient"]);
+        for granted_scopes in [&patient_scopes, &other_scopes] {
+            for limit in [PatientLimit::Anyone, patients(&["ada", "grace"])] {
+                assert_eq!(
+                    limit.check_token_patient(Some("ada"), granted_scopes),
+                    Ok(())
+                );
+            }
+            for limit in [PatientLimit::nobody(), patients(&["grace"])] {
+                assert_eq!(
+                    limit.check_token_patient(Some("ada"), granted_scopes),
+                    Err(AuthorizationServerError::PatientOutsideApprovedLimit {
+                        patient: "ada".to_owned()
+                    })
+                );
+            }
+        }
+        for limit in [
+            PatientLimit::Anyone,
+            PatientLimit::nobody(),
+            patients(&["ada"]),
+        ] {
+            assert_eq!(limit.check_token_patient(None, &other_scopes), Ok(()));
+            assert_eq!(
+                limit.check_token_patient(None, &patient_scopes),
+                Err(AuthorizationServerError::PatientNotNamed {
+                    patient_scopes: owned_scopes(&["patient/Observation.r"])
+                })
+            );
+        }
+    }
+
+    /// Any limit: anyone, or up to three of four patients, so that two drawn
+    /// together often overlap.
+    fn arb_patient_limit() -> impl Strategy<Value = PatientLimit> {
+        prop_oneof![
+            1 => Just(PatientLimit::Anyone),
+            4 => prop::collection::btree_set("[a-d]", 0..4).prop_map(PatientLimit::Patients),
+        ]
+    }
+
+    proptest! {
+        /// Widening admits exactly who either limit admitted: nobody is
+        /// removed, and nobody neither named is let in.
+        #[test]
+        fn a_widened_limit_admits_who_either_admitted(
+            standing in arb_patient_limit(),
+            approved in arb_patient_limit(),
+            patient in "[a-e]",
+        ) {
+            let mut widened = standing.clone();
+            widened.widen(&approved);
+            prop_assert_eq!(
+                widened.admits(&patient),
+                standing.admits(&patient) || approved.admits(&patient)
+            );
+            prop_assert!(!standing.admits_someone_outside(&widened));
+            prop_assert!(!approved.admits_someone_outside(&widened));
+        }
+
+        /// One limit admits someone outside another exactly when widening the
+        /// other by it changes it.
+        #[test]
+        fn a_limit_admits_someone_outside_exactly_when_it_would_widen(
+            limit in arb_patient_limit(),
+            other in arb_patient_limit(),
+        ) {
+            let mut widened = other.clone();
+            widened.widen(&limit);
+            prop_assert_eq!(limit.admits_someone_outside(&other), widened != other);
+        }
+
+        /// A limit reads back from the JSON it is stored and sent as.
+        #[test]
+        fn a_patient_limit_round_trips_through_json(limit in arb_patient_limit()) {
+            let json = serde_json::to_string(&limit).expect("serializes");
+            prop_assert_eq!(serde_json::from_str::<PatientLimit>(&json).expect("parses"), limit);
+        }
     }
 
     /// Re-approving exactly what is already consented leaves the scope list
@@ -440,7 +687,7 @@ mod tests {
         let before = code.scopes.clone();
         code.absorb_reapproval(
             &["patient/Observation.r".to_owned(), "openid".to_owned()],
-            None,
+            &PatientLimit::nobody(),
             later,
         );
         assert_eq!(code.scopes, before);

@@ -76,7 +76,7 @@ const OAuthConsentSchema = Schema.Struct({
    * {@link StandingPatientAccessSchema}. `null` when the app has no standing
    * grant, or one with no `patient/` scope. Drives the card's notice that
    * this access will reach a newly named patient, and gates whether
-   * {@link ApproveOAuthConsentBody.acknowledgedPatientChange} is required.
+   * {@link ApproveOAuthConsentBody.acknowledgedPatientAccessWidening} is required.
    */
   standingPatientAccess: Schema.NullOr(StandingPatientAccessSchema),
 })
@@ -99,7 +99,7 @@ const ApproveOAuthConsentBody = Schema.Struct({
    * consent's `standingPatientAccess.patients`; ignored otherwise. Send
    * `false` when no acknowledgment was shown.
    */
-  acknowledgedPatientChange: Schema.Boolean,
+  acknowledgedPatientAccessWidening: Schema.Boolean,
 })
 
 /**
@@ -145,10 +145,10 @@ const LaunchPatientMismatchSchema = Schema.Struct({
 /**
  * Returned when an approval names a patient the standing grant's `patient/`
  * scopes don't reach yet (see {@link StandingPatientAccessSchema}) without
- * `acknowledgedPatientChange: true`. Nothing is written.
+ * `acknowledgedPatientAccessWidening: true`. Nothing is written.
  */
-const PatientChangeNotAcknowledgedSchema = Schema.Struct({
-  error: Schema.Literal('PatientChangeNotAcknowledged'),
+const PatientAccessWideningNotAcknowledgedSchema = Schema.Struct({
+  error: Schema.Literal('PatientAccessWideningNotAcknowledged'),
   id: Schema.String,
 })
 
@@ -167,7 +167,7 @@ const httpApiGroup = HttpApiGroup.make('oauth-consent', { topLevel: false })
       .addError(OAuthConsentNotFoundSchema, { status: 404 })
       .addError(RegistrationNotAcknowledgedSchema, { status: 409 })
       .addError(LaunchPatientMismatchSchema, { status: 409 })
-      .addError(PatientChangeNotAcknowledgedSchema, { status: 409 })
+      .addError(PatientAccessWideningNotAcknowledgedSchema, { status: 409 })
   )
   .add(
     HttpApiEndpoint.post('DenyOAuthConsent', '/oauth-consents/:id/deny')
@@ -204,7 +204,7 @@ export {
   OAuthConsentNotFoundSchema,
   RegistrationNotAcknowledgedSchema,
   LaunchPatientMismatchSchema,
-  PatientChangeNotAcknowledgedSchema,
+  PatientAccessWideningNotAcknowledgedSchema,
   StandingPatientAccessSchema,
   ApproveOAuthConsentBody,
 }

@@ -296,7 +296,7 @@ approval named; there are no scopes per patient. The consent carries the
 `patient/` scopes the grant already holds and the patients they reach as
 `standingPatientAccess`, and approving for any other patient gives the app
 that access to them too, whatever is ticked. Such an approval requires the
-Owner's explicit `acknowledgedPatientChange` (the consent UI's "Give this
+Owner's explicit `acknowledgedPatientAccessWidening` (the consent UI's "Give this
 app this access to this patient's records" checkbox) — the server rejects
 the approval without it.
 

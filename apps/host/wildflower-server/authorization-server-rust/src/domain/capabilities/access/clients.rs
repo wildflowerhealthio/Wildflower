@@ -1010,7 +1010,7 @@ mod tests {
     fn delete_ends_everything_the_client_holds() {
         use crate::domain::authorization_code::AuthorizationCode;
         use crate::domain::authorization_request::RequestStatus;
-        use crate::domain::grant::DeviceGrant;
+        use crate::domain::grant::{DeviceGrant, PatientLimit};
         use crate::domain::launch_context::LaunchContext;
         use crate::domain::refresh_token::{RefreshToken, RefreshTokenFamily};
         use crate::domain::test_fake::{code_grant, code_request, device_request};
@@ -1036,7 +1036,7 @@ mod tests {
                 scopes: vec!["openid".to_owned()],
                 granted_at: at(NOW),
                 last_used_at: None,
-                patient: None,
+                patient_limit: PatientLimit::nobody(),
                 device_name: "Watch".to_owned(),
             })
             .unwrap();

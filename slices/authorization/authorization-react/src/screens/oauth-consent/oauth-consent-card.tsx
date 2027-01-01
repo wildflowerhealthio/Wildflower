@@ -225,7 +225,7 @@ const OAuthConsentCard = ({
           // ignores the flag for that status anyway.
           acknowledgedRegistrationChange:
             registrationNeedsAcknowledgment && registrationAcknowledged,
-          acknowledgedPatientChange: patientChangeNeedsAcknowledgment && patientChangeAcknowledged,
+          acknowledgedPatientAccessWidening: patientChangeNeedsAcknowledgment && patientChangeAcknowledged,
         },
       },
       {

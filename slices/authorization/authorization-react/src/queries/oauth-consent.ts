@@ -25,7 +25,7 @@ type ApproveOAuthPayload = {
    * `standingPatientAccess.patients`; send `false` otherwise, where no
    * checkbox is shown.
    */
-  readonly acknowledgedPatientChange: boolean
+  readonly acknowledgedPatientAccessWidening: boolean
 }
 
 /** The Owner's decision on an OAuth consent: approve with a payload, or deny. */
@@ -77,7 +77,7 @@ const oauthConsentMutationOptions = (
                 approvedScopes: [...decision.payload.approvedScopes],
                 patient: decision.payload.patient,
                 acknowledgedRegistrationChange: decision.payload.acknowledgedRegistrationChange,
-                acknowledgedPatientChange: decision.payload.acknowledgedPatientChange,
+                acknowledgedPatientAccessWidening: decision.payload.acknowledgedPatientAccessWidening,
               },
             })
           : c['oauth-consent'].DenyOAuthConsent({ path: { id: decision.id } })

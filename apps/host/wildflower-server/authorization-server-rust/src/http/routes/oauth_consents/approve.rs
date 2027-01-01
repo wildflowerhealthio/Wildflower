@@ -11,9 +11,10 @@ use wildflowerhealthio_scope_capabilities::InsufficientScopeBody;
 use crate::crypto_util::random_token::generate_authorization_code;
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::capabilities::{ApproveOAuthConsentInput, Scoped};
+use crate::domain::grant::PatientLimit;
 use crate::http::errors::{
-    LaunchPatientMismatchBody, OAuthConsentNotFoundBody, PatientChangeNotAcknowledgedBody,
-    RegistrationNotAcknowledgedBody,
+    LaunchPatientMismatchBody, OAuthConsentNotFoundBody, PatientAccessWideningNotAcknowledgedBody,
+    PatientNotNamedBody, PatientOutsideApprovedLimitBody, RegistrationNotAcknowledgedBody,
 };
 use crate::http::wire_representations::ConsentResult;
 use crate::live_bindings::LiveConsentDecider;
@@ -30,24 +31,29 @@ use crate::live_bindings::LiveConsentDecider;
 pub(crate) struct ApproveOAuthConsentBody {
     /// The scopes the Owner ticked.
     pub(crate) approved_scopes: Vec<String>,
-    /// Optional SMART-on-FHIR patient context to bind to the grant. When the
-    /// request's SMART launch bound a patient, it must be that patient.
+    /// The FHIR `Patient` id this approval's token is for, which
+    /// `patient_limit` must admit; required when a `patient/` scope is
+    /// granted. When the request's SMART launch bound a patient, it must be
+    /// that patient.
     pub(crate) patient: Option<String>,
+    /// Who the app may have the `patient/` scopes for, added to what its
+    /// standing grant allows already.
+    pub(crate) patient_limit: PatientLimit,
     /// The Owner's acknowledgement that they recognise this app and its
     /// redirect address. Required (not defaulted) so a client that has not been
     /// updated to show the warning cannot approve a `new` or `changed` prompt by
     /// omission; it is ignored when the prompt carries no warning.
     pub(crate) acknowledged_registration_change: bool,
-    /// The Owner's acknowledgement that what the app already holds will
-    /// reach the patient this approval names. Required (not defaulted), as
-    /// the registration's is, so a card that doesn't show what the app holds
-    /// cannot approve for another patient by omission; it is ignored when the
-    /// approval names the standing grant's own patient or none, or the grant
-    /// holds no `patient/` scope.
-    pub(crate) acknowledged_patient_change: bool,
+    /// The Owner's acknowledgement that the approval gives somebody `patient/`
+    /// access beyond what it names: what the app already holds, to a patient
+    /// it adds, or a scope it adds, to the patients the app is already allowed
+    /// for. Required (not defaulted), as the registration's is, so a card that
+    /// doesn't show as much cannot approve by omission; it is ignored when
+    /// the approval does neither.
+    pub(crate) acknowledged_patient_access_widening: bool,
 }
 
-/// The `409` an approval is refused with, writing nothing: either body, told
+/// The `409` an approval is refused with, writing nothing: one of these bodies, told
 /// apart by its `error`. Only the spec reads it; each is rendered from its
 /// own [`AuthorizationServerError`] variant.
 #[derive(ToSchema)]
@@ -60,9 +66,14 @@ pub(crate) enum OAuthConsentApprovalConflictBody {
     /// The approval names a patient other than the one the request's SMART
     /// launch binds.
     LaunchPatientMismatch(LaunchPatientMismatchBody),
-    /// The approval names a patient other than the standing grant's without
-    /// the Owner's acknowledgement.
-    PatientChangeNotAcknowledged(PatientChangeNotAcknowledgedBody),
+    /// The approval would give somebody `patient/` access beyond what it
+    /// names without the Owner's acknowledgement.
+    PatientAccessWideningNotAcknowledged(PatientAccessWideningNotAcknowledgedBody),
+    /// The approval's token is for a patient outside the limit it approves.
+    PatientOutsideApprovedLimit(PatientOutsideApprovedLimitBody),
+    /// The approval grants a `patient/` scope and names no patient for its
+    /// token.
+    PatientNotNamed(PatientNotNamedBody),
 }
 
 /// `POST /authorization/oauth-consents/{id}/approve` — the Owner approves a
@@ -74,10 +85,11 @@ pub(crate) enum OAuthConsentApprovalConflictBody {
 /// outside the current registration without
 /// [`acknowledged_registration_change`](ApproveOAuthConsentBody::acknowledged_registration_change)
 /// is rejected with a `409` and writes nothing, as is an approval naming a
-/// patient other than the one the request's SMART launch binds, and one
-/// naming a patient other than the app's standing grant's, which would bring
-/// that patient the `patient/` scopes the grant already holds, without
-/// [`acknowledged_patient_change`](ApproveOAuthConsentBody::acknowledged_patient_change).
+/// patient other than the one the request's SMART launch binds, one naming a
+/// patient outside its own limit, one granting a `patient/` scope and naming
+/// no patient, and one that would give somebody `patient/` access beyond what
+/// it names without
+/// [`acknowledged_patient_access_widening`](ApproveOAuthConsentBody::acknowledged_patient_access_widening).
 /// The write
 /// scope lives in the consent capability's `approve_oauth_consent`.
 ///
@@ -92,8 +104,9 @@ pub(crate) enum OAuthConsentApprovalConflictBody {
 /// - `403`: the approver lacks an approval scope, or a ticked resource scope
 ///   is beyond their own grant. Nothing is written.
 /// - `409`: the registration change wasn't acknowledged, the body names a
-///   patient other than the one the launch bound, or it names a patient
-///   other than the standing grant's unacknowledged. Nothing is written.
+///   patient other than the one the launch bound or outside its own limit, or
+///   none for a `patient/` scope, or access it gives patients it doesn't name
+///   wasn't acknowledged. Nothing is written.
 /// - `404`: no live code-flow prompt has this id.
 #[utoipa::path(
     post,
@@ -105,7 +118,7 @@ pub(crate) enum OAuthConsentApprovalConflictBody {
         (status = 200, description = "The request is decided: `approved` with the app's callback carrying the code, or `denied` with the callback carrying `access_denied` when nothing was granted, the requesting browser's session has ended or the app was disabled since", body = ConsentResult),
         (status = 403, description = "The caller's token lacks an approval scope, or a ticked resource scope is beyond the approver's own grant; nothing is written", body = InsufficientScopeBody),
         (status = 404, description = "No pending code-flow request has that id", body = OAuthConsentNotFoundBody),
-        (status = 409, description = "The registration change wasn't acknowledged, the body names a patient other than the one the launch bound, or it names a patient other than the standing grant's unacknowledged; nothing is written", body = OAuthConsentApprovalConflictBody),
+        (status = 409, description = "The registration change wasn't acknowledged, the body names a patient other than the one the launch bound or outside its own limit, or none for a `patient/` scope, or access it gives patients it doesn't name wasn't acknowledged; nothing is written", body = OAuthConsentApprovalConflictBody),
         (status = 500, description = "A store failed; logged, with no body"),
     ),
 )]
@@ -119,8 +132,9 @@ pub(super) async fn handle_approve_oauth_consent(
         ApproveOAuthConsentInput {
             owner_approved_scopes: body.approved_scopes,
             patient: body.patient,
+            patient_limit: body.patient_limit,
             acknowledged_registration_change: body.acknowledged_registration_change,
-            acknowledged_patient_change: body.acknowledged_patient_change,
+            acknowledged_patient_access_widening: body.acknowledged_patient_access_widening,
         },
         generate_authorization_code,
         Utc::now(),

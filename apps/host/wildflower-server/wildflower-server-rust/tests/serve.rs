@@ -1964,7 +1964,7 @@ async fn the_fhir_ui_sends_its_sign_in_through_the_authorization_server() {
                 "approvedScopes": ["user/*.cruds"],
                 "patient": null,
                 "acknowledgedRegistrationChange": true,
-                "acknowledgedPatientChange": false,
+                "acknowledgedPatientAccessWidening": false,
             }),
         ))
         .await

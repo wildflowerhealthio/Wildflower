@@ -204,16 +204,50 @@ pub(crate) struct RegistrationNotAcknowledgedBody {
     pub(crate) id: String,
 }
 
-/// Wire shape for `PatientChangeNotAcknowledged` (409) — the approval named a
-/// patient other than the standing grant's, bringing that patient the
-/// `patient/` scopes the grant already holds, and did not carry the Owner's
-/// acknowledgement.
+/// Wire shape for `PatientAccessWideningNotAcknowledged` (409) — the approval
+/// would give somebody `patient/` access beyond what it names, and did not
+/// carry the Owner's acknowledgement.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct PatientChangeNotAcknowledgedBody {
-    /// Always `"PatientChangeNotAcknowledged"`.
+pub(crate) struct PatientAccessWideningNotAcknowledgedBody {
+    /// Always `"PatientAccessWideningNotAcknowledged"`.
     pub(crate) error: &'static str,
     /// The id of the request whose approval was refused; nothing was written.
     pub(crate) id: String,
+}
+
+/// Wire shape for `PatientOutsideApprovedLimit` (409) — the approval's token
+/// is for a patient the limit it approves doesn't admit.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct PatientOutsideApprovedLimitBody {
+    /// Always `"PatientOutsideApprovedLimit"`.
+    pub(crate) error: &'static str,
+    /// The patient the approval named its token for; nothing was written.
+    pub(crate) patient: String,
+}
+
+/// Wire shape for `PatientNotNamed` (409) — the approval granted a `patient/`
+/// scope and named no patient for its token.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PatientNotNamedBody {
+    /// Always `"PatientNotNamed"`.
+    pub(crate) error: &'static str,
+    /// The `patient/` scopes the approval would grant; nothing was written.
+    pub(crate) patient_scopes: Vec<String>,
+}
+
+/// The `409` a device-page approval is refused with, writing nothing: either
+/// body, told apart by its `error`. Only the spec reads it; each is rendered
+/// from its own [`AuthorizationServerError`] variant.
+#[derive(ToSchema)]
+#[serde(untagged)]
+#[allow(dead_code)]
+pub(crate) enum DeviceConsentApprovalConflictBody {
+    /// The approval's token is for a patient outside the limit it approves.
+    PatientOutsideApprovedLimit(PatientOutsideApprovedLimitBody),
+    /// The approval grants a `patient/` scope and names no patient for its
+    /// token.
+    PatientNotNamed(PatientNotNamedBody),
 }
 
 /// Wire shape for `LaunchPatientMismatch` (409) — the approval named a patient
@@ -263,7 +297,8 @@ pub(crate) struct SessionWideningNotFoundBody {
 impl IntoResponse for AuthorizationServerError {
     /// Render the domain's failure vocabulary onto the wire, the same way from
     /// every `/authorization` route. Every JSON body carries `error`, the
-    /// variant's name, and one key, the identifier the caller sent:
+    /// variant's name, and one key, the identifier the caller sent unless
+    /// noted:
     ///
     /// - each `*NotFound` variant is a `404` naming what wasn't found: `id` for an
     ///   OAuth consent, an authorization request, a session widening or a
@@ -274,9 +309,12 @@ impl IntoResponse for AuthorizationServerError {
     ///   needs to get in; `RegistrationNotAcknowledged` (`id`), an approval
     ///   outside the app's registration without the Owner's acknowledgement;
     ///   `LaunchPatientMismatch` (`id`), an approval naming a patient other than
-    ///   the one the app's launch binds; and `PatientChangeNotAcknowledged`
-    ///   (`id`), an approval naming a patient other than the standing grant's
-    ///   without the Owner's acknowledgement;
+    ///   the one the app's launch binds; `PatientAccessWideningNotAcknowledged`
+    ///   (`id`), an approval giving somebody `patient/` access beyond what it
+    ///   names without the Owner's acknowledgement; `PatientOutsideApprovedLimit`
+    ///   (`patient`), an approval whose token is for a patient outside its own
+    ///   limit; and `PatientNotNamed` (`patientScopes`, the scopes that take
+    ///   one), an approval of a `patient/` scope naming no patient for its token;
     /// - a missing scope, the caller's (`InsufficientScope`) or on an approval the
     ///   approver's (`InsufficientApproverScope`), is the shared `403` listing the
     ///   scopes lacking;
@@ -416,11 +454,27 @@ impl IntoResponse for AuthorizationServerError {
                 }),
             )
                 .into_response(),
-            AuthorizationServerError::PatientChangeNotAcknowledged { id } => (
+            AuthorizationServerError::PatientAccessWideningNotAcknowledged { id } => (
                 StatusCode::CONFLICT,
-                Json(PatientChangeNotAcknowledgedBody {
-                    error: "PatientChangeNotAcknowledged",
+                Json(PatientAccessWideningNotAcknowledgedBody {
+                    error: "PatientAccessWideningNotAcknowledged",
                     id,
+                }),
+            )
+                .into_response(),
+            AuthorizationServerError::PatientOutsideApprovedLimit { patient } => (
+                StatusCode::CONFLICT,
+                Json(PatientOutsideApprovedLimitBody {
+                    error: "PatientOutsideApprovedLimit",
+                    patient,
+                }),
+            )
+                .into_response(),
+            AuthorizationServerError::PatientNotNamed { patient_scopes } => (
+                StatusCode::CONFLICT,
+                Json(PatientNotNamedBody {
+                    error: "PatientNotNamed",
+                    patient_scopes,
                 }),
             )
                 .into_response(),
@@ -616,12 +670,12 @@ mod tests {
         );
     }
 
-    /// An unacknowledged patient change is a `409` carrying the
-    /// `PatientChangeNotAcknowledged` tag and the consent id — the shape
-    /// `authorization-core`'s `PatientChangeNotAcknowledgedSchema` decodes.
+    /// An unacknowledged widening of patient access is a `409` carrying the
+    /// `PatientAccessWideningNotAcknowledged` tag and the consent id — the shape
+    /// `authorization-core`'s `PatientAccessWideningNotAcknowledgedSchema` decodes.
     #[tokio::test]
-    async fn patient_change_not_acknowledged_maps_to_a_tagged_409() {
-        let response = AuthorizationServerError::PatientChangeNotAcknowledged {
+    async fn patient_access_widening_not_acknowledged_maps_to_a_tagged_409() {
+        let response = AuthorizationServerError::PatientAccessWideningNotAcknowledged {
             id: "consent-1".to_owned(),
         }
         .into_response();
@@ -631,7 +685,42 @@ mod tests {
             .expect("body");
         assert_eq!(
             serde_json::from_slice::<serde_json::Value>(&body).expect("json"),
-            serde_json::json!({ "error": "PatientChangeNotAcknowledged", "id": "consent-1" }),
+            serde_json::json!({ "error": "PatientAccessWideningNotAcknowledged", "id": "consent-1" }),
         );
+    }
+
+    /// An approval whose patients don't hold together is a `409` naming the
+    /// patient outside the limit, or the scopes that take a patient — the
+    /// shapes `authorization-core`'s `PatientOutsideApprovedLimitSchema` and
+    /// `PatientNotNamedSchema` decode.
+    #[tokio::test]
+    async fn an_approval_whose_patients_do_not_hold_together_maps_to_a_tagged_409() {
+        for (error, expected_body) in [
+            (
+                AuthorizationServerError::PatientOutsideApprovedLimit {
+                    patient: "ada".to_owned(),
+                },
+                serde_json::json!({ "error": "PatientOutsideApprovedLimit", "patient": "ada" }),
+            ),
+            (
+                AuthorizationServerError::PatientNotNamed {
+                    patient_scopes: vec!["patient/*.rs".to_owned()],
+                },
+                serde_json::json!({
+                    "error": "PatientNotNamed",
+                    "patientScopes": ["patient/*.rs"],
+                }),
+            ),
+        ] {
+            let response = error.into_response();
+            assert_eq!(response.status(), StatusCode::CONFLICT);
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .expect("body");
+            assert_eq!(
+                serde_json::from_slice::<serde_json::Value>(&body).expect("json"),
+                expected_body,
+            );
+        }
     }
 }

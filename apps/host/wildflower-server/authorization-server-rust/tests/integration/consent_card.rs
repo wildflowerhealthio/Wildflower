@@ -228,7 +228,7 @@ async fn approving_on_the_owner_s_bearer_sends_the_code_to_the_client_and_settle
         &same_device_session_token,
         &request_id,
         "approve",
-        r#"{"approvedScopes":["patient/Observation.rs","openid"],"patient":null,"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
+        r#"{"approvedScopes":["patient/Observation.rs","openid"],"patient":"ada","patientLimit":{"kind":"patients","ids":["ada"]},"acknowledgedRegistrationChange":false,"acknowledgedPatientAccessWidening":false}"#,
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);
@@ -269,7 +269,7 @@ async fn a_scope_that_was_not_requested_is_not_granted() {
         &same_device_session_token,
         &request_id,
         "approve",
-        r#"{"approvedScopes":["patient/Observation.rs","patient/Condition.rs"],"patient":null,"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
+        r#"{"approvedScopes":["patient/Observation.rs","patient/Condition.rs"],"patient":"ada","patientLimit":{"kind":"patients","ids":["ada"]},"acknowledgedRegistrationChange":false,"acknowledgedPatientAccessWidening":false}"#,
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);
@@ -313,7 +313,7 @@ async fn an_unacknowledged_new_registration_is_refused() {
         &same_device_session_token,
         &request_id,
         "approve",
-        r#"{"approvedScopes":["patient/Observation.rs"],"patient":null,"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
+        r#"{"approvedScopes":["patient/Observation.rs"],"patient":"ada","patientLimit":{"kind":"patients","ids":["ada"]},"acknowledgedRegistrationChange":false,"acknowledgedPatientAccessWidening":false}"#,
     )
     .await;
     assert_eq!(res.status(), StatusCode::CONFLICT);

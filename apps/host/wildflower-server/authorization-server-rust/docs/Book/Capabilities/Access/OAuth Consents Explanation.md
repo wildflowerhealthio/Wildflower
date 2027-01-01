@@ -88,7 +88,7 @@ The registration:
 
 A patient other than the standing grant's:
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/consents/mod.rs tests::approve_oauth_consent_rejects_an_unacknowledged_patient_change}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/consents/mod.rs tests::approve_oauth_consent_rejects_an_unacknowledged_patient_access_widening}}
 
 The launch's patient, and a prompt that isn't there:
 

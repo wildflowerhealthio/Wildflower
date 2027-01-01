@@ -816,7 +816,7 @@ describe('OAuthConsentCard — a patient the standing access does not reach', ()
     await user.click(screen.getByRole('button', { name: 'Allow access' }))
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
-      payload: { patient: 'ada', acknowledgedPatientChange: false },
+      payload: { patient: 'ada', acknowledgedPatientAccessWidening: false },
     })
   })
 
@@ -843,7 +843,7 @@ describe('OAuthConsentCard — a patient the standing access does not reach', ()
     await user.click(allow)
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
-      payload: { patient: 'grace', acknowledgedPatientChange: true },
+      payload: { patient: 'grace', acknowledgedPatientAccessWidening: true },
     })
   })
 

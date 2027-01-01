@@ -323,7 +323,7 @@ async fn deciding_an_oauth_consent_clears_the_owner_prompt() {
                 .header("host", "127.0.0.1")
                 .header("authorization", format!("Bearer {owner_token}"))
                 .header("content-type", "application/json"),
-                Body::from(r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#),
+                Body::from(r#"{"approvedScopes":["read"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":true,"acknowledgedPatientAccessWidening":false}"#),
             ))
             .await
             .expect("oneshot");
@@ -380,7 +380,7 @@ async fn the_pending_consent_watcher_sees_an_older_request_decided_under_a_newer
                 .header("host", "127.0.0.1")
                 .header("authorization", format!("Bearer {owner_token}"))
                 .header("content-type", "application/json"),
-            Body::from(r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#),
+            Body::from(r#"{"approvedScopes":["read"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":true,"acknowledgedPatientAccessWidening":false}"#),
         ))
         .await
         .expect("oneshot");
@@ -418,7 +418,7 @@ async fn a_fast_pathed_authorize_never_becomes_the_owner_prompt() {
         &db.paired_browser_token,
         "test-app",
         "read",
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#,
+        r#"{"approvedScopes":["read"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":true,"acknowledgedPatientAccessWidening":false}"#,
     )
     .await;
     assert_eq!(
@@ -588,7 +588,7 @@ async fn authorize_consumes_a_smart_launch_once() {
         &g,
         &owner_token,
         &request_id,
-        r#"{"approvedScopes":["read"],"patient":null,"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#
+        r#"{"approvedScopes":["read"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":true,"acknowledgedPatientAccessWidening":false}"#
             .to_owned(),
     )
     .await;

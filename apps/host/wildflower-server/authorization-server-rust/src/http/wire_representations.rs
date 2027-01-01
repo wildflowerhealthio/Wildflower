@@ -14,6 +14,7 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::domain::grant::PatientLimit;
 use crate::domain::oauth_error_code::OAuthErrorCode;
 
 /// Wrapper that stamps the RFC 6749 §5.1/§5.2 cache-suppression headers
@@ -100,10 +101,11 @@ impl OAuthError {
 
 /// Body the device page's consent card posts to
 /// `POST /authorization/devices/{userCode}/approve` to approve a device-code
-/// prompt or a browser pairing: the scopes the Owner ticked, plus an optional
-/// patient context to bind to the grant, and an optional new name for the
-/// device. The card pins a device grant to all patients, so it sends no
-/// `patient` and the field deserializes to `None`.
+/// prompt or a browser pairing: the scopes the Owner ticked, plus, optionally, the
+/// patient a device's token is for, who the device may have the `patient/`
+/// scopes for, and a new name for the device. The card pins a device grant to
+/// all patients, so it sends neither `patient` nor `patientLimit` and both
+/// deserialize to `None`.
 ///
 /// The code flow posts its own
 /// `ApproveOAuthConsentBody` instead — only that surface can show a
@@ -115,9 +117,14 @@ pub(crate) struct ApproveBody {
     /// may grant and to the approver's own grant; a resource scope beyond the
     /// approver's grant is a `403`, and nothing left to grant is a deny.
     pub(crate) approved_scopes: Vec<String>,
-    /// The FHIR `Patient` id to bind a device's grant to; `None` leaves it
-    /// unbound. A pairing ignores it: a browser session binds no patient.
+    /// The FHIR `Patient` id a device's token is for, which `patient_limit`
+    /// must admit; required when a `patient/` scope is granted. A pairing
+    /// ignores it: a browser session binds no patient.
     pub(crate) patient: Option<String>,
+    /// Who the device may have the `patient/` scopes for, added to what its
+    /// standing grant allows already. `None` adds nobody. A pairing ignores
+    /// it.
+    pub(crate) patient_limit: Option<PatientLimit>,
     /// The approver's name for the device or browser, when they changed it
     /// before approving. A device's grant is named after it, else the
     /// device's own name; a pairing names the browser with it. `None` keeps

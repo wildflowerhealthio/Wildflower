@@ -136,10 +136,14 @@ impl<S: GrantStore> ConsentDecider<S> {
     /// [acknowledge](ApproveOAuthConsentInput::acknowledged_registration_change) it;
     /// [`LaunchPatientMismatch`](AuthorizationServerError::LaunchPatientMismatch)
     /// when the request's SMART launch bound another patient;
-    /// [`PatientChangeNotAcknowledged`](AuthorizationServerError::PatientChangeNotAcknowledged)
-    /// when the approval would carry the standing grant's `patient/` scopes
-    /// to the patient it names and the Owner didn't
-    /// [acknowledge](ApproveOAuthConsentInput::acknowledged_patient_change) it;
+    /// [`PatientOutsideApprovedLimit`](AuthorizationServerError::PatientOutsideApprovedLimit)
+    /// and [`PatientNotNamed`](AuthorizationServerError::PatientNotNamed) when
+    /// the patient it names, its limit and its scopes don't hold together
+    /// ([`PatientLimit::check_token_patient`](crate::domain::grant::PatientLimit::check_token_patient));
+    /// [`PatientAccessWideningNotAcknowledged`](AuthorizationServerError::PatientAccessWideningNotAcknowledged)
+    /// when the approval would give somebody `patient/` access beyond what it
+    /// names and the Owner didn't
+    /// [acknowledge](ApproveOAuthConsentInput::acknowledged_patient_access_widening) it;
     /// [`OAuthConsentNotFound`](AuthorizationServerError::OAuthConsentNotFound)
     /// when `id` names no live code-flow prompt.
     pub(crate) fn approve_oauth_consent(
@@ -178,10 +182,11 @@ impl<S: GrantStore> ConsentDecider<S> {
     /// `tx`. The checks run in order: a disabled client's prompt is denied;
     /// the [`DelegatedScopes`] proof comes first after that, so an approver
     /// lacking an approval scope is refused before anything else; then the
-    /// acknowledgement of a registration change; then the launch's patient;
-    /// then the acknowledgement of a patient other than the standing grant's.
-    /// Each refusal is an error that writes nothing, and only then does a
-    /// clamp that left nothing become a deny.
+    /// acknowledgement of a registration change; then the launch's patient.
+    /// A clamp that left nothing is then a deny, and what is granted is held
+    /// to its patients: the one its code is for, then the acknowledgement of
+    /// access it gives anybody else. Each refusal is an error that writes
+    /// nothing.
     fn approve_oauth_in(
         &self,
         tx: &mut impl GrantTx,
@@ -224,20 +229,6 @@ impl<S: GrantStore> ConsentDecider<S> {
         if !pending_request.admits_patient(input.patient.as_deref()) {
             return Err(AuthorizationServerError::LaunchPatientMismatch { id: id.to_owned() });
         }
-        // The grant this approval folds into holds one set of scopes, for
-        // whichever patient the latest approval named: naming another brings
-        // that patient all of it, so the approver says they were shown it.
-        let maybe_standing_grant =
-            tx.grant_by_client_and_redirect(&pending_request.client_id, requested_redirect_uri)?;
-        if !input.acknowledged_patient_change
-            && maybe_standing_grant.is_some_and(|standing_grant| {
-                standing_grant.would_carry_patient_scopes_to(input.patient.as_deref())
-            })
-        {
-            return Err(AuthorizationServerError::PatientChangeNotAcknowledged {
-                id: id.to_owned(),
-            });
-        }
         let Some(delegated_scopes) = maybe_delegated_scopes else {
             deny_pending_request(tx, &pending_request, now, id)?;
             return Ok(denial_outcome(
@@ -245,6 +236,26 @@ impl<S: GrantStore> ConsentDecider<S> {
                 REQUEST_DECLINED_DESCRIPTION,
             ));
         };
+        input
+            .patient_limit
+            .check_token_patient(input.patient.as_deref(), delegated_scopes.scopes())?;
+        // The grant this approval folds into holds one set of scopes for
+        // everyone in its limit, so what one of them gains all of them do:
+        // the approver says they were shown who else gains what.
+        let maybe_standing_grant =
+            tx.grant_by_client_and_redirect(&pending_request.client_id, requested_redirect_uri)?;
+        if !input.acknowledged_patient_access_widening
+            && maybe_standing_grant.is_some_and(|standing_grant| {
+                standing_grant
+                    .would_widen_patient_access(delegated_scopes.scopes(), &input.patient_limit)
+            })
+        {
+            return Err(
+                AuthorizationServerError::PatientAccessWideningNotAcknowledged {
+                    id: id.to_owned(),
+                },
+            );
+        }
 
         let issued_code = match RequestApprover::within(tx).approve_for_code(
             CodeAuthority::OwnerDelegated(&delegated_scopes),
@@ -268,7 +279,7 @@ impl<S: GrantStore> ConsentDecider<S> {
             &pending_request.client_id,
             requested_redirect_uri,
             &delegated_scopes,
-            input.patient.as_deref(),
+            &input.patient_limit,
             now,
         )?;
         Ok(ConsentOutcome::Approved {
