@@ -1,0 +1,158 @@
+/*
+ * SetsToCheck skin — each exercise's name over a row of round set buttons, as
+ * in Strength's Today, never under a thumb target. A set short of the reps
+ * asked for takes the danger tint; one not clean wears a "!" badge on its top
+ * right corner in the warning tint, cut out of the page by a ring of its
+ * background, so it reads by shape and glyph and never as the red of a short
+ * set; the open one has a ring. Under the row, a soft panel with the set's
+ * caption and "Not clean", which carries the same badge and while pressed its
+ * warning tint, over its reps between a minus and a plus. Tokens only, so
+ * dark mode needs no rule here.
+ */
+
+.sets-to-check {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sets-to-check__exercise {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sets-to-check__name {
+  font-weight: var(--font-weight-4);
+}
+
+.sets-to-check__sets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(var(--space-12), var(--space-13)));
+  gap: var(--space-3);
+}
+
+.sets-to-check__set {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--color-accent);
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: var(--font-weight-4);
+  cursor: pointer;
+}
+
+.sets-to-check__set:focus-visible {
+  outline: 2px solid var(--color-accent-4);
+  outline-offset: 2px;
+}
+
+.sets-to-check__set:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sets-to-check__set--short {
+  border-color: var(--color-red-5);
+  background: var(--color-red-9);
+  color: var(--color-red-3);
+}
+
+.sets-to-check__set--open {
+  box-shadow:
+    0 0 0 var(--space-1) var(--color-background),
+    0 0 0 var(--space-2) var(--color-neutral-1);
+}
+
+.sets-to-check__set-not-clean {
+  position: absolute;
+  top: calc(-1 * var(--space-3));
+  right: calc(-1 * var(--space-3));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-9);
+  aspect-ratio: 1;
+  border: var(--space-1) solid var(--color-warning);
+  border-radius: 50%;
+  background: var(--color-warning-background);
+  box-shadow: 0 0 0 var(--space-1) var(--color-background);
+  color: var(--color-warning-foreground);
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-4);
+  line-height: 1;
+}
+
+.sets-to-check__change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-3);
+  background: var(--color-sunken);
+}
+
+.sets-to-check__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.sets-to-check__caption {
+  font-weight: var(--font-weight-3);
+}
+
+.sets-to-check__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sets-to-check__step {
+  justify-content: center;
+  min-width: var(--space-13);
+  min-height: var(--space-13);
+  padding-inline: 0;
+}
+
+.sets-to-check__reps {
+  flex: 1;
+  text-align: center;
+}
+
+.sets-to-check__not-clean-toggle {
+  gap: var(--space-3);
+  min-height: var(--space-12);
+  white-space: nowrap;
+}
+
+.sets-to-check__not-clean-toggle--pressed {
+  border-color: var(--color-warning);
+  background: var(--color-warning-background);
+  color: var(--color-warning-foreground);
+}
+
+.sets-to-check__not-clean-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-9);
+  aspect-ratio: 1;
+  border: var(--space-1) solid var(--color-warning);
+  border-radius: 50%;
+  background: var(--color-warning-background);
+  color: var(--color-warning-foreground);
+  font-weight: var(--font-weight-4);
+  line-height: 1;
+}

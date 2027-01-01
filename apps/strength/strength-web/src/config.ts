@@ -19,8 +19,10 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  * `subject` (a `PlanDefinition` names no one). "All patients" searches
  * unscoped and writes nothing.
  *
- * The OAuth clients this app launches through must allow exactly this set:
- * a scope added here alone fails `/authorize` against a Wildflower host.
+ * The app's App Catalog entry declares this same set, the scopes the launcher
+ * registers the app with; `app-catalog-web`'s `catalog-registrations.test.ts`
+ * holds the two together. A scope added here alone sends the next sign-in to
+ * the Owner with a warning.
  *
  * The bare `launch` scope is formally EHR-context-only per the SMART App
  * Launch IG (a standalone launch has no EHR context to launch into);
@@ -32,19 +34,13 @@ const STRENGTH_SCOPE =
   'launch openid fhirUser system/Patient.rs system/PlanDefinition.crus system/ServiceRequest.crus system/Procedure.crus system/Observation.crus'
 
 /**
- * The OAuth client the build launches as, which depends on how it is served:
+ * The OAuth client the build signs in as:
  *
- * - A **production** build is published to
- *   `https://strength.wildflowerhealth.io/` and launches as the `strength` tile's
- *   client, `bdf9fc5cb5a28c6683b49896b0ef8a75`.
- * - The **vite dev server** (`vp run -F @wildflowerhealthio/strength-web dev`, on the port
- *   `dev-app-ports.json` pins) launches as the `strength-dev` tile's
- *   client, `8467e680a05f1e92e22864e923144e5a`.
- *
- * The ids are random (`openssl rand -hex 16`), not the tile ids. Either way
- * `clientId` equals the app row's `client_id`: a launch checks the caller's
- * grant against that client's scopes, and `/authorize` matches the redirect
- * against that client's registered URIs.
+ * - A **production** build, published to
+ *   `https://strength.wildflowerhealth.io/`, signs in as the client its App
+ *   Catalog entry preassigns.
+ * - The **vite dev server** signs in as a client no server holds in advance:
+ *   its first sign-in asks the Owner, with a warning.
  */
 const STRENGTH_CLIENT_ID = import.meta.env.DEV
   ? '8467e680a05f1e92e22864e923144e5a'

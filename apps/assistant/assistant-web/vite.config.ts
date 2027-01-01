@@ -17,8 +17,8 @@ export default defineConfig({
   ...base,
   base: './',
   plugins: [react()],
-  // The homescreen's "Wildflower Assistant (Dev)" tile launches this port's
-  // root, so the dev server must hold exactly it. Run with
+  // A dev build signs in with this port's root as its redirect, so the dev
+  // server must hold exactly it. Run with
   // `vp run -F @wildflowerhealthio/assistant-web dev`.
   server: devAppServer('assistant-dev'),
   build: {

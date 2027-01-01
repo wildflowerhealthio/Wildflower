@@ -64,7 +64,7 @@ const renderApp = (): void => {
     >
       <SignInLandingContext
         value={{
-          arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz' }),
+          arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz', iss: Option.none() }),
           registration: { clientId: 'watch-lifts', scope: 'openid' },
           appRootRedirectUri: `${window.location.origin}/`,
           onSignedIn: () => undefined,
@@ -76,6 +76,7 @@ const renderApp = (): void => {
             chosenLifters: chosenLiftersStarting(['ada']),
             navigate: (): void => undefined,
           }}
+          onSaveUnderWayChange={(): void => undefined}
         />
       </SignInLandingContext>
     </QueryClientProvider>
@@ -91,7 +92,7 @@ describe('App', { timeout: 30_000 }, () => {
     renderApp()
 
     // Assert
-    expect(screen.getByText('Connecting…')).toBeDefined()
+    expect(screen.getByText('Loading…')).toBeDefined()
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
   })
 

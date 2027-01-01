@@ -65,7 +65,7 @@ const stubServer: Layer.Layer<HttpClient.HttpClient> = Layer.succeed(
  */
 const wideningConsent = (
   missingApprovalScopes: readonly string[] = [],
-  requestedScopes: readonly string[] = ['wildflower/Apps.r']
+  requestedScopes: readonly string[] = ['wildflower/RequestLog.r']
 ): unknown => ({
   id: 'widen-1',
   browserName: 'Firefox on Linux',
@@ -149,7 +149,7 @@ describe('WideningPage', () => {
     expect(posted()).toEqual([
       {
         path: '/authorization/session-widenings/widen-1/approve',
-        body: { approvedScopes: ['wildflower/Apps.r'] },
+        body: { approvedScopes: ['wildflower/RequestLog.r'] },
       },
     ])
   })
@@ -157,7 +157,7 @@ describe('WideningPage', () => {
   test('returning to its tab keeps the card and what was unticked when the read fails again', async () => {
     const holding: Answer = (request) =>
       request.method === 'GET'
-        ? { status: 200, body: wideningConsent([], ['wildflower/Apps.r', 'openid']) }
+        ? { status: 200, body: wideningConsent([], ['wildflower/RequestLog.r', 'openid']) }
         : { status: 200, body: { status: 'approved' } }
     answer = holding
     const { user, queryClient } = renderPage()
@@ -176,7 +176,7 @@ describe('WideningPage', () => {
       expect(posted()).toEqual([
         {
           path: '/authorization/session-widenings/widen-1/approve',
-          body: { approvedScopes: ['wildflower/Apps.r'] },
+          body: { approvedScopes: ['wildflower/RequestLog.r'] },
         },
       ])
     })

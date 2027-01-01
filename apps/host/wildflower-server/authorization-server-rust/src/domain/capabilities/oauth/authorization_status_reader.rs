@@ -5,6 +5,8 @@
 //! so a leaked request id alone can't collect the code; its only power is this
 //! one read.
 
+use std::sync::Arc;
+
 use chrono::{DateTime, Utc};
 use url::Url;
 use wildflowerhealthio_scopes::{Grant, Scope};
@@ -108,12 +110,25 @@ impl From<AuthorizationServerError> for AuthorizationStatusError {
 pub(crate) struct AuthorizationStatusReader<S: GrantStore> {
     /// The store the poll reads, in a read scope.
     store: S,
+    /// The server's bare origin, `https://<domain>`: the `iss` of the client
+    /// callback a decided request's poll answers with (RFC 9207).
+    server_origin: Arc<str>,
 }
 
 impl<S: GrantStore> AuthorizationStatusReader<S> {
-    /// Build the reader over a store handle lifted from the state.
-    pub(crate) fn new(store: S) -> Self {
-        AuthorizationStatusReader { store }
+    /// Build the reader over a store handle and the server's origin, lifted
+    /// from the state.
+    pub(crate) fn new(store: S, server_origin: Arc<str>) -> Self {
+        AuthorizationStatusReader {
+            store,
+            server_origin,
+        }
+    }
+
+    /// The issuer the client callback of a decided request names
+    /// (RFC 9207): the server's origin, the `iss` its tokens carry.
+    pub(crate) fn issuer(&self) -> &str {
+        &self.server_origin
     }
 
     /// The current status of the code request `id`, for the browser holding
@@ -187,6 +202,9 @@ mod tests {
     use crate::domain::authorization_request::RequestStatus;
     use crate::domain::test_fake::{code_request, device_request, FakeGrantStore, FIXTURE_SID};
 
+    /// The server's origin the reader is built with.
+    const SERVER_ORIGIN: &str = "https://ruth.relay.example";
+
     /// A browser session `sid` holding `scopes`.
     fn session(sid: &str, scopes: Vec<Scope>) -> PollingBrowserSession {
         PollingBrowserSession {
@@ -253,7 +271,7 @@ mod tests {
                 sid: FIXTURE_SID.to_owned(),
             })
             .unwrap();
-        let reader = AuthorizationStatusReader::new(store);
+        let reader = AuthorizationStatusReader::new(store, Arc::from(SERVER_ORIGIN));
         let requester = requester();
 
         assert_eq!(
@@ -303,7 +321,7 @@ mod tests {
             .tx()
             .insert_device_request(&device_request("device", "CODE", RequestStatus::Pending))
             .unwrap();
-        let reader = AuthorizationStatusReader::new(store);
+        let reader = AuthorizationStatusReader::new(store, Arc::from(SERVER_ORIGIN));
         let request_reader =
             Scope::wildflower(WildflowerResource::AuthorizationRequest, Permission::READ);
         let request_decider =
@@ -356,7 +374,7 @@ mod tests {
                 now + Duration::minutes(5),
             ))
             .unwrap();
-        let reader = AuthorizationStatusReader::new(store);
+        let reader = AuthorizationStatusReader::new(store, Arc::from(SERVER_ORIGIN));
         assert_eq!(
             reader
                 .status("on-limited-page", Some(&requester()), now)

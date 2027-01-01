@@ -85,9 +85,10 @@
 }
 
 /* Stationary "×" badge pinned to the tile's top-right corner (cribbing the iOS
- * home-screen delete affordance). Sits outside the wiggling wrapper so it stays
- * still, and overflows the corner via negative offsets. */
-.app-tile__disable {
+ * home-screen delete affordance): removes the tile from the home screen. Sits
+ * outside the wiggling wrapper so it stays still, and overflows the corner via
+ * negative offsets. */
+.app-tile__remove {
   position: absolute;
   top: calc(-1 * var(--space-3));
   right: calc(-1 * var(--space-3));
@@ -137,4 +138,40 @@
   -webkit-box-orient: vertical;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+}
+
+/* A home-screen tile: its icon beside its text, and an action at the end
+ * when it offers one. The text takes the width left, and wraps. */
+.app-tile__body--with-icon {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-6);
+}
+
+.app-tile__body--with-icon .app-tile__head {
+  flex: 1;
+}
+
+/* The line under a bookmark's name, its subtitle: cut at two lines, so a
+ * tile stays a tile on a phone. */
+.app-tile__note {
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-5);
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Beside an icon, a name wraps rather than truncating, so apps can be told apart on a phone. */
+.app-tile__body--with-icon .app-tile__name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* In edit mode the face is the drag handle; it leaves room at its end for the remove badge, so a long name never runs under it. */
+.app-tile__handle {
+  padding-inline-end: calc(var(--space-6) + 1.5rem);
 }

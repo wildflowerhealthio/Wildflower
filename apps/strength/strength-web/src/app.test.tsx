@@ -8,7 +8,7 @@ import {
   type SignInLanding,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { SignInLandingContext } from '@wildflowerhealthio/smart-app-react'
-import type { Layer } from 'effect'
+import { type Layer, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { type FakeFhirServer, resourceTypeOfQuery } from './fake-fhir-server.test-helpers.ts'
@@ -66,7 +66,7 @@ let server: FakeFhirServer
 
 /** The sign-in the app root hands the app: a return to {@link BASEPATH}. */
 const SIGN_IN_LANDING: SignInLanding = {
-  arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz' }),
+  arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz', iss: Option.none() }),
   registration: { clientId: 'strength', scope: 'launch' },
   appRootRedirectUri: `${window.location.origin}${BASEPATH}`,
   onSignedIn: () => undefined,

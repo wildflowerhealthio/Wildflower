@@ -18,6 +18,11 @@ pub enum AuthorizeRefusal {
     InvalidRedirectUri,
     /// The `redirect_uri` is not `http` or `https`.
     InvalidScheme,
+    /// The `client_id` names no client and is not one a client can be
+    /// registered under
+    /// ([`is_registrable_client_id`](crate::domain::client::registration::is_registrable_client_id)),
+    /// so the request can't go to the Owner as a new app.
+    InvalidClientId,
     /// The request comes from a client the Owner has disabled.
     DisabledClient,
     /// The `redirect_uri` is not on a server-defined registration. A client
@@ -54,6 +59,9 @@ impl AuthorizeRefusal {
                 "The supplied redirect_uri is not a well-formed URL."
             }
             AuthorizeRefusal::InvalidScheme => "The supplied redirect_uri must use http or https.",
+            AuthorizeRefusal::InvalidClientId => {
+                "The supplied client_id is not one an app can be registered under."
+            }
             AuthorizeRefusal::DisabledClient => "The supplied client_id has been disabled.",
             AuthorizeRefusal::RedirectUriNotAllowed => {
                 "The supplied redirect_uri is not registered for this client."

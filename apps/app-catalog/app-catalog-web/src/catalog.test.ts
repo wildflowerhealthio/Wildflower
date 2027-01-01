@@ -3,7 +3,6 @@ import {
   APP_DESCRIPTIONS,
   APP_SECTION_IDS,
   HEADER_NAV_GROUPS,
-  SITE_ORIGIN,
   SMART_APP_LAUNCH_PAGES,
   policyUrl,
   sectionUrl,
@@ -44,6 +43,19 @@ const smartAppAt = (
 /** The publisher of every app this repository builds. */
 const wildflowerPublisherOf = (catalog: AppCatalog.Catalog): AppCatalog.Publisher | undefined =>
   smartAppAt(catalog, sectionUrl('medications'))?.publisher
+
+/** Where this package's `public/` folder is published. */
+const CATALOG_ORIGIN = 'https://app-catalog.wildflowerhealth.io'
+
+/** The URL each file under `public/images/icons/` is published at. */
+const PUBLISHED_ICONS: readonly string[] = Object.keys(
+  import.meta.glob('../public/images/icons/*')
+).map((path) => path.replace('../public', CATALOG_ORIGIN))
+
+/** The URL each file under `public/images/screenshots/` is published at. */
+const PUBLISHED_SCREENSHOTS: readonly string[] = Object.keys(
+  import.meta.glob('../public/images/screenshots/**/*')
+).map((path) => path.replace('../public', CATALOG_ORIGIN))
 
 describe('public/apps.json', () => {
   it('should decode as a Catalog', () => {
@@ -105,14 +117,38 @@ describe('public/apps.json', () => {
     }
   })
 
-  it("should serve every Wildflower app's icon from the site", () => {
+  it('should publish Wildflower’s apps under the publisher id the launcher sets up', () => {
     const catalog = decodeCatalog()
-    const wildflowerApps = catalog.filter(
-      ({ publisher }) => publisher.id === wildflowerPublisherOf(catalog)?.id
-    )
-    expect(wildflowerApps.length).toBeGreaterThanOrEqual(SMART_APP_LAUNCH_PAGES.length)
-    for (const { iconUrl } of wildflowerApps) {
-      expect(new URL(iconUrl).origin).toBe(SITE_ORIGIN)
+    expect(wildflowerPublisherOf(catalog)?.id).toBe(AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID)
+  })
+
+  it('should give every Wildflower app its own icon, a file this site publishes', () => {
+    const catalog = decodeCatalog()
+    const wildflowerIconUrls = catalog
+      .filter(({ publisher }) => publisher.id === wildflowerPublisherOf(catalog)?.id)
+      .map(({ iconUrl }) => iconUrl)
+    expect(wildflowerIconUrls.length).toBeGreaterThanOrEqual(SMART_APP_LAUNCH_PAGES.length)
+    expect(PUBLISHED_ICONS).toEqual(expect.arrayContaining(wildflowerIconUrls))
+    expect(new Set(wildflowerIconUrls).size).toBe(wildflowerIconUrls.length)
+  })
+
+  it('should publish every icon it serves from this site', () => {
+    const hostedIconUrls = decodeCatalog()
+      .map(({ iconUrl }) => iconUrl)
+      .filter((iconUrl) => new URL(iconUrl).origin === CATALOG_ORIGIN)
+    expect(PUBLISHED_ICONS).toEqual(expect.arrayContaining(hostedIconUrls))
+  })
+
+  it.each(decodeCatalog())(
+    'should show screenshots of $name, each a file this site publishes',
+    ({ screenshots = [] }) => {
+      expect(screenshots).not.toHaveLength(0)
+      expect(PUBLISHED_SCREENSHOTS).toEqual(expect.arrayContaining([...screenshots]))
     }
+  )
+
+  it('should list every published screenshot once', () => {
+    const listed = decodeCatalog().flatMap(({ screenshots = [] }) => screenshots)
+    expect(listed.toSorted()).toEqual(PUBLISHED_SCREENSHOTS.toSorted())
   })
 })

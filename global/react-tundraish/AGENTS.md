@@ -6,9 +6,10 @@ selectors: `:root` for light and `:root[data-color-scheme='dark']` for dark.
 Each is written across more than one rule (the light tokens follow an `:root`
 block of `--app-accent` aliases; the dark ones follow a `color-scheme` rule and
 precede the dark button overrides), and every rule on a selector cascades onto
-the same target — so a token can be read from any of them. There is no
-`prefers-color-scheme` rule anywhere: both runtimes resolve the scheme in JS and
-write the attribute (see `src/color-scheme.ts`).
+the same target — so a token can be read from any of them. Both runtimes resolve
+the scheme in JS and write the attribute (see `src/color-scheme.ts`). The one
+`prefers-color-scheme` rule covers the time before that script runs: it sets
+`--color-canvas` alone, so a page load in dark mode stays on the dark canvas.
 
 ## Loading the styles
 
@@ -127,6 +128,30 @@ node <dataviz-skill>/scripts/validate_palette.js \
 `src/colors-custom.test.ts` holds the same structural half for them: a literal
 hex in each mode, distinct within a mode and from the series slots, and never
 a status value.
+
+## Ordered series tokens
+
+`--color-ordered-1` … `--color-ordered-6` stroke series that come in an order
+(the sets of a lift in Strength), red, orange, yellow, green, blue, purple; a
+seventh takes slot 1 again. They are a separate set from the series slots,
+which say no order. Each neighbouring pair, 6↔1 included, is apart for normal
+and colour-blind vision, because lightness steps between neighbours: red,
+orange and yellow, and blue and purple, differ little in hue for a
+colour-blind reader. Light slot 3 is an ochre below 3:1 on the card, so every
+ordered series is named in a legend. Dark slots 2, 3, 4 and 6 sit above the
+reference palette's dark lightness band; within it we found no six that keep
+their neighbours apart. Light slot 5 is the `--color-accent-6` step.
+
+```bash
+node <dataviz-skill>/scripts/validate_palette.js \
+  "#b3132d,#de5a18,#c7a01e,#1f8f2a,#5680e6,#6a2ea6,#b3132d" --mode light --surface "#f2f2f2"
+node <dataviz-skill>/scripts/validate_palette.js \
+  "#d63a48,#f27a2c,#ecc53c,#4cb85a,#4479e0,#c08ef5,#d63a48" --mode dark --surface "#1c1c1c"
+```
+
+`src/colors-custom.test.ts` holds the structural half: a literal hex in each
+mode, distinct within a mode and from the series and lane slots, never a
+status value, and light slot 5 equal to `--color-accent-6`.
 
 ## Success tint
 

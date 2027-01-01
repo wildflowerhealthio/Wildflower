@@ -13,7 +13,7 @@
 //! Matching an incoming id against that catalogue both resolves the file and
 //! closes path traversal (only catalogued filenames ever reach the filesystem).
 //!
-//! Layered like `apps-rust` / `request-log-rust`:
+//! Layered like `request-log-rust`:
 //!
 //!  - [`config`] — the host-supplied [`DatabaseDescriptor`] catalogue.
 //!  - [`domain`] — the failure vocabulary ([`domain::DatabaseError`]), the wire
@@ -42,7 +42,10 @@
 //!    is held open by the owning slice for the app's lifetime, so it can't be
 //!    removed reliably at runtime; the delete drops a marker and the host calls
 //!    [`purge_pending_deletions`] at startup (before opening any connection) to
-//!    remove it. The settings UI tells the Owner to restart to finish.
+//!    remove it. The settings UI tells the Owner to restart to finish. A host
+//!    that keeps other files made from a database asks [`is_deletion_pending`]
+//!    first, to remove them with it. The same purge removes any download
+//!    snapshot an earlier process left behind.
 //!
 //! The router carries no middleware of its own. The host layers it with the
 //! authorization server bearer gate (`wildflowerhealthio_authorization_server::authorization_server_auth_middleware`)
@@ -64,11 +67,10 @@ use std::sync::Arc;
 use axum::Router;
 
 pub use config::{DatabaseDescriptor, DatabasesConfig};
-pub use files::purge_pending_deletions;
+pub use files::{is_deletion_pending, purge_pending_deletions};
 pub use live_bindings::state::DatabasesState;
 
-/// Build the `/databases` router over the server's folder, mirroring
-/// `apps-rust`'s `setup_apps`. The server passes its folder; the slice
+/// Build the `/databases` router over the server's folder. The server passes its folder; the slice
 /// resolves each catalogued database beneath it on demand.
 ///
 /// The returned router carries no middleware — the consumer wraps it with its

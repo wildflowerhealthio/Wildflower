@@ -1,4 +1,5 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
+import { SignedInFhirBase } from '@wildflowerhealthio/apps-core-js'
 import { Effect, Layer, Tracer } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -41,7 +42,11 @@ describe('runAuthed telemetry', () => {
       },
       context: (execute) => execute(),
     })
-    const { runAuthed } = buildRunAuthed(capturingHttpClientLayer([]), Layer.setTracer(entryTracer))
+    const { runAuthed } = buildRunAuthed(
+      capturingHttpClientLayer([]),
+      SignedInFhirBase.layerOf(() => undefined),
+      Layer.setTracer(entryTracer)
+    )
 
     // Act
     const tracer = await runAuthed(Effect.tracer)
@@ -65,6 +70,7 @@ describe('runAuthed telemetry', () => {
     })
     const { runAuthed } = buildRunAuthed(
       capturingHttpClientLayer([]),
+      SignedInFhirBase.layerOf(() => undefined),
       Layer.setTracer(recordingTracer)
     )
 
@@ -98,7 +104,12 @@ const makeRunner = (
 ): {
   readonly runAuthed: RunAuthed
   readonly runtimeLayer: RuntimeLayer
-} => buildRunAuthed(capturingHttpClientLayer(captures), Layer.empty)
+} =>
+  buildRunAuthed(
+    capturingHttpClientLayer(captures),
+    SignedInFhirBase.layerOf(() => undefined),
+    Layer.empty
+  )
 
 // Requires `HttpClient` and issues one request so the stub can record
 // the (absent) Authorization header.

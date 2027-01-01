@@ -11,6 +11,8 @@ export default defineConfig({
     exports: false,
     entry: {
       index: 'src/index.ts',
+      // For a page that sends no telemetry: see the entry's own comment.
+      'connect-menu': 'src/connect-menu-entry.ts',
     },
   },
   test: {

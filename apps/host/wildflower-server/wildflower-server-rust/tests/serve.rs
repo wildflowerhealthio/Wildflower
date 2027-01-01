@@ -17,7 +17,7 @@
 //! a PROXY protocol v2 header. The `/health` the reachability monitor asks
 //! through the relay is answered there, and logged.
 //!
-//! A SMART app's launch carries a `launch` the apps slice mints through
+//! A SMART app's launch carries a `launch` that `$set-context` mints through
 //! the authorization server, which the app's `/oauth/authorize` consumes once,
 //! from a browser with a browser session; a browser without one is sent to
 //! pairing first, leaving the launch unspent.
@@ -49,8 +49,12 @@ use url::Url;
 use wildflowerhealthio_authorization_server::domain::access_token::{
     mint_access_token, NewAccessTokenArgs,
 };
-use wildflowerhealthio_authorization_server::domain::grant_store::SigningKeysTx as _;
-use wildflowerhealthio_authorization_server::{GrantStore, SqliteGrantStore};
+use wildflowerhealthio_authorization_server::domain::grant_store::{
+    ClientsTx as _, LaunchContextsTx as _, SigningKeysTx as _,
+};
+use wildflowerhealthio_authorization_server::{
+    GrantStore, SqliteGrantStore, AUTHORIZATION_APP_CLIENT_ID, LAUNCHER_CLIENT_ID,
+};
 use wildflowerhealthio_request_log::domain::request_log::RequestLogFilter;
 use wildflowerhealthio_request_log::domain::RequestLogStore;
 use wildflowerhealthio_request_log::SqliteRequestLogStore;
@@ -662,6 +666,16 @@ async fn the_server_listens_only_on_its_tunnel_listener() {
 /// A client token issued by and for `server_origin`, granting `scopes`, signed
 /// with the key the authorization server keeps in the server's database under `server_dir`.
 fn client_token(server_dir: &Path, server_origin: &str, scopes: &[String]) -> String {
+    client_token_for_patient(server_dir, server_origin, scopes, None)
+}
+
+/// [`client_token`] naming `patient`, as one approved for that patient does.
+fn client_token_for_patient(
+    server_dir: &Path,
+    server_origin: &str,
+    scopes: &[String],
+    patient: Option<&str>,
+) -> String {
     // The server's shared database (`WILDFLOWER_DB` in `set_up`); a wrong name
     // opens an empty one, with no signing key to find.
     let pool = wildflowerhealthio_persistence::open_pool(&server_dir.join("wildflower.sqlite"))
@@ -679,7 +693,7 @@ fn client_token(server_dir: &Path, server_origin: &str, scopes: &[String]) -> St
             ttl: chrono::Duration::minutes(5),
             issuer: server_origin,
             audience: Some(server_origin),
-            patient: None,
+            patient,
             sid: None,
         },
     )
@@ -727,10 +741,10 @@ async fn the_request_log_records_forwarded_requests_behind_its_scope() {
     let request_log_reader = client_token(server_dir.path(), SERVER_ORIGIN, &request_log_scopes);
     let other_servers_reader =
         client_token(server_dir.path(), OTHER_SERVER_ORIGIN, &request_log_scopes);
-    let apps_reader = client_token(
+    let clients_reader = client_token(
         server_dir.path(),
         SERVER_ORIGIN,
-        &["wildflower/Apps.r".to_owned()],
+        &["wildflower/Client.r".to_owned()],
     );
 
     let metadata = tunnel
@@ -749,7 +763,7 @@ async fn the_request_log_records_forwarded_requests_behind_its_scope() {
     .expect("the forwarded request is logged in time");
     assert_eq!(
         tunnel
-            .send(get_with_bearer("/requests", &apps_reader))
+            .send(get_with_bearer("/requests", &clients_reader))
             .await
             .status,
         StatusCode::FORBIDDEN
@@ -853,6 +867,90 @@ async fn history_and_sql_answer_only_a_token_that_may_read_what_they_read() {
             queried.text(),
             export.text()
         );
+    }
+
+    shut_down(&shutdown, serving).await;
+}
+
+/// A `patient/` scope reaches the records of the patient the token names and
+/// nobody else's: that patient reads, another is refused, and a search finds
+/// only that patient's Observations whichever patient it asks for. With no
+/// patient in the token it reaches nothing. A `system/` scope reaches both.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_patient_scope_reaches_only_the_patient_the_token_names() {
+    let server_dir = tempfile::tempdir().expect("temp server folder");
+    let shutdown = CancellationToken::new();
+    let (tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    let writer = client_token(
+        server_dir.path(),
+        SERVER_ORIGIN,
+        &["system/*.cruds".to_owned()],
+    );
+    for patient in ["ada", "grace"] {
+        let subject = serde_json::json!({ "reference": format!("Patient/{patient}") });
+        for (path, body) in [
+            (
+                format!("/Patient/{patient}"),
+                serde_json::json!({ "resourceType": "Patient", "id": patient }),
+            ),
+            (
+                format!("/Observation/{patient}-weight"),
+                serde_json::json!({
+                    "resourceType": "Observation",
+                    "id": format!("{patient}-weight"),
+                    "status": "final",
+                    "code": { "text": "Weight" },
+                    "subject": subject,
+                }),
+            ),
+        ] {
+            let stored = tunnel
+                .send(with_json(
+                    request(Method::PUT, &path)
+                        .header(header::AUTHORIZATION, format!("Bearer {writer}")),
+                    &body,
+                ))
+                .await;
+            assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
+        }
+    }
+
+    let patient_scopes = ["patient/Patient.rs", "patient/Observation.rs"].map(str::to_owned);
+    let system_scopes = ["system/Patient.rs", "system/Observation.rs"].map(str::to_owned);
+    let (ok, forbidden) = (StatusCode::OK, StatusCode::FORBIDDEN);
+    for (scopes, named, reads, found) in [
+        (
+            &patient_scopes,
+            Some("ada"),
+            [ok, forbidden],
+            [Some(1), Some(0)],
+        ),
+        (&patient_scopes, None, [forbidden; 2], [None; 2]),
+        (&system_scopes, None, [ok; 2], [Some(1); 2]),
+    ] {
+        let bearer = client_token_for_patient(server_dir.path(), SERVER_ORIGIN, scopes, named);
+        for (patient, read, found) in [("ada", reads[0], found[0]), ("grace", reads[1], found[1])] {
+            let case = format!("{scopes:?} for {named:?} asking for {patient}");
+            let answered = tunnel
+                .send(get_with_bearer(&format!("/Patient/{patient}"), &bearer))
+                .await;
+            assert_eq!(answered.status, read, "{case}: {}", answered.text());
+            for parameter in ["patient=", "subject=Patient/"] {
+                let searched = tunnel
+                    .send(get_with_bearer(
+                        &format!("/Observation?{parameter}{patient}"),
+                        &bearer,
+                    ))
+                    .await;
+                let entries = (searched.status == ok).then(|| {
+                    searched.json()["entry"]
+                        .as_array()
+                        .map_or(0, |entries| entries.len())
+                });
+                assert_eq!(entries, found, "{case}, {parameter}: {}", searched.text());
+            }
+        }
     }
 
     shut_down(&shutdown, serving).await;
@@ -976,12 +1074,11 @@ async fn a_request_without_a_bearer_is_unauthorized() {
         start_serving(server_dir.path(), observers(), shutdown.clone()).await;
 
     // The authorization server's admin surface, the request log, the database
-    // catalogue, the apps and the FHIR API.
+    // catalogue and the FHIR API.
     for path in [
         "/authorization/clients",
         "/requests",
         "/databases",
-        "/apps",
         "/Patient",
     ] {
         assert_eq!(
@@ -1043,9 +1140,9 @@ async fn the_tunnel_listener_serves_remote_requests_as_the_public_origin() {
     // is the only one since the last.
     let mut logged_requests = LoggedRequests::of(server_dir.path());
 
-    // The owner-gated `/apps` refuses a request with no bearer. It is reported
+    // The gated `/requests` refuses a request with no bearer. It is reported
     // with no visitor address (no PROXY header).
-    let (status, _) = tunnel_exchange(&tunnel, None, &tunnel_get("/apps", DOMAIN, ""))
+    let (status, _) = tunnel_exchange(&tunnel, None, &tunnel_get("/requests", DOMAIN, ""))
         .await
         .expect("the tunnel listener answers");
     assert_eq!(status, 401);
@@ -1192,10 +1289,17 @@ async fn the_tunnel_listener_serves_remote_requests_as_the_public_origin() {
     shut_down(&shutdown, serving).await;
 }
 
-/// `GET /oauth/authorize` for the seeded Plots client with `launch`, as the
-/// app's browser would reach it, carrying `session_cookie` when there is one.
-async fn authorize_plots_launch(
+/// An app's OAuth client, as its `/oauth/authorize` names it.
+struct AppClient {
+    client_id: &'static str,
+    redirect_uri: &'static str,
+}
+
+/// `GET /oauth/authorize` for `app`'s client with `launch`, as the app's
+/// browser would reach it, carrying `session_cookie` when there is one.
+async fn authorize_launch(
     tunnel: &TunnelClient,
+    app: &AppClient,
     session_cookie: Option<&str>,
     launch: &str,
     aud: &str,
@@ -1207,13 +1311,13 @@ async fn authorize_plots_launch(
         .query_pairs_mut()
         .append_pair("response_type", "code")
         .append_pair("code_challenge_method", "S256")
-        .append_pair("client_id", "474e103de61f9141c4b640d59bfa130e")
+        .append_pair("client_id", app.client_id)
         .append_pair("scope", "openid system/Observation.rs")
         .append_pair(
             "code_challenge",
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
         )
-        .append_pair("redirect_uri", "https://plots.wildflowerhealth.io/")
+        .append_pair("redirect_uri", app.redirect_uri)
         .append_pair("state", "xyz")
         .append_pair("launch", launch)
         .append_pair("aud", aud);
@@ -1227,14 +1331,25 @@ async fn authorize_plots_launch(
         .await
 }
 
-/// The composition root's launch wiring: `POST /apps/{id}` for a SMART app
-/// answers its launch URL with the FHIR base as `iss` and a `launch` the authorization server
-/// minted for the app's client. A browser without a session is sent to
-/// pairing and leaves the launch unspent; the signed-in browser's request
-/// parks one authorization request with it, and a second use goes back to
-/// the app, told the launch was already used.
+/// A client registered for a HALO catalog app, by its `software_id`.
+const HALO_APP: AppClient = AppClient {
+    client_id: "halo-app",
+    redirect_uri: "https://halo-app.example/cb",
+};
+
+/// The HALO catalog id [`HALO_APP`] is registered for.
+const HALO_APP_ID: &str = "halo-catalog-entry";
+
+/// The composition root's `$set-context` wiring: the CapabilityStatement
+/// lists it; without a token it is `401`; an app id no client is registered
+/// under is `404`; a second client can't be registered under a taken
+/// `software_id`; for an app registered with its catalog id as
+/// `software_id`, it answers a `launchID` the authorization server minted for
+/// that app's client, bound to no patient. A browser without a session is
+/// sent to pairing and leaves the launch unspent; the signed-in browser's
+/// `/oauth/authorize` consumes it once.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_smart_launch_is_minted_for_its_client_and_consumed_once() {
+async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
     let server = UiServer::start().await;
     let tunnel = &server.tunnel;
     let launcher = client_token(
@@ -1247,29 +1362,109 @@ async fn a_smart_launch_is_minted_for_its_client_and_consumed_once() {
         ],
     );
 
-    let launched = tunnel
-        .send(
-            request(Method::POST, "/apps/plots")
-                .header(header::AUTHORIZATION, format!("Bearer {launcher}"))
-                .body(Full::default())
-                .expect("a request"),
-        )
-        .await;
-    assert_eq!(launched.status, StatusCode::OK);
-    let launch_url = Url::parse(launched.json()["url"].as_str().expect("a launch URL"))
-        .expect("the launch URL parses");
-    let launch_param = |name: &str| {
-        launch_url
-            .query_pairs()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.into_owned())
-            .unwrap_or_else(|| panic!("{launch_url} carries {name}"))
-    };
-    let (launch, iss) = (launch_param("launch"), launch_param("iss"));
-    assert_eq!(iss, SERVER_ORIGIN);
-    assert!(!launch.is_empty());
+    let statement = tunnel.send(get("/metadata")).await.json();
+    assert!(
+        statement["rest"][0]["operation"]
+            .as_array()
+            .expect("system-level operations")
+            .iter()
+            .any(|operation| operation["name"] == "set-context"),
+        "the CapabilityStatement lists $set-context"
+    );
 
-    let sessionless = authorize_plots_launch(tunnel, None, &launch, &iss).await;
+    let register = |client_id: &str| {
+        with_json(
+            request(Method::POST, "/authorization/register")
+                .header(header::AUTHORIZATION, format!("Bearer {launcher}")),
+            &serde_json::json!({
+                "client_id": client_id,
+                "redirect_uris": [HALO_APP.redirect_uri],
+                "token_endpoint_auth_method": "none",
+                "client_name": "HALO App",
+                "scope": "openid system/Observation.rs",
+                "software_id": HALO_APP_ID,
+            }),
+        )
+    };
+    let set_context_for = |software_id: &str| {
+        serde_json::json!({
+            "resourceType": "Parameters",
+            "parameter": [{ "name": "appID", "valueString": software_id }],
+        })
+    };
+
+    let unregistered = tunnel
+        .send(with_json(
+            request(Method::POST, "/$set-context")
+                .header(header::AUTHORIZATION, format!("Bearer {launcher}")),
+            &set_context_for(HALO_APP_ID),
+        ))
+        .await;
+    assert_eq!(
+        (
+            unregistered.status,
+            unregistered.json()["parameter"][0]["resource"]["issue"][0]["code"].clone()
+        ),
+        (StatusCode::NOT_FOUND, serde_json::json!("not-found")),
+        "{}",
+        unregistered.text()
+    );
+
+    let registered = tunnel.send(register(HALO_APP.client_id)).await;
+    assert_eq!(
+        registered.status,
+        StatusCode::CREATED,
+        "{}",
+        registered.text()
+    );
+    let second_holder = tunnel.send(register("halo-app-copy")).await;
+    assert_eq!(
+        (second_holder.status, second_holder.json()["error"].clone()),
+        (
+            StatusCode::BAD_REQUEST,
+            serde_json::json!("invalid_client_metadata")
+        ),
+        "a second client can't take the software_id: {}",
+        second_holder.text()
+    );
+
+    let set_context_body = set_context_for(HALO_APP_ID);
+    let unauthenticated = tunnel
+        .send(with_json(
+            request(Method::POST, "/$set-context"),
+            &set_context_body,
+        ))
+        .await;
+    assert_eq!(unauthenticated.status, StatusCode::UNAUTHORIZED);
+
+    let answered = tunnel
+        .send(with_json(
+            request(Method::POST, "/$set-context")
+                .header(header::AUTHORIZATION, format!("Bearer {launcher}")),
+            &set_context_body,
+        ))
+        .await;
+    assert_eq!(answered.status, StatusCode::OK, "{}", answered.text());
+    let launch = answered.json()["parameter"][0]["valueString"]
+        .as_str()
+        .expect("a launchID")
+        .to_owned();
+
+    let pool = wildflowerhealthio_persistence::open_pool(
+        &server.server_dir.path().join("wildflower.sqlite"),
+    )
+    .expect("open the server's database");
+    let stored = SqliteGrantStore::new(pool)
+        .expect("grant store")
+        .read(|tx| tx.launch_context_by_nonce(&launch))
+        .expect("launch query")
+        .expect("the launch is stored");
+    assert_eq!(
+        (stored.client_id(), stored.patient(), stored.consumed_at),
+        (Some(HALO_APP.client_id), None, None)
+    );
+
+    let sessionless = authorize_launch(tunnel, &HALO_APP, None, &launch, SERVER_ORIGIN).await;
     assert_eq!(sessionless.status, StatusCode::FOUND);
     assert!(
         sessionless.location().starts_with("pair?next="),
@@ -1278,21 +1473,236 @@ async fn a_smart_launch_is_minted_for_its_client_and_consumed_once() {
     );
 
     let owner_cookie = server.sign_in_as_the_owner().await;
-    let parked = authorize_plots_launch(tunnel, Some(&owner_cookie), &launch, &iss).await;
+    let parked = authorize_launch(
+        tunnel,
+        &HALO_APP,
+        Some(&owner_cookie),
+        &launch,
+        SERVER_ORIGIN,
+    )
+    .await;
     assert_eq!(parked.status, StatusCode::FOUND);
     assert!(
         parked.location().ends_with("/consent"),
         "the launch parks a request for the Owner, got {}",
         parked.location()
     );
-    let replayed = authorize_plots_launch(tunnel, Some(&owner_cookie), &launch, &iss).await;
+    let replayed = authorize_launch(
+        tunnel,
+        &HALO_APP,
+        Some(&owner_cookie),
+        &launch,
+        SERVER_ORIGIN,
+    )
+    .await;
     assert_eq!(replayed.status, StatusCode::FOUND);
     assert_eq!(
         replayed.location(),
-        "https://plots.wildflowerhealth.io/?error=invalid_request\
-         &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz",
+        "https://halo-app.example/cb?error=invalid_request\
+         &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz\
+         &iss=https%3A%2F%2Ftest.relay.invalid",
         "the launch works once"
     );
+
+    server.shut_down().await;
+}
+
+/// The apps the server's own catalog lists are set up on a new server exactly
+/// as their entries say, ready to launch, and the catalog is answered to
+/// anyone, from any origin. One the Owner removes stays removed when the
+/// server starts again, and registering its entry puts it back.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_server_s_own_apps_are_set_up_once_and_can_be_put_back() {
+    let server_dir = tempfile::tempdir().expect("a temporary folder");
+    let shutdown = CancellationToken::new();
+    let (tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    let owner_token = client_token(
+        server_dir.path(),
+        SERVER_ORIGIN,
+        &[
+            "wildflower/*.cruds".to_owned(),
+            "wildflower/launch".to_owned(),
+        ],
+    );
+    let with_owner_token = |method: Method, path: &str| {
+        request(method, path).header(header::AUTHORIZATION, format!("Bearer {owner_token}"))
+    };
+    let launch_of = |entry: &serde_json::Value| {
+        with_json(
+            with_owner_token(Method::POST, "/$set-context"),
+            &serde_json::json!({
+                "resourceType": "Parameters",
+                "parameter": [{ "name": "appID", "valueString": entry["id"] }],
+            }),
+        )
+    };
+
+    let catalog = tunnel
+        .send(
+            request(Method::GET, "/apps")
+                .header(header::ORIGIN, "https://launcher.example")
+                .body(Full::default())
+                .expect("a request"),
+        )
+        .await;
+    assert_eq!(catalog.status, StatusCode::OK);
+    assert!(
+        catalog
+            .headers
+            .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+        "a launcher on another origin reads it"
+    );
+    let catalog = catalog.json();
+    let entries = catalog.as_array().expect("a catalog");
+    let names: Vec<&str> = entries
+        .iter()
+        .map(|entry| entry["name"].as_str().expect("a name"))
+        .collect();
+    assert_eq!(names, ["Wildflower App Catalog", "Wildflower Server Docs"]);
+
+    for entry in entries {
+        let registration = tunnel
+            .send(
+                with_owner_token(Method::GET, &registration_path_of(entry))
+                    .body(Full::default())
+                    .expect("a request"),
+            )
+            .await
+            .json();
+        for (field, listed) in registration_of_entry(entry).as_object().expect("an object") {
+            if field == "redirect_uris" {
+                // Server Docs keeps the address it was first published at.
+                let registered = registration[field].as_array().expect("redirects");
+                assert!(registered.contains(&listed[0]), "{registration}");
+            } else {
+                assert_eq!(&registration[field], listed, "{field} of {registration}");
+            }
+        }
+        let launched = tunnel.send(launch_of(entry)).await;
+        assert_eq!(launched.status, StatusCode::OK, "{}", launched.text());
+
+        let deleted = tunnel
+            .send(
+                with_owner_token(Method::DELETE, &registration_path_of(entry))
+                    .body(Full::default())
+                    .expect("a request"),
+            )
+            .await;
+        assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
+    }
+    shut_down(&shutdown, serving).await;
+
+    let shutdown = CancellationToken::new();
+    let (tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    for entry in entries {
+        let removed = tunnel.send(launch_of(entry)).await;
+        assert_eq!(removed.status, StatusCode::NOT_FOUND, "{}", removed.text());
+        let restored = tunnel
+            .send(with_json(
+                with_owner_token(Method::POST, "/authorization/register"),
+                &registration_of_entry(entry),
+            ))
+            .await;
+        assert_eq!(restored.status, StatusCode::CREATED, "{}", restored.text());
+        let launched = tunnel.send(launch_of(entry)).await;
+        assert_eq!(launched.status, StatusCode::OK, "{}", launched.text());
+    }
+    shut_down(&shutdown, serving).await;
+}
+
+/// The registration endpoint's path for the client of `entry`, an entry of
+/// the server's own catalog.
+fn registration_path_of(entry: &serde_json::Value) -> String {
+    let client_id = entry["preassignedCredentials"]["clientId"]
+        .as_str()
+        .expect("a clientId");
+    format!("/authorization/register/{client_id}")
+}
+
+/// The client metadata a launcher registers `entry`, an entry of the server's
+/// own catalog, with.
+fn registration_of_entry(entry: &serde_json::Value) -> serde_json::Value {
+    let credentials = &entry["preassignedCredentials"];
+    let scopes: Vec<&str> = entry["scopes"]
+        .as_array()
+        .expect("scopes")
+        .iter()
+        .map(|scope| scope.as_str().expect("a scope"))
+        .collect();
+    serde_json::json!({
+        "client_id": credentials["clientId"],
+        "client_name": entry["name"],
+        "redirect_uris": credentials["redirectUris"],
+        "grant_types": credentials["grantTypes"],
+        "token_endpoint_auth_method": credentials["tokenEndpointAuthMethod"],
+        "scope": scopes.join(" "),
+        "software_id": entry["id"],
+        "initiate_login_uri": entry["launchUrl"],
+        "logo_uri": entry["iconUrl"],
+    })
+}
+
+/// The server ensures a client for the launcher and the Authorization app
+/// its host configured, each returning to its app's root, and a token
+/// holding every `wildflower/` scope, as the launcher's does, can't delete
+/// either through the registration endpoint.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_configured_launcher_and_authorization_app_keep_their_clients() {
+    let server = UiServer::start().await;
+    let launcher = client_token(
+        server.server_dir.path(),
+        SERVER_ORIGIN,
+        &["wildflower/*.cruds".to_owned()],
+    );
+    let pool = wildflowerhealthio_persistence::open_pool(
+        &server.server_dir.path().join("wildflower.sqlite"),
+    )
+    .expect("open the server's database");
+    let store = SqliteGrantStore::new(pool).expect("grant store");
+    let stored = |client_id: &str| {
+        store
+            .read(|tx| tx.client_by_id(client_id))
+            .expect("client query")
+    };
+
+    for (client_id, root) in [
+        (LAUNCHER_CLIENT_ID, "https://launcher.test/launcher/"),
+        (
+            AUTHORIZATION_APP_CLIENT_ID,
+            "https://authorization.test/authorization/",
+        ),
+    ] {
+        let ensured = stored(client_id).expect("ensured at boot");
+        assert!(
+            ensured
+                .redirect_uris
+                .contains(&Url::parse(root).expect("a redirect")),
+            "{client_id}: {:?}",
+            ensured.redirect_uris
+        );
+        let refused = server
+            .tunnel
+            .send(
+                request(
+                    Method::DELETE,
+                    &format!("/authorization/register/{client_id}"),
+                )
+                .header(header::AUTHORIZATION, format!("Bearer {launcher}"))
+                .body(Full::default())
+                .expect("a request"),
+            )
+            .await;
+        assert_eq!(
+            (refused.status, refused.json()),
+            (
+                StatusCode::FORBIDDEN,
+                serde_json::json!({ "error": "HostEnsuredClient", "clientId": client_id })
+            )
+        );
+        assert_eq!(stored(client_id), Some(ensured), "{client_id}");
+    }
 
     server.shut_down().await;
 }
@@ -1437,6 +1847,43 @@ impl UiServer {
             .await
     }
 
+    /// Kick off a system-level bulk `$export` on `owner_cookie`'s session and
+    /// wait for its manifest.
+    async fn export_to_a_manifest(&self, owner_cookie: &str) -> Value {
+        let kickoff = self
+            .tunnel
+            .send(
+                UiServer::page_request(Method::GET, "/$export", Some(owner_cookie))
+                    .header(header::ACCEPT, "application/fhir+json")
+                    .header("prefer", "respond-async")
+                    .body(Full::default())
+                    .expect("a request"),
+            )
+            .await;
+        assert_eq!(kickoff.status, StatusCode::ACCEPTED, "{}", kickoff.text());
+        let status_url = kickoff
+            .header(header::CONTENT_LOCATION)
+            .expect("a Content-Location to poll")
+            .to_owned();
+
+        tokio::time::timeout(LIFECYCLE_TIMEOUT, async {
+            loop {
+                let status = self
+                    .page_get(&path_of(&status_url), Some(owner_cookie))
+                    .await;
+                match status.status {
+                    StatusCode::ACCEPTED => {
+                        tokio::time::sleep(Duration::from_millis(200)).await;
+                    }
+                    StatusCode::OK => break status.json(),
+                    other => panic!("the export fails: {other} {}", status.text()),
+                }
+            }
+        })
+        .await
+        .expect("the export finishes in time")
+    }
+
     /// Cancel the server and wait for `serve` to return, handing back its
     /// folder.
     async fn shut_down(self) -> tempfile::TempDir {
@@ -1518,6 +1965,7 @@ async fn the_fhir_ui_sends_its_sign_in_through_the_authorization_server() {
                 "approvedScopes": ["user/*.cruds"],
                 "patient": null,
                 "acknowledgedRegistrationChange": true,
+                "acknowledgedPatientChange": false,
             }),
         ))
         .await
@@ -1773,38 +2221,7 @@ async fn a_bulk_export_runs_and_its_files_download() {
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
     let patient_id = created.json()["id"].as_str().expect("an id").to_owned();
 
-    let kickoff = server
-        .tunnel
-        .send(
-            UiServer::page_request(Method::GET, "/$export", Some(&owner_cookie))
-                .header(header::ACCEPT, "application/fhir+json")
-                .header("prefer", "respond-async")
-                .body(Full::default())
-                .expect("a request"),
-        )
-        .await;
-    assert_eq!(kickoff.status, StatusCode::ACCEPTED, "{}", kickoff.text());
-    let status_url = kickoff
-        .header(header::CONTENT_LOCATION)
-        .expect("a Content-Location to poll")
-        .to_owned();
-
-    let manifest: Value = tokio::time::timeout(LIFECYCLE_TIMEOUT, async {
-        loop {
-            let status = server
-                .page_get(&path_of(&status_url), Some(&owner_cookie))
-                .await;
-            match status.status {
-                StatusCode::ACCEPTED => {
-                    tokio::time::sleep(Duration::from_millis(200)).await;
-                }
-                StatusCode::OK => break status.json(),
-                other => panic!("the export fails: {other} {}", status.text()),
-            }
-        }
-    })
-    .await
-    .expect("the export finishes in time");
+    let manifest = server.export_to_a_manifest(&owner_cookie).await;
 
     // A system-level export holds the Owner `Person` the server stores.
     assert!(
@@ -1850,6 +2267,51 @@ async fn a_bulk_export_runs_and_its_files_download() {
             .extension()
             .is_some_and(|extension| extension == "ndjson")),
         "the export's files are staged in fhir-exports, found {staged_files:?}"
+    );
+}
+
+/// Deleting the health data takes the exports made from it: after a bulk
+/// export, the delete and the next start over the same folder leave no file
+/// in `fhir-exports`.
+#[tokio::test(flavor = "multi_thread")]
+async fn deleting_the_health_data_removes_its_exports_at_the_next_start() {
+    let server = UiServer::start().await;
+    let owner_cookie = server.sign_in_as_the_owner().await;
+    server.export_to_a_manifest(&owner_cookie).await;
+
+    let deleted = server
+        .tunnel
+        .send(
+            UiServer::page_request(
+                Method::DELETE,
+                "/databases/health-data.sqlite",
+                Some(&owner_cookie),
+            )
+            .body(Full::default())
+            .expect("a request"),
+        )
+        .await;
+    assert_eq!(deleted.status, StatusCode::OK, "{}", deleted.text());
+    let server_dir = server.shut_down().await;
+    assert!(
+        !walk_files(&server_dir.path().join("fhir-exports")).is_empty(),
+        "the export's files are staged before the restart"
+    );
+
+    let shutdown = CancellationToken::new();
+    let (_tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    shut_down(&shutdown, serving).await;
+
+    let exports_dir = server_dir.path().join("fhir-exports");
+    let left = if exports_dir.exists() {
+        walk_files(&exports_dir)
+    } else {
+        Vec::new()
+    };
+    assert!(
+        left.is_empty(),
+        "no export outlives the health data, found {left:?}"
     );
 }
 

@@ -16,7 +16,7 @@ import {
 } from 'effect'
 
 import * as FinishedWorkout from './finished-workout.ts'
-import type * as Session from './session.ts'
+import * as Session from './session.ts'
 import type * as WorkoutDue from './workout-due.ts'
 
 /**
@@ -26,7 +26,8 @@ import type * as WorkoutDue from './workout-due.ts'
  *
  * @remarks
  * A namespace module — consumers speak `WorkoutSubmission.Type`,
- * `WorkoutSubmission.fromWaiting`, `WorkoutSubmission.submit`. For the
+ * `WorkoutSubmission.fromWaiting`, `WorkoutSubmission.changeSet`,
+ * `WorkoutSubmission.submit`. For the
  * settings page, not the ES5 `pkjs` entry: it needs Effect.
  *
  * @packageDocumentation
@@ -42,6 +43,11 @@ interface WorkoutSubmission {
   readonly end: DateTime.Utc
   /** Each set entered, by exercise id; an exercise with none is absent. */
   readonly setsByExerciseId: PlannedWorkout.SetsByExerciseId
+  /**
+   * When the lifter warmed up for each exercise, as `PlannedWorkout.submit`
+   * takes it: what the heart rate over a warm-up is cut by.
+   */
+  readonly warmUpSpansByExerciseId: PlannedWorkout.WarmUpSpansByExerciseId
   /**
    * The lifter's heart rate while they had the watch on, `None` when it read
    * none. Each part of it is stored under {@link procedureId} with
@@ -107,32 +113,32 @@ const dateTimeOfEpochSeconds = (seconds: number): DateTime.Utc =>
   DateTime.unsafeMake(seconds * 1000)
 
 /**
- * When a set of `finishedWorkout` started and ended, from its `setTime`: up to
- * its entry, for as long as it took.
+ * When a set or warm-up of `finishedWorkout` started and ended, from its
+ * time: up to its entry, for as long as it took.
  *
  * @returns `None` when either isn't known, or the two put it outside its
  *   workout. The watch keeps no such time, but one updated in the middle of a
  *   workout can hold sets an earlier build kept with its clock set back, and
  *   when those were isn't known either
  */
-const spanOfSet = (
+const spanOf = (
   { startedAt, endedAt }: FinishedWorkout.Type,
-  setTime: Option.Option<FinishedWorkout.SetTime>
+  time: Option.Option<FinishedWorkout.SetTime>
 ): PlannedWorkout.PerformedSet['span'] =>
   pipe(
-    setTime,
+    time,
     Option.flatMap(({ enteredAt, tookSeconds }) =>
       Option.map(Option.fromNullable(tookSeconds), (seconds) => ({
-        setStartedAt: enteredAt - seconds,
-        setEndedAt: enteredAt,
+        spanStartedAt: enteredAt - seconds,
+        spanEndedAt: enteredAt,
       }))
     ),
     Option.filter(
-      ({ setStartedAt, setEndedAt }) => setStartedAt >= startedAt && setEndedAt <= endedAt
+      ({ spanStartedAt, spanEndedAt }) => spanStartedAt >= startedAt && spanEndedAt <= endedAt
     ),
-    Option.map(({ setStartedAt, setEndedAt }) => ({
-      start: dateTimeOfEpochSeconds(setStartedAt),
-      end: dateTimeOfEpochSeconds(setEndedAt),
+    Option.map(({ spanStartedAt, spanEndedAt }) => ({
+      start: dateTimeOfEpochSeconds(spanStartedAt),
+      end: dateTimeOfEpochSeconds(spanEndedAt),
     }))
   )
 
@@ -145,7 +151,8 @@ const performedSetsAt = (
   const setTimes = finishedWorkout.setTimesByExerciseIndex[exerciseIndex] ?? []
   return setReps.map((reps, setIndex) => ({
     reps,
-    span: spanOfSet(finishedWorkout, Option.fromNullable(setTimes[setIndex])),
+    isClean: true,
+    span: spanOf(finishedWorkout, Option.fromNullable(setTimes[setIndex])),
   }))
 }
 
@@ -198,6 +205,10 @@ const fromWaiting = ({
         exerciseId,
         exerciseRequestId: exerciseRequestIdOf(plannedExercise),
         performedSets: performedSetsAt(finishedWorkout, exerciseIndex),
+        warmUpSpan: spanOf(
+          finishedWorkout,
+          Option.fromNullable(finishedWorkout.warmUpTimesByExerciseIndex[exerciseIndex])
+        ),
       })),
       Option.toArray
     )
@@ -223,11 +234,54 @@ const fromWaiting = ({
           .filter(({ performedSets }) => performedSets.length > 0)
           .map(({ exerciseId, performedSets }) => [exerciseId, performedSets] as const)
       ),
+      warmUpSpansByExerciseId: EffectRecord.fromEntries(
+        Arr.filterMap(plannedExercises, ({ exerciseId, warmUpSpan }) =>
+          Option.map(warmUpSpan, (span) => [exerciseId, span] as const)
+        )
+      ),
       heartRate: workoutHeartRateOf(finishedWorkout, procedureId),
       mintId: idMinterFor(session, procedureId),
     }))
   )
 }
+
+/** A change to one set of a submission: which set, and its reps and form as they should be written. */
+interface SetChange {
+  readonly exerciseId: string
+  /** The set's place in its exercise, from 0. */
+  readonly setIndex: number
+  /** 0 to `Session.MAX_REPS`, as on the watch: 0 is a set attempted with no rep made. */
+  readonly reps: number
+  readonly isClean: boolean
+}
+
+/**
+ * `submission` with one set's reps and form changed, as the lifter puts them
+ * right before it is written. The set keeps its span, and so the heart rate
+ * keeps its cutting; no set is added or taken away.
+ *
+ * @returns `None` when the submission has no such set, or the reps are not a
+ *   whole number from 0 to `Session.MAX_REPS`
+ */
+const changeSet = (
+  submission: WorkoutSubmission,
+  { exerciseId, setIndex, reps, isClean }: SetChange
+): Option.Option<WorkoutSubmission> =>
+  pipe(
+    EffectRecord.get(submission.setsByExerciseId, exerciseId),
+    Option.filter(() => Number.isInteger(reps) && reps >= 0 && reps <= Session.MAX_REPS),
+    Option.flatMap((performedSets) =>
+      Arr.modifyOption(performedSets, setIndex, (performedSet) => ({
+        ...performedSet,
+        reps,
+        isClean,
+      }))
+    ),
+    Option.map((performedSets) => ({
+      ...submission,
+      setsByExerciseId: { ...submission.setsByExerciseId, [exerciseId]: performedSets },
+    }))
+  )
 
 /** Whether `plannedWorkout` asks for exactly the `ExerciseRequest`s the workout was performed against. */
 const isPerformedAgainst = (
@@ -299,6 +353,7 @@ const submit = ({
           end: submission.end,
           setsByExerciseId: submission.setsByExerciseId,
           heartRate: submission.heartRate,
+          warmUpSpansByExerciseId: submission.warmUpSpansByExerciseId,
           mintId: submission.mintId,
         }),
         ({ message }) => Refusal.NotSubmittable({ reason: message })
@@ -312,5 +367,5 @@ const inOrderPerformed = (
 ): ReadonlyArray<FinishedWorkout.Waiting> =>
   Arr.sortWith(waiting, ({ finishedWorkout }) => finishedWorkout.startedAt, Order.number)
 
-export { fromWaiting, inOrderPerformed, Refusal, submit }
-export type { WorkoutSubmission as Type }
+export { changeSet, fromWaiting, inOrderPerformed, Refusal, submit }
+export type { SetChange, WorkoutSubmission as Type }

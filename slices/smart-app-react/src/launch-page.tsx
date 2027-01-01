@@ -1,20 +1,21 @@
 import { BrandBar } from '@wildflowerhealthio/branding-react'
-import { PageLoading } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
+import { LoadingLine } from './read-status-lines.tsx'
+import styles from './launch-page.module.css'
+
 /**
- * The launch page: the slim `BrandBar` over one loading line — the shape
- * `BrandBar` exists for, and the same `PageLoading` the desktop app shows while
- * its own handshake is in flight.
- *
- * @param message - The loading line, e.g. `Launching Importer…`.
+ * The launch page: the slim `BrandBar` over the loading line an app shows
+ * while it connects, with the padding of an app's page. A sign-in leaves from
+ * this page and comes back to it or to the app, so on a phone the line keeps its
+ * place.
  */
-function LaunchPage({ message }: { readonly message: string }): JSX.Element {
+function LaunchPage(): JSX.Element {
   return (
     <>
       <BrandBar />
-      <main>
-        <PageLoading message={message} />
+      <main className={styles['launch-page']}>
+        <LoadingLine />
       </main>
     </>
   )

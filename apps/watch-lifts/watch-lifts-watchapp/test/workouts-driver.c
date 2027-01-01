@@ -15,8 +15,14 @@
 //                               same way
 //   cancel-set-start        ->  workouts_cancel_set_start: "cancelled" or
 //                               "refused"
+//   can-warm-up <lifter>    ->  workouts_can_warm_up: "yes" or "no"
+//   start-warm-up-of <lifter> <now>  ->  workouts_start_warm_up by that
+//                               lifter: "warm-up-started" or "refused"
+//   enter-warm-up <now>     ->  workouts_enter_warm_up: "entered" or
+//                               "refused"
 //   started-set             ->  workouts_started_set: "<exercise> <lifter>
-//                               <set> <started_at>", or "none"
+//                               <set> <started_at>", with " warm-up" after it
+//                               for a warm-up, or "none"
 //   facts <exercise> <lifter> <set>  ->  of a set entered: its took_seconds,
 //                               then its wearer, "not-known", "its-lifter" or
 //                               "the-other"
@@ -34,6 +40,7 @@
 //   sit-out <lifter> <now>  ->  workouts_sit_out: "sat-out" or "refused"
 //   last-entry              ->  workouts_last_entry: "set <exercise> <lifter>
 //                               <set> <reps>", "sit-out <exercise> <lifter>",
+//                               "warm-up <exercise> <lifter> <took_seconds>",
 //                               or "none"
 //   take-back               ->  workouts_take_back_entry of
 //                               workouts_last_entry, at the start:
@@ -43,10 +50,14 @@
 //                               "taken-back" or "refused"
 //   take-back-sit-out <exercise> <lifter> <entered_after_seconds> <now>  ->
 //                               the same, of that sit-out
+//   take-back-warm-up <exercise> <lifter> <entered_after_seconds> <now>  ->
+//                               the same, of that warm-up
 //   change-reps <exercise> <lifter> <set> <entered_after_seconds> <reps> <now>  ->
 //                               workouts_change_reps: "changed" or "refused"
 //   change-reps-of-sit-out <exercise> <lifter> <entered_after_seconds> <reps> <now>  ->
 //                               the same, of that sit-out
+//   change-reps-of-warm-up <exercise> <lifter> <entered_after_seconds> <reps> <now>  ->
+//                               the same, of that warm-up
 //   choose <exercise> <now>  ->  workouts_choose_exercise: "chosen" or
 //                               "refused"
 //   finish                  ->  workouts_finish, then the phase as phase
@@ -54,10 +65,13 @@
 //   last-entered-at         ->  workouts_last_entered_at, or "none"
 //   timed-out <now>         ->  workouts_timed_out: "yes" or "no"
 //   rest                    ->  rest_before_turn: "<lifter> <since>
-//                               <length_seconds>", or "none"
+//                               <length_seconds>", with " after-warm-up"
+//                               after it for a rest after a warm-up, or
+//                               "none"
 //   rest-of <lifter>        ->  rest_of_lifter, as rest prints
 //   rest-before <exercise> <lifter> <set>  ->  rest_before_entered_set of that
 //                               set as workouts_next_entry gives it, or "none"
+//   rest-before-warm-up <exercise> <lifter>  ->  the same, of that warm-up
 //   rested <now>            ->  of rest_before_turn's rest, which there must
 //                               be: rest_seconds_rested, then "enough" or
 //                               "not-enough" as rest_rested_enough says
@@ -103,10 +117,8 @@
 //     set <set>                          workouts_text_format_set
 //     load <halves>                      workouts_text_format_load
 //     load-and-reps <halves> <reps>      workouts_text_format_load_and_reps
-//     plates-in-full <halves>            workouts_text_format_bar_loading, of
-//                                        bar_loading_make's loading for the
-//                                        load
-//     plates-in-short <halves>           the same, in short
+//     bar-loading-in-full <halves>       workouts_text_format_bar_loading
+//     bar-loading-in-short <halves>      the same, in short
 //     reps-of-asked-for <reps> <asked>   workouts_text_format_reps_of_asked_for
 //     duration <seconds>                 workouts_text_format_duration
 //     took <seconds>                     workouts_text_format_took
@@ -171,6 +183,8 @@ static void prv_print_last_entry(void) {
     printf("none");
   } else if (entry.kind == EntrySitOut) {
     printf("sit-out %u %u", entry.exercise, entry.lifter);
+  } else if (entry.kind == EntryWarmUp) {
+    printf("warm-up %u %u %u", entry.exercise, entry.lifter, entry.took_seconds);
   } else {
     printf("set %u %u %u %u", entry.exercise, entry.lifter, entry.set, entry.reps);
   }
@@ -263,6 +277,9 @@ static Rest prv_take_rest(void) {
 static void prv_print_rest(bool has_rest, Rest rest) {
   if (has_rest) {
     printf("%u %lu %u", rest.lifter, (unsigned long)rest.since, rest.length_seconds);
+    if (rest.is_after_warm_up) {
+      printf(" after-warm-up");
+    }
   } else {
     printf("none");
   }
@@ -287,15 +304,21 @@ static void prv_print_moment(bool has_moment, uint32_t moment) {
   }
 }
 
-// Prints how long the lifter had rested before a set, found among the entries.
-static void prv_print_rest_before(char *args) {
-  Entry wanted = prv_take_entry(EntrySet, &args);
+// Prints how long the lifter had rested before a set or warm-up, of kind,
+// found among the entries.
+static void prv_print_rest_before(EntryKind kind, char *args) {
+  Entry wanted = { .kind = kind };
+  wanted.exercise = (uint8_t)prv_take_number(&args);
+  wanted.lifter = (uint8_t)prv_take_number(&args);
+  if (kind == EntrySet) {
+    wanted.set = (uint8_t)prv_take_number(&args);
+  }
   EntriesPassed passed = { 0 };
   Entry entry;
   while (workouts_next_entry(&s_session, &s_workouts, &passed, &entry)) {
     if (
-      entry.kind == EntrySet && entry.exercise == wanted.exercise &&
-      entry.lifter == wanted.lifter && entry.set == wanted.set
+      entry.kind == kind && entry.exercise == wanted.exercise && entry.lifter == wanted.lifter &&
+      entry.set == wanted.set
     ) {
       uint32_t seconds = 0;
       bool is_known = rest_before_entered_set(&s_session, &s_workouts, &entry, &seconds);
@@ -312,6 +335,9 @@ static void prv_print_started_set(void) {
   prv_print_turn(is_started, started_set.turn);
   if (is_started) {
     printf(" %lu", (unsigned long)started_set.started_at);
+  }
+  if (is_started && started_set.is_warm_up) {
+    printf(" warm-up");
   }
 }
 
@@ -402,7 +428,7 @@ static void prv_decode_received(char *args) {
 
 static void prv_print_wire_sizes(void) {
   printf(
-    "%d %d %d %d %d %d %d %d %d %d %d %d %d %d",
+    "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
     (int)FINISHED_WORKOUT_WIRE_MIN_SIZE,
     FINISHED_WORKOUT_WIRE_VERSION,
     (int)FINISHED_WORKOUT_RECEIVED_WIRE_SIZE,
@@ -416,7 +442,9 @@ static void prv_print_wire_sizes(void) {
     FinishedWorkoutWireOffsetSetTimes,
     (int)FINISHED_WORKOUT_WIRE_EXERCISE_SET_TIMES_SIZE,
     HEART_RATE_TRACE_PERIOD_SECONDS,
-    HEART_RATE_TRACE_MAX_SAMPLES
+    HEART_RATE_TRACE_MAX_SAMPLES,
+    FinishedWorkoutWireOffsetWarmUps,
+    FINISHED_WORKOUT_WIRE_WARM_UP_SIZE
   );
 }
 
@@ -428,9 +456,8 @@ static void prv_print_and_free(char *text) {
 // The words for loading the session's bar for the load args hold.
 static void prv_print_bar_loading(char *args, BarLoadingLength length) {
   Load load = { .halves = (uint16_t)prv_take_number(&args) };
-  BarLoading loading = bar_loading_make(&s_session, load);
   char *text = malloc(WORKOUTS_TEXT_BAR_LOADING_SIZE);
-  workouts_text_format_bar_loading(text, &loading, length);
+  workouts_text_format_bar_loading(text, &s_session, load, length);
   prv_print_and_free(text);
 }
 
@@ -460,9 +487,9 @@ static void prv_text(char *words) {
     char *text = malloc(WORKOUTS_TEXT_LOAD_AND_REPS_SIZE);
     workouts_text_format_load_and_reps(text, &s_session, load, (uint8_t)prv_take_number(&args));
     prv_print_and_free(text);
-  } else if (prv_is_command(words, "plates-in-full", &args)) {
+  } else if (prv_is_command(words, "bar-loading-in-full", &args)) {
     prv_print_bar_loading(args, BarLoadingInFull);
-  } else if (prv_is_command(words, "plates-in-short", &args)) {
+  } else if (prv_is_command(words, "bar-loading-in-short", &args)) {
     prv_print_bar_loading(args, BarLoadingInShort);
   } else if (prv_is_command(words, "reps-of-asked-for", &args)) {
     uint8_t reps = (uint8_t)prv_take_number(&args);
@@ -475,7 +502,7 @@ static void prv_text(char *words) {
     prv_print_and_free(text);
   } else if (prv_is_command(words, "took", &args)) {
     char *text = malloc(WORKOUTS_TEXT_TOOK_SIZE);
-    workouts_text_format_took(text, (uint8_t)prv_take_number(&args));
+    workouts_text_format_took(text, (uint16_t)prv_take_number(&args));
     prv_print_and_free(text);
   } else if (prv_is_command(words, "reps-of", &args)) {
     uint8_t reps = (uint8_t)prv_take_number(&args);
@@ -557,6 +584,16 @@ static void prv_step(char *step) {
   } else if (prv_is_command(step, "start-set-of", &args)) {
     uint8_t lifter = (uint8_t)prv_take_number(&args);
     prv_start_set(lifter, prv_take_number(&args));
+  } else if (prv_is_command(step, "can-warm-up", &args)) {
+    uint8_t lifter = (uint8_t)prv_take_number(&args);
+    printf(workouts_can_warm_up(&s_session, &s_workouts, lifter) ? "yes" : "no");
+  } else if (prv_is_command(step, "start-warm-up-of", &args)) {
+    uint8_t lifter = (uint8_t)prv_take_number(&args);
+    bool started = workouts_start_warm_up(&s_session, &s_workouts, lifter, prv_take_number(&args));
+    printf(started ? "warm-up-started" : "refused");
+  } else if (prv_is_command(step, "enter-warm-up", &args)) {
+    bool entered = workouts_enter_warm_up(&s_session, &s_workouts, prv_take_number(&args));
+    printf(entered ? "entered" : "refused");
   } else if (prv_is_command(step, "cancel-set-start", &args)) {
     printf(workouts_cancel_set_start(&s_session, &s_workouts) ? "cancelled" : "refused");
   } else if (prv_is_command(step, "started-set", &args)) {
@@ -590,10 +627,14 @@ static void prv_step(char *step) {
     prv_take_back_entry(EntrySet, args);
   } else if (prv_is_command(step, "take-back-sit-out", &args)) {
     prv_take_back_entry(EntrySitOut, args);
+  } else if (prv_is_command(step, "take-back-warm-up", &args)) {
+    prv_take_back_entry(EntryWarmUp, args);
   } else if (prv_is_command(step, "change-reps", &args)) {
     prv_change_reps(EntrySet, args);
   } else if (prv_is_command(step, "change-reps-of-sit-out", &args)) {
     prv_change_reps(EntrySitOut, args);
+  } else if (prv_is_command(step, "change-reps-of-warm-up", &args)) {
+    prv_change_reps(EntryWarmUp, args);
   } else if (prv_is_command(step, "choose", &args)) {
     uint8_t exercise = (uint8_t)prv_take_number(&args);
     uint32_t now = prv_take_number(&args);
@@ -616,7 +657,9 @@ static void prv_step(char *step) {
     bool has_rest = rest_of_lifter(&s_session, &s_workouts, lifter, &rest);
     prv_print_rest(has_rest, rest);
   } else if (prv_is_command(step, "rest-before", &args)) {
-    prv_print_rest_before(args);
+    prv_print_rest_before(EntrySet, args);
+  } else if (prv_is_command(step, "rest-before-warm-up", &args)) {
+    prv_print_rest_before(EntryWarmUp, args);
   } else if (prv_is_command(step, "rested", &args)) {
     prv_print_rested(args);
   } else if (prv_is_command(step, "vibration-at", &args)) {

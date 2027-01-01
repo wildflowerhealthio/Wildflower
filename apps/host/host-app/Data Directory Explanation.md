@@ -4,6 +4,7 @@ The host keeps everything it owns under one directory, the data root:
 
 ```text
 <data root>/
+  host.lock               desktop only: locked by the one host process running this root
   servers.json            the install's servers
   recorder-bookmarks.json the Recorder's bookmarks
   saved_data/             desktop only: files a page in the sniffer webview downloads
@@ -12,6 +13,7 @@ The host keeps everything it owns under one directory, the data root:
   servers/<domain>/       one folder per server, named by its domain
     wildflower.sqlite
     health-data.sqlite
+    fhir-exports/         the FHIR API's bulk-export and `$sql-export` files
     certificates/         the server's certificates, their keys and history
 ```
 
@@ -25,6 +27,23 @@ Linux, iOS and Android, since they hold private keys. On Windows they keep
 the permissions they inherit from the data root. The data root itself is made
 for the host's user only (mode 0700) at every start on macOS, Linux and
 Android; on iOS it is `Documents`, whose mode is the platform's.
+
+On the desktop one host process at a time runs a data root. Before anything
+reads the root and before any window exists, `run()` in
+[`src-tauri/src/lib.rs`](./src-tauri/src/lib.rs) creates the root and takes an
+exclusive lock on `host.lock`
+([`src-tauri/src/data_root_claim.rs`](./src-tauri/src/data_root_claim.rs)),
+which it holds for as long as the process runs. Tauri builds the windows only
+after that, so on Linux, where the webview keeps its profile under the data
+root, the profile is opened after the claim too. A second process on the same
+root, a second copy of the app or another build pointed at it, finds the lock
+held, prints one line to stderr and exits with code 1 before reading anything
+else. The claim is on the data root, not the build: a developer's `tauri dev`
+is refused while an installed build runs on the same root. The file stays when
+the process ends; the OS releases the lock however the process ends. On a
+filesystem that can't lock at all, the start goes ahead with a warning in the
+log; any other failure to open or lock the file stops it.
+Phones run one process per app and take no lock.
 
 `setup()` in [`src-tauri/src/lib.rs`](./src-tauri/src/lib.rs) resolves the data
 root and hands it to the slices that keep install-wide files, among them
@@ -42,6 +61,13 @@ whole folder and then its record. A `servers.json` that can't be read is
 logged, and no server runs; the base's `servers_list` answers with the error,
 which the base shows. Every slice that needs a path joins onto the data root or
 the server's folder rather than resolving its own.
+
+Deleting `health-data.sqlite` deletes `fhir-exports/` with it, since every
+export there was made from it. A database download is written beside the
+database as `<stem>.export-<random>.tmp`, and loses that name as soon as it is
+written, so its space is freed when the download ends, however it ends. The
+start that applies the deletions also removes any such file, and its
+`-journal`, that an earlier run left there.
 
 Recordings are the exception: the Recorder resolves its own folder, one the
 user can browse to, which is outside the data root on the desktop and Android

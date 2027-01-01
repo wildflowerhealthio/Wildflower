@@ -7,18 +7,20 @@
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/domain/client/presented_change.rs}}
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs}}
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/domain/essential_client.rs}}
+{{#covers apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs}}
+{{#covers apps/host/wildflower-server/authorization-server-rust/src/domain/kept_client.rs}}
 
 A **client** is an app that asks for access to the Owner's FHIR server: a SMART app in a browser, a Pebble companion, the host app. It names itself with a `client_id` on every request. A client that can keep a secret is **confidential** and authenticates with [its credentials](<Client Credentials Explanation.md>); a client that can't (a single-page app, a native app) is **public**.
 
 Every client has a **registration**: the redirect URIs it may send a browser back to, the scopes it may ask for, and the grant types it may use at `/oauth/token`. **Who defines the registration decides how a request is judged against it.** A few clients belong to the server itself, and their registration is fixed: a request is held to it as it stands. Every other client is **trusted on first use**. An app the server has never seen isn't turned away at `/oauth/authorize`. Its request goes to the Owner with a warning, and the Owner's approval writes the registration, or widens it when a known app steps outside what it registered.
 
-An app can also be registered before it ever signs in, at the registration endpoint (RFC 7591), which is how the launcher adds an app from the HALO catalog. **A registered client is trusted on first use like any other**: a request inside its registration shows the Owner no change, and one outside it still goes to the Owner with a warning. With the device code among its grant types, its allowed scopes also open the device flow to it, and are what a device consent card for it offers and is capped by. The endpoint creates a registration, or names a stored one the presented registration is within, filling only its blanks: an empty **`software_id`** (the catalog entry it was registered for) and a placeholder name. It never widens or narrows a registration, never renames a client named for real, never repoints a `software_id`, and never writes over a server-defined client.
+An app can also be registered before it ever signs in, at the registration endpoint (RFC 7591), which is how the launcher adds an app from the HALO catalog. **A registered client is trusted on first use like any other**: a request inside its registration shows the Owner no change, and one outside it still goes to the Owner with a warning. With the device code among its grant types, its allowed scopes also open the device flow to it, and are what a device consent card for it offers and is capped by. The endpoint creates a registration, or names a stored one the presented registration is within, filling only its blanks: an empty **`software_id`** (the catalog entry it was registered for), launch address (`initiate_login_uri`) or logo (`logo_uri`), and a placeholder name. Those three are what a launcher needs to show an app and open it, so it reads them here rather than from a catalog. It never widens or narrows a registration, never renames a client named for real, never repoints a `software_id`, launch address or logo, and never writes over a server-defined client or one the host ensures.
 
 That warning is the **presented client change**: what approving the request would change in the app's registration. Nothing, if the request stays inside it; create it, for an app the Owner has never approved; or widen it, by a new redirect, new scopes, or both. The change is derived from the current row on every read, never stored, so a consent prompt opened after the row moved shows the move. A request that would change the registration never skips the Owner, even when a [standing grant](<Grant Explanation.md>) would cover it.
 
-Every client also has a **refresh policy**: how long its [refresh families](<Refresh Token Explanation.md>) last once it has signed in. **The registration says what an app may ask for; the policy says how long a yes keeps working.** Three settings: an idle limit, a maximum lifetime, and whether a family ends when the [browser session](<Browser Session Explanation.md>) that minted it expires. The browser session decides who may start things; the policy decides how long an app that has already started keeps going. The Authorization app's families last half an hour unused and end with their session; a data app's outlive the session for up to a month; FHIR Sync for Pebble, which only writes, lasts a year. The policy is set when the client is registered (by a migration, by boot-time seeding, or, from its scopes, by the Owner's first approval or the registration endpoint) and afterwards only the Owner changes it.
+Every client also has a **refresh policy**: how long its [refresh families](<Refresh Token Explanation.md>) last once it has signed in. **The registration says what an app may ask for; the policy says how long a yes keeps working.** Three settings: an idle limit, a maximum lifetime, and whether a family ends when the [browser session](<Browser Session Explanation.md>) that minted it expires. The browser session decides who may start things; the policy decides how long an app that has already started keeps going. The Authorization app's families last half an hour unused and end with their session; a data app's outlive the session for up to thirty days, and ten unused, so one opened weekly never signs in again for being idle. The policy is set when the client is registered (by a migration, by boot-time seeding, or, from its scopes, by the Owner's first approval or the registration endpoint) and afterwards only the Owner changes it.
 
-Two clients the Owner can't switch off at all, because they are how the Owner gets in: they are **essential**.
+Four clients the Owner can't switch off at all, because they are how the Owner gets in: they are **essential**. Two of them, the Launcher's and the Authorization app's, are how the Owner gets in from a browser: **the host ensures them**, defining their registrations at every boot for the launcher and the Authorization app the server is configured with, and the registration endpoint can't register over or delete them. Between boots they are trusted on first use, so a copy of either app served at another address still signs in under the same client, with the Owner's warning, until the next boot.
 
 ## `domain::client`
 
@@ -150,14 +152,48 @@ The scope half of the change.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs ClientRegistration::fill_blanks_of tests="tests::only_blanks_are_filled"}}
 
+### `is_registrable_client_id`
+
+**A `client_id` has one shape wherever a client is created.** The registration endpoint holds a presented `client_id` to it, and `/oauth/authorize` holds the `client_id` of a request that names no client to it before trust on first use carries the request to the Owner ([`CodeAuthorizationStarter::start`](<../Capabilities/OAuth/Code Authorization Starter Explanation.md#item-CodeAuthorizationStarter--start>)). So every client either door creates can be named by the by-id routes, and its id, which is its name until it is given one, can't reorder itself on the consent card. The rule refuses only control characters and the listed bidirectional formatting characters, so an id with another invisible format character (such as U+200B), with leading or trailing whitespace, or in another Unicode normalisation can still look like another client's id. A row that already exists is never held to it.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs is_registrable_client_id tests="tests::a_registrable_client_id_is_presentable_and_not_a_dot_segment"}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs MAX_CLIENT_ID_CHARS}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs is_presentable_text}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs holds_bidirectional_formatting}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs BIDIRECTIONAL_FORMATTING}}
+
 ### `mint_client_id`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs mint_client_id tests="tests::a_minted_client_id_is_32_hex_characters"}}
 
 ## `domain::essential_client`
 
-The host app's client is how the Owner reaches the server at all, and the browser-session client is how a browser on the Owner's device signs in as the Owner. {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsUpdater}} refuses to disable either, and the Owner's list of clients flags both.
+The host app's client is how the Owner reaches the server at all, the browser-session client is how a browser on the Owner's device signs in as the Owner, and the Launcher's and the Authorization app's are how the Owner works in a browser. {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsUpdater}} refuses to disable either, and the Owner's list of clients flags both.
 
 ### `is_essential_client`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/essential_client.rs is_essential_client tests="tests::only_the_host_app_s_and_the_browser_session_clients_are_essential"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/essential_client.rs is_essential_client tests="tests::only_the_owner_s_ways_in_are_essential"}}
+
+## `domain::host_ensured_client`
+
+[Seeding](<../Assembly/Seeding Explanation.md#item-define_host_ensured_client>) sets each of these clients to the registration of the app the server is configured with at every boot, and enables it. They are also [essential](#item-is_essential_client), so no one disables them. {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar}} and {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsDeleter}} refuse both, by id, so no holder of a `wildflower/Client.*` scope can remove the Owner's way in. A server-defined registration would refuse a request outside it, and so would turn away a preview of the launcher signing in under its own client; these are not server-defined, so an Owner's approval may widen one until the next boot.
+
+### `is_host_ensured_client`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs is_host_ensured_client tests="tests::only_the_launcher_s_and_the_authorization_app_s_clients_are_ensured"}}
+
+## `domain::kept_client`
+
+**The server keeps the server-defined clients and the ones the host ensures**: the registration endpoint neither registers over nor deletes them. The Owner's list of clients says which, and why, so the launcher can tell before an add or a remove is refused. Whose client the caller is decides one more refusal, a caller deleting its own client, which no list can say.
+
+### `KeptClient`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/kept_client.rs KeptClient}}
+
+#### `of`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/kept_client.rs KeptClient::of tests="tests::a_client_is_kept_as_the_registration_endpoint_refuses_it"}}

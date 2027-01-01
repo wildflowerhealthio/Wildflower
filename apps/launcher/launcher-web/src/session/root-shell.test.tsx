@@ -169,7 +169,7 @@ describe('buildAppTree provider lifecycle', () => {
     }
     await act(async () => {
       mountAtRoot(
-        buildAppTree({
+        await buildAppTree({
           history,
           tokenStore,
           awaitAuthReady: () => Promise.resolve(),

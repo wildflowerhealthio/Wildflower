@@ -7,11 +7,11 @@ import { SHOW_WALKTHROUGH_AGAIN_SEARCH } from './routes/_auth/home/-home-walkthr
  *
  * `apps/launcher/launcher-web/src/routes/settings/index.tsx` concatenates this with
  * every other slice's `*SettingsItemsFragment` and feeds the result to
- * `<ItemList>`. Apps manages the catalogue: its `href` mirrors the index path
+ * `<ItemList>`. Apps lists the home screen's apps and bookmarks: its `href` mirrors the index path
  * declared by the slice's `routes/settings/apps` subtree (no trailing slash,
  * matching the other slices' menu hrefs). Arrange home screen opens the home
  * screen itself with `?edit=true` (`routes/_auth/home/index.tsx`'s
- * `HomeSearch`), where the apps on it drag to reorder and hide. Show
+ * `HomeSearch`), where its tiles drag to reorder and can be removed. Show
  * walkthrough again opens it with `?walkthrough=show`, which shows the
  * launcher's walkthrough (`routes/_auth/home/-home-walkthrough.ts`) again.
  */
@@ -19,13 +19,13 @@ const appsSettingsItemsFragment: readonly SettingsItem[] = [
   {
     id: 'apps',
     title: 'Apps',
-    subtitle: 'Add, remove, and configure the apps on your home screen',
+    subtitle: 'The apps and bookmarks on your home screen',
     href: '/settings/apps',
   },
   {
     id: 'home-screen',
     title: 'Arrange home screen',
-    subtitle: 'Reorder the apps on your home screen, or hide them',
+    subtitle: 'Reorder the apps on your home screen, or remove them',
     href: '/home',
     search: { edit: true },
   },

@@ -210,7 +210,7 @@ describe('App', () => {
     renderApp()
 
     // Assert
-    expect(screen.getByText('Loading medications…')).toBeDefined()
+    expect(screen.getByText('Loading…')).toBeDefined()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "bar-loading.h"
 #include "rest.h"
 #include "session-text.h"
 #include "session.h"
@@ -40,23 +39,20 @@ void workouts_text_format_load_and_reps(
   uint8_t reps
 );
 
-// Which plates go on each side of the bar, heaviest first, and of two or more
-// of a weight how many: "2x45+5 a side". For the bar alone, "empty bar"; for a
-// load lighter than it, "less than the bar". Where the plates can't make the
-// load, what each side still lacks comes after them: "45+5 a side, 1.25
-// short", "empty bar, 1.25 short".
+// How the session's bar is loaded for load: the weight that goes on each side,
+// to the quarter, "52.5 a side", "1.25 a side". For the bar alone, "empty
+// bar"; for a load lighter than it, "less than the bar".
 typedef enum {
   BarLoadingInFull,
-  // For a narrow line: "2x45+5", "empty bar", "below the bar", "45+5, 1.25
-  // short", "bar, 1.25 short".
+  // For a narrow line: "52.5/side", "empty bar", "below the bar".
   BarLoadingInShort,
 } BarLoadingLength;
-#define WORKOUTS_TEXT_BAR_LOADING_SIZE \
-  (BAR_LOADING_MAX_PLATE_WEIGHTS * sizeof("10x1.25+") + sizeof(" a side,  short") + \
-   SESSION_TEXT_QUARTERS_SIZE)
+// "less than the bar" is longer than any weight a side, "16383.75 a side".
+#define WORKOUTS_TEXT_BAR_LOADING_SIZE sizeof("less than the bar")
 void workouts_text_format_bar_loading(
   char text[WORKOUTS_TEXT_BAR_LOADING_SIZE],
-  const BarLoading *loading,
+  const Session *session,
+  Load load,
   BarLoadingLength length
 );
 
@@ -80,7 +76,8 @@ void workouts_text_format_reps_of_asked_for(
 #define WORKOUTS_TEXT_DURATION_SIZE sizeof("999:59")
 void workouts_text_format_duration(char text[WORKOUTS_TEXT_DURATION_SIZE], uint32_t seconds);
 
-// What a rest is called beside its time at now: "rest", and "rested" once it is long enough.
+// What a rest is called beside its time at now: "rest", and "rested" once it
+// is long enough, which one after a warm-up never is.
 const char *workouts_text_rest_word(const Rest *rest, uint32_t now);
 
 // How long a lifter has rested at now, counting on once rested enough:
@@ -95,10 +92,10 @@ void workouts_text_format_rest_in_short(
   uint32_t now
 );
 
-// How long a set entered took: "took 0:44", and "not timed" when it is not
-// known.
-#define WORKOUTS_TEXT_TOOK_SIZE sizeof("took 4:15")
-void workouts_text_format_took(char text[WORKOUTS_TEXT_TOOK_SIZE], uint8_t took_seconds);
+// How long a set or warm-up entered took: "took 0:44", "took 12:05", and
+// "not timed" when it is not known.
+#define WORKOUTS_TEXT_TOOK_SIZE sizeof("took 1092:15")
+void workouts_text_format_took(char text[WORKOUTS_TEXT_TOOK_SIZE], uint16_t took_seconds);
 
 // The sets and reps exercise asks for: "3x5", or where the lifters are asked for
 // different ones, each lifter's in turn: "1x5, 3x5".

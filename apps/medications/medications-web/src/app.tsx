@@ -70,7 +70,7 @@ const App = ({ page }: AppProps): JSX.Element => (
       connecting={
         <>
           <AppTitle />
-          <LoadingLine subject="medications" />
+          <LoadingLine />
         </>
       }
     >

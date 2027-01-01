@@ -278,8 +278,9 @@ struct EnrolledTunnel {
 /// the claimed settings must match. A code that names no tunnel, entered
 /// without details, is [`EnrolmentError::ClaimCodeNeedsDetails`], unspent;
 /// entered with them it is redeemed the same way, for the tunnel it
-/// creates. Entered tunnel names and tokens are confirmed
-/// with a signed `GET /me`.
+/// creates. A subdomain chosen in those details whose server is already
+/// registered is refused before the code is sent, so it stays unspent.
+/// Entered tunnel names and tokens are confirmed with a signed `GET /me`.
 ///
 /// `relay_client` builds the [`RelayClient`] for a Wildflower relay from its
 /// base URL; it is called once for an official or self-hosted Wildflower
@@ -298,7 +299,9 @@ struct EnrolledTunnel {
 /// `POST /claim` sends aren't the ones `GET /rathole` served; any
 /// [`EnrolmentError`] from `relay_client` or the relay's site, with nothing
 /// written; or [`EnrolmentError::Registry`], a server with the same domain
-/// being [`RegistryError::AlreadyRegistered`].
+/// being [`RegistryError::AlreadyRegistered`]: before `POST /claim` for a
+/// subdomain chosen with a code's details, after it for a code that names
+/// its tunnel.
 pub async fn add_server<S: RelayClient>(
     registry: Arc<dyn ServerRegistry>,
     relay: EnteredRelay,
@@ -312,13 +315,14 @@ pub async fn add_server<S: RelayClient>(
     let (relay, enrolled) = match relay {
         EnteredRelay::WildflowerOfficial => {
             let relay_client = relay_client(RelayKind::wildflower_base_url())?;
-            let enrolled = enrolled_tunnel(&relay_client, credentials, |_| Ok(())).await?;
+            let enrolled =
+                enrolled_tunnel(&registry, &relay_client, credentials, |_| Ok(())).await?;
             (RelayKind::WildflowerOfficial, enrolled)
         }
         EnteredRelay::SelfHostedWildflower { base_url, pin } => {
             let base_url = parse_base_url(&base_url)?;
             let relay_client = relay_client(base_url.clone())?;
-            let enrolled = enrolled_tunnel(&relay_client, credentials, |served| {
+            let enrolled = enrolled_tunnel(&registry, &relay_client, credentials, |served| {
                 let Some(pin) = &pin else { return Ok(()) };
                 if let Some((setting, pinned, served)) = pin.first_difference(served) {
                     return Err(EnrolmentError::PinMismatch {
@@ -525,8 +529,10 @@ async fn expected_public_settings(
 /// settings `GET /rathole` served, for the tunnel name and token, and nothing more is asked; for a
 /// tunnel name and token, a signed `GET /me`, which
 /// confirms the relay holds them. `expect` runs before the code is redeemed
-/// or the signed request is sent.
+/// or the signed request is sent, and so does the check that `registry`
+/// holds no server at a subdomain the code's details choose.
 async fn enrolled_tunnel(
+    registry: &Arc<dyn ServerRegistry>,
     relay_client: &impl RelayClient,
     credentials: CheckedCredentials,
     expect: impl FnOnce(&PublicRatholeSettings) -> Result<(), EnrolmentError>,
@@ -534,6 +540,14 @@ async fn enrolled_tunnel(
     let public_settings = expected_public_settings(relay_client, expect).await?;
     let (tunnel_name, token) = match credentials {
         CheckedCredentials::ClaimCode(request) => {
+            if let Some(tunnel_name) = request
+                .details
+                .as_ref()
+                .and_then(|details| details.tunnel_name.as_deref())
+            {
+                let domain = format!("{tunnel_name}.{}", public_settings.domain);
+                ensure_unregistered(Arc::clone(registry), domain).await?;
+            }
             let ClaimedTunnel {
                 tunnel_name,
                 token,
@@ -552,6 +566,28 @@ async fn enrolled_tunnel(
         token,
         public_settings,
     })
+}
+
+/// Whether `registry` holds no server with `domain`.
+///
+/// # Errors
+///
+/// [`RegistryError::AlreadyRegistered`] when it does, or a read failure.
+async fn ensure_unregistered(
+    registry: Arc<dyn ServerRegistry>,
+    domain: String,
+) -> Result<(), RegistryError> {
+    run_blocking(registry, move |registry| {
+        if registry
+            .read_all()?
+            .iter()
+            .any(|server| server.domain() == domain)
+        {
+            return Err(RegistryError::AlreadyRegistered { domain });
+        }
+        Ok(())
+    })
+    .await
 }
 
 /// A signed `GET /me` confirms the relay holds `tunnel_name` and `token`, at
@@ -1766,6 +1802,51 @@ mod tests {
                 if domain == "turing.relay.example.com"
         ));
         assert_eq!(registry.read_all().unwrap(), vec![existing]);
+    }
+
+    /// A code naming no tunnel, entered with a subdomain whose server this
+    /// device already has, is refused before `POST /claim`, so the code stays
+    /// unspent; another subdomain is still claimed.
+    #[tokio::test]
+    async fn an_open_code_for_a_subdomain_already_added_is_refused_unspent() {
+        let (_data_root, registry) = registry();
+        let relay_client = FakeRelayClient::serving(served_settings());
+        let existing = add(&registry, &relay_client, self_hosted_relay(None), TOKEN)
+            .await
+            .unwrap();
+
+        let result = add_with_details(
+            &registry,
+            &relay_client,
+            self_hosted_relay(None),
+            "turing@example.com",
+            Some("turing"),
+        )
+        .await;
+
+        assert!(
+            matches!(
+                &result,
+                Err(EnrolmentError::Registry(RegistryError::AlreadyRegistered { domain }))
+                    if domain == "turing.relay.example.com"
+            ),
+            "{result:?}"
+        );
+        assert_eq!(relay_client.claim_requests(), Vec::new());
+        assert_eq!(registry.read_all().unwrap(), vec![existing]);
+
+        let added = add_with_details(
+            &registry,
+            &relay_client,
+            self_hosted_relay(None),
+            "lovelace@example.com",
+            Some("lovelace"),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(added.domain(), "lovelace.relay.example.com");
+        assert_eq!(relay_client.claim_requests().len(), 1);
     }
 
     /// The first server added runs while the app is present; a later one is

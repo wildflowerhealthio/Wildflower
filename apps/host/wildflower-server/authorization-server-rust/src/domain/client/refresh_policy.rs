@@ -49,19 +49,20 @@ const WILDFLOWER_SCOPED_FIRST_USE_POLICY: RefreshPolicy = RefreshPolicy {
     ends_with_browser_session: true,
 };
 
-/// Any other client trusted on first use: a day unused, a week at most.
+/// Any other client trusted on first use: ten days unused, thirty at
+/// most, so one opened weekly never signs in again for being idle.
 const DATA_SCOPED_FIRST_USE_POLICY: RefreshPolicy = RefreshPolicy {
-    idle_ttl: Some(Duration::days(1)),
-    max_ttl: Some(Duration::days(7)),
+    idle_ttl: Some(Duration::days(10)),
+    max_ttl: Some(Duration::days(30)),
     ends_with_browser_session: false,
 };
 
 impl RefreshPolicy {
     /// The policy a client trusted on first use starts with, from the scopes
     /// it is registered with: tied to the browser session with a two-hour
-    /// idle limit when any is a `wildflower/` scope, otherwise a day idle and
-    /// a week at most. Migration `0050` gives an existing client the same
-    /// policy by the same rule.
+    /// idle limit when any is a `wildflower/` scope, otherwise ten days
+    /// idle and thirty at most. Migrations `0050` and `0060` give an existing
+    /// client the same policy by the same rule.
     #[must_use]
     pub fn trusted_on_first_use(allowed_scopes: &[String]) -> Self {
         if holds_wildflower_scope(allowed_scopes) {
@@ -76,7 +77,7 @@ impl RefreshPolicy {
     /// that gives it its first `wildflower/` scope tightens it to at least
     /// the policy a client trusted on first use with that scope starts with,
     /// the one migration `0050` gives such a row, so a client that can now
-    /// manage the server doesn't keep a data app's week of refresh. Any other
+    /// manage the server doesn't keep a data app's month of refresh. Any other
     /// widening leaves it as it is.
     #[must_use]
     pub fn after_widening(self, registered_scopes: &[String], widened_scopes: &[String]) -> Self {
@@ -180,8 +181,8 @@ mod tests {
     }
 
     /// Any `wildflower/` scope ties a first-use client to its browser session
-    /// with a two-hour idle limit; any other scope set gets a day idle and a
-    /// week at most.
+    /// with a two-hour idle limit; any other scope set gets ten days idle
+    /// and thirty at most.
     #[test]
     fn a_first_use_client_s_policy_follows_its_scopes() {
         let scopes = |scopes: &[&str]| scopes.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
@@ -196,8 +197,8 @@ mod tests {
         assert_eq!(
             RefreshPolicy::trusted_on_first_use(&scopes(&["openid", "patient/*.rs"])),
             RefreshPolicy {
-                idle_ttl: Some(Duration::days(1)),
-                max_ttl: Some(Duration::days(7)),
+                idle_ttl: Some(Duration::days(10)),
+                max_ttl: Some(Duration::days(30)),
                 ends_with_browser_session: false,
             }
         );
@@ -222,7 +223,7 @@ mod tests {
             DATA_SCOPED_FIRST_USE_POLICY.after_widening(&data, &managing),
             RefreshPolicy {
                 idle_ttl: Some(Duration::hours(2)),
-                max_ttl: Some(Duration::days(7)),
+                max_ttl: Some(Duration::days(30)),
                 ends_with_browser_session: true,
             }
         );

@@ -15,7 +15,6 @@ members = [
   "apps/host/wildflower-server/wildflower-server-rust",
   "apps/relay/relay-server",
   "global/kitchen-sink-rust",
-  "apps/host/wildflower-server/apps-rust",
   "apps/host/browser-sniffer-tauri",
   "slices/ohif-server-rust",
   "apps/host/wildflower-server/fhir-r4-rust",

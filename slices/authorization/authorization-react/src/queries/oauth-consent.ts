@@ -18,6 +18,14 @@ type ApproveOAuthPayload = {
    * where no checkbox is shown.
    */
   readonly acknowledgedRegistrationChange: boolean
+  /**
+   * Whether the Owner ticked the acknowledgment that the access the app
+   * already holds will reach `patient`. The server requires (and enforces)
+   * `true` whenever `patient` is set and is not one of the consent's
+   * `standingPatientAccess.patients`; send `false` otherwise, where no
+   * checkbox is shown.
+   */
+  readonly acknowledgedPatientChange: boolean
 }
 
 /** The Owner's decision on an OAuth consent: approve with a payload, or deny. */
@@ -69,6 +77,7 @@ const oauthConsentMutationOptions = (
                 approvedScopes: [...decision.payload.approvedScopes],
                 patient: decision.payload.patient,
                 acknowledgedRegistrationChange: decision.payload.acknowledgedRegistrationChange,
+                acknowledgedPatientChange: decision.payload.acknowledgedPatientChange,
               },
             })
           : c['oauth-consent'].DenyOAuthConsent({ path: { id: decision.id } })

@@ -41,7 +41,7 @@ mod tests {
             ("/authorization/clients/abc", "/authorization"),
             ("/authorization", "/authorization"),
             ("/requests/abc?x=1", "/requests"),
-            ("/apps/lifting", "/apps"),
+            ("/databases/wildflower.sqlite", "/databases"),
             ("/health", "/health"),
             ("/", "/"),
         ] {

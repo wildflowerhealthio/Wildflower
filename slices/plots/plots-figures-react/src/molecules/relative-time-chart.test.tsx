@@ -80,6 +80,16 @@ describe('RelativeTimeChart', () => {
     expect(strokesOf(during)).toEqual([first, third])
     expect(new Set([first, second, third]).size).toBe(3)
   })
+
+  test('gives six series six colours, and a seventh the first again', () => {
+    const sevenSets = Array.from({ length: 7 }, (_, index) => setSeries(index + 1, [100, 120]))
+    render(
+      <RelativeTimeChart title="Seven" series={sevenSets} unit="bpm" valueExtent={[60, 180]} />
+    )
+
+    const strokes = strokesOf(screen.getByRole('figure', { name: 'Seven' }))
+    expect([new Set(strokes.slice(0, 6)).size, strokes[6]]).toEqual([6, strokes[0]])
+  })
 })
 
 describe('SeriesLegend', () => {
@@ -91,5 +101,15 @@ describe('SeriesLegend', () => {
         .getAllByRole('listitem')
         .map(({ textContent }) => textContent)
     ).toEqual(['Set 1', 'Set 2', 'Set 3'])
+  })
+
+  test("gives each series its line's colour", () => {
+    const { after } = renderDuringAndAfter()
+
+    expect(
+      within(screen.getByRole('list'))
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('span')?.style.backgroundColor)
+    ).toEqual(strokesOf(after))
   })
 })

@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router'
-import { appsListQueryOptions } from '@wildflowerhealthio/apps-react'
+import { homeScreenQueryOptions } from '@wildflowerhealthio/apps-react'
 
 import type { RouterContext } from '../router-context.ts'
 import { wildflowerRouteOptions } from '../session/auth-gated-route-options.ts'
@@ -16,12 +16,17 @@ import { wildflowerRouteOptions } from '../session/auth-gated-route-options.ts'
  * a Wildflower server.
  *
  * The route's `loader` runs once per gate-pass and warms the key startup
- * query (the apps list) so the main destination renders without a network
+ * query (the home screen) so the main destination renders without a network
  * spinner. It is best-effort: `Promise.allSettled` keeps a prefetch failure
  * from failing the route, whose own loaders report it.
  */
 const authLoader = async ({ context }: { readonly context: RouterContext }): Promise<void> => {
-  await Promise.allSettled([context.queryClient.query(appsListQueryOptions(context.runAuthed))])
+  await Promise.allSettled([
+    context.queryClient.query({
+      ...homeScreenQueryOptions(context.runAuthed),
+      staleTime: 'static',
+    }),
+  ])
 }
 
 export const Route = createFileRoute('/_auth')({

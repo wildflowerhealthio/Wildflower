@@ -34,6 +34,9 @@ go to their published origins from everywhere.
   layout tokens (`--content-max-width`, `--page-padding-x`, `--header-height`,
   `--radius-pill`, `--prose-max-width`, and the `--shadow-float-panel` used by
   the header's collapsed nav dropdown).
+- **`icons`** — not a package: each app's own icon, as a 1024×1024 original,
+  and the Python that draws it and scales it for the sites that ship it. The
+  Wildflower logo is not among them. See its [README](./icons/README.md).
 
 ## The 404 redirect
 

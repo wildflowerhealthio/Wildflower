@@ -75,7 +75,8 @@ const UserDismissed = Schema.parseJson(Schema.TaggedStruct('UserDismissed', {}))
 
 /**
  * Host → Web: the sniffer webview was torn down, as it is after every
- * `SniffingComplete`. The recorder needs nothing from it.
+ * `SniffingComplete` and when the host disposes it on its own. The recorder
+ * saves a recording still running, as Stop & Save does.
  *
  * Wire: `{"_tag":"SnifferDisposed"}`
  */

@@ -28,8 +28,8 @@
  * {@link HeartRateObservation}s that store it, one `Observation` for each set
  * and one for each rest, `partOf` the workout.
  * {@link StrongLifts5x5} is a template; {@link ExerciseParameter} and {@link StrengthFeature} hold
- * the lifting codes. {@link BarLoading} says which plates load a bar to a
- * load, {@link WarmUpSet} the warm-up sets before a work load, and
+ * the lifting codes. {@link BarLoading} says how much goes on each side of a
+ * bar for a load, {@link WarmUpSet} the warm-up sets before a work load, and
  * {@link BarbellLift} both for an exercise of a planned workout.
  *
  * Each concept is a namespace: a `Schema` narrowing the decoded `fhir-r4`

@@ -4,7 +4,7 @@ import base, { devAppServer } from '../../vite.config.base.ts'
 
 /**
  * The static "Wildflower server docs" console published at
- * `https://server-docs.wildflowerhealth.io/`: a Scalar API reference over the five committed
+ * `https://server-docs.wildflowerhealth.io/`: a Scalar API reference over the four committed
  * slice OpenAPI snapshots, pointed at whichever running server the reader
  * names via `?server=`.
  *
@@ -32,8 +32,7 @@ export default defineConfig({
     // the client conditions on top of `source` so the browser build is picked.
     conditions: [...(base.resolve?.conditions ?? []), 'module', 'browser'],
   },
-  // The homescreen's "Server Docs (Dev)" tile launches this port, so the dev
-  // server must hold exactly it. Run with `vp run -F @wildflowerhealthio/server-docs-web dev`.
+  // The port `dev-app-ports.json` pins, as every first-party app's.
   server: devAppServer('server-docs-dev'),
   build: {
     // Vendoring the whole Scalar reference (plus the bundled OpenAPI

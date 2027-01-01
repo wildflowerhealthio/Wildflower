@@ -11,7 +11,7 @@ import {
   useSubscribable,
   useAuthStateSubscribable,
 } from '@wildflowerhealthio/react-kitchen-sink'
-import { ConnectMenu } from '@wildflowerhealthio/smart-app-react'
+import { ConnectMenu, ConnectProvider } from '@wildflowerhealthio/smart-app-react'
 import { redactServerHost } from '@wildflowerhealthio/telemetry-web'
 import { type JSX, useEffect } from 'react'
 
@@ -114,6 +114,7 @@ const browserSignIn: LandingSignIn = {
  * from this tab's last sign-in, as after a reload or an expiry), that server is
  * reachable from this page, and no sign-in has just failed — retrying one on
  * arrival would loop the reader through the authorization server.
+ * `ConnectProvider` still waits when the reader came Back to this page.
  */
 const shouldSignInOnArrival = (arrival: {
   readonly hasChosenServer: boolean
@@ -150,11 +151,8 @@ const shouldSignInOnArrival = (arrival: {
  * @remarks
  * The page keeps only the policy: which server it is pointed at, whether to
  * sign in to it on arrival, what failed before it loaded, and what signing in
- * means (`connect`). The menu runs every sign-in — a pick, the "Sign in to …"
- * row for the chosen server, and the sign-in on arrival (`autoConnect`) —
- * through one in-flight state, so a problem shows once, beside where it
- * started, a second PKCE flow cannot start over the first, and Back from the
- * authorization server (a back-forward cache restore) leaves nothing disabled.
+ * means (`connect`). `ConnectProvider` runs every sign-in, and draws this page
+ * only when there is something on it for the reader to do.
  */
 function Landing({
   bootSignInProblem,
@@ -207,7 +205,7 @@ function Landing({
       : { url: serverUrl, blockedReason: insecureTargetReason(serverUrl, { pageIsSecure }) }
 
   /**
-   * The menu's `connect`, for a pick and for the chosen server alike: point the
+   * How the page signs in, for a pick and for the chosen server alike: point the
    * page at the server and leave for the authorization endpoint discovered at
    * its FHIR base (a Wildflower server's origin, or a plain SMART server's
    * base) — the SMART standalone launch, the same flow the
@@ -218,7 +216,7 @@ function Landing({
    * is held here across the redirect but the retained sign-in request in
    * `sessionStorage`, which carries no credential.
    *
-   * The problem goes back bare: the menu adds the Local Network Access hint
+   * The problem goes back bare: the provider adds the Local Network Access hint
    * when it applies, and has already refused a plain-http server this https
    * page could not reach.
    *
@@ -239,32 +237,36 @@ function Landing({
   }
 
   return (
-    <AppLandingPage app="launcher">
-      <ConnectMenu
-        target="wildflower"
-        connect={connect}
-        // The boot failure was about the server that sign-in was to, which
-        // `main-web`'s boot points `?server=` back at, so it is the chosen
-        // server below and its Local Network Access hint is for that
-        // server; the menu adds the hint to the problems of the sign-ins it
-        // runs itself.
-        arrivalProblem={
-          bootSignInProblem === undefined ? undefined : arrivalProblemFor(bootSignInProblem)
-        }
-        // Only when one is chosen: the sign-in on arrival is for it, and
-        // this is the way back in when that couldn't run or failed.
-        // Picking a server signs in on its own, so this would be a dead
-        // second step otherwise.
-        chosenServer={chosenServer}
-        // Read once, when the menu mounts: a pick's `?server=` must not
-        // make this page look newly arrived and start a second sign-in.
-        autoConnect={shouldSignInOnArrival({
+    <ConnectProvider
+      connect={connect}
+      signInOnArrivalTo={
+        shouldSignInOnArrival({
           hasChosenServer: chosenServer !== undefined,
           blockedReason: chosenServer?.blockedReason,
           bootSignInProblem: bootSignInProblem?.reason,
-        })}
-      />
-    </AppLandingPage>
+        })
+          ? chosenServer?.url
+          : undefined
+      }
+    >
+      <AppLandingPage app="launcher">
+        <ConnectMenu
+          target="wildflower"
+          // The boot failure was about the server that sign-in was to, which
+          // `main-web`'s boot points `?server=` back at, so it is the chosen
+          // server below and its Local Network Access hint is for that
+          // server; the provider adds the hint to the problems of the sign-ins
+          // it runs itself.
+          arrivalProblem={
+            bootSignInProblem === undefined ? undefined : arrivalProblemFor(bootSignInProblem)
+          }
+          // Only when one is chosen: this is the way back in when the sign-in
+          // on arrival couldn't run or failed. Picking a server signs in on
+          // its own, so this would be a dead second step otherwise.
+          chosenServer={chosenServer}
+        />
+      </AppLandingPage>
+    </ConnectProvider>
   )
 }
 

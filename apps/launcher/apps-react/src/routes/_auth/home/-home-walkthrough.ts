@@ -1,4 +1,5 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
+import { SERVER_CATALOG_SOFTWARE_IDS } from '@wildflowerhealthio/apps-core-js'
 import type { WalkthroughStep } from '@wildflowerhealthio/walkthrough-core'
 import { useWalkthrough, type WalkthroughPrompt } from '@wildflowerhealthio/walkthrough-react'
 import { Schema } from 'effect'
@@ -7,7 +8,7 @@ import { Schema } from 'effect'
 const LAUNCHER_WALKTHROUGH_ID = 'launcher'
 
 /** The version of {@link LAUNCHER_WALKTHROUGH_STEPS}; raising it shows the walkthrough again. */
-const LAUNCHER_WALKTHROUGH_VERSION = 1
+const LAUNCHER_WALKTHROUGH_VERSION = 2
 
 /** The `data-walkthrough` values of the home screen's controls the walkthrough points at. */
 const LauncherWalkthroughAnchor = {
@@ -15,16 +16,20 @@ const LauncherWalkthroughAnchor = {
   settings: 'settings',
 } as const
 
-/** The `data-walkthrough` value of the tile of the app registered as `appId`. */
-const appTileAnchor = (appId: string): string => `app-tile-${appId}`
+/**
+ * The `data-walkthrough` value of the tile of the app registered for
+ * `softwareId`: the id is the app's for good, whatever it is called.
+ */
+const appTileAnchor = (softwareId: string): string => `app-tile-${softwareId}`
 
 /**
  * The launcher's walkthrough. After the tiles, it points at the tiles of the
- * apps a newcomer most likely wants, by their registration ids on a
- * Wildflower server: sample records, then their own, then two ways to read
- * them. A step whose app isn't on the home screen drops out, and with no apps
- * on the home screen, only the Settings gear is on the page, so only its step
- * shows.
+ * two apps that come with a server, which a first run puts on the home
+ * screen (`SERVER_CATALOG_SOFTWARE_IDS`): the App Catalog, where apps are
+ * added, then the Server Docs. A step whose app isn't on the home screen
+ * drops out. With nothing on the home screen, only the Settings gear is on
+ * the page, so only its step shows; with only bookmarks, the tiles' steps
+ * show too.
  */
 const LAUNCHER_WALKTHROUGH_STEPS: ReadonlyArray<WalkthroughStep> = [
   {
@@ -33,24 +38,14 @@ const LAUNCHER_WALKTHROUGH_STEPS: ReadonlyArray<WalkthroughStep> = [
     body: 'These are the apps on your home screen. Select a tile to open its app.',
   },
   {
-    anchor: appTileAnchor('synthetic-data'),
-    title: 'Synthetic Data Loader',
-    body: 'Loads a set of made-up health records into your server, so the other apps have a realistic record to show before you add your own.',
+    anchor: appTileAnchor(SERVER_CATALOG_SOFTWARE_IDS.appCatalog),
+    title: 'App Catalog',
+    body: 'Finds apps that work with your server. An app you add there is set up on your server, and Apps in Settings puts it on your home screen.',
   },
   {
-    anchor: appTileAnchor('importer'),
-    title: 'Importer',
-    body: "Turns what your browser saw on a pharmacy, lab or patient-portal website into health records on your server. You review every record before it's saved.",
-  },
-  {
-    anchor: appTileAnchor('medications'),
-    title: 'Medications',
-    body: 'Shows every prescription on your record, arranged around when your next refill is due.',
-  },
-  {
-    anchor: appTileAnchor('plots'),
-    title: 'Plots',
-    body: "Charts your labs, vitals and prescribed doses together, so you can see a dose change against the numbers it's meant to move.",
+    anchor: appTileAnchor(SERVER_CATALOG_SOFTWARE_IDS.serverDocs),
+    title: 'Server Docs',
+    body: "The reference for your server's own API, where you can try its requests from the page.",
   },
   {
     anchor: LauncherWalkthroughAnchor.appTiles,
@@ -60,7 +55,7 @@ const LAUNCHER_WALKTHROUGH_STEPS: ReadonlyArray<WalkthroughStep> = [
   {
     anchor: LauncherWalkthroughAnchor.appTiles,
     title: 'Arrange home screen',
-    body: 'In Settings, Arrange home screen lets you drag these tiles into a new order, or hide them.',
+    body: 'In Settings, Arrange home screen lets you drag these tiles into a new order, or remove them.',
   },
   {
     anchor: LauncherWalkthroughAnchor.settings,

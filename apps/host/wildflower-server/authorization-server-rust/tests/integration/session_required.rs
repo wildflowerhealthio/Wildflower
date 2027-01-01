@@ -70,11 +70,10 @@ async fn park_and_approve(
 }
 
 /// The approval of `app_query`'s scopes.
-const APPROVE_APP: &str = r#"{"approvedScopes":["patient/Patient.rs","patient/Observation.rs","offline_access"],"acknowledgedRegistrationChange":true}"#;
+const APPROVE_APP: &str = r#"{"approvedScopes":["patient/Patient.rs","patient/Observation.rs","offline_access"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#;
 
 /// The approval of `fhir_ui_query`'s scope.
-const APPROVE_FHIR_UI: &str =
-    r#"{"approvedScopes":["user/*.cruds"],"acknowledgedRegistrationChange":true}"#;
+const APPROVE_FHIR_UI: &str = r#"{"approvedScopes":["user/*.cruds"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#;
 
 /// The `next` a pairing-page `Location` (`pair?next=…`, relative to
 /// `/oauth/authorize`) carries, decoded.
@@ -503,7 +502,8 @@ async fn an_expired_launch_and_an_unknown_one_go_back_to_the_app_saying_why() {
     assert_eq!(
         location_of(&res),
         "https://app.example/cb?error=invalid_request\
-         &error_description=This+launch+has+expired.+Open+the+app+again.&state=xyz"
+         &error_description=This+launch+has+expired.+Open+the+app+again.&state=xyz\
+         &iss=https%3A%2F%2Fhopper.relay.example"
     );
 
     let res = get_authorize(
@@ -516,6 +516,7 @@ async fn an_expired_launch_and_an_unknown_one_go_back_to_the_app_saying_why() {
     assert_eq!(
         location_of(&res),
         "https://app.example/cb?error=invalid_request&error_description=\
-         This+launch+isn%27t+recognized.+Open+the+app+again.&state=xyz"
+         This+launch+isn%27t+recognized.+Open+the+app+again.&state=xyz\
+         &iss=https%3A%2F%2Fhopper.relay.example"
     );
 }

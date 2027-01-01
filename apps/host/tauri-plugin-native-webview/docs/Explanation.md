@@ -24,7 +24,7 @@ the backends' inline comments point there rather than re-deriving them.
 - `evaluate_js(script)` — evaluate JS inside the open native webview.
 - `patch_window_text({title?, subtitle?, message?})` — update one or more of the chrome's title/subtitle/message labels.
 - `hide()` — remove the native webview from view but keep it **alive and running** in the background. Emits `NativeWebviewEvent::Hidden`. A user dismissal (chrome Close, back, desktop titlebar X) routes here; an instance opened with `on_dismiss: DismissalAction::Dispose` is then disposed (see "Dismissal action" below).
-- `dispose()` — tear the native webview down and free its resources. Emits `NativeWebviewEvent::Disposed`. Also reached by the teardown backstop (app teardown, or 5-minutes-hidden idle timeout on mobile).
+- `dispose()` — tear the native webview down and free its resources. Emits `NativeWebviewEvent::Disposed`. Also reached by the teardown backstop (app teardown, a 5-minutes-hidden idle timeout on mobile, or a 15-minute lifetime cap from each `open_url` on desktop).
 
 | Platform | Backend                                                           | Native chrome                                                          | JS injection (any origin)                                 | Bridge back to host                                      |
 | -------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------- |

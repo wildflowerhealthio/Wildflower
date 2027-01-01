@@ -18,9 +18,8 @@ export default defineConfig({
   ...base,
   base: './',
   plugins: [react()],
-  // The debug-only dev client registers the root of the port
-  // `dev-app-ports.json` pins under `watch-lifts-dev` as its redirect, so the
-  // dev server must hold exactly it. Run with
+  // A dev build signs in with this port's root as its redirect, so the dev
+  // server must hold exactly it. Run with
   // `vp run -F @wildflowerhealthio/watch-lifts-web dev`.
   server: devAppServer('watch-lifts-dev'),
   build: {

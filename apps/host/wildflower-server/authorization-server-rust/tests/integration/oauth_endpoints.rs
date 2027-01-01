@@ -34,6 +34,33 @@ async fn authorize_unknown_client_parks_a_pending_request() {
     );
 }
 
+/// A `client_id` that names no client is held to the shape the registration
+/// endpoint holds a presented one to: one that is blank, `.`, `..`, longer
+/// than 255 characters, or holds a control or bidirectional formatting
+/// character renders the local "Invalid client ID" page (its redirect is
+/// untrusted) and parks nothing for the Owner.
+#[tokio::test]
+async fn authorize_refuses_an_unknown_client_id_of_an_unregistrable_shape() {
+    let (g, _owner_token, db) = spin_up();
+    let too_long = "a".repeat(256);
+    for client_id in ["", ".", "..", "%2E%2E", "app%07", "app%E2%80%AE", &too_long] {
+        let res = get_authorize(
+            &g.router,
+            &db.paired_browser_token,
+            &authorize_query(client_id, "read"),
+        )
+        .await;
+        assert_eq!(
+            res.status(),
+            StatusCode::BAD_REQUEST,
+            "client_id = {client_id:?}"
+        );
+        let body = body_string(res.into_body()).await;
+        assert!(body.contains("Invalid client ID"), "body = {body}");
+        assert!(owner_prompt(&db).is_none(), "client_id = {client_id:?}");
+    }
+}
+
 /// The redirect of an unknown client is untrusted, so a later validation failure
 /// may NOT be 302'd to it (RFC 6749 §4.1.2.1's open-redirect rule): a malformed
 /// PKCE challenge and a non-`code` `response_type` both render the local HTML
@@ -119,6 +146,8 @@ async fn authorize_disabled_client_is_still_rejected() {
                 disabled_at: Some(Utc::now()),
                 registration_source: RegistrationSource::TrustedOnFirstUse,
                 software_id: None,
+                initiate_login_uri: None,
+                logo_uri: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })
@@ -179,7 +208,8 @@ async fn authorize_unsupported_response_type_redirects_back() {
     assert_eq!(
         location,
         "https://app.example/cb?error=unsupported_response_type&error_description=\
-         The+app+asked+for+a+kind+of+sign-in+this+server+doesn%27t+support.&state=xyz"
+         The+app+asked+for+a+kind+of+sign-in+this+server+doesn%27t+support.&state=xyz\
+         &iss=https%3A%2F%2Fhopper.relay.example"
     );
 }
 
@@ -203,7 +233,7 @@ async fn authorize_unsupported_pkce_method_redirects_invalid_request() {
         location,
         "https://app.example/cb?error=invalid_request&error_description=\
          The+app%27s+sign-in+request+uses+a+security+method+this+server+doesn%27t+support.\
-         &state=xyz"
+         &state=xyz&iss=https%3A%2F%2Fhopper.relay.example"
     );
 }
 
@@ -294,7 +324,7 @@ async fn deciding_an_oauth_consent_clears_the_owner_prompt() {
                 .header("host", "127.0.0.1")
                 .header("authorization", format!("Bearer {owner_token}"))
                 .header("content-type", "application/json"),
-                Body::from(r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true}"#),
+                Body::from(r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#),
             ))
             .await
             .expect("oneshot");
@@ -351,7 +381,7 @@ async fn the_pending_consent_watcher_sees_an_older_request_decided_under_a_newer
                 .header("host", "127.0.0.1")
                 .header("authorization", format!("Bearer {owner_token}"))
                 .header("content-type", "application/json"),
-            Body::from(r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true}"#),
+            Body::from(r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#),
         ))
         .await
         .expect("oneshot");
@@ -389,7 +419,7 @@ async fn a_fast_pathed_authorize_never_becomes_the_owner_prompt() {
         &db.paired_browser_token,
         "test-app",
         "read",
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true}"#,
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#,
     )
     .await;
     assert_eq!(
@@ -446,7 +476,8 @@ async fn authorize_host_app_disallowed_scope_still_redirects_invalid_scope() {
     assert_eq!(
         location_of(&res),
         "https://app.example/cb?error=invalid_scope&error_description=\
-         The+app+asked+for+access+it+isn%27t+registered+for.&state=xyz"
+         The+app+asked+for+access+it+isn%27t+registered+for.&state=xyz\
+         &iss=https%3A%2F%2Fhopper.relay.example"
     );
 }
 
@@ -530,7 +561,8 @@ fn smart_launch_query(smart_params: &str) -> String {
 /// Where `/oauth/authorize` sends a replayed launch: back to the client,
 /// told the launch was already used.
 const ALREADY_USED_LOCATION: &str = "https://app.example/cb?error=invalid_request\
-     &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz";
+     &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz\
+     &iss=https%3A%2F%2Fhopper.relay.example";
 
 /// A SMART App Launch round trip: a `launch` minted for the client and the FHIR
 /// base (the server's origin) as `aud` park a pending request the Owner can approve, and the request
@@ -559,7 +591,7 @@ async fn authorize_consumes_a_smart_launch_once() {
         &g,
         &owner_token,
         &request_id,
-        r#"{"approvedScopes":["read"],"patient":null,"acknowledgedRegistrationChange":true}"#
+        r#"{"approvedScopes":["read"],"patient":null,"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#
             .to_owned(),
     )
     .await;
@@ -620,9 +652,11 @@ async fn authorize_refuses_a_bad_smart_launch_or_aud() {
     // tells the two apart no more than it says anything about the other
     // client's launch.
     let not_recognized = "https://app.example/cb?error=invalid_request&error_description=\
-                          This+launch+isn%27t+recognized.+Open+the+app+again.&state=xyz";
+                          This+launch+isn%27t+recognized.+Open+the+app+again.&state=xyz\
+                          &iss=https%3A%2F%2Fhopper.relay.example";
     let wrong_server = "https://app.example/cb?error=invalid_request&error_description=\
-                        The+app+asked+for+a+different+server+than+this+one.&state=xyz";
+                        The+app+asked+for+a+different+server+than+this+one.&state=xyz\
+                        &iss=https%3A%2F%2Fhopper.relay.example";
     for (smart_params, expected_location) in [
         ("launch=forged-launch".to_owned(), not_recognized),
         (format!("launch={other_clients_launch}"), not_recognized),
@@ -853,6 +887,65 @@ async fn token_exchange_rejects_non_form_content_type() {
     );
     let body = body_json(res.into_body()).await;
     assert_eq!(body["error"], "invalid_request");
+}
+
+/// RFC 6749 §5.2: a well-formed request for a grant type the endpoint does
+/// not take is a cache-suppressed 400 `unsupported_grant_type`.
+#[tokio::test]
+async fn token_exchange_unsupported_grant_type_returns_400_unsupported_grant_type() {
+    let (g, _owner_token, db) = spin_up();
+    seed_test_client(&db);
+    let body = "grant_type=client_credentials&client_id=integration-test-app";
+    let req = build_request(
+        Request::post("/oauth/token").header("content-type", "application/x-www-form-urlencoded"),
+        Body::from(body),
+    );
+    let res = g.router.oneshot(req).await.expect("oneshot");
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        res.headers()
+            .get("cache-control")
+            .map(|v| v.to_str().unwrap()),
+        Some("no-store")
+    );
+    let body = body_json(res.into_body()).await;
+    assert_eq!(body["error"], "unsupported_grant_type");
+}
+
+/// A body with no `grant_type` is malformed, so it is a 400
+/// `invalid_request`, not `unsupported_grant_type`.
+#[tokio::test]
+async fn token_exchange_missing_grant_type_returns_400_invalid_request() {
+    let (g, _owner_token, db) = spin_up();
+    seed_test_client(&db);
+    let body = "client_id=integration-test-app&refresh_token=whatever";
+    let req = build_request(
+        Request::post("/oauth/token").header("content-type", "application/x-www-form-urlencoded"),
+        Body::from(body),
+    );
+    let res = g.router.oneshot(req).await.expect("oneshot");
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let body = body_json(res.into_body()).await;
+    assert_eq!(body["error"], "invalid_request");
+    assert_eq!(body["error_description"], "Malformed payload");
+}
+
+/// RFC 6749 §3.2: a parameter sent without a value counts as omitted, so an
+/// empty `grant_type` is a 400 `invalid_request` like a missing one.
+#[tokio::test]
+async fn token_exchange_empty_grant_type_returns_400_invalid_request() {
+    let (g, _owner_token, db) = spin_up();
+    seed_test_client(&db);
+    let body = "grant_type=&client_id=integration-test-app";
+    let req = build_request(
+        Request::post("/oauth/token").header("content-type", "application/x-www-form-urlencoded"),
+        Body::from(body),
+    );
+    let res = g.router.oneshot(req).await.expect("oneshot");
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let body = body_json(res.into_body()).await;
+    assert_eq!(body["error"], "invalid_request");
+    assert_eq!(body["error_description"], "Missing grant_type");
 }
 
 /// The device-code grant's `grant_type` tag is the RFC 8628 URN, which

@@ -133,7 +133,8 @@ rustls = { version = "0.23", default-features = false, features = [
   "ring",
   "tls12",
 ] }
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync"] }
+# `test-util` runs the site's request deadline test on the paused clock.
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "test-util"] }
 tempfile = "3"
 # A rathole client hands the tests each tunnel's visitor streams in place of
 # a device.

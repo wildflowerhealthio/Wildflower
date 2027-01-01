@@ -62,6 +62,9 @@ pub(crate) struct SmartConfiguration {
     grant_types_supported: Vec<&'static str>,
     token_endpoint_auth_methods_supported: Vec<&'static str>,
     code_challenge_methods_supported: Vec<&'static str>,
+    /// RFC 9207: every authorization response names this server as `iss`,
+    /// the `issuer` above, so a client can check which server answered.
+    authorization_response_iss_parameter_supported: bool,
     capabilities: Vec<&'static str>,
     associated_endpoints: Vec<&'static str>,
 }
@@ -125,6 +128,7 @@ fn build_smart_configuration(
         grant_types_supported: GRANT_TYPES_SUPPORTED.to_vec(),
         token_endpoint_auth_methods_supported: TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED.to_vec(),
         code_challenge_methods_supported: vec!["S256"],
+        authorization_response_iss_parameter_supported: true,
         capabilities: vec![
             "launch-ehr",
             "permission-patient",
@@ -133,7 +137,6 @@ fn build_smart_configuration(
             "client-public",
             "client-confidential-symmetric",
             "context-ehr-patient",
-            "sso-openid-connect",
             WILDFLOWER_SERVER_CAPABILITY,
         ],
         associated_endpoints: vec![],
@@ -224,6 +227,13 @@ mod tests {
         assert_eq!(document().issuer, SERVER_ORIGIN);
     }
 
+    /// The document says every authorization response names the server as
+    /// its issuer (RFC 9207).
+    #[test]
+    fn discovery_doc_advertises_the_issuer_in_authorization_responses() {
+        assert!(document().authorization_response_iss_parameter_supported);
+    }
+
     /// The management page is the hosted app pointed at the `issuer`, and the
     /// authorization API is on the server's origin like the endpoints.
     #[test]
@@ -247,6 +257,13 @@ mod tests {
         assert!(doc.grant_types_supported.contains(&"authorization_code"));
         assert!(doc.response_types_supported.contains(&"code"));
         assert!(doc.code_challenge_methods_supported.contains(&"S256"));
+    }
+
+    /// The token response carries no `id_token`, so the document does not
+    /// offer SMART's OpenID Connect profile.
+    #[test]
+    fn discovery_doc_does_not_advertise_openid_connect_sign_in() {
+        assert!(!document().capabilities.contains(&"sso-openid-connect"));
     }
 
     #[test]

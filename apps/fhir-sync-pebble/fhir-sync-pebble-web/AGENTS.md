@@ -53,11 +53,11 @@ build), and the published path segment is `fhir-sync-pebble`.
 
 ## Standalone only
 
-No EHR launches it and there is no homescreen tile — no `apps-rust`
-registration, production or dev. The page is only ever opened from the Pebble phone app, so
-the root URL is the SMART login: `SmartAppRoot`'s standalone branch renders the
-app's `AppLanding` beside the `ConnectMenu`. The OAuth callback lands back on the
-same `index.html`, where `SmartAppRoot`'s launched branch mounts `App`.
+No EHR launches it, and the launcher adds no tile for it, since its scopes lack
+`launch`. The page is only ever opened from the Pebble phone app, so the root
+URL is the SMART login: `SmartAppRoot`'s standalone branch renders the app's
+`AppLanding` beside the `ConnectMenu`. The OAuth callback lands back on the same
+`index.html`, where `SmartAppRoot`'s launched branch mounts `App`.
 
 ## The Pebble configuration handoff
 
@@ -142,19 +142,17 @@ pinned to `PhoneSettings.Settings`, so the two can't change apart, and
 `openid fhirUser system/Patient.rs system/Observation.cu`: `system/` rather than
 `patient/` because the page picks the patient after the grant, so there is no
 patient context for a `patient/` scope to reach (the same reasoning the other
-first-party clients document). That string MUST equal the `allowed_scopes` of the production client
-(the authorization server migration `0017_seed_fhir_sync_pebble_client`, widened by `0018`, re-keyed by
-`0030_rekey_fhir_sync_pebble_clients`), element for element. Nothing spans the TS/Rust boundary to check it; the mirrors are the
-doc comment in `config.ts`, the migration's header, the vector asserted in
-`authorization-server-rust`'s `db/clients.rs`, and the dev client in
-`seeding.rs`'s `seed_dev_app_clients`. Change one, change all four.
+first-party clients document). The app's App Catalog entry declares the same
+scopes and client id, held to `config.ts` by `app-catalog-web`'s
+`catalog-registrations.test.ts`. A server's client for the app is created when
+the Owner approves its first sign-in.
 
 ## Development
 
 `vp run -F @wildflowerhealthio/fhir-sync-pebble-web dev` serves on the port
-`dev-app-ports.json` pins for `fhir-sync-pebble-dev` (5195), whose
-debug-only client registers `http://localhost:5195/` as its redirect. Open the
-root and connect; append `?return_to=http://localhost:<port>/` to try the
+`dev-app-ports.json` pins for `fhir-sync-pebble-dev` (5195). Open the root and
+connect; a dev build signs in as its own client, whose first sign-in asks the
+Owner, with a warning. Append `?return_to=http://localhost:<port>/` to try the
 handoff without a phone.
 
 `vp test` for this package needs the workspace-local binary

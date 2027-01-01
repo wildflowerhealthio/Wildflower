@@ -94,6 +94,10 @@ jobs:
               - 'scripts/ci/*.sh'
               - '.github/workflows/claude-review.yml'
               - 'dev-app-ports.json'
+              # The App Catalog and the server's own catalog, which tests
+              # decode and hold to the apps they register.
+              - 'apps/app-catalog/app-catalog-web/public/apps.json'
+              - 'apps/host/wildflower-server/wildflower-server-rust/catalog/apps.json'
               # scripts/package-graph.test.ts checks the crates' dependencies
               # too, so a manifest-only Rust change must still run it.
               - 'Cargo.toml'
@@ -134,9 +138,9 @@ jobs:
               # admin UI's TypeScript signer committed here. (The UI itself
               # is stubbed for the Rust job, so its sources don't count.)
               - 'apps/relay/relay-core-js/src/signing/fixtures/*.json'
-              # wildflowerhealthio-authorization-server holds the App Catalog's
-              # preassigned clients to the rows its migrations seed.
-              - 'apps/app-catalog/app-catalog-web/public/apps.json'
+              # The server's own app catalog, which
+              # wildflowerhealthio-wildflower-server embeds and serves.
+              - 'apps/host/wildflower-server/wildflower-server-rust/catalog/apps.json'
               # What the jobs run, how the test shards are planned, and the
               # stub placeholders they compile against.
               - 'scripts/checks/rust.sh'

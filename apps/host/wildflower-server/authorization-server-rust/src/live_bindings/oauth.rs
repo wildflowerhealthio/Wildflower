@@ -21,6 +21,7 @@ use crate::domain::capabilities::oauth::{
 };
 use crate::domain::consent_key::ConsentKey;
 use crate::domain::grant_store::AuthorizationRequestsTx as _;
+use crate::domain::launch_context::SoftwareIdRefusal;
 use crate::domain::same_device_sign_in_codes::{SameDeviceSignInCode, SameDeviceSignInCodes};
 use crate::domain::GrantStore as _;
 
@@ -61,12 +62,17 @@ impl FromState for LiveSameDeviceSignIn {
 
 /// Read and cancel a request waiting on its browser's limited page — built by
 /// the `/oauth/authorize/{id}/session-shortfall` and `/cancel` handlers. Takes
-/// the stale-session cutoff beside the store.
+/// the server's origin, which a cancel's client callback names, and the
+/// stale-session cutoff beside the store.
 pub(crate) type LiveSessionShortfall = SessionShortfall<SqliteGrantStore>;
 
 impl FromState for LiveSessionShortfall {
     fn from_state(state: &Arc<AuthorizationServerState>) -> Self {
-        SessionShortfall::new(state.store.clone(), state.stale_session_cutoff.clone())
+        SessionShortfall::new(
+            state.store.clone(),
+            state.server_origin.clone(),
+            state.stale_session_cutoff.clone(),
+        )
     }
 }
 
@@ -124,12 +130,13 @@ impl FromState for LiveDeviceAuthorizer {
 }
 
 /// Poll an authorization request — built by the `/oauth/authorize/{id}`
-/// handler, the wait page's status poll. Takes nothing beside the store.
+/// handler, the wait page's status poll. Takes the server's origin, which
+/// the client callback it answers with names, beside the store.
 pub(crate) type LiveAuthorizationStatusReader = AuthorizationStatusReader<SqliteGrantStore>;
 
 impl FromState for LiveAuthorizationStatusReader {
     fn from_state(state: &Arc<AuthorizationServerState>) -> Self {
-        AuthorizationStatusReader::new(state.store.clone())
+        AuthorizationStatusReader::new(state.store.clone(), state.server_origin.clone())
     }
 }
 
@@ -232,6 +239,24 @@ impl LaunchContextMinter {
         self.launch_contexts
             .mint_for_server_launcher(generate_launch_nonce(), Utc::now())
             .map(|launch_context| launch_context.nonce)
+    }
+
+    /// Mint a launch for the one OAuth client registered with `software_id`
+    /// and return its `launch` value. It binds no patient, expires five
+    /// minutes from now, and works for one `/oauth/authorize` by that
+    /// client. Unless exactly one client has `software_id` and it isn't
+    /// disabled, nothing is minted and the [`SoftwareIdRefusal`] says why.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::Infrastructure`] on a store failure.
+    pub fn mint_for_software_id(
+        &self,
+        software_id: &str,
+    ) -> Result<Result<String, SoftwareIdRefusal>, AuthorizationServerError> {
+        self.launch_contexts
+            .mint_for_software_id(software_id, generate_launch_nonce(), Utc::now())
+            .map(|minted| minted.map(|launch_context| launch_context.nonce))
     }
 }
 

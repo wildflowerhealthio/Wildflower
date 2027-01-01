@@ -86,6 +86,10 @@ The registration:
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/consents/mod.rs tests::approve_oauth_consent_may_grant_a_scope_outside_the_registration}}
 
+A patient other than the standing grant's:
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/consents/mod.rs tests::approve_oauth_consent_rejects_an_unacknowledged_patient_change}}
+
 The launch's patient, and a prompt that isn't there:
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/consents/mod.rs tests::approve_oauth_consent_requires_the_launch_bound_patient}}

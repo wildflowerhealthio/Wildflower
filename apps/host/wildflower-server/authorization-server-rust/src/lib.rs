@@ -23,8 +23,7 @@ pub mod domain;
 pub mod http;
 // Host/HTTP-seam dependency-inversion traits the domain capabilities call out
 // through (the Owner prompt's republish, token revocation, the start gate); the
-// concrete impls live in `adapters`, on `AuthorizationServerState`. Mirrors
-// apps-rust.
+// concrete impls live in `adapters`, on `AuthorizationServerState`.
 pub(crate) mod ports;
 pub(crate) mod seeding;
 
@@ -54,11 +53,6 @@ use crate::domain::sign_in_redirect::SignInDestinations;
 
 pub use config::AuthorizationServerConfig;
 pub use db::SqliteGrantStore;
-// Debug builds only: the OAuth clients for the first-party apps' vite dev servers
-// (the authorization server half of `wildflowerhealthio_apps::seed_dev_apps`). Gated so a release build
-// contains no code that could write them.
-#[cfg(debug_assertions)]
-pub use seeding::seed_dev_app_clients;
 // The persistence port, re-exported so out-of-crate callers (the host, the
 // integration tests) can open a scope on the concrete `SqliteGrantStore`:
 // `GrantStore` is the seam with its read and write scopes, `GrantTx` the
@@ -89,7 +83,7 @@ pub use live_bindings::{
 pub use ports::{AdmitEveryAuthorizationStart, AuthorizationStartGate};
 // Re-exported so the host can name the pool type at the `setup_authorization_server`
 // call site without a direct diesel dependency; the canonical home is
-// persistence-rust (apps and request-log re-export it the same way).
+// persistence-rust (request-log re-exports it the same way).
 pub use wildflowerhealthio_persistence::DieselPool;
 
 /// `client_id` of the Wildflower host app's OAuth client, seeded at bootstrap
@@ -109,6 +103,21 @@ pub const WILDFLOWER_HOST_APP_CLIENT_ID: &str = "c4e755b6a4c1abf2aae6d0d83f2545a
 /// [`OWNER_SCOPES`], the most a browser session may hold, and no grant type;
 /// it takes part in no OAuth flow, since neither sign-in nor pairing is one.
 pub const BROWSER_SESSION_CLIENT_ID: &str = "cb9bbe139845cae9654b7909d60d274f";
+
+/// `client_id` of the Wildflower Launcher, which the launcher compiles in
+/// (`CLIENT_ID` in `apps/launcher/launcher-web/src/sign-in.ts`, held equal to
+/// this by a test). Like [`AUTHORIZATION_APP_CLIENT_ID`], the host ensures it
+/// at every boot for the launcher the server is configured with, and the
+/// registration endpoint can't register over or delete it.
+pub const LAUNCHER_CLIENT_ID: &str = "03a513940b52f8c2649a5366d1a26d19";
+
+/// `client_id` of the Wildflower Authorization app, which the app compiles in
+/// (`AUTHORIZATION_CLIENT_ID` in
+/// `apps/authorization/authorization-web/src/config.ts`, held equal to this by
+/// a test). Like [`LAUNCHER_CLIENT_ID`], the host ensures it at every boot for
+/// the Authorization app the server is configured with, and the registration
+/// endpoint can't register over or delete it.
+pub const AUTHORIZATION_APP_CLIENT_ID: &str = "7277e898bee8ac81ea44788236e619a5";
 
 /// The maximal-access scopes that mark an Owner: full system FHIR access
 /// (`system/*.cruds`) **and** full Wildflower-resource access
@@ -134,7 +143,7 @@ pub const WILDFLOWER_WIDEST_SCOPES: &[Scope] = &[
 ///
 /// [`WILDFLOWER_WIDEST_SCOPES`] (the owner *identity*) plus `wildflower/launch`,
 /// an owner *capability*. As a *known* scope it is NOT covered by the
-/// `wildflower/*` resource wildcard, so the apps launch surface would `403` the
+/// `wildflower/*` resource wildcard, so `$set-context` would `403` the
 /// Owner without it listed explicitly here. Rendered by [`owner_scopes`].
 pub const OWNER_SCOPES: &[Scope] = &[
     Scope::FhirResource(FhirResourceScope {
@@ -198,8 +207,8 @@ pub struct AuthorizationServer {
     /// server's routes.
     pub state: Arc<AuthorizationServerState>,
     /// Mints the SMART App Launch `launch` values `/oauth/authorize` consumes,
-    /// which the in-process launchers (the apps slice, the host) put in an
-    /// app's launch URL.
+    /// which the in-process launchers (the host, the FHIR server's
+    /// `$set-context`) hand out for an app's launch URL.
     pub launch_context_minter: LaunchContextMinter,
     /// Mints the one-time codes `/oauth/sign-in` signs the Owner's own browser
     /// in with: for the host, in-process. It also ends the sessions codes
@@ -283,12 +292,7 @@ pub fn setup_authorization_server(
     authorization_start_gate: Arc<dyn AuthorizationStartGate>,
     open_views_sign_in_codes: &[SameDeviceSignInCode],
 ) -> anyhow::Result<AuthorizationServer> {
-    let store = seeding::open_and_seed_store(
-        pool,
-        &config.host_app_client_scopes,
-        &config.fhir_ui_client_id,
-        &config.server_origin,
-    )?;
+    let store = seeding::open_and_seed_store(pool, config)?;
     let server_origin: Arc<str> =
         wildflowerhealthio_shared_structures::origin_string(&config.server_origin).into();
     let same_device_sign_in_codes = Arc::new(SameDeviceSignInCodes::new());

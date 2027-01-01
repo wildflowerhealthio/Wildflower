@@ -11,6 +11,9 @@ static int16_t prv_line_height(const Session *session, const LogView *view, uint
   if (has_cursor && line->kind == LineEntry && line->entry.kind == EntrySet) {
     return is_changed ? LOG_CHANGED_SET_LINE_HEIGHT : LOG_SET_LINE_HEIGHT;
   }
+  if (has_cursor && line->kind == LineEntry && line->entry.kind == EntryWarmUp) {
+    return is_changed ? LOG_CHANGED_SET_LINE_HEIGHT : LOG_WARM_UP_LINE_HEIGHT;
+  }
   if (!is_changed) {
     return LOG_LINE_HEIGHT;
   }
@@ -31,8 +34,10 @@ static int16_t prv_end_height(const Session *session, const LogView *view) {
     case EndAsksToFinish:
     case EndAsksToTakeNewPlan:
     case EndAsksToDiscard:
+    case EndAsksToCancel:
       return LOG_TITLE_HEIGHT;
     case EndHasSetUnderWay:
+    case EndHasWarmUpUnderWay:
       return LOG_SET_UNDER_WAY_HEIGHT + LOG_ROW_HEIGHT;
     case EndIsSending:
       return (int16_t)(session->lifter_count * LOG_FINISHED_LIFTER_HEIGHT +
@@ -50,6 +55,8 @@ static int16_t prv_choice_height(const LogView *view, uint16_t index) {
   switch (view->log.choices[index].kind) {
     case ChoiceSet:
       return has_cursor ? LOG_SET_CARD_HEIGHT : LOG_ROW_HEIGHT;
+    case ChoiceWarmUp:
+      return has_cursor ? LOG_WARM_UP_CARD_HEIGHT : LOG_ROW_HEIGHT;
     case ChoiceExercise:
       return view->log.end == EndAsksExercise ? LOG_EXERCISE_HEIGHT : LOG_ROW_HEIGHT;
     default:
@@ -98,11 +105,12 @@ static uint8_t prv_lines_over_end(const WorkoutLog *log) {
 }
 
 // The offset with the plan's plan_exercise the first of its exercises on the
-// screen; at the first, with the plan's own line over it.
-static int prv_offset_in_plan(uint8_t plan_exercise) {
+// screen; at the first, with the plan's own line over it, and the lines above
+// the plan's, at plan_line, over that.
+static int prv_offset_in_plan(uint8_t plan_line, uint8_t plan_exercise) {
   return plan_exercise == 0
     ? LOG_VIEW_TOP
-    : LOG_VIEW_TOP - LOG_LINE_HEIGHT - plan_exercise * LOG_PLAN_EXERCISE_HEIGHT;
+    : LOG_VIEW_TOP - (plan_line + 1) * LOG_LINE_HEIGHT - plan_exercise * LOG_PLAN_EXERCISE_HEIGHT;
 }
 
 static int prv_offset(const LogView *view, const LogLayout *layout, uint16_t item) {
@@ -111,7 +119,7 @@ static int prv_offset(const LogView *view, const LogLayout *layout, uint16_t ite
   bool is_in_plan = stop.kind == StopLine && log->lines[stop.index].kind == LinePlan;
   bool is_in_open_plan = stop.kind == StopEnd && workout_log_has_open_plan(log);
   if (is_in_plan || is_in_open_plan) {
-    return prv_offset_in_plan(stop.plan_exercise);
+    return prv_offset_in_plan(log->plan_line, stop.plan_exercise);
   }
   int top = prv_top_of(layout, item);
   int offset = LOG_VIEW_TOP;
@@ -149,7 +157,8 @@ void log_layout_make(const Session *session, const LogView *view, LogLayout *lay
 }
 
 int16_t log_layout_select_middle(const LogView *view, const LogLayout *layout) {
-  bool has_set_under_way = view->log.end == EndHasSetUnderWay;
+  bool has_set_under_way =
+    view->log.end == EndHasSetUnderWay || view->log.end == EndHasWarmUpUnderWay;
   int16_t height = has_set_under_way ? LOG_SET_UNDER_WAY_HEIGHT : layout->highlight_height;
   return (int16_t)(layout->highlight_top + height / 2);
 }
@@ -157,7 +166,8 @@ int16_t log_layout_select_middle(const LogView *view, const LogLayout *layout) {
 bool log_layout_pinned_exercise(const LogView *view, const LogLayout *layout, uint8_t *exercise) {
   const WorkoutLog *log = &view->log;
   LogStop stop = log_view_stop(view);
-  bool is_at_exercise = log->end == EndOffersSet || log->end == EndHasSetUnderWay;
+  bool is_at_exercise =
+    log->end == EndOffersSet || log->end == EndHasSetUnderWay || log->end == EndHasWarmUpUnderWay;
   uint16_t line;
   if (stop.kind == StopLine) {
     line = stop.index;

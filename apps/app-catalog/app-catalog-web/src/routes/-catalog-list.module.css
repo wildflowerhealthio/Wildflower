@@ -24,6 +24,9 @@
   grid-row: 1 / span 3;
   width: 100%;
   aspect-ratio: 1;
+  box-sizing: border-box;
+  object-fit: contain;
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-2);
 }
 
@@ -69,4 +72,13 @@
 
 .catalog-list__empty {
   margin: 0 0 var(--space-4);
+}
+
+.catalog-list__mark {
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-1);
+  font-weight: var(--font-weight-2);
+  white-space: nowrap;
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-5);
 }

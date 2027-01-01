@@ -9,9 +9,12 @@ describe('index.html', () => {
   it('should paint the design system canvas in both color schemes before the bundle loads', () => {
     // Arrange — the canvas colors, read from the palette so this fails if they move.
     const palette = read('../../../../global/react-tundraish/src/colors-custom.css')
-    const canvases = [...palette.matchAll(/--color-canvas:\s*(#[0-9a-f]{3,8})/gi)].map(
-      ([, hex]) => hex ?? ''
-    )
+    // The dark one is declared twice: for the page before its script runs, and after.
+    const canvases = [
+      ...new Set(
+        [...palette.matchAll(/--color-canvas:\s*(#[0-9a-f]{3,8})/gi)].map(([, hex]) => hex ?? '')
+      ),
+    ]
     expect(canvases).toHaveLength(2)
     const [light, dark] = canvases
 

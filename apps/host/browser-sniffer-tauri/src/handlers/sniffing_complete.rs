@@ -14,7 +14,8 @@ use tauri_plugin_native_webview::NativeWebviewExt;
 ///
 /// A *user* dismissal is different — it `hide`s the native webview (keeping it
 /// alive and sniffing in the background) and never reaches here; only the SPA's
-/// `SniffingComplete` disposes.
+/// `SniffingComplete` disposes, or on desktop the host's window being destroyed
+/// (`sniffer_window::dispose_with_host_window`).
 pub(crate) fn handle(app: &AppHandle) {
     if let Err(error) = app.native_webview().dispose(crate::SNIFFER_WEBVIEW_ID) {
         log::error!("[browser-sniffer] failed to dispose the native webview: {error}");

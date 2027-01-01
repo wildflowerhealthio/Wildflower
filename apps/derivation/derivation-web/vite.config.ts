@@ -33,8 +33,8 @@ export default defineConfig({
     }),
     react(),
   ],
-  // The homescreen's "Wildflower Derivation (Dev)" tile launches this port's
-  // root, so the dev server must hold exactly it. Run with
+  // A dev build signs in with this port's root as its redirect, so the dev
+  // server must hold exactly it. Run with
   // `vp run -F @wildflowerhealthio/derivation-web dev`.
   server: devAppServer('derivation-dev'),
   build: {

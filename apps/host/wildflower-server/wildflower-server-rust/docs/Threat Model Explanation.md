@@ -32,9 +32,11 @@ here.
    `__Host-hfs_session` become `Authorization: Bearer` only when the
    request's `Origin` is the server's own; a write with a cookie and a
    foreign origin is `403`.
-7. **The bearer gate** (`require_valid_bearer_token`) in front of FHIR, apps,
+7. **The bearer gate** (`require_valid_bearer_token`) in front of FHIR,
    databases, request log and OHIF; the authorization server gates its own
-   routes. Discovery documents are the only unauthenticated paths.
+   routes. Discovery documents, `/health` and `/apps` (the server's own
+   app catalog, the same file on every server) are the only unauthenticated
+   paths.
 8. **Per-slice capabilities**, scope by scope.
 
 Nothing is reached any other way. There is no loopback listener, so a

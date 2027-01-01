@@ -62,6 +62,8 @@ const LAUNCH_ERROR_MESSAGES: Record<string, string> = {
   AuthorizeFailed: 'Could not start the SMART launch.',
   AuthorizationDenied: 'The authorization server refused the launch.',
   HandshakeFailed: 'Could not complete the SMART sign-in.',
+  UnmatchedRefusal:
+    'A sign-in came back with an error, but it is not one this page is waiting for. Connect again.',
 }
 
 /** Shown when the tag is absent or unrecognised — still better than nothing. */
@@ -138,7 +140,7 @@ const CALLBACK_PARAMS = ['code', 'state', 'error', 'error_description', 'error_u
  * @remarks
  * The app root is where the connect menu lives, so a failed launch lands
  * somewhere the user can read what went wrong and retry — rather than on the
- * launch page, which has no UI of its own beyond a "Launching…" line.
+ * launch page, which has no UI of its own beyond a loading line.
  *
  * The OAuth callback parameters are dropped from the target. That is what makes
  * the redirect safe to fire from a failed token exchange: `rootArrivalFrom`

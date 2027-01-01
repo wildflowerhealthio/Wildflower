@@ -2,16 +2,23 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import {
+  HomeScreen,
+  HomeScreenText,
+  SERVER_CATALOG_SOFTWARE_IDS,
+} from '@wildflowerhealthio/apps-core-js'
+import {
   readSeenWalkthrough,
   WALKTHROUGH_ANCHOR_ATTRIBUTE,
   writeSeenWalkthrough,
 } from '@wildflowerhealthio/walkthrough-core'
-import { DateTime, Layer } from 'effect'
+import { DateTime, Layer, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { APPS_LIST_QUERY_KEY, type AppRegistration } from '../../../queries.ts'
+import { HOME_SCREEN_QUERY_KEY } from '../../../home-screen/home-screen-query.ts'
 import type { RunAuthed } from '../../../router-context.ts'
 import { routeTree } from '../../../routeTree.gen.ts'
+import { SET_UP_APPS_QUERY_KEY } from '../../../set-up-apps/set-up-apps-query.ts'
+import { FIRST_HOME_SCREEN, serverCatalogSetUpApps } from '../../../stub-server.test-helpers.tsx'
 import {
   appTileAnchor,
   LAUNCHER_WALKTHROUGH_ID,
@@ -40,37 +47,32 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** A home-screen app registered as `id`, its tile named `name`. */
-const appRegisteredAs = (id: string, name: string): AppRegistration => ({
-  id,
-  name,
-  onHomescreen: true,
-  url: `https://example.com/${id}`,
-  isSmart: true,
-})
-
-/** The four apps the walkthrough points at, and one it doesn't. */
-const APPS: readonly AppRegistration[] = [
-  appRegisteredAs('plots', 'Plots'),
-  appRegisteredAs('strength', 'Wildflower Strength'),
-  appRegisteredAs('medications', 'Medications'),
-  appRegisteredAs('importer', 'Importer'),
-  appRegisteredAs('synthetic-data', 'Synthetic Data Loader'),
-]
-
 /**
- * The slice's routes at `path` on a memory history, over a server whose apps
- * list is `apps`; returns the history.
+ * The slice's routes at `path` on a memory history, over a server whose home
+ * screen is `homeScreen`; returns the history.
  */
 const renderHomeAt = (
   path: string,
-  apps: readonly AppRegistration[] = APPS
+  homeScreen: HomeScreen.Type = FIRST_HOME_SCREEN,
+  { setUpAppsRead = true }: { readonly setUpAppsRead?: boolean } = {}
 ): ReturnType<typeof createMemoryHistory> => {
   const history = createMemoryHistory({ initialEntries: [path] })
-  // Home's only read is the apps list, which its loader finds already read.
-  const queryClient = new QueryClient()
-  queryClient.setQueryData(APPS_LIST_QUERY_KEY, apps)
-  const runAuthed: RunAuthed = () => Promise.reject(new Error('the apps list is already read'))
+  // Home's reads, the home screen and the apps set up on a new server, are
+  // already in the cache, and stay current.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  queryClient.setQueryData(
+    HOME_SCREEN_QUERY_KEY,
+    Option.some({
+      id: 'home',
+      versionId: '1',
+      text: HomeScreenText.Readable({ homeScreen }),
+      resource: {},
+    })
+  )
+  queryClient.setQueryData(['server-support'], true)
+  // Left out, the apps set up are read through `runAuthed`, which fails.
+  if (setUpAppsRead) queryClient.setQueryData(SET_UP_APPS_QUERY_KEY, serverCatalogSetUpApps)
+  const runAuthed: RunAuthed = () => Promise.reject(new Error('the home screen is already read'))
   const router = createRouter({
     routeTree,
     history,
@@ -123,13 +125,21 @@ if (firstStep === undefined) {
 }
 
 describe("the launcher's walkthrough", () => {
+  it('should point only at apps a first run puts on the home screen', () => {
+    expect(
+      Object.values(SERVER_CATALOG_SOFTWARE_IDS).filter(
+        (softwareId) => !HomeScreen.showsApp(FIRST_HOME_SCREEN, softwareId)
+      )
+    ).toStrictEqual([])
+  })
+
   it("should find every step's control on a home screen with apps", async () => {
     // Arrange
     recordSeen()
 
     // Act
     renderHomeAt('/home')
-    await screen.findByRole('link', { name: 'Plots' })
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
 
     // Assert
     expect(anchorsOnPage()).toStrictEqual(LAUNCHER_WALKTHROUGH_STEPS.map(({ anchor }) => anchor))
@@ -140,21 +150,20 @@ describe("the launcher's walkthrough", () => {
     recordSeen()
 
     // Act
-    renderHomeAt('/home', [appRegisteredAs('plots', 'Plots')])
-    await screen.findByRole('link', { name: 'Plots' })
+    renderHomeAt(
+      '/home',
+      HomeScreen.make([HomeScreen.makeApp(SERVER_CATALOG_SOFTWARE_IDS.serverDocs)])
+    )
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
 
     // Assert
-    const missingAnchors = [
-      appTileAnchor('synthetic-data'),
-      appTileAnchor('importer'),
-      appTileAnchor('medications'),
-    ]
+    const missingAnchor = appTileAnchor(SERVER_CATALOG_SOFTWARE_IDS.appCatalog)
     expect(anchorsOnPage()).toStrictEqual(
       LAUNCHER_WALKTHROUGH_STEPS.map(({ anchor }) => anchor).filter(
-        (anchor) => !missingAnchors.includes(anchor)
+        (anchor) => anchor !== missingAnchor
       )
     )
-    expect(anchorsOnPage()).toContain(appTileAnchor('plots'))
+    expect(anchorsOnPage()).toContain(appTileAnchor(SERVER_CATALOG_SOFTWARE_IDS.serverDocs))
   })
 
   it('should keep only Settings on a home screen with no apps', async () => {
@@ -162,11 +171,20 @@ describe("the launcher's walkthrough", () => {
     recordSeen()
 
     // Act
-    renderHomeAt('/home', [])
-    await screen.findByText(/No apps on your home screen/)
+    renderHomeAt('/home', HomeScreen.make([]))
+    await screen.findByText(/Nothing is on your home screen/)
 
     // Assert
     expect(anchorsOnPage()).toStrictEqual([LauncherWalkthroughAnchor.settings])
+  })
+
+  it('should wait until the apps set up on the server are read', async () => {
+    // Arrange / Act: a first visit, whose read of the apps fails.
+    renderHomeAt('/home', FIRST_HOME_SCREEN, { setUpAppsRead: false })
+    await screen.findByRole('button', { name: 'Try again' }, { timeout: POPOVER_TIMEOUT_MS })
+
+    // Assert
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('should open on a first visit, and stay closed once skipped', async () => {

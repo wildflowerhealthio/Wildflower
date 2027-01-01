@@ -119,6 +119,7 @@ const consentFor = (scopes: readonly string[]): OAuthConsentResource => ({
   patient: null,
   registration: { status: 'registered' },
   missingApprovalScopes: [],
+  standingPatientAccess: null,
 })
 
 describe('consentAsksForPatient', () => {
@@ -485,7 +486,6 @@ describe("OAuthConsentCard — asking the server's owner", () => {
     expect(screen.queryByText('This app has never been seen before')).toBeNull()
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByText('Patient')).toBeNull()
-    expect(screen.queryByText(/can't yet limit an app to one patient/)).toBeNull()
   })
 
   test('a reader lacking nothing gets Allow and no reason', () => {
@@ -544,7 +544,7 @@ describe('OAuthConsentCard — registration warning', () => {
     })
   })
 
-  test('a new app names the client id and redirect origin, and blocks Approve until acknowledged', async () => {
+  test('a new app names the client id and redirect address, and blocks Approve until acknowledged', async () => {
     const { user } = renderCard(
       makeConsent({
         scopes: ['system/Observation.r'],
@@ -558,7 +558,6 @@ describe('OAuthConsentCard — registration warning', () => {
     const callout = within(screen.getByRole('note'))
     expect(callout.getByText('This app has never been seen before')).toBeDefined()
     expect(callout.getByText('unknown-app.example')).toBeDefined()
-    expect(callout.getByText('https://unknown-app.example')).toBeDefined()
     expect(callout.getByText('https://unknown-app.example/callback')).toBeDefined()
 
     const allow = screen.getByRole<HTMLButtonElement>('button', { name: 'Allow access' })
@@ -575,11 +574,11 @@ describe('OAuthConsentCard — registration warning', () => {
     })
   })
 
-  test('a changed redirect shows the new origin and full uri', () => {
+  test('a changed redirect shows the new address once', () => {
     renderCard(
       makeConsent({
         scopes: ['system/Observation.r'],
-        redirectUri: 'https://app.example/new-callback',
+        redirectUri: 'https://new-app.example/',
         registration: {
           status: 'changed',
           redirectUriIsNew: true,
@@ -591,8 +590,8 @@ describe('OAuthConsentCard — registration warning', () => {
 
     const callout = within(screen.getByRole('note'))
     expect(callout.getByText("This app's request differs from its registration")).toBeDefined()
-    expect(callout.getByText('https://app.example')).toBeDefined()
-    expect(callout.getByText('https://app.example/new-callback')).toBeDefined()
+    const addresses = callout.getAllByText(/new-app\.example/)
+    expect(addresses.map((address) => address.textContent)).toEqual(['https://new-app.example/'])
   })
 
   test('changed scopes render as a list, falling back to the raw string for a resource scope', () => {
@@ -782,41 +781,97 @@ describe('OAuthConsentCard — launch patient', () => {
   })
 })
 
-describe('OAuthConsentCard — patient-scope warning', () => {
-  const warning = /can't yet limit an app to one patient/
+describe('OAuthConsentCard — a patient the standing access does not reach', () => {
+  /** A standalone request from an app already allowed `patient/*.cruds` for Ada. */
+  const consentWithAccessForAda = (): OAuthConsentResource =>
+    makeConsent({
+      scopes: ['patient/Observation.r'],
+      patient: null,
+      standingPatientAccess: { patients: ['ada'], scopes: ['patient/*.cruds'] },
+    })
 
-  test('a patient-context scope shows the warning above the buttons', () => {
-    renderCard(makeConsent({ scopes: ['patient/Observation.rs'] }), vi.fn())
+  const pickPatient = async (
+    user: ReturnType<typeof userEvent.setup>,
+    current: RegExp,
+    name: RegExp
+  ): Promise<void> => {
+    await user.click(screen.getByRole('button', { name: current }))
+    await user.click(screen.getByRole('option', { name }))
+  }
 
-    const note = screen.getByText(warning)
-    expect(note.getAttribute('role')).toBe('note')
-    // Messages sit above the actions: the warning precedes the Allow button.
-    const allow = screen.getByRole('button', { name: 'Allow access' })
-    expect(note.compareDocumentPosition(allow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  beforeEach(() => {
+    patientOptions = [
+      { id: 'ada', displayName: 'Ada Lovelace' },
+      { id: 'grace', displayName: 'Grace Hopper' },
+    ]
   })
 
-  test('a system-only request shows no warning', () => {
-    renderCard(makeConsent({ scopes: ['system/Observation.rs'] }), vi.fn())
+  test('picking the patient it already reaches shows no callout and sends no acknowledgment', async () => {
+    const { user } = renderCard(consentWithAccessForAda(), vi.fn())
 
-    expect(screen.queryByText(warning)).toBeNull()
-  })
+    await pickPatient(user, /Select a Patient/, /Ada Lovelace/)
 
-  test('unticking every patient-context interaction removes the warning', async () => {
-    // Arrange — a patient-context read alongside a system-context search.
-    const { user } = renderCard(
-      makeConsent({ scopes: ['patient/Observation.r', 'system/Condition.s'] }),
-      vi.fn()
-    )
-    expect(screen.getByText(warning)).toBeDefined()
-
-    // Act — untick the patient-context statement's only interaction.
-    await user.click(screen.getByRole('button', { name: /^Read$/ }))
-    await user.click(screen.getByRole('checkbox', { name: /Read/ }))
-
-    // Assert — the draft grants no patient-context scope, so the warning is gone.
-    expect(screen.queryByText(warning)).toBeNull()
+    expect(screen.queryByRole('note')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Allow access' }))
-    expect(lastApprovedScopes()).toEqual(['system/Condition.s'])
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'ada', acknowledgedPatientChange: false },
+    })
+  })
+
+  test('picking another patient lists what the app already holds and blocks Allow until acknowledged', async () => {
+    const { user } = renderCard(consentWithAccessForAda(), vi.fn())
+
+    await pickPatient(user, /Select a Patient/, /Grace Hopper/)
+
+    const callout = within(screen.getByRole('note'))
+    expect(callout.getByText('Fitbit Sync keeps the access it already has')).toBeDefined()
+    expect(callout.getByText('patient/*.cruds')).toBeDefined()
+    expect(callout.getByText(/all of\s+this access to Grace Hopper's records/)).toBeDefined()
+
+    const allow = screen.getByRole<HTMLButtonElement>('button', { name: 'Allow access' })
+    expect(allow.disabled).toBe(true)
+
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: "Give Fitbit Sync this access to Grace Hopper's records",
+      })
+    )
+    expect(allow.disabled).toBe(false)
+
+    await user.click(allow)
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'grace', acknowledgedPatientChange: true },
+    })
+  })
+
+  test('picking a different patient clears the acknowledgment given for the last one', async () => {
+    patientOptions = [...patientOptions, { id: 'jordan', displayName: 'Jordan Lee' }]
+    const { user } = renderCard(consentWithAccessForAda(), vi.fn())
+    await pickPatient(user, /Select a Patient/, /Grace Hopper/)
+    await user.click(screen.getByRole('checkbox', { name: /Grace Hopper's records/ }))
+
+    await pickPatient(user, /Grace Hopper/, /Jordan Lee/)
+
+    const acknowledgment = screen.getByRole<HTMLInputElement>('checkbox', {
+      name: /Jordan Lee's records/,
+    })
+    expect(acknowledgment.checked).toBe(false)
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Allow access' }).disabled).toBe(
+      true
+    )
+  })
+
+  test('an app with no standing patient access shows no callout for any patient', async () => {
+    const { user } = renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
+
+    await pickPatient(user, /Select a Patient/, /Grace Hopper/)
+
+    expect(screen.queryByRole('note')).toBeNull()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Allow access' }).disabled).toBe(
+      false
+    )
   })
 })
 
@@ -963,6 +1018,7 @@ const makeConsent = (
   patient: 'pat-launch',
   registration: { status: 'registered' },
   missingApprovalScopes: [],
+  standingPatientAccess: null,
   ...overrides,
 })
 

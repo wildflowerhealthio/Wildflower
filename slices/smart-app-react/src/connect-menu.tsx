@@ -1,16 +1,13 @@
 import { ErrorBanner, TextField } from '@wildflowerhealthio/react-tundraish'
 import { Effect, Either } from 'effect'
-import { useEffect, useRef, useState, type JSX, type SubmitEvent } from 'react'
+import { useState, type JSX, type SubmitEvent } from 'react'
 
 import {
   decodeFhirBaseUrl,
-  insecureTargetReason,
   redirectToSignIn,
   smartSignInLayer,
-  withLocalNetworkAccessHint,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
-  DEFAULT_SERVER_PRESET_GROUPS,
   MENU_COPY,
   RELAY_GROUP_NAME,
   RELAY_NAME_DESCRIPTION,
@@ -22,6 +19,8 @@ import {
   type ServerPresetGroup,
 } from '@wildflowerhealthio/smart-app-core'
 
+import { type ConnectOrigin, useConnectFlow } from './connect-context.ts'
+import { ConnectProvider } from './connect-provider.tsx'
 import { signInProblem } from './sign-in-problem.ts'
 import styles from './connect-menu.module.css'
 
@@ -41,7 +40,7 @@ interface FhirR4ConnectMenuProps {
    * launch's callback.
    */
   readonly redirectUri: string
-  /** The one-click choices, grouped by server; defaults to {@link DEFAULT_SERVER_PRESET_GROUPS}. */
+  /** The one-click choices, grouped by server; defaults to `serverPresetGroupsFor('fhir-r4')`. */
   readonly presetGroups?: readonly ServerPresetGroup[]
   /**
    * Why the last launch failed, when the page was reached by failing one —
@@ -52,23 +51,13 @@ interface FhirR4ConnectMenuProps {
 }
 
 /**
- * Props for a {@link ConnectMenu} that signs the Wildflower launcher in to a
- * server. The menu picks the server, from the wildflower target's
- * `serverPresetGroupsFor` groups and its entries; the caller runs the sign-in.
+ * Props for a {@link ConnectMenu} on a page that runs its own sign-in to a
+ * Wildflower server, as the launcher and the App Catalog do. The menu picks
+ * the server, from its preset groups and its entries; the `ConnectProvider` the
+ * page renders around it runs the sign-in.
  */
 interface WildflowerConnectMenuProps {
   readonly target: 'wildflower'
-  /**
-   * Sign in to the server at `url`, a FHIR base in `normalizeServerUrl`'s
-   * canonical form: the server's origin for the relay pick (a Wildflower
-   * server serves FHIR at its root), whatever the reader typed for
-   * the free entry, and the FHIR base for the demo server. The sign-in's
-   * discovery reads which kind of server it is.
-   * Resolves to a problem to show in the menu's error banner, or `undefined`
-   * once the page is leaving for the authorization server; a rejection is
-   * shown as its message.
-   */
-  readonly connect: (url: string) => Promise<string | undefined>
   /**
    * Why a sign-in failed before the page loaded (the redemption the page ran
    * at boot). Shown at the top of the menu until the reader starts another
@@ -77,17 +66,13 @@ interface WildflowerConnectMenuProps {
   readonly arrivalProblem?: string
   /**
    * The server the page is already pointed at, if any: the menu offers a
-   * "Sign in to …" row for it at the top, through the same `connect` as a
+   * "Sign in to …" row for it at the top, through the same sign-in as a
    * pick. `blockedReason` is why this page cannot reach it (a plain-http server
    * from an https page), shown in the row with the button disabled.
    */
   readonly chosenServer?: { readonly url: string; readonly blockedReason?: string }
-  /**
-   * Connect to `chosenServer` as soon as the menu mounts, once. Read on mount
-   * only, so a later render that points the page somewhere else (a pick writes
-   * `?server=`) does not start a second sign-in.
-   */
-  readonly autoConnect?: boolean
+  /** The one-click choices, grouped by server; defaults to `serverPresetGroupsFor('wildflower')`. */
+  readonly presetGroups?: readonly ServerPresetGroup[]
 }
 
 /**
@@ -95,31 +80,6 @@ interface WildflowerConnectMenuProps {
  * `smart-app-core`'s `ConnectTarget`.
  */
 type ConnectMenuProps = FhirR4ConnectMenuProps | WildflowerConnectMenuProps
-
-/**
- * Which control a connect started from: the chosen server's row at the top
- * (its "Sign in to …" button, or `autoConnect`), or a pick further down.
- */
-type ConnectOrigin = 'chosen-server' | 'pick'
-
-/**
- * Where the connect flow is: idle, redirecting to a picked server, or showing an
- * error the user can retry from.
- *
- * @remarks
- * A plain `useState` discriminated union — the repo's local-state-machine
- * pattern (see `synthetic-data-react`'s `LoadState`). `error` covers an
- * `unreachable` or `unusable` probe, a failed connect and a problem the caller's sign-in
- * reports; all stay retryable because the menu is still rendered underneath
- * the banner. A rejected entry is not a connect state: it is the entry's own,
- * shown beside its form. `from` places the error beside the control it came
- * from, and names the button "Taking you to sign in…" while its own connect
- * is in flight.
- */
-type ConnectState =
-  | { readonly kind: 'idle' }
-  | { readonly kind: 'launching'; readonly from: ConnectOrigin }
-  | { readonly kind: 'error'; readonly message: string; readonly from: ConnectOrigin }
 
 /**
  * The standalone connect menu: first a relay name entry for a server reached
@@ -138,26 +98,12 @@ type ConnectState =
  * the menu still available to retry — never a silent open-access connection.
  * An `unusable` probe (a SMART configuration whose endpoints this page will not
  * use) surfaces the same way, with its reason.
- * On an https page, a pick of a plain-http server that is not loopback is
- * refused before connecting, with `insecureTargetReason`'s explanation in the
- * banner beside it: the browser would block every request to it.
- * Whatever the problem, on the published (https) site a loopback pick's reason
- * is followed by the Local Network Access hint (`withLocalNetworkAccessHint`),
- * since Chrome's prompt for it looks like any other network failure.
  *
- * A connect that settles with nothing to show leaves the menu `launching`,
- * its controls disabled: the page is on its way to the authorization server,
- * and a second click in the meantime would start a second sign-in over the
- * first. A page the browser restores from its back-forward cache (the reader
- * pressed Back at the authorization server) comes back `idle`, so the menu
- * is usable again rather than frozen mid-launch.
- *
- * Every connect goes through that one state: a pick, the `wildflower` chosen
- * server's "Sign in to …" row, and its `autoConnect` on mount. So there is one
- * busy flag, one reset on Back, and no second sign-in started over a first.
- * The `arrivalProblem` shows at the top until any connect starts; a connect's
- * own problem shows beside where it started, at the top for the chosen server
- * and at the bottom for a pick.
+ * Every sign-in the menu starts runs in the `ConnectProvider` above it, which
+ * holds the one connect state: the `wildflower` target's page renders its own,
+ * and the `fhir-r4` menu brings one along. The `arrivalProblem` shows at the top
+ * until the reader starts a connect; a connect's own problem shows beside where
+ * it started, at the top for the chosen server and at the bottom for a pick.
  *
  * Each entry's validation message sits in its own form, beside the field it
  * is about; what happens once a connect starts shows in a banner beside
@@ -166,108 +112,56 @@ type ConnectState =
  * The heading is an `h2`: the menu sits inside an app's landing page, whose
  * `h1` is the app's name.
  */
-const ConnectMenu = (props: ConnectMenuProps): JSX.Element => {
-  const [state, setState] = useState<ConnectState>({ kind: 'idle' })
+const ConnectMenu = (props: ConnectMenuProps): JSX.Element =>
+  props.target === 'fhir-r4' ? (
+    <ConnectProvider connect={(serverUrl) => launchAgainst(serverUrl, props)}>
+      <Menu {...props} />
+    </ConnectProvider>
+  ) : (
+    <Menu {...props} />
+  )
+
+/**
+ * Leave for a standalone SMART launch against the FHIR base at `serverUrl`,
+ * resolving to a problem to show or `undefined` once the page is leaving.
+ */
+const launchAgainst = (
+  serverUrl: string,
+  { clientId, scope, redirectUri }: FhirR4ConnectMenuProps
+): Promise<string | undefined> =>
+  redirectToSignIn(
+    { fhirBaseUrl: decodeFhirBaseUrl(serverUrl), clientId, scope, redirectUri },
+    undefined
+  ).pipe(
+    Effect.provide(smartSignInLayer(window)),
+    Effect.match({
+      onFailure: (failure) => failure.reason,
+      onSuccess: (support) => signInProblem(serverUrl, support),
+    }),
+    Effect.runPromise
+  )
+
+/** The menu itself, starting its sign-ins in the {@link ConnectProvider} above. */
+const Menu = (props: ConnectMenuProps): JSX.Element => {
+  const connectFlow = useConnectFlow()
+  const { state } = connectFlow
   const [relayName, setRelayName] = useState('')
   const [freeEntryUrl, setFreeEntryUrl] = useState('')
   const [relayProblem, setRelayProblem] = useState<string | undefined>(undefined)
   const [freeEntryProblem, setFreeEntryProblem] = useState<string | undefined>(undefined)
   const [arrivalProblemShown, setArrivalProblemShown] = useState(true)
-  const autoConnected = useRef(false)
-
-  // A launch leaves the page `launching`; Back from the authorization server
-  // can restore it from the back-forward cache exactly as it was, controls
-  // disabled. Start over instead.
-  useEffect(() => {
-    const onPageShow = (event: PageTransitionEvent): void => {
-      if (event.persisted) setState({ kind: 'idle' })
-    }
-    window.addEventListener('pageshow', onPageShow)
-    return (): void => {
-      window.removeEventListener('pageshow', onPageShow)
-    }
-  }, [])
 
   const launching = state.kind === 'launching'
   const chosenServer = props.target === 'wildflower' ? props.chosenServer : undefined
   const copy = MENU_COPY[props.target]
-  const presetGroups =
-    props.target === 'fhir-r4'
-      ? (props.presetGroups ?? DEFAULT_SERVER_PRESET_GROUPS)
-      : serverPresetGroupsFor('wildflower')
-
-  /**
-   * Connect to `serverUrl` the target's way, resolving to a problem to show or
-   * `undefined` once the page is leaving.
-   */
-  const startConnecting = (serverUrl: string): Promise<string | undefined> =>
-    props.target === 'fhir-r4'
-      ? redirectToSignIn(
-          {
-            fhirBaseUrl: decodeFhirBaseUrl(serverUrl),
-            clientId: props.clientId,
-            scope: props.scope,
-            redirectUri: props.redirectUri,
-          },
-          undefined
-        ).pipe(
-          Effect.provide(smartSignInLayer(window)),
-          Effect.match({
-            onFailure: (failure) => failure.reason,
-            onSuccess: (support) => signInProblem(serverUrl, support),
-          }),
-          Effect.runPromise
-        )
-      : props.connect(serverUrl)
+  const presetGroups = props.presetGroups ?? serverPresetGroupsFor(props.target)
 
   const connectTo = (serverUrl: string, from: ConnectOrigin = 'pick'): void => {
     setArrivalProblemShown(false)
     setRelayProblem(undefined)
     setFreeEntryProblem(undefined)
-    // Read when the pick is made, not at import: whether this page is the
-    // published (https) one decides whether a plain-http server is reachable
-    // at all, and whether a loopback failure needs the Local Network Access
-    // hint after its reason.
-    const pageIsSecure = window.location.protocol === 'https:'
-    // Said before connecting, rather than left to surface as a probe or
-    // discovery failure that reads as "the server is down".
-    const blocked = insecureTargetReason(serverUrl, { pageIsSecure })
-    if (blocked !== undefined) {
-      setState({ kind: 'error', message: blocked, from })
-      return
-    }
-    setState({ kind: 'launching', from })
-    const reportProblem = (reason: string): void => {
-      setState({
-        kind: 'error',
-        message: withLocalNetworkAccessHint(reason, serverUrl, { pageIsSecure }),
-        from,
-      })
-    }
-    // Started inside a promise chain, so a `connect` that throws rather than
-    // rejecting is reported like a rejection, not left `launching`.
-    Promise.resolve()
-      .then(() => startConnecting(serverUrl))
-      .then((problem) => {
-        if (problem !== undefined) reportProblem(problem)
-      })
-      .catch((error: unknown) => {
-        reportProblem(error instanceof Error ? error.message : String(error))
-      })
+    connectFlow.connectTo(serverUrl, from)
   }
-
-  // Connect to the chosen server on mount, once: the ref holds under
-  // StrictMode's second effect run, and props read later are ignored.
-  useEffect(() => {
-    if (autoConnected.current) return
-    autoConnected.current = true
-    if (props.target === 'wildflower' && props.autoConnect === true && chosenServer !== undefined) {
-      // oxlint-disable-next-line react/set-state-in-effect -- starting the connection is the effect's external work; its first step shows it launching
-      connectTo(chosenServer.url, 'chosen-server')
-    }
-    // Mount only, by design: see `autoConnect`.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
-  }, [])
 
   const arrivalProblem = arrivalProblemShown ? props.arrivalProblem : undefined
   const problemFrom = (from: ConnectOrigin): string | undefined =>

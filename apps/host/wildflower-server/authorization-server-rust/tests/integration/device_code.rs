@@ -538,6 +538,8 @@ async fn token_endpoint_rejects_grant_outside_client_allow_list() {
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
                 software_id: None,
+                initiate_login_uri: None,
+                logo_uri: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })
@@ -603,7 +605,7 @@ async fn offline_access_issues_rotating_refresh_token() {
         &db.paired_browser_token,
         "test-app",
         "read%20offline_access",
-        r#"{"approvedScopes":["read","offline_access"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["read","offline_access"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
 
@@ -827,7 +829,7 @@ async fn revoking_grant_revokes_refresh_tokens() {
         &db.paired_browser_token,
         "test-app",
         "read",
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
     )
     .await;
     let store = store_handle(&db);

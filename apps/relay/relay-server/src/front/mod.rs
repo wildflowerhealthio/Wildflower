@@ -47,6 +47,13 @@ pub struct Limits {
     /// Deadline for a complete ClientHello (or HTTP request head), and for
     /// the relay's own site to finish a TLS handshake.
     pub hello_timeout: Duration,
+    /// How long a piped visitor has, once the device has finished sending,
+    /// to take what is still buffered for it: at most the pipe's 64 KiB and
+    /// a copy's 8 KiB, so 30 s serves a reader as slow as about 2.5 KiB/s.
+    pub drain_timeout: Duration,
+    /// How long a piped visitor may go on sending once it has taken the
+    /// device's last byte, before the front drops the connection.
+    pub close_grace: Duration,
 }
 
 impl Default for Limits {
@@ -54,6 +61,8 @@ impl Default for Limits {
         Self {
             max_connections: 4096,
             hello_timeout: Duration::from_secs(5),
+            drain_timeout: Duration::from_secs(30),
+            close_grace: Duration::from_secs(5),
         }
     }
 }
