@@ -29,8 +29,8 @@ shows no plan.
   record.", "Found, not saved yet. Generate saves it.", not found while a
   saved entry that may be it could not be read, or saved saying something
   else), and a link to the day; with nothing made, "Nothing is worked out
-  for any day yet.", never a zero; and the patient's counts of values: new, updated, withdrawn, current, and of the
-  rule's sources "left out or unreadable" (the patient's own that did not
+  for any day yet.", never a zero; and the patient's counts of values:
+  new, updated, withdrawn, current, and of the rule's sources "left out or unreadable" (the patient's own that did not
   decode, and entries that did not decode at all). The counts are dimmed and
   busy while Generate saves or the record is read again. Under them,
   `derivation-react`'s `DerivationNotice` with `titleShownAbove`, so Generate,
