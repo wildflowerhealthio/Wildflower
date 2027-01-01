@@ -234,6 +234,12 @@ const withTerminalDecided = (
  * (`SamePersonQuestion.isAskedAboutOnServer`): once they are one, which
  * server record they are is asked at the terminal record. Otherwise `plan`
  * as it is.
+ *
+ * @remarks
+ * A terminal record whose suggestion is Save as new (no match) is never
+ * undecided, so clearing a choice does not reopen it: such a combination is
+ * saved as new, and the other record's server match is not asked about. With
+ * the other record first in the files it is the terminal one, and is asked.
  */
 const terminalSavedAsNewReopenedIn = (
   plan: ImportPlan.Type,
