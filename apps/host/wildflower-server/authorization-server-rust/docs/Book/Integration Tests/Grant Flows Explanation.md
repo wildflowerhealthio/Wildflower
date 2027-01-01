@@ -79,7 +79,7 @@ The fast path is the one place a code is issued with no person deciding:
 
 ### Redemption: the code is spent once
 
-The browser is sent back to Strength's redirect with `?code=…&state=…`. Strength posts the code and its PKCE verifier to `/oauth/token`, which builds the proof [`RedeemedAuthorizationCode`](<../Authority/Redemption Explanation.md#item-RedeemedAuthorizationCode--redeem>):
+The browser is sent back to Strength's redirect with `?code=…&state=…&iss=…`, the `iss` naming the server ([the client callback](<../Domain/Authorization Code Explanation.md#the-client-callback>)). Strength posts the code and its PKCE verifier to `/oauth/token`, which builds the proof [`RedeemedAuthorizationCode`](<../Authority/Redemption Explanation.md#item-RedeemedAuthorizationCode--redeem>):
 
 {{#code apps/host/wildflower-server/authorization-server-rust/src/domain/authority/redemption.rs RedeemedAuthorizationCode::redeem from="// A concurrent redemption" through="let Some(code)"}}
 
@@ -222,3 +222,15 @@ Relies on [`CodeRequest::to_denied`](<../Domain/Authorization Request/Code Reque
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/grant_flows.rs a_changed_request_never_takes_the_fast_path}}
 
 Relies on [the fast path](#the-fast-path)'s registration gate and [`ResolvedCodeRequest::presented_client_change`](<../Domain/Authorization Request/Code Request Explanation.md#item-ResolvedCodeRequest--presented_client_change>).
+
+### `the_fast_path_names_the_server_as_issuer`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/grant_flows.rs the_fast_path_names_the_server_as_issuer}}
+
+Relies on [the client callback](<../Domain/Authorization Code Explanation.md#the-client-callback>) and [the fast path](#the-fast-path).
+
+### `an_approved_request_names_the_server_as_issuer`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/grant_flows.rs an_approved_request_names_the_server_as_issuer}}
+
+Relies on [the client callback](<../Domain/Authorization Code Explanation.md#the-client-callback>).

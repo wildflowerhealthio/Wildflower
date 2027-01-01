@@ -304,6 +304,9 @@ pub(crate) struct ConsentDecider<S: GrantStore> {
     /// The port that republishes the Owner prompt once a decision has
     /// committed.
     owner_approval: Arc<dyn OwnerApproval>,
+    /// The server's bare origin, `https://<domain>`: the `iss` of every client
+    /// callback a code-flow decision returns (RFC 9207).
+    server_origin: Arc<str>,
     /// The approver's own grant: every approval must hold the request's
     /// approval scopes in it, and the Owner's ticks are clamped to it, so an
     /// approval is never recorded wider than its approver's authority.
@@ -316,17 +319,19 @@ pub(crate) struct ConsentDecider<S: GrantStore> {
 
 impl<S: GrantStore> ConsentDecider<S> {
     /// Build the decider over a store handle, the republish port, the
-    /// approver's own granted scopes and the stale-session cutoff — all
-    /// lifted from the state and claims.
+    /// server's origin, the approver's own granted scopes and the
+    /// stale-session cutoff — all lifted from the state and claims.
     pub(crate) fn new(
         store: S,
         owner_approval: Arc<dyn OwnerApproval>,
+        server_origin: Arc<str>,
         approver_grant: Grant,
         stale_session_cutoff: Arc<StaleSessionCutoff>,
     ) -> Self {
         ConsentDecider {
             store,
             owner_approval,
+            server_origin,
             approver_grant,
             stale_session_cutoff,
         }
@@ -362,6 +367,10 @@ mod tests {
         pairing_request, seed_fixture_browser_session, FakeGrantStore, RecordingOwnerApproval,
     };
 
+    /// The server's origin, the `iss` of every client callback a decision
+    /// returns.
+    const SERVER_ORIGIN: &str = "https://ruth.relay.example";
+
     /// A decider over a clone of `store` for `approver_grant`. The fake shares
     /// its tables between clones, so a test arranges and observes rows through
     /// its own handle.
@@ -373,6 +382,7 @@ mod tests {
         ConsentDecider::new(
             store.clone(),
             owner_approval.clone(),
+            Arc::from(SERVER_ORIGIN),
             approver_grant.clone(),
             Arc::new(StaleSessionCutoff::none()),
         )
@@ -496,6 +506,7 @@ mod tests {
             outcome,
             ConsentOutcome::Denied {
                 redirect: Some(build_client_error_redirect_url(
+                    SERVER_ORIGIN,
                     &url::Url::parse("https://example.com/cb").unwrap(),
                     OAuthErrorCode::AccessDenied,
                     AuthorizeRefusal::DisabledClient.description(),
@@ -540,7 +551,11 @@ mod tests {
         assert_eq!(
             outcome,
             ConsentOutcome::Approved {
-                redirect: Some("https://example.com/cb?code=the-code&state=state".to_owned()),
+                redirect: Some(
+                    "https://example.com/cb?code=the-code&state=state\
+                     &iss=https%3A%2F%2Fruth.relay.example"
+                        .to_owned()
+                ),
             },
         );
         assert!(store
@@ -582,7 +597,8 @@ mod tests {
             ConsentOutcome::Denied {
                 redirect: Some(
                     "https://example.com/cb?error=access_denied\
-                     &error_description=The+request+was+declined.&state=state"
+                     &error_description=The+request+was+declined.&state=state\
+                     &iss=https%3A%2F%2Fruth.relay.example"
                         .to_owned()
                 ),
             }
