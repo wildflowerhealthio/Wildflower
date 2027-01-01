@@ -4,9 +4,11 @@
  *
  * @packageDocumentation
  */
-import type {
-  FhirResourceWithId,
-  FhirResourceWithoutId,
+import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  type FhirResourceWithId,
+  type FhirResourceWithoutId,
+  ResourceReferences,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type DecodedFileSet,
@@ -53,8 +55,8 @@ interface Parts {
  * A class, so that it holds an incoming resource (`IncomingResource.Type`),
  * is record keyed (`RecordKeyed.Type`), holds a designation
  * (`RecordDesignation.Type`) and the file set it is in
- * (`FileSetMember.Type`), and only {@link fromRecordWithProvisionalId} and
- * {@link fromSourceFile} make one.
+ * (`FileSetMember.Type`), and only {@link fromRecordWithProvisionalId},
+ * {@link fromSourceFile} and {@link withReferencesMapped} make one.
  */
 class FileSetRecord
   extends Data.Class<Parts>
@@ -180,9 +182,41 @@ const fromSourceFile = (
     provisionalId: ProvisionalId.Derived({ id: sourceFile.id }),
   })
 
+/**
+ * `fileSetRecord` with `rewrite` applied to every reference its resource
+ * holds (`ResourceReferences.mapReferences`), and nothing else of it
+ * changed; `fileSetRecord` itself when no reference changes. For Group
+ * alone, which puts a reference by an identifier several records share on
+ * the one its file set means (`settleSharedIdentifierReferences`).
+ */
+const withReferencesMapped = (
+  fileSetRecord: Type,
+  rewrite: (reference: ReferenceType) => ReferenceType
+): Type => {
+  const resource = ResourceReferences.mapReferences(fileSetRecord.resource, rewrite)
+  return resource === fileSetRecord.resource
+    ? fileSetRecord
+    : new FileSetRecord({
+        fileSetId: fileSetRecord.fileSetId,
+        fileSetAsOf: fileSetRecord.fileSetAsOf,
+        batchScopedKey: fileSetRecord.batchScopedKey,
+        designation: fileSetRecord.designation,
+        isImplied: fileSetRecord.isImplied,
+        resource,
+        sourceUrl: fileSetRecord.sourceUrl,
+        provisionalId: fileSetRecord.provisionalId,
+      })
+}
+
 /** The literal reference Place gives `fileSetRecord`, `<Type>/<id>` under its provisional id. */
 const provisionalLiteralOf = ({ resource, provisionalId }: Type): string =>
   ProvisionalId.literalReference(resource.resourceType, provisionalId)
 
-export { fromParts, fromRecordWithProvisionalId, fromSourceFile, provisionalLiteralOf }
+export {
+  fromParts,
+  fromRecordWithProvisionalId,
+  fromSourceFile,
+  provisionalLiteralOf,
+  withReferencesMapped,
+}
 export type { Parts, Type }

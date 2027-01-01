@@ -111,6 +111,15 @@ const withPartsRead = (name: typeof HumanName.Schema.Type): typeof HumanName.Sch
     },
   })
 
+/**
+ * Whether `record` is of a type a same-person question asks about: a
+ * Patient or a Practitioner.
+ */
+const isOfTypeAskedAbout = (record: IncomingResource.Type): boolean => {
+  const resourceType = IncomingResource.resourceTypeOf(record)
+  return resourceType === 'Patient' || resourceType === 'Practitioner'
+}
+
 /** `resource` with each name of a person in parts ({@link withPartsRead}). */
 const withNamesInParts = (resource: FhirResourceWithoutId): FhirResourceWithoutId =>
   resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
@@ -291,6 +300,7 @@ export {
   asksAbout,
   existingRecordsOfGroupByKey,
   groupsAmong,
+  isOfTypeAskedAbout,
   keysCombinedBy,
   questionsAbout,
 }

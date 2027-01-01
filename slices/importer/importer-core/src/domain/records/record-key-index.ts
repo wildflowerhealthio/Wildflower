@@ -65,7 +65,9 @@ interface Type {
   readonly byLogicalReference: HashMap.HashMap<LogicalReference.Key, RecordKey.Type>
   /**
    * The logical references that name one of several records and so none:
-   * by an identifier several records carry and none owns.
+   * by an identifier several records share. A reference Group settled on
+   * one of them names that one by its provisional literal
+   * (`settleSharedIdentifierReferences`).
    */
   readonly ambiguousLogicalReferences: HashSet.HashSet<LogicalReference.Key>
   /** Each record's key identifier, by its key; a record with none is absent. */
@@ -149,7 +151,7 @@ const sourceUrlTextOf = ({ href }: URL): string => href
  * record's key identifier.
  *
  * @param ambiguousLogicalReferences - The logical references by an
- *   identifier several records carry and none owns
+ *   identifier several records share
  *
  * @throws When two records share a provisional literal ({@link onlyRecordKeyUnder}).
  */
@@ -319,8 +321,7 @@ const recordKeyNamedBy = (
 /**
  * Whether `heldReference` names one of several records of the import, so
  * which is not known: it names none ({@link recordKeyNamedBy}), and its
- * logical reference is by an identifier several records carry and none
- * owns.
+ * logical reference is by an identifier several records share.
  */
 const namesOneOfSeveralRecords = (recordKeyIndex: Type, heldReference: ReferenceType): boolean =>
   Option.isNone(recordKeyNamedBy(recordKeyIndex, heldReference)) &&
