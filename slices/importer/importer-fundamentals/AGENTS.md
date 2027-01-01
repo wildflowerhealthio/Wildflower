@@ -34,9 +34,9 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   spelled **once** per binding. Two optional hooks sit beside it, both run by
   the import stage, one each way between a set's source files and its
   records. **`linkSourceFile(sourceFile, adopted)`** makes a source file name
-  the records read out of it: it runs once per picked file of a set, with that
-  file's source file, as minted, and the set's records, adopted, and returns
-  the source file to list and stamp with (its `id` must not change; left out,
+  the records read out of it: it runs once per source file of a set, with the
+  source file, as minted, and the set's records, adopted, and returns
+  the source file to list and stamp with (its `id` must not change, and the `subject` it returns is not read; left out,
   the source file is stored exactly as minted). **`linkToSourceFiles(resource,
   sourceFiles)`** makes a record name the source files it was read from: an
   effect run over every adopted record of the set once its source files are
@@ -556,6 +556,18 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
     stored record the import writes over counted from the import): the
     review's summary line.
 
+- `src/filed-source-file.ts` — the **`FiledSourceFile`** namespace: the source
+  files one picked file is stored as. **`mintAll(adopted, picked)`** mints one
+  for each `Patient` row of the adopted set, filed under that patient
+  (`PickedFile.filedUnder`), or one with no `subject` when the set names no
+  patient, so a source file's `subject` is always a `Patient` or absent and a
+  `patient/` scope reaches a file through each person it names. Each holds the
+  file's bytes; nothing is shared between them. **`relatedToPractitioners`**
+  adds to `context.related` the practitioners the patient's records name
+  (`related`, not `author`: a prescriber in a pharmacy capture did not write
+  the capture). **`sourceOf`** is the source file a record's `meta.source`
+  names: the smallest id among those filed under the record's own patient, or
+  among all of them for a record about no patient.
 - `src/picked-file.ts` — the **`PickedFile`** namespace: the picked file
   vocabulary _and_ the codec that source files one. **`Type`**
   (`{ id, fileName, bytes }`) is the one value every `decode` receives, and
@@ -571,10 +583,12 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   attachment title, decoded bytes — and whose write leg **mints**: SHA-256 of the
   bytes, an id from `fhir-r4/identity`'s `localResourceId` over that hash plus
   the file name namespaced by the coding system, and the resource built around
-  them. The encode ignores the value's own `id`, so decoding a source file and
-  encoding it again is the identity on the id — which is what makes a file
-  re-picked off the server mint the source file it came from rather than a second
-  copy. The source file states **no instant**: what it is, not when it arrived; the
+  them. The encode ignores the value's own `id`, so decoding a source file filed
+  under no patient and encoding it again is the identity on the id. **`filedUnder(picked, patientId)`** is the same mint for a file filed
+  under a patient: `subject` names that `Patient`, and the patient's id joins
+  the hash and the file name in the source file's id. Either way the id is a
+  fact about the file and its patient, which is what makes a file re-picked off
+  the server mint the source files it came from rather than more of them. The source file states **no instant**: what it is, not when it arrived; the
   server's own `meta.lastUpdated` is what dates a row.
   **`categoryToken`** and **`isSourceFile`** are plain projections of the
   constants — not codec work, so not schemas. **`SourceFile`** is the codec's

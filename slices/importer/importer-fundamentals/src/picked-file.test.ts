@@ -137,7 +137,7 @@ describe('the codec as a schema', () => {
     expect(back.bytes).toEqual(picked.bytes)
   })
 
-  test('property: the mint names no subject and no related resource, keeping source files out of Patient/$everything', async () => {
+  test('property: the mint of a file filed under no patient names no subject and no related resource', async () => {
     await fc.assert(
       fc.asyncProperty(pickedArbitrary, async (picked) => {
         const resource = await run(encode(picked))
@@ -146,6 +146,32 @@ describe('the codec as a schema', () => {
       }),
       { numRuns: numRunsFor({ base: 50 }) }
     )
+  })
+
+  test('property: filed under a patient, the mint names that patient and differs from the unfiled one in id and subject alone', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        pickedArbitrary,
+        fc.stringMatching(/^[a-z0-9-]{1,20}$/u),
+        async (picked, patientId) => {
+          const unfiled = await run(encode(picked))
+          const filed = await run(PickedFile.filedUnder(picked, patientId))
+          expect(filed.subject?.reference).toBe(`Patient/${patientId}`)
+          expect(filed.id).not.toBe(unfiled.id)
+          expect({ ...filed, id: unfiled.id, subject: unfiled.subject }).toEqual(unfiled)
+          expect((await run(readBack(filed))).bytes).toEqual(picked.bytes)
+        }
+      ),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+
+  test('the same file filed under two patients is stored under two ids', async () => {
+    const picked = example({})
+    const [one, other] = await run(
+      Effect.all([PickedFile.filedUnder(picked, 'p-1'), PickedFile.filedUnder(picked, 'p-2')])
+    )
+    expect(one.id).not.toBe(other.id)
   })
 
   it('carries the format context coding on both type and category', async () => {

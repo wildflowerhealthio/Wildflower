@@ -109,7 +109,9 @@ const sourceFileFormatOf = (kind: FormatKind): PickedFile.FormatValue => ({
 
 /** The sections a format's decode read out of its files, its source file sections left out. */
 const extractedSections = (group: ReviewGroup.Type): readonly Section.Type<ReviewRow.Type>[] =>
-  group.sectionedList.sections.filter((section) => section.title !== 'Source file')
+  group.sectionedList.sections.filter(
+    (section) => section.title !== 'Source file' && section.title !== 'Source files'
+  )
 
 const fakeRegistry: ReadRegistry<never> = {
   har: {

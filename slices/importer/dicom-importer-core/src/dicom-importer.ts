@@ -13,7 +13,7 @@ import {
 
 import {
   decodeStudy,
-  linkToPatientAndStudy,
+  relateToStudy,
   sopInstanceIdentifier,
   studyGroupKey,
   withSharedStudyNotes,
@@ -86,7 +86,7 @@ const sourceFileIdsByIdentity = (
  * importer's `linkToSourceFiles`.
  *
  * @param resource - One adopted resource of the study
- * @param sourceFiles - Each picked file of the study and its source file, its
+ * @param sourceFiles - Each source file of the study and its picked file, its
  *   `masterIdentifier` the file's SOP Instance UID
  * @returns The resource, or a `SourceFileNotFound` for the first instance whose
  *   SOP Instance UID no source file carries
@@ -145,9 +145,8 @@ const decodeStudies = DecodeFunction.make({
  * @remarks
  * The one format so far that states a `groupBy`: a study's files are not
  * independent — each states one instance of a study whose counts, modality set
- * and earliest `started` only the whole set knows. Its source files link to what
- * the study decoded to, because a DICOM file is a clinical document and
- * belongs in its patient's record, and its `linkToSourceFiles`
+ * and earliest `started` only the whole set knows. Its source files name the
+ * study they were read into (`relateToStudy`), and its `linkToSourceFiles`
  * ({@link addGridfsFileIds}) points each `ImagingStudy` instance at the source
  * file storing its file.
  */
@@ -157,7 +156,7 @@ const dicomImporter: FileImporter.Type<DicomSettings, typeof format> = {
   detect: detectDicom,
   defaultSettings: defaultDicomSettings,
   sourceFileFormat,
-  linkSourceFile: linkToPatientAndStudy,
+  linkSourceFile: relateToStudy,
   linkToSourceFiles: addGridfsFileIds,
   decode: (files, settings) => Effect.map(decodeStudies(files, settings), withSharedStudyNotes),
 }

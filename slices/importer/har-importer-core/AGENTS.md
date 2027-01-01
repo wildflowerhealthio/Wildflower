@@ -43,8 +43,9 @@ shell's shared `persistTransactionBundle`.
 - `src/har-importer.ts` — **`harImporter`**, the one value the shell's
   registry lists — a `FileImporter.Type` literal whose `decode` is a
   `DecodeFunction.make` with no `groupBy` (a HAR stands alone), and which
-  states no `linkSourceFile` (a captured session is an engineering artifact,
-  kept out of `Patient/$everything`), and which has no settings: its
+  states no `linkSourceFile` (the import stage files a capture under each
+  patient it names, and a HAR has nothing more to relate it to), and which has
+  no settings: its
   `TSettings` and `defaultSettings` are `null`, so the shell shows no settings
   form for HAR. Its `decodeFileSet` runs the whole read half for one
   archive:

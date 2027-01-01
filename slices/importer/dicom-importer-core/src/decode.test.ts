@@ -32,7 +32,7 @@ import { DicomHeader } from '@wildflowerhealthio/dicom'
 import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import {
   decodeStudy,
-  linkToPatientAndStudy,
+  relateToStudy,
   SHARED_STUDY_NOTE,
   sopInstanceIdentifier,
   studyGroupKey,
@@ -51,7 +51,7 @@ const defaultDicomSettings: DicomSettings = { timeZone: 'America/Toronto' }
 
 /**
  * A stored source file with the given id — the shape the import stage hands
- * `linkToPatientAndStudy`. Only its `id` matters here.
+ * `relateToStudy`. Only its `id` matters here.
  */
 const sourceFileWithId = (id: string): PickedFile.SourceFile =>
   Schema.decodeSync(withMandatoryId(DocumentReference.Schema))({
@@ -458,13 +458,11 @@ const studySections = (
     .flatMap((fileSet) => adoptedOf(fileSet).sectionedList.sections)
     .filter((section) => section.rows.some((row) => row.reviewKey.endsWith('imaging-study')))
 
-/** Each file set's source file as `linkToPatientAndStudy` links it, minted under `doc`. */
+/** Each file set's source file as `relateToStudy` links it, minted under `doc`. */
 const linkedSourceFilesOf = (
   result: FormatDecode.Decoded<string>
 ): readonly PickedFile.SourceFile[] =>
-  result.fileSets.map((fileSet) =>
-    linkToPatientAndStudy(sourceFileWithId('doc'), adoptedOf(fileSet))
-  )
+  result.fileSets.map((fileSet) => relateToStudy(sourceFileWithId('doc'), adoptedOf(fileSet)))
 
 /** A study fixture's files, ready to pick. */
 const picksOf = (fixture: StudyFixture): readonly PickedFile.NamedBytes[] => writeStudy(fixture)
@@ -503,15 +501,13 @@ describe('the DICOM decode', () => {
     expect(studySections(result)).toHaveLength(1)
   })
 
-  it('links each source file to the patient and the study its set decoded to', async () => {
+  it('relates each source file to the study its set decoded to', async () => {
     const result = await run([
       file('1', { SOPInstanceUID: 'I1', InstanceNumber: 1 }),
       file('2', { SOPInstanceUID: 'I2', InstanceNumber: 2 }),
     ])
     const [study] = studiesOf(result)
-    const [patient] = of(result, 'Patient')
     for (const sourceFile of linkedSourceFilesOf(result)) {
-      expect(sourceFile.subject?.reference).toBe(`Patient/${patient.id}`)
       expect(sourceFile.context?.related.map((one) => one.reference)).toEqual([
         `ImagingStudy/${study.id}`,
       ])

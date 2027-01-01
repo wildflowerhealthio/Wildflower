@@ -137,16 +137,15 @@ const sourceFileFormat = {
 }
 
 /**
- * The HAR importer: one source file per pick, its recognized responses
+ * The HAR importer: one file set per pick, its recognized responses
  * folded into per-URL sections.
  *
  * @remarks
  * No settings: every response routes to its top-ranked kind, so the format's
  * settings are `null` and the shell shows no settings form for it. No `groupBy`
  * — a HAR stands alone, so every pick is its own set — and no `linkSourceFile`:
- * a captured browsing session is an engineering artifact, so its source file is
- * stored exactly as minted rather than filed under a patient, where it would
- * land in `Patient/$everything`.
+ * the import stage files a capture under each patient it names, and a HAR has
+ * nothing more to relate it to.
  */
 const harImporter: FileImporter.Type<null, typeof format> = {
   format,

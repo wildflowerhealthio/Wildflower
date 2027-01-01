@@ -2,6 +2,7 @@ import {
   AdoptedFileSet,
   DecodedFileSet,
   type FileImporter,
+  FiledSourceFile,
   FormatDecode,
   MetaSource,
   PickedFile,
@@ -9,7 +10,7 @@ import {
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Effect, Function, Option, Order, type ParseResult, Schema } from 'effect'
+import { Array as Arr, Effect, Function, Option, type ParseResult } from 'effect'
 
 import type * as ReviewGroup from './review-group.ts'
 
@@ -19,17 +20,18 @@ import type * as ReviewGroup from './review-group.ts'
  * and `meta.source` is stamped.
  *
  * @remarks
- * Per set, {@link importFileSet} mints a source file for every picked file
- * (`PickedFile.FromDocumentReference`'s encode, its `masterIdentifier` what the
- * picked file identified itself as), adopts its records under review keys
+ * Per set, {@link importFileSet} adopts its records under review keys
  * prefixed by the set's first picked file (`DecodedFileSet.adopt`: a keyed record under the id its key derives, a
  * keyless one under a minted id, each logical reference to a record of the set
  * resolved to a literal one, a dispense with no subject filed on its
- * prescription's), runs the format's `linkSourceFile` over every source file
- * and its `linkToSourceFiles` over every record, stamps every
- * record's `meta.source` with the set's representative source file, and leads
- * with the source files as the set's own section. Each set's records are keyed
- * as they are: nothing is de-duplicated across sets or files.
+ * prescription's), mints each picked file's source files, one for each
+ * patient the set names (`FiledSourceFile.mintAll`, its `masterIdentifier`
+ * what the picked file identified itself as), runs the format's
+ * `linkSourceFile` over every source file and its `linkToSourceFiles` over
+ * every record, stamps every record's `meta.source` with the representative
+ * source file of its patient, and leads with the source files as the set's
+ * own section. Each set's records are keyed as they are: nothing is
+ * de-duplicated across sets or files.
  *
  * @packageDocumentation
  */
@@ -50,25 +52,46 @@ const SOURCE_FILES_SECTION_TITLE = 'Source files'
 const sourceFileKey = (file: PickedFile.Type): string =>
   `${FormatDecode.keyPrefix(file)}source-file/${file.fileName}`
 
-/** A picked file's source file, as `PickedFile.FromDocumentReference` stores it. */
-const sourceFileOf = Schema.encode(PickedFile.FromDocumentReference)
+/** The review key of a source file row: its picked file's, and its patient's when it is filed under one. */
+const filedSourceFileKey = ({ pickedFile, patient }: FiledSourceFile.Type): string =>
+  Option.match(patient, {
+    onNone: () => sourceFileKey(pickedFile),
+    onSome: ({ reviewKey }) => `${sourceFileKey(pickedFile)}/for/${reviewKey}`,
+  })
 
 /**
- * Import one file set: mint its picked files' source files, adopt its records,
+ * The title of a source file row: the file's name, and whose it is when the
+ * file is stored for several people.
+ */
+const filedSourceFileTitle =
+  (isStoredForSeveral: boolean) =>
+  ({ pickedFile, patient }: FiledSourceFile.Type): string =>
+    Option.match(patient, {
+      onSome: ({ title }) =>
+        isStoredForSeveral ? `${pickedFile.fileName}, for ${title}` : pickedFile.fileName,
+      onNone: () => pickedFile.fileName,
+    })
+
+/**
+ * Import one file set: adopt its records, mint its picked files' source files,
  * let the format link each source file to the records and each record to the
  * source files, stamp, and lead with the source files it is about to store.
  *
  * @remarks
+ * A picked file is stored as one source file for each `Patient` the set
+ * decoded to, its `subject` that patient, or as one with no `subject` when the
+ * set names no patient (`FiledSourceFile.mintAll`). After the format's
+ * `linkSourceFile`, each also names in `context.related` the practitioners
+ * its patient's records name (`FiledSourceFile.relatedToPractitioners`).
+ *
  * A source file carries what its picked file identified itself as
  * (`DecodedFileSet.PickedFileIdentity`) as its `masterIdentifier`, which is
  * what a format's `linkToSourceFiles` matches a record's own identifiers
  * against.
  *
- * `meta.source` names the set's representative: the picked file whose source
- * file id is lexicographically smallest. A source file's id is a content hash
- * of the file's bytes and name, so the smallest of them is a fact about the set
- * and not about the order it was picked in, which is what makes the same study,
- * picked any way round, import identical resources.
+ * `meta.source` names the representative among the source files of the
+ * record's own patient, or of the whole set for a record about no patient
+ * (`FiledSourceFile.sourceOf`).
  */
 const importFileSet = (
   importer: ImportingFormat,
@@ -79,45 +102,51 @@ const importFileSet = (
   PickedFile.Format
 > =>
   Effect.gen(function* () {
-    const sourceFiles = yield* Effect.all(
-      Arr.map(fileSet.pickedFiles, ({ pickedFile, identifiedAs }) =>
-        Effect.map(sourceFileOf(pickedFile), (sourceFile) => ({
-          pickedFile,
-          sourceFile: { ...sourceFile, masterIdentifier: Option.getOrNull(identifiedAs) },
-        }))
-      ),
-      { concurrency: 'unbounded' }
-    )
     const adopted = yield* DecodedFileSet.adopt(
       fileSet,
       FormatDecode.keyPrefix(fileSet.pickedFiles[0].pickedFile)
     )
 
     const linkSourceFile = importer.linkSourceFile ?? Function.identity
-    const linked = Arr.map(sourceFiles, ({ pickedFile, sourceFile }) => ({
-      pickedFile,
-      sourceFile: linkSourceFile(sourceFile, adopted),
-    }))
+    const minted = yield* Effect.forEach(
+      fileSet.pickedFiles,
+      (picked) => FiledSourceFile.mintAll(adopted, picked),
+      { concurrency: 'unbounded' }
+    )
+    // Which patient a source file is filed under is the stage's to say, so
+    // the `subject` a hook returns is not read.
+    const linked = Arr.map(Arr.flatten(minted), (filed) =>
+      FiledSourceFile.relatedToPractitioners(adopted)({
+        ...filed,
+        sourceFile: {
+          ...linkSourceFile(filed.sourceFile, adopted),
+          subject: filed.sourceFile.subject,
+        },
+      })
+    )
+    const pickedSourceFiles = Arr.map(
+      linked,
+      ({ pickedFile, sourceFile }): FileImporter.PickedSourceFile => ({ pickedFile, sourceFile })
+    )
 
     const linkToSourceFiles = importer.linkToSourceFiles ?? Effect.succeed
     const linkedToSourceFiles = yield* SectionedList.forEach(adopted.sectionedList, (row) =>
-      Effect.map(linkToSourceFiles(row.resource, linked), (resource) => ({ ...row, resource }))
+      Effect.map(linkToSourceFiles(row.resource, pickedSourceFiles), (resource) => ({
+        ...row,
+        resource,
+      }))
     )
     const stamped = MetaSource.stampAdopted(
       { sectionedList: linkedToSourceFiles, notes: adopted.notes },
-      MetaSource.makeReference(
-        Arr.min(
-          Arr.map(linked, ({ sourceFile }) => sourceFile.id),
-          Order.string
-        )
-      )
+      FiledSourceFile.sourceOf(linked)
     )
 
-    const sourceFileRows = linked.map(({ pickedFile, sourceFile }): ReviewRow.Type => ({
-      reviewKey: sourceFileKey(pickedFile),
-      title: pickedFile.fileName,
+    const titleOf = filedSourceFileTitle(linked.length > fileSet.pickedFiles.length)
+    const sourceFileRows = linked.map((filed): ReviewRow.Type => ({
+      reviewKey: filedSourceFileKey(filed),
+      title: titleOf(filed),
       isImplied: false,
-      resource: sourceFile,
+      resource: filed.sourceFile,
     }))
     // Their own section ahead of what was read out of them, so the reviewer
     // sees what is about to be stored before what it yielded.

@@ -133,10 +133,10 @@ accepts the writes and the set has room to grow.
   source does not yet recognize those from HAR traffic, so today they reach the
   store only through the preview's inline JSON editor — a resource the reviewer
   hand-authors or edits into one of those types.
-- **Why `system/` and not `patient/`.** A HAR archive carries no `subject` — it
-  records a browsing session, not a clinical fact about a person — so it is
-  unreachable through patient context and a `patient/` scope would match
-  nothing.
+- **Why `system/` and not `patient/`.** An import writes records of several
+  people and records of none: a file is stored once for each patient it names,
+  beside practitioners and medicines that belong to no patient, which a
+  `patient/` scope cannot write.
 - **The pin.** The app's App Catalog entry declares this same scope string and
   the production client id; `app-catalog-web`'s `catalog-registrations.test.ts`
   holds the two together. A scope added in `src/config.ts` alone sends the next

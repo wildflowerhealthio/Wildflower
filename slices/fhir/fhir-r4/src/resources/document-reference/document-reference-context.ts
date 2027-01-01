@@ -45,4 +45,9 @@ const DocumentReferenceContextSchema: Schema.Schema<
   never
 > = DocumentReferenceContextStruct
 
-export { DocumentReferenceContextSchema as Schema }
+/** A context that states nothing: every list empty, every other field absent. */
+const empty: typeof DocumentReferenceContextStruct.Type = Schema.decodeSync(
+  DocumentReferenceContextSchema
+)({})
+
+export { empty, DocumentReferenceContextSchema as Schema }

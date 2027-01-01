@@ -10,8 +10,8 @@
     {
       "disposition": "Included",
       "group": "har",
-      "key": "0:rexall.har/source-file/rexall.har",
-      "resource": "DocumentReference/wf-6f43dede19e181c370562894bdb79370",
+      "key": "0:rexall.har/source-file/rexall.har/for/0:rexall.har/har-entry-2:0",
+      "resource": "DocumentReference/wf-55898f7331c578ca0527b46ff408cd71",
       "title": "rexall.har"
     },
     {
@@ -74,9 +74,9 @@
   "sourceFileRePicks": [
     {
       "rePicked": [
-        "DocumentReference/wf-6f43dede19e181c370562894bdb79370"
+        "DocumentReference/wf-55898f7331c578ca0527b46ff408cd71"
       ],
-      "written": "DocumentReference/wf-6f43dede19e181c370562894bdb79370"
+      "written": "DocumentReference/wf-55898f7331c578ca0527b46ff408cd71"
     }
   ],
   "written": [
@@ -109,9 +109,21 @@
           "modifierExtension": []
         }
       ],
+      "context": {
+        "encounter": [],
+        "event": [],
+        "extension": [],
+        "modifierExtension": [],
+        "related": [
+          {
+            "extension": [],
+            "reference": "Practitioner/wf-bda3382b2ab055707707d45a06f3c42b"
+          }
+        ]
+      },
       "description": "HAR archive: rexall.har",
       "extension": [],
-      "id": "wf-6f43dede19e181c370562894bdb79370",
+      "id": "wf-55898f7331c578ca0527b46ff408cd71",
       "identifier": [],
       "modifierExtension": [],
       "relatesTo": [],
@@ -129,6 +141,10 @@
         }
       ],
       "status": "current",
+      "subject": {
+        "extension": [],
+        "reference": "Patient/wf-1cff30d9a05e8302ed25a3a2f466ce63"
+      },
       "type": {
         "coding": [
           {
@@ -253,7 +269,7 @@
         "lastUpdated": "2026-10-16T16:58:52.000Z",
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-6f43dede19e181c370562894bdb79370",
+        "source": "DocumentReference/wf-55898f7331c578ca0527b46ff408cd71",
         "tag": [],
         "versionId": "6"
       },
@@ -395,7 +411,7 @@
         "lastUpdated": "2026-05-16T19:51:19.000Z",
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-6f43dede19e181c370562894bdb79370",
+        "source": "DocumentReference/wf-55898f7331c578ca0527b46ff408cd71",
         "tag": [],
         "versionId": "3"
       },
@@ -537,7 +553,7 @@
         "lastUpdated": "2026-10-05T21:16:30.000Z",
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-6f43dede19e181c370562894bdb79370",
+        "source": "DocumentReference/wf-55898f7331c578ca0527b46ff408cd71",
         "tag": [],
         "versionId": "5"
       },
@@ -760,7 +776,7 @@
         "lastUpdated": "2026-10-05T21:16:30.000Z",
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-6f43dede19e181c370562894bdb79370",
+        "source": "DocumentReference/wf-55898f7331c578ca0527b46ff408cd71",
         "tag": [],
         "versionId": "5"
       },
@@ -992,7 +1008,7 @@
         "lastUpdated": "2026-10-16T16:58:52.000Z",
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-6f43dede19e181c370562894bdb79370",
+        "source": "DocumentReference/wf-55898f7331c578ca0527b46ff408cd71",
         "tag": [],
         "versionId": "6"
       },
@@ -1224,7 +1240,7 @@
         "lastUpdated": "2026-05-16T19:51:19.000Z",
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-6f43dede19e181c370562894bdb79370",
+        "source": "DocumentReference/wf-55898f7331c578ca0527b46ff408cd71",
         "tag": [],
         "versionId": "3"
       },
@@ -1288,7 +1304,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-6f43dede19e181c370562894bdb79370",
+        "source": "DocumentReference/wf-55898f7331c578ca0527b46ff408cd71",
         "tag": []
       },
       "modifierExtension": [],
@@ -1329,7 +1345,7 @@
       "meta": {
         "profile": [],
         "security": [],
-        "source": "DocumentReference/wf-6f43dede19e181c370562894bdb79370",
+        "source": "DocumentReference/wf-55898f7331c578ca0527b46ff408cd71",
         "tag": []
       },
       "modifierExtension": [],

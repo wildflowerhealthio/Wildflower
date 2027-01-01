@@ -27,8 +27,8 @@ const sourceFileFormat = {
  * The LifeLabs PDF importer: one report PDF per pick.
  *
  * @remarks
- * No `groupBy` — a report stands alone — and no `source file`: the stored PDF is
- * the format's own artifact, kept out of `Patient/$everything`. Its decode
+ * No `groupBy` — a report stands alone — and no `linkSourceFile`: the import
+ * stage files the stored PDF under each patient it names. Its decode
  * requires a {@link PositionedTextExtractor} to read the PDF's text.
  */
 const lifeLabsPdfImporter: FileImporter.Type<
