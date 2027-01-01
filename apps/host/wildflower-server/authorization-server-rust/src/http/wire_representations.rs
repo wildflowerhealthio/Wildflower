@@ -104,9 +104,9 @@ impl OAuthError {
 /// `POST /authorization/devices/{userCode}/approve` to approve a device-code
 /// prompt or a browser pairing: the scopes the Owner ticked, plus, optionally, the
 /// patient a device's token is for, who the device may have the `patient/`
-/// scopes for, and a new name for the device. The card pins a device grant to
-/// all patients, so it sends neither `patient` nor `patientLimit` and both
-/// deserialize to `None`.
+/// scopes for, and a new name for the device. The card sends a patient, and a
+/// limit of that patient alone, only when a `patient/` scope is approved;
+/// otherwise both deserialize to `None`.
 ///
 /// The code flow posts its own
 /// `ApproveOAuthConsentBody` instead — only that surface can show a

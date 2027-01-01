@@ -48,6 +48,14 @@
   color: var(--color-neutral-1);
 }
 
+/* Whose records a device's `patient/` scopes are for, boxed like the pairing
+ * code: the card has no frame of its own for the bar to run to. */
+.patient-bar {
+  padding: var(--space-6);
+  border: 1.5px solid var(--color-divider);
+  border-radius: var(--radius-3);
+}
+
 /* Decision row — Decline and Approve side by side, each taking an equal
  * half. Replaces the stacked `.buttons` column for this two-action,
  * weigh-the-choice surface. */

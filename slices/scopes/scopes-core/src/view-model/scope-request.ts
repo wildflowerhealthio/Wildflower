@@ -55,6 +55,11 @@ const fromRequestedScopes = ({
  * `requested` (what the device asked for), but allow the approver to grant anything within
  * `available` (the client's allowed scopes). Nothing is `required` — every control is
  * prunable, and controls within `available` beyond `requested` are addable.
+ *
+ * @remarks
+ * What was requested is grantable too, in the spelling it was requested in: cells compare
+ * scopes of one spelling, so a v1 `patient/Observation.read` that a v2 `system/*.cruds` allows
+ * could otherwise be turned off and not on again.
  */
 const expandable = ({
   requested,
@@ -65,7 +70,7 @@ const expandable = ({
 }): ScopeRequest => ({
   requested: Grant.parse(requested),
   required: Grant.make([]),
-  available: Grant.parse(available),
+  available: Grant.parse(new Set([...available, ...requested])),
 })
 
 /** Whether a flag toggle is disabled (request mode + not grantable, `spec.md §2/§7`). */

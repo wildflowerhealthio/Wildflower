@@ -717,10 +717,14 @@ describe('OAuthConsentCard — launch patient', () => {
     // Act
     await user.click(screen.getByRole('button', { name: 'Allow access' }))
 
-    // Assert — the empty list is explained rather than the bar vanishing, and no
-    // patientless approval went out.
-    expect(screen.getByText(/no patients to choose from/)).toBeDefined()
-    expect((await screen.findByRole('alert')).textContent).toBe('Select a patient to continue.')
+    // Assert — the empty list is explained rather than the bar vanishing, without
+    // asking for a pick nobody can make, and no patientless approval went out.
+    expect(
+      screen.getByText(
+        'This server has no patients to choose from. Turn off patient access below to allow the rest.'
+      )
+    ).toBeDefined()
+    expect(screen.queryByText('Select a patient to continue.')).toBeNull()
     expect(mutate).not.toHaveBeenCalled()
   })
 
@@ -734,7 +738,29 @@ describe('OAuthConsentCard — launch patient', () => {
 
     // Assert
     expect(screen.getAllByText(/Patient search returned 404/)).not.toHaveLength(0)
+    expect(screen.getByText('Turn off patient access below to allow the rest.')).toBeDefined()
+    expect(screen.queryByText('Select a patient to continue.')).toBeNull()
     expect(mutate).not.toHaveBeenCalled()
+  })
+
+  test('a patient-context scope an all-patients wildcard covers asks for no patient', async () => {
+    patientOptions = [{ id: 'pat-1', displayName: 'Jordan Lee' }]
+    const { user } = renderCard(unboundConsent(['patient/Observation.r', 'system/*.r']), vi.fn())
+
+    expect(screen.queryByRole('button', { name: /Select a Patient/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { approvedScopes: ['system/*.r'], patient: null },
+    })
+  })
+
+  test('launch/patient beside a covered patient-context scope offers an optional patient', () => {
+    patientOptions = [{ id: 'pat-1', displayName: 'Jordan Lee' }]
+    renderCard(unboundConsent(['patient/Observation.r', 'system/*.r', 'launch/patient']), vi.fn())
+
+    expect(screen.getByRole('button', { name: /No patient/ })).toBeDefined()
   })
 
   test('a patient-context scope alongside launch/patient still requires a patient', async () => {

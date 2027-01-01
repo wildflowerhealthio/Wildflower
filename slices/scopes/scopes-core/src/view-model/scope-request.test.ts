@@ -105,14 +105,15 @@ describe('ScopeRequest.fromRequestedScopes', () => {
 })
 
 describe('ScopeRequest.expandable — device-authorization consent (§2)', () => {
-  test('requested seeds sections; available is the (wider) grantable envelope', () => {
+  test('requested seeds sections; the (wider) available, with requested, is the grantable envelope', () => {
     const req = ScopeRequest.expandable({
       requested: ['patient/Observation.r'],
       available: ['system/*.cruds', 'wildflower/*.cruds'],
     })
     expect(Grant.render(req.requested)).toEqual(['patient/Observation.r'])
     expect(Grant.render(req.required)).toEqual([])
-    expect(Grant.render(ScopeRequest.availableOf(req))).toEqual([
+    expect(Grant.render(ScopeRequest.availableOf(req)).toSorted()).toEqual([
+      'patient/Observation.r',
       'system/*.cruds',
       'wildflower/*.cruds',
     ])
