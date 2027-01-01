@@ -246,7 +246,7 @@ describe('The rules page, the newest day in words', { timeout: END_TO_END_TIMEOU
       within(before)
         .getByText(/^Night's sleep: /)
         .closest('p')?.textContent,
-      within(before).queryByText('Found, not saved yet. Generate saves it.') !== null,
+      within(before).queryByText('Found, not saved yet.') !== null,
       within(before)
         .getByRole('link', { name: 'See Friday, 4 December 2026' })
         .getAttribute('href'),
@@ -265,6 +265,18 @@ describe('The rules page, the newest day in words', { timeout: END_TO_END_TIMEOU
     expect(within(await latestDayShown()).getByRole('heading').textContent).toBe(
       'Most recent day: Friday, 4 December 2026'
     )
+  })
+
+  it('should say a value saved saying something else is saved differently', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-03')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night))
+    seedSaved(server, madeOf(night).slice(0, 1), changedByHand)
+
+    mountDerivationApp(server, `patients/${PATIENT_ID}`)
+
+    expect(within(await latestDayShown()).queryByText('Found; saved differently.')).not.toBeNull()
   })
 
   it('should pass over a newer day whose saved value is withdrawn', async () => {

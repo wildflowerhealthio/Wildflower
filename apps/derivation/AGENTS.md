@@ -26,13 +26,15 @@ shows no plan.
   the rule makes its leading value now (the night's sleep), else its newest
   day with any value it makes now, never one withdrawn; "Night's sleep:
   7 h 12 min" over its period, then whether it is saved ("Saved in the
-  record.", "Found, not saved yet. Generate saves it.", not found while a
-  saved entry that may be it could not be read, or saved saying something
-  else), and a link to the day; with nothing made, "Nothing is worked out
-  for any day yet.", never a zero; and the patient's counts of values:
-  new, updated, withdrawn, current, and of the rule's sources "left out or unreadable" (the patient's own that did not
-  decode, and entries that did not decode at all). The counts are dimmed and
-  busy while Generate saves or the record is read again. Under them,
+  record.", "Found, not saved yet.", not found while a saved entry that may
+  be it could not be read, or "Found; saved differently."), and a link to
+  the day; with nothing made, "Nothing is worked out for any day yet.",
+  never a zero. What to do, and whether Generate can, is left to the
+  notice. Then the patient's counts of values: new, updated, withdrawn,
+  current, and of the rule's sources "left out or unreadable" (the
+  patient's own that did not decode, and entries that did not decode at
+  all). The newest day and the counts are dimmed and busy while Generate
+  saves or the record is read again. Under them,
   `derivation-react`'s `DerivationNotice` with `titleShownAbove`, so Generate,
   the reasons it is withheld and what it did (saved, stopped part-way,
   crashed) are the notice's own words.

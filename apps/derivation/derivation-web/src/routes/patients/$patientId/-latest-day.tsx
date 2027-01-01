@@ -58,17 +58,16 @@ const latestDayOf = (rule: ShownRule, read: DerivationRead): Option.Option<Lates
 /**
  * Whether what the rule found is saved, in words: saved as the rule makes
  * it; not saved yet, or, while saved entries that may be it could not be
- * read, not found; or saved saying something else.
+ * read, not found; or saved differently (its hours, or only its sources or
+ * status). What to do about it, and whether Generate can, is the notice's.
  */
 const savedLineOf = (value: MadeValue, unreadCount: number): string =>
   Match.value(value).pipe(
     Match.tag('Current', () => 'Saved in the record.'),
     Match.tag('New', () =>
-      unreadCount === 0
-        ? 'Found, not saved yet. Generate saves it.'
-        : `Found. ${notSavedSentenceOf(unreadCount)}`
+      unreadCount === 0 ? 'Found, not saved yet.' : `Found. ${notSavedSentenceOf(unreadCount)}`
     ),
-    Match.tag('Updated', () => 'Found; the saved value says something else. Generate updates it.'),
+    Match.tag('Updated', () => 'Found; saved differently.'),
     Match.exhaustive
   )
 
@@ -136,4 +135,4 @@ function LatestDaySummary({
   )
 }
 
-export { LatestDaySummary, latestDayOf }
+export { LatestDaySummary }
