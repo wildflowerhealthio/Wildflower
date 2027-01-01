@@ -89,12 +89,9 @@ describe('Sections.listForDraft — seeded-draft reduction to listFromRequest', 
 
   test('a fully-pruned draft keeps the active context (with its requested rows re-tickable)', () => {
     const request = req(['patient/Observation.r', 'patient/Condition.r'])
-    const fromDraft = ResourceSection.listForDraft(
-      request,
-      draftOf([]),
-      new Map(),
-      Scope.Contexts.Fhir.patient
-    )
+    const fromDraft = ResourceSection.listForDraft(request, draftOf([]), new Map(), {
+      activeContext: Scope.Contexts.Fhir.patient,
+    })
     expect(fromDraft.map(keyOf)).toEqual(['fhirV2/patient'])
     expect(fromDraft[0] && resourceNames(fromDraft[0])).toEqual(['Observation', 'Condition'])
   })
@@ -110,10 +107,33 @@ describe('Sections.listForDraft — seeded-draft reduction to listFromRequest', 
       request,
       draftOf(['system/Observation.r']),
       new Map(),
-      Scope.Contexts.Fhir.system
+      { activeContext: Scope.Contexts.Fhir.system }
     )
     expect(fromDraft.map(keyOf)).toEqual(['fhirV2/system'])
   })
+
+  test.each([
+    ['patient/Observation.r', 'fhirV2/patient', ['Observation']],
+    ['patient/Observation.read', 'fhirV1/patient', ['Observation']],
+    ['patient/*.read', 'fhirV1/patient', []],
+  ])(
+    'without a subject switch, a requested %s keeps its section once turned off',
+    (scope, section, names) => {
+      const request = ScopeRequest.expandable({
+        requested: [scope],
+        available: ['system/*.cruds'],
+      })
+      const fromDraft = ResourceSection.listForDraft(request, draftOf([]), new Map(), {
+        activeContext: Scope.Contexts.Fhir.system,
+        keepsRequestedContexts: true,
+      })
+      expect(fromDraft.map(keyOf)).toEqual(
+        section === 'fhirV1/patient' ? ['fhirV2/system', section] : [section, 'fhirV2/system']
+      )
+      const kept = fromDraft.find((candidate) => keyOf(candidate) === section)
+      expect(kept && resourceNames(kept)).toEqual(names)
+    }
+  )
 })
 
 describe('Sections.listForDraft — expandable mode', () => {
@@ -128,12 +148,9 @@ describe('Sections.listForDraft — expandable mode', () => {
       requested: [],
       available: ['system/*.cruds', 'wildflower/*.cruds'],
     })
-    const sections = ResourceSection.listForDraft(
-      request,
-      draftOf([]),
-      new Map(),
-      Scope.Contexts.Fhir.system
-    )
+    const sections = ResourceSection.listForDraft(request, draftOf([]), new Map(), {
+      activeContext: Scope.Contexts.Fhir.system,
+    })
     // A system FHIR section (empty of named resources — the grid injects the `*` row) and the
     // Wildflower admin section, both from the available envelope.
     expect(sections.map(keyOf)).toEqual(['fhirV2/system', 'wildflower/wildflower'])
@@ -168,12 +185,9 @@ describe('Sections.listForDraft — expandable mode', () => {
       requested: ['patient/Observation.r'],
       available: ['patient/*.cruds'],
     })
-    const sections = ResourceSection.listForDraft(
-      patientOnly,
-      draftOf([]),
-      new Map(),
-      Scope.Contexts.Fhir.system
-    )
+    const sections = ResourceSection.listForDraft(patientOnly, draftOf([]), new Map(), {
+      activeContext: Scope.Contexts.Fhir.system,
+    })
     expect(sections.map(keyOf)).toEqual([])
   })
 })

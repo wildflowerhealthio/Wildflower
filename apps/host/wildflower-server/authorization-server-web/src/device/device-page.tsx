@@ -3,6 +3,7 @@ import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorizat
 import { Devices } from '@wildflowerhealthio/authorization-core/http-api-definition'
 import {
   DeviceCodeEntryForm,
+  deviceConsentAsksForPatient,
   DeviceConsentCard,
   deviceConsentMutationOptions,
   ExpiredDeviceConsent,
@@ -20,7 +21,7 @@ import { useEffect, useState, type JSX } from 'react'
 
 import { DecidedThenBack } from '../decided-then-back.tsx'
 import { isSignedOut, sessionQueryOptions, type Session } from '../session-query.ts'
-
+import { usePatientSearch } from '../use-patient-search.ts'
 import { withoutUserCode } from './user-code-query.ts'
 import styles from './device-page.module.css'
 
@@ -116,6 +117,7 @@ interface RequestViewParts {
   /** The code entry, shown until a code names a request. */
   readonly codeEntry: JSX.Element
   readonly consentMutation: DeviceConsentMutation
+  readonly runAuthed: AuthorizationRouterContext.RunAuthed
   readonly onDone: (decision: Decision) => void
   /** Back to an empty code entry, once the request has expired. */
   readonly onEnterNewCode: () => void
@@ -128,7 +130,7 @@ interface RequestViewParts {
  */
 const decidableView = (
   consent: DeviceConsent,
-  { consentMutation, onDone, onEnterNewCode }: RequestViewParts
+  { consentMutation, runAuthed, onDone, onEnterNewCode }: RequestViewParts
 ): JSX.Element => {
   const decisionError = unwrapFiberFailure(consentMutation.error)
   if (isUndecidableHere(decisionError)) return <ApproveOnServer />
@@ -136,13 +138,46 @@ const decidableView = (
     return <ExpiredRequest expired={decisionError} onEnterNewCode={onEnterNewCode} />
   }
   return (
-    <DeviceConsentCard
+    <DecidableDevice
       key={consent.userCode}
       consent={consent}
       consentMutation={consentMutation}
+      runAuthed={runAuthed}
       onDone={(result) => {
         onDone({ result, asker: consent.kind })
       }}
+    />
+  )
+}
+
+interface DecidableDeviceProps {
+  readonly consent: DeviceConsent
+  readonly consentMutation: DeviceConsentMutation
+  readonly runAuthed: AuthorizationRouterContext.RunAuthed
+  readonly onDone: (result: DeviceConsentResult) => void
+}
+
+/**
+ * The card for a request this browser can decide, with the patient search the
+ * card shows when a device asks for a patient.
+ */
+const DecidableDevice = ({
+  consent,
+  consentMutation,
+  runAuthed,
+  onDone,
+}: DecidableDeviceProps): JSX.Element => {
+  const { patients, patientSearch } = usePatientSearch({
+    runAuthed,
+    enabled: deviceConsentAsksForPatient(consent),
+  })
+  return (
+    <DeviceConsentCard
+      consent={consent}
+      consentMutation={consentMutation}
+      patients={patients}
+      patientSearch={patientSearch}
+      onDone={onDone}
     />
   )
 }
@@ -228,6 +263,7 @@ const DevicePage = ({
   const pendingView = requestView(lookup.data, {
     codeEntry,
     consentMutation,
+    runAuthed,
     onDone: setDecision,
     onEnterNewCode: enterNewCode,
   })
