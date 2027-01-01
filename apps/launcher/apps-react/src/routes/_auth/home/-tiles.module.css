@@ -1,0 +1,141 @@
+/*
+ * The home screen's tiles, as a phone's home screen draws them: a grid of
+ * icons, each app's name beneath its icon. Columns are sized in `rem`, so a
+ * larger text size gives fewer, larger columns: four at a phone's width, more
+ * on a wide screen.
+ */
+.tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
+  gap: var(--space-9) var(--space-4);
+}
+
+.tiles__tile {
+  position: relative;
+  min-width: 0;
+}
+
+/* Edit mode: the whole tile is the drag handle; the browser's own
+ * touch-scroll must not take the drag. */
+.tiles__tile--editing {
+  cursor: grab;
+  touch-action: none;
+}
+
+.tiles__tile--dragging {
+  opacity: 0.6;
+  /* Above its neighbours while it moves. */
+  z-index: 1;
+  cursor: grabbing;
+}
+
+/* A tile's face: its icon over its name, the link (or, in edit mode, the
+ * drag handle) covering both, so the whole tile is the target. */
+.tiles__face {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) 0;
+  border-radius: var(--radius-3);
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tiles__face:focus-visible {
+  outline: 2px solid var(--color-foreground);
+  outline-offset: 2px;
+}
+
+.tiles__icon {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--radius-4);
+}
+
+/* The name under the icon: centred, cut at two lines. The full name is the
+ * face's accessible name and its tooltip. */
+.tiles__name {
+  max-width: 100%;
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-3);
+  line-height: 1.25;
+  text-align: center;
+  color: var(--color-foreground);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A gentle wiggle while editing, on the face rather than the <li>, so it
+ * composes with the drag transform dnd-kit writes to the <li>. */
+@keyframes tiles-wiggle {
+  0% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
+  100% {
+    transform: rotate(-1.5deg);
+  }
+}
+
+.tiles__face--wiggle {
+  transform-origin: center;
+  animation: tiles-wiggle 0.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tiles__face--wiggle {
+    animation: none;
+  }
+}
+
+/* The "×" badge at the icon's top corner, removing the tile from the home
+ * screen. It stands outside the wiggling face, so it stays still. 1.75rem
+ * keeps it above the 24 px minimum target at any text size. */
+.tiles__remove {
+  position: absolute;
+  top: calc(-1 * var(--space-3));
+  left: calc(50% - 1.75rem - 0.875rem);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--card-color-border);
+  border-radius: 999px;
+  background: var(--color-foreground);
+  color: var(--color-background);
+  font-size: var(--font-size-4);
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* A wide screen: fewer, larger icons across the page's column. */
+@media (min-width: 40rem) {
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  }
+
+  .tiles__icon {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+
+  .tiles__remove {
+    left: calc(50% - 2.25rem - 0.875rem);
+  }
+}

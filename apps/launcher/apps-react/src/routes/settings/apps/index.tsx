@@ -59,7 +59,7 @@ const rowOfHomeTile = (homeTile: HomeTile): ItemListItem =>
       }
     : {
         id: HomeScreen.entryKeyOf(homeTile.app),
-        leading: <AppIcon logo={homeTile.setUpApp.logo} />,
+        leading: <AppIcon logo={homeTile.setUpApp.logo} name={homeTile.setUpApp.name} />,
         title: homeTile.setUpApp.name,
         subtitle: launchPageHostOf(homeTile.setUpApp),
       }

@@ -119,9 +119,14 @@ the host runs, in
     decides whether any page offers to change the home screen: one a newer
     launcher saved shows only that, with a quiet "Check for a newer version";
     one an older launcher saved, or a damaged one, says which and offers
-    Start a new home screen, which asks first. An app's
-    tile shows its name and logo (a plain square without one, `AppIcon`) and
-    opens at once (`-launch.ts`, here or in a new tab, or through
+    Start a new home screen, which asks first. The tiles are a
+    grid of icons, each name beneath its icon and cut at two lines, as a
+    phone's home screen draws them (`-tiles.module.css`): columns sized in
+    `rem`, so a larger text size gives fewer, larger ones; the whole tile is
+    its link, named in full (a bookmark's name then its subtitle, which the
+    grid doesn't draw). A logo that is missing or doesn't load leaves a square
+    with the name's first letter (`AppIcon`). An app's tile opens at once
+    (`-launch.ts`, here or in a new tab, or through
     `/home/launch/$id` keyed by the entry's key, which opens an entry on the
     home screen, or the App Catalog for Settings' link, and says which case
     any other key is). A bookmark is a plain link. An app no longer set up
