@@ -681,6 +681,49 @@ async fn consent_approvals_union_scopes_into_grant() {
     assert_eq!(body.as_array().map(Vec::len), Some(1), "body = {body}");
 }
 
+/// A standing grant answers only for the patient its approvals named. The
+/// Owner approves an app for one patient with `patient/*.cruds`, then for a
+/// second patient with `patient/Observation.r` alone; the app's next request
+/// for `patient/*.cruds` is raised for the Owner rather than issued a code.
+#[tokio::test]
+async fn a_request_wider_than_the_approval_for_the_grant_s_patient_asks_the_owner() {
+    let (g, owner_token, db) = spin_up();
+    seed_client_with_redirect(
+        &db,
+        "test-app",
+        "https://app.example/cb",
+        &["patient/*.cruds", "openid"],
+    );
+    authorize_and_approve(
+        &g,
+        &owner_token,
+        &db.paired_browser_token,
+        "test-app",
+        "patient%2F*.cruds",
+        r#"{"approvedScopes":["patient/*.cruds"],"patient":"ada","acknowledgedRegistrationChange":false}"#,
+    )
+    .await;
+    // `openid` is new to the grant, so this request reaches the Owner, who
+    // approves it for the second patient and leaves `openid` unticked.
+    authorize_and_approve(
+        &g,
+        &owner_token,
+        &db.paired_browser_token,
+        "test-app",
+        "patient%2FObservation.r%20openid",
+        r#"{"approvedScopes":["patient/Observation.r"],"patient":"grace","acknowledgedRegistrationChange":false}"#,
+    )
+    .await;
+
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &authorize_query("test-app", "patient%2F*.cruds"),
+    )
+    .await;
+    parked_request_id(&res);
+}
+
 /// Redeeming with a verifier that doesn't hash to the stored challenge is an
 /// `invalid_grant` PKCE failure (RFC 7636 §4.6 / RFC 6749 §5.2).
 #[tokio::test]
