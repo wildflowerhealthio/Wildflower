@@ -163,7 +163,8 @@ the host runs, in
     The problem is kept in the page's memory, the URL carrying only the
     entry's key, so no link can put words on Home. Every change to the home
     screen on a page goes through one queue
-    (`home-screen/home-screen-changes.ts`), each over the one before; a
+    (`home-screen/home-screen-changes.ts`), each over the one before, and
+    shows at once but for a reset, which shows once stored; a
     change from Settings with no home screen yet sets one up first; a failed
     write reads the home screen again; a change made elsewhere first is
     re-read and the Owner told. Arranging and Settings say how many entries
@@ -182,15 +183,18 @@ the host runs, in
     the App Catalog's words, and focus then goes to the home screen's list.
     Last, Reset home screen (`-reset-home-screen.tsx`), offered over a stored
     home screen this build can show: it asks first, saying the apps, bookmarks
-    and apps kept off are cleared and that apps stay set up on the server,
-    then writes the home screen a first run writes (the set-up apps the
-    server's own catalog lists, nothing kept off, so Home offers every other
-    set-up app again), queued with the page's other changes
+    and apps kept off are cleared, and the entries from a newer launcher hidden
+    there when there are any, and that apps stay set up on the server; then
+    writes the home screen a first run writes (the set-up apps the server's
+    own catalog lists, nothing kept off, so Home offers every other set-up app
+    again), queued with the page's other changes
     (`useHomeScreenChanges`' `resetHomeScreen`) and over the home screen as
-    read once its turn comes, then sends focus to the home screen's list. A
-    failed reset is said above its button and the home screen read again,
-    and focus goes back to the button once it can be pressed; asking again
-    clears the failure. It changes nothing of the apps set up on the server.
+    read once its turn comes. Unlike a change it shows only once stored,
+    clearing the failure of an earlier change, and focus then goes to the
+    home screen's list. A failed reset is said above its button and the home
+    screen read again, and focus goes back to the button once, when it can be
+    pressed; asking again clears the failure. It changes nothing of the apps
+    set up on the server.
     The page's "+" adds a bookmark, and a bookmark's page edits or removes it, focus then going
     to the list's heading. Removing a tile in edit mode is announced in a
     live region of its own (dnd-kit's takes only drag announcements); Dismiss

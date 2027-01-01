@@ -145,6 +145,35 @@ describe('useHomeScreenChanges', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  test('a reset clears the failure of an earlier change', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    let putsFailed = 0
+    stubServer((request) => {
+      if (request.method === 'PUT' && putsFailed === 0) {
+        putsFailed += 1
+        return new Response('', { status: 500 })
+      }
+      return keeping(store)(request)
+    })
+    renderWithQueryClient(<TwoParts />)
+    await screen.findByText('read')
+
+    act(() => {
+      parts().first.changeHomeScreen((homeScreen) => HomeScreen.withBookmark(homeScreen, clinic))
+    })
+    await screen.findByRole('alert')
+    act(() => {
+      void parts().first.resetHomeScreen()
+    })
+
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(Option.some(FIRST_HOME_SCREEN))
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+  })
+
   test('with no home screen yet, sets it up first, then makes the change to it', async () => {
     const store = homeScreenStore(Option.none())
     const requests = stubServer(keeping(store))

@@ -701,7 +701,7 @@ describe('Settings → Apps, resetting the home screen', () => {
     answerFirst,
   }: {
     readonly setUpApps?: readonly SetUpApp[]
-    readonly answerFirst?: (request: ServerRequest) => Option.Option<Response>
+    readonly answerFirst?: (request: ServerRequest) => Option.Option<Response | Promise<Response>>
   } = {}): ReturnType<typeof homeScreenStore> => {
     const store = homeScreenStore(Option.some(storedHomeScreenResource(arranged, 1)))
     stubServer((request) =>
@@ -714,6 +714,31 @@ describe('Settings → Apps, resetting the home screen', () => {
       )
     )
     return store
+  }
+
+  /**
+   * A server whose first write fails, and whose second waits until
+   * `releaseWrite`, so the page shows it saving.
+   */
+  const servingFailedThenHeldWrite = (): {
+    readonly store: ReturnType<typeof homeScreenStore>
+    readonly releaseWrite: () => void
+  } => {
+    let releaseWrite = (): void => undefined
+    const writeReleased = new Promise<void>((resolve) => {
+      releaseWrite = resolve
+    })
+    let writes = 0
+    const store = serving({
+      answerFirst: (request) => {
+        if (request.method !== 'PUT') return Option.none()
+        writes += 1
+        return writes === 1
+          ? Option.some(new Response('', { status: 500 }))
+          : store.answer(request).pipe(Option.map((answer) => writeReleased.then(() => answer)))
+      },
+    })
+    return { store, releaseWrite }
   }
 
   /** A server error for requests to `path`. */
@@ -839,6 +864,102 @@ describe('Settings → Apps, resetting the home screen', () => {
     fireEvent.click(resetButton())
     await screen.findByRole('dialog')
     expect(screen.queryByText('Your change wasn’t saved. Try again in a moment.')).toBeNull()
+  })
+
+  test('sends focus back to its button once after a failure: a later Add still sends it to the list', async () => {
+    const { store, releaseWrite } = servingFailedThenHeldWrite()
+    renderAppsList()
+
+    await resetAndConfirm()
+    await waitFor(() => {
+      expect(document.activeElement).toBe(resetButton())
+    })
+    fireEvent.click(screen.getByRole('button', { name: `Add ${LISTER.name} to home screen` }))
+    await waitFor(() => {
+      expect(resetButton()).toHaveProperty('disabled', true)
+    })
+    releaseWrite()
+
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(
+        Option.some(HomeScreen.withApp(arranged, LISTER.softwareId))
+      )
+    })
+    await waitFor(() => {
+      expect(resetButton()).toHaveProperty('disabled', false)
+    })
+    expect(document.activeElement?.textContent).toBe('On your home screen')
+  })
+
+  test('after a failure, a later change made elsewhere on the page leaves focus where the reader put it', async () => {
+    const { store, releaseWrite } = servingFailedThenHeldWrite()
+    const queryClient = renderAppsList()
+    // Another part of the page, changing the home screen through the same queue.
+    const elsewhere: { changes?: ReturnType<typeof useHomeScreenChanges> } = {}
+    const ElsewhereOnPage = (): null => {
+      elsewhere.changes = useHomeScreenChanges()
+      return null
+    }
+    renderInDom(
+      <QueryClientProvider client={queryClient}>
+        <ElsewhereOnPage />
+      </QueryClientProvider>
+    )
+
+    await resetAndConfirm()
+    await waitFor(() => {
+      expect(document.activeElement).toBe(resetButton())
+    })
+    const addBookmark = screen.getByRole('link', { name: 'Add bookmark' })
+    addBookmark.focus()
+    act(() => {
+      elsewhere.changes?.changeHomeScreen((homeScreen) =>
+        HomeScreen.withApp(homeScreen, LISTER.softwareId)
+      )
+    })
+    await waitFor(() => {
+      expect(resetButton()).toHaveProperty('disabled', true)
+    })
+    releaseWrite()
+
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(
+        Option.some(HomeScreen.withApp(arranged, LISTER.softwareId))
+      )
+    })
+    await waitFor(() => {
+      expect(resetButton()).toHaveProperty('disabled', false)
+    })
+    expect(document.activeElement).toBe(addBookmark)
+  })
+
+  test('names the hidden entries of a newer launcher among what it clears', async () => {
+    const store = homeScreenStore(
+      Option.some(
+        storedHomeScreenResource(
+          {
+            ...arranged,
+            entries: [...arranged.entries, { type: 'unknown-entry', json: { type: 'folder' } }],
+          },
+          1
+        )
+      )
+    )
+    stubServer((request) =>
+      store.answer(request).pipe(
+        Option.orElse(() => listingClients([APP_CATALOG, SERVER_DOCS])(request)),
+        Option.orElse(() => servingServerCatalog(request)),
+        Option.getOrElse(() => servingNothingElse(request))
+      )
+    )
+    renderAppsList()
+    await screen.findByText('1 item from a newer version of the launcher is hidden.')
+
+    fireEvent.click(resetButton())
+
+    expect((await screen.findByRole('dialog')).textContent).toContain(
+      'Your home screen’s apps, bookmarks and the apps you chose to keep off it are cleared. The 1 item from a newer version of the launcher, hidden here, goes too. It starts again'
+    )
   })
 
   test('writes nothing and says so when the server’s own catalog can’t be read', async () => {
