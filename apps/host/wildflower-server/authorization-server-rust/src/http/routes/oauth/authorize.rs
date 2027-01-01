@@ -329,30 +329,31 @@ pub(super) async fn handle_authorize_request(
     };
     let session_token_grant = browser_session.granted();
     let issuer = code_authorization_starter.issuer();
-    let next_step = code_authorization_starter.start(
-        &AuthorizeRequest {
-            response_type: &params.response_type,
-            code_challenge_method: &params.code_challenge_method,
-            client_id: &params.client_id,
-            scope: &params.scope,
-            code_challenge: &params.code_challenge,
-            redirect_uri: &params.redirect_uri,
-            client_state: &params.state,
-            launch: params.launch.as_deref(),
-            aud: params.aud.as_deref(),
-            session_token_grant: &session_token_grant,
-            can_decide_consents: can_decide_consents(browser_session),
-            may_raise_for_owner: &may_raise_for_owner,
-            sid: browser_sid,
-            reviews_session_shortfall: params.prompts_consent(),
-        },
-        FreshIds {
-            request_id: Uuid::new_v4().to_string(),
-            code: generate_authorization_code(),
-        },
-        chrono::Utc::now(),
-    );
-    let next_step = next_step.map_err(|error| AuthorizeError::from_start_error(issuer, error))?;
+    let next_step = code_authorization_starter
+        .start(
+            &AuthorizeRequest {
+                response_type: &params.response_type,
+                code_challenge_method: &params.code_challenge_method,
+                client_id: &params.client_id,
+                scope: &params.scope,
+                code_challenge: &params.code_challenge,
+                redirect_uri: &params.redirect_uri,
+                client_state: &params.state,
+                launch: params.launch.as_deref(),
+                aud: params.aud.as_deref(),
+                session_token_grant: &session_token_grant,
+                can_decide_consents: can_decide_consents(browser_session),
+                may_raise_for_owner: &may_raise_for_owner,
+                sid: browser_sid,
+                reviews_session_shortfall: params.prompts_consent(),
+            },
+            FreshIds {
+                request_id: Uuid::new_v4().to_string(),
+                code: generate_authorization_code(),
+            },
+            chrono::Utc::now(),
+        )
+        .map_err(|error| AuthorizeError::from_start_error(issuer, error))?;
     Ok(found_redirect(&next_step_location(issuer, next_step, "")))
 }
 
