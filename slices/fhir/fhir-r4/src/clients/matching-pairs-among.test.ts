@@ -5,9 +5,9 @@ import { describe, expect, it } from 'vite-plus/test'
 import { HumanNameAgreement } from '../data-types/index.ts'
 import { type FhirResource, FhirResourceSchema } from '../resources/index.ts'
 import * as EvidenceOfDifferentEntities from './evidence-of-different-entities.ts'
-import { matchingPairsAmong } from './grade-candidates.ts'
 import * as HumanNameMatching from './human-name-matching.ts'
 import * as MatchBasis from './match-basis.ts'
+import { matchingPairsAmong } from './matching-pairs-among.ts'
 
 const HEALTH_CARD = 'https://province.example/health-card'
 

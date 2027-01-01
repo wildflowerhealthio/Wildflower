@@ -325,7 +325,7 @@ One name **covers** another (`HumanName.isCoveredBy(name, coveringName)`) when i
 - Two that share a qualified identifier are a match by identifier (`MatchBasis.ByIdentifier`). `recordsWithIdentifier` is 1: several accounts of one person are expected in a batch, so a third with the number says nothing against the two. With nothing at odds the pair is `certain`; born on different days, or with names at odds, it is `possible`. No patient is compared.
 - Any other two whose names agree by their type's rule are a match by name only (`MatchBasis.ByNameOnly`). A rule can read one way only, as "Tyra Banks" is covered by "Tyra Belle Banks" and not the other way round, so it is asked both ways and the most agreement stands.
 
-Only those that share an identifier or a **name comparison key** are compared (`HumanNameMatching.nameComparisonKeysOf`): each family name as it compares, and a Patient's birth date. Two whose names agree on anything share one, so no match is missed. No other type is compared.
+Only those that share an identifier or a **comparison key** of their type are compared (`HumanNameMatching.comparisonKeysOf`): each family name as it compares, and a Patient's birth date. Two whose names agree on anything share one, so no match is missed. No other type is compared.
 
 ## Cursors are opaque server state
 
