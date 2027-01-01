@@ -60,6 +60,14 @@ interface Rule {
     queryResource: FhirResource,
     storedResource: FhirResource
   ) => Option.Option<HumanNameAgreement.Type>
+  /**
+   * The keys the name candidates of `resource` are looked up by in a list of
+   * resources, as {@link searchNameCandidates} searches for them in the
+   * store: two resources of the type whose names agree on anything share
+   * one, so only those that share one are worth comparing. None for one of
+   * another type.
+   */
+  readonly candidateLookupKeysOf: (resource: FhirResource) => readonly string[]
 }
 
 /** The parts of a {@link Rule} as written for resources of `TResourceType` alone. */
@@ -72,6 +80,9 @@ interface RuleOfType<TResourceType extends MatchedResourceType> {
     queryResource: MatchQuery.ResourceOf<TResourceType>,
     storedResource: MatchQuery.ResourceOf<TResourceType>
   ) => Option.Option<HumanNameAgreement.Type>
+  readonly candidateLookupKeysOf: (
+    resource: MatchQuery.ResourceOf<TResourceType>
+  ) => readonly string[]
 }
 
 /**
@@ -93,6 +104,8 @@ const makeRule = <TResourceType extends MatchedResourceType>(
       isOfRuledType(queryResource) && isOfRuledType(storedResource)
         ? ruleOfType.nameAgreement(queryResource, storedResource)
         : Option.none(),
+    candidateLookupKeysOf: (resource) =>
+      isOfRuledType(resource) ? ruleOfType.candidateLookupKeysOf(resource) : [],
   }
 }
 
@@ -193,6 +206,12 @@ const nameAgreementOfPatients = (
   return agreeOnBothNames ? Option.some(HumanNameAgreement.FamilyAndGivenUndated()) : Option.none()
 }
 
+/** The family names of `resource`'s names that can be compared, as they compare (`HumanName.comparablesOf`). */
+const comparableFamilyNamesOf = ({
+  name,
+}: MatchQuery.ResourceOf<MatchedResourceType>): readonly string[] =>
+  HumanName.comparablesOf(name).map(({ family }) => family)
+
 /**
  * Every {@link MatchedResourceType}'s {@link Rule}. A type
  * without a row is matched by identifier only.
@@ -204,11 +223,17 @@ const rulesByType: {
     searchNameCandidates: searchPatientsBornOnOrOfFamily,
     canCompareByName: ({ name }) => HumanName.hasComparable(name),
     nameAgreement: nameAgreementOfPatients,
+    // Patients of different families agree only when born on the same day.
+    candidateLookupKeysOf: (patient) => [
+      ...Option.toArray(Option.fromNullable(patient.birthDate)),
+      ...comparableFamilyNamesOf(patient),
+    ],
   }),
   Practitioner: makeRule('Practitioner', {
     searchNameCandidates: (queryResources) => searchByFamily('Practitioner', queryResources),
     canCompareByName: ({ name }) => HumanName.hasComparable(name),
     nameAgreement: Practitioner.nameAgreementBetween,
+    candidateLookupKeysOf: comparableFamilyNamesOf,
   }),
 }
 
@@ -218,7 +243,7 @@ const isMatchedResourceType = <TResourceType extends ResourceType.Type>(
 ): resourceType is TResourceType & MatchedResourceType => Object.hasOwn(rulesByType, resourceType)
 
 /** The name-matching rule of `resource`'s type; `None` for a type matched by identifier only. */
-const ruleOf = (resource: FhirResource): Option.Option<Rule> => {
+const nameMatchingRuleOf = (resource: FhirResource): Option.Option<Rule> => {
   const { resourceType } = resource
   return isMatchedResourceType(resourceType)
     ? Option.some(rulesByType[resourceType])
@@ -232,7 +257,7 @@ const ruleOf = (resource: FhirResource): Option.Option<Rule> => {
  * `false` for a type matched by identifier only.
  */
 const canCompare = (queryResource: FhirResource): boolean =>
-  Option.exists(ruleOf(queryResource), (rule) => rule.canCompareByName(queryResource))
+  Option.exists(nameMatchingRuleOf(queryResource), (rule) => rule.canCompareByName(queryResource))
 
 /**
  * What the names of `storedResource` agree with `queryResource`'s on, by the
@@ -244,7 +269,46 @@ const agreementBetween = (
   queryResource: FhirResource,
   storedResource: FhirResource
 ): Option.Option<HumanNameAgreement.Type> =>
-  Option.flatMap(ruleOf(queryResource), (rule) => rule.nameAgreement(queryResource, storedResource))
+  Option.flatMap(nameMatchingRuleOf(queryResource), (rule) =>
+    rule.nameAgreement(queryResource, storedResource)
+  )
+
+/**
+ * What the names of `first` and `second` agree on when neither is a query
+ * and neither is stored: each is taken as the query in turn
+ * ({@link agreementBetween}), and the most agreement found stands. `None`
+ * when they agree on nothing either way.
+ *
+ * @remarks
+ * {@link agreementBetween} can answer differently when its two resources are
+ * swapped: it asks whether the stored name has every given name of the
+ * query's. Take two Patients born on the same day. "Tyra Belle Banks" has
+ * every one of "Tyra Banks", so they agree on family and given names; "Tyra
+ * Banks" lacks "Belle", so the other way round they agree on the family name
+ * only. Here the answer is family and given names, whichever of the two is
+ * `first`.
+ */
+const agreementEitherWay = (
+  first: FhirResource,
+  second: FhirResource
+): Option.Option<HumanNameAgreement.Type> => {
+  const agreementWithFirstAsQuery = agreementBetween(first, second)
+  const agreementWithSecondAsQuery = agreementBetween(second, first)
+  return HumanNameAgreement.mostAgreementOf(
+    Array.getSomes([agreementWithFirstAsQuery, agreementWithSecondAsQuery])
+  )
+}
+
+/**
+ * The keys the name candidates of `resource` are looked up by in a list of
+ * resources, by its type's rule ({@link Rule.candidateLookupKeysOf}); none
+ * for a type matched by identifier only.
+ */
+const candidateLookupKeysOf = (resource: FhirResource): readonly string[] =>
+  nameMatchingRuleOf(resource).pipe(
+    Option.map((rule) => rule.candidateLookupKeysOf(resource)),
+    Option.getOrElse(() => [])
+  )
 
 /**
  * The name candidates of those of `queryResources` of `resourceType`, by its
@@ -255,5 +319,12 @@ const searchCandidatesOfType = (
   queryResources: readonly FhirResource[]
 ): NameCandidateSearchEffect => rulesByType[resourceType].searchNameCandidates(queryResources)
 
-export { agreementBetween, canCompare, isMatchedResourceType, searchCandidatesOfType }
+export {
+  agreementBetween,
+  agreementEitherWay,
+  canCompare,
+  isMatchedResourceType,
+  candidateLookupKeysOf,
+  searchCandidatesOfType,
+}
 export type { MatchedResourceType }
