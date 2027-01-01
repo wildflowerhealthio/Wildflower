@@ -11,7 +11,9 @@ import {
   type MatchingPair,
   matchingPairsAmong,
 } from '@wildflowerhealthio/fhir-r4/clients'
-import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
+import { HumanName } from '@wildflowerhealthio/fhir-r4/data-types'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
+import { dedupeInOrderBy, onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Graph, HashSet, Option, Order, pipe } from 'effect'
 
 import type * as RecordWithMatches from '../candidates/record-with-matches.ts'
@@ -34,8 +36,8 @@ interface Type {
   readonly recordKeys: readonly RecordKey.Type[]
   /** Each two of them that match, and on what: why they are asked about. */
   readonly matchingPairs: readonly MatchingPair<RecordKey.Type>[]
-  /** Those presumed to be one person before anyone answers ({@link presumedOnePersonAmong}), in merge order; none when that is not clear. */
-  readonly tickedAtFirst: readonly RecordKey.Type[]
+  /** Those presumed to be one person before anyone answers ({@link recordsPresumedOnePerson}), in merge order, who start ticked; none when that is not clear. */
+  readonly presumedOnePerson: readonly RecordKey.Type[]
 }
 
 /**
@@ -73,7 +75,8 @@ const groupsLinkedBy = (
  * @remarks
  * Among the doctors of one import, a shared family name is most likely one
  * doctor: "Dr. Smith", "J. Smith" and "John Smith". "Anna Lee" and "Ben
- * Lee" are no match at all.
+ * Lee" match only when they share an identifier, and are then at odds
+ * ({@link areAnyTwoAtOdds}).
  */
 const isPresumedOnePerson = ({
   pair: [first],
@@ -82,20 +85,50 @@ const isPresumedOnePerson = ({
   IncomingResource.resourceTypeOf(first) === 'Practitioner' ||
   MatchGrade.isPresumedMatch(MatchBasis.gradeOf(basis))
 
-/** Whether any two of `records` are evidently different people (`EvidenceOfDifferentEntities.betweenResources`). */
-const areAnyTwoAtOdds = (records: readonly IncomingRecord.Type[]): boolean =>
-  records.some((first, index) =>
-    records
-      .slice(index + 1)
-      .some((second) =>
-        Option.isSome(
-          EvidenceOfDifferentEntities.betweenResources(
-            IncomingResource.resourceOf(first),
-            IncomingResource.resourceOf(second)
-          )
-        )
-      )
+/** A name written only as text, with the family and given names read from it (`HumanName.partsOf`); any other as it is. */
+const withPartsRead = (name: typeof HumanName.Schema.Type): typeof HumanName.Schema.Type =>
+  Option.match(HumanName.partsOf(name), {
+    onNone: () => name,
+    onSome: ({ family, given }) => (name.family === null ? { ...name, family, given } : name),
+  })
+
+/** `resource` with each name of a person in parts ({@link withPartsRead}). */
+const withNamesInParts = (resource: FhirResourceWithoutId): FhirResourceWithoutId =>
+  resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
+    ? { ...resource, name: resource.name.map(withPartsRead) }
+    : resource
+
+/** The names and birth date `resource` states, as text: what two people are at odds by. */
+const namesAndBirthDateTextOf = (resource: FhirResourceWithoutId): string =>
+  JSON.stringify([
+    'name' in resource ? resource.name : null,
+    'birthDate' in resource ? resource.birthDate : null,
+  ])
+
+/**
+ * Whether any two of `records` could not be one person, by their names and
+ * birth dates (`EvidenceOfDifferentEntities.betweenResources`).
+ *
+ * @remarks
+ * A name written only as text is at odds with none there, since which of
+ * its words is the family name is a guess. Here the guess is taken
+ * ({@link withNamesInParts}): a wrong one leaves a person unticked, and
+ * without it two people can start ticked as one.
+ *
+ * Of the records that state the same names and birth date only the first is
+ * compared: many files of one person write them in a few ways.
+ */
+const areAnyTwoAtOdds = (records: readonly IncomingRecord.Type[]): boolean => {
+  const resources = dedupeInOrderBy(
+    records.map((record) => withNamesInParts(IncomingResource.resourceOf(record))),
+    namesAndBirthDateTextOf
   )
+  return resources.some((first, index) =>
+    resources
+      .slice(index + 1)
+      .some((second) => Option.isSome(EvidenceOfDifferentEntities.betweenResources(first, second)))
+  )
+}
 
 /**
  * Those of `records` presumed to be one person: the records the presumed
@@ -104,7 +137,7 @@ const areAnyTwoAtOdds = (records: readonly IncomingRecord.Type[]): boolean =>
  * reviewer's to say, and none when two of the group are at odds
  * ({@link areAnyTwoAtOdds}).
  */
-const presumedOnePersonAmong = (
+const recordsPresumedOnePerson = (
   records: readonly IncomingRecord.Type[],
   matchingPairs: readonly MatchingPair<IncomingRecord.Type>[]
 ): readonly IncomingRecord.Type[] =>
@@ -129,7 +162,7 @@ const questionAbout = (
       pair: [RecordKeyed.keyOf(first), RecordKeyed.keyOf(second)],
       basis,
     })),
-    tickedAtFirst: presumedOnePersonAmong(records, pairsAskedAbout).map(RecordKeyed.keyOf),
+    presumedOnePerson: recordsPresumedOnePerson(records, pairsAskedAbout).map(RecordKeyed.keyOf),
   }
 }
 

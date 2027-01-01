@@ -73,7 +73,7 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Same-person question**: which of a group of incoming records are one
   person (`SamePersonQuestion`). It is asked once for all the Patients, or all
   the Practitioners, of an import that match each other, straight or through
-  others, when the server may hold none of them. Those presumed to be one
+  others, only when none of them has a match on the server. Those presumed to be one
   start ticked.
 - **Contribution**: what one incoming record brings to the existing record
   it merges into (`Contribution`). A merge that takes no field still

@@ -7,7 +7,9 @@ import { groupFileSetRecords } from '../../planning/plan-batch/group-file-set-re
 import {
   detached,
   fileSetRecordOf,
+  observationWire,
   OTHER_SOURCE,
+  SOURCE,
   stored,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
@@ -27,6 +29,8 @@ interface WrittenPerson {
   readonly resourceType?: 'Patient' | 'Practitioner'
   readonly family?: string
   readonly given?: readonly string[]
+  /** The whole name as text, in place of its parts. */
+  readonly text?: string
   readonly birthDate?: string
   readonly healthCard?: string
   /** Whether no file holds the person, and a reference only names them. */
@@ -46,6 +50,7 @@ const recordOf = ({
   resourceType = 'Patient',
   family = 'Banks',
   given = ['Tyra'],
+  text,
   birthDate,
   healthCard,
   isImplied = false,
@@ -53,7 +58,7 @@ const recordOf = ({
   fileSetRecordOf(
     detached({
       resourceType,
-      name: [{ family, given }],
+      name: [text === undefined ? { family, given } : { text }],
       birthDate,
       identifier: [
         { system: OTHER_SOURCE, value: `account-in-${fileName}` },
@@ -65,13 +70,32 @@ const recordOf = ({
     { isImplied }
   )
 
-/** Each question about `people`. `heldByServer` names the files whose person has a match on the server. */
+/** A result in `fileName` of the person it holds, whom it names by their account number there. */
+const resultOfPersonIn = (fileName: string): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({
+      ...observationWire,
+      identifier: [{ system: SOURCE, value: `result-in-${fileName}` }],
+      subject: {
+        type: 'Patient',
+        identifier: { system: OTHER_SOURCE, value: `account-in-${fileName}` },
+      },
+    }),
+    `result-in-${fileName}`,
+    fileName
+  )
+
+/** Each question about `people`. `heldByServer` names the files whose person has a match on the server, only a possible one, and `referenced` those whose person another record references. */
 const questionsAbout = (
   people: readonly WrittenPerson[],
-  heldByServer: readonly string[] = []
+  heldByServer: readonly string[] = [],
+  referenced: readonly string[] = []
 ): readonly QuestionByFileName[] => {
   const fileSetRecords = people.map(recordOf)
-  const { records, recordReferences } = groupFileSetRecords(fileSetRecords)
+  const { records, recordReferences } = groupFileSetRecords([
+    ...fileSetRecords,
+    ...referenced.map(resultOfPersonIn),
+  ])
   const fileNameOf = (key: RecordKeyed.Type): string =>
     Option.getOrThrow(
       Option.map(
@@ -81,10 +105,13 @@ const questionsAbout = (
         ([{ fileName }]) => fileName
       )
     )
+  const keysHeldByServer = Arr.zip(people, fileSetRecords)
+    .filter(([{ fileName }]) => heldByServer.includes(fileName))
+    .map(([, record]) => RecordKeyed.keyOf(record))
   const serverMatch = {
     resource: stored({ ...tyraWire('tyra'), id: 'p-1' }),
     basis: MatchBasis.ByIdentifier({
-      recordsWithIdentifier: 1,
+      recordsWithIdentifier: 2,
       nameAgreement: Option.none(),
       evidenceOfDifferentEntities: Option.none(),
       gradeOfPatientMatch: Option.none(),
@@ -92,12 +119,15 @@ const questionsAbout = (
   }
   return SamePersonQuestion.questionsAmong(
     records.map((record) =>
-      RecordWithMatches.make(record, heldByServer.includes(fileNameOf(record)) ? [serverMatch] : [])
+      RecordWithMatches.make(
+        record,
+        keysHeldByServer.some((key) => RecordKeyed.sameKey(key, record)) ? [serverMatch] : []
+      )
     ),
     recordReferences
-  ).map(({ recordKeys, tickedAtFirst, matchingPairs }) => ({
+  ).map(({ recordKeys, presumedOnePerson, matchingPairs }) => ({
     askedAbout: recordKeys.map(fileNameOf),
-    ticked: tickedAtFirst.map(fileNameOf),
+    ticked: presumedOnePerson.map(fileNameOf),
     pairs: matchingPairs.map(({ pair: [first, second], basis }) => [
       fileNameOf(first),
       fileNameOf(second),
@@ -154,12 +184,15 @@ describe('SamePersonQuestion.questionsAmong', () => {
     ])
   })
 
-  it('should ask nothing about an implied record nothing references, which is not written', () => {
+  it('should ask about an implied record, after the decoded ones, only when another record references it', () => {
+    // Arrange
+    const people = [{ ...clinic, isImplied: true }, lab]
+
     // Act & Assert
-    expect([
-      questionsAbout([lab, clinic]).length,
-      questionsAbout([lab, { ...clinic, isImplied: true }]).length,
-    ]).toEqual([1, 0])
+    expect([questionsAbout(people), questionsAbout(people, [], ['clinic'])]).toMatchObject([
+      [],
+      [{ askedAbout: ['lab', 'clinic'] }],
+    ])
   })
 
   it('should tick none when several people are each likely, since which is meant is not known', () => {
@@ -172,7 +205,7 @@ describe('SamePersonQuestion.questionsAmong', () => {
   })
 
   it('should tick none when two linked as one person are at odds', () => {
-    // Arrange: each is likely the one between them, and they were born on different days
+    // Arrange: each could be the one between them, who states no given name, and they share a number
     const between = {
       fileName: 'between',
       resourceType: 'Practitioner',
@@ -186,6 +219,32 @@ describe('SamePersonQuestion.questionsAmong', () => {
     expect(questionsAbout([between, anna, ben])).toMatchObject([
       { askedAbout: ['between', 'anna', 'ben'], ticked: [] },
     ])
+  })
+
+  it('should tick none when two linked through an undated record were born on different days', () => {
+    // Arrange: all three share a health card number
+    const undated = { ...pharmacy, healthCard: '1234' }
+
+    // Act & Assert
+    expect(questionsAbout([undated, lab, { ...namesake, healthCard: '1234' }])).toMatchObject([
+      { askedAbout: ['pharmacy', 'lab', 'namesake'], ticked: [] },
+    ])
+  })
+
+  it.each([
+    [['Dr. Smith', 'Anna Smith', 'Ben Smith'], []],
+    [['J. Smith', 'John Smith', 'Jane Smith'], []],
+    [
+      ['Dr. Smith', 'J. Smith', 'John Smith'],
+      ['Dr. Smith', 'J. Smith', 'John Smith'],
+    ],
+  ])('should tick, of doctors named only as text %j, %j', (names, ticked) => {
+    // Act & Assert
+    expect(
+      questionsAbout(
+        names.map((text) => ({ fileName: text, resourceType: 'Practitioner' as const, text }))
+      )
+    ).toMatchObject([{ askedAbout: names, ticked }])
   })
 
   it('should tick doctors who share a family name and could be one', () => {
