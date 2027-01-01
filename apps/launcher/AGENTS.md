@@ -189,12 +189,17 @@ the host runs, in
     own catalog lists, nothing kept off, so Home offers every other set-up app
     again), queued with the page's other changes
     (`useHomeScreenChanges`' `resetHomeScreen`) and over the home screen as
-    read once its turn comes. Unlike a change it shows only once stored,
-    clearing the failure of an earlier change, and focus then goes to the
-    home screen's list. A failed reset is said above its button and the home
-    screen read again, and focus goes back to the button once, when it can be
-    pressed; asking again clears the failure. It changes nothing of the apps
-    set up on the server.
+    read once its turn comes (the first run's, when none is stored; one this
+    build may not change fails it, as it fails a change). Unlike a change it
+    shows only once stored, clearing the failure of an earlier change, and
+    focus then goes to the home screen's list. A failed reset is said above
+    its button, opening "Your home screen wasn’t reset.", and the home screen
+    read again; focus goes back to the button once, when it can be pressed;
+    asking again, or the page's next change, clears the failure. Home's new
+    start and the reset share `runStartNewHomeScreen` (`first-run.ts`), and
+    every write that needs the set-up apps reads them with
+    `readSetUpAppsOnPage`. It changes nothing of the apps set up on the
+    server.
     The page's "+" adds a bookmark, and a bookmark's page edits or removes it, focus then going
     to the list's heading. Removing a tile in edit mode is announced in a
     live region of its own (dnd-kit's takes only drag announcements); Dismiss

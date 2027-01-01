@@ -84,7 +84,14 @@ const LAUNCHER_STALE_TIME_MS = 5 * 60 * 1000
 const AppsListUnderTest = (): JSX.Element => {
   const { data: storedHomeScreen } = useQuery(homeScreenQueryOptions(testRunAuthed))
   const setUpAppsOnPage = useSetUpAppsReading()
-  const { changeHomeScreen, resetHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
+  const {
+    changeHomeScreen,
+    resetHomeScreen,
+    resetFailure,
+    dismissResetFailure,
+    isSaving,
+    saveFailure,
+  } = useHomeScreenChanges()
   return storedHomeScreen === undefined ? (
     <p>Reading your apps…</p>
   ) : (
@@ -96,6 +103,8 @@ const AppsListUnderTest = (): JSX.Element => {
           changeHomeScreen((homeScreen) => HomeScreen.withApp(homeScreen, softwareId))
         },
         resetHomeScreen,
+        resetFailure,
+        dismissResetFailure,
         isSaving,
         saveFailure,
       }}
@@ -161,6 +170,8 @@ const homeScreenEditsRecording = (
     added.push(softwareId)
   },
   resetHomeScreen: () => Promise.resolve(),
+  resetFailure: Option.none(),
+  dismissResetFailure: () => undefined,
   isSaving: false,
   saveFailure: Option.none(),
 })
@@ -828,7 +839,7 @@ describe('Settings → Apps, resetting the home screen', () => {
     await resetAndConfirm()
 
     const alert = await screen.findByText(
-      /Your change wasn’t saved because your home screen was changed/
+      /Your home screen wasn’t reset. It was changed in another tab or on another device/
     )
     await waitFor(() => {
       expect(screen.queryByText('My clinic')).toBeNull()
@@ -851,7 +862,7 @@ describe('Settings → Apps, resetting the home screen', () => {
 
     await resetAndConfirm()
 
-    const alert = await screen.findByText('Your change wasn’t saved. Try again in a moment.')
+    const alert = await screen.findByText('Your home screen wasn’t reset. Try again in a moment.')
     await waitFor(() => {
       expect(document.activeElement).toBe(resetButton())
     })
@@ -863,7 +874,7 @@ describe('Settings → Apps, resetting the home screen', () => {
 
     fireEvent.click(resetButton())
     await screen.findByRole('dialog')
-    expect(screen.queryByText('Your change wasn’t saved. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('Your home screen wasn’t reset. Try again in a moment.')).toBeNull()
   })
 
   test('sends focus back to its button once after a failure: a later Add still sends it to the list', async () => {
@@ -933,6 +944,27 @@ describe('Settings → Apps, resetting the home screen', () => {
     expect(document.activeElement).toBe(addBookmark)
   })
 
+  test('a later change starting clears the reset’s failure, so a failed Add shows its own notice alone', async () => {
+    const store = serving({
+      answerFirst: ({ method }) =>
+        method === 'PUT' ? Option.some(new Response('', { status: 500 })) : Option.none(),
+    })
+    renderAppsList()
+
+    await resetAndConfirm()
+    await screen.findByText('Your home screen wasn’t reset. Try again in a moment.')
+    fireEvent.click(screen.getByRole('button', { name: `Add ${LISTER.name} to home screen` }))
+
+    await screen.findByText('Your change wasn’t saved. Try again in a moment.')
+    expect([
+      screen.getAllByRole('alert').map(({ textContent }) => textContent),
+      store.storedHomeScreen(),
+    ]).toEqual([
+      ['⚠Error: Your change wasn’t saved. Try again in a moment.'],
+      Option.some(arranged),
+    ])
+  })
+
   test('names the hidden entries of a newer launcher among what it clears', async () => {
     const store = homeScreenStore(
       Option.some(
@@ -968,7 +1000,7 @@ describe('Settings → Apps, resetting the home screen', () => {
 
     await resetAndConfirm()
 
-    await screen.findByText('Your change wasn’t saved. Try again in a moment.')
+    await screen.findByText('Your home screen wasn’t reset. Try again in a moment.')
     expect([store.writes(), store.storedHomeScreen()]).toEqual([[], Option.some(arranged)])
   })
 
@@ -978,7 +1010,7 @@ describe('Settings → Apps, resetting the home screen', () => {
 
     await resetAndConfirm()
 
-    await screen.findByText('Your change wasn’t saved. Try again in a moment.')
+    await screen.findByText('Your home screen wasn’t reset. Try again in a moment.')
     expect([store.writes(), store.storedHomeScreen()]).toEqual([[], Option.some(arranged)])
   })
 })
