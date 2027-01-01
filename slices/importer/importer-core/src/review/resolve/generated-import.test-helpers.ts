@@ -122,7 +122,11 @@ const ghost = fileSetRecordOf(detached(tyraWire('ghost')), 'ghost#placeholder', 
  */
 const GENERATED_FILE_SET_RECORDS: readonly FileSetRecord.Type[] = [
   generatedTyra,
-  fileSetRecordOf(detached(namedTyraWire({ gender: 'female' })), 'tyra', 'b.pdf'),
+  fileSetRecordOf(
+    detached(namedTyraWire({ gender: 'female', deceasedDateTime: '2020-01-01' })),
+    'tyra',
+    'b.pdf'
+  ),
   generatedOtherPatient,
   generatedPrescription,
   fileSetRecordOf(
@@ -230,6 +234,7 @@ const SERVER_RECORDS: Record.ReadonlyRecord<string, readonly FhirResourceWithId[
     stored({ ...namedTyraWire(), id: 'p-1' }),
     stored({ ...namedTyraWire(), id: 'p-2' }),
     stored({ ...namedTyraWire({ gender: 'female' }), id: 'p-1' }),
+    stored({ ...namedTyraWire({ deceasedBoolean: false }), id: 'p-3' }),
   ],
   Practitioner: [storedBrown],
   MedicationRequest: [storedPrescriptionWithStub],
@@ -242,7 +247,7 @@ const SERVER_RECORDS: Record.ReadonlyRecord<string, readonly FhirResourceWithId[
 
 /** The fields a merge into a record of each type can take, beside taking none. */
 const FIELDS_TAKEN: Record.ReadonlyRecord<string, readonly (readonly string[])[]> = {
-  Patient: [['gender'], ['gender', 'birthDate']],
+  Patient: [['gender'], ['gender', 'birthDate'], ['deceasedDateTime']],
   MedicationRequest: [['status', 'requester']],
   DocumentReference: [['content', 'subject']],
   Observation: [['subject', 'performer']],

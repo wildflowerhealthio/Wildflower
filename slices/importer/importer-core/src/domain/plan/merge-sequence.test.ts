@@ -155,12 +155,20 @@ describe('MergeSequence.existingWithContributionsApplied, an edit among the cont
           // Act
           const applied = MergeSequence.existingWithContributionsApplied([first, ...rest])
 
-          // Assert
-          expect(
-            applied.resourceType === 'Patient' &&
-              applied.deceasedBoolean !== null &&
-              applied.deceasedDateTime !== null
-          ).toBe(false)
+          // Assert — one form at most, and the existing record's stands while no contribution takes its field or states another
+          const isAnyFormTaken = contributions.some(
+            ([incomingForm, fieldsTaken]) =>
+              fieldsTaken.some((field) => field in incomingForm) ||
+              fieldsTaken.some((field) => field in existingForm)
+          )
+          const formsStated =
+            applied.resourceType === 'Patient'
+              ? [applied.deceasedBoolean, applied.deceasedDateTime].filter(
+                  (stated) => stated !== null
+                ).length
+              : 0
+          expect(formsStated).toBeLessThanOrEqual(1)
+          expect(isAnyFormTaken || formsStated === Object.keys(existingForm).length).toBe(true)
         }
       ),
       { numRuns: numRunsFor({ base: 100 }) }
