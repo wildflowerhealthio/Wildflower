@@ -95,9 +95,18 @@ the host runs, in
     set-up apps (`readSetUpAppsUnlessServerNeedsUpdate`); a server that
     doesn't advertise what the launcher needs gets one state saying it needs
     an update, the same on Settings → Apps, and nothing is read of its apps or
-    written (`WithSetUpApps`). The home screen (`routes/_auth/home/`) shows
-    the stored home screen's tiles in its order once those are read; only the
-    first run waits on the server's support beyond that. A first run (`home-screen/first-run.ts`, wherever it starts) says
+    written (`useSetUpAppsReading`). No page depends on the list of clients
+    as a whole: while it is unread, or its read failed (after the query
+    client's usual tries), Home and Settings → Apps show the home screen's
+    bookmarks, no app (nothing names one) and nothing offered to add, and say
+    above them "Couldn’t read the apps set up on your server. Try again in a
+    moment." with Try again (`SetUpAppsUnreadNotice`); a sign-in without the
+    scope to read it is named by the app's own renderer instead; no failure
+    is ever printed as it is; nothing is taken off the home screen; and a
+    launch of an app says the apps couldn't be read. The home screen
+    (`routes/_auth/home/`) shows the stored home screen's tiles in its order
+    once it is read; only the first run waits on the server's support beyond
+    that. A first run (`home-screen/first-run.ts`, wherever it starts) says
     "Setting up your home screen…". One rule, `homeScreenCanBeChanged`,
     decides whether any page offers to change the home screen: one a newer
     launcher saved shows only that, with a quiet "Check for a newer version";
@@ -124,8 +133,10 @@ the host runs, in
     from a newer launcher are hidden. Settings → Apps opens the App Catalog,
     where apps are added, when it is set up, or says that is where they are
     added; lists the home screen's entries; then lists the set-up apps not on
-    it ("Not on your home screen", by name), each with Add to home screen,
-    focus then following the app to the list above. Its "+" adds
+    it ("Not on your home screen", by name), each with Add to home screen
+    beneath its name and host, so a phone's width cuts neither, focus then
+    following the app to the list above. An app's row shows its logo; it
+    says to tap a bookmark only when one is listed. Its "+" adds
     a bookmark, and a bookmark's page edits or removes it, focus then going
     to the list's heading. Removing a tile in edit mode is announced in a
     live region of its own (dnd-kit's takes only drag announcements); Dismiss
