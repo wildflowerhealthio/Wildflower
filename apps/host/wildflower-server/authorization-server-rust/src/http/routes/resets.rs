@@ -3,9 +3,11 @@
 //! `wildflower/Token.d`, `wildflower/BrowserSession.d` and
 //! `wildflower/Client.d`). The body names which reset,
 //! `{ "reset": "approvals" }` or `{ "reset": "approvals_and_apps" }` (see
-//! [`AccessReset`]), and the answer is `204`. The caller's own bearer is
-//! ended by it, so the next call the caller makes is a `401`; its browser
-//! session, the `sid` its token carries, is kept.
+//! [`AccessReset`]), and the answer is `204`. A bearer issued to a client,
+//! the caller's included, is ended by it, so such a caller's next call is a
+//! `401`. The caller's browser session, the `sid` its token carries, is kept
+//! with what it holds: a caller presenting that session's cookie as its
+//! bearer keeps working.
 
 use std::sync::Arc;
 
@@ -40,15 +42,18 @@ struct ResetRequest {
 /// `POST /authorization/resets`, through `Scoped<LiveAccessResetter>`: carry
 /// out the reset the body names, keeping the browser session the caller's
 /// token was minted under, which `Authenticated<LiveSessionReader>` reads from
-/// the caller's own claims. `204 No Content`; every token issued before it,
-/// the caller's included, is refused from then on.
+/// the caller's own claims. `204 No Content`; every bearer issued to a client
+/// before it, the caller's included, is refused from then on, while the
+/// caller's browser session keeps what it holds.
 #[utoipa::path(
     post,
     tag = "Access management",
     path = "/resets",
     request_body = ResetRequest,
     responses(
-        (status = 204, description = "The server's access is started over; the caller signs in again"),
+        (status = 204, description = "The server's access is started over: a caller holding a bearer issued to a client signs in again, and the caller's browser session is kept"),
+        (status = 400, description = "The body isn't JSON; nothing is reset"),
+        (status = 422, description = "The body names no reset, or one that doesn't exist; nothing is reset"),
         (status = 500, description = "A store failed; logged, with no body"),
     ),
 )]

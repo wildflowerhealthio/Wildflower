@@ -8,6 +8,7 @@
 //! | every pending request, code and launch | deleted | deleted |
 //! | every browser session but the caller's | revoked | revoked |
 //! | limited-page acknowledgements | forgotten | forgotten |
+//! | the caller's browser session | kept, with what it holds | kept, with what it holds |
 //! | a client the server keeps ([`KeptClient`]) | untouched | host-ensured ones set back to their definition |
 //! | any other client | untouched, as widened | deleted |
 //!
@@ -16,17 +17,22 @@
 //!
 //! What holds afterwards:
 //!
-//! - Nothing issued before the reset can be used or refreshed, the caller's
-//!   own bearer included: the app that asked signs in again.
-//! - The caller's browser session is live, so the browser that asked is the
-//!   one that can approve that sign-in. A caller under no browser session
-//!   leaves none live.
+//! - No bearer issued to a client before the reset can be used or refreshed,
+//!   the caller's own included: the app that asked signs in again.
+//! - The caller's browser session is kept with everything it holds, so a
+//!   caller presenting that session's cookie as its bearer keeps working, and
+//!   the browser that asked is the one that can approve the app's sign-in. A
+//!   caller under no browser session leaves none live.
 //! - The Owner is never locked out: the host mints its sign-in codes in
-//!   process, and boot ensures the Launcher's and the Authorization app's
+//!   process, and one it minted in the last minute still signs the Owner's
+//!   device in; boot ensures the Launcher's and the Authorization app's
 //!   clients.
-//! - After [`AccessReset::ApprovalsAndApps`] the client list is what a new
-//!   server's is, less the two apps migration `0059` sets up once (the App
-//!   Catalog and Server Docs), which the launcher's Restore brings back.
+//! - After [`AccessReset::ApprovalsAndApps`] the client list is the clients
+//!   the server keeps: every other app set up on the server is removed,
+//!   whether the Owner added it or it came with the server. The App Catalog
+//!   and Server Docs come back from the launcher's Restore; any other app is
+//!   added again from the App Catalog, or asks the Owner as a new app the
+//!   next time it signs in.
 //!
 //! [`AccessResetter`](crate::domain::capabilities::access::resets::AccessResetter)
 //! carries a reset out.

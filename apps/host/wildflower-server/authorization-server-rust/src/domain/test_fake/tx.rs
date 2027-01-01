@@ -866,6 +866,16 @@ impl BrowserSessionsTx for FakeGrantTx<'_> {
         Ok(())
     }
 
+    fn forget_every_session_shortfall_acknowledgement(
+        &mut self,
+    ) -> Result<(), AuthorizationServerError> {
+        self.store
+            .session_shortfall_acknowledgements
+            .borrow_mut()
+            .clear();
+        Ok(())
+    }
+
     fn delete_browser_sessions_ended_before(
         &mut self,
         cutoff: DateTime<Utc>,

@@ -258,6 +258,20 @@ impl BrowserSessionsTx for SqliteGrantTx<'_> {
         Ok(())
     }
 
+    fn forget_every_session_shortfall_acknowledgement(
+        &mut self,
+    ) -> Result<(), AuthorizationServerError> {
+        diesel::delete(session_shortfall_acknowledgements::table)
+            .execute(&mut *self.conn)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure(
+                    "forget_every_session_shortfall_acknowledgement failed",
+                    e,
+                )
+            })?;
+        Ok(())
+    }
+
     /// Delete every browser session that expired or was revoked before `cutoff`
     /// and that no refresh-token family alive at `cutoff` names, returning how
     /// many went, and with them every limited-page acknowledgement whose session

@@ -206,8 +206,13 @@ fn define_host_ensured_client(
     registration: &HostEnsuredRegistration<'_>,
 ) -> Result<(), AuthorizationServerError> {
     let defined = registration.client();
-    let Some(stored) = tx.client_by_id(&defined.client_id)? else {
-        return tx.upsert_client(&defined);
+    let Some(stored) = tx
+        .client_by_id(&defined.client_id)
+        .map_err(in_step("read the client"))?
+    else {
+        return tx
+            .upsert_client(&defined)
+            .map_err(in_step("insert the client"));
     };
     let row = Client {
         name: stored.name.clone(),
@@ -224,14 +229,27 @@ fn define_host_ensured_client(
     if row == stored {
         return Ok(());
     }
-    tx.upsert_client(&row)?;
+    tx.upsert_client(&row)
+        .map_err(in_step("define the client"))?;
     if stored.disabled_at.is_some() {
-        tx.set_client_disabled(&row.client_id, None)?;
+        tx.set_client_disabled(&row.client_id, None)
+            .map_err(in_step("enable the client"))?;
     }
     if row.refresh_policy != stored.refresh_policy {
-        tx.set_client_refresh_policy(&row.client_id, &row.refresh_policy)?;
+        tx.set_client_refresh_policy(&row.client_id, &row.refresh_policy)
+            .map_err(in_step("tighten the client's refresh policy"))?;
     }
     Ok(())
+}
+
+/// Name the step of [`define_host_ensured_client`] a store failure came
+/// from, so a failed boot or reset says which: the failure becomes an
+/// [`AuthorizationServerError::Infrastructure`] whose context is `step` and
+/// whose source is the failure as it read.
+fn in_step(
+    step: &'static str,
+) -> impl FnOnce(AuthorizationServerError) -> AuthorizationServerError {
+    move |failure| AuthorizationServerError::infrastructure(step, failure)
 }
 
 #[cfg(test)]

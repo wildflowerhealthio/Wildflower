@@ -978,7 +978,7 @@
         "tags": [
           "Access management"
         ],
-        "summary": "`POST /authorization/resets`, through `Scoped<LiveAccessResetter>`: carry\nout the reset the body names, keeping the browser session the caller's\ntoken was minted under, which `Authenticated<LiveSessionReader>` reads from\nthe caller's own claims. `204 No Content`; every token issued before it,\nthe caller's included, is refused from then on.",
+        "summary": "`POST /authorization/resets`, through `Scoped<LiveAccessResetter>`: carry\nout the reset the body names, keeping the browser session the caller's\ntoken was minted under, which `Authenticated<LiveSessionReader>` reads from\nthe caller's own claims. `204 No Content`; every bearer issued to a client\nbefore it, the caller's included, is refused from then on, while the\ncaller's browser session keeps what it holds.",
         "operationId": "handle_create_reset",
         "requestBody": {
           "content": {
@@ -992,7 +992,10 @@
         },
         "responses": {
           "204": {
-            "description": "The server's access is started over; the caller signs in again"
+            "description": "The server's access is started over: a caller holding a bearer issued to a client signs in again, and the caller's browser session is kept"
+          },
+          "400": {
+            "description": "The body isn't JSON; nothing is reset"
           },
           "403": {
             "description": "The caller's token doesn't cover the scope this operation requires",
@@ -1003,6 +1006,9 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "The body names no reset, or one that doesn't exist; nothing is reset"
           },
           "500": {
             "description": "A store failed; logged, with no body"

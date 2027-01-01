@@ -81,8 +81,8 @@ impl<S: GrantStore> AccessResetter<S> {
     /// 2. in one write scope, everything in the table in [`AccessReset`]:
     ///    delete every grant, authorization code, request of every flow and
     ///    launch context, expire every client's refresh-token families,
-    ///    revoke every live browser session but `caller_sid`'s and forget what
-    ///    each went on past the limited page for; for
+    ///    revoke every live browser session but `caller_sid`'s and forget
+    ///    every limited-page acknowledgement; for
     ///    [`AccessReset::ApprovalsAndApps`], delete every client the reset
     ///    [`removes`](AccessReset::removes) and define the host-ensured ones
     ///    again ([`HostEnsuredApps::define_clients`]);
@@ -91,8 +91,10 @@ impl<S: GrantStore> AccessResetter<S> {
     ///    exchange that committed between the first move and the write minted
     ///    after it.
     ///
-    /// A failure before the write commits changes nothing but the epochs,
-    /// and a retry finishes the reset.
+    /// A failure before the write commits changes nothing but the epochs. A
+    /// failure after the first epoch move has already ended the caller's
+    /// bearer, so the retry that finishes the reset comes after the caller
+    /// signs in again.
     ///
     /// # Errors
     ///
@@ -121,11 +123,11 @@ impl<S: GrantStore> AccessResetter<S> {
                     tx.expire_refresh_token_families_for_client(&client.client_id, now)?;
                 }
                 for session in tx.live_browser_sessions(now)? {
-                    tx.forget_session_shortfall_acknowledgements(&session.sid)?;
                     if caller_sid != Some(session.sid.as_str()) {
                         tx.revoke_browser_session(&session.sid, now)?;
                     }
                 }
+                tx.forget_every_session_shortfall_acknowledgement()?;
                 if reset == AccessReset::ApprovalsAndApps {
                     for client in clients.iter().filter(|client| reset.removes(client)) {
                         tx.delete_client(&client.client_id)?;
