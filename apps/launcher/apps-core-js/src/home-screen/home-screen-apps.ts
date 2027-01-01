@@ -48,7 +48,13 @@ const makeHomeTiles = (
         )
   )
 
-const bySetUpAppName: Order.Order<SetUpApp> = Order.mapInput(Order.string, ({ name }) => name)
+/** Names as a reader expects them sorted: by the reader's language, case and accents aside. */
+const nameCollator = new Intl.Collator(undefined, { sensitivity: 'base' })
+
+const bySetUpAppName: Order.Order<SetUpApp> = Order.mapInput(
+  Order.make((self: string, that: string) => Order.number(nameCollator.compare(self, that), 0)),
+  ({ name }) => name
+)
 
 /** The apps of `setUpApps` that `homeScreen` doesn't show, by name. */
 const makeAppsNotOnHomeScreen = (

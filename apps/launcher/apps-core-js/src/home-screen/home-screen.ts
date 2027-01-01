@@ -17,6 +17,8 @@ import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { CryptoRandom } from '@wildflowerhealthio/kitchen-sink/crypto-random'
 import { Array, Effect, Option, Schema } from 'effect'
 
+import { SoftwareId } from '../set-up-apps/set-up-app.ts'
+
 /** Properties this build doesn't know, kept as they were read. */
 const KeptProperties = Schema.Record({ key: Schema.String, value: Schema.Unknown })
 
@@ -28,7 +30,7 @@ const KeptProperties = Schema.Record({ key: Schema.String, value: Schema.Unknown
 const App = Schema.Struct(
   {
     type: Schema.Literal('app'),
-    softwareId: Schema.NonEmptyTrimmedString,
+    softwareId: SoftwareId,
   },
   KeptProperties
 )

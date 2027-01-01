@@ -327,7 +327,7 @@ describe('a home screen this build can’t change', () => {
     expect(sent(requests).filter((request) => !request.startsWith('GET'))).toEqual([])
   })
 
-  test('saved at version 1 reads as damaged, and is replaced only once a new start is confirmed', async () => {
+  test('saved at version 1 reads as an older launcher’s, and a confirmed new start keeps its bookmarks', async () => {
     const versionOneText = JSON.stringify({
       version: 1,
       entries: [
@@ -336,6 +336,13 @@ describe('a home screen this build can’t change', () => {
           catalog: 'https://app-catalog.wildflowerhealth.io/',
           id: '51a557fd-12cb-427b-8136-5150f6ae5628',
           name: 'Wildflower Medications',
+        },
+        {
+          type: 'bookmark',
+          id: clinic.id,
+          name: clinic.name,
+          subtitle: 'Book a visit',
+          url: clinic.url,
         },
       ],
     })
@@ -353,18 +360,20 @@ describe('a home screen this build can’t change', () => {
     renderWithQueryClient(<HomeUnderTest />)
 
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Your saved home screen is damaged and can’t be shown.'
+      'Your home screen was saved by an older version of the launcher and can’t be shown.'
     )
     fireEvent.click(screen.getByRole('button', { name: 'Start a new home screen' }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText(/will be replaced/).textContent).toBe(
-      'Your saved home screen, bookmarks included, will be replaced by the apps that came with your server. This can’t be undone.'
+      'Your saved home screen will be replaced by the apps that came with your server, and your bookmarks kept. This can’t be undone.'
     )
     expect(store.storedHomeScreen()).toEqual(Option.none())
     fireEvent.click(within(dialog).getByRole('button', { name: 'Start a new home screen' }))
 
     await screen.findByRole('link', { name: 'Wildflower Server Docs' })
-    expect(store.storedHomeScreen()).toEqual(Option.some(FIRST_HOME_SCREEN))
+    expect(store.storedHomeScreen()).toEqual(
+      Option.some(HomeScreen.withBookmark(FIRST_HOME_SCREEN, clinic))
+    )
     expect(store.writes()).toEqual([{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }])
   })
 })
@@ -451,6 +460,42 @@ describe('tiles', () => {
     expect((await screen.findByText(/Nothing is on your home screen/)).textContent).toBe(
       'Nothing is on your home screen. Add the apps set up on your server in Settings, under Apps.'
     )
+  })
+
+  test('with none on the home screen and none set up on the server, say apps are added in the App Catalog', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([])))
+    stubServer(server(store, () => []))
+    renderWithQueryClient(<HomeUnderTest />)
+
+    expect((await screen.findByText(/Nothing is on your home screen/)).textContent).toBe(
+      'Nothing is on your home screen, and no app is set up on your server yet. Apps are added to your server in the App Catalog.'
+    )
+  })
+
+  test('take nothing off when the home screen is newer than the list of clients the page holds', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
+    let setUpApps: readonly SetUpApp[] = [APP_CATALOG]
+    stubServer(server(store, () => setUpApps))
+    renderWithQueryClient(<HomeUnderTest editing />)
+    const removeClinic = await screen.findByRole('button', {
+      name: 'Remove My clinic from home screen',
+    })
+
+    // Meanwhile, in another tab: the Server Docs set up, then put on the home screen.
+    setUpApps = [APP_CATALOG, SERVER_DOCS]
+    store.changeElsewhere(HomeScreen.make([appCatalog, serverDocs, clinic]))
+    fireEvent.click(removeClinic)
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Your change wasn’t saved because your home screen was changed in another tab'
+    )
+    await waitFor(() => {
+      expect(tileNames()).toEqual(['Wildflower App Catalog', 'Wildflower Server Docs', 'My clinic'])
+    })
+    expect([store.storedHomeScreen(), store.writes()]).toEqual([
+      Option.some(HomeScreen.make([appCatalog, serverDocs, clinic])),
+      [{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }],
+    ])
   })
 })
 
@@ -573,10 +618,58 @@ describe('a launch that didn’t open its app', () => {
     await waitFor(() => {
       expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([appCatalog])))
     })
+    // The page's read, the read again after the refusal, and the fresh read
+    // the change that takes the app off makes.
     expect([
       sent(requests).filter((request) => request === 'GET /authorization/clients').length,
       tileNames(),
-    ]).toEqual([2, ['Wildflower App Catalog']])
+    ]).toEqual([3, ['Wildflower App Catalog']])
+
+    // Its tile is gone, so Dismiss puts focus on the first tile left.
+    fireEvent.click(
+      within(await screen.findByRole('alert')).getByRole('button', { name: 'Dismiss' })
+    )
+    expect(document.activeElement).toBe(
+      screen.getByRole('link', { name: 'Wildflower App Catalog' })
+    )
+  })
+
+  test('of an app with two clients shows the server’s refusal in its words', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    stubServer((request) =>
+      request.path === '/$set-context'
+        ? Response.json(
+            {
+              resourceType: 'Parameters',
+              parameter: [
+                {
+                  name: 'outcome',
+                  resource: {
+                    resourceType: 'OperationOutcome',
+                    issue: [
+                      {
+                        severity: 'error',
+                        code: 'multiple-matches',
+                        details: { text: 'Several clients are registered for this app.' },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+            { status: 409, headers: { 'content-type': 'application/fhir+json' } }
+          )
+        : server(store, () => [SERVER_DOCS, { ...SERVER_DOCS, clientId: 'second' }])(request)
+    )
+    renderWithQueryClient(<HomeUnderTest />)
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Wildflower Server Docs' }))
+
+    const notice = await screen.findByRole('alert')
+    expect(Array.map([...notice.querySelectorAll('p')], (line) => line.textContent)).toEqual([
+      'Your server wouldn’t open Wildflower Server Docs.',
+      'Your server said: Several clients are registered for this app.',
+    ])
   })
 
   test('can be dismissed, focus going back to its tile, and does not come back from the URL', async () => {

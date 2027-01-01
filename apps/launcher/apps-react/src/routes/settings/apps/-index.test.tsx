@@ -1,8 +1,18 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { HomeScreen, HomeScreenText, type StoredHomeScreen } from '@wildflowerhealthio/apps-core-js'
+import { focusManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  HomeScreen,
+  HomeScreenText,
+  type SetUpApp,
+  type StoredHomeScreen,
+} from '@wildflowerhealthio/apps-core-js'
 import { Option } from 'effect'
-import type { ReactNode } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
+
+// The root context the `useRouteContext` mock reads; its `runAuthed` is set
+// below, once the test server's imports are in.
+const { routeContext } = vi.hoisted(() => ({ routeContext: { runAuthed: {} } }))
 
 // `index.tsx` calls `createFileRoute(...)` at import and its rows render
 // TanStack `<Link>`s; stub both so the body renders without a `RouterProvider`.
@@ -11,6 +21,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   return {
     ...actual,
     createFileRoute: () => (config: unknown) => config,
+    useRouteContext: ({ select }: { select: (context: unknown) => unknown }) =>
+      select(routeContext),
     Link: ({
       to,
       params,
@@ -28,8 +40,64 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   }
 })
 
-import { APP_CATALOG, SERVER_DOCS } from '../../../stub-server.test-helpers.tsx'
+import { useHomeScreenChanges } from '../../../home-screen/home-screen-changes.ts'
+import { homeScreenQueryOptions } from '../../../home-screen/home-screen-query.ts'
+import { setUpAppsQueryOptions } from '../../../set-up-apps/set-up-apps-query.ts'
+import {
+  APP_CATALOG,
+  homeScreenStore,
+  listingClients,
+  SERVER_DOCS,
+  servingNothingElse,
+  stubServer,
+  testRunAuthed,
+} from '../../../stub-server.test-helpers.tsx'
 import { AppsListBody } from './index.tsx'
+
+routeContext.runAuthed = testRunAuthed
+
+/** How long the launcher keeps a read fresh unless a query says otherwise (`launcher-web`'s `query-client.ts`). */
+const LAUNCHER_STALE_TIME_MS = 5 * 60 * 1000
+
+/**
+ * Settings → Apps as its route shows it, reading the home screen and the
+ * apps set up on the test server through a query client with the
+ * launcher's defaults, and changing the home screen through the page's
+ * queue.
+ */
+const AppsListUnderTest = (): JSX.Element => {
+  const { data: storedHomeScreen } = useQuery(homeScreenQueryOptions(testRunAuthed))
+  const { data: setUpApps } = useQuery(setUpAppsQueryOptions(testRunAuthed))
+  const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
+  return storedHomeScreen === undefined || setUpApps === undefined ? (
+    <p>Reading your apps…</p>
+  ) : (
+    <AppsListBody
+      storedHomeScreen={storedHomeScreen}
+      setUpApps={setUpApps}
+      homeScreenEdits={{
+        addToHomeScreen: (softwareId) => {
+          changeHomeScreen((homeScreen) => HomeScreen.withApp(homeScreen, softwareId))
+        },
+        isSaving,
+        saveFailure,
+      }}
+      serverHasWhatTheLauncherNeeds={Option.some(true)}
+    />
+  )
+}
+
+/** Renders {@link AppsListUnderTest} in a query client with the launcher's defaults. */
+const renderAppsList = (): void => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: LAUNCHER_STALE_TIME_MS } },
+  })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <AppsListUnderTest />
+    </QueryClientProvider>
+  )
+}
 
 const clinic: HomeScreen.Bookmark = {
   type: 'bookmark',
@@ -69,6 +137,7 @@ const homeScreenEditsRecording = (
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
 })
 
 describe('<AppsListBody>', () => {
@@ -259,5 +328,70 @@ describe('<AppsListBody>', () => {
     )
 
     expect(document.activeElement?.textContent).toBe('On your home screen')
+  })
+})
+
+describe('Settings → Apps against a server', () => {
+  test('Add to home screen writes over the version read, and focus follows the app to its new list', async () => {
+    const store = homeScreenStore(
+      Option.some(HomeScreen.make([HomeScreen.makeApp(APP_CATALOG.softwareId)]))
+    )
+    stubServer((request) =>
+      store.answer(request).pipe(
+        Option.orElse(() => listingClients([APP_CATALOG, SERVER_DOCS])(request)),
+        Option.getOrElse(() => servingNothingElse(request))
+      )
+    )
+    renderAppsList()
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Add Wildflower Server Docs to home screen' })
+    )
+
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(
+        Option.some(
+          HomeScreen.make([
+            HomeScreen.makeApp(APP_CATALOG.softwareId),
+            HomeScreen.makeApp(SERVER_DOCS.softwareId),
+          ])
+        )
+      )
+    })
+    expect([store.writes(), document.activeElement?.textContent]).toEqual([
+      [{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }],
+      'On your home screen',
+    ])
+  })
+
+  test('an app set up elsewhere shows under Not on your home screen once the window regains focus', async () => {
+    const store = homeScreenStore(
+      Option.some(HomeScreen.make([HomeScreen.makeApp(APP_CATALOG.softwareId)]))
+    )
+    let setUpApps: readonly SetUpApp[] = [APP_CATALOG]
+    stubServer((request) =>
+      store.answer(request).pipe(
+        Option.orElse(() => listingClients(setUpApps)(request)),
+        Option.getOrElse(() => servingNothingElse(request))
+      )
+    )
+    renderAppsList()
+    await screen.findByText('On your home screen')
+    expect(screen.queryByText('Not on your home screen')).toBeNull()
+
+    // Meanwhile, in another tab: the Server Docs set up in the App Catalog.
+    setUpApps = [APP_CATALOG, SERVER_DOCS]
+    act(() => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+
+    const notOnHomeScreen = (await screen.findByText('Not on your home screen')).closest('section')
+    expect(
+      notOnHomeScreen === null ? [] : within(notOnHomeScreen).getAllByRole('listitem').length
+    ).toBe(1)
+    act(() => {
+      focusManager.setFocused(undefined)
+    })
   })
 })

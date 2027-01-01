@@ -35,7 +35,10 @@ import {
   PageHeader,
   SettingsLink,
 } from '@wildflowerhealthio/react-tundraish'
-import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
+import {
+  WALKTHROUGH_ANCHOR_ATTRIBUTE,
+  walkthroughAnchor,
+} from '@wildflowerhealthio/walkthrough-core'
 import { Walkthrough } from '@wildflowerhealthio/walkthrough-react'
 import { Array, Either, Match, Option, Schema } from 'effect'
 import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
@@ -51,6 +54,7 @@ import {
 } from '../../../home-screen/home-screen-query.ts'
 import {
   DAMAGED_MESSAGE,
+  FROM_OLDER_LAUNCHER_MESSAGE,
   FROM_NEWER_LAUNCHER_MESSAGE,
   HomeScreenSaveNotice,
 } from '../../../home-screen/home-screen-save-notice.tsx'
@@ -59,10 +63,10 @@ import { UnknownEntriesNote } from '../../../home-screen/unknown-entries-note.ts
 import { useRunAuthed } from '../../../router-context.ts'
 import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.ts'
 import {
+  readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
-  setUpAppsQueryOptions,
-  useSetUpApps,
 } from '../../../set-up-apps/set-up-apps-query.ts'
+import { WithSetUpApps } from '../../../set-up-apps/with-set-up-apps.tsx'
 import {
   LAUNCHER_WALKTHROUGH_STEPS,
   LauncherWalkthroughAnchor,
@@ -184,16 +188,22 @@ const SettingUpHomeScreen = (): JSX.Element => {
 }
 
 /**
- * A stored home screen whose text is damaged: said plainly, with a way to
- * start a new one, which replaces it once confirmed. Never written over
- * unasked.
+ * A stored home screen this build can't show but may replace, one an older
+ * launcher saved or whose text is damaged: `message` says which, with a way
+ * to start a new one, which replaces it once `replacing` is confirmed.
+ * Never written over unasked.
  */
-const DamagedHomeScreen = ({
+const UnshownHomeScreen = ({
   storedHomeScreen,
   setUpApps,
+  message,
+  replacing,
 }: {
   readonly storedHomeScreen: StoredHomeScreen
   readonly setUpApps: readonly SetUpApp[]
+  readonly message: string
+  /** What the confirmation says a new start replaces it with. */
+  readonly replacing: string
 }): JSX.Element => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
@@ -210,9 +220,7 @@ const DamagedHomeScreen = ({
   return (
     <HomeScreenState
       message={
-        startNew.isError
-          ? 'Couldn’t start a new home screen. Try again in a moment.'
-          : DAMAGED_MESSAGE
+        startNew.isError ? 'Couldn’t start a new home screen. Try again in a moment.' : message
       }
     >
       <>
@@ -240,8 +248,7 @@ const DamagedHomeScreen = ({
             setConfirming(false)
           }}
         >
-          Your saved home screen, bookmarks included, will be replaced by the apps that came with
-          your server. This can’t be undone.
+          {replacing}
         </ConfirmDialog>
       </>
     </HomeScreenState>
@@ -363,14 +370,26 @@ interface HomeTilesProps {
   readonly onLaunchResult: (failedEntryKey: Option.Option<string>) => void
 }
 
-/** Moves focus to what a tap on the tile of `entryKey` among `tiles` does, if the tile is shown. */
+/** What a tap on `tile` does: its link or button, not its remove badge. */
+const tapTargetOf = (tile: HTMLElement): HTMLElement | null =>
+  tile.querySelector<HTMLElement>(':is(a, button:not([data-action]))')
+
+/**
+ * Moves focus to what a tap on the tile of `entryKey` among `tiles` does; to
+ * the first tile's, when that tile is gone (its app taken off the home
+ * screen); or to the Settings gear, when no tile is left.
+ */
 const focusTileOf = (tiles: HTMLUListElement | null, entryKey: string): void => {
-  Array.findFirst(
-    [...(tiles?.querySelectorAll<HTMLElement>('li[data-entry-key]') ?? [])],
-    (tile) => tile.dataset['entryKey'] === entryKey
-  ).pipe(
-    Option.flatMapNullable((tile) =>
-      tile.querySelector<HTMLElement>(':is(a, button:not([data-action]))')
+  const shownTiles = [...(tiles?.querySelectorAll<HTMLElement>('li[data-entry-key]') ?? [])]
+  Array.findFirst(shownTiles, (tile) => tile.dataset['entryKey'] === entryKey).pipe(
+    Option.orElse(() => Array.head(shownTiles)),
+    Option.flatMapNullable(tapTargetOf),
+    Option.orElse(() =>
+      Option.fromNullable(
+        document.querySelector<HTMLElement>(
+          `[${WALKTHROUGH_ANCHOR_ATTRIBUTE}="${LauncherWalkthroughAnchor.settings}"]`
+        )
+      )
     ),
     Option.map((target) => {
       target.focus()
@@ -531,8 +550,9 @@ const HomeTiles = ({
         </DndContext>
       ) : (
         <p className="text-body-2">
-          Nothing is on your home screen. Add the apps set up on your server in Settings, under
-          Apps.
+          {Array.isNonEmptyReadonlyArray(setUpApps)
+            ? 'Nothing is on your home screen. Add the apps set up on your server in Settings, under Apps.'
+            : 'Nothing is on your home screen, and no app is set up on your server yet. Apps are added to your server in the App Catalog.'}
         </p>
       )}
       {editing ? <UnknownEntriesNote homeScreen={homeScreen} /> : null}
@@ -661,8 +681,23 @@ const AppsHomeBody = ({
                   <CheckForNewerVersionButton />
                 </HomeScreenState>
               )),
+              Match.tag('FromOlderLauncher', () => (
+                <UnshownHomeScreen
+                  key="older"
+                  storedHomeScreen={stored}
+                  setUpApps={setUpApps}
+                  message={FROM_OLDER_LAUNCHER_MESSAGE}
+                  replacing="Your saved home screen will be replaced by the apps that came with your server, and your bookmarks kept. This can’t be undone."
+                />
+              )),
               Match.tag('Damaged', () => (
-                <DamagedHomeScreen key="damaged" storedHomeScreen={stored} setUpApps={setUpApps} />
+                <UnshownHomeScreen
+                  key="damaged"
+                  storedHomeScreen={stored}
+                  setUpApps={setUpApps}
+                  message={DAMAGED_MESSAGE}
+                  replacing="Your saved home screen, bookmarks included, will be replaced by the apps that came with your server. This can’t be undone."
+                />
               )),
               Match.exhaustive
             )
@@ -700,9 +735,13 @@ const AppsHomeBody = ({
  * it waits while the screen is being arranged, when the gear gives way to
  * Done, and until there is a home screen.
  */
-const AppsHomeScreen = (): JSX.Element => {
+const AppsHomeScreen = (): JSX.Element => (
+  <WithSetUpApps render={(setUpApps) => <AppsHomeOf setUpApps={setUpApps} />} />
+)
+
+/** {@link AppsHomeScreen} with the apps set up on the server: none when it needs an update. */
+const AppsHomeOf = ({ setUpApps }: { readonly setUpApps: readonly SetUpApp[] }): JSX.Element => {
   const { data: storedHomeScreen } = useStoredHomeScreen()
-  const { data: setUpApps } = useSetUpApps()
   const serverSupport = useServerHasWhatTheLauncherNeeds()
   const { launchError, edit } = Route.useSearch()
   const navigate = Route.useNavigate()
@@ -766,10 +805,7 @@ const Route = createFileRoute('/_auth/home/')({
         ...homeScreenQueryOptions(context.runAuthed),
         staleTime: 'static',
       }),
-      context.queryClient.query({
-        ...setUpAppsQueryOptions(context.runAuthed),
-        staleTime: 'static',
-      }),
+      readSetUpAppsUnlessServerNeedsUpdate(context.queryClient, context.runAuthed),
     ]),
   component: AppsHomeScreen,
   errorComponent: AppsHomeError,

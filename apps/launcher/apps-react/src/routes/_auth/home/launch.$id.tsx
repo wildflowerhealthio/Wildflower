@@ -1,6 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { HomeScreen, HomeScreenText, type SetUpApp } from '@wildflowerhealthio/apps-core-js'
+import {
+  HomeScreen,
+  HomeScreenText,
+  SERVER_CATALOG_SOFTWARE_IDS,
+  type SetUpApp,
+} from '@wildflowerhealthio/apps-core-js'
 import { Array, Either, Option } from 'effect'
 import { useEffect, useRef, type JSX } from 'react'
 
@@ -10,11 +15,17 @@ import {
 } from '../../../home-screen/home-screen-query.ts'
 import { useRunAuthed } from '../../../router-context.ts'
 import {
+  readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
-  setUpAppsQueryOptions,
-  useSetUpApps,
 } from '../../../set-up-apps/set-up-apps-query.ts'
-import { type LaunchProblem, NOT_ON_HOME_SCREEN, rememberLaunchProblem } from './-launch-error.ts'
+import { WithSetUpApps } from '../../../set-up-apps/with-set-up-apps.tsx'
+import {
+  APP_NOT_ON_HOME_SCREEN,
+  APP_NOT_SET_UP,
+  type LaunchProblem,
+  NOT_ON_HOME_SCREEN,
+  rememberLaunchProblem,
+} from './-launch-error.ts'
 import { launchApp, type LaunchContext } from './-launch.ts'
 
 /**
@@ -56,41 +67,62 @@ interface HomeScreenAsRead {
   readonly setUpApps: readonly SetUpApp[]
 }
 
+/** A launch that goes home with `problem`, opening nothing. */
+const goHomeWith = (problem: LaunchProblem): Promise<Either.Either<void, LaunchProblem>> =>
+  Promise.resolve(Either.left(problem))
+
 /**
- * Opens what `entryKey` finds: a bookmark on the home screen, its page with
- * no server call, or an app set up on the server, through `$set-context`,
- * whether or not the home screen shows it (Settings opens the App Catalog
- * here). A key that finds neither goes home saying so.
+ * Opens what `entryKey` finds on the home screen: a bookmark's page, with no
+ * server call, or an app set up on the server, through `$set-context`. Of
+ * the apps the home screen doesn't show, only the App Catalog opens here
+ * (Settings links it). Anything else goes home saying which case it is.
  */
 const openEntry = (
   context: LaunchContext,
   { homeScreen, setUpApps }: HomeScreenAsRead,
   entryKey: string
-): Promise<Either.Either<void, LaunchProblem>> =>
-  Option.flatMap(homeScreen, (shown) => HomeScreen.findEntry(shown, entryKey)).pipe(
-    Option.filter((entry): entry is HomeScreen.Bookmark => entry.type === 'bookmark'),
-    Option.map(({ url }) =>
-      Promise.resolve().then(() => {
-        context.navigate(url)
-        return Either.void
-      })
-    ),
-    Option.orElse(() =>
-      Array.findFirst(
-        setUpApps,
-        ({ softwareId }) => HomeScreen.appKeyOf(softwareId) === entryKey
-      ).pipe(Option.map((setUpApp) => launchApp(context, setUpApp)))
-    ),
-    Option.getOrElse(() => Promise.resolve(Either.left(NOT_ON_HOME_SCREEN)))
+): Promise<Either.Either<void, LaunchProblem>> => {
+  const launchOf = (setUpApp: SetUpApp): Promise<Either.Either<void, LaunchProblem>> =>
+    launchApp(context, setUpApp)
+  const setUpApp = Array.findFirst(
+    setUpApps,
+    ({ softwareId }) => HomeScreen.appKeyOf(softwareId) === entryKey
   )
+  return Option.flatMap(homeScreen, (shown) => HomeScreen.findEntry(shown, entryKey)).pipe(
+    Option.match({
+      onSome: (entry) =>
+        entry.type === 'bookmark'
+          ? Promise.resolve().then(() => {
+              context.navigate(entry.url)
+              return Either.void
+            })
+          : Option.match(setUpApp, {
+              onNone: () => goHomeWith(APP_NOT_SET_UP),
+              onSome: launchOf,
+            }),
+      onNone: () =>
+        Option.match(setUpApp, {
+          onNone: () => goHomeWith(NOT_ON_HOME_SCREEN),
+          onSome: (app) =>
+            app.softwareId === SERVER_CATALOG_SOFTWARE_IDS.appCatalog
+              ? launchOf(app)
+              : goHomeWith(APP_NOT_ON_HOME_SCREEN),
+        }),
+    })
+  )
+}
 
 function LaunchRoute(): JSX.Element {
+  return <WithSetUpApps render={(setUpApps) => <LaunchOf setUpApps={setUpApps} />} />
+}
+
+/** {@link LaunchRoute} with the apps set up on the server: none when it needs an update. */
+function LaunchOf({ setUpApps }: { readonly setUpApps: readonly SetUpApp[] }): JSX.Element {
   const { id } = Route.useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const runAuthed = useRunAuthed()
   const { data: storedHomeScreen } = useStoredHomeScreen()
-  const { data: setUpApps } = useSetUpApps()
   const context: LaunchContext = {
     runAuthed,
     // Replace, so Back from the app skips this transient page.
@@ -123,10 +155,7 @@ const Route = createFileRoute('/_auth/home/launch/$id')({
         ...homeScreenQueryOptions(context.runAuthed),
         staleTime: 'static',
       }),
-      context.queryClient.query({
-        ...setUpAppsQueryOptions(context.runAuthed),
-        staleTime: 'static',
-      }),
+      readSetUpAppsUnlessServerNeedsUpdate(context.queryClient, context.runAuthed),
     ]),
   component: LaunchRoute,
 })

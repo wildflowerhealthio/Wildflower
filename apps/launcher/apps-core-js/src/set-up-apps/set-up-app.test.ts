@@ -115,4 +115,55 @@ describe('setUpAppOf', () => {
     ])
     expect(outcomes).toEqual([Either.right([]), Either.right([])])
   })
+
+  it('is none for a client whose launch page the launcher can’t send a browser to with a launch', async () => {
+    const launchPages = [
+      'javascript:alert(1)',
+      'http://example.com/launch',
+      'https://app.example/launch?iss=https%3A%2F%2Fother.example',
+      'https://app.example/launch?launch=abc',
+      'https://app.example/launch#start',
+      'not a url',
+      'http://localhost:5173/launch',
+      'http://127.0.0.1:8080/',
+      'http://[::1]/launch',
+      'https://app.example/launch?site=a',
+    ]
+    const outcomes = await Promise.all(
+      launchPages.map((initiateLoginUri) =>
+        decodeClient({
+          clientId: 'app',
+          name: 'An app',
+          softwareId: '36a8d5fb-cb9e-4353-b0b8-42d98632216a',
+          initiateLoginUri,
+        })
+      )
+    )
+    expect(outcomes.map(Either.map((apps) => apps.map(({ launchPage }) => launchPage)))).toEqual([
+      Either.right([]),
+      Either.right([]),
+      Either.right([]),
+      Either.right([]),
+      Either.right([]),
+      Either.right([]),
+      Either.right(['http://localhost:5173/launch']),
+      Either.right(['http://127.0.0.1:8080/']),
+      Either.right(['http://[::1]/launch']),
+      Either.right(['https://app.example/launch?site=a']),
+    ])
+  })
+
+  it('is none for a client whose softwareId the home screen couldn’t hold', async () => {
+    const outcomes = await Promise.all(
+      [' 36a8d5fb', '36a8d5fb ', ''].map((softwareId) =>
+        decodeClient({
+          clientId: 'app',
+          name: 'An app',
+          softwareId,
+          initiateLoginUri: 'https://app.example/launch',
+        })
+      )
+    )
+    expect(outcomes).toEqual([Either.right([]), Either.right([]), Either.right([])])
+  })
 })

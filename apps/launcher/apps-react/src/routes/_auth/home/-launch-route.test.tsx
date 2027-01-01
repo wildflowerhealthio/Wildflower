@@ -9,7 +9,12 @@ import {
   stubServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
-import { type LaunchProblem, NOT_ON_HOME_SCREEN } from './-launch-error.ts'
+import {
+  APP_NOT_ON_HOME_SCREEN,
+  APP_NOT_SET_UP,
+  type LaunchProblem,
+  NOT_ON_HOME_SCREEN,
+} from './-launch-error.ts'
 import { LaunchScreen, openEntry } from './launch.$id.tsx'
 
 describe('LaunchScreen', () => {
@@ -52,8 +57,18 @@ describe('openEntry', () => {
     url: 'https://clinic.example/book',
   }
   const serverDocs = HomeScreen.makeApp(SERVER_DOCS.softwareId)
-  const homeScreen = Option.some(HomeScreen.make([clinic, serverDocs]))
-  const setUpApps = [APP_CATALOG, SERVER_DOCS]
+  /** An app on the home screen that is set up on the server no longer. */
+  const gone = HomeScreen.makeApp('3c9e3d4a-0b1f-4c2d-8e5f-6a7b8c9d0e1f')
+  /** An app set up on the server that the home screen doesn't show. */
+  const lister = {
+    softwareId: '7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+    clientId: 'lister',
+    name: 'Lister’s Lab Results',
+    launchPage: 'https://lab-results.example/launch',
+    logo: Option.none(),
+  }
+  const homeScreen = Option.some(HomeScreen.make([clinic, serverDocs, gone]))
+  const setUpApps = [APP_CATALOG, SERVER_DOCS, lister]
 
   /** Opens `entryId` against a server minting `minted-launch`, giving the result, where it went and what was sent. */
   const open = async (
@@ -105,7 +120,7 @@ describe('openEntry', () => {
     })
   })
 
-  it('launches an app set up on the server that the home screen doesn’t show', async () => {
+  it('launches the App Catalog, which Settings links, though the home screen doesn’t show it', async () => {
     expect(await open(HomeScreen.appKeyOf(APP_CATALOG.softwareId))).toEqual({
       result: Either.void,
       navigatedTo: [
@@ -115,9 +130,17 @@ describe('openEntry', () => {
     })
   })
 
-  it('goes home saying so for an app that isn’t set up on the server', async () => {
-    expect(await open(HomeScreen.appKeyOf('gone'))).toEqual({
-      result: Either.left(NOT_ON_HOME_SCREEN),
+  it('goes home saying so for an app on the home screen that isn’t set up on the server', async () => {
+    expect(await open(HomeScreen.entryKeyOf(gone))).toEqual({
+      result: Either.left(APP_NOT_SET_UP),
+      navigatedTo: [],
+      sent: [],
+    })
+  })
+
+  it('goes home saying so for any other app set up on the server that the home screen doesn’t show', async () => {
+    expect(await open(HomeScreen.appKeyOf(lister.softwareId))).toEqual({
+      result: Either.left(APP_NOT_ON_HOME_SCREEN),
       navigatedTo: [],
       sent: [],
     })

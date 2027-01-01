@@ -49,6 +49,12 @@ export {
   SERVER_CATALOG_SOFTWARE_IDS,
 } from './set-up-apps/server-catalog.ts'
 export type { ServerCatalogReadFailure } from './set-up-apps/server-catalog.ts'
-export { readSetUpApps, setUpAppOf } from './set-up-apps/set-up-app.ts'
+export {
+  LaunchPage,
+  launchPageHostOf,
+  readSetUpApps,
+  setUpAppOf,
+  SoftwareId,
+} from './set-up-apps/set-up-app.ts'
 export type { SetUpApp } from './set-up-apps/set-up-app.ts'
 export { SignedInFhirBase, signedInFhirBaseUrl } from './signed-in-fhir-base.ts'

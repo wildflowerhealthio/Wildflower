@@ -181,26 +181,48 @@ describe('the home screen’s text', () => {
     ).toEqual(Option.some(['bookmark', 'unknown-entry']))
   })
 
-  it('reads a later version as a newer launcher’s, and an earlier one or anything not this shape as damaged', () => {
+  it('reads a later version as a newer launcher’s, an earlier one as an older launcher’s, and anything not this shape as damaged', () => {
     expect(
       [
         JSON.stringify({ version: 3, entries: [] }),
         JSON.stringify({ version: 7, tiles: {} }),
+        JSON.stringify({ version: 1, entries: [{ type: 'catalog-app', id: 'x' }] }),
+        JSON.stringify({ version: 1, tiles: {} }),
         'not json',
         JSON.stringify({ entries: [] }),
-        JSON.stringify({ version: 1, entries: [{ type: 'catalog-app', id: 'x' }] }),
+        JSON.stringify({ version: 0, entries: [] }),
+        JSON.stringify({ version: 1.5, entries: [] }),
         JSON.stringify({ version: 2, entries: {} }),
         JSON.stringify([]),
       ].map((text) => readHomeScreenText(text)._tag)
     ).toEqual([
       'FromNewerLauncher',
       'FromNewerLauncher',
+      'FromOlderLauncher',
+      'FromOlderLauncher',
+      'Damaged',
       'Damaged',
       'Damaged',
       'Damaged',
       'Damaged',
       'Damaged',
     ])
+  })
+
+  it('keeps an older launcher’s bookmarks, each read on its own, and nothing else of it', () => {
+    const text = JSON.stringify({
+      version: 1,
+      entries: [
+        { type: 'catalog-app', catalog: 'https://app-catalog.wildflowerhealth.io/', id: 'x' },
+        JSON.parse(homeScreenTextOf(HomeScreen.make([clinic]))).entries[0],
+        { type: 'bookmark', id: 'broken', name: 'x', url: 'javascript:alert(1)' },
+        JSON.parse(homeScreenTextOf(HomeScreen.make([pharmacy]))).entries[0],
+        { ...JSON.parse(homeScreenTextOf(HomeScreen.make([clinic]))).entries[0], name: 'Again' },
+      ],
+    })
+    expect(readHomeScreenText(text)).toEqual(
+      HomeScreenText.FromOlderLauncher({ version: 1, bookmarks: [clinic, pharmacy] })
+    )
   })
 })
 

@@ -1,4 +1,4 @@
-import { Either, Schema } from 'effect'
+import { Either, Option, Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
@@ -70,5 +70,32 @@ describe('startNewHomeScreen', () => {
       () => ({ status: 412 })
     )
     expect(outcome).toEqual(Either.left(new HomeScreenChangedElsewhere()))
+  })
+
+  it('keeps the bookmarks of a home screen an older launcher saved, after the first home screen’s apps', async () => {
+    stubServerCatalog(() => Response.json(serverCatalogJson))
+    const clinic: HomeScreen.Bookmark = {
+      type: 'bookmark',
+      id: 'clinic',
+      name: 'My clinic',
+      subtitle: Option.none(),
+      url: 'https://clinic.example/',
+    }
+    const fromOlderLauncher: StoredHomeScreen = {
+      ...unreadable,
+      text: HomeScreenText.FromOlderLauncher({ version: 1, bookmarks: [clinic] }),
+    }
+    const { outcome } = await runAgainstServer(
+      startNewHomeScreen(fromOlderLauncher, serverCatalogSetUpApps),
+      ({ body }) => ({
+        status: 200,
+        body: { ...decodeJsonObject(body), id: 'home', meta: { versionId: '7' } },
+      })
+    )
+    expect(Either.map(outcome, ({ text }) => text)).toEqual(
+      Either.right(
+        HomeScreenText.Readable({ homeScreen: HomeScreen.withBookmark(firstHomeScreen, clinic) })
+      )
+    )
   })
 })

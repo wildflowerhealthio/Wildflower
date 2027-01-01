@@ -51,12 +51,13 @@ describe('makeHomeTiles', () => {
 })
 
 describe('makeAppsNotOnHomeScreen', () => {
-  it('lists the set-up apps the home screen doesn’t show, by name', () => {
-    const zeta = setUpAppOf('zeta', 'Zeta')
-    expect(makeAppsNotOnHomeScreen(homeScreen, [zeta, serverDocs, lister, appCatalog])).toEqual([
-      lister,
-      zeta,
-    ])
+  it('lists the set-up apps the home screen doesn’t show, by name as a reader sorts them', () => {
+    const zebra = setUpAppOf('zebra', 'Zebra')
+    const apple = setUpAppOf('apple', 'apple')
+    const eclair = setUpAppOf('eclair', 'Éclair')
+    expect(
+      makeAppsNotOnHomeScreen(homeScreen, [zebra, serverDocs, eclair, lister, apple, appCatalog])
+    ).toEqual([apple, eclair, lister, zebra])
   })
 })
 

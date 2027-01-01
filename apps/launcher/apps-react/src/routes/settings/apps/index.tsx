@@ -4,6 +4,7 @@ import {
   HomeScreen,
   HomeScreenText,
   HomeTile,
+  launchPageHostOf,
   makeAppsNotOnHomeScreen,
   makeHomeTiles,
   SERVER_CATALOG_SOFTWARE_IDS,
@@ -35,13 +36,8 @@ import {
 import { ServerNeedsUpdate } from '../../../home-screen/server-needs-update.tsx'
 import { UnknownEntriesNote } from '../../../home-screen/unknown-entries-note.tsx'
 import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.ts'
-import { setUpAppsQueryOptions, useSetUpApps } from '../../../set-up-apps/set-up-apps-query.ts'
-
-/** The host of `setUpApp`'s launch page, which says where it comes from; the page itself if it reads as no URL. */
-const launchPageHostOf = ({ launchPage }: SetUpApp): string =>
-  Option.liftThrowable((url: string) => new URL(url).host)(launchPage).pipe(
-    Option.getOrElse(() => launchPage)
-  )
+import { readSetUpAppsUnlessServerNeedsUpdate } from '../../../set-up-apps/set-up-apps-query.ts'
+import { WithSetUpApps } from '../../../set-up-apps/with-set-up-apps.tsx'
 
 /** The row of one home-screen tile: a bookmark links to its page; an app shows its name and where it comes from. */
 const rowOfHomeTile: (homeTile: HomeTile) => ItemListItem = HomeTile.$match({
@@ -92,6 +88,14 @@ const HomeScreenEntries = ({
   useEffect(() => {
     if (focusesEntries) entriesHeadingRef.current?.focus()
   }, [focusesEntries])
+  // An app added to the home screen leaves this list for the one above: focus
+  // follows it there, to that list's heading, on the render that moved it.
+  const focusAfterAdding = useRef(false)
+  useEffect(() => {
+    if (!focusAfterAdding.current) return
+    focusAfterAdding.current = false
+    entriesHeadingRef.current?.focus()
+  })
   return (
     <>
       <HomeScreenSaveNotice saveFailure={homeScreenEdits.saveFailure} />
@@ -126,6 +130,7 @@ const HomeScreenEntries = ({
               aria-label={`Add ${setUpApp.name} to home screen`}
               disabled={homeScreenEdits.isSaving}
               onClick={() => {
+                focusAfterAdding.current = true
                 homeScreenEdits.addToHomeScreen(setUpApp.softwareId)
               }}
             >
@@ -261,9 +266,13 @@ const AppsListBody = ({
   )
 }
 
-const AppsListScreen = (): JSX.Element => {
+const AppsListScreen = (): JSX.Element => (
+  <WithSetUpApps render={(setUpApps) => <AppsListOf setUpApps={setUpApps} />} />
+)
+
+/** {@link AppsListScreen} with the apps set up on the server: none when it needs an update. */
+const AppsListOf = ({ setUpApps }: { readonly setUpApps: readonly SetUpApp[] }): JSX.Element => {
   const { data: storedHomeScreen } = useStoredHomeScreen()
-  const { data: setUpApps } = useSetUpApps()
   const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
   const serverSupport = useServerHasWhatTheLauncherNeeds()
   const { focus } = Route.useSearch()
@@ -312,10 +321,7 @@ const Route = createFileRoute('/settings/apps/')({
         ...homeScreenQueryOptions(context.runAuthed),
         staleTime: 'static',
       }),
-      context.queryClient.query({
-        ...setUpAppsQueryOptions(context.runAuthed),
-        staleTime: 'static',
-      }),
+      readSetUpAppsUnlessServerNeedsUpdate(context.queryClient, context.runAuthed),
     ]),
   component: AppsListScreen,
   errorComponent: ({ error }) => <AsyncErrorView error={error} title="Apps" />,
