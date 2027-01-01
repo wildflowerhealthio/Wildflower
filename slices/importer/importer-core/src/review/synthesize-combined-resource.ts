@@ -5,20 +5,17 @@
  * @packageDocumentation
  */
 import { hasValue } from '@wildflowerhealthio/fhir-r4/clients'
-import {
-  ChoiceElementSet,
-  HumanName,
-  IdentifierAndReference,
-} from '@wildflowerhealthio/fhir-r4/data-types'
+import { HumanName, IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   FhirResourceSchema,
   hasIdentifier,
   identifiersOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Data, Either, Option, pipe, Schema, String as Str } from 'effect'
+import { Array as Arr, Data, Either, Option, pipe, Schema } from 'effect'
 
 import {
+  ChoiceGroup,
   ImportPlan,
   IncomingRecord,
   type RecordKey,
@@ -73,22 +70,6 @@ const FIELDS_NEVER_TAKEN: readonly string[] = [
   ...FIELDS_NEVER_COMPARED,
   ...FIELDS_OF_ITS_OWN_RECORD_ONLY,
 ]
-
-/**
- * The choice groups of a resource of `resourceType`: for each element it
- * states as one of several types (`deceased[x]`, `value[x]`), the names of
- * the fields that are its variants (`deceasedBoolean`, `deceasedDateTime`).
- * A resource states at most one field of a group. Read off fhir-r4's table
- * of every choice element of FHIR R4 (`ChoiceElementSet.FhirR4SetChoices`),
- * the one its schemas build these fields from.
- */
-const choiceGroupsOf = (resourceType: string): readonly (readonly string[])[] =>
-  Object.entries(ChoiceElementSet.FhirR4SetChoices).flatMap(([element, datatypeNames]) => {
-    const prefix = element.slice(`${resourceType}.`.length, -'[x]'.length)
-    return element.startsWith(`${resourceType}.`) && !prefix.includes('.')
-      ? [datatypeNames.map((name) => `${prefix}${Str.capitalize(name)}`)]
-      : []
-  })
 
 /** `json` with the keys of every object in it sorted, as text: equal for two values of equal structure. */
 const canonicalTextOf = (json: unknown): string =>
@@ -218,7 +199,7 @@ const withNamesCombined = (
 const synthesisDecodedBy =
   (decode: (json: unknown) => Option.Option<FhirResource>) =>
   (startsFrom: FhirResource, others: readonly FhirResource[]): Option.Option<Synthesis> => {
-    const choiceGroups = choiceGroupsOf(startsFrom.resourceType)
+    const choiceGroups = ChoiceGroup.groupsOf(startsFrom.resourceType)
     const fields = withNamesCombined(
       Arr.reduce(
         others.filter(({ resourceType }) => resourceType === startsFrom.resourceType),
@@ -608,7 +589,7 @@ const synthesizedCombinationOf = (
       startsFrom,
       otherConstituents.map(({ stated }) => stated)
     )
-    const choiceGroups = choiceGroupsOf(startsFrom.resourceType)
+    const choiceGroups = ChoiceGroup.groupsOf(startsFrom.resourceType)
     const synthesized = withIdentifiersOf(
       synthesis.pipe(
         Option.map(({ resource }) => resource),
