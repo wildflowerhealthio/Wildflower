@@ -38,17 +38,9 @@
   color: var(--color-warning-foreground);
 }
 
-.origin {
+.redirectAddress {
   font-family: var(--font-mono);
   font-size: var(--font-size-2);
-}
-
-.fullUri {
-  display: block;
-  margin-top: var(--space-1);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-1);
-  color: var(--color-neutral-5);
   overflow-wrap: anywhere;
 }
 
