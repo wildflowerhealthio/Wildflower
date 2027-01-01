@@ -170,8 +170,9 @@ const doseRegimensToSeries = (regimens: readonly DoseRegimen[]): readonly Medica
  * `read`.
  *
  * @remarks
- * The counts are `medicationRequestsToDoseRegimens`', passed through: a request that yields a regimen always lands in exactly one level,
- * so nothing is lost after that step.
+ * The counts are `medicationRequestsToDoseRegimens`', passed through: a request
+ * that yields a regimen always lands in exactly one level, so nothing is lost
+ * after that step.
  */
 const medicationRequestsToSeries = (
   requests: readonly MedicationRequestWithId[]
