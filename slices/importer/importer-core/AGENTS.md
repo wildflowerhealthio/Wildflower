@@ -1417,12 +1417,12 @@ each candidate graded once. Suggest gives each record its plan entry.
 - **`groupFileSetRecords(fileSetRecords)`** (`group-file-set-records.ts`)
   — the step: `{ records, recordReferences }`, the import's records
   (`IncomingRecord.incomingRecordsOf`), each reference by an identifier
-  several records share on the one its own file set has
+  several records share on the one its file set means
   (`settleSharedIdentifierReferences`), each fill on the person the import
   says it is for (`settleMedicationDispenseSubjects`), and the references between them
   (`locateReferences`). Which records carry an identifier is read off the
-  records as decoded; when a reference was settled, the records are made
-  again from the file-set records that hold it. It makes the import's only record key index
+  records as decoded; when any identifier is shared, the records are made
+  again from the file-set records with their references settled. It makes the import's only record key index
   (`RecordKeyIndex.make` of the records and of the identifiers they carry
   that have an owner), which the plan is handed in its record references.
   It is made before the fills' subjects are settled, which reads it, and
@@ -1452,22 +1452,27 @@ each candidate graded once. Suggest gives each record its plan entry.
 - **`settleSharedIdentifierReferences(sharedIdentifiers, fileSetRecords)`**
   (`settle-shared-identifier-references.ts`) — the file-set records, each
   reference by an identifier several records share put on the one of them
-  its own file set has: the only one it holds, else the only one it names.
-  The reference gains that record's provisional literal and keeps its
-  `type`, `identifier` and `display`, so it names that record wherever it
-  is copied to after (a fill's `subject` taken from its prescription, a
-  record combined from several), and Resolve lands it where that record
-  goes. A file means its own record by a number it writes on both: two
-  labs' results naming their patient by one health card number are each
-  on that lab's own Patient. A file set with none of the records, or more
-  than one, leaves its reference as it is, naming none. With no identifier
-  shared it gives back the file-set records it was handed.
+  its file set means (`contenderMeantBy`), the first of these that finds
+  any: the records sharing it that the file set holds (the only one, none
+  when several); those no file set holds that it names (the only one);
+  those any file set holds (the only one). The reference gains that
+  record's provisional literal and keeps its `type`, `identifier` and
+  `display`, so it names that record wherever it is copied to after (a
+  fill's `subject` taken from its prescription, a record combined from
+  several), and Resolve lands it where that record goes. A file means its
+  own record by a number it writes on both: two labs' results naming their
+  patient by one health card number are each on that lab's own Patient. A
+  file set that holds none of several held records leaves its reference as
+  it is, naming none. Every file-set record of a record is asked: a
+  reference they mean different records by is left as it is in them all,
+  so which file is newer or picked first never decides whose a record is.
 - **`locateReferences(carriedIdentifiers, recordKeyIndex, records)`** (`locate-references.ts`) —
   the `RecordReferences` of an import, in one pass, from its records;
   only `groupFileSetRecords` calls it. **`carriedIdentifiersAmong(records)`** decides once per
   identifier, across the identifiers each record's resource carries, which
   records a reference by it could name, its contenders: a decoded record
-  beats an implied record, but not among people (`SamePersonQuestion.isPerson`),
+  beats an implied record, but not among the types a same-person question
+  asks about (`SamePersonQuestion.isOfTypeAskedAbout`),
   where whether the person one file only names is the one another holds
   is the reviewer's to say; all left are contenders, even when one of
   them is keyed by that identifier.
@@ -1493,7 +1498,7 @@ each candidate graded once. Suggest gives each record its plan entry.
   in the import** when no record carries its identifier: it is external,
   each distinct one once at its first-seen value (`kitchen-sink`'s
   `groupInOrder`), and the server is asked about it. One whose identifier
-  several records share, and its own file set did not settle, is
+  several records share, which its file set means none of them by, is
   **ambiguous in the import**: linked to none, and the server not asked
   (see Known gaps).
 
@@ -3194,8 +3199,9 @@ Planning's and Review's steps and names no machine.
 
 ## Known gaps
 
-- **A logical reference by an identifier several incoming records share,
-  from a file set that has none of them or more than one, stays logical.**
+- **A logical reference by an identifier several held incoming records
+  share, from a file set that holds none of them or more than one, stays
+  logical.**
   It names none of them, links to nothing and asks the server for nothing.
   Combining those records into one
   (`RecordChoice.CombineIntoIncomingRecord`) does not land it yet (#1470).
