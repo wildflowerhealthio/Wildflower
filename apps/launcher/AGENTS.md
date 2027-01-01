@@ -65,8 +65,10 @@ the host runs, in
     place; a later version is read-only; an earlier version is an older
     launcher's, shown as such, of which only the bookmarks are read; text
     that is no home screen at all is damaged; only those two may be replaced
-    (`startNewHomeScreen`, after a confirmation, keeping an older launcher's
-    bookmarks); a write changes only the
+    on Home (`startNewHomeScreen`, after a confirmation, keeping an older
+    launcher's bookmarks, which is all it keeps of what was stored); Settings'
+    reset uses it too, over a home screen this build can show. A write
+    changes only the
     home screen's `valueString` and sends every other field and extension back
     as read (`rewriteHomeScreenResource`). An entry's key is an app's
     `softwareId` or a bookmark's id (`entryKeyOf`). `readHomeScreen` searches
@@ -165,7 +167,8 @@ the host runs, in
     The problem is kept in the page's memory, the URL carrying only the
     entry's key, so no link can put words on Home. Every change to the home
     screen on a page goes through one queue
-    (`home-screen/home-screen-changes.ts`), each over the one before; a
+    (`home-screen/home-screen-changes.ts`), each over the one before, and
+    shows at once but for a reset, which shows once stored; a
     change from Settings with no home screen yet sets one up first; a failed
     write reads the home screen again; a change made elsewhere first is
     re-read and the Owner told. Arranging and Settings say how many entries
@@ -182,6 +185,25 @@ the host runs, in
     `app-catalog-core-js/registration`'s `addCatalogApp`, over the session)
     and puts it on the home screen; a refusal is said above the list in
     the App Catalog's words, and focus then goes to the home screen's list.
+    Last, Reset home screen (`-reset-home-screen.tsx`), offered over a stored
+    home screen this build can show: it asks first, saying the apps, bookmarks
+    and apps kept off are cleared, and the entries from a newer launcher hidden
+    there when there are any, and that apps stay set up on the server; then
+    writes the home screen a first run writes (the set-up apps the server's
+    own catalog lists, nothing kept off, so Home offers every other set-up app
+    again), queued with the page's other changes
+    (`useHomeScreenChanges`' `resetHomeScreen`) and over the home screen as
+    read once its turn comes (the first run's, when none is stored; one this
+    build may not change fails it, as it fails a change). Unlike a change it
+    shows only once stored, clearing the failure of an earlier change, and
+    focus then goes to the home screen's list. A failed reset is said above
+    its button, opening "Your home screen wasn’t reset.", and the home screen
+    read again; focus goes back to the button once, when it can be pressed;
+    asking again, or the page's next change, clears the failure. Home's new
+    start and the reset share `runStartNewHomeScreen` (`first-run.ts`), and
+    every write that needs the set-up apps reads them with
+    `readSetUpAppsOnPage`. It changes nothing of the apps set up on the
+    server.
     The page's "+" adds a bookmark, and a bookmark's page edits or removes it, focus then going
     to the list's heading. Removing a tile in edit mode is announced in a
     live region of its own (dnd-kit's takes only drag announcements); Dismiss

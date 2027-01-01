@@ -25,7 +25,6 @@ import {
   makeAppsOfferedForHomeScreen,
   makeHomeTiles,
   type SetUpApp,
-  startNewHomeScreen,
   type StoredHomeScreen,
 } from '@wildflowerhealthio/apps-core-js'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
@@ -45,7 +44,7 @@ import { Array, Either, Equal, Match, Option, Schema } from 'effect'
 import { Fragment, type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { useAppsNotSetUpTakenOff } from '../../../home-screen/apps-not-set-up.ts'
-import { runFirstRun } from '../../../home-screen/first-run.ts'
+import { runFirstRun, runStartNewHomeScreen } from '../../../home-screen/first-run.ts'
 import { useHomeScreenChanges } from '../../../home-screen/home-screen-changes.ts'
 import {
   HOME_SCREEN_QUERY_KEY,
@@ -71,7 +70,6 @@ import {
   type SetUpAppsOnPage,
   SetUpAppsReading,
   setUpAppsOf,
-  setUpAppsQueryOptions,
   useSetUpAppsReading,
 } from '../../../set-up-apps/set-up-apps-query.ts'
 import { SetUpAppsUnreadNotice } from '../../../set-up-apps/set-up-apps-unread-notice.tsx'
@@ -227,15 +225,7 @@ const UnshownHomeScreen = ({
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const startNew = useMutation({
-    // The apps the page has read as set up, read now if they aren't yet: a
-    // read that fails starts nothing.
-    mutationFn: async () => {
-      const setUpApps = await queryClient.query({
-        ...setUpAppsQueryOptions(runAuthed),
-        staleTime: 'static',
-      })
-      return runAuthed(startNewHomeScreen(storedHomeScreen, setUpApps))
-    },
+    mutationFn: () => runStartNewHomeScreen(runAuthed, queryClient, storedHomeScreen),
     onSuccess: (started) => {
       queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(started))
     },

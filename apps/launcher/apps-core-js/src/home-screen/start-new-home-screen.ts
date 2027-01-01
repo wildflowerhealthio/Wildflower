@@ -1,8 +1,9 @@
 /**
- * Starting a new home screen over a stored one this build can't show, one
- * an older launcher saved or whose text does not decode:
+ * Starting a new home screen over the stored one, as a first run writes it:
  * the Owner's choice, after a confirmation, since it replaces what is
- * stored.
+ * stored. Home offers it over one this build can't show (one an older
+ * launcher saved, or whose text does not decode); Settings offers it over
+ * one it can, as a reset.
  */
 
 import { Array, Effect, Option } from 'effect'

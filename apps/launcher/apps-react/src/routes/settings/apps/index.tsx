@@ -44,6 +44,7 @@ import {
 import { SetUpAppsUnreadNotice } from '../../../set-up-apps/set-up-apps-unread-notice.tsx'
 import { AppCatalogNote } from './-app-catalog-note.tsx'
 import { AppsNotOnHomeScreen } from './-apps-not-on-home-screen.tsx'
+import { ResetHomeScreen } from './-reset-home-screen.tsx'
 import { RestorableApps } from './-restorable-apps.tsx'
 
 /** The row of one home-screen tile: a bookmark links to its page; an app shows its name and where it comes from. */
@@ -69,6 +70,12 @@ const rowOfHomeTile = (homeTile: HomeTile): ItemListItem =>
 interface HomeScreenEdits {
   /** Puts the app registered for `softwareId` at the end of the home screen. */
   readonly addToHomeScreen: (softwareId: string) => void
+  /** Puts the home screen back to the one a first run writes, failing when it wasn't. */
+  readonly resetHomeScreen: () => Promise<unknown>
+  /** Why the last reset was not saved, until the next change or reset. */
+  readonly resetFailure: Option.Option<HomeScreenSaveFailure>
+  /** Clears {@link resetFailure}, as when the reset is asked for again. */
+  readonly dismissResetFailure: () => void
   /** Whether a change to the home screen is being saved. */
   readonly isSaving: boolean
   /** Why the last change was not saved, until the next one. */
@@ -78,7 +85,7 @@ interface HomeScreenEdits {
 /**
  * The home screen's entries, in its order, how many this build doesn't
  * show, and the apps set up on the server that it doesn't show, each with a
- * way to add it.
+ * way to add it, then a way to reset it.
  */
 const HomeScreenEntries = ({
   homeScreen,
@@ -113,11 +120,11 @@ const HomeScreenEntries = ({
   // An app added to the home screen leaves this list for the one above: focus
   // follows it there, to that list's heading, after the next render, the
   // one the click's change causes (the row shown in its new list at once,
-  // the save begun).
-  const focusAfterAdding = useRef(false)
+  // the save begun). A reset sends it there too, once the reset is stored.
+  const focusesEntriesNext = useRef(false)
   useEffect(() => {
-    if (!focusAfterAdding.current) return
-    focusAfterAdding.current = false
+    if (!focusesEntriesNext.current) return
+    focusesEntriesNext.current = false
     entriesHeadingRef.current?.focus()
   })
   const emptyHomeScreenNote = isEmpty ? (
@@ -152,7 +159,7 @@ const HomeScreenEntries = ({
             appsNotOnHomeScreen={makeAppsNotOnHomeScreen(homeScreen, readSetUpApps)}
             isSaving={homeScreenEdits.isSaving}
             addToHomeScreen={({ softwareId }) => {
-              focusAfterAdding.current = true
+              focusesEntriesNext.current = true
               homeScreenEdits.addToHomeScreen(softwareId)
             }}
           />
@@ -165,13 +172,23 @@ const HomeScreenEntries = ({
             key="restorable"
             setUpApps={readSetUpApps}
             addToHomeScreen={(softwareId) => {
-              focusAfterAdding.current = true
+              focusesEntriesNext.current = true
               homeScreenEdits.addToHomeScreen(softwareId)
             }}
           />
         )),
         Option.getOrNull
       )}
+      <ResetHomeScreen
+        resetHomeScreen={async () => {
+          await homeScreenEdits.resetHomeScreen()
+          focusesEntriesNext.current = true
+        }}
+        resetFailure={homeScreenEdits.resetFailure}
+        dismissResetFailure={homeScreenEdits.dismissResetFailure}
+        hiddenEntryCount={HomeScreen.unknownEntryCountOf(homeScreen)}
+        isSaving={homeScreenEdits.isSaving}
+      />
     </>
   )
 }
@@ -192,10 +209,11 @@ interface AppsListBodyProps {
  * Catalog), then the home screen's entries in its order, each bookmark
  * linking to its page, then the apps set up on the server that the home
  * screen doesn't show, each with Add to home screen, then the apps the
- * server came with that aren't set up now, each with Restore. An app's name and
- * address are its client's, so its row links nowhere. The header's "+" adds
- * a bookmark; arranging the home screen is Home's edit mode. Presentational
- * + prop-driven so it renders in tests without the route loader.
+ * server came with that aren't set up now, each with Restore, then Reset home
+ * screen. An app's name and address are its client's, so its row links
+ * nowhere. The header's "+" adds a bookmark; arranging the home screen is
+ * Home's edit mode. Presentational + prop-driven so it renders in tests
+ * without the route loader.
  */
 const AppsListBody = ({
   storedHomeScreen,
@@ -283,7 +301,14 @@ const AppsListBody = ({
 const AppsListScreen = (): JSX.Element => {
   const { data: storedHomeScreen } = useStoredHomeScreen()
   const setUpAppsOnPage = useSetUpAppsReading()
-  const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
+  const {
+    changeHomeScreen,
+    resetHomeScreen,
+    resetFailure,
+    dismissResetFailure,
+    isSaving,
+    saveFailure,
+  } = useHomeScreenChanges()
   const serverSupport = useServerHasWhatTheLauncherNeeds()
   const { focus } = Route.useSearch()
   const navigate = Route.useNavigate()
@@ -300,6 +325,9 @@ const AppsListScreen = (): JSX.Element => {
         addToHomeScreen: (softwareId) => {
           changeHomeScreen((homeScreen) => HomeScreen.withApp(homeScreen, softwareId))
         },
+        resetHomeScreen,
+        resetFailure,
+        dismissResetFailure,
         isSaving,
         saveFailure,
       }}
