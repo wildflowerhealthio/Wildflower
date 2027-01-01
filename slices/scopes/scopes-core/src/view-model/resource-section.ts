@@ -164,8 +164,8 @@ const extraResourcesFor = <K extends Scope.MultiScope.Kind>(
  * deliberately does NOT follow `requested` alone: the subject switch re-homes the whole draft
  * between contexts, and a requested-but-deselected context lingering as an empty section is
  * exactly the patient/system mixing the switch exists to avoid. A live grant can still never
- * hide — it's in the draft. A context is only offered when the grantable `available` envelope
- * covers it. A shown section's resources union `requested ∪ draft ∪ extra`, so
+ * hide — it's in the draft. Any other context is only offered when the grantable `available`
+ * envelope covers it. A shown section's resources union `requested ∪ draft ∪ extra`, so
  * requested-but-pruned rows stay re-tickable and an expandable approval can add rows beyond
  * what was requested.
  */
@@ -183,11 +183,14 @@ const fhirSectionsForDraft = <K extends 'fhirV1' | 'fhirV2'>(
 
   const sections: ResourceSection<K>[] = []
   for (const context of fhirContextsInOrder) {
-    // Grantability guard: only offer a context the envelope can actually grant at.
-    if (!availablePart.some((scope) => scope.context.covers(context))) continue
-
     const requestedHere = requestedPart.filter((scope) => scope.hasContext(context))
     const draftHere = draftPart.filter((scope) => scope.hasContext(context))
+    // Grantability guard: only offer a context the envelope can grant at in this
+    // kind's spelling. One the draft holds scopes at shows regardless, so that
+    // everything being granted can be seen and turned off.
+    if (draftHere.length === 0 && !availablePart.some((scope) => scope.context.covers(context))) {
+      continue
+    }
     const extraHere = extraResourcesFor(configuration, extra, kind, context)
     const isActive = activeContext !== undefined && Equal.equals(activeContext, context)
     if (draftHere.length === 0 && extraHere.length === 0 && !isActive) {

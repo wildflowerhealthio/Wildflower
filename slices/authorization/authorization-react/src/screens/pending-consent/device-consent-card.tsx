@@ -83,9 +83,6 @@ const DeviceConsentCard = ({
         kind: 'approve',
         userCode: consent.userCode,
         approvedScopes: GrantDraft.serializeAll(draft),
-        // The chosen launch patient rides to the token's `patient` claim; the picker
-        // clears it when the subject switches to all-patients.
-        ...(draft.patient === null ? {} : { patient: draft.patient }),
       },
       {
         onSuccess: (result) => {
@@ -129,7 +126,8 @@ const DeviceConsentCard = ({
         mode="expandable"
         phrasing="asking"
         // A device grant made here targets all patients only — pin the subject and hide the
-        // one-patient / all-patients selector.
+        // one-patient / all-patients selector. With no patient to choose, the server refuses a
+        // `patient/` scope the device asked for, and the banner below says to turn it off.
         forcedSubject="system"
       />
 

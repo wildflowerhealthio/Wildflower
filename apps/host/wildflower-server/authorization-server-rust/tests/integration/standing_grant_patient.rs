@@ -1,16 +1,16 @@
-//! A standing grant and the patient it is for. A grant holds one set of
-//! scopes, for whichever patient its latest approval named: what the Owner
-//! approved for one patient is what the app holds for the next. So an
-//! approval naming another patient is told what the app already holds, and
-//! says it was shown it:
+//! A standing grant and the patients it is for. A grant holds one set of
+//! scopes and one limit, who its `patient/` scopes may reach: anyone, or the
+//! patients the Owner has approved. A launch names the patient, and a token
+//! carries that one or, when the launch names nobody, the one named in the
+//! approval; never one read from the grant. So:
 //!
-//! - the consent read carries the grant's `patient/` scopes and who they
-//!   reach (`standingPatientAccess`);
-//! - approving for a patient they don't reach yet takes
-//!   `acknowledgedPatientChange`, and is refused without it, writing
-//!   nothing;
-//! - approving again for the same patient, or for no patient, takes no
-//!   acknowledgement;
+//! - a request for a `patient/` scope skips the Owner only when its launch
+//!   names a patient in the limit; a request with none isn't held to it;
+//! - an approval adds to the limit and the scopes, and removes nobody;
+//! - the consent read carries the grant's FHIR scopes and its limit
+//!   (`standingPatientAccess`), and an approval that gives somebody access
+//!   beyond what it names takes `acknowledgedPatientAccessWidening`, and is
+//!   refused without it, writing nothing;
 //! - the refresh tokens an earlier approval earned keep the patient and
 //!   scopes they were issued with.
 
@@ -25,8 +25,24 @@ fn seed_app(db: &TestDb) {
         db,
         APP,
         "https://app.example/cb",
-        &["patient/*.cruds", "openid", "offline_access"],
+        &[
+            "patient/*.cruds",
+            "system/*.rs",
+            "launch/patient",
+            "openid",
+            "offline_access",
+        ],
     );
+}
+
+/// The limit admitting `ids` and nobody else, as the wire carries it.
+fn patients(ids: &[&str]) -> Value {
+    serde_json::json!({ "kind": "patients", "ids": ids })
+}
+
+/// The limit admitting anyone, as the wire carries it.
+fn anyone() -> Value {
+    serde_json::json!({ "kind": "anyone" })
 }
 
 /// `/oauth/authorize` for `scope_query` from the paired browser, which the
@@ -41,15 +57,58 @@ async fn park_request(g: &AuthorizationServer, db: &TestDb, scope_query: &str) -
     parked_request_id(&res)
 }
 
-/// The Owner's approval of `request_id`: `approved_scopes` for `patient`,
-/// with or without the patient change acknowledged.
+/// `/oauth/authorize` for `scope_query` from the paired browser, [`APP`]
+/// launched for `patient`.
+async fn authorize_launched_for(
+    g: &AuthorizationServer,
+    db: &TestDb,
+    scope_query: &str,
+    patient: &str,
+) -> axum::response::Response {
+    let nonce = format!("launch-{}", uuid::Uuid::new_v4());
+    store_handle(db)
+        .write(|tx| {
+            tx.insert_launch_context(&LaunchContext::for_client(
+                nonce.clone(),
+                APP,
+                Some(patient.to_owned()),
+                Utc::now(),
+            ))
+        })
+        .expect("plant a launch");
+    get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &format!("{}&launch={nonce}", authorize_query(APP, scope_query)),
+    )
+    .await
+}
+
+/// Assert that [`APP`], launched for `patient` and asking for `scope_query`,
+/// is issued its code without the Owner, for that patient.
+async fn assert_launch_is_covered(
+    g: &AuthorizationServer,
+    db: &TestDb,
+    scope_query: &str,
+    patient: &str,
+) {
+    let res = authorize_launched_for(g, db, scope_query, patient).await;
+    assert_eq!(res.status(), StatusCode::FOUND);
+    let token = redeem(g, &location_of(&res)).await;
+    assert_eq!(token["patient"], patient);
+}
+
+/// The Owner's approval of `request_id`: `approved_scopes` under
+/// `patient_limit`, its token for `patient`, with or without the widening
+/// acknowledged.
 async fn approve(
     g: &AuthorizationServer,
     owner_token: &str,
     request_id: &str,
     approved_scopes: &[&str],
     patient: Option<&str>,
-    acknowledged_patient_change: bool,
+    patient_limit: Value,
+    acknowledged_patient_access_widening: bool,
 ) -> axum::response::Response {
     approve_oauth_consent(
         g,
@@ -58,16 +117,18 @@ async fn approve(
         serde_json::json!({
             "approvedScopes": approved_scopes,
             "patient": patient,
+            "patientLimit": patient_limit,
             "acknowledgedRegistrationChange": false,
-            "acknowledgedPatientChange": acknowledged_patient_change,
+            "acknowledgedPatientAccessWidening": acknowledged_patient_access_widening,
         })
         .to_string(),
     )
     .await
 }
 
-/// Park a request for `scope_query` and approve all of `approved_scopes` for
-/// `patient`, acknowledged; the app's callback carrying the code.
+/// Park a request for `scope_query` and approve `approved_scopes` under
+/// `patient_limit`, its token for `patient`, acknowledged; the app's callback
+/// carrying the code.
 async fn park_and_approve(
     g: &AuthorizationServer,
     owner_token: &str,
@@ -75,14 +136,39 @@ async fn park_and_approve(
     scope_query: &str,
     approved_scopes: &[&str],
     patient: Option<&str>,
+    patient_limit: Value,
 ) -> String {
     let request_id = park_request(g, db, scope_query).await;
-    let res = approve(g, owner_token, &request_id, approved_scopes, patient, true).await;
+    let res = approve(
+        g,
+        owner_token,
+        &request_id,
+        approved_scopes,
+        patient,
+        patient_limit,
+        true,
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::OK);
     body_json(res.into_body()).await["redirect"]
         .as_str()
         .expect("the app's callback")
         .to_owned()
+}
+
+/// [`park_and_approve`] for everything about `ada` alone: the grant most
+/// tests here start from.
+async fn approve_everything_for_ada(g: &AuthorizationServer, owner_token: &str, db: &TestDb) {
+    park_and_approve(
+        g,
+        owner_token,
+        db,
+        "patient%2F*.cruds",
+        &["patient/*.cruds"],
+        Some("ada"),
+        patients(&["ada"]),
+    )
+    .await;
 }
 
 /// `POST /oauth/token` with the form `body`, as JSON.
@@ -131,29 +217,21 @@ async fn standing_grant(g: &AuthorizationServer, owner_token: &str) -> Value {
     body_json(res.into_body()).await[0].clone()
 }
 
-/// Approving again for the grant's own patient takes no acknowledgement,
-/// and the app's next request the grant covers is issued its code without
-/// asking, for that patient.
+/// Approving again for a patient the limit holds already takes no
+/// acknowledgement, and a launch for them that the grant covers is issued
+/// its code without asking.
 #[tokio::test]
 async fn approving_again_for_the_same_patient_needs_no_acknowledgement() {
     let (g, owner_token, db) = spin_up();
     seed_app(&db);
-    park_and_approve(
-        &g,
-        &owner_token,
-        &db,
-        "patient%2F*.cruds",
-        &["patient/*.cruds"],
-        Some("ada"),
-    )
-    .await;
+    approve_everything_for_ada(&g, &owner_token, &db).await;
 
     // `openid` is new to the grant, so the request reaches the Owner.
     let request_id = park_request(&g, &db, "patient%2F*.cruds%20openid").await;
     let consent = get_oauth_consent(&g, &owner_token, &request_id).await;
     assert_eq!(
         consent["standingPatientAccess"],
-        serde_json::json!({ "patients": ["ada"], "scopes": ["patient/*.cruds"] })
+        serde_json::json!({ "patientLimit": patients(&["ada"]), "scopes": ["patient/*.cruds"] })
     );
     let res = approve(
         &g,
@@ -161,56 +239,42 @@ async fn approving_again_for_the_same_patient_needs_no_acknowledgement() {
         &request_id,
         &["patient/*.cruds", "openid"],
         Some("ada"),
+        patients(&["ada"]),
         false,
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);
-
-    let res = get_authorize(
-        &g.router,
-        &db.paired_browser_token,
-        &authorize_query(APP, "patient%2F*.cruds"),
-    )
-    .await;
-    assert_eq!(res.status(), StatusCode::FOUND);
-    let token = redeem(&g, &location_of(&res)).await;
-    assert_eq!(token["patient"], "ada");
-    assert_eq!(token["scope"], "patient/*.cruds");
+    assert_launch_is_covered(&g, &db, "patient%2F*.cruds", "ada").await;
 }
 
 /// Approving for a patient the grant's `patient/` scopes don't reach yet,
 /// without the acknowledgement, is a `409` that writes nothing: the grant
-/// keeps its patient and scopes, and the request stays pending.
+/// keeps its limit and scopes, and the request stays pending.
 #[tokio::test]
 async fn approving_for_another_patient_unacknowledged_is_refused() {
     let (g, owner_token, db) = spin_up();
     seed_app(&db);
-    park_and_approve(
-        &g,
-        &owner_token,
-        &db,
-        "patient%2F*.cruds",
-        &["patient/*.cruds"],
-        Some("ada"),
-    )
-    .await;
+    approve_everything_for_ada(&g, &owner_token, &db).await;
     let grant_before = standing_grant(&g, &owner_token).await;
 
-    let request_id = park_request(&g, &db, "patient%2FObservation.r%20openid").await;
-    let res = approve(
-        &g,
-        &owner_token,
-        &request_id,
-        &["patient/Observation.r"],
-        Some("grace"),
-        false,
-    )
-    .await;
-    assert_eq!(res.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        body_json(res.into_body()).await,
-        serde_json::json!({ "error": "PatientChangeNotAcknowledged", "id": request_id })
-    );
+    let request_id = park_request(&g, &db, "patient%2FObservation.r").await;
+    for widening_limit in [patients(&["grace"]), anyone()] {
+        let res = approve(
+            &g,
+            &owner_token,
+            &request_id,
+            &["patient/Observation.r"],
+            Some("grace"),
+            widening_limit,
+            false,
+        )
+        .await;
+        assert_eq!(res.status(), StatusCode::CONFLICT);
+        assert_eq!(
+            body_json(res.into_body()).await,
+            serde_json::json!({ "error": "PatientAccessWideningNotAcknowledged", "id": request_id })
+        );
+    }
     assert_eq!(standing_grant(&g, &owner_token).await, grant_before);
 
     // Still pending: the same approval, acknowledged, goes through.
@@ -220,35 +284,25 @@ async fn approving_for_another_patient_unacknowledged_is_refused() {
         &request_id,
         &["patient/Observation.r"],
         Some("grace"),
+        patients(&["grace"]),
         true,
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);
 }
 
-/// The consent read says what the app already holds and for whom; an
-/// acknowledged approval for another patient moves the grant, whole, to that
-/// patient, and the app's next request the grant covers is issued its code
-/// without asking, for the patient just named.
+/// A launch for a patient outside the limit asks the Owner. Once approved,
+/// with what the grant already holds acknowledged, the limit holds both: a
+/// launch for either is issued its code without asking, for its own patient
+/// and with every scope the grant holds, and one for anybody else still asks.
 #[tokio::test]
-async fn an_acknowledged_approval_for_another_patient_brings_them_what_the_grant_holds() {
+async fn an_acknowledged_approval_for_another_patient_adds_them_to_the_limit() {
     let (g, owner_token, db) = spin_up();
     seed_app(&db);
-    park_and_approve(
-        &g,
-        &owner_token,
-        &db,
-        "patient%2F*.cruds",
-        &["patient/*.cruds"],
-        Some("ada"),
-    )
-    .await;
+    approve_everything_for_ada(&g, &owner_token, &db).await;
 
-    let request_id = park_request(&g, &db, "patient%2FObservation.r%20openid").await;
-    let consent = get_oauth_consent(&g, &owner_token, &request_id).await;
-    assert_eq!(
-        consent["standingPatientAccess"],
-        serde_json::json!({ "patients": ["ada"], "scopes": ["patient/*.cruds"] })
+    let request_id = parked_request_id(
+        &authorize_launched_for(&g, &db, "patient%2FObservation.r", "grace").await,
     );
     let res = approve(
         &g,
@@ -256,6 +310,7 @@ async fn an_acknowledged_approval_for_another_patient_brings_them_what_the_grant
         &request_id,
         &["patient/Observation.r"],
         Some("grace"),
+        patients(&["grace"]),
         true,
     )
     .await;
@@ -274,26 +329,19 @@ async fn an_acknowledged_approval_for_another_patient_brings_them_what_the_grant
     );
 
     let grant = standing_grant(&g, &owner_token).await;
-    assert_eq!(grant["patient"], "grace");
+    assert_eq!(grant["patientLimit"], patients(&["ada", "grace"]));
     assert_eq!(grant["scopes"], serde_json::json!(["patient/*.cruds"]));
 
-    let res = get_authorize(
-        &g.router,
-        &db.paired_browser_token,
-        &authorize_query(APP, "patient%2F*.cruds"),
-    )
-    .await;
-    assert_eq!(res.status(), StatusCode::FOUND);
-    let token = redeem(&g, &location_of(&res)).await;
-    assert_eq!(token["patient"], "grace");
-    assert_eq!(token["scope"], "patient/*.cruds");
+    for patient in ["ada", "grace"] {
+        assert_launch_is_covered(&g, &db, "patient%2F*.cruds", patient).await;
+    }
+    // `parked_request_id` fails on a callback carrying a code.
+    parked_request_id(&authorize_launched_for(&g, &db, "patient%2F*.cruds", "alan").await);
 }
 
-/// An approval naming no patient brings the grant's `patient/` scopes to
-/// nobody, so it takes no acknowledgement; the grant is then for no patient,
-/// and the next approval naming one is told so and takes it.
+/// A limit of anyone covers a launch for a patient no approval named.
 #[tokio::test]
-async fn an_approval_naming_no_patient_needs_no_acknowledgement() {
+async fn a_limit_of_anyone_covers_a_launch_for_anybody() {
     let (g, owner_token, db) = spin_up();
     seed_app(&db);
     park_and_approve(
@@ -303,60 +351,176 @@ async fn an_approval_naming_no_patient_needs_no_acknowledgement() {
         "patient%2F*.cruds",
         &["patient/*.cruds"],
         Some("ada"),
+        anyone(),
     )
     .await;
-
-    let request_id = park_request(&g, &db, "openid").await;
-    let res = approve(&g, &owner_token, &request_id, &["openid"], None, false).await;
-    assert_eq!(res.status(), StatusCode::OK);
-    let grant = standing_grant(&g, &owner_token).await;
-    assert_eq!(grant["patient"], Value::Null);
     assert_eq!(
-        grant["scopes"],
-        serde_json::json!(["patient/*.cruds", "openid"])
+        standing_grant(&g, &owner_token).await["patientLimit"],
+        anyone()
     );
+    assert_launch_is_covered(&g, &db, "patient%2F*.cruds", "grace").await;
 
-    let request_id = park_request(&g, &db, "patient%2F*.cruds%20offline_access").await;
-    let consent = get_oauth_consent(&g, &owner_token, &request_id).await;
+    let request_id = park_request(&g, &db, "patient%2F*.cruds%20openid").await;
     assert_eq!(
-        consent["standingPatientAccess"],
-        serde_json::json!({ "patients": [], "scopes": ["patient/*.cruds"] })
+        get_oauth_consent(&g, &owner_token, &request_id).await["standingPatientAccess"],
+        serde_json::json!({ "patientLimit": anyone(), "scopes": ["patient/*.cruds"] })
     );
-    let res = approve(
-        &g,
-        &owner_token,
-        &request_id,
-        &["patient/*.cruds", "offline_access"],
-        Some("grace"),
-        false,
-    )
-    .await;
-    assert_eq!(res.status(), StatusCode::CONFLICT);
 }
 
-/// An app with no standing grant, or one holding no `patient/` scope, has
-/// nothing to bring to a patient: the consent read carries no standing
-/// patient access, and a first approval naming a patient takes no
-/// acknowledgement.
+/// A `patient/` scope the grant doesn't hold applies to everyone in its limit,
+/// so adding one while approving for one of them takes the acknowledgement,
+/// though that patient was approved before. The limit keeps everybody.
+#[tokio::test]
+async fn adding_a_patient_scope_for_one_of_several_patients_takes_the_acknowledgement() {
+    let (g, owner_token, db) = spin_up();
+    seed_app(&db);
+    park_and_approve(
+        &g,
+        &owner_token,
+        &db,
+        "patient%2FObservation.r",
+        &["patient/Observation.r"],
+        Some("ada"),
+        patients(&["ada", "grace"]),
+    )
+    .await;
+
+    let request_id = park_request(&g, &db, "patient%2FCondition.r").await;
+    let approve_for_ada = |acknowledged| {
+        approve(
+            &g,
+            &owner_token,
+            &request_id,
+            &["patient/Condition.r"],
+            Some("ada"),
+            patients(&["ada"]),
+            acknowledged,
+        )
+    };
+    let res = approve_for_ada(false).await;
+    assert_eq!(res.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        body_json(res.into_body()).await["error"],
+        "PatientAccessWideningNotAcknowledged"
+    );
+    assert_eq!(approve_for_ada(true).await.status(), StatusCode::OK);
+
+    let grant = standing_grant(&g, &owner_token).await;
+    assert_eq!(grant["patientLimit"], patients(&["ada", "grace"]));
+    assert_launch_is_covered(
+        &g,
+        &db,
+        "patient%2FObservation.r%20patient%2FCondition.r",
+        "grace",
+    )
+    .await;
+}
+
+/// A covered request for a `patient/` scope whose launch names nobody asks
+/// the Owner, who names whom it is for. The launcher's sign-in, which asks
+/// for `launch/patient` with `system/` scopes and is launched by nothing,
+/// is issued its code without asking, for no patient though the grant's
+/// limit holds one.
+#[tokio::test]
+async fn only_a_patient_scope_asks_who_an_unlaunched_sign_in_is_for() {
+    let (g, owner_token, db) = spin_up();
+    seed_app(&db);
+    let signed_in_for = park_and_approve(
+        &g,
+        &owner_token,
+        &db,
+        "patient%2F*.cruds%20system%2F*.rs%20launch%2Fpatient",
+        &["patient/*.cruds", "system/*.rs", "launch/patient"],
+        Some("ada"),
+        patients(&["ada"]),
+    )
+    .await;
+    assert_eq!(redeem(&g, &signed_in_for).await["patient"], "ada");
+
+    park_request(&g, &db, "patient%2F*.cruds%20launch%2Fpatient").await;
+
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &authorize_query(APP, "system%2F*.rs%20launch%2Fpatient"),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::FOUND);
+    let token = redeem(&g, &location_of(&res)).await;
+    assert_eq!(token.get("patient"), None, "{token}");
+}
+
+/// An approval of a `patient/` scope that names no patient for its token, or
+/// one outside the limit it approves, is a `409` saying so, and writes
+/// nothing.
+#[tokio::test]
+async fn an_approval_whose_patients_do_not_hold_together_is_refused() {
+    let (g, owner_token, db) = spin_up();
+    seed_app(&db);
+    let request_id = park_request(&g, &db, "patient%2FObservation.r").await;
+    let not_named = serde_json::json!({ "error": "PatientNotNamed", "patientScopes": ["patient/Observation.r"] });
+    for (patient, patient_limit, refusal) in [
+        (None, patients(&[]), not_named.clone()),
+        // An empty id names nobody.
+        (Some(""), patients(&[""]), not_named.clone()),
+        (None, anyone(), not_named),
+        (
+            Some("ada"),
+            patients(&["grace"]),
+            serde_json::json!({ "error": "PatientOutsideApprovedLimit", "patient": "ada" }),
+        ),
+    ] {
+        let res = approve(
+            &g,
+            &owner_token,
+            &request_id,
+            &["patient/Observation.r"],
+            patient,
+            patient_limit,
+            true,
+        )
+        .await;
+        assert_eq!(res.status(), StatusCode::CONFLICT);
+        assert_eq!(body_json(res.into_body()).await, refusal);
+    }
+    assert_eq!(standing_grant(&g, &owner_token).await, Value::Null);
+}
+
+/// An app with no standing grant has no standing patient access to show, and
+/// one whose grant holds no `patient/` scope and admits nobody has none to
+/// bring to a patient: a first approval naming one takes no acknowledgement.
 #[tokio::test]
 async fn a_grant_holding_no_patient_scope_asks_for_no_acknowledgement() {
     let (g, owner_token, db) = spin_up();
     seed_app(&db);
-    let request_id = park_request(&g, &db, "openid").await;
+    let request_id = park_request(&g, &db, "openid%20system%2FObservation.rs").await;
     let consent = get_oauth_consent(&g, &owner_token, &request_id).await;
     assert_eq!(consent["standingPatientAccess"], Value::Null);
-    let res = approve(&g, &owner_token, &request_id, &["openid"], None, false).await;
+    let res = approve(
+        &g,
+        &owner_token,
+        &request_id,
+        &["openid", "system/Observation.rs"],
+        None,
+        patients(&[]),
+        false,
+    )
+    .await;
     assert_eq!(res.status(), StatusCode::OK);
 
     let request_id = park_request(&g, &db, "patient%2FObservation.r").await;
     let consent = get_oauth_consent(&g, &owner_token, &request_id).await;
-    assert_eq!(consent["standingPatientAccess"], Value::Null);
+    assert_eq!(
+        consent["standingPatientAccess"],
+        serde_json::json!({ "patientLimit": patients(&[]), "scopes": ["system/Observation.rs"] })
+    );
     let res = approve(
         &g,
         &owner_token,
         &request_id,
         &["patient/Observation.r"],
         Some("grace"),
+        patients(&["grace"]),
         false,
     )
     .await;
@@ -365,9 +529,9 @@ async fn a_grant_holding_no_patient_scope_asks_for_no_acknowledgement() {
 
 /// A refresh token keeps the patient and scopes it was issued with: the one
 /// an approval for the first patient earned still refreshes for that patient
-/// after the grant has moved to another.
+/// after another is approved.
 #[tokio::test]
-async fn an_earlier_refresh_token_keeps_its_patient_after_the_grant_moves() {
+async fn an_earlier_refresh_token_keeps_its_patient_after_another_is_approved() {
     let (g, owner_token, db) = spin_up();
     seed_app(&db);
     let callback = park_and_approve(
@@ -377,6 +541,7 @@ async fn an_earlier_refresh_token_keeps_its_patient_after_the_grant_moves() {
         "patient%2F*.cruds%20offline_access",
         &["patient/*.cruds", "offline_access"],
         Some("ada"),
+        patients(&["ada"]),
     )
     .await;
     let for_ada = redeem(&g, &callback).await;
@@ -392,9 +557,9 @@ async fn an_earlier_refresh_token_keeps_its_patient_after_the_grant_moves() {
         "patient%2FObservation.r%20openid",
         &["patient/Observation.r"],
         Some("grace"),
+        patients(&["grace"]),
     )
     .await;
-    assert_eq!(standing_grant(&g, &owner_token).await["patient"], "grace");
 
     let refreshed = token_response(
         &g,

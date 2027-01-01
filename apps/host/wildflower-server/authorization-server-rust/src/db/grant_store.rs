@@ -3368,6 +3368,137 @@ mod tests {
         );
     }
 
+    /// An install already at `0060` keeps its grants when `0061` runs, each
+    /// one's patient a limit of that patient, or of nobody where it named
+    /// none, and reads them back by kind and through the `grants` view.
+    /// Reverting `0061` restores the patient of a limit holding exactly one,
+    /// and names nobody for a wider one.
+    #[test]
+    fn an_install_already_at_0060_turns_each_grant_s_patient_into_its_limit() {
+        use diesel::connection::SimpleConnection as _;
+
+        use crate::db::grant_store::SqliteGrantTx;
+        use crate::domain::grant::{Grant, PatientLimit};
+        use crate::domain::grant_store::GrantsTx as _;
+        use crate::domain::test_fake::patients;
+
+        /// A grant's id and its patient column, `NULL` read as `nobody`.
+        #[derive(diesel::QueryableByName, Debug, PartialEq, Eq)]
+        struct GrantPatient {
+            /// The grant's id.
+            #[diesel(sql_type = diesel::sql_types::Text)]
+            id: String,
+            /// Its patient, or `nobody`.
+            #[diesel(sql_type = diesel::sql_types::Text)]
+            patient: String,
+        }
+
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0060"),
+        )
+        .expect("migrate to 0060");
+        // A quote in an id, since the migration writes ids into JSON.
+        conn.batch_execute(
+            "INSERT INTO authorization_code_grants \
+             (id, client_id, scopes, granted_at, patient, redirect_uri) \
+             VALUES ('code-ada', 'app', '[\"patient/*.rs\"]', '2026-12-01 00:00:01+00:00', \
+                     'ada', 'https://example/a'), \
+                    ('code-nobody', 'app', '[\"openid\"]', '2026-12-01 00:00:02+00:00', \
+                     NULL, 'https://example/b'); \
+             INSERT INTO device_grants \
+             (id, client_id, scopes, granted_at, patient, device_name) \
+             VALUES ('device-quoted', 'app', '[\"patient/*.rs\"]', '2026-12-01 00:00:03+00:00', \
+                     'gr\"ace', 'Watch'), \
+                    ('device-nobody', 'app', '[\"system/*.rs\"]', '2026-12-01 00:00:04+00:00', \
+                     NULL, 'Phone')",
+        )
+        .expect("grants at 0060");
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0061"),
+        )
+        .expect("upgrade through 0061");
+
+        let mut tx = SqliteGrantTx { conn: &mut conn };
+        let upgraded: Vec<(String, Vec<String>, PatientLimit)> = tx
+            .all_grants()
+            .expect("read the grants")
+            .into_iter()
+            .map(|grant| match grant {
+                Grant::AuthorizationCode(grant) => (grant.id, grant.scopes, grant.patient_limit),
+                Grant::DeviceCode(grant) => (grant.id, grant.scopes, grant.patient_limit),
+            })
+            .collect();
+        let scopes = |scope: &str| vec![scope.to_owned()];
+        assert_eq!(
+            upgraded,
+            [
+                (
+                    "code-ada".to_owned(),
+                    scopes("patient/*.rs"),
+                    patients(&["ada"])
+                ),
+                (
+                    "code-nobody".to_owned(),
+                    scopes("openid"),
+                    PatientLimit::nobody()
+                ),
+                (
+                    "device-quoted".to_owned(),
+                    scopes("patient/*.rs"),
+                    patients(&["gr\"ace"])
+                ),
+                (
+                    "device-nobody".to_owned(),
+                    scopes("system/*.rs"),
+                    PatientLimit::nobody()
+                ),
+            ]
+        );
+        for (redirect_uri, widened_limit) in [
+            ("https://example/a", PatientLimit::Anyone),
+            ("https://example/b", patients(&["ada", "grace"])),
+        ] {
+            let mut grant = tx
+                .grant_by_client_and_redirect("app", &url::Url::parse(redirect_uri).unwrap())
+                .expect("read the grant")
+                .expect("present");
+            grant.patient_limit = widened_limit;
+            tx.update_authorization_code_grant(&grant)
+                .expect("widen the grant");
+        }
+
+        let migration_0061 = MIGRATIONS
+            .migrations()
+            .expect("embedded migrations")
+            .into_iter()
+            .find(|migration| migration.name().version() == MigrationVersion::from("0061"))
+            .expect("0061 is embedded");
+        migration_0061.revert(&mut conn).expect("revert 0061");
+        assert_eq!(
+            diesel::sql_query(
+                "SELECT id, coalesce(patient, 'nobody') AS patient FROM grants ORDER BY granted_at"
+            )
+            .load::<GrantPatient>(&mut conn)
+            .expect("the view at 0060"),
+            [
+                ("code-ada", "nobody"),
+                ("code-nobody", "nobody"),
+                ("device-quoted", "gr\"ace"),
+                ("device-nobody", "nobody"),
+            ]
+            .map(|(id, patient)| GrantPatient {
+                id: id.to_owned(),
+                patient: patient.to_owned(),
+            })
+        );
+    }
+
     /// Running the migrations twice is a no-op the second time (the namespaced
     /// runner skips already-applied versions) and every expected table — plus
     /// the `grants` view — exists afterwards, so opening an existing database

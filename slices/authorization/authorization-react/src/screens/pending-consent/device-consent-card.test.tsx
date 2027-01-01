@@ -76,17 +76,18 @@ describe('DeviceConsentCard', () => {
     expect(screen.queryByRole('button', { name: /Select a Patient/ })).toBeNull()
   })
 
-  test('honors a device-requested patient/ scope and approves it with no launch patient', async () => {
-    // "Apps can still use them if that's what they expect": a device may request patient/
-    // scopes and have them granted as-is. With no one-patient subject to pick, the approve
-    // payload carries the requested scope untouched and no `patient` claim.
+  test('says what to turn off when a device asks for a patient/ scope', async () => {
+    // The card offers no patient to choose, so the server refuses the scope.
     let capturedPayload: unknown
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test stub: only `devices.ApproveDeviceConsent` is touched on this path
     const clientLayer = Layer.succeed(AuthorizationServerHttpApiClient, {
       devices: {
         ApproveDeviceConsent: (input: { readonly payload: unknown }) => {
           capturedPayload = input.payload
-          return Effect.succeed({ status: 'approved' })
+          return Effect.fail({
+            error: 'PatientNotNamed',
+            patientScopes: ['patient/Observation.rs'],
+          })
         },
       },
     } as unknown as AuthorizationServerHttpApiClient['Type'])
@@ -102,15 +103,31 @@ describe('DeviceConsentCard', () => {
     const onDone = vi.fn()
     const { user } = renderCard(makeConsent({ allowedScopes: ['system/*.cruds'] }), onDone)
 
-    // Act — approve straight away; there is no patient to pick.
+    // Act
     await user.click(screen.getByRole('button', { name: 'Approve' }))
 
-    // Assert — the requested patient/ scope rides through, with no `patient` in the body.
-    await waitFor(() => {
-      expect(onDone).toHaveBeenCalledTimes(1)
-    })
+    // Assert
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      "This device asks for one patient's records (patient/Observation.rs), and you can't choose a patient here. Turn off that access to approve the rest."
+    )
     expect(capturedPayload).toEqual({ approvedScopes: ['patient/Observation.rs'] })
+    expect(onDone).not.toHaveBeenCalled()
   })
+
+  test.each(['patient/Observation.r', 'patient/Observation.read', 'patient/*.r', 'patient/*.read'])(
+    'a requested %s can be turned off, whatever spelling the allowed scopes have',
+    async (patientScope) => {
+      const { user } = renderCard(
+        makeConsent({ startingScopes: [patientScope], allowedScopes: ['system/*.cruds'] }),
+        vi.fn()
+      )
+
+      await user.click(screen.getByRole('button', { name: /^Read$/ }))
+      await user.click(screen.getByRole('checkbox', { name: /Read/ }))
+
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' }).disabled).toBe(true)
+    }
+  )
 
   test('approves and finishes when the server records the grant', async () => {
     // Arrange

@@ -7,11 +7,12 @@ use axum::extract::Path;
 use axum::Json;
 use serde::Serialize;
 use utoipa::ToSchema;
+use wildflowerhealthio_scopes::Scope;
 
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::capabilities::{OAuthConsentView, Scoped};
 use crate::domain::client::presented_change::PresentedClientChange;
-use crate::domain::grant::AuthorizationCodeGrant;
+use crate::domain::grant::{AuthorizationCodeGrant, PatientLimit};
 use crate::http::errors::OAuthConsentNotFoundBody;
 use crate::live_bindings::LiveConsentReader;
 
@@ -53,10 +54,12 @@ pub(crate) struct OAuthConsent {
     /// client). Empty when it may approve; otherwise the consent UI asks the
     /// server's Owner in place of Allow.
     pub(crate) missing_approval_scopes: Vec<String>,
-    /// The `patient/` scopes the app's standing grant already holds, and who
-    /// they reach; `null` when it has no standing grant, or one holding no
-    /// `patient/` scope. Approving for anyone else brings them these scopes
-    /// too, which the card says and the approval acknowledges.
+    /// The health-record scopes the app's standing grant already holds, and
+    /// who its `patient/` ones reach; `null` when it has no standing grant.
+    /// Everyone those reach has the same scopes, so an approval that adds a
+    /// patient brings them its `patient/` ones, and one that adds such a
+    /// scope brings it to everyone already reached; the card says so and the
+    /// approval acknowledges it.
     #[schema(required = true)]
     pub(crate) standing_patient_access: Option<StandingPatientAccessBody>,
 }
@@ -65,25 +68,27 @@ pub(crate) struct OAuthConsent {
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StandingPatientAccessBody {
-    /// The patients the scopes reach today: the one the grant's latest
-    /// approval named, or none when it named nobody.
-    pub(crate) patients: Vec<String>,
-    /// The standing grant's `patient/` scopes, in the grant's order.
+    /// Who the `patient/` scopes reach today: anyone, or the patients the
+    /// Owner has approved.
+    pub(crate) patient_limit: PatientLimit,
+    /// The standing grant's FHIR scopes, in the grant's order; empty when it
+    /// holds none. A `system/` one is here because it covers the `patient/`
+    /// scopes an approval would otherwise add.
     pub(crate) scopes: Vec<String>,
 }
 
-impl StandingPatientAccessBody {
-    /// `standing_grant`'s patient access, or `None` when it holds no
-    /// `patient/` scope.
-    fn from_standing_grant(standing_grant: AuthorizationCodeGrant) -> Option<Self> {
-        let scopes: Vec<String> = standing_grant
-            .patient_context_scopes()
-            .map(str::to_owned)
-            .collect();
-        (!scopes.is_empty()).then(|| StandingPatientAccessBody {
-            patients: standing_grant.patient.into_iter().collect(),
-            scopes,
-        })
+/// A standing grant's patient access, for the card.
+impl From<AuthorizationCodeGrant> for StandingPatientAccessBody {
+    /// Keep the FHIR scopes of `standing_grant`, and its limit.
+    fn from(standing_grant: AuthorizationCodeGrant) -> Self {
+        StandingPatientAccessBody {
+            scopes: standing_grant
+                .scopes
+                .into_iter()
+                .filter(|scope| matches!(Scope::from(scope.as_str()), Scope::FhirResource(_)))
+                .collect(),
+            patient_limit: standing_grant.patient_limit,
+        }
     }
 }
 
@@ -171,7 +176,6 @@ pub(super) async fn handle_get_oauth_consent(
         pre_approved_scopes: pending_request.pre_approved_scopes,
         registration: presented_client_change.into(),
         missing_approval_scopes,
-        standing_patient_access: maybe_standing_grant
-            .and_then(StandingPatientAccessBody::from_standing_grant),
+        standing_patient_access: maybe_standing_grant.map(StandingPatientAccessBody::from),
     }))
 }

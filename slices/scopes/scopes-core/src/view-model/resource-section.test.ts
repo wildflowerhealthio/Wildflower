@@ -140,6 +140,12 @@ describe('Sections.listForDraft — expandable mode', () => {
     expect(sections.every((section) => section.resources.length === 0)).toBe(true)
   })
 
+  test('a draft grant in a spelling the envelope lacks still has its section', () => {
+    // `available` holds v2 letters alone; the device asked with a v1 word.
+    const sections = ResourceSection.listForDraft(expandable, draftOf(['patient/Condition.read']))
+    expect(sections.map(keyOf)).toContain('fhirV1/patient')
+  })
+
   test('a draft grant beyond `requested` surfaces its resource as a row', () => {
     // The approver added `patient/Condition.r`, never requested — it must appear.
     const sections = ResourceSection.listForDraft(expandable, draftOf(['patient/Condition.r']))

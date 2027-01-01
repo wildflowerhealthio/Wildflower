@@ -419,8 +419,9 @@ describe('ConsentPage — scopes', () => {
         {
           approvedScopes: ['user/Observation.rs'],
           patient: null,
+          patientLimit: { kind: 'patients', ids: [] },
           acknowledgedRegistrationChange: false,
-          acknowledgedPatientChange: false,
+          acknowledgedPatientAccessWidening: false,
         },
       ])
     })
@@ -453,8 +454,9 @@ describe('ConsentPage — returning to its tab', () => {
         {
           approvedScopes: ['user/Observation.rs'],
           patient: null,
+          patientLimit: { kind: 'patients', ids: [] },
           acknowledgedRegistrationChange: false,
-          acknowledgedPatientChange: false,
+          acknowledgedPatientAccessWidening: false,
         },
       ])
     })
@@ -505,8 +507,9 @@ describe('ConsentPage — patient search', () => {
         {
           approvedScopes: ['launch/patient', 'openid'],
           patient: 'pat-1',
+          patientLimit: { kind: 'patients', ids: ['pat-1'] },
           acknowledgedRegistrationChange: false,
-          acknowledgedPatientChange: false,
+          acknowledgedPatientAccessWidening: false,
         },
       ])
     })

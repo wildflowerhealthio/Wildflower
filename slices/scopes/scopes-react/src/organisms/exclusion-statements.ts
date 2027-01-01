@@ -20,10 +20,15 @@ type ExclusionStatement = {
  * The statements the draft leaves excluded — each dropped once the draft covers it.
  * `accessTokenTtlMinutes` phrases the "access ends after N minutes" offline line; it
  * defaults to {@link AccessToken.ttlMinutes} so the minute figure is never hardcoded here.
+ * `reachesOtherPatients` drops the other-patients line, for a caller that knows the app has
+ * that reach from outside the draft.
  */
 const exclusionStatementsFrom = (
   draft: GrantDraft.GrantDraft,
-  accessTokenTtlMinutes: number = AccessToken.ttlMinutes
+  {
+    accessTokenTtlMinutes = AccessToken.ttlMinutes,
+    reachesOtherPatients = false,
+  }: { readonly accessTokenTtlMinutes?: number; readonly reachesOtherPatients?: boolean } = {}
 ): ExclusionStatement[] => {
   const fhirScopes = [...draft.fhirV1, ...draft.fhirV2]
   const hasFhirWildcard = fhirScopes.some((scope) => scope.resource.serialize() === '*')
@@ -46,7 +51,7 @@ const exclusionStatementsFrom = (
       label: AccessToken.accessAfterExpiryCopy(accessTokenTtlMinutes),
     })
   }
-  if (!hasSystemFhir) {
+  if (!hasSystemFhir && !reachesOtherPatients) {
     exclusions.push({ key: 'other-patients', label: 'Read or write records for other patients' })
   }
   return exclusions

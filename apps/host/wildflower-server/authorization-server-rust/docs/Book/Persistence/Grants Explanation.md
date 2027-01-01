@@ -15,6 +15,8 @@ The Owner's list and the lookup by id span both kinds. Those read a `grants` vie
 
 Each [`GrantsTx`](<../Grant Store/Grants Explanation.md#item-GrantsTx>) method on `SqliteGrantTx` is one line handing its connection to a statement below, in its kind's file or, when it spans both kinds, in `general`.
 
+Both tables keep the grant's [patient limit](<../Domain/Grant Explanation.md#item-PatientLimit>) as JSON text, through a mapping only they bind, `JsonPatientLimit`.
+
 ## `db::grants::general`
 
 ### `GrantViewRow`

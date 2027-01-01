@@ -285,7 +285,7 @@
         "tags": [
           "Owner consent"
         ],
-        "summary": "`POST /authorization/devices/{userCode}/approve` — the Owner approves a device-code\nconsent prompt, granting the (expanded) scope set and leaving a standing\ndevice grant. Gated by [`LiveConsentDecider`] (scope\n`wildflower/AuthorizationRequest.u`), which also carries the approver's own\nscopes: an approval delegating a resource scope beyond them is rejected with\na `403`. The write scope lives in the consent capability's `approve_device_consent`.",
+        "summary": "`POST /authorization/devices/{userCode}/approve` — the Owner approves a device-code\nconsent prompt, granting the (expanded) scope set and leaving a standing\ndevice grant. Gated by [`LiveConsentDecider`] (scope\n`wildflower/AuthorizationRequest.u`), which also carries the approver's own\nscopes: an approval delegating a resource scope beyond them is rejected with\na `403`. An approval whose token patient is outside the limit it names, or\nthat grants a `patient/` scope and names none, is a `409`. The write scope\nlives in the consent capability's `approve_device_consent`.",
         "operationId": "handle_approve_device_consent",
         "parameters": [
           {
@@ -335,6 +335,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DeviceConsentNotFoundBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The body names a patient outside its own limit, or grants a `patient/` scope naming no patient; nothing is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceConsentApprovalConflictBody"
                 }
               }
             }
@@ -620,8 +630,8 @@
         "tags": [
           "Owner consent"
         ],
-        "summary": "`POST /authorization/oauth-consents/{id}/approve` — the Owner approves a\nconsent prompt, granting a (narrowed) scope set and minting the authorization code the\npolling endpoint hands back to the client. Gated by [`LiveConsentDecider`]\n(scope `wildflower/AuthorizationRequest.u`), which also carries the approver's\nown scopes: an approval delegating a resource scope beyond them is rejected\nwith a `403`. Approving a prompt whose client, redirect, or scopes are\noutside the current registration without\n[`acknowledged_registration_change`](ApproveOAuthConsentBody::acknowledged_registration_change)\nis rejected with a `409` and writes nothing, as is an approval naming a\npatient other than the one the request's SMART launch binds, and one\nnaming a patient other than the app's standing grant's, which would bring\nthat patient the `patient/` scopes the grant already holds, without\n[`acknowledged_patient_change`](ApproveOAuthConsentBody::acknowledged_patient_change).\nThe write\nscope lives in the consent capability's `approve_oauth_consent`.",
-        "description": "The answers:\n\n- `200`, `\"status\":\"approved\"`: the code is issued; `redirect` is the\n  app's callback carrying it and the app's `state`, for the card to leave\n  for.\n- `200`, `\"status\":\"denied\"`: nothing was granted, the requesting\n  browser's session has ended, or the app was disabled since; the request\n  is denied and `redirect` carries `access_denied`.\n- `403`: the approver lacks an approval scope, or a ticked resource scope\n  is beyond their own grant. Nothing is written.\n- `409`: the registration change wasn't acknowledged, the body names a\n  patient other than the one the launch bound, or it names a patient\n  other than the standing grant's unacknowledged. Nothing is written.\n- `404`: no live code-flow prompt has this id.",
+        "summary": "`POST /authorization/oauth-consents/{id}/approve` — the Owner approves a\nconsent prompt, granting a (narrowed) scope set and minting the authorization code the\npolling endpoint hands back to the client. Gated by [`LiveConsentDecider`]\n(scope `wildflower/AuthorizationRequest.u`), which also carries the approver's\nown scopes: an approval delegating a resource scope beyond them is rejected\nwith a `403`. Approving a prompt whose client, redirect, or scopes are\noutside the current registration without\n[`acknowledged_registration_change`](ApproveOAuthConsentBody::acknowledged_registration_change)\nis rejected with a `409` and writes nothing, as is an approval naming a\npatient other than the one the request's SMART launch binds, one naming a\npatient outside its own limit, one granting a `patient/` scope and naming\nno patient, and one that would give somebody `patient/` access beyond what\nit names without\n[`acknowledged_patient_access_widening`](ApproveOAuthConsentBody::acknowledged_patient_access_widening).\nThe write\nscope lives in the consent capability's `approve_oauth_consent`.",
+        "description": "The answers:\n\n- `200`, `\"status\":\"approved\"`: the code is issued; `redirect` is the\n  app's callback carrying it and the app's `state`, for the card to leave\n  for.\n- `200`, `\"status\":\"denied\"`: nothing was granted, the requesting\n  browser's session has ended, or the app was disabled since; the request\n  is denied and `redirect` carries `access_denied`.\n- `403`: the approver lacks an approval scope, or a ticked resource scope\n  is beyond their own grant. Nothing is written.\n- `409`: the registration change wasn't acknowledged, the body names a\n  patient other than the one the launch bound or outside its own limit, or\n  none for a `patient/` scope, or access it gives patients it doesn't name\n  wasn't acknowledged. Nothing is written.\n- `404`: no live code-flow prompt has this id.",
         "operationId": "handle_approve_oauth_consent",
         "parameters": [
           {
@@ -676,7 +686,7 @@
             }
           },
           "409": {
-            "description": "The registration change wasn't acknowledged, the body names a patient other than the one the launch bound, or it names a patient other than the standing grant's unacknowledged; nothing is written",
+            "description": "The registration change wasn't acknowledged, the body names a patient other than the one the launch bound or outside its own limit, or none for a `patient/` scope, or access it gives patients it doesn't name wasn't acknowledged; nothing is written",
             "content": {
               "application/json": {
                 "schema": {
@@ -1891,7 +1901,7 @@
     "schemas": {
       "ApproveBody": {
         "type": "object",
-        "description": "Body the device page's consent card posts to\n`POST /authorization/devices/{userCode}/approve` to approve a device-code\nprompt or a browser pairing: the scopes the Owner ticked, plus an optional\npatient context to bind to the grant, and an optional new name for the\ndevice. The card pins a device grant to all patients, so it sends no\n`patient` and the field deserializes to `None`.\n\nThe code flow posts its own\n`ApproveOAuthConsentBody` instead — only that surface can show a\nregistration warning, and only its body carries the acknowledgement.",
+        "description": "Body the device page's consent card posts to\n`POST /authorization/devices/{userCode}/approve` to approve a device-code\nprompt or a browser pairing: the scopes the Owner ticked, plus, optionally, the\npatient a device's token is for, who the device may have the `patient/`\nscopes for, and a new name for the device. The card pins a device grant to\nall patients, so it sends neither `patient` nor `patientLimit` and both\ndeserialize to `None`.\n\nThe code flow posts its own\n`ApproveOAuthConsentBody` instead — only that surface can show a\nregistration warning, and only its body carries the acknowledgement.",
         "required": [
           "approvedScopes"
         ],
@@ -1908,7 +1918,18 @@
               "string",
               "null"
             ],
-            "description": "The FHIR `Patient` id to bind a device's grant to; `None` leaves it\nunbound. A pairing ignores it: a browser session binds no patient."
+            "description": "The FHIR `Patient` id a device's token is for, which `patient_limit`\nmust admit; required when a `patient/` scope is granted. A pairing\nignores it: a browser session binds no patient."
+          },
+          "patientLimit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PatientLimit",
+                "description": "Who the device may have the `patient/` scopes for, added to what its\nstanding grant allows already. `None` adds nobody. A pairing ignores\nit."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "deviceName": {
             "type": [
@@ -1924,8 +1945,9 @@
         "description": "Body posted by the launcher to approve an authorization-code consent prompt.\n\nIts own shape rather than the device flow's\n[`ApproveBody`](crate::http::wire_representations::ApproveBody): only this\nsurface carries a registration warning, so only this body demands the\nacknowledgement, and the device flow keeps no field it would always have to\nsend.",
         "required": [
           "approvedScopes",
+          "patientLimit",
           "acknowledgedRegistrationChange",
-          "acknowledgedPatientChange"
+          "acknowledgedPatientAccessWidening"
         ],
         "properties": {
           "approvedScopes": {
@@ -1940,15 +1962,19 @@
               "string",
               "null"
             ],
-            "description": "Optional SMART-on-FHIR patient context to bind to the grant. When the\nrequest's SMART launch bound a patient, it must be that patient."
+            "description": "The FHIR `Patient` id this approval's token is for, which\n`patient_limit` must admit; required when a `patient/` scope is\ngranted. When the request's SMART launch bound a patient, it must be\nthat patient."
+          },
+          "patientLimit": {
+            "$ref": "#/components/schemas/PatientLimit",
+            "description": "Who the app may have the `patient/` scopes for, added to what its\nstanding grant allows already."
           },
           "acknowledgedRegistrationChange": {
             "type": "boolean",
             "description": "The Owner's acknowledgement that they recognise this app and its\nredirect address. Required (not defaulted) so a client that has not been\nupdated to show the warning cannot approve a `new` or `changed` prompt by\nomission; it is ignored when the prompt carries no warning."
           },
-          "acknowledgedPatientChange": {
+          "acknowledgedPatientAccessWidening": {
             "type": "boolean",
-            "description": "The Owner's acknowledgement that what the app already holds will\nreach the patient this approval names. Required (not defaulted), as\nthe registration's is, so a card that doesn't show what the app holds\ncannot approve for another patient by omission; it is ignored when the\napproval names the standing grant's own patient or none, or the grant\nholds no `patient/` scope."
+            "description": "The Owner's acknowledgement that the approval gives somebody `patient/`\naccess beyond what it names: what the app already holds, to a patient\nit adds, or a scope it adds, to the patients the app is already allowed\nfor. Required (not defaulted), as the registration's is, so a card that\ndoesn't show as much cannot approve by omission; it is ignored when\nthe approval does neither."
           }
         }
       },
@@ -1983,14 +2009,14 @@
       },
       "AuthorizationCodeGrant": {
         "type": "object",
-        "description": "A standing authorization-code consent: client X may have scopes Y at\nredirect URI Z. A later request from the client at that redirect gets its\ncode without asking the Owner only when it changes nothing in the\nclient's registration, this grant covers every requested scope, its\nbrowser session is live and holds what it asks for (or its browser has\ngone on past the limited page for this client), and a launch's patient,\nif any, is this grant's. A grant covering only some scopes pre-ticks them\non the consent card.\n\nThe grant holds one set of scopes, for whichever patient its latest\napproval named: there are no scopes per patient. An approval naming\nanother patient brings that patient everything the grant already holds,\nso such an approval says it has been shown as much\n([`would_carry_patient_scopes_to`](Self::would_carry_patient_scopes_to)).\n\nOne grant per `(client_id, redirect_uri)`. Diesel-mapped 1:1 to the\n`authorization_code_grants` table; on the wire it rides inside\n[`Grant::AuthorizationCode`].",
+        "description": "A standing authorization-code consent: client X may have scopes Y at\nredirect URI Z. A later request from the client at that redirect gets its\ncode without asking the Owner only when it changes nothing in the\nclient's registration, this grant covers every requested scope, its\nbrowser session is live and holds what it asks for (or its browser has\ngone on past the limited page for this client), and, when it asks for a\n`patient/` scope, its launch names a patient this grant's limit admits. A\ngrant covering only some scopes pre-ticks them on the consent card.\n\nThe grant holds one set of scopes for everyone in its limit: there are no\nscopes per patient. An approval that adds a patient brings them every\n`patient/` scope the grant holds, and one that adds such a scope brings\nit to everyone already in the limit, so either says it has been shown as\nmuch ([`would_widen_patient_access`](Self::would_widen_patient_access)).\n\nThe grant never says whom a token is for. That is the launch's patient,\nor the one the approval names.\n\nOne grant per `(client_id, redirect_uri)`. Diesel-mapped 1:1 to the\n`authorization_code_grants` table; on the wire it rides inside\n[`Grant::AuthorizationCode`].",
         "required": [
           "id",
           "clientId",
           "scopes",
           "grantedAt",
           "lastUsedAt",
-          "patient",
+          "patientLimit",
           "redirectUri"
         ],
         "properties": {
@@ -2022,12 +2048,9 @@
             "format": "date-time",
             "description": "When this grant last let a code be issued without asking the Owner,\nat `/oauth/authorize` or at the limited page's Continue; `None` until\nit first does. A re-approval keeps it."
           },
-          "patient": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The SMART patient the latest approval named, carried forward to the\ncodes this grant lets be issued without asking the Owner, with every\nscope the grant holds."
+          "patientLimit": {
+            "$ref": "#/components/schemas/PatientLimit",
+            "description": "Who the grant's `patient/` scopes may reach, across every approval."
           },
           "redirectUri": {
             "type": "string",
@@ -2863,6 +2886,19 @@
           }
         }
       },
+      "DeviceConsentApprovalConflictBody": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PatientOutsideApprovedLimitBody",
+            "description": "The approval's token is for a patient outside the limit it approves."
+          },
+          {
+            "$ref": "#/components/schemas/PatientNotNamedBody",
+            "description": "The approval grants a `patient/` scope and names no patient for its\ntoken."
+          }
+        ],
+        "description": "The `409` a device-page approval is refused with, writing nothing: either\nbody, told apart by its `error`. Only the spec reads it; each is rendered\nfrom its own [`AuthorizationServerError`] variant."
+      },
       "DeviceConsentKind": {
         "type": "string",
         "description": "What asks at the device page: a device, through the RFC 8628 device-code\nflow, or a browser pairing for a browser session. On the wire, `\"device\"`\nor `\"browser\"`.",
@@ -2898,7 +2934,7 @@
           "scopes",
           "grantedAt",
           "lastUsedAt",
-          "patient",
+          "patientLimit",
           "deviceName"
         ],
         "properties": {
@@ -2930,12 +2966,9 @@
             "format": "date-time",
             "description": "When a refresh-token family this pairing earned last rotated; `None`\nuntil one first does. A re-pairing keeps it."
           },
-          "patient": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The SMART patient the latest approval named, if any."
+          "patientLimit": {
+            "$ref": "#/components/schemas/PatientLimit",
+            "description": "Who the pairing's `patient/` scopes may reach, across every approval."
           },
           "deviceName": {
             "type": "string",
@@ -3178,7 +3211,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/StandingPatientAccessBody",
-                "description": "The `patient/` scopes the app's standing grant already holds, and who\nthey reach; `null` when it has no standing grant, or one holding no\n`patient/` scope. Approving for anyone else brings them these scopes\ntoo, which the card says and the approval acknowledges."
+                "description": "The health-record scopes the app's standing grant already holds, and\nwho its `patient/` ones reach; `null` when it has no standing grant.\nEveryone those reach has the same scopes, so an approval that adds a\npatient brings them its `patient/` ones, and one that adds such a\nscope brings it to everyone already reached; the card says so and the\napproval acknowledges it."
               },
               {
                 "type": "null"
@@ -3198,11 +3231,19 @@
             "description": "The approval names a patient other than the one the request's SMART\nlaunch binds."
           },
           {
-            "$ref": "#/components/schemas/PatientChangeNotAcknowledgedBody",
-            "description": "The approval names a patient other than the standing grant's without\nthe Owner's acknowledgement."
+            "$ref": "#/components/schemas/PatientAccessWideningNotAcknowledgedBody",
+            "description": "The approval would give somebody `patient/` access beyond what it\nnames without the Owner's acknowledgement."
+          },
+          {
+            "$ref": "#/components/schemas/PatientOutsideApprovedLimitBody",
+            "description": "The approval's token is for a patient outside the limit it approves."
+          },
+          {
+            "$ref": "#/components/schemas/PatientNotNamedBody",
+            "description": "The approval grants a `patient/` scope and names no patient for its\ntoken."
           }
         ],
-        "description": "The `409` an approval is refused with, writing nothing: either body, told\napart by its `error`. Only the spec reads it; each is rendered from its\nown [`AuthorizationServerError`] variant."
+        "description": "The `409` an approval is refused with, writing nothing: one of these\nbodies, told apart by its `error`. Only the spec reads it; each is rendered\nfrom its own [`AuthorizationServerError`] variant."
       },
       "OAuthConsentNotFoundBody": {
         "type": "object",
@@ -3242,9 +3283,9 @@
           }
         }
       },
-      "PatientChangeNotAcknowledgedBody": {
+      "PatientAccessWideningNotAcknowledgedBody": {
         "type": "object",
-        "description": "Wire shape for `PatientChangeNotAcknowledged` (409) — the approval named a\npatient other than the standing grant's, bringing that patient the\n`patient/` scopes the grant already holds, and did not carry the Owner's\nacknowledgement.",
+        "description": "Wire shape for `PatientAccessWideningNotAcknowledged` (409) — the approval\nwould give somebody `patient/` access beyond what it names, and did not\ncarry the Owner's acknowledgement.",
         "required": [
           "error",
           "id"
@@ -3252,11 +3293,94 @@
         "properties": {
           "error": {
             "type": "string",
-            "description": "Always `\"PatientChangeNotAcknowledged\"`."
+            "description": "Always `\"PatientAccessWideningNotAcknowledged\"`."
           },
           "id": {
             "type": "string",
             "description": "The id of the request whose approval was refused; nothing was written."
+          }
+        }
+      },
+      "PatientLimit": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Every patient, those the server gains later included.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "anyone"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "These patients and nobody else. Empty admits nobody.",
+            "required": [
+              "ids",
+              "kind"
+            ],
+            "properties": {
+              "ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "These patients and nobody else. Empty admits nobody.",
+                "uniqueItems": true
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "patients"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Who a grant's `patient/` scopes may reach: anyone, or only the patients it\nlists. The scopes apply to every patient in the limit alike; there are no\nscopes per patient. The limit bounds only `patient/` scopes: a grant's\n`user/` and `system/` scopes reach every patient whatever it says.\n\nOn the wire and in the grant tables it is `{\"kind\":\"anyone\"}` or\n`{\"kind\":\"patients\",\"ids\":[\"…\"]}`, the ids being FHIR `Patient` ids."
+      },
+      "PatientNotNamedBody": {
+        "type": "object",
+        "description": "Wire shape for `PatientNotNamed` (409) — the approval granted a `patient/`\nscope and named no patient for its token.",
+        "required": [
+          "error",
+          "patientScopes"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Always `\"PatientNotNamed\"`."
+          },
+          "patientScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The `patient/` scopes the approval would grant; nothing was written."
+          }
+        }
+      },
+      "PatientOutsideApprovedLimitBody": {
+        "type": "object",
+        "description": "Wire shape for `PatientOutsideApprovedLimit` (409) — the approval's token\nis for a patient the limit it approves doesn't admit.",
+        "required": [
+          "error",
+          "patient"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Always `\"PatientOutsideApprovedLimit\"`."
+          },
+          "patient": {
+            "type": "string",
+            "description": "The patient the approval named its token for; nothing was written."
           }
         }
       },
@@ -3683,23 +3807,20 @@
         "type": "object",
         "description": "Wire shape of [`OAuthConsent::standing_patient_access`].",
         "required": [
-          "patients",
+          "patientLimit",
           "scopes"
         ],
         "properties": {
-          "patients": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The patients the scopes reach today: the one the grant's latest\napproval named, or none when it named nobody."
+          "patientLimit": {
+            "$ref": "#/components/schemas/PatientLimit",
+            "description": "Who the `patient/` scopes reach today: anyone, or the patients the\nOwner has approved."
           },
           "scopes": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The standing grant's `patient/` scopes, in the grant's order."
+            "description": "The standing grant's FHIR scopes, in the grant's order; empty when it\nholds none. A `system/` one is here because it covers the `patient/`\nscopes an approval would otherwise add."
           }
         }
       },
@@ -3899,7 +4020,7 @@
               "string",
               "null"
             ],
-            "description": "The SMART patient context: the FHIR `Patient` id the grant is bound\nto. Present only when the grant binds one."
+            "description": "The SMART patient context: the FHIR `Patient` id this token is for,\nits launch's or the one its approval named. Absent when neither named\none."
           }
         }
       },

@@ -239,7 +239,7 @@ async fn revoking_a_grant_bumps_the_client_revocation_epoch() {
                     scopes: vec!["read".to_string()],
                     granted_at: Utc::now(),
                     last_used_at: None,
-                    patient: None,
+                    patient_limit: PatientLimit::nobody(),
                     redirect_uri: Url::parse("https://app.example/cb").expect("url"),
                 },
             )
@@ -291,7 +291,7 @@ async fn revoking_a_device_grant_bumps_the_client_revocation_epoch() {
                     scopes: vec!["read".to_string()],
                     granted_at: Utc::now(),
                     last_used_at: None,
-                    patient: None,
+                    patient_limit: PatientLimit::nobody(),
                     device_name: "Ada's laptop".to_string(),
                 },
             )
@@ -376,7 +376,7 @@ async fn revoking_a_grant_of_the_host_app_s_client_bumps_its_epoch() {
                     ),
                     granted_at: Utc::now(),
                     last_used_at: None,
-                    patient: None,
+                    patient_limit: PatientLimit::nobody(),
                     device_name: "The Owner's laptop".to_string(),
                 },
             )

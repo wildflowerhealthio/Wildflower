@@ -16,13 +16,21 @@ use chrono::{DateTime, Utc};
 use url::Url;
 
 use crate::db::grant_store::SqliteGrantTx;
+use crate::db::shared::json_text_column;
 use crate::domain::authorization_server_error::AuthorizationServerError;
-use crate::domain::grant::{AuthorizationCodeGrant, DeviceGrant, Grant};
+use crate::domain::grant::{AuthorizationCodeGrant, DeviceGrant, Grant, PatientLimit};
 use crate::domain::grant_store::GrantsTx;
 
 pub(crate) mod authorization_code;
 pub(crate) mod device;
 mod general;
+
+json_text_column!(
+    /// A [`PatientLimit`] as a JSON TEXT column, in the shape it has on the
+    /// wire: both grant tables' `patient_limit`.
+    JsonPatientLimit,
+    PatientLimit
+);
 
 /// The grant primitives, each a single-table statement in its kind's file.
 impl GrantsTx for SqliteGrantTx<'_> {
