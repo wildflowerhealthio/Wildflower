@@ -247,7 +247,7 @@ describe('completeSignInAfterRedirectHere', () => {
     expect(failure).toEqual(
       new AuthorizationRejected({
         reason:
-          'The sign-in came back from a different server than the one it was sent to, so it was discarded.',
+          'The sign-in came back naming an issuer that the server’s SMART configuration does not give at the server’s own address, so it was discarded.',
       })
     )
     expect(requests).toEqual([])

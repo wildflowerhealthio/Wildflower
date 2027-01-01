@@ -36,17 +36,18 @@ import type { FhirBaseUrl } from './smart-connection.ts'
  * `discovered` in it, when `discoveredSmartServerFrom` accepts it for this
  * page, and `Unusable`, with its
  * `DiscoveryFailed` reason, when it does not (an endpoint that is not https
- * or loopback, a missing `token_endpoint`, no S256).
+ * or loopback, a missing `token_endpoint`, no S256, or responses said to name
+ * their issuer (RFC 9207) without an issuer on the FHIR base's origin).
  */
 type SmartSupport = Data.TaggedEnum<{
-  /** A config whose endpoints are usable from this page. */
+  /** A config this page can sign in with. */
   readonly Smart: { readonly discovered: DiscoveredSmartServer }
   /** An HTTP answer that is not ok, or JSON without an `authorization_endpoint`. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   readonly Open: Record<never, never>
   /** The probe was refused: the network, or CORS, which look the same. */
   readonly Unreachable: { readonly reason: string }
-  /** A config naming endpoints this page will not use. */
+  /** A config this page cannot sign in with, for its `reason`. */
   readonly Unusable: { readonly reason: string }
 }>
 const SmartSupport = Data.taggedEnum<SmartSupport>()

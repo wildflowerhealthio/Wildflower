@@ -252,11 +252,11 @@ const insecureTargetReason = (
  * The part of a SMART configuration document (SMART App Launch §2.1) this
  * client reads. Only the two endpoints the flow needs are required.
  * `authorization_response_iss_parameter_supported` is RFC 9207's metadata,
- * absent meaning not supported, and `wildflower_authorization_api` a
+ * absent or `null` meaning not supported, and `wildflower_authorization_api` a
  * Wildflower extension field.
  */
 const SmartConfiguration = Schema.Struct({
-  issuer: Schema.optionalWith(Schema.String, { as: 'Option', exact: true }),
+  issuer: Schema.optionalWith(Schema.String, { as: 'Option', nullable: true }),
   authorization_endpoint: Schema.String,
   token_endpoint: Schema.String,
   management_endpoint: Schema.optionalWith(Schema.String, { as: 'Option', exact: true }),
@@ -264,7 +264,7 @@ const SmartConfiguration = Schema.Struct({
   code_challenge_methods_supported: Schema.optional(Schema.Array(Schema.String)),
   authorization_response_iss_parameter_supported: Schema.optionalWith(Schema.Boolean, {
     default: () => false,
-    exact: true,
+    nullable: true,
   }),
   capabilities: Schema.optional(Schema.Array(Schema.String)),
 })

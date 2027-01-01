@@ -352,6 +352,7 @@ describe('discoveredSmartServerFrom', () => {
 
   it.each([
     { case: 'names no issuer', issuer: undefined },
+    { case: 'gives its issuer as null', issuer: null },
     { case: 'names an issuer on another origin', issuer: 'https://other.example' },
     { case: 'names an issuer on another port', issuer: 'https://example.test:8443' },
     { case: 'names an issuer that is not a URL', issuer: 'example.test' },
@@ -394,6 +395,24 @@ describe('discoveredSmartServerFrom', () => {
             'no issuer at the server’s own address, so a sign-in there could not be completed.',
         })
       )
+    )
+  })
+
+  it('should read a null where a document may advertise naming its issuer as not advertising it', () => {
+    // Arrange
+    const issuer = 'https://example.test'
+    const document = {
+      ...plainSmartDiscoveryDocument(issuer),
+      issuer,
+      authorization_response_iss_parameter_supported: null,
+    }
+
+    // Act
+    const result = discoveredSmartServerFrom(issuer, document, onSecurePage)
+
+    // Assert
+    expect(Either.map(result, (discovered) => discovered.responseIssuer)).toEqual(
+      Either.right(ResponseIssuerAllowed.make({ issuer }))
     )
   })
 

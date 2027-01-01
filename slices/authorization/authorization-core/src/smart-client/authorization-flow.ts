@@ -214,7 +214,15 @@ const responseIssuerRejection = (
     )
   return Match.value(responseIssuer).pipe(
     Match.tagsExhaustive({
-      ResponseIssuerUnbound: () => Option.as(named, fromAnotherServer),
+      ResponseIssuerUnbound: () =>
+        Option.as(
+          named,
+          new AuthorizationRejected({
+            reason:
+              'The sign-in came back naming an issuer that the server’s SMART configuration ' +
+              'does not give at the server’s own address, so it was discarded.',
+          })
+        ),
       ResponseIssuerAllowed: ({ issuer }) => namedOtherThan(issuer),
       ResponseIssuerRequired: ({ issuer }) =>
         Option.isNone(named)

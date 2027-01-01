@@ -64,6 +64,12 @@ const FROM_ANOTHER_SERVER = new AuthorizationRejected({
     'The sign-in came back from a different server than the one it was sent to, so it was discarded.',
 })
 
+/** Why a response naming any issuer is refused when its server's configuration names none to hold it to. */
+const ISSUER_NOT_IN_CONFIGURATION = new AuthorizationRejected({
+  reason:
+    'The sign-in came back naming an issuer that the server’s SMART configuration does not give at the server’s own address, so it was discarded.',
+})
+
 /** Arbitrary retained sign-in requests, for the round-trip properties. */
 const pendingArbitrary = fc.record({
   state: fc.string({ minLength: 1 }),
@@ -284,7 +290,7 @@ describe('authorizationRedirectOutcome', () => {
     )
   })
 
-  it('accepts a code whose state matches the stashed record', () => {
+  it('accepts a code whose state and issuer (RFC 9207) match the stashed record', () => {
     // Act
     const outcome = authorizationRedirectOutcome(
       `?code=abc123&state=${pendingRecord.state}&iss=${PENDING_ISSUER_PARAM}`,
@@ -343,24 +349,13 @@ describe('authorizationRedirectOutcome', () => {
     expect(outcome.left.reason).toContain('wrong state parameter')
   })
 
-  it('accepts a code naming the server the sign-in was sent to as its issuer (RFC 9207)', () => {
-    // Act
-    const outcome = authorizationRedirectOutcome(
-      `?code=abc123&state=${pendingRecord.state}&iss=${PENDING_ISSUER_PARAM}`,
-      Option.some(pendingRecord)
-    )
-
-    // Assert
-    expect(outcome).toEqual(Either.right(Option.some({ code: 'abc123', retained: pendingRecord })))
-  })
-
   it('never redeems a code naming another server as its issuer', () => {
     fc.assert(
       fc.property(
         fc.oneof(
           fc.webUrl(),
           fc.constant('https://hopper.wildflowerhealth.io/'),
-          fc.constant('https://RUTH.wildflowerhealth.io'),
+          fc.constant('https://HOPPER.wildflowerhealth.io'),
           fc.constant('')
         ),
         fc.constantFrom(pendingRecord, plainServerRecord, unboundServerRecord),
@@ -377,7 +372,13 @@ describe('authorizationRedirectOutcome', () => {
           )
 
           // Assert — compared as written, so a near spelling is another server
-          expect(outcome).toEqual(Either.left(FROM_ANOTHER_SERVER))
+          expect(outcome).toEqual(
+            Either.left(
+              retained.responseIssuer._tag === 'ResponseIssuerUnbound'
+                ? ISSUER_NOT_IN_CONFIGURATION
+                : FROM_ANOTHER_SERVER
+            )
+          )
         }
       ),
       { numRuns: numRunsFor({ base: 100 }) }
