@@ -5,6 +5,7 @@
  */
 
 export { approvalTakesPatient } from './approval-takes-patient.ts'
+export { grantsLaunchPatient } from './grants-launch-patient.ts'
 export { hasPatientContextScope } from './has-patient-context-scope.ts'
 export { LaunchPatient } from './launch-patient.tsx'
 export { LaunchPatientNameRead, launchPatientNameOf } from './launch-patient-name-read.ts'

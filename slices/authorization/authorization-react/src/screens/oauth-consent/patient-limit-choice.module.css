@@ -1,0 +1,22 @@
+/*
+ * The consent card's choice of patient limit: sunken, like the patient bar.
+ * The card gives it its edges.
+ */
+
+.patient-limit-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  background: var(--color-sunken);
+}
+
+/* The patients under Specific patients, set in from the radio above them. */
+.patient-limit-choice__checklist {
+  padding-left: var(--space-9);
+}
+
+/* Why there is nobody to tick: still loading, or no patients. */
+.patient-limit-choice__note {
+  margin: 0;
+  color: var(--color-neutral-5);
+}

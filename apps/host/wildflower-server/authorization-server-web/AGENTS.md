@@ -50,10 +50,12 @@ Security Policy (below).
   the request id from its path (`src/request-path.ts`) and `then` from its
   query (`src/then-query.ts`), and mounts `ConsentPage`, with `SessionFooter` under
   it, over `browserSessionRunner(location.origin, FetchHttpClient.layer)`.
-- `src/consent/consent-page.tsx` — reads the consent, renders the card with a
-  patient search (`src/use-patient-search.ts`) or, when the launch names the
-  patient, their name (`src/use-launch-patient-name-read.ts`), and leaves
-  for the callback the decision's answer carries, only an http(s) one
+- `src/consent/consent-page.tsx` — reads the consent and renders the card.
+  It gives the card the server's patients (`src/use-patient-search.ts`), read
+  only when `consentListsPatients` says the card can list them. When the
+  launch names the patient, it gives the card their name too
+  (`src/use-launch-patient-name-read.ts`). Once decided, it leaves for the
+  callback the decision's answer carries, only an http(s) one
   (`src/client-callback.ts`). With `then=back` it leaves for no callback (the
   wait page in the browser that made the request finishes the flow): it shows
   the done message, then steps back out. A browser that can't read the
@@ -161,7 +163,9 @@ Security Policy (below).
 - `src/use-patient-search.ts` — `usePatientSearch`: the patients the consent
   card and the device card offer, searched as the Owner types through
   `src/patient-reads.ts` (FHIR `GET /Patient?name=`, each hit read as a
-  `PatientMinimal`). A card that asks for no patient reads none.
+  `PatientMinimal`). With no name typed it lists the server's first 20, which
+  is what the consent card's patient limit checklist shows. A card that asks
+  for no patient reads none.
 - `src/use-launch-patient-name-read.ts` — `useLaunchPatientNameRead`: the
   name of the patient a consent's launch names, read by id through
   `src/patient-reads.ts` (FHIR `GET /Patient/{id}`) as the card's

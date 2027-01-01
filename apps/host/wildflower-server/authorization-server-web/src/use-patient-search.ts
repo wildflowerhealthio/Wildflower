@@ -38,8 +38,10 @@ const usePatientSearch = ({ runAuthed, enabled }: UsePatientSearchOptions): Pati
     queryKey: ['authorization-pages', 'patients', searchedName],
     queryFn: () => runAuthed(searchPatientsByName(searchedName)),
     enabled,
-    // Keep the last matches on screen while the next search is in flight.
-    placeholderData: keepPreviousData,
+    // Keep the last matches on screen while the next search is in flight. A
+    // cleared search shows no matches in place of the server's patients: a
+    // card lists them all to be ticked, and waits for them.
+    placeholderData: searchedName === '' ? undefined : keepPreviousData,
   })
   return {
     patients: {
@@ -51,7 +53,14 @@ const usePatientSearch = ({ runAuthed, enabled }: UsePatientSearchOptions): Pati
       name: patientName,
       onNameChange: (name) => {
         setPatientName(name)
-        searchName.call(name)
+        // A cleared search lists the server's patients at once: a card clears
+        // it to show them all, and must not show the last matches meanwhile.
+        if (name === '') {
+          searchName.cancel()
+          setSearchedName('')
+        } else {
+          searchName.call(name)
+        }
       },
     },
   }

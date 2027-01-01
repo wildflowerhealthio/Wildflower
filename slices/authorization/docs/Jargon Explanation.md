@@ -495,10 +495,12 @@ scopes per patient.
 - **It is not whom a token is for.** A token's `patient` is its launch's or,
   when the launch names none, the one the approval names, who must be in the
   limit that approval sets (`409 PatientOutsideApprovedLimit`). Approving a
-  `patient/` scope with no patient named is a `409 PatientNotNamed`. The
-  [consent card](#consent-card) and the [device page](#device-page)'s card each
-  send one patient with a limit of that patient alone: the one the Owner
-  picks, or on the consent card the one the request's launch names.
+  `patient/` scope with no patient named is a `409 PatientNotNamed`. While
+  its draft grants a `patient/` scope, the [consent card](#consent-card) sends
+  the limit the Owner chooses, anyone or the patients ticked; otherwise it
+  sends its token's patient, if any, as a limit of that patient alone. The
+  [device page](#device-page)'s card sends the one patient the Owner picks
+  with a limit of that patient alone.
 - **The [fast path](#grant) is held to it.** A request for a `patient/` scope
   takes it only when its launch names a patient in the limit. One whose launch
   names nobody always goes to the consent card, which asks whom it is for
@@ -851,31 +853,46 @@ It has no API of its own. On the browser session, which the host's
 cookie→bearer layer presents as the bearer, and which every request asks for
 with `Wildflower-Session: browser` (so a browser also signed in to the
 FHIR web UI still acts as the Owner), it reads
-`GET /authorization/oauth-consents/{id}`, searches FHIR `GET /Patient?name=…`
-when the request asks for a patient, or reads `GET /Patient/{id}` when its
-launch names one (`launchBoundPatient`), and posts `/approve` or `/deny`. The card
+`GET /authorization/oauth-consents/{id}`, lists the server's patients (FHIR
+`GET /Patient`) when the request asks for a `patient/` scope, or for
+`launch/patient` under a launch that names nobody, reads `GET /Patient/{id}`
+when its launch names a patient (`launchBoundPatient`), and posts `/approve`
+or `/deny`. The card
 is `authorization-react`'s `OAuthConsentCard`: the app's identity and where it
 sends the browser back to, the [trust-on-first-use](#trust-on-first-use)
-warning and its acknowledgement, the requested scopes (unticking only), the
-patient search, and Approve and Deny. The decision's answer carries the
+warning and its acknowledgement, the requested scopes (unticking only), whom
+the approval is for, and Approve and Deny. The decision's answer carries the
 client's callback (`code` + `state`, or `error=access_denied` + `state`, then
 `iss`), and the page leaves for it with `location.replace`, only for an `http:`/`https:`
 URL. A browser that can't read the request (`401`, `403`, or `404` once it is
 no longer pending) goes to the wait page instead. A browser whose session
 lacks some of the request's [approval scopes](#approval-scopes) (the read's
 `missingApprovalScopes`) sees "This browser can't allow this app." above the
-buttons, none of the patient search, registration warning or scopes, and "Ask
+buttons, none of the patient choices, registration warning or scopes, and "Ask
 the server's owner" in place of Allow, with no Deny either when what it lacks
 includes `wildflower/AuthorizationRequest.u`. For that browser the page reads
-no patient, neither the search nor the launch's. Asking posts
+no patient, neither the server's list nor the launch's. Asking posts
 `/authorization/oauth-consents/{id}/ask-owner`, which raises the request for
 the Owner so the host notifies them, then goes to the wait page; if the post
 fails, the page says to approve on the device running the server.
-A `patient/` scope reaches nothing unless the token names a patient, so while
-the draft grants one the card asks for a patient before it can be allowed.
-When the request's launch names the patient, the card asks for
-nobody: a fixed line in place of the patient search says whom the app was
-opened for, and the approval is for that patient, whatever the draft grants.
+While the draft grants a `patient/` scope, the card asks for the approval's
+[patient limit](#patient-limit): an **Anyone** radio, and a **Specific
+patients** radio that unfolds a checklist of the server's patients, with no
+search: a name searched for an optional patient is cleared when the limit is
+asked for again. It opens on Specific patients. When the request's launch names the
+patient, a fixed line says whom the app was opened for, their tick is on and
+can't be taken off, and the approval's token is for them, whatever the draft
+grants. A `patient/` scope reaches nothing unless the token names a patient,
+so a request no launch started, or whose launch names nobody, can't be
+allowed until its limit admits a listed patient: the token is for the only
+one it admits, or the one the Owner picks among them when it admits several.
+While Allow waits for that patient the card says why: above the buttons, to
+tick a patient or choose Anyone, or to select whom the sign-in is for; and in
+the limit's choice itself while the patients load, or when there are none to
+choose or they can't be read. A draft that grants no `patient/` scope is
+asked for no limit, which would bound nothing it grants: it shows the launch's patient
+alone, or, for `launch/patient` under no launch patient, a patient picker
+with a name search and "No patient".
 
 The host app opens the card as `/oauth/authorize/{id}/consent?then=back` in a
 browser signed in as the Owner (the desktop's default browser, an in-app
@@ -901,7 +918,7 @@ On the [browser session](#browser-session) it reads
 `DeviceConsentCard`, which posts `/approve` or `/deny`; then it tells the Owner
 they can return to the device. While the draft grants a `patient/` scope the
 device asked for, the card asks for a patient before it can be approved, with
-the consent card's patient search (FHIR `GET /Patient?name=…`). Neither card asks
+a search of the server's patients by name (FHIR `GET /Patient?name=…`). Neither card asks
 for a `patient/` scope that isn't sent, because an all-patients wildcard in the
 draft covers it (`patient/Observation.r` beside `system/*.r`). A device that
 asked for no `patient/` scope can't be given one there: what the Owner adds is

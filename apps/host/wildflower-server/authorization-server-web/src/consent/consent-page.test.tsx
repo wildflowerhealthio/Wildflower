@@ -526,10 +526,16 @@ describe('ConsentPage — patient search', () => {
     expect(new Set(sessionsAskedFor())).toEqual(new Set([BROWSER_SESSION_HEADER.value]))
   })
 
-  test('a launch that names its patient reads them by id, searches for nobody, and approves for them', async () => {
+  test("a launch that names its patient reads them by id, lists the server's patients for the limit, and approves for them", async () => {
     const holding = serverHolding(
       { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
-      { status: 'approved', redirect: 'https://app.example/cb?code=c&state=s' }
+      { status: 'approved', redirect: 'https://app.example/cb?code=c&state=s' },
+      {
+        resourceType: 'Bundle',
+        entry: [
+          { resource: { resourceType: 'Patient', id: 'pat-2', name: [{ text: 'Sam Rivera' }] } },
+        ],
+      }
     )
     answer = (request) =>
       request.path === '/Patient/pat-1'
@@ -544,10 +550,11 @@ describe('ConsentPage — patient search', () => {
         : holding(request)
     const { user } = renderPage()
 
-    expect((await screen.findByText('Jordan Lee')).closest('p')?.textContent).toBe(
-      'Opened for Jordan Lee'
-    )
+    expect(
+      (await screen.findByText('Jordan Lee', { selector: 'strong' })).closest('p')?.textContent
+    ).toBe('Opened for Jordan Lee')
     expect(screen.queryByRole('searchbox', { name: 'Find a patient' })).toBeNull()
+    await user.click(await screen.findByRole('checkbox', { name: 'Sam Rivera' }))
     await user.click(screen.getByRole('button', { name: 'Allow access' }))
 
     await waitFor(() => {
@@ -555,12 +562,23 @@ describe('ConsentPage — patient search', () => {
         {
           approvedScopes: ['patient/Observation.rs'],
           patient: 'pat-1',
-          patientLimit: { kind: 'patients', ids: ['pat-1'] },
+          patientLimit: { kind: 'patients', ids: ['pat-1', 'pat-2'] },
           acknowledgedRegistrationChange: false,
           acknowledgedPatientAccessWidening: false,
         },
       ])
     })
+  })
+
+  test('a launch that names its patient, asking for no patient/ scope, lists no patients', async () => {
+    answer = serverHolding(
+      { ...consentFor(['launch/patient', 'openid']), launchBoundPatient: 'pat-1' },
+      { status: 'denied' }
+    )
+    renderPage()
+
+    await screen.findByText(/Couldn't read their name/)
+
     expect(seen.some((request) => request.path === '/Patient')).toBe(false)
   })
 
@@ -601,9 +619,9 @@ describe('ConsentPage — patient search', () => {
     }
     renderPage()
 
-    expect((await screen.findByText('Jordan Lee')).closest('p')?.textContent).toBe(
-      'Opened for Jordan Lee'
-    )
+    expect(
+      (await screen.findByText('Jordan Lee', { selector: 'strong' })).closest('p')?.textContent
+    ).toBe('Opened for Jordan Lee')
     expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(2)
   })
 
@@ -661,12 +679,14 @@ describe('ConsentPage — patient search', () => {
           }
         : holding(request)
     const { queryClient } = renderPage()
-    await screen.findByText('Jordan Lee')
+    await screen.findByText('Jordan Lee', { selector: 'strong' })
 
     patientStatus = 500
     await returnToTab(queryClient)
 
     expect(seen.filter((request) => request.path === '/Patient/pat-1')).toHaveLength(1 + 1 + 3)
-    expect(screen.getByText('Jordan Lee').closest('p')?.textContent).toBe('Opened for Jordan Lee')
+    expect(screen.getByText('Jordan Lee', { selector: 'strong' }).closest('p')?.textContent).toBe(
+      'Opened for Jordan Lee'
+    )
   })
 })
