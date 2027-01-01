@@ -1,5 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { TELEMETRY_CONSENT_COPY, type AppSectionId } from '@wildflowerhealthio/branding-core'
+import {
+  isTitledApp,
+  TELEMETRY_CONSENT_COPY,
+  type AppSectionId,
+} from '@wildflowerhealthio/branding-core'
 import { AppLandingPage, BrandBar } from '@wildflowerhealthio/branding-react'
 import {
   CrashReportingBoundary,
@@ -28,7 +32,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 
 import { ConnectMenu } from './connect-menu.tsx'
-import { LaunchPage } from './launch-page.tsx'
+import { LaunchPage, TitledLaunchPage } from './launch-page.tsx'
 import { redirectForLaunchRequest } from './redirect-for-launch-request.ts'
 import { clearReturnRoute } from './return-route.ts'
 import { SignInLandingContext } from './sign-in-landing.ts'
@@ -85,7 +89,8 @@ const launchFailureOf = (arrival: RootArrival): Option.Option<Error> =>
 interface SmartAppRootProps {
   /**
    * Which app this is: picks the `AppLanding` introduction on the standalone
-   * page.
+   * page and, for an app with a titled column, the column its launch page is
+   * drawn in.
    */
   readonly app: AppSectionId
   /**
@@ -132,8 +137,9 @@ function ConsentStatusControl(): JSX.Element {
 }
 
 /**
- * The launch page, and the sign-in for the launch the page arrived with,
- * once: mounted only under the consent gate, so the sign-in starts once the
+ * The launch page (`app`'s own, when it has a titled column), and the sign-in
+ * for the launch the page arrived with, once: mounted only under the consent
+ * gate, so the sign-in starts once the
  * visitor has answered. The ref holds under StrictMode's second effect run,
  * and the launch works only once. A launch that fails before it leaves
  * replaces the page with the app root carrying `?launchError`.
@@ -143,11 +149,12 @@ function ConsentStatusControl(): JSX.Element {
  * itself with the bare app root: a plain visit, with the connect menu.
  */
 function LaunchingApp({
+  app,
   registration,
   launchRequest,
   basepath,
   replaceLocation,
-}: Pick<SmartAppRootProps, 'registration' | 'basepath'> & {
+}: Pick<SmartAppRootProps, 'app' | 'registration' | 'basepath'> & {
   readonly launchRequest: Data.TaggedEnum.Value<RootArrival, 'LaunchRequest'>
   readonly replaceLocation: (url: string) => void
 }): JSX.Element {
@@ -172,7 +179,7 @@ function LaunchingApp({
     }
   }, [basepath, replaceLocation])
 
-  return <LaunchPage />
+  return isTitledApp(app) ? <TitledLaunchPage app={app} /> : <LaunchPage />
 }
 
 /**
@@ -278,7 +285,8 @@ const replaceWindowLocation = (url: string): void => {
  * Wildflower chrome.
  *
  * - **LaunchRequest** (the URL carries `iss`, with or without an EHR's
- *   `launch`): {@link LaunchPage} while the root signs in for the launch with
+ *   `launch`): {@link LaunchPage}, or {@link TitledLaunchPage} for an app
+ *   with a titled column, while the root signs in for the launch with
  *   `registration`, once, in an error boundary that reports what it catches. A
  *   launch that fails before it leaves comes back to this root as
  *   `?launchError`.
@@ -409,6 +417,7 @@ function SmartAppRoot({
         Match.tag('LaunchRequest', (launchRequest) => (
           <CrashReportingBoundary extraContext={{ app: telemetry.app }}>
             <LaunchingApp
+              app={app}
               registration={registration}
               launchRequest={launchRequest}
               basepath={basepath}

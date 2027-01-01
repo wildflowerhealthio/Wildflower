@@ -8,14 +8,21 @@
  * `Loading…`) into `<div id="root">`, so the first paint is already it.
  * React's first commit replaces it: with the same page for a launch or a
  * boot, and with the app's own connecting screen when a sign-in comes back.
+ * For an app with a titled column (`branding-core`'s `titledColumnOf`) the
+ * page is `TitledLaunchPage`, and the app's connecting screen is the same
+ * column with the same line in it, so that commit moves nothing either.
  *
  * It lives at the repo root because an app's Vite config loads it before any
- * package is built, and it reads the icon from `branding-react`'s source for
- * the same reason.
+ * package is built, and it reads the icon from `branding-react`'s source and
+ * the titled columns from `branding-core`'s for the same reason.
  */
 
 import type { Plugin } from 'vite-plus'
 
+import {
+  type TitledAppSectionId,
+  titledColumnOf,
+} from './slices/branding/branding-core/src/titled-column.ts'
 import iconSrc from './slices/branding/branding-react/src/assets/app-icon.ts'
 
 /**
@@ -34,6 +41,11 @@ type FirstPaintArrivals = 'every-arrival' | 'launch-arrivals'
 /** Options for {@link launchPageFirstPaint}. */
 interface LaunchPageFirstPaintOptions {
   readonly arrivals: FirstPaintArrivals
+  /**
+   * The app, when its screens sit in a titled column: the page drawn is its
+   * `TitledLaunchPage`. Left out, it is the plain `LaunchPage`.
+   */
+  readonly app?: TitledAppSectionId
 }
 
 /**
@@ -78,8 +90,31 @@ const FIRST_PAINT_STYLE = `
 .first-paint__status { font-size: var(--font-size-3); color: var(--color-neutral-5); }
 `
 
+/**
+ * The rules of `titled-column.module.css`, which `TitledLaunchPage` adds to
+ * the launch page's, held to it by the same test.
+ */
+const TITLED_FIRST_PAINT_STYLE = `.first-paint__column { margin: 0 auto; padding: var(--space-9) var(--space-7) var(--space-13); }
+.first-paint__title { margin-bottom: var(--space-3); }
+`
+
+/** The brand bar's markup. */
+const BAR_MARKUP = `<header class="first-paint__bar"><div class="first-paint__home"><img class="first-paint__icon" src="${iconSrc}" alt="" width="24" height="24" /><span class="first-paint__wordmark">Wildflower</span></div></header>`
+
+/** The loading line's markup. */
+const STATUS_MARKUP = '<p class="first-paint__status">Loading…</p>'
+
 /** The launch page's markup; React's first commit replaces it. */
-const FIRST_PAINT_MARKUP = `<div class="first-paint"><header class="first-paint__bar"><div class="first-paint__home"><img class="first-paint__icon" src="${iconSrc}" alt="" width="24" height="24" /><span class="first-paint__wordmark">Wildflower</span></div></header><main class="first-paint__page"><p class="first-paint__status">Loading…</p></main></div>`
+const FIRST_PAINT_MARKUP = `<div class="first-paint">${BAR_MARKUP}<main class="first-paint__page">${STATUS_MARKUP}</main></div>`
+
+/**
+ * The markup of `app`'s `TitledLaunchPage`. The title's type is tundra's
+ * `text-heading-3`, a global class the page's stylesheet already holds.
+ */
+const titledFirstPaintMarkupOf = (app: TitledAppSectionId): string => {
+  const { title, maxWidth } = titledColumnOf(app)
+  return `<div class="first-paint">${BAR_MARKUP}<main class="first-paint__column" style="max-width: ${maxWidth}"><header class="first-paint__title"><h1 class="text-heading-3">${title}</h1></header>${STATUS_MARKUP}</main></div>`
+}
 
 /** The empty mount point every app's `index.html` has. */
 const EMPTY_ROOT = '<div id="root"></div>'
@@ -89,24 +124,37 @@ const EMPTY_ROOT = '<div id="root"></div>'
  *
  * @example
  * ```ts
- * export default defineConfig({ ...base, plugins: [react(), launchPageFirstPaint({ arrivals: 'launch-arrivals' })] })
+ * export default defineConfig({
+ *   ...base,
+ *   plugins: [react(), launchPageFirstPaint({ arrivals: 'launch-arrivals', app: 'medications' })],
+ * })
  * ```
  */
-const launchPageFirstPaint = ({ arrivals }: LaunchPageFirstPaintOptions): Plugin => ({
+const launchPageFirstPaint = ({ arrivals, app }: LaunchPageFirstPaintOptions): Plugin => ({
   name: 'wildflower:launch-page-first-paint',
   transformIndexHtml: (html) => {
     if (!html.includes(EMPTY_ROOT)) {
       throw new Error(`launchPageFirstPaint: index.html has no ${EMPTY_ROOT} to draw into`)
     }
+    const markup = app === undefined ? FIRST_PAINT_MARKUP : titledFirstPaintMarkupOf(app)
+    const style =
+      app === undefined ? FIRST_PAINT_STYLE : FIRST_PAINT_STYLE + TITLED_FIRST_PAINT_STYLE
     return {
-      html: html.replace(EMPTY_ROOT, `<div id="root">${FIRST_PAINT_MARKUP}</div>`),
+      html: html.replace(EMPTY_ROOT, `<div id="root">${markup}</div>`),
       tags: [
         { tag: 'script', children: headScriptFor(arrivals), injectTo: 'head-prepend' },
-        { tag: 'style', children: FIRST_PAINT_STYLE, injectTo: 'head' },
+        { tag: 'style', children: style, injectTo: 'head' },
       ],
     }
   },
 })
 
-export { FIRST_PAINT_MARKUP, FIRST_PAINT_STYLE, headScriptFor, launchPageFirstPaint }
+export {
+  FIRST_PAINT_MARKUP,
+  FIRST_PAINT_STYLE,
+  headScriptFor,
+  launchPageFirstPaint,
+  TITLED_FIRST_PAINT_STYLE,
+  titledFirstPaintMarkupOf,
+}
 export type { FirstPaintArrivals, LaunchPageFirstPaintOptions }

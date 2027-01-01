@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { render } from '@testing-library/react'
+import { cleanup, render } from '@testing-library/react'
+import { type TitledAppSectionId } from '@wildflowerhealthio/branding-core'
+import { Record } from 'effect'
+import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { rootArrivalFrom } from '@wildflowerhealthio/fhir-r4-react/smart'
@@ -10,8 +13,12 @@ import {
   FIRST_PAINT_MARKUP,
   FIRST_PAINT_STYLE,
   headScriptFor,
+  TITLED_FIRST_PAINT_STYLE,
+  titledFirstPaintMarkupOf,
 } from '../../../vite.launch-page-first-paint.ts'
-import { LaunchPage } from './launch-page.tsx'
+import { LaunchPage, TitledLaunchPage } from './launch-page.tsx'
+
+afterEach(cleanup)
 
 // Read from disk: Vitest stubs CSS imports to an empty string.
 const read = (relative: string): string => readFileSync(join(import.meta.dirname, relative), 'utf8')
@@ -28,6 +35,16 @@ const declarationsOf = (css: string, selector: string): readonly string[] => {
 }
 
 const brandBar = read('../../branding/branding-react/src/brand-bar.module.css')
+const titledColumn = read('./titled-column.module.css')
+
+/**
+ * Where each app with a titled column keeps its web package, under `apps/`:
+ * the three places that name the app are read from there.
+ */
+const TITLED_APP_FOLDERS: Record<TitledAppSectionId, string> = {
+  medications: 'medications/medications-web',
+}
+const TITLED_APPS = Record.toEntries(TITLED_APP_FOLDERS)
 
 /** One rule of the HTML's own style, and the launch page's rule it repeats. */
 interface RepeatedRule {
@@ -75,14 +92,64 @@ const REPEATED_RULES: readonly RepeatedRule[] = [
     moduleSelector: '.status',
     linkOnly: [],
   },
+  {
+    firstPaintSelector: '.first-paint__column',
+    moduleCss: titledColumn,
+    moduleSelector: '.titled-column',
+    linkOnly: [],
+  },
+  {
+    firstPaintSelector: '.first-paint__title',
+    moduleCss: titledColumn,
+    moduleSelector: '.titled-column__header',
+    linkOnly: [],
+  },
 ]
+
+/** What a page's copy must share with React's for the two to be drawn alike. */
+interface DrawnPage {
+  readonly text: string | null
+  /** The elements in order, so the reset styles them alike; the bar's link is a `div`. */
+  readonly elements: readonly string[]
+  readonly icon: readonly (string | null | undefined)[]
+  /** The title's global class and the column's own width, where the page has them. */
+  readonly titleClass: string | undefined
+  readonly columnMaxWidth: string | undefined
+}
+
+const drawnPageOf = (page: Element): DrawnPage => ({
+  text: page.textContent,
+  elements: [...page.querySelectorAll('*')].map(({ tagName }) =>
+    tagName === 'A' ? 'DIV' : tagName
+  ),
+  icon: ['src', 'width', 'height'].map((name) => page.querySelector('img')?.getAttribute(name)),
+  titleClass: page.querySelector('h1')?.className,
+  columnMaxWidth: page.querySelector('main')?.style.maxWidth,
+})
+
+/** The page the HTML draws with `markup`, beside the one React draws as `launchPage`. */
+const drawnByHtmlAndReact = (
+  markup: string,
+  launchPage: JSX.Element
+): { readonly html: DrawnPage; readonly react: DrawnPage } => {
+  const firstPaint = document.createElement('div')
+  firstPaint.innerHTML = markup
+  const { container } = render(launchPage)
+  return {
+    html: drawnPageOf(firstPaint.firstElementChild ?? firstPaint),
+    react: drawnPageOf(container),
+  }
+}
 
 describe('the launch page drawn by the HTML', () => {
   it.each(REPEATED_RULES)(
     'should style $firstPaintSelector as the launch page styles its own',
     ({ firstPaintSelector, moduleCss, moduleSelector, linkOnly }) => {
       // Act
-      const firstPaint = declarationsOf(FIRST_PAINT_STYLE, firstPaintSelector)
+      const firstPaint = declarationsOf(
+        FIRST_PAINT_STYLE + TITLED_FIRST_PAINT_STYLE,
+        firstPaintSelector
+      )
       const launchPage = declarationsOf(moduleCss, moduleSelector)
 
       // Assert — React's first commit then moves nothing. One rule each: a
@@ -96,22 +163,43 @@ describe('the launch page drawn by the HTML', () => {
   )
 
   it('should say what the launch page says, around the same icon', () => {
-    // Arrange
-    const firstPaint = document.createElement('div')
-    firstPaint.innerHTML = FIRST_PAINT_MARKUP
-
     // Act
-    const { container } = render(<LaunchPage />)
+    const { html, react } = drawnByHtmlAndReact(FIRST_PAINT_MARKUP, <LaunchPage />)
 
     // Assert
-    expect(firstPaint.textContent).toBe(container.textContent)
-    // The same elements, so the reset styles them alike; the bar's link is a `div`.
-    const elementsOf = (page: Element): readonly string[] =>
-      [...page.querySelectorAll('*')].map(({ tagName }) => (tagName === 'A' ? 'DIV' : tagName))
-    expect(elementsOf(firstPaint.firstElementChild ?? firstPaint)).toEqual(elementsOf(container))
-    const iconOf = (page: Element): readonly (string | null | undefined)[] =>
-      ['src', 'width', 'height'].map((name) => page.querySelector('img')?.getAttribute(name))
-    expect(iconOf(firstPaint)).toEqual(iconOf(container))
+    expect(html).toEqual(react)
+    expect(react.text).toBe('WildflowerLoading…')
+  })
+})
+
+describe.each(TITLED_APPS)("%s's launch page drawn by the HTML", (app, folder) => {
+  it("should draw the app's title and column as its launch page does", () => {
+    // Act
+    const { html, react } = drawnByHtmlAndReact(
+      titledFirstPaintMarkupOf(app),
+      <TitledLaunchPage app={app} />
+    )
+
+    // Assert — a title in the heading's type, in a column of a width.
+    expect(html).toEqual(react)
+    expect(react.titleClass).toBe('text-heading-3')
+    expect(react.columnMaxWidth).toMatch(/^\d+rem$/)
+  })
+
+  it('should be the page the app builds and the column the app connects in', () => {
+    // Act
+    const viteConfig = read(`../../../apps/${folder}/vite.config.ts`)
+    const appScreen = read(`../../../apps/${folder}/src/app.tsx`)
+    const appRoot = read(`../../../apps/${folder}/src/app-root.tsx`)
+
+    // Assert — the three name one app: the HTML's page, the launch page
+    // `SmartAppRoot` draws, and the column around the app's connecting line.
+    expect(viteConfig).toContain(
+      `launchPageFirstPaint({ arrivals: 'launch-arrivals', app: '${app}' })`
+    )
+    expect(appRoot).toContain(`app="${app}"`)
+    expect(appScreen).toContain(`<TitledColumn app="${app}">`)
+    expect(appScreen).toContain('<SmartHandshakeGate connecting={<LoadingLine />}>')
   })
 })
 

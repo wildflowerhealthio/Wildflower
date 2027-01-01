@@ -173,6 +173,18 @@ loads: `{ arrivals: 'launch-arrivals' }` for a SMART app under `SmartAppRoot`,
 An app that draws something of its own above `SmartAppRoot`, as WatchLifts
 does, leaves it out: React's first commit would move the page.
 
+A SMART app keeps its title and its page's edges still from that first paint
+to its own pages by drawing everything in its titled column. It adds its id
+and its column's width to `TITLED_COLUMN_MAX_WIDTHS` in `branding-core`
+(`titled-column.ts`; the title is its `APP_DESCRIPTIONS` name), names the id
+to the plugin (`launchPageFirstPaint({ arrivals: 'launch-arrivals', app: '…' })`),
+and makes `smart-app-react`'s `<TitledColumn app="…">` its `<main>`, around
+its `<SmartHandshakeGate connecting={<LoadingLine />}>`: no title, column or
+page padding of its own. It also adds its folder to `TITLED_APP_FOLDERS` in
+`smart-app-react`'s `launch-page-first-paint.test.tsx`, which fails when the
+HTML's page, the launch page or the app's connecting screen stop matching.
+An app that lays out its own page (the Importer) does none of this.
+
 ## References
 
 - [Architecture / slice layering](../slices/AGENTS.md) — How slices are layered

@@ -530,9 +530,26 @@ describe('SmartAppRoot on a launch', () => {
       // Assert — the launch page alone: no dialog, no app, no connect menu
       expect(screen.getByText('Loading…')).toBeDefined()
       expect(screen.getByRole('link', { name: 'Wildflower, home' })).toBeDefined()
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
       expect(openDialog()).toBeNull()
       expect(screen.queryByTestId('app')).toBeNull()
       expect(screen.queryByTestId('connect-menu-stub')).toBeNull()
+      await waitFor(() => {
+        expect(discoveryRequests()).toHaveLength(1)
+      })
+    })
+
+    it('should draw the launch page of an app with a titled column in that column', async () => {
+      // Arrange
+      setUrl(`/${EHR_LAUNCH}`)
+
+      // Act
+      renderShell({ app: 'medications' })
+
+      // Assert — the app's title over the line, in a column of the app's width
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Medication Viewer')
+      expect(screen.getByRole('main').style.maxWidth).toBe('48rem')
+      expect(screen.getByRole('main').textContent).toBe('Medication ViewerLoading…')
       await waitFor(() => {
         expect(discoveryRequests()).toHaveLength(1)
       })
