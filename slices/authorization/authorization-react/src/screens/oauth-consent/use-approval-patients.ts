@@ -149,8 +149,10 @@ const useApprovalPatients = ({
     asksForPatientLimit,
     chosenPatientLimit,
     choosePatientLimit: (limit) => {
-      // Back on Specific patients nobody is ticked, so nobody is picked either.
-      if (chosenPatientLimit.kind === 'anyone') handlePatientChange(null)
+      // Back on Specific patients nobody is ticked, so nobody is picked
+      // either; and a pick goes with its patient's tick.
+      const pickLeavesLimit = draft.patient !== null && !PatientLimit.admits(limit, draft.patient)
+      if (chosenPatientLimit.kind === 'anyone' || pickLeavesLimit) handlePatientChange(null)
       setChosenPatientLimit(limit)
     },
     checklistPatients,

@@ -814,6 +814,27 @@ describe('OAuthConsentCard — a sign-in no launch started', () => {
     expect(allowButton().disabled).toBe(true)
   })
 
+  test('a pick goes with its tick, and does not come back as the optional patient', async () => {
+    patientOptions = [jordan, sam]
+    const { user } = renderCard(
+      unboundConsent(['patient/Observation.r', 'launch/patient']),
+      vi.fn()
+    )
+    await user.click(patientTick('Jordan Lee'))
+    await user.click(patientTick('Sam Rivera'))
+    await pickSignInPatient(user, 'Sam Rivera')
+
+    await user.click(patientTick('Sam Rivera'))
+    await turnOffPatientAccess(user)
+
+    expect(screen.getByRole('button', { name: /No patient/ })).toBeDefined()
+    await user.click(allowButton())
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: null, patientLimit: { kind: 'patients', ids: [] } },
+    })
+  })
+
   test('while the patients are loading, it says so and waits', () => {
     patientsLoading = true
     renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
