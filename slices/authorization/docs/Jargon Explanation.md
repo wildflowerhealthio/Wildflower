@@ -878,15 +878,23 @@ While the draft grants a `patient/` scope, the card asks for the approval's
 [patient limit](#patient-limit): an **Anyone** radio, and a **Specific
 patients** radio that unfolds a checklist of the server's patients, with no
 search: a name searched for an optional patient is cleared when the limit is
-asked for again. It opens on Specific patients. When the request's launch names the
+asked for again. The choice starts from the limit the app's grant already
+holds, which an approval only adds to. Patients it already admits are ticked
+and can't be unticked, with a line saying so, and one the server's list
+doesn't reach has a row under their id. A grant already for anyone opens on
+Anyone, with Specific patients not offered. Otherwise it opens on Specific
+patients. The approval sends what the Owner added and its token's patient,
+not the patients already admitted. When the request's launch names the
 patient, a fixed line says whom the app was opened for, their tick is on and
 can't be taken off, and the approval's token is for them, whatever the draft
 grants. A `patient/` scope reaches nothing unless the token names a patient,
 so a request no launch started, or whose launch names nobody, can't be
 allowed until its limit admits a listed patient: the token is for the only
 one it admits, or the one the Owner picks among them when it admits several.
-While Allow waits for that patient the card says why: above the buttons, to
-tick a patient or choose Anyone, or to select whom the sign-in is for; and in
+While Allow waits for that patient, or for the acknowledgement of access
+beyond what the approval names, the card says why: above the buttons, to
+tick a patient or choose Anyone, to select whom the sign-in is for, or to
+tick the acknowledgement; and in
 the limit's choice itself while the patients load, or when there are none to
 choose or they can't be read. A draft that grants no `patient/` scope is
 asked for no limit, which would bound nothing it grants: it shows the launch's patient

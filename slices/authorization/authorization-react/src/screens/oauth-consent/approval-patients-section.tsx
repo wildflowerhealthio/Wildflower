@@ -68,6 +68,8 @@ const ApprovalPatientsSection = ({
         patients={{ ...patients, options: approvalPatients.checklistPatients }}
         value={approvalPatients.chosenPatientLimit}
         launchPatientId={launchPatientId}
+        alreadyAllowedFor={approvalPatients.alreadyAllowedFor}
+        fixedPatientIds={approvalPatients.fixedPatientIds}
         onChange={approvalPatients.choosePatientLimit}
       >
         {launchPatientId === null && approvalPatients.signInCandidates.length > 1 ? (

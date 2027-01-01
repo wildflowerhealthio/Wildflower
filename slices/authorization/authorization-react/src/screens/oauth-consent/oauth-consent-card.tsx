@@ -318,6 +318,11 @@ const OAuthConsentCard = ({
             {approvalPatients.missingPatientNote}
           </p>
         ) : null}
+        {canAllow && Option.isSome(patientAccessWidening) && !wideningAcknowledged ? (
+          <p role="note" className={styles['footer-note']}>
+            Tick “Give {appName} all of this access” above to allow it.
+          </p>
+        ) : null}
         <div className={styles['buttons']}>
           {canDeny ? (
             <button

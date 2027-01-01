@@ -33,14 +33,30 @@ interface ApprovalPatients {
    * scope, the only access a limit bounds.
    */
   readonly asksForPatientLimit: boolean
-  /** The limit chosen on the card, which the approval sets while {@link asksForPatientLimit}. */
+  /**
+   * The limit the card shows as chosen: whom the app may be opened for once
+   * approved. It starts from {@link alreadyAllowedFor} and the launch's
+   * patient, and the Owner adds to it.
+   */
   readonly chosenPatientLimit: PatientLimit.Type
   readonly choosePatientLimit: (limit: PatientLimit.Type) => void
-  /** The patients the limit's checklist offers, led by the launch's patient. */
+  /** Whom the app's standing grant already allows it for; nobody when it has none. */
+  readonly alreadyAllowedFor: PatientLimit.Type
+  /**
+   * The patients whose ticks can't be taken off: the launch's, whom the
+   * approval's token is for, and those already allowed, since an approval
+   * only adds to a limit.
+   */
+  readonly fixedPatientIds: readonly string[]
+  /**
+   * The patients the limit's checklist offers: the launch's patient, the
+   * server's, then any already allowed that the server's list doesn't reach,
+   * under their ids.
+   */
   readonly checklistPatients: readonly PatientOption[]
   /**
-   * The patients a sign-in no launch started can be for: the listed patients
-   * the chosen limit admits.
+   * The patients a sign-in no launch started can be for: the checklist's
+   * patients the chosen limit admits.
    */
   readonly signInCandidates: readonly PatientOption[]
   /** The one of {@link signInCandidates} the sign-in is for: the only one, else the one picked. */
@@ -65,7 +81,10 @@ interface ApprovalPatients {
    * is missing or the limit's choice already says why nobody can be chosen.
    */
   readonly missingPatientNote: string | null
-  /** The limit the approval sets. */
+  /**
+   * The limit the approval sends, which the server adds to the grant's: what
+   * the Owner added to {@link alreadyAllowedFor}, and the approval's patient.
+   */
   readonly approvedLimit: PatientLimit.Type
   /**
    * Whether the app's `patient/` scopes may reach anybody but the approval's
@@ -87,9 +106,12 @@ interface ApprovalPatients {
  * patient, if one is picked. A draft granting neither names nobody: a
  * patient picked before pruning both is dropped.
  *
- * The limit is the chosen one while the draft grants a `patient/` scope.
- * Otherwise it bounds nothing the draft grants, and the server only asks
- * that it admit the token's patient, so it is that patient alone.
+ * While the draft grants a `patient/` scope, the limit sent is what the
+ * chosen one adds to the grant's, with the token's patient, whom the server
+ * asks it to admit. Whoever the grant already allows stays allowed without
+ * being sent, so what the approval gives beyond what it names is judged of
+ * what the Owner added alone. Otherwise the limit bounds nothing the draft
+ * grants, so it is the token's patient alone.
  */
 const useApprovalPatients = ({
   draft,
@@ -109,21 +131,36 @@ const useApprovalPatients = ({
     patientRequired: false,
     listedPatients,
   })
+  const alreadyAllowedFor = standingPatientLimit ?? PatientLimit.nobody
+  const fixedPatientIds = Array.dedupe([
+    ...Array.fromNullable(launchPatientId),
+    ...(alreadyAllowedFor.kind === 'patients' ? alreadyAllowedFor.ids : []),
+  ])
   const [chosenPatientLimit, setChosenPatientLimit] = useState<PatientLimit.Type>(() =>
-    PatientLimit.onlyPatients(Array.fromNullable(launchPatientId))
+    alreadyAllowedFor.kind === 'anyone'
+      ? PatientLimit.anyone
+      : PatientLimit.onlyPatients(fixedPatientIds)
   )
 
   // The launch's patient leads, as the server's list has them; where it
-  // doesn't reach them, as their own read has them.
-  const checklistPatients =
-    launchPatientId === null
-      ? listedPatients
-      : [
-          listedPatients.find((patient) => patient.id === launchPatientId) ??
-            launchPatientOptionOf(launchPatientId, launchPatientName),
-          ...listedPatients.filter((patient) => patient.id !== launchPatientId),
-        ]
-  const signInCandidates = listedPatients.filter((patient) =>
+  // doesn't reach them, as their own read has them. A patient already
+  // allowed whom the list doesn't reach goes last, under their id.
+  const checklistPatients = [
+    ...Array.fromNullable(launchPatientId).map(
+      (patientId) =>
+        listedPatients.find((patient) => patient.id === patientId) ??
+        launchPatientOptionOf(patientId, launchPatientName)
+    ),
+    ...listedPatients.filter((patient) => patient.id !== launchPatientId),
+    ...fixedPatientIds
+      .filter(
+        (patientId) =>
+          patientId !== launchPatientId &&
+          !listedPatients.some((patient) => patient.id === patientId)
+      )
+      .map((patientId) => ({ id: patientId, displayName: patientId })),
+  ]
+  const signInCandidates = checklistPatients.filter((patient) =>
     PatientLimit.admits(chosenPatientLimit, patient.id)
   )
   const signInPatientId = pipe(
@@ -138,7 +175,18 @@ const useApprovalPatients = ({
     launchPatientId ??
     (asksForPatientLimit || offersOptionalPatient ? patientIdWithoutLaunch : null)
   const limitOfApprovalPatient = PatientLimit.onlyPatients(Array.fromNullable(approvalPatientId))
-  const approvedLimit = asksForPatientLimit ? chosenPatientLimit : limitOfApprovalPatient
+  const addedToAlreadyAllowed =
+    chosenPatientLimit.kind === 'anyone'
+      ? PatientLimit.anyone
+      : PatientLimit.onlyPatients(
+          chosenPatientLimit.ids.filter(
+            (patientId) =>
+              patientId === approvalPatientId || !PatientLimit.admits(alreadyAllowedFor, patientId)
+          )
+        )
+  const limitWhileAsked =
+    alreadyAllowedFor.kind === 'anyone' ? limitOfApprovalPatient : addedToAlreadyAllowed
+  const approvedLimit = asksForPatientLimit ? limitWhileAsked : limitOfApprovalPatient
   const approvalPatientMissing = asksForPatientLimit && approvalPatientId === null
   const missingPatientNoteWhenListed =
     signInCandidates.length === 0
@@ -155,6 +203,8 @@ const useApprovalPatients = ({
       if (chosenPatientLimit.kind === 'anyone' || pickLeavesLimit) handlePatientChange(null)
       setChosenPatientLimit(limit)
     },
+    alreadyAllowedFor,
+    fixedPatientIds,
     checklistPatients,
     signInCandidates,
     signInPatientId,
@@ -165,7 +215,7 @@ const useApprovalPatients = ({
     approvalPatientId,
     approvalPatientMissing,
     missingPatientNote:
-      approvalPatientMissing && listedPatients.length > 0 ? missingPatientNoteWhenListed : null,
+      approvalPatientMissing && checklistPatients.length > 0 ? missingPatientNoteWhenListed : null,
     approvedLimit,
     reachesBeyondApprovalPatient:
       asksForPatientLimit &&
