@@ -1023,7 +1023,15 @@ async fn a_patient_scope_downloads_only_the_named_patient_s_image_files() {
         .send(get_with_bearer("/api/dicom/files/grace-image", &bearer))
         .await;
     assert_eq!(other.status, StatusCode::FORBIDDEN, "{}", other.text());
-    assert_eq!(other.json()["error"], "DicomFileForbidden");
+    let refused = other.json();
+    assert_eq!(refused["error"], "DicomFileForbidden");
+    // HFS's own refusal, carried in `detail`: the compartment check, not the
+    // download's scope gate, is what refused.
+    let detail = refused["detail"].as_str().expect("a detail");
+    assert!(
+        detail.contains("confined to the launch patient's compartment"),
+        "{detail}",
+    );
     let refusal = other.text();
     for file in [image_of("grace"), STANDARD.encode(image_of("grace"))] {
         assert!(
