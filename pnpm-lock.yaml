@@ -1585,9 +1585,6 @@ importers:
       '@wildflowerhealthio/effect-messaging-react':
         specifier: workspace:*
         version: link:../../../global/effect-messaging/effect-messaging-react
-      '@wildflowerhealthio/fhir-r4':
-        specifier: workspace:*
-        version: link:../../../slices/fhir/fhir-r4
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
@@ -5799,6 +5796,9 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.4)
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../fhir/fhir-r4
       '@wildflowerhealthio/react-tundraish':
         specifier: workspace:*
         version: link:../../global/react-tundraish

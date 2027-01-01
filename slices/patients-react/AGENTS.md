@@ -14,6 +14,9 @@ reads over a SMART connection.
   `Name · born YYYY-MM-DD` or the name alone, and `bornLineOf` its
   `born YYYY-MM-DD`. `smart-app-react`'s patient line and picker rows say
   both through them.
+  `patientOptionOf` makes the option of a patient a page has read
+  (`fhir-r4/patient-minimal`'s `PatientMinimal`): its display name, else
+  its id, and its birth date when the record has one.
 - `PatientRadioGroup({ legend, patients, value, onChange, onChooseNoPatient? })`
   — pick one patient. With `onChooseNoPatient` the radios lead with "No
   patient", chosen while `value` is `null`; without it nothing is chosen

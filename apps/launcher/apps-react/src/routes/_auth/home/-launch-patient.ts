@@ -11,8 +11,7 @@ import {
   type SignedInFhirBase,
   signedInFhirBaseUrl,
 } from '@wildflowerhealthio/apps-core-js'
-import { displayName, type PatientMinimal } from '@wildflowerhealthio/fhir-r4/patient-minimal'
-import type { PatientOption } from '@wildflowerhealthio/patients-react'
+import { patientOptionOf, type PatientOption } from '@wildflowerhealthio/patients-react'
 import { Effect, Option, Schema } from 'effect'
 
 import type { RunAuthed } from '../../../router-context.ts'
@@ -86,16 +85,6 @@ const pickedLaunchPatientQueryOptions = (
     queryFn: () => runAuthed(readPickedLaunchPatient),
     staleTime: Infinity,
   })
-
-/**
- * The option Home shows `patient` as: its display name, else its id, and
- * its birth date when the record has one.
- */
-const patientOptionOf = (patient: PatientMinimal.Type): PatientOption => ({
-  id: patient.id,
-  displayName: displayName(patient.name) ?? patient.id,
-  ...(patient.birthDate === null ? {} : { birthDate: patient.birthDate }),
-})
 
 /**
  * The patients a launch can be for (`readLaunchPatients`), as options. A
