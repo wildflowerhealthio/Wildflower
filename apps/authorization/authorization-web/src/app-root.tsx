@@ -60,6 +60,7 @@ function SignedInApp({
     const context = buildRouterContext(
       session,
       transport,
+      onSessionExpired,
       buildSessionQueryClient(onSessionExpired)
     )
     return { router: buildRouter({ history, basepath, context }), queryClient: context.queryClient }

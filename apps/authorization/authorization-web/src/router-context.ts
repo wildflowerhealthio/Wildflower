@@ -12,8 +12,9 @@ import type { ServerSession } from './sign-in.ts'
 
 /**
  * The router context every signed-in route reads: the authorization slice's
- * runner over the page's {@link ServerSession}, and the session itself, for
- * the page to say which server it manages.
+ * runner over the page's {@link ServerSession}, the session itself, for
+ * the page to say which server it manages, and `signInAgain`, the action a
+ * `401` takes, for a page that needs a fresh sign-in for another reason.
  */
 interface RouterContext {
   readonly queryClient: QueryClient
@@ -21,6 +22,7 @@ interface RouterContext {
   readonly runtimeLayer: AuthorizationRouterContext.RuntimeLayer
   readonly awaitAuthReady: () => Promise<void>
   readonly session: ServerSession
+  readonly signInAgain: () => void
 }
 
 /**
@@ -42,11 +44,13 @@ const apiRequestBaseUrl = (authorizationApiUrl: string): string =>
  * client makes goes to the server's authorization API with the session's
  * bearer, over `transport` (`FetchHttpClient.layer` in the browser, a stub in
  * tests). The bearer is in hand before this is built, so nothing is re-sent on a
- * 401: it is a real one.
+ * 401: it is a real one. `signInAgain` is the page's sign-in again, the one its
+ * query client runs on a 401.
  */
 const buildRouterContext = (
   session: ServerSession,
   transport: Layer.Layer<HttpClient.HttpClient>,
+  signInAgain: () => void,
   queryClient: QueryClient = buildSmartQueryClient()
 ): RouterContext => {
   const httpLayer = smartHttpClientLayer(
@@ -68,6 +72,7 @@ const buildRouterContext = (
     runtimeLayer,
     awaitAuthReady: () => Promise.resolve(),
     session,
+    signInAgain,
   }
 }
 

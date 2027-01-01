@@ -1,12 +1,16 @@
+import { useRouteContext } from '@tanstack/react-router'
 import {
+  ResetNeedsWiderSignIn,
   useResetAccessMutation,
   type ResetAccessVariables,
 } from '@wildflowerhealthio/authorization-react'
+import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { ConfirmDialog, ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { Match, Option } from 'effect'
 import type { JSX } from 'react'
 import { useId, useState } from 'react'
 
+import type { RouterContext } from './router-context.ts'
 import styles from './start-over-section.module.css'
 
 /** How far a reset goes: `approvals` or `approvals_and_apps`. */
@@ -31,7 +35,7 @@ const resetConsequences = (reset: AccessReset): string =>
     Match.when(
       'approvals_and_apps',
       () =>
-        'Every approval is forgotten, every app, device and other browser is signed out now, and every app you added is removed. The App Catalog and Server Docs can be restored from the launcher’s settings, and other apps are added again from the catalog. This page signs in again.'
+        'Every approval is forgotten, every app, device and other browser is signed out now, and every app set up on the server is removed, whether you added it or it came with the server. The App Catalog and Server Docs can be restored from the launcher’s settings; any other app is added again from the App Catalog, or asks you as a new app the next time it signs in. This page signs in again.'
     ),
     Match.exhaustive
   )
@@ -45,13 +49,20 @@ const resetConsequences = (reset: AccessReset): string =>
  * page's next request is a `401` and the page signs in again; this browser's
  * session is kept, to approve that sign-in. One reset at a time: both
  * buttons are held while one is in flight. The dialog closes once the reset
- * settles either way, so a failure shows in the error banner above the
- * buttons rather than behind the modal.
+ * settles either way, so a failure shows above the buttons rather than behind
+ * the modal: a token from before this app asked for a reset's scopes says so,
+ * with the sign-in again that asks for them; any other failure shows in the
+ * error banner.
  */
 const StartOverSection = (): JSX.Element => {
   const mutation = useResetAccessMutation()
+  const signInAgain = useRouteContext({
+    from: '__root__',
+    select: (context: RouterContext) => context.signInAgain,
+  })
   const [confirmReset, setConfirmReset] = useState<AccessReset | null>(null)
   const titleId = useId()
+  const needsWiderSignIn = unwrapFiberFailure(mutation.error) instanceof ResetNeedsWiderSignIn
 
   const reset = (chosenReset: AccessReset): void => {
     mutation.mutate(
@@ -65,15 +76,26 @@ const StartOverSection = (): JSX.Element => {
   }
 
   return (
-    <section className={styles['start-over']} aria-labelledby={titleId}>
+    <section className={styles['start-over-section']} aria-labelledby={titleId}>
       <h3 id={titleId} className="text-label-3">
         Start over
       </h3>
       <p className="text-body-3">
         Start the server’s access over. The records on the server stay as they are.
       </p>
-      <ErrorBanner error={mutation.error} />
-      <div className={styles['start-over__buttons']}>
+      {needsWiderSignIn ? (
+        <div className={styles['start-over-section__sign-in-again']} role="alert">
+          <p className="text-body-3">
+            This page needs to sign in again before it may start the server’s access over.
+          </p>
+          <button type="button" className="button-2 filled" onClick={signInAgain}>
+            Sign in again
+          </button>
+        </div>
+      ) : (
+        <ErrorBanner error={mutation.error} />
+      )}
+      <div className={styles['start-over-section__buttons']}>
         <button
           type="button"
           className="button-2 outline accent-red"
