@@ -80,8 +80,10 @@ interface HomeScreenChanges {
    * Replaces the home screen with the one a first run writes
    * (`startNewHomeScreen`), queued with the changes, over the home screen
    * as read once its turn comes; nothing when that is one this build may
-   * not change. Answers the home screen as stored, or fails with why it
-   * wasn't, reading it again. A failure is the caller's to show.
+   * not change. Unlike a change, it shows only once stored. It clears
+   * {@link saveFailure}, and answers the home screen as stored, or fails
+   * with why it wasn't, reading it again: that failure is the caller's to
+   * show.
    */
   readonly resetHomeScreen: () => Promise<StoredHomeScreen>
   /** Whether any change to the home screen is being saved on this page. */
@@ -127,9 +129,11 @@ const HOME_SCREEN_CHANGES = 'home-screen-changes'
  * read (`If-Match`), or, when the server holds none yet, after the first-run
  * set-up (`runFirstRun`) has written the default one. Changes from every
  * part of the page queue behind each other, each made to the home screen as
- * the one before left it, so two quick edits both land. A change shows at
- * once; one that isn't saved is taken back and the home screen read again,
- * since a write whose answer was lost may still have landed.
+ * the one before left it, so two quick edits both land, and so does a
+ * reset queued among them. A change shows at once; one that isn't saved is
+ * taken back and the home screen read again, since a write whose answer was
+ * lost may still have landed. A reset shows only once stored; one that
+ * isn't stored has the home screen read again.
  */
 const useHomeScreenChanges = (): HomeScreenChanges => {
   const runAuthed = useRunAuthed()
@@ -205,7 +209,10 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
         () => undefined
       )
     },
-    resetHomeScreen: () => reset.mutateAsync(),
+    resetHomeScreen: () => {
+      if (mutation.isError) mutation.reset()
+      return reset.mutateAsync()
+    },
     isSaving: changesInFlight > 0,
     saveFailure: Option.fromNullable(mutation.error).pipe(Option.map(saveFailureOf)),
   }

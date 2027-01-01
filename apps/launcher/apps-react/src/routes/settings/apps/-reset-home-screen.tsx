@@ -3,6 +3,7 @@ import { ConfirmDialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, useEffect, useRef, useState } from 'react'
 
+import { hiddenEntriesPhraseOf } from '../../../home-screen/hidden-entries-phrase.ts'
 import {
   type HomeScreenSaveFailure,
   saveFailureOf,
@@ -12,27 +13,40 @@ import styles from './-reset-home-screen.module.css'
 
 /**
  * Reset home screen: after a confirmation, `resetHomeScreen`, which puts
- * the home screen back to the one a first run writes. Why a reset failed is
- * said above its button, which focus then goes back to once it can be
- * pressed again; asking again clears it.
+ * the home screen back to the one a first run writes. The confirmation
+ * names the hidden entries of a newer launcher, when there are any, since
+ * those go too. Why a reset failed is said above its button, which focus
+ * then goes back to, once, when it can be pressed again; asking again
+ * clears it.
  */
 function ResetHomeScreen({
   resetHomeScreen,
+  hiddenEntryCount,
   isSaving,
 }: {
   /** Resets the home screen, failing with why it wasn't. */
   readonly resetHomeScreen: () => Promise<unknown>
+  /** How many entries of the home screen, a newer launcher's, this build hides. */
+  readonly hiddenEntryCount: number
   /** Whether any change to the home screen is being saved on this page, a reset among them. */
   readonly isSaving: boolean
 }): JSX.Element {
   const [confirming, setConfirming] = useState(false)
   const [resetFailure, setResetFailure] = useState(Option.none<HomeScreenSaveFailure>())
   // A failed reset disabled the button, dropping focus: it goes back there
-  // once the button is enabled again.
+  // once, after the first render with the button enabled again.
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const focusesButtonNext = useRef(false)
   useEffect(() => {
-    if (Option.isSome(resetFailure) && !isSaving) buttonRef.current?.focus()
-  }, [resetFailure, isSaving])
+    if (!focusesButtonNext.current || isSaving) return
+    focusesButtonNext.current = false
+    buttonRef.current?.focus()
+  })
+  const hiddenEntriesCleared =
+    hiddenEntryCount === 0
+      ? ''
+      : ` The ${hiddenEntriesPhraseOf(hiddenEntryCount)}, hidden here, ${hiddenEntryCount === 1 ? 'goes' : 'go'} too.`
+  const whatResetClears = `Your home screen’s apps, bookmarks and the apps you chose to keep off it are cleared.${hiddenEntriesCleared} It starts again with the apps that came with your server, and Home offers the other apps set up on your server again. Apps stay set up on your server. This can’t be undone.`
   return (
     <div className={styles['reset-home-screen']}>
       <HomeScreenSaveNotice saveFailure={resetFailure} />
@@ -61,6 +75,7 @@ function ResetHomeScreen({
         onConfirm={() => {
           setConfirming(false)
           resetHomeScreen().catch((failure: unknown) => {
+            focusesButtonNext.current = true
             setResetFailure(Option.some(saveFailureOf(failure)))
           })
         }}
@@ -68,9 +83,7 @@ function ResetHomeScreen({
           setConfirming(false)
         }}
       >
-        Your home screen’s apps, bookmarks and the apps you chose to keep off it are cleared. It
-        starts again with the apps that came with your server, and Home offers the other apps set up
-        on your server again. Apps stay set up on your server. This can’t be undone.
+        {whatResetClears}
       </ConfirmDialog>
     </div>
   )

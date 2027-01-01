@@ -180,6 +180,7 @@ const HomeScreenEntries = ({
           await homeScreenEdits.resetHomeScreen()
           focusesEntriesNext.current = true
         }}
+        hiddenEntryCount={HomeScreen.unknownEntryCountOf(homeScreen)}
         isSaving={homeScreenEdits.isSaving}
       />
     </>

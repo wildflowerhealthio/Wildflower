@@ -1,10 +1,12 @@
 import { HomeScreen } from '@wildflowerhealthio/apps-core-js'
 import type { JSX } from 'react'
 
+import { hiddenEntriesPhraseOf } from './hidden-entries-phrase.ts'
+
 /**
  * How many entries of the home screen this build doesn't show, because a
  * newer launcher wrote them: they stay where they are, and every change
- * keeps them. Nothing when there are none.
+ * but a reset keeps them. Nothing when there are none.
  */
 function UnknownEntriesNote({
   homeScreen,
@@ -15,9 +17,7 @@ function UnknownEntriesNote({
   if (hidden === 0) return null
   return (
     <p className="text-body-3">
-      {hidden === 1
-        ? '1 item from a newer version of the launcher is hidden.'
-        : `${hidden} items from a newer version of the launcher are hidden.`}
+      {`${hiddenEntriesPhraseOf(hidden)} ${hidden === 1 ? 'is' : 'are'} hidden.`}
     </p>
   )
 }
