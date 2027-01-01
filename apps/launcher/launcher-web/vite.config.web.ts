@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite-plus'
 import { devAppServer } from '../../../vite.config.base.ts'
+import { launchPageFirstPaint } from '../../../vite.launch-page-first-paint.ts'
 import { devDeepLinkRedirect } from './src/dev-server/deep-link-redirect.ts'
 import baseConfig from './vite.config.base.ts'
 
@@ -8,7 +9,11 @@ export default defineConfig({
   base: './',
   // Deep links on the dev server take the same `?redirect=` detour GitHub Pages
   // gives them, so boot sees the app root either way. See the plugin.
-  plugins: [...(baseConfig.plugins ?? []), devDeepLinkRedirect()],
+  plugins: [
+    ...(baseConfig.plugins ?? []),
+    devDeepLinkRedirect(),
+    launchPageFirstPaint({ arrivals: 'every-arrival' }),
+  ],
   build: {
     outDir: 'dist-web',
     // Published beside the bundle and referenced from it, so devtools show the

@@ -104,12 +104,16 @@ the host runs, in
     apps are one query (`set-up-apps/set-up-apps-query.ts`), stale as soon as
     read, so a page showing them reads them again whenever the window regains
     focus, and on a mount later than its own navigation's (one read per
-    navigation: a mount within a second of a read shows what it gave). A
+    navigation: a mount within a second of a read shows what it gave, and a
+    mount on a failed read doesn't send it again). A
     failed read is tried once more, not the query client's three times; a
     sign-in that is over, or without the scope, not at all. Each page's loader
-    waits only on the home screen, and starts the rest without waiting on it
+    but Home's waits only on the home screen, and starts the rest without waiting on it
     (`readSetUpAppsUnlessServerNeedsUpdate`): what the server advertises
-    (remembered for the tab once it is a yes), then the set-up apps. A read
+    (remembered for the tab once it is a yes), then the set-up apps. Home's
+    loader alone also waits on that read, the first time (until one has
+    answered or failed) and for at most a second (`readSetUpAppsWaitingTheFirstTime`), so the loading screen gives way to the
+    tiles and not to a Home that is still reading. A read
     that fails after one succeeded keeps the apps already read. A server that
     doesn't advertise what the launcher needs gets one state saying it needs
     an update, the same on Settings → Apps, and nothing is read of its apps or
@@ -126,8 +130,8 @@ the host runs, in
     launch of an app says the apps couldn't be read (or, on a server that
     needs an update, that it needs one). The home screen
     (`routes/_auth/home/`) shows the stored home screen's tiles in its order
-    once it is read; only the first run waits on the server's support beyond
-    that. A first run (`home-screen/first-run.ts`, wherever it starts) says
+    once it is read; beyond that only the first run waits on the server's
+    support, and Home's first load for at most the second above. A first run (`home-screen/first-run.ts`, wherever it starts) says
     "Setting up your home screen…". One rule, `homeScreenCanBeChanged`,
     decides whether any page offers to change the home screen: one a newer
     launcher saved shows only that, with a quiet "Check for a newer version";
