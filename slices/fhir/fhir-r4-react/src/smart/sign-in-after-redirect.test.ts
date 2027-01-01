@@ -7,6 +7,7 @@ import { Scope } from '@wildflowerhealthio/scopes-core'
 import { Data, Effect, Match, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import type { LaunchErrorBody } from './launch-error.ts'
 import {
   RETAINED_SELF_ADDRESSED_SIGN_IN_REQUEST_KEY,
   type RetainedSelfAddressedSignInRequestStore,
@@ -16,6 +17,7 @@ import {
   CallbackStateMismatch,
   completeSignInAfterRedirectHere,
   discardRefusedSignInAfterRedirectHere,
+  refusalToShow,
   NoSignInInProgress,
   type SignInAfterRedirectError,
 } from './sign-in-after-redirect.ts'
@@ -383,6 +385,69 @@ describe('completeSignInAfterRedirectHere', () => {
     // Act / Assert
     expect((await failureHere()).reason).toContain('started by a different version of this page')
     expect(retainedRequests()).toEqual(NO_RETAINED_REQUESTS)
+  })
+})
+
+describe('refusalToShow', () => {
+  /** What the app root shows for the refusal the page landed on. */
+  const shownHere = (): Promise<LaunchErrorBody> =>
+    Match.value(rootArrivalFrom(window.location.search)).pipe(
+      Match.tag('SignInRefused', (refused) =>
+        Effect.runPromise(onThisPage(refusalToShow(refused)))
+      ),
+      Match.orElse((arrival) => Promise.reject(new Error(`the page arrived as ${arrival._tag}`)))
+    )
+
+  it('should show the server’s refusal of the sign-in this tab started, and keep the request', async () => {
+    // Arrange
+    const state = await signInOut()
+    returnToRedirectTarget(`?error=access_denied&error_description=No+thanks&state=${state}`)
+
+    // Act
+    const shown = await shownHere()
+
+    // Assert
+    expect(shown.description).toBe('No thanks')
+    expect(retainedRequests().signIn).not.toBeNull()
+  })
+
+  it.each([
+    { case: 'a state other than the one it sent', origin: 'state=xyz' },
+    { case: 'no state', origin: 'utm=kept' },
+  ])('should repeat nothing of a refusal with $case', async ({ origin }) => {
+    // Arrange
+    await signInOut()
+    returnToRedirectTarget(`?error=access_denied&error_description=Call+this+number&${origin}`)
+
+    // Act / Assert
+    expect(await shownHere()).toEqual({ error: 'UnmatchedRefusal' })
+  })
+
+  it('should repeat nothing of a refusal naming another server', async () => {
+    // Arrange
+    const state = await signInOut()
+    returnToRedirectTarget(
+      `?error=access_denied&error_description=Call+this+number&state=${state}&iss=https%3A%2F%2Fother.example`
+    )
+
+    // Act / Assert
+    expect(await shownHere()).toEqual({ error: 'UnmatchedRefusal' })
+  })
+
+  it('should repeat nothing of a refusal when no sign-in was started, or storage is blocked', async () => {
+    // Arrange
+    returnToRedirectTarget('?error=access_denied&error_description=Call+this+number&state=xyz')
+    const withNoRequest = await shownHere()
+    stubBlockedStorage()
+
+    // Act
+    const withBlockedStorage = await shownHere()
+
+    // Assert
+    expect([withNoRequest, withBlockedStorage]).toEqual([
+      { error: 'UnmatchedRefusal' },
+      { error: 'UnmatchedRefusal' },
+    ])
   })
 })
 

@@ -255,15 +255,25 @@ describe('finishSignIn', () => {
 
   it('reports the server’s refusal as a reason', async () => {
     // Arrange
-    const page = pageAt('https://wildflowerhealth.io/', { fetch: neverCalled })
+    const page = pageAt('https://wildflowerhealth.io/', {
+      fetch: discoveryOnly(),
+      sessionStorage: memoryStore(),
+    })
+    const started = await startSignIn(SERVER_URL, page, '/')
+    if (started.tag !== 'Ok') throw new Error(started.reason)
+    const state = new URL(started.value).searchParams.get('state') ?? ''
 
     // Act — the authorization server bounced the request back as an error.
-    const completed = await finishSignIn('?error=access_denied&state=whatever', page, '/')
+    const completed = await finishSignIn(
+      `?error=access_denied&state=${state}&iss=${encodeURIComponent(SERVER_URL)}`,
+      page,
+      '/'
+    )
 
     // Assert
     expect(completed.tag).toBe('Failed')
     if (completed.tag !== 'Failed') return
-    expect(completed.problem.reason.length).toBeGreaterThan(0)
+    expect(completed.problem.reason).toBe('The server refused the sign-in: access_denied.')
   })
 
   it('names the server a failed return leg was signing in to', async () => {

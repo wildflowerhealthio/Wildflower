@@ -259,8 +259,10 @@ response must say about its issuer, the `ResponseIssuer` the sign-in retains:
 anywhere: the retained request must exist, its `state` must match, and its
 `iss` must satisfy the `ResponseIssuer`, compared with the issuer as an exact
 string (RFC 9207 §2.4). Each failure is an `AuthorizationRejected`. An error
-response carries no code to redeem, so it is reported without its `state` or
-`iss` being checked, and nothing shows that its reason came from that server.
+response fails the sign-in either way, but its own reason is shown only when it
+passes the same checks (`answersRetainedRequest`). Otherwise anyone who can make
+a link to the page could have written it, and the failure says only that an
+error came back that the page was not waiting for.
 
 `internal/pkce.ts`'s `computeCodeChallenge` is a thin wrapper that binds
 `codeChallengeS256`'s digest argument to the ambient Web Crypto; there is one
