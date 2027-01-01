@@ -15,9 +15,9 @@ impl Capability for LiveDicomFileReader {
     type Claims = ScopeClaims;
     type Error = DicomFileError;
 
-    // Empty: the data-dependent flavour. Any one of `dicom_file_reader_scopes`
-    // is enough, which a static gate (every one of them) cannot say, so the
-    // reader keeps the grant and checks it on each read.
+    // Empty: any one of `dicom_file_reader_scopes` is enough, and this gate
+    // asks for every scope it lists, so the reader checks the grant `build`
+    // hands it on each read.
     fn required_scopes() -> Vec<Scope> {
         Vec::new()
     }
