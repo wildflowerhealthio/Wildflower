@@ -41,7 +41,11 @@ process on the same machine is a visitor like any other.
   every slice; `iss`, `aud`, HFS's `base_url`, launch URLs and redirects all
   read it from config, never from the request.
 - **The certificate order and renewal**, the TLS key under
-  `certificates/` (0700), renewal at one third of lifetime left, no revocation.
+  `certificates/` (0700), renewal at one third of lifetime left (ordering
+  restarted at most once a day while a certificate is a day past that point
+  on the wall clock and no order has failed since the ordering started, since
+  a sleeping device's monotonic timers run late; a failing ordering keeps
+  rustls-acme's backoff), no revocation.
 - **The authorization start limit**: 10 then 1 per 30 s per visitor address
   (IPv4, or IPv6 /64), 30 then 1 per 10 s globally, 1024 visitors tracked. A
   request with no `TunnelVisitor` is admitted, which only in-process and test
