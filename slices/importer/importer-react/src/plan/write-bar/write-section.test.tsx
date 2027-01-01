@@ -1,7 +1,12 @@
 // oxlint-disable import/max-dependencies -- renders the section beside the cards its link goes to, from plans built here
 import { act, cleanup, type RenderResult, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { PlanEntry, RecordChoice, Suggestion } from '@wildflowerhealthio/importer-core/domain'
+import {
+  ImportPlan,
+  PlanEntry,
+  RecordChoice,
+  Suggestion,
+} from '@wildflowerhealthio/importer-core/domain'
 import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
@@ -255,10 +260,12 @@ describe('WriteSection', () => {
       incomingRecordOf(tyraWire({ name: [{ family: 'Okoro', given: ['Nadia'] }] }), 'Nadia Okoro'),
       [probableMatch(STORED_TYRA)]
     )
-    const review = reviewedPlanOf({
-      ...planOfEntries([nadia, ...asked.entries]),
-      samePersonQuestions: asked.samePersonQuestions,
-    })
+    const review = reviewedPlanOf(
+      ImportPlan.make({
+        ...planOfEntries([nadia, ...asked.entries]),
+        samePersonQuestions: asked.samePersonQuestions,
+      })
+    )
     // jsdom has no `scrollIntoView`
     const scrollIntoView = vi.fn()
     Element.prototype.scrollIntoView = scrollIntoView

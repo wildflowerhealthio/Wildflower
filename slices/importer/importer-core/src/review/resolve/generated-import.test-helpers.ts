@@ -374,13 +374,9 @@ const generatedImportArbitrary: fc.Arbitrary<GeneratedImport> = fc.record({
 const generatedPlanOf = ({ fileSetRecords, server }: GeneratedImport): ImportPlan.Type =>
   planOf(fileSetRecords, candidatesByGenerated(server), externalReferenceTargetsByGenerated(server))
 
-/** {@link generatedPlanOf} `generated`, with its same-person questions. */
-const generatedPlanAskingOf = ({ fileSetRecords, server }: GeneratedImport): ImportPlan.Type =>
-  planAsSuggestedOf(
-    fileSetRecords,
-    candidatesByGenerated(server),
-    externalReferenceTargetsByGenerated(server)
-  )
+/** The plan of `generated`'s file-set records with its same-person questions, on a server that holds nothing, so that every group of matching people is asked about. */
+const generatedPlanAskingOf = ({ fileSetRecords }: GeneratedImport): ImportPlan.Type =>
+  planAsSuggestedOf(fileSetRecords)
 
 /** An answer to one of a generated plan's questions: to the `question`th, counted round, ticking the records whose place in it is a bit of `ticks`, the combined record edited when `isEdited`. */
 interface AnswerStep {
