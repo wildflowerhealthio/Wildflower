@@ -824,7 +824,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     person a record is combined into is saved under, as reviewed, and the
     question's card's DOM id; `None` for one no answer combines. Its row and
     its sheet show it in place of a choice (`combined-by-answer-line.tsx`):
-    "This record is being combined above into Tyra Banks." with **Go to the question**
+    "This record is being combined above into Tyra Banks." (no "above" in
+    the sheet) with **Go to the question**
     (`go-to-card.ts`: scrolls to a card and focuses its first radio or
     checkbox, which the write bar's link does too).
   - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,

@@ -23,7 +23,10 @@ import {
   tyraWire,
 } from '../../plan.test-helpers.ts'
 import { COMBINED_RECORD_JSON_LABEL } from '../../wording/plan-text.ts'
-import { SAME_PERSON_QUESTION } from '../../wording/same-person-question-text.ts'
+import {
+  SAME_PERSON_QUESTION,
+  TYPED_JSON_LOST_LINE,
+} from '../../wording/same-person-question-text.ts'
 import { WriteInFlightContext } from '../../write-in-flight-context.ts'
 import { SamePersonQuestionCard } from './same-person-question-card.tsx'
 
