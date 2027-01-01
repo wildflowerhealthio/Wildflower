@@ -1499,7 +1499,8 @@ async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
     assert_eq!(
         replayed.location(),
         "https://halo-app.example/cb?error=invalid_request\
-         &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz",
+         &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz\
+         &iss=https%3A%2F%2Ftest.relay.invalid",
         "the launch works once"
     );
 
