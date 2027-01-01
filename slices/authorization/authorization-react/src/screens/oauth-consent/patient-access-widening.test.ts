@@ -7,7 +7,7 @@ import wideningCases from '../../../../patient-access-widening-test-vectors.json
 import type { OAuthConsentResource } from '../../queries/index.ts'
 import { makePatientAccessWidening } from './patient-access-widening.ts'
 
-const adaAndGrace: PatientLimit.Type = { kind: 'patients', ids: ['ada', 'grace'] }
+const adaAndGrace = PatientLimit.onlyPatients(['ada', 'grace'])
 
 /** The shared cases, as `grant.rs`'s `the_shared_widening_cases_hold` reads them. */
 const WideningCases = Schema.NonEmptyArray(
@@ -16,7 +16,7 @@ const WideningCases = Schema.NonEmptyArray(
     standingLimit: PatientLimit.Schema,
     standingScopes: Schema.Array(Schema.String),
     approvedScopes: Schema.Array(Schema.String),
-    approvalPatient: Schema.NullOr(Schema.String),
+    approvedLimit: PatientLimit.Schema,
     widens: Schema.Boolean,
   })
 )
@@ -24,11 +24,11 @@ const WideningCases = Schema.NonEmptyArray(
 describe('makePatientAccessWidening', () => {
   test.each(Schema.decodeUnknownSync(WideningCases)(wideningCases))(
     'agrees with the server on $name',
-    ({ standingLimit, standingScopes, approvedScopes, approvalPatient, widens }) => {
+    ({ standingLimit, standingScopes, approvedScopes, approvedLimit, widens }) => {
       const widening = makePatientAccessWidening(
         consentWith({ patientLimit: standingLimit, scopes: standingScopes }),
         GrantDraft.fromScopes(approvedScopes),
-        approvalPatient
+        approvedLimit
       )
 
       expect(Option.isSome(widening)).toBe(widens)
@@ -42,12 +42,12 @@ describe('makePatientAccessWidening', () => {
         scopes: ['patient/Patient.r', 'system/Condition.r'],
       }),
       GrantDraft.fromScopes(['patient/Observation.r', 'patient/Condition.r', 'openid']),
-      'grace'
+      PatientLimit.onlyPatient('grace')
     )
 
     expect(Option.getOrNull(widening)).toEqual({
-      approvalPatient: 'grace',
-      standingScopesForPatient: ['patient/Patient.r'],
+      approvedLimit: PatientLimit.onlyPatient('grace'),
+      standingScopesForAddedPatients: ['patient/Patient.r'],
       addedScopesForOthers: ['patient/Observation.r'],
     })
   })
@@ -57,19 +57,20 @@ describe('makePatientAccessWidening', () => {
       makePatientAccessWidening(
         consentWith(null),
         GrantDraft.fromScopes(['patient/Observation.r']),
-        'ada'
+        PatientLimit.anyone
       )
     ).toEqual(Option.none())
   })
 
   test('two are equal only when they say the same', () => {
     const addedFor = (
-      approvedScopes: readonly string[]
+      approvedScopes: readonly string[],
+      approvedLimit: PatientLimit.Type = PatientLimit.onlyPatient('ada')
     ): ReturnType<typeof makePatientAccessWidening> =>
       makePatientAccessWidening(
-        consentWith({ patientLimit: adaAndGrace, scopes: [] }),
+        consentWith({ patientLimit: PatientLimit.anyone, scopes: [] }),
         GrantDraft.fromScopes(approvedScopes),
-        'ada'
+        approvedLimit
       )
 
     expect(
@@ -78,6 +79,15 @@ describe('makePatientAccessWidening', () => {
     expect(Equal.equals(addedFor(['patient/Patient.r']), addedFor(['patient/Patient.rs']))).toBe(
       false
     )
+    expect(
+      Equal.equals(addedFor(['patient/Patient.r'], adaAndGrace), addedFor(['patient/Patient.r']))
+    ).toBe(false)
+    expect(
+      Equal.equals(
+        addedFor(['patient/Patient.r'], adaAndGrace),
+        addedFor(['patient/Patient.r'], PatientLimit.onlyPatients(['ada', 'grace']))
+      )
+    ).toBe(true)
   })
 })
 

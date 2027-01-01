@@ -175,7 +175,12 @@ const OAuthConsentCard = ({
   // acknowledges it first; the server refuses the approval otherwise. Their
   // tick is for exactly what the callout said, so a change of patient or of
   // the added scopes takes another.
-  const patientAccessWidening = makePatientAccessWidening(consent, draft, approvalPatient)
+  // The card approves for one patient, so the limit it approves is that
+  // patient alone; an approval naming nobody yet is shown no callout.
+  const patientAccessWidening =
+    approvalPatient === null
+      ? Option.none<PatientAccessWidening>()
+      : makePatientAccessWidening(consent, draft, PatientLimit.onlyPatient(approvalPatient))
   const [acknowledgedWidening, setAcknowledgedWidening] = useState<
     Option.Option<PatientAccessWidening>
   >(Option.none())

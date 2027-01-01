@@ -7,7 +7,10 @@
     },
     "standingScopes": ["patient/*.cruds", "openid"],
     "approvedScopes": ["patient/Observation.r", "openid"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
     "widens": false
   },
   {
@@ -18,7 +21,10 @@
     },
     "standingScopes": ["patient/*.cruds", "openid"],
     "approvedScopes": ["patient/Observation.r", "openid"],
-    "approvalPatient": "grace",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["grace"]
+    },
     "widens": true
   },
   {
@@ -29,7 +35,10 @@
     },
     "standingScopes": ["patient/*.cruds", "openid"],
     "approvedScopes": ["patient/Observation.r", "openid"],
-    "approvalPatient": "grace",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["grace"]
+    },
     "widens": true
   },
   {
@@ -39,7 +48,10 @@
     },
     "standingScopes": ["patient/*.cruds", "openid"],
     "approvedScopes": ["patient/Observation.r", "openid"],
-    "approvalPatient": "grace",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["grace"]
+    },
     "widens": false
   },
   {
@@ -50,7 +62,10 @@
     },
     "standingScopes": ["openid", "system/Patient.rs"],
     "approvedScopes": ["openid"],
-    "approvalPatient": "grace",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["grace"]
+    },
     "widens": false
   },
   {
@@ -61,7 +76,10 @@
     },
     "standingScopes": ["patient/*.cruds", "openid"],
     "approvedScopes": ["openid"],
-    "approvalPatient": null,
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": []
+    },
     "widens": false
   },
   {
@@ -72,7 +90,10 @@
     },
     "standingScopes": ["patient/Patient.r"],
     "approvedScopes": ["patient/Observation.r", "openid"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
     "widens": false
   },
   {
@@ -83,7 +104,10 @@
     },
     "standingScopes": ["patient/Patient.r"],
     "approvedScopes": ["patient/Observation.r", "openid"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
     "widens": true
   },
   {
@@ -93,7 +117,10 @@
     },
     "standingScopes": ["patient/Patient.r"],
     "approvedScopes": ["patient/Observation.r", "openid"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
     "widens": true
   },
   {
@@ -104,7 +131,10 @@
     },
     "standingScopes": ["openid"],
     "approvedScopes": ["patient/Observation.r", "openid"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
     "widens": true
   },
   {
@@ -115,7 +145,10 @@
     },
     "standingScopes": ["patient/Patient.r", "patient/Patient.s"],
     "approvedScopes": ["patient/Patient.rs"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
     "widens": false
   },
   {
@@ -126,7 +159,10 @@
     },
     "standingScopes": ["system/*.rs"],
     "approvedScopes": ["patient/Patient.rs"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
     "widens": false
   },
   {
@@ -137,7 +173,10 @@
     },
     "standingScopes": ["system/Observation.r", "patient/Observation.s"],
     "approvedScopes": ["patient/Observation.rs"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
     "widens": false
   },
   {
@@ -148,7 +187,10 @@
     },
     "standingScopes": ["user/*.cruds"],
     "approvedScopes": ["patient/Patient.r"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
     "widens": true
   },
   {
@@ -159,7 +201,10 @@
     },
     "standingScopes": ["patient/Patient.r"],
     "approvedScopes": ["system/Observation.r"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
     "widens": false
   },
   {
@@ -170,7 +215,10 @@
     },
     "standingScopes": ["patient/Observation.rs"],
     "approvedScopes": ["patient/Observation.read"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
     "widens": false
   },
   {
@@ -181,7 +229,10 @@
     },
     "standingScopes": ["patient/Observation.read"],
     "approvedScopes": ["patient/Observation.r"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
     "widens": true
   },
   {
@@ -192,7 +243,116 @@
     },
     "standingScopes": ["patient/Observation.cruds"],
     "approvedScopes": ["patient/*.r"],
-    "approvalPatient": "ada",
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
+    "widens": true
+  },
+  {
+    "name": "covered scopes for several patients, one outside the limit",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["patient/Patient.rs", "openid"],
+    "approvedScopes": ["patient/Patient.r"],
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada", "alan"]
+    },
+    "widens": true
+  },
+  {
+    "name": "covered scopes for anyone over a limit of patients",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["patient/Patient.rs", "openid"],
+    "approvedScopes": ["patient/Patient.r"],
+    "approvedLimit": {
+      "kind": "anyone"
+    },
+    "widens": true
+  },
+  {
+    "name": "covered scopes for every patient in the limit",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["patient/Patient.rs", "openid"],
+    "approvedScopes": ["patient/Patient.r"],
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "widens": false
+  },
+  {
+    "name": "a new patient scope for every patient in the limit",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["patient/Patient.rs", "openid"],
+    "approvedScopes": ["patient/Observation.r"],
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "widens": false
+  },
+  {
+    "name": "a new patient scope for several patients while anyone is allowed",
+    "standingLimit": {
+      "kind": "anyone"
+    },
+    "standingScopes": ["patient/Patient.rs", "openid"],
+    "approvedScopes": ["patient/Observation.r"],
+    "approvedLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "widens": true
+  },
+  {
+    "name": "a new patient scope for anyone while anyone is allowed",
+    "standingLimit": {
+      "kind": "anyone"
+    },
+    "standingScopes": ["patient/Patient.rs", "openid"],
+    "approvedScopes": ["patient/Observation.r"],
+    "approvedLimit": {
+      "kind": "anyone"
+    },
+    "widens": false
+  },
+  {
+    "name": "a new patient scope for anyone over a limit of patients",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["patient/Patient.rs", "openid"],
+    "approvedScopes": ["patient/Observation.r"],
+    "approvedLimit": {
+      "kind": "anyone"
+    },
+    "widens": true
+  },
+  {
+    "name": "covered scopes for anyone over a grant for nobody",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": []
+    },
+    "standingScopes": ["patient/Patient.rs", "openid"],
+    "approvedScopes": ["patient/Patient.r"],
+    "approvedLimit": {
+      "kind": "anyone"
+    },
     "widens": true
   }
 ]
