@@ -101,6 +101,12 @@ asks who it is for. The image download, `GET /api/dicom/files/{id}`
 `DocumentReference` and reads the file with the caller's own token, so the FHIR
 server refuses another patient's file.
 
+A study or file filed under no patient is not shown. The viewer finds studies by
+`ImagingStudy?patient=…` and files by `DocumentReference?patient=…`, so it never
+lists them, and a `patient/` scope could not read them either: a resource with
+no `subject` is in no patient's compartment. The DICOM importer leaves `subject`
+unset when a file's header names no patient.
+
 ### Dev build
 
 `vp run -F @wildflowerhealthio/ohif-viewer-web dev` previews `dist/` on the port

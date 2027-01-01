@@ -40,7 +40,12 @@ Most capabilities are gated by one fixed scope — `GET /authorization/grants` a
 `wildflower/Grant.r`. A few are **data-dependent**: which scope a database
 download needs depends on _which_ database. The data-dependent flavour can't state
 its scope up front, so its static gate is "authenticated only" and the real check
-moves inside the methods, against the caller's stored `Grant`.
+moves inside the methods, against the caller's stored `Grant`. A capability that
+any one of several scopes unlocks takes the same shape for another reason: a
+static gate demands every scope it lists, so it cannot say "any one of". The OHIF
+server's DICOM file reader accepts a `patient/` or a `user/` read of
+`DocumentReference`, and checks inside its read that the stored `Grant` covers
+one of them.
 
 That inside-the-method check quietly reintroduces the "remember to call it"
 problem one level down. Two design choices contain it:

@@ -23,7 +23,9 @@ The building blocks (`wildflowerhealthio_scope_capabilities`):
   impl lifts it into `Capability`.
 - **`Capability`** — the trait the `Scoped` extractor drives, and the one a
   **data-dependent** capability implements directly (empty `required_scopes()`,
-  `build(state, granted)` stores the caller's `Grant`).
+  `build(state, granted)` stores the caller's `Grant`). A capability that any
+  one of several scopes unlocks implements it directly too, since
+  `required_scopes()` demands every scope it lists.
 - **`Scoped<F>`** — an axum extractor that yields capability `F` only if the
   caller's claims cover `F::required_scopes()`, else rejects with `F::Error`
   built from the `MissingScopes` — the slice's `InsufficientScope`, rendered as a
@@ -265,6 +267,14 @@ that endpoint.
   whether the resource exists on disk. (Catalogue membership — which ids the host
   declares — is separately public to any authenticated caller, so a `404` for an
   uncatalogued id is not a leak.)
+  - **Any one of several scopes** takes the same shape (the OHIF server's DICOM
+    file reader, which takes a `patient/` or a `user/` read of
+    `DocumentReference`): listing both in `required_scopes()` would demand both,
+    so it is empty, `build(state, granted)` stores the `Grant`, and each method
+    checks that the grant covers one of the scopes before it reaches the store
+    (`DicomFileReader::get_file`). When none is covered, refuse with
+    `MissingScopes::uncovered` of them all, converted into the slice's
+    `InsufficientScope`, so the `403` names every scope that would do.
 - **Authenticated-only** (the authorization server's logout and `GET /authorization/session`): the
   caller acts on their _own_ session and no scope applies — a scope gate would
   lock out exactly the under-scoped callers who need to log out or read their own
