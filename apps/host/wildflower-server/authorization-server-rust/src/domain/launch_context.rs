@@ -36,8 +36,9 @@ pub struct LaunchContext {
     client_id: Option<String>,
     /// The patient the launch binds, if any. It must be a bare `Patient` id
     /// (`pat-1`, not `Patient/pat-1`), as the token's `patient` carries it;
-    /// what mints the launch checks that. When set, the request it starts
-    /// records that patient, and the consent approval must name the same one.
+    /// whatever mints a launch that binds a patient must check that. When
+    /// set, the request it starts records that patient, and the consent
+    /// approval must name the same one.
     /// Set only alongside `client_id`.
     patient: Option<String>,
     /// When the launch was minted.

@@ -1092,8 +1092,11 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
     expect(screen.queryByRole('group', { name: 'Patient' })).toBeNull()
   })
 
-  test("the callout names the launch's patient, by id until their name is read", () => {
-    launchPatientReadOf = (patientId) => LaunchPatientRead.Unreadable({ patientId })
+  test.each([
+    ['is being read', LaunchPatientRead.Reading],
+    ["couldn't be read", LaunchPatientRead.Unreadable],
+  ])("the callout names the launch's patient by id while their name %s", (_, readOf) => {
+    launchPatientReadOf = (patientId) => readOf({ patientId })
     renderCard(launchedForGraceBesideAda(['patient/Observation.r']), vi.fn())
 
     expect(

@@ -53,7 +53,8 @@ interface OAuthConsentCardProps {
   readonly patientSearch?: PatientNameSearch
   /**
    * The patient the consent's launch names (its `launchBoundPatient`), with
-   * their name as far as the composing surface has read it; `None` when the
+   * their name as far as the composing surface has read it: `Some` with that
+   * id exactly when `consent.launchBoundPatient` is set, `None` when the
    * launch names nobody. The card names them in place of the patient bar, and
    * approves for them alone.
    */
