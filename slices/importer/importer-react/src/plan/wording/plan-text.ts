@@ -1902,6 +1902,18 @@ const fromRecordValueLabel = (record: string, value: string): string =>
 const showAllLabel = (lines: number): string => `Show all ${lines}`
 
 /**
+ * Closes what the combine dialog's second step says removes the JSON later.
+ * The page asks first when that removes an edit
+ * (`ReviewMachine.editsRemovedBy`), and the combination keeps the JSON as
+ * an edit only when it is other than what the kept record writes without
+ * one, the other records' identifiers apart (`editOfTerminalFrom`): when the
+ * reviewer changed it, or the other records add more than their
+ * identifiers. JSON left as it was seeded, of records that add nothing more,
+ * is no edit, and goes without a question.
+ */
+const ASKED_FIRST_IF_CHANGED_LINE = 'You are asked first if you changed it.'
+
+/**
  * Said under the combine dialog's second step's heading: the JSON is an edit
  * to the kept record, which stays when a record is taken back out of the
  * combination, and which choices for the kept record remove it later
@@ -1918,7 +1930,7 @@ const editRemovedByLaterChoiceLine = ({ keptRecord, whereItGoes }: CombinedRecor
       NotAdded: () => `Choosing an existing record for ${keptRecord} later removes the edit`,
       NotDecided: () => `Choosing an existing record for ${keptRecord} later removes the edit`,
     }
-  )}, and you are asked first.`
+  )}. ${ASKED_FIRST_IF_CHANGED_LINE}`
 
 /**
  * Said in place of {@link editRemovedByLaterChoiceLine} when a same-person
@@ -1926,7 +1938,7 @@ const editRemovedByLaterChoiceLine = ({ keptRecord, whereItGoes }: CombinedRecor
  * away with it.
  */
 const editRemovedWithAnswerLine = (keptRecord: string): string =>
-  `This JSON is kept as an edit to ${keptRecord}. Changing your answer later removes it, and you are asked first.`
+  `This JSON is kept as an edit to ${keptRecord}. Changing your answer later removes it. ${ASKED_FIRST_IF_CHANGED_LINE}`
 
 /** The name of the combine dialog's editable text field. */
 const COMBINED_RECORD_JSON_LABEL = 'Combined record JSON'

@@ -248,27 +248,31 @@ const CANNOT_BE_TICKED_LINE = "Can't be ticked: an existing record has its ident
 const DECIDED_ON_ITS_OWN_CARD_LINE =
   "Can't be ticked: it is decided on its own card below, where you can change it"
 
+/** Said of a record of the card combined into a record outside the question, beside where it goes, and so cannot be ticked. */
+const DECIDED_WITH_RECORD_COMBINED_INTO_LINE =
+  "Can't be ticked: it is decided on the card of the record it is combined into, where you can change it"
+
 /** What becomes of the records left unticked, for {@link leftUntickedLine}. */
 interface LeftUntickedText {
   readonly resourceType: string
   /** How many of those waiting for the answer may still be one person, and are asked about once this is answered. */
   readonly askedAboutNext: number
-  /** Those that have a card of their own, which decides them, each as its line names it. */
-  readonly decidedOnOwnCard: readonly string[]
+  /** Those still to decide on a card of their own, each as its line names it. */
+  readonly leftToOwnCard: readonly string[]
 }
 
 /**
  * Over the card's buttons: what becomes of the records left unticked. Those
  * waiting for the answer are saved as new, apart from `askedAboutNext` of
  * them, which may still be one person and are asked about once this is
- * answered, and apart from those with a card of their own. "Records left
- * unticked are saved as new, apart from clinic.har, which is decided on its
- * own card below."
+ * answered, and apart from those still to decide on a card of their own.
+ * "Records left unticked are saved as new, apart from clinic.har, which you
+ * decide on its own card below."
  */
 const leftUntickedLine = ({
   resourceType,
   askedAboutNext,
-  decidedOnOwnCard,
+  leftToOwnCard,
 }: LeftUntickedText): string => {
   const apartFrom = [
     ...(askedAboutNext === 0
@@ -276,10 +280,10 @@ const leftUntickedLine = ({
       : [
           `${askedAboutNext} that may be the same ${entityNounOf(resourceType)}, which you are asked about next`,
         ]),
-    ...(decidedOnOwnCard.length === 0
+    ...(leftToOwnCard.length === 0
       ? []
       : [
-          `${recordList.format(decidedOnOwnCard)}, which ${decidedOnOwnCard.length === 1 ? 'is decided on its own card' : 'are decided on their own cards'} below`,
+          `${recordList.format(leftToOwnCard)}, which you decide on ${leftToOwnCard.length === 1 ? 'its own card' : 'their own cards'} below`,
         ]),
   ]
   return apartFrom.length === 0
@@ -426,6 +430,7 @@ export {
   CANNOT_BE_TICKED_LINE,
   CHANGE_ANSWER_LABEL,
   DECIDED_ON_ITS_OWN_CARD_LINE,
+  DECIDED_WITH_RECORD_COMBINED_INTO_LINE,
   differsFromText,
   existingRecordToUseLabel,
   KEEP_SEPARATE_LABEL,

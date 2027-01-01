@@ -48,12 +48,13 @@ const recordUnder = (
  *   (`SamePersonQuestion.stillAskedAboutOf`), the only ones that can be
  *   ticked.
  * - `listed`: those the card lists to tick while it is open: `askedAbout`,
- *   and beside them each record decided elsewhere, in no combination and
- *   none that taking back the question's answers takes back
- *   (`isTakenBackWithAnswersTo`): one that goes to an existing record by its
- *   identifier, and one decided on its own card.
- * - `answered`: the rest, which the card says the answer of. Once none waits
- *   for the answer (`SamePersonQuestion.stillUndecidedOf`), every record.
+ *   and beside them each record decided elsewhere, which taking back the
+ *   question's answers does not take back (`isTakenBackWithAnswersTo`): one
+ *   that goes to an existing record by its identifier, one decided on its
+ *   own card, and one combined into a record outside the question.
+ * - `answered`: the rest, which the card says the answer of, each taken back
+ *   with it. Once none waits for the answer
+ *   (`SamePersonQuestion.stillUndecidedOf`), every record.
  */
 interface RecordsOnCard {
   readonly askedAbout: readonly RecordAskedAbout[]
@@ -72,8 +73,7 @@ const recordsOnCardOf = (review: ReviewOfQuestion, question: Question): RecordsO
   const isTakenBack = isTakenBackWithAnswersTo(review.plan, question)
   const [answered, listed] = Arr.partition(
     question.records,
-    (record) =>
-      isAskedAbout(record) || (!isTakenBack(record.entry) && !isInCombination(review, record.entry))
+    (record) => isAskedAbout(record) || !isTakenBack(record.entry)
   )
   return { askedAbout: listed.filter(isAskedAbout), listed, answered }
 }
@@ -82,22 +82,28 @@ const recordsOnCardOf = (review: ReviewOfQuestion, question: Question): RecordsO
  * Whether the record `recordReview` is of, in `plan`, has a card of its own.
  *
  * - A record of a same-person question combined into another has none: that
- *   question's card says where it goes.
- * - The record others of a question are combined into has one only while
- *   the server may hold one of them (`SamePersonQuestion.hasUncertainServerMatch`)
- *   and it is not saved as new: combining by hand leaves which server record
- *   they all are to ask there, where an answer says it.
+ *   question's card, or the card of the record it is combined into, says
+ *   where it goes.
  * - Any other has one when taking back its question's answers would not
  *   take it back (`isTakenBackWithAnswersTo`): not one decided by the
- *   answer, nor one that goes into the server record a record decided by
- *   the answer goes into, which the answer sent there with it.
+ *   answer, nor one in a combination with another record of the question,
+ *   nor one that goes into the server record a record decided by the answer
+ *   goes into, which the answer sent there with it.
+ * - The record others of a question are combined into, which the take-back
+ *   would take back, has one only while the server may hold one of them
+ *   (`SamePersonQuestion.hasUncertainServerMatch`) and it is not saved as
+ *   new: combining by hand leaves which server record they all are to ask
+ *   there, where an answer says it.
  *
  * @remarks
  * Where the plan cannot tell an answer's choice from one made on a record's
  * own card, it reads as the answer's, as taking the answer back does: a
- * kept record saved as new on its own card, and a record sent on its own
- * card into the server record an answer sent others into. That card goes,
- * and the question's card says where they go.
+ * record others of its question are combined into, saved as new on its own
+ * card, and a record sent on its own card into the server record an answer
+ * sent others into. That card goes, and the question's card says where
+ * they go. A record in a combination with no other record of its question
+ * is never read so: its card stays, and the question's card never says it
+ * was answered.
  */
 const hasCardOfItsOwn = (
   plan: ImportPlan.Type,
@@ -106,13 +112,12 @@ const hasCardOfItsOwn = (
   SamePersonQuestion.questionAskingAbout(plan, RecordKeyed.keyOf(entry)).pipe(
     Option.map((question) => {
       if (RecordReviewed.isCombinedIntoIncoming(entry)) return false
-      if (otherConstituents.length > 0) {
-        return (
-          [entry, ...otherConstituents].some(SamePersonQuestion.hasUncertainServerMatch) &&
-          !isSavedAsNew(entry)
-        )
-      }
-      return !isTakenBackWithAnswersTo(plan, question)(entry)
+      if (!isTakenBackWithAnswersTo(plan, question)(entry)) return true
+      return (
+        otherConstituents.length > 0 &&
+        [entry, ...otherConstituents].some(SamePersonQuestion.hasUncertainServerMatch) &&
+        !isSavedAsNew(entry)
+      )
     }),
     Option.getOrElse(() => true)
   )

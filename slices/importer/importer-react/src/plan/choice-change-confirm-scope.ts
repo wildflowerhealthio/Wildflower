@@ -6,7 +6,12 @@ import {
   RecordKeyed,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { CombinedRecords, OnePerson, type Review } from '@wildflowerhealthio/importer-core/review'
+import {
+  CombinedRecords,
+  keysSaidToBeOnePersonOf,
+  OnePerson,
+  type Review,
+} from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Data, Match, Option } from 'effect'
 
 import type { ChoiceChangeEvent } from '../use-import-machine.ts'
@@ -88,12 +93,6 @@ type ChangeOfRecordsNamed = Exclude<
   { readonly _tag: 'SamePersonAnswerTakenBack' }
 >
 
-/** The keys of the records `onePerson` says are one person. */
-const keysOfOnePerson: (onePerson: OnePerson) => readonly RecordKey.Type[] = OnePerson.$match({
-  CombinedAsNew: ({ terminal, otherConstituents }) => [terminal, ...otherConstituents],
-  IntoExistingRecord: ({ records }) => records,
-})
-
 /** The keys of the records `change` names: its keys, the one an existing record is picked for, those combined into another incoming record, or those an answer says are one person or saves as new. */
 const keysOf = (change: ChangeOfRecordsNamed): readonly RecordKey.Type[] =>
   Match.valueTags(change, {
@@ -102,7 +101,7 @@ const keysOf = (change: ChangeOfRecordsNamed): readonly RecordKey.Type[] =>
     ExistingRecordPicked: ({ key }) => [key],
     IncomingRecordsCombined: ({ otherConstituents }) => otherConstituents,
     SamePersonAnswered: ({ answer: { onePerson, savedAsNew } }) => [
-      ...Option.match(onePerson, { onNone: () => [], onSome: keysOfOnePerson }),
+      ...Option.match(onePerson, { onNone: () => [], onSome: keysSaidToBeOnePersonOf }),
       ...savedAsNew,
     ],
   })

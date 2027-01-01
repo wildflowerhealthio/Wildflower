@@ -61,10 +61,11 @@ type OnePerson = Data.TaggedEnum<{
 const OnePerson = Data.taggedEnum<OnePerson>()
 
 /** The keys of the records `onePerson` says are one person. */
-const keysOfOnePerson: (onePerson: OnePerson) => readonly RecordKey.Type[] = OnePerson.$match({
-  CombinedAsNew: ({ terminal, otherConstituents }) => [terminal, ...otherConstituents],
-  IntoExistingRecord: ({ records }) => records,
-})
+const keysSaidToBeOnePersonOf: (onePerson: OnePerson) => readonly RecordKey.Type[] =
+  OnePerson.$match({
+    CombinedAsNew: ({ terminal, otherConstituents }) => [terminal, ...otherConstituents],
+    IntoExistingRecord: ({ records }) => records,
+  })
 
 /**
  * An answer to a `SamePersonQuestion`: the choices it makes.
@@ -129,7 +130,10 @@ const questionsAskingAboutAnyOf = (
 
 /** `plan` as `answer` is applied on: {@link planToAnswerOn} for each question a record it names is in. */
 const planToApplyOn = (plan: ImportPlan.Type, answer: SamePersonAnswer): ImportPlan.Type => {
-  const onePerson = Option.match(answer.onePerson, { onNone: () => [], onSome: keysOfOnePerson })
+  const onePerson = Option.match(answer.onePerson, {
+    onNone: () => [],
+    onSome: keysSaidToBeOnePersonOf,
+  })
   return Arr.reduce(
     questionsAskingAboutAnyOf(plan, [...onePerson, ...answer.savedAsNew]),
     plan,
@@ -172,7 +176,9 @@ const refusalOn = (
   Option.flatMap(onePerson, (saidToBeOne) =>
     pipe(
       Arr.findFirst(savedAsNew, (key) =>
-        keysOfOnePerson(saidToBeOne).some((ofOnePerson) => RecordKeyed.sameKey(ofOnePerson, key))
+        keysSaidToBeOnePersonOf(saidToBeOne).some((ofOnePerson) =>
+          RecordKeyed.sameKey(ofOnePerson, key)
+        )
       ),
       Option.map((record) => CombineRefusal.UndefinedForConstituents({ record })),
       Option.orElse(() =>
@@ -293,7 +299,7 @@ const existingRecordsOfferedFor = (
   plan: ImportPlan.Type,
   onePerson: OnePerson
 ): readonly FhirResourceWithId[] =>
-  questionsAskingAboutAnyOf(plan, keysOfOnePerson(onePerson)).flatMap((question) =>
+  questionsAskingAboutAnyOf(plan, keysSaidToBeOnePersonOf(onePerson)).flatMap((question) =>
     SamePersonQuestion.existingRecordsStillOfferedOf(plan, question)
   )
 
@@ -326,5 +332,11 @@ const applySamePersonAnswer = (
     return ImportPlan.choose(withOnePerson, answer.savedAsNew, RecordChoice.SaveAsNewRecord())
   })
 
-export { answerRefusalOf, applySamePersonAnswer, OnePerson, planToAnswerOn }
+export {
+  answerRefusalOf,
+  applySamePersonAnswer,
+  keysSaidToBeOnePersonOf,
+  OnePerson,
+  planToAnswerOn,
+}
 export type { SamePersonAnswer }

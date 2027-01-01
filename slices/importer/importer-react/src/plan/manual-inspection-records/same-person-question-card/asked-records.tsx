@@ -46,6 +46,7 @@ import {
   answerRefusedText,
   CANNOT_BE_TICKED_LINE,
   DECIDED_ON_ITS_OWN_CARD_LINE,
+  DECIDED_WITH_RECORD_COMBINED_INTO_LINE,
   existingRecordToUseLabel,
   KEEP_SEPARATE_LABEL,
   leftUntickedLine,
@@ -129,9 +130,9 @@ interface ExistingOffered {
  * each as the combine dialog lists them (`RecordToTick`), with why each is
  * listed. Those the plan still asks about can be ticked, but for one that
  * goes to an existing record by its identifier; one decided elsewhere, by
- * its identifier or on its own card, says where it goes and cannot be
- * ticked. Then the warning that ticked records say they are different
- * people; what becomes of those left unticked; why an answer into an
+ * its identifier, on its own card, or combined into a record outside the
+ * question, says where it goes and cannot be ticked. Then the warning that
+ * ticked records say they are different people; what becomes of those left unticked; why an answer into an
  * existing record is refused, when one is; then the ways to answer, each
  * one `SamePersonAnswered`:
  *
@@ -205,7 +206,7 @@ const AskedRecords = ({
           (entry) =>
             ![...tickedKeys, ...savedAsNew].some((settled) => RecordKeyed.sameKey(entry, settled))
         ).length
-  const decidedOnOwnCard = askedAbout
+  const leftToOwnCard = askedAbout
     .filter((record) => !isWaiting(record) && !isTicked(record))
     .map((record) => namedInCard(review, listed, record))
   const canCombine = listed.filter(canBeTicked).length >= 2
@@ -259,7 +260,13 @@ const AskedRecords = ({
   /** What the line of `record` says of it, beside why it is listed: why it cannot be ticked, or that it is asked about on its own card too. */
   const notesOf = (record: RecordAskedAbout): readonly string[] => {
     if (goesToExistingByIdentifier(record)) return [CANNOT_BE_TICKED_LINE]
-    if (!isAskedAbout(record)) return [DECIDED_ON_ITS_OWN_CARD_LINE]
+    if (!isAskedAbout(record)) {
+      return [
+        RecordReviewed.isCombinedIntoIncoming(record.entry)
+          ? DECIDED_WITH_RECORD_COMBINED_INTO_LINE
+          : DECIDED_ON_ITS_OWN_CARD_LINE,
+      ]
+    }
     return !SamePersonQuestion.isDecidedByAnswer(record.entry) &&
       RecordReviewed.isAskedOfReviewer(record.entry)
       ? [ALSO_ASKED_ON_ITS_OWN_LINE]
@@ -308,12 +315,14 @@ const AskedRecords = ({
                 isTickable
                   ? Option.none()
                   : Option.some(
-                      whereRecordGoesNowText(
-                        CombinedRecordText.whereKeptRecordGoesBy(
-                          review.readAt,
-                          ImportPlan.terminalChoiceOf(plan, entry)
-                        )
-                      )
+                      RecordReviewed.isCombinedIntoIncoming(entry)
+                        ? CombinedRecordText.whereDecidedRecordGoes(review, entry)
+                        : whereRecordGoesNowText(
+                            CombinedRecordText.whereKeptRecordGoesBy(
+                              review.readAt,
+                              ImportPlan.terminalChoiceOf(plan, entry)
+                            )
+                          )
                     )
               }
               notes={[
@@ -342,7 +351,7 @@ const AskedRecords = ({
       )}
       {listed.length > 1 ? (
         <p className={styles['asked-records__line']}>
-          {leftUntickedLine({ resourceType, askedAboutNext, decidedOnOwnCard })}
+          {leftUntickedLine({ resourceType, askedAboutNext, leftToOwnCard })}
         </p>
       ) : null}
       {offered.flatMap(({ existing, refusalText }) =>

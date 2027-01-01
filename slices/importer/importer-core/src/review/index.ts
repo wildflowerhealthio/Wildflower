@@ -22,6 +22,7 @@ export type { CombineCandidate, RecordsToCombine } from './combine-incoming-reco
 export {
   answerRefusalOf,
   applySamePersonAnswer,
+  keysSaidToBeOnePersonOf,
   OnePerson,
   planToAnswerOn,
   type SamePersonAnswer,
