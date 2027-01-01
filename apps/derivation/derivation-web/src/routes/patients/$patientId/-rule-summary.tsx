@@ -6,6 +6,7 @@ import { String as Str } from 'effect'
 import type { JSX } from 'react'
 
 import type { ShownRule } from '../../../rules.tsx'
+import { LatestDaySummary } from './-latest-day.tsx'
 import { leftOutOfRecord } from './-left-out.ts'
 import { StaleRegion } from './-stale-region.tsx'
 import styles from './-rule-summary.module.css'
@@ -58,7 +59,8 @@ const RuleCounts = ({
 )
 
 /**
- * The counts of the patient's reading of `rule`, once it is read: dimmed
+ * The rule's newest day in words, then the counts of the patient's reading
+ * of `rule`, once it is read: dimmed
  * while Generate saves or the record is read again, which the notice below
  * says, or a line above them when it does not.
  */
@@ -77,6 +79,7 @@ const RuleCountsOfReading = ({
   if (DerivationPlanReading.$is('Unreadable')(reading)) return null
   return (
     <StaleRegion read={reading} besideNotice>
+      <LatestDaySummary rule={rule} patientId={patientId} read={reading} />
       <RuleCounts title={rule.derivation.title} counts={countsOf(reading, patientId, rule)} />
     </StaleRegion>
   )

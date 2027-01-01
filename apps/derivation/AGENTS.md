@@ -21,8 +21,13 @@ patients opens `/rules`, which says a rule works on one person's record and
 shows no plan.
 
 - **Rules** (`/patients/$patientId`): each rule in `src/rules.tsx`'s `RULES`
-  (today `SleepPerDay`), its title linking to its page, its version, and the
-  patient's counts of values: new, updated, withdrawn, current, and of the
+  (today `SleepPerDay`), its title linking to its page, its version, the
+  rule's newest day in words (`-latest-day.tsx`: the newest day with a value
+  not withdrawn, its first value in the rule's order of codes, "Night's
+  sleep: 7 h 12 min" over its period, then whether it is saved: "Found, not
+  saved yet. Generate saves it.", "Saved in the record.", or saved saying
+  something else, and a link to the day; with nothing found, "No … found in
+  this record yet", never a zero), and the patient's counts of values: new, updated, withdrawn, current, and of the
   rule's sources "left out or unreadable" (the patient's own that did not
   decode, and entries that did not decode at all). The counts are dimmed and
   busy while Generate saves or the record is read again. Under them,

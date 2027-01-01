@@ -216,3 +216,58 @@ describe('The rules page', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.queryByText(/may already be saved/u)).toBeNull()
   })
 })
+
+/** The newest day in words, above the counts, by its heading's text. */
+const latestDayShown = async (): Promise<HTMLElement> => {
+  const heading = await screen.findByRole('heading', { name: /^Most recent day: / })
+  const section = heading.closest('section')
+  if (section === null) throw new Error('no section around the newest day')
+  return section
+}
+
+describe('The rules page, the newest day in words', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
+  it('should say what the rule found on the newest day before Generate, and that it is saved after', async () => {
+    const server = serverWithPatients()
+    for (const span of [...spansOfDay('2026-12-03'), ...spansOfDay('2026-12-04')]) server.seed(span)
+
+    mountDerivationApp(server, `patients/${PATIENT_ID}`)
+
+    const before = await latestDayShown()
+    expect([
+      within(before).getByRole('heading').textContent,
+      within(before)
+        .getByText(/^Night's sleep: /)
+        .closest('p')
+        ?.textContent?.includes(', '),
+      within(before).getByText('Found, not saved yet. Generate saves it.') !== null,
+      within(before).getByRole('link', { name: 'See this day' }).getAttribute('href'),
+    ]).toEqual([
+      'Most recent day: Friday, 4 December 2026',
+      true,
+      true,
+      `/derivation/patients/${PATIENT_ID}/rules/sleep-per-day/2026-12-04`,
+    ])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+
+    await waitFor(async () => {
+      expect(within(await latestDayShown()).getByText('Saved in the record.')).toBeDefined()
+    })
+    expect(within(await latestDayShown()).getByRole('heading').textContent).toBe(
+      'Most recent day: Friday, 4 December 2026'
+    )
+  })
+
+  it('should say that nothing was found, not show a zero, when the record holds no sleep', async () => {
+    const server = serverWithPatients()
+
+    mountDerivationApp(server, `patients/${PATIENT_ID}`)
+
+    expect(
+      await screen.findByText(
+        'No sleep spans from the watch found in this record yet, so there is no day to show.'
+      )
+    ).toBeDefined()
+    expect(screen.queryByRole('heading', { name: /^Most recent day: / })).toBeNull()
+  })
+})
