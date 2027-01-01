@@ -170,6 +170,8 @@ An app whose first screen is `smart-app-react`'s launch page adds
 Vite plugins, so its `index.html` already draws that page while its script
 loads: `{ arrivals: 'launch-arrivals' }` for a SMART app under `SmartAppRoot`,
 `'every-arrival'` for a page that always boots through the launch page.
+An app that draws something of its own above `SmartAppRoot`, as WatchLifts
+does, leaves it out: React's first commit would move the page.
 
 ## References
 

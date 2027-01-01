@@ -10,6 +10,9 @@ the same target — so a token can be read from any of them. Both runtimes resol
 the scheme in JS and write the attribute (see `src/color-scheme.ts`). The one
 `prefers-color-scheme` rule covers the time before that script runs: it sets
 `--color-canvas` alone, so a page load in dark mode stays on the dark canvas.
+An app whose HTML draws the launch page (`vite.launch-page-first-paint.ts`)
+writes the attribute from a script in its head first, with the value
+`src/color-scheme.ts` then writes again.
 
 ## Loading the styles
 

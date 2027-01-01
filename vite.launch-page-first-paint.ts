@@ -23,9 +23,10 @@ import iconSrc from './slices/branding/branding-react/src/assets/app-icon.ts'
  *
  * - `every-arrival`: a page whose own first screen is always the launch page
  *   (the launcher, Authorization).
- * - `launch-arrivals`: a SMART app, which shows the launch page for a launch
- *   (`iss`), goes on loading when a sign-in comes back (`code`), and shows its
- *   landing page otherwise, a refused sign-in (`error`, which our server
+ * - `launch-arrivals`: a SMART app, on the arrivals `SmartAppRoot` goes on
+ *   loading for: a launch (`iss`) and a sign-in coming back (`code`, or
+ *   `state` alone from an open server). Any other arrival's first screen is
+ *   the app's landing page, a refused sign-in (`error`, which our server
  *   sends with an `iss`) included.
  */
 type FirstPaintArrivals = 'every-arrival' | 'launch-arrivals'
@@ -36,20 +37,28 @@ interface LaunchPageFirstPaintOptions {
 }
 
 /**
+ * Marks the root so the markup stays hidden unless the page's query string
+ * is one `rootArrivalFrom` (`fhir-r4-react/smart`) reads as a launch or a
+ * sign-in's return. The page's bundle is not loaded yet, so this repeats that
+ * rule; `launch-page-first-paint.test.tsx` runs the two over the same query
+ * strings.
+ */
+const HIDE_UNLESS_LAUNCH_ARRIVAL = `
+var query = new URLSearchParams(location.search)
+var signInReturn = !query.get('error') && (query.get('code') || query.has('state'))
+var launch = query.get('iss') && !query.has('error') && !query.has('code') && !query.has('state')
+if (!signInReturn && !launch) document.documentElement.dataset.firstPaint = 'none'`
+
+/**
  * Runs in the head, before anything is drawn. The palette is keyed off
  * `data-color-scheme`, which the bundle writes only once it runs
- * (`addOsColorSchemeListener`), so the markup below would be drawn in light
- * ink on the dark canvas without it. A visit that is no launch marks the root
- * so the markup stays hidden.
+ * (`addOsColorSchemeListener`), so without it the markup below would be drawn
+ * in the light palette's ink on the dark canvas.
  */
 const headScriptFor = (arrivals: FirstPaintArrivals): string =>
   [
     "document.documentElement.dataset.colorScheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'",
-    ...(arrivals === 'launch-arrivals'
-      ? [
-          "if (!/[?&](iss|code)=/.test(location.search) || /[?&]error=/.test(location.search)) document.documentElement.dataset.firstPaint = 'none'",
-        ]
-      : []),
+    ...(arrivals === 'launch-arrivals' ? [HIDE_UNLESS_LAUNCH_ARRIVAL] : []),
   ].join('\n')
 
 /**
@@ -99,5 +108,5 @@ const launchPageFirstPaint = ({ arrivals }: LaunchPageFirstPaintOptions): Plugin
   },
 })
 
-export { FIRST_PAINT_MARKUP, FIRST_PAINT_STYLE, launchPageFirstPaint }
+export { FIRST_PAINT_MARKUP, FIRST_PAINT_STYLE, headScriptFor, launchPageFirstPaint }
 export type { FirstPaintArrivals, LaunchPageFirstPaintOptions }

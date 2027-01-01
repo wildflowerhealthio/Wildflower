@@ -2,9 +2,15 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { FIRST_PAINT_MARKUP, FIRST_PAINT_STYLE } from '../../../vite.launch-page-first-paint.ts'
+import { rootArrivalFrom } from '@wildflowerhealthio/fhir-r4-react/smart'
+
+import {
+  FIRST_PAINT_MARKUP,
+  FIRST_PAINT_STYLE,
+  headScriptFor,
+} from '../../../vite.launch-page-first-paint.ts'
 import { LaunchPage } from './launch-page.tsx'
 
 // Read from disk: Vitest stubs CSS imports to an empty string.
@@ -106,5 +112,57 @@ describe('the launch page drawn by the HTML', () => {
     const iconOf = (page: Element): readonly (string | null | undefined)[] =>
       ['src', 'width', 'height'].map((name) => page.querySelector('img')?.getAttribute(name))
     expect(iconOf(firstPaint)).toEqual(iconOf(container))
+  })
+})
+
+describe("a SMART app's head script", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    delete document.documentElement.dataset['firstPaint']
+    window.history.replaceState(null, '', '/')
+  })
+
+  /** Whether the HTML's launch page is left showing for a page opened at `search`. */
+  const showsLaunchPageAt = (search: string): boolean => {
+    window.history.replaceState(null, '', `/${search}`)
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    const script = document.createElement('script')
+    script.textContent = headScriptFor('launch-arrivals')
+    document.head.append(script)
+    script.remove()
+    return document.documentElement.dataset['firstPaint'] !== 'none'
+  }
+
+  it.each([
+    '',
+    '?iss=https://fhir.example/r4',
+    '?iss=https://fhir.example/r4&launch=abc',
+    '?iss=',
+    '?launch=abc',
+    '?code=c&state=s',
+    '?code=c&state=s&iss=https://fhir.example',
+    '?code=c',
+    '?code=&state=s',
+    '?state=s',
+    '?state=',
+    '?error=access_denied&state=s&iss=https://fhir.example',
+    '?error=access_denied',
+    '?error=&iss=https://fhir.example/r4',
+    '?error=&code=c&state=s',
+    '?code=&iss=https://fhir.example/r4',
+    '?iss=https://fhir.example/r4&state=',
+    '?launchError=abc',
+    '?iss=https://fhir.example/r4&redirect=%2Fpatients',
+    '?patient=iss%3Dx',
+  ])('should show the launch page at "%s" only when the app goes on loading there', (search) => {
+    // Act
+    const arrival = rootArrivalFrom(search)._tag
+
+    // Assert — the arrivals `SmartAppRoot` draws the launch page or the app for.
+    expect(showsLaunchPageAt(search)).toBe(
+      arrival === 'LaunchRequest' ||
+        arrival === 'SignInReturn' ||
+        arrival === 'SelfAddressedSignInReturn'
+    )
   })
 })

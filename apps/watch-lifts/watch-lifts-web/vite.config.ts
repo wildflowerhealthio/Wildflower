@@ -2,7 +2,6 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite-plus'
 
 import base, { devAppServer } from '../../../vite.config.base.ts'
-import { launchPageFirstPaint } from '../../../vite.launch-page-first-paint.ts'
 
 /**
  * The WatchLifts watchapp's settings page, a SMART-on-FHIR app built as a
@@ -18,7 +17,7 @@ import { launchPageFirstPaint } from '../../../vite.launch-page-first-paint.ts'
 export default defineConfig({
   ...base,
   base: './',
-  plugins: [react(), launchPageFirstPaint({ arrivals: 'launch-arrivals' })],
+  plugins: [react()],
   // A dev build signs in with this port's root as its redirect, so the dev
   // server must hold exactly it. Run with
   // `vp run -F @wildflowerhealthio/watch-lifts-web dev`.
