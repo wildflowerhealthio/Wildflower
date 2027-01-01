@@ -25,6 +25,21 @@ describe('Landing', () => {
     expect(signIn.started).toEqual([SERVER_URL])
   })
 
+  it('shows only the loading screen while the sign-in on arrival is under way', async () => {
+    // Arrange
+    const signIn = recordingSignIn(() => new Promise(() => {}))
+
+    // Act
+    mountLanding({ arrivalServerUrl: SERVER_URL, signIn })
+
+    // Assert
+    await waitFor(() => {
+      expect(signIn.started).toEqual([SERVER_URL])
+    })
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('offers the connect menu with no ?iss=, and a pick sets ?iss= and signs in', async () => {
     // Arrange — a bare visit to `https://authorization.wildflowerhealth.io/`.
     const signIn = recordingSignIn(() =>

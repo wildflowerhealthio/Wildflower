@@ -1,0 +1,7 @@
+/* Where apps are added: a line, then its button beneath, sized to its text. */
+.app-catalog-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}

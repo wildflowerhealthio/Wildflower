@@ -7,19 +7,11 @@ import { HomeScreen, HomeScreenText, homeScreenTextOf, readHomeScreenText } from
 import {
   homeScreen as anyHomeScreen,
   bookmark as anyBookmark,
-  catalogApp as anyCatalogApp,
+  app as anyApp,
 } from './home-screen.test-helpers.ts'
 
-const CATALOG = 'https://app-catalog.wildflowerhealth.io/'
-
-const medications = HomeScreen.makeCatalogApp(
-  { catalog: CATALOG, id: '51a557fd-12cb-427b-8136-5150f6ae5628' },
-  Option.some('Wildflower Medications')
-)
-const plots = HomeScreen.makeCatalogApp(
-  { catalog: CATALOG, id: 'a5ad037f-9814-4ffc-b8d3-9ef3ca0d0e0a' },
-  Option.none()
-)
+const appCatalog = HomeScreen.makeApp('06aca74c-62ff-491a-a66f-400c23e5e945')
+const serverDocs = HomeScreen.makeApp('36a8d5fb-cb9e-4353-b0b8-42d98632216a')
 const clinic: HomeScreen.Bookmark = {
   type: 'bookmark',
   id: '0f0e0d0c-0b0a-4908-8706-050403020100',
@@ -35,7 +27,7 @@ const pharmacy: HomeScreen.Bookmark = {
   url: 'https://pharmacy.example/',
 }
 
-const example = HomeScreen.make([medications, clinic, plots, pharmacy])
+const example = HomeScreen.make([appCatalog, clinic, serverDocs, pharmacy])
 
 /** The home screen `text` holds, when it is readable. */
 const readable = (text: string): Option.Option<HomeScreen.Type> =>
@@ -50,7 +42,7 @@ const TextJson = Schema.parseJson(
 )
 
 /** The properties of an entry this build understands. */
-const KNOWN_PROPERTIES = ['type', 'catalog', 'id', 'name', 'subtitle', 'url']
+const KNOWN_PROPERTIES = ['type', 'softwareId', 'id', 'name', 'subtitle', 'url']
 
 /**
  * What a home screen's text holds that this build doesn't understand: its
@@ -73,7 +65,7 @@ const notUnderstoodOf = (homeScreen: HomeScreen.Type): NotUnderstood => {
     ...homeScreenProperties
   } = Schema.decodeSync(TextJson)(homeScreenTextOf(homeScreen))
   const isKnown = (entry: Record<string, unknown>): boolean =>
-    entry['type'] === 'catalog-app' || entry['type'] === 'bookmark'
+    entry['type'] === 'app' || entry['type'] === 'bookmark'
   return {
     unknownEntries: entries.filter((entry) => !isKnown(entry)),
     keptOnEntries: Object.fromEntries(
@@ -81,8 +73,8 @@ const notUnderstoodOf = (homeScreen: HomeScreen.Type): NotUnderstood => {
         .filter(isKnown)
         .map((entry) => [
           JSON.stringify(
-            entry['type'] === 'catalog-app'
-              ? [entry['type'], entry['catalog'], entry['id']]
+            entry['type'] === 'app'
+              ? [entry['type'], entry['softwareId']]
               : [entry['type'], entry['id']]
           ),
           Record.filter(entry, (_value, key) => !KNOWN_PROPERTIES.includes(key)),
@@ -115,16 +107,11 @@ const expectKept = (
 }
 
 describe('the home screen’s text', () => {
-  it('is versioned JSON, entries in order, a catalog app with its last-known name', () => {
+  it('is versioned JSON, entries in order, an app by its softwareId alone', () => {
     expect(JSON.parse(homeScreenTextOf(example))).toEqual({
-      version: 1,
+      version: 2,
       entries: [
-        {
-          type: 'catalog-app',
-          catalog: CATALOG,
-          id: medications.id,
-          name: 'Wildflower Medications',
-        },
+        { type: 'app', softwareId: appCatalog.softwareId },
         {
           type: 'bookmark',
           id: clinic.id,
@@ -132,7 +119,7 @@ describe('the home screen’s text', () => {
           subtitle: 'Book a visit',
           url: 'https://clinic.example/book?from=wildflower',
         },
-        { type: 'catalog-app', catalog: CATALOG, id: plots.id },
+        { type: 'app', softwareId: serverDocs.softwareId },
         { type: 'bookmark', id: pharmacy.id, name: 'Pharmacy', url: 'https://pharmacy.example/' },
       ],
     })
@@ -153,18 +140,14 @@ describe('the home screen’s text', () => {
     const folder = { type: 'folder', name: 'Health', entries: [] }
     const brokenBookmark = { type: 'bookmark', id: 'b', name: 'x', url: 'javascript:alert(1)' }
     const text = JSON.stringify({
-      version: 1,
-      entries: [
-        folder,
-        { type: 'catalog-app', catalog: CATALOG, id: medications.id },
-        brokenBookmark,
-      ],
+      version: 2,
+      entries: [folder, { type: 'app', softwareId: appCatalog.softwareId }, brokenBookmark],
     })
     expect(readable(text)).toEqual(
       Option.some(
         HomeScreen.make([
           { type: 'unknown-entry', json: folder },
-          { ...medications, name: Option.none() },
+          appCatalog,
           { type: 'unknown-entry', json: brokenBookmark },
         ])
       )
@@ -176,7 +159,7 @@ describe('the home screen’s text', () => {
 
   it('keeps properties it doesn’t know, on an entry and on the home screen', () => {
     const text = JSON.stringify({
-      version: 1,
+      version: 2,
       newerLayout: 'grid',
       entries: [{ type: 'bookmark', id: 'b', name: 'x', url: 'https://x.example/', colour: 'red' }],
     })
@@ -185,16 +168,9 @@ describe('the home screen’s text', () => {
     )
   })
 
-  it('tells two catalogs’ apps of one id apart, and keeps a second entry of one key as read', () => {
-    const homeScreen = HomeScreen.make([
-      medications,
-      { ...medications, catalog: 'https://other.example/' },
-    ])
-    expect(readHomeScreenText(homeScreenTextOf(homeScreen))).toEqual(
-      HomeScreenText.Readable({ homeScreen })
-    )
+  it('keeps a second entry of one key as read', () => {
     const twice = JSON.stringify({
-      version: 1,
+      version: 2,
       entries: [
         JSON.parse(homeScreenTextOf(HomeScreen.make([clinic]))).entries[0],
         { ...clinic, subtitle: 'x' },
@@ -205,26 +181,48 @@ describe('the home screen’s text', () => {
     ).toEqual(Option.some(['bookmark', 'unknown-entry']))
   })
 
-  it('reads a later version as a newer launcher’s, and anything not this shape as damaged', () => {
+  it('reads a later version as a newer launcher’s, an earlier one as an older launcher’s, and anything not this shape as damaged', () => {
     expect(
       [
-        JSON.stringify({ version: 2, entries: [] }),
+        JSON.stringify({ version: 3, entries: [] }),
         JSON.stringify({ version: 7, tiles: {} }),
+        JSON.stringify({ version: 1, entries: [{ type: 'catalog-app', id: 'x' }] }),
+        JSON.stringify({ version: 1, tiles: {} }),
         'not json',
         JSON.stringify({ entries: [] }),
         JSON.stringify({ version: 0, entries: [] }),
-        JSON.stringify({ version: 1, entries: {} }),
+        JSON.stringify({ version: 1.5, entries: [] }),
+        JSON.stringify({ version: 2, entries: {} }),
         JSON.stringify([]),
       ].map((text) => readHomeScreenText(text)._tag)
     ).toEqual([
       'FromNewerLauncher',
       'FromNewerLauncher',
+      'FromOlderLauncher',
+      'FromOlderLauncher',
+      'Damaged',
       'Damaged',
       'Damaged',
       'Damaged',
       'Damaged',
       'Damaged',
     ])
+  })
+
+  it('keeps an older launcher’s bookmarks, each read on its own, and nothing else of it', () => {
+    const text = JSON.stringify({
+      version: 1,
+      entries: [
+        { type: 'catalog-app', catalog: 'https://app-catalog.wildflowerhealth.io/', id: 'x' },
+        JSON.parse(homeScreenTextOf(HomeScreen.make([clinic]))).entries[0],
+        { type: 'bookmark', id: 'broken', name: 'x', url: 'javascript:alert(1)' },
+        JSON.parse(homeScreenTextOf(HomeScreen.make([pharmacy]))).entries[0],
+        { ...JSON.parse(homeScreenTextOf(HomeScreen.make([clinic]))).entries[0], name: 'Again' },
+      ],
+    })
+    expect(readHomeScreenText(text)).toEqual(
+      HomeScreenText.FromOlderLauncher({ version: 1, bookmarks: [clinic, pharmacy] })
+    )
   })
 })
 
@@ -233,11 +231,11 @@ describe('HomeScreen changes', () => {
     fc.assert(
       fc.property(
         anyHomeScreen,
-        anyCatalogApp,
+        anyApp,
         anyBookmark,
         fc.nat(),
         fc.nat(),
-        (homeScreen, catalogApp, bookmark, first, second) => {
+        (homeScreen, app, bookmark, first, second) => {
           const known = HomeScreen.knownEntriesOf(homeScreen)
           const keyAt = (index: number): string =>
             Array.get(known, index % Math.max(known.length, 1)).pipe(
@@ -258,9 +256,8 @@ describe('HomeScreen changes', () => {
               subtitle: Option.none(),
               url: 'https://edited.example/',
             }),
-            HomeScreen.withCatalogAppNames(homeScreen, () => Option.some('Renamed')),
             HomeScreen.withBookmark(homeScreen, bookmark),
-            HomeScreen.withCatalogApp(homeScreen, catalogApp),
+            HomeScreen.withApp(homeScreen, app.softwareId),
           ]
           for (const edited of kept) expectKept(before, notUnderstoodOf(edited))
           expectKept(
@@ -274,27 +271,28 @@ describe('HomeScreen changes', () => {
     )
   })
 
-  it('adds a catalog app at the end, once', () => {
-    const once = HomeScreen.withCatalogApp(HomeScreen.make([clinic]), medications)
-    expect([once, HomeScreen.withCatalogApp(once, medications)]).toEqual([
-      HomeScreen.make([clinic, medications]),
-      HomeScreen.make([clinic, medications]),
+  it('adds an app at the end, once', () => {
+    const once = HomeScreen.withApp(HomeScreen.make([clinic]), appCatalog.softwareId)
+    expect([once, HomeScreen.withApp(once, appCatalog.softwareId)]).toEqual([
+      HomeScreen.make([clinic, appCatalog]),
+      HomeScreen.make([clinic, appCatalog]),
     ])
   })
 
-  it('tells a catalog app by its catalog as well as its id', () => {
-    const otherCatalogsMedications = { catalog: 'https://other.example/', id: medications.id }
+  it('keeps only the apps asked for, and gives back the very home screen when it keeps them all', () => {
     expect([
-      HomeScreen.showsCatalogApp(example, medications),
-      HomeScreen.showsCatalogApp(example, otherCatalogsMedications),
-      HomeScreen.withoutCatalogApp(example, otherCatalogsMedications),
-      HomeScreen.withoutCatalogApp(example, medications),
-    ]).toEqual([true, false, example, HomeScreen.make([clinic, plots, pharmacy])])
+      HomeScreen.withAppsKeptIf(example, ({ softwareId }) => softwareId !== serverDocs.softwareId),
+      HomeScreen.withAppsKeptIf(example, () => false),
+    ]).toEqual([
+      HomeScreen.make([appCatalog, clinic, pharmacy]),
+      HomeScreen.make([clinic, pharmacy]),
+    ])
+    expect(HomeScreen.withAppsKeptIf(example, () => true)).toBe(example)
   })
 
   it('removes the entry found by a key, and changes nothing for a key it doesn’t hold', () => {
     expect(HomeScreen.withoutEntry(example, HomeScreen.entryKeyOf(clinic))).toEqual(
-      HomeScreen.make([medications, plots, pharmacy])
+      HomeScreen.make([appCatalog, serverDocs, pharmacy])
     )
     expect(HomeScreen.withoutEntry(example, 'not-on-it')).toBe(example)
   })
@@ -310,31 +308,16 @@ describe('HomeScreen changes', () => {
         toEntryKey: keyOf(toEntry),
       })
     expect([
-      moved(medications, plots),
+      moved(appCatalog, serverDocs),
       moved(pharmacy, clinic),
       moved(clinic, clinic),
       HomeScreen.withEntryMoved(example, { movedEntryKey: 'not-on-it', toEntryKey: keyOf(clinic) }),
     ]).toEqual([
-      Option.some(HomeScreen.make([clinic, plots, medications, pharmacy])),
-      Option.some(HomeScreen.make([medications, pharmacy, clinic, plots])),
+      Option.some(HomeScreen.make([clinic, serverDocs, appCatalog, pharmacy])),
+      Option.some(HomeScreen.make([appCatalog, pharmacy, clinic, serverDocs])),
       Option.none(),
       Option.none(),
     ])
-  })
-
-  it('refreshes a catalog app’s last-known name, keeping it when the catalog names nothing', () => {
-    expect(
-      HomeScreen.withCatalogAppNames(example, (catalogApp) =>
-        catalogApp.id === plots.id ? Option.some('Wildflower Plots') : Option.none()
-      )
-    ).toEqual(
-      HomeScreen.make([
-        medications,
-        clinic,
-        { ...plots, name: Option.some('Wildflower Plots') },
-        pharmacy,
-      ])
-    )
   })
 
   it('adds a bookmark with a minted id, and edits it where it stands', async () => {
@@ -350,7 +333,7 @@ describe('HomeScreen changes', () => {
         url: 'https://lab.example/',
       }).pipe(Effect.provide(minting))
     )
-    const withLab = HomeScreen.withBookmark(HomeScreen.make([medications, clinic]), bookmark)
+    const withLab = HomeScreen.withBookmark(HomeScreen.make([appCatalog, clinic]), bookmark)
     const edited = HomeScreen.withBookmarkEdited(withLab, HomeScreen.entryKeyOf(bookmark), {
       name: 'Lab',
       subtitle: Option.some('Results'),
@@ -363,12 +346,12 @@ describe('HomeScreen changes', () => {
     })
     expect([withLab, edited]).toEqual([
       HomeScreen.make([
-        medications,
+        appCatalog,
         clinic,
         labWith({ name: 'Lab results', subtitle: Option.none(), url: 'https://lab.example/' }),
       ]),
       HomeScreen.make([
-        medications,
+        appCatalog,
         clinic,
         labWith({
           name: 'Lab',
@@ -381,8 +364,8 @@ describe('HomeScreen changes', () => {
 
   it('finds an entry by its key', () => {
     expect([
-      HomeScreen.findEntry(example, HomeScreen.entryKeyOf(plots)),
+      HomeScreen.findEntry(example, HomeScreen.entryKeyOf(serverDocs)),
       HomeScreen.findEntry(example, 'not-on-it'),
-    ]).toEqual([Option.some(plots), Option.none()])
+    ]).toEqual([Option.some(serverDocs), Option.none()])
   })
 })

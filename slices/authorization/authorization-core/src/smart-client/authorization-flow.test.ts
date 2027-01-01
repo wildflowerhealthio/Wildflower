@@ -3,6 +3,7 @@ import { Either, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  AuthorizationRejected,
   authorizationRedirectOutcome,
   authorizationRequestUrl,
   isAuthorizationResponse,
@@ -13,7 +14,13 @@ import {
   tokenRequestBody,
   type RetainedSignInRequest,
 } from './authorization-flow.ts'
-import { PlainSmartServer, WildflowerServer } from './smart-discovery.ts'
+import {
+  PlainSmartServer,
+  ResponseIssuerAllowed,
+  ResponseIssuerRequired,
+  ResponseIssuerUnbound,
+  WildflowerServer,
+} from './smart-discovery.ts'
 
 /** A retained sign-in request shaped like the one a real sign-in stashes. */
 const pendingRecord: RetainedSignInRequest = {
@@ -21,8 +28,47 @@ const pendingRecord: RetainedSignInRequest = {
   codeVerifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
   smartServer: WildflowerServer.make({ fhirBaseUrl: 'https://hopper.wildflowerhealth.io' }),
   tokenEndpoint: 'https://hopper.wildflowerhealth.io/oauth/token',
+  responseIssuer: ResponseIssuerRequired.make({ issuer: 'https://hopper.wildflowerhealth.io' }),
   returnTo: '/settings/tunnel',
 }
+
+/** {@link pendingRecord}'s issuer, URL-encoded as a callback carries it. */
+const PENDING_ISSUER_PARAM = encodeURIComponent('https://hopper.wildflowerhealth.io')
+
+/**
+ * A retained sign-in request for a plain SMART server whose configuration names
+ * an issuer on its own origin but does not advertise naming it in its responses.
+ */
+const plainServerRecord: RetainedSignInRequest = {
+  state: 'cGxhaW5zZXJ2ZXJzdGF0ZQ',
+  codeVerifier: 'M25iVXpKU3puUjFaYWh3Tm4zRnN1aE1oWEpCRk5Dd3pqUGVBRlZhRUZ1RQ',
+  smartServer: PlainSmartServer.make({ fhirBaseUrl: 'https://launch.smarthealthit.org/v/r4/fhir' }),
+  tokenEndpoint: 'https://launch.smarthealthit.org/v/r4/auth/token',
+  responseIssuer: ResponseIssuerAllowed.make({
+    issuer: 'https://launch.smarthealthit.org/v/r4/fhir',
+  }),
+}
+
+/**
+ * A retained sign-in request for a server whose configuration names no issuer
+ * on its own origin.
+ */
+const unboundServerRecord: RetainedSignInRequest = {
+  ...plainServerRecord,
+  responseIssuer: ResponseIssuerUnbound.make({}),
+}
+
+/** Why a response naming an issuer other than the one the sign-in was held to is refused. */
+const FROM_ANOTHER_SERVER = new AuthorizationRejected({
+  reason:
+    'The sign-in came back from a different server than the one it was sent to, so it was discarded.',
+})
+
+/** Why a response naming any issuer is refused when its server's configuration names none to hold it to. */
+const ISSUER_NOT_IN_CONFIGURATION = new AuthorizationRejected({
+  reason:
+    'The sign-in came back naming an issuer that the server’s SMART configuration does not give at the server’s own address, so it was discarded.',
+})
 
 /** Arbitrary retained sign-in requests, for the round-trip properties. */
 const pendingArbitrary = fc.record({
@@ -33,6 +79,11 @@ const pendingArbitrary = fc.record({
     fc.webUrl().map((fhirBaseUrl) => PlainSmartServer.make({ fhirBaseUrl }))
   ),
   tokenEndpoint: fc.webUrl(),
+  responseIssuer: fc.oneof(
+    fc.constant(ResponseIssuerUnbound.make({})),
+    fc.webUrl().map((issuer) => ResponseIssuerAllowed.make({ issuer })),
+    fc.webUrl().map((issuer) => ResponseIssuerRequired.make({ issuer }))
+  ),
   returnTo: fc.option(fc.string({ minLength: 1 }), { nil: undefined }),
 })
 
@@ -59,7 +110,7 @@ describe('serializeRetainedSignInRequest / parseRetainedSignInRequest', () => {
     fc.assert(
       fc.property(
         pendingArbitrary,
-        fc.constantFrom('state', 'codeVerifier', 'smartServer', 'tokenEndpoint'),
+        fc.constantFrom('state', 'codeVerifier', 'smartServer', 'tokenEndpoint', 'responseIssuer'),
         (pending, dropped) => {
           // Arrange
           const partial: Record<string, unknown> = { ...pending }
@@ -133,6 +184,7 @@ describe('serializeRetainedSignInRequest / parseRetainedSignInRequest', () => {
           if (Option.isSome(parsed)) {
             expect(Object.keys(parsed.value).toSorted()).toEqual([
               'codeVerifier',
+              'responseIssuer',
               'returnTo',
               'smartServer',
               'state',
@@ -238,10 +290,10 @@ describe('authorizationRedirectOutcome', () => {
     )
   })
 
-  it('accepts a code whose state matches the stashed record', () => {
+  it('accepts a code whose state and issuer (RFC 9207) match the stashed record', () => {
     // Act
     const outcome = authorizationRedirectOutcome(
-      `?code=abc123&state=${pendingRecord.state}`,
+      `?code=abc123&state=${pendingRecord.state}&iss=${PENDING_ISSUER_PARAM}`,
       Option.some(pendingRecord)
     )
 
@@ -256,12 +308,13 @@ describe('authorizationRedirectOutcome', () => {
         (state) => {
           // Act
           const outcome = authorizationRedirectOutcome(
-            `?code=abc123&state=${encodeURIComponent(state)}`,
+            `?code=abc123&state=${encodeURIComponent(state)}&iss=${PENDING_ISSUER_PARAM}`,
             Option.some(pendingRecord)
           )
 
           // Assert
-          expect(Either.isLeft(outcome)).toBe(true)
+          if (Either.isRight(outcome)) throw new Error('expected the wrong state to be refused')
+          expect(outcome.left.reason).toContain('wrong state parameter')
         }
       ),
       { numRuns: numRunsFor({ base: 100 }) }
@@ -286,10 +339,95 @@ describe('authorizationRedirectOutcome', () => {
 
   it('never redeems a code that comes back without any state', () => {
     // Act
-    const outcome = authorizationRedirectOutcome('?code=abc123', Option.some(pendingRecord))
+    const outcome = authorizationRedirectOutcome(
+      `?code=abc123&iss=${PENDING_ISSUER_PARAM}`,
+      Option.some(pendingRecord)
+    )
 
     // Assert
-    expect(Either.isLeft(outcome)).toBe(true)
+    if (Either.isRight(outcome)) throw new Error('expected the missing state to be refused')
+    expect(outcome.left.reason).toContain('wrong state parameter')
+  })
+
+  it('never redeems a code naming another server as its issuer', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.webUrl(),
+          fc.constant('https://hopper.wildflowerhealth.io/'),
+          fc.constant('https://HOPPER.wildflowerhealth.io'),
+          fc.constant('')
+        ),
+        fc.constantFrom(pendingRecord, plainServerRecord, unboundServerRecord),
+        (issuer, retained) => {
+          fc.pre(
+            retained.responseIssuer._tag === 'ResponseIssuerUnbound' ||
+              issuer !== retained.responseIssuer.issuer
+          )
+
+          // Act
+          const outcome = authorizationRedirectOutcome(
+            `?code=abc123&state=${retained.state}&iss=${encodeURIComponent(issuer)}`,
+            Option.some(retained)
+          )
+
+          // Assert — compared as written, so a near spelling is another server
+          expect(outcome).toEqual(
+            Either.left(
+              retained.responseIssuer._tag === 'ResponseIssuerUnbound'
+                ? ISSUER_NOT_IN_CONFIGURATION
+                : FROM_ANOTHER_SERVER
+            )
+          )
+        }
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it('never redeems a code with no issuer from a server that said it would name itself', () => {
+    // Act
+    const outcome = authorizationRedirectOutcome(
+      `?code=abc123&state=${pendingRecord.state}`,
+      Option.some(pendingRecord)
+    )
+
+    // Assert
+    expect(outcome).toEqual(
+      Either.left(
+        new AuthorizationRejected({
+          reason:
+            'The sign-in came back without naming its server, though the server said it would, so it was discarded.',
+        })
+      )
+    )
+  })
+
+  it.each([
+    { case: 'an issuer it never said it would name', retained: plainServerRecord },
+    { case: 'no issuer it can be held to', retained: unboundServerRecord },
+  ])('accepts a code with no issuer from a server with $case', ({ retained }) => {
+    // Act
+    const outcome = authorizationRedirectOutcome(
+      `?code=abc123&state=${retained.state}`,
+      Option.some(retained)
+    )
+
+    // Assert
+    expect(outcome).toEqual(Either.right(Option.some({ code: 'abc123', retained })))
+  })
+
+  it('accepts a code naming the issuer a server never said it would name', () => {
+    // Act
+    const outcome = authorizationRedirectOutcome(
+      `?code=abc123&state=${plainServerRecord.state}&iss=${encodeURIComponent('https://launch.smarthealthit.org/v/r4/fhir')}`,
+      Option.some(plainServerRecord)
+    )
+
+    // Assert
+    expect(outcome).toEqual(
+      Either.right(Option.some({ code: 'abc123', retained: plainServerRecord }))
+    )
   })
 
   it('reads a refusal as a refusal even when a code rides along', () => {

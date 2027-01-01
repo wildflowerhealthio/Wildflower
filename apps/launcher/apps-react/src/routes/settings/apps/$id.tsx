@@ -23,9 +23,9 @@ const findBookmark = (
   )
 
 /**
- * `/settings/apps/$id` — the page of the bookmark whose id is `id`. A
- * catalog app's name and address are its catalog's, so there is no page to
- * edit one; an id that is no bookmark on the home screen says so.
+ * `/settings/apps/$id` — the page of the bookmark whose id is `id`. An
+ * app's name and address are its client's on the server, so there is no
+ * page to edit one; an id that is no bookmark on the home screen says so.
  */
 const BookmarkScreen = ({ id }: { readonly id: string }): JSX.Element => {
   const navigate = useNavigate()

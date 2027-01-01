@@ -1,0 +1,15 @@
+/*
+ * A row of an app not on the home screen: its host, then Add to home screen
+ * beneath, so at a phone's width the name and host stay whole rather than
+ * giving way to the button beside them.
+ */
+.apps-not-on-home-screen__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.apps-not-on-home-screen__host {
+  overflow-wrap: anywhere;
+}

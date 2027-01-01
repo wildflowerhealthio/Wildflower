@@ -187,6 +187,7 @@ impl Capability for LiveConsentDecider {
         ConsentDecider::new(
             state.store.clone(),
             state.owner_approval(),
+            state.server_origin.clone(),
             granted,
             state.stale_session_cutoff.clone(),
         )

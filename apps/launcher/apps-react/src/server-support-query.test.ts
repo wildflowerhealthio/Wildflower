@@ -5,8 +5,8 @@ import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 import { serverSupportQueryOptions } from './server-support-query.ts'
 import {
   advertisingEverything,
-  holdingNoClient,
-  stubCatalogAndServer,
+  servingNothingElse,
+  stubServer,
   testRunAuthed,
 } from './stub-server.test-helpers.tsx'
 
@@ -28,8 +28,8 @@ afterEach(() => {
 
 describe('whether the server has what the launcher needs', () => {
   test('a yes is remembered for the tab: the next page asks the server nothing', async () => {
-    const requests = stubCatalogAndServer([], (request) =>
-      Option.getOrElse(advertisingEverything(request), () => holdingNoClient(request))
+    const requests = stubServer((request) =>
+      Option.getOrElse(advertisingEverything(request), () => servingNothingElse(request))
     )
 
     const answers = [await readSupport(), await readSupport()]
@@ -43,9 +43,9 @@ describe('whether the server has what the launcher needs', () => {
 
   test('a no is asked again on the next page, so an updated server is noticed', async () => {
     let updated = false
-    const requests = stubCatalogAndServer([], (request) =>
+    const requests = stubServer((request) =>
       updated
-        ? Option.getOrElse(advertisingEverything(request), () => holdingNoClient(request))
+        ? Option.getOrElse(advertisingEverything(request), () => servingNothingElse(request))
         : advertisingNothing(request)
     )
 

@@ -107,7 +107,7 @@ const failedHandshake = (reason: string): SmartHandshake =>
  * return to {@link BASEPATH}.
  */
 const signInLanding: Smart.SignInLanding = {
-  arrival: smart.RootArrival.SignInReturn({ code: 'abc', state: 'xyz' }),
+  arrival: smart.RootArrival.SignInReturn({ code: 'abc', state: 'xyz', iss: Option.none() }),
   registration: { clientId: 'medications', scope: 'launch' },
   appRootRedirectUri: `https://medications.example${BASEPATH}`,
   onSignedIn: () => undefined,

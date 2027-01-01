@@ -42,7 +42,7 @@ expectations go unmet:
    and terms, with `type: "smart-app"` and `contentLanguage: "en-CA"`. Its OAuth
    client goes in `preassignedCredentials`, with
    `registrationModes: ["preassigned"]`, and its `scopes` are those its config
-   requests: the launcher and this site register the app from them. `eligibilityCriteria`
+   requests: this site registers the app from them. `eligibilityCriteria`
    says who the app is for, naming the resources it reads in parentheses rather
    than FHIR or Wildflower. Another publisher's app takes its fields from what
    its own project publishes.

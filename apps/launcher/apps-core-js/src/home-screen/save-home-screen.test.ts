@@ -12,20 +12,11 @@ import {
 } from '../index.ts'
 import { runAgainstServer, type SeenRequest, SERVER_ORIGIN } from '../test-server.test-helpers.ts'
 
-const medications = HomeScreen.makeCatalogApp(
-  {
-    catalog: 'https://app-catalog.wildflowerhealth.io/',
-    id: '51a557fd-12cb-427b-8136-5150f6ae5628',
-  },
-  Option.none()
-)
-const plots = HomeScreen.makeCatalogApp(
-  { catalog: medications.catalog, id: 'a5ad037f-9814-4ffc-b8d3-9ef3ca0d0e0a' },
-  Option.none()
-)
+const appCatalog = HomeScreen.makeApp('06aca74c-62ff-491a-a66f-400c23e5e945')
+const serverDocs = HomeScreen.makeApp('36a8d5fb-cb9e-4353-b0b8-42d98632216a')
 
-const before = HomeScreen.make([medications])
-const after = HomeScreen.make([medications, plots])
+const before = HomeScreen.make([appCatalog])
+const after = HomeScreen.make([appCatalog, serverDocs])
 
 /** The resource that keeps `homeScreen`, as the server stores it as `id` at `versionId`. */
 const storedResource = (

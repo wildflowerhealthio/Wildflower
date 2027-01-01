@@ -1,10 +1,11 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { type JSX, StrictMode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 
 import {
   type DiscoveredSmartServer,
+  ResponseIssuerUnbound,
   RetainedRequestUnusable,
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import type * as Smart from '@wildflowerhealthio/fhir-r4-react/smart'
@@ -59,6 +60,7 @@ const DISCOVERED: DiscoveredSmartServer = {
     authorizationEndpoint: 'https://ehr.example/authorize',
     tokenEndpoint: 'https://ehr.example/token',
   },
+  responseIssuer: ResponseIssuerUnbound.make({}),
   managementEndpoint: Option.none(),
   wildflowerAuthorizationApi: Option.none(),
 }
@@ -503,6 +505,25 @@ describe('ConnectMenu, what the page arrived with', () => {
   const chosenServerButton = (): HTMLElement =>
     screen.getByRole('button', { name: /^(Sign in to |Taking you to sign in)/ })
 
+  /** Make the browser's own record of this page's load say it was a `type`, of the address `name`. */
+  const browserRecordsPageLoadAs = (
+    type: NavigationTimingType,
+    name = window.location.href
+  ): void => {
+    const pageLoad = {
+      name,
+      entryType: 'navigation',
+      startTime: 0,
+      duration: 0,
+      toJSON: () => ({}),
+      type,
+    }
+    const pageLoadsRead = vi.spyOn(performance, 'getEntriesByType').mockReturnValue([pageLoad])
+    onTestFinished(() => {
+      pageLoadsRead.mockRestore()
+    })
+  }
+
   it('shows a SMART app’s arrival problem until a pick starts another launch', async () => {
     const user = userEvent.setup()
     render(<ConnectMenu {...PROPS} arrivalProblem={new Error('Failed to fetch')} />)
@@ -592,7 +613,11 @@ describe('ConnectMenu, what the page arrived with', () => {
     connectMock.mockResolvedValue('Could not reach the server.')
     render(<WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />)
 
-    expect(await screen.findByText('Could not reach the server.')).toBeDefined()
+    const reason = await screen.findByText('Could not reach the server.')
+    // Beside the chosen server's row: ahead of it, and so of every pick.
+    expect(
+      reason.compareDocumentPosition(chosenServerButton()) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
     expect(chosenServerButton().hasAttribute('disabled')).toBe(false)
     expect(connectMock).toHaveBeenCalledTimes(1)
   })
@@ -606,6 +631,49 @@ describe('ConnectMenu, what the page arrived with', () => {
       await Promise.resolve()
     })
     expect(connectMock).not.toHaveBeenCalled()
+  })
+
+  it.each(['navigate', 'reload'] as const)(
+    'signs in on arrival on a page loaded by a %s',
+    async (loadType) => {
+      browserRecordsPageLoadAs(loadType)
+      render(<WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />)
+
+      await waitFor(() => {
+        expect(connectMock).toHaveBeenCalledWith(CHOSEN.url)
+      })
+      expect(screen.getByText('Loading…')).toBeDefined()
+    }
+  )
+
+  it('signs in on arrival when Back was to another page, which sent the reader here', async () => {
+    browserRecordsPageLoadAs('back_forward', new URL('/home', window.location.href).href)
+    render(<WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />)
+
+    await waitFor(() => {
+      expect(connectMock).toHaveBeenCalledWith(CHOSEN.url)
+    })
+  })
+
+  it('waits for the reader on a page loaded by Back or Forward, the chosen server one press away', async () => {
+    browserRecordsPageLoadAs('back_forward')
+    const user = userEvent.setup()
+    render(
+      <StrictMode>
+        <WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />
+      </StrictMode>
+    )
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(connectMock).not.toHaveBeenCalled()
+    expect(screen.queryByText('Loading…')).toBeNull()
+
+    await user.click(chosenServerButton())
+
+    expect(connectMock).toHaveBeenCalledTimes(1)
+    expect(connectMock).toHaveBeenCalledWith(CHOSEN.url)
   })
 
   it('comes back usable, chosen server’s row included, when restored from the back-forward cache', async () => {

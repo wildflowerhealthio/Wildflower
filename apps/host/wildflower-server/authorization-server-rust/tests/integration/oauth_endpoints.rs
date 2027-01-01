@@ -208,7 +208,8 @@ async fn authorize_unsupported_response_type_redirects_back() {
     assert_eq!(
         location,
         "https://app.example/cb?error=unsupported_response_type&error_description=\
-         The+app+asked+for+a+kind+of+sign-in+this+server+doesn%27t+support.&state=xyz"
+         The+app+asked+for+a+kind+of+sign-in+this+server+doesn%27t+support.&state=xyz\
+         &iss=https%3A%2F%2Fhopper.relay.example"
     );
 }
 
@@ -232,7 +233,7 @@ async fn authorize_unsupported_pkce_method_redirects_invalid_request() {
         location,
         "https://app.example/cb?error=invalid_request&error_description=\
          The+app%27s+sign-in+request+uses+a+security+method+this+server+doesn%27t+support.\
-         &state=xyz"
+         &state=xyz&iss=https%3A%2F%2Fhopper.relay.example"
     );
 }
 
@@ -475,7 +476,8 @@ async fn authorize_host_app_disallowed_scope_still_redirects_invalid_scope() {
     assert_eq!(
         location_of(&res),
         "https://app.example/cb?error=invalid_scope&error_description=\
-         The+app+asked+for+access+it+isn%27t+registered+for.&state=xyz"
+         The+app+asked+for+access+it+isn%27t+registered+for.&state=xyz\
+         &iss=https%3A%2F%2Fhopper.relay.example"
     );
 }
 
@@ -559,7 +561,8 @@ fn smart_launch_query(smart_params: &str) -> String {
 /// Where `/oauth/authorize` sends a replayed launch: back to the client,
 /// told the launch was already used.
 const ALREADY_USED_LOCATION: &str = "https://app.example/cb?error=invalid_request\
-     &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz";
+     &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz\
+     &iss=https%3A%2F%2Fhopper.relay.example";
 
 /// A SMART App Launch round trip: a `launch` minted for the client and the FHIR
 /// base (the server's origin) as `aud` park a pending request the Owner can approve, and the request
@@ -649,9 +652,11 @@ async fn authorize_refuses_a_bad_smart_launch_or_aud() {
     // tells the two apart no more than it says anything about the other
     // client's launch.
     let not_recognized = "https://app.example/cb?error=invalid_request&error_description=\
-                          This+launch+isn%27t+recognized.+Open+the+app+again.&state=xyz";
+                          This+launch+isn%27t+recognized.+Open+the+app+again.&state=xyz\
+                          &iss=https%3A%2F%2Fhopper.relay.example";
     let wrong_server = "https://app.example/cb?error=invalid_request&error_description=\
-                        The+app+asked+for+a+different+server+than+this+one.&state=xyz";
+                        The+app+asked+for+a+different+server+than+this+one.&state=xyz\
+                        &iss=https%3A%2F%2Fhopper.relay.example";
     for (smart_params, expected_location) in [
         ("launch=forged-launch".to_owned(), not_recognized),
         (format!("launch={other_clients_launch}"), not_recognized),

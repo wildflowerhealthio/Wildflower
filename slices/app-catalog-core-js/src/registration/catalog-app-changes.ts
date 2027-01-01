@@ -1,6 +1,6 @@
 /**
- * Reading, adding and removing a catalog app at the signed-in server's
- * client registration endpoint, each answering where the app then stands.
+ * Reading, adding and removing a catalog app at a server's client
+ * registration endpoint, each answering where the app then stands.
  * A refusal fails with the server's body, decoded; nothing is retried.
  */
 
@@ -45,7 +45,7 @@ const readStoredClient = (
 
 /**
  * Where `app` stands with the server. An app that starts from its own app,
- * or whose entry asks for no registration the launcher can send, is decided
+ * or whose entry asks for no registration that can be sent, is decided
  * without asking the server; any other by the client stored under its client
  * id ({@link readStoredClient}).
  */

@@ -60,11 +60,11 @@ pub(super) enum AuthorizeError {
     /// A spec'd error once `redirect_uri` is validated — 302 back to the
     /// client. Carries the already-built `Location` (the client `redirect_uri`
     /// merged with `error` + `error_description` + `state`, RFC 6749
-    /// §4.1.2.1) rather than the `Url`, keeping the variant small enough to
-    /// dodge `clippy::result_large_err`.
+    /// §4.1.2.1, + `iss`, RFC 9207) rather than the `Url`, keeping the
+    /// variant small enough to dodge `clippy::result_large_err`.
     Redirect {
-        /// The client's `redirect_uri` with the error, its description and
-        /// the client's `state` in its query.
+        /// The client's `redirect_uri` with the error, its description, the
+        /// client's `state` and the server's `iss` in its query.
         location: String,
     },
     /// No active signing key: without token-mint capability the endpoint can't
@@ -80,14 +80,14 @@ pub(super) enum AuthorizeError {
     Internal(InternalError),
 }
 
-/// The authorization start's failures as the endpoint's responses.
-impl From<AuthorizationStartError> for AuthorizeError {
-    /// Render the flow's failure vocabulary onto the endpoint's responses: a local
-    /// page while the redirect is untrusted, a 302 with `error` +
-    /// `error_description` + `state` back to a validated redirect (RFC 6749
-    /// §4.1.2.1), a 503 with no signing key, the start limit's 429, and a logged
-    /// opaque 500 for the rest.
-    fn from(error: AuthorizationStartError) -> Self {
+impl AuthorizeError {
+    /// The authorization start's failure `error` as the endpoint's response: a
+    /// local page while the redirect is untrusted, a 302 with `error` +
+    /// `error_description` + `state` (RFC 6749 §4.1.2.1) + `iss`, the server's
+    /// `issuer` (RFC 9207), back to a validated redirect, a 503 with no
+    /// signing key, the start limit's 429, and a logged opaque 500 for the
+    /// rest.
+    pub(super) fn from_start_error(issuer: &str, error: AuthorizationStartError) -> Self {
         match error {
             AuthorizationStartError::NoActiveSigningKey => AuthorizeError::ServiceUnavailable,
             AuthorizationStartError::StartLimited => AuthorizeError::StartLimited,
@@ -104,6 +104,7 @@ impl From<AuthorizationStartError> for AuthorizeError {
                 client_state,
             } => AuthorizeError::Redirect {
                 location: build_client_error_redirect_url(
+                    issuer,
                     &redirect_uri,
                     error,
                     description,
@@ -258,8 +259,9 @@ impl AuthorizeParams {
 ///    on a previously established authorization decision, which is what the
 ///    grant fast path implements.
 /// 4. Approval 302s the browser back to the client's `redirect_uri` with
-///    `code` + `state` (§4.1.2); the client then redeems the short-lived
-///    code at `POST /oauth/token` (§4.1.3) with its PKCE verifier.
+///    `code` + `state` (§4.1.2) + `iss`, the server's origin (RFC 9207);
+///    the client then redeems the short-lived code at `POST /oauth/token`
+///    (§4.1.3) with its PKCE verifier.
 ///
 /// Clients without a server-defined registration are **trusted on first use**: an
 /// unknown `client_id`, an unregistered `redirect_uri`, and scopes outside the
@@ -270,8 +272,8 @@ impl AuthorizeParams {
 /// HTML page instead of redirecting. A server-defined registration (the host
 /// app's, the FHIR server UI's) keeps the strict treatment, and a disabled
 /// client is rejected either way. Once the redirect is trusted, a failure goes
-/// back to the client's `redirect_uri` with `error`, `error_description` and
-/// `state` (RFC 6749 §4.1.2.1) instead.
+/// back to the client's `redirect_uri` with `error`, `error_description`,
+/// `state` (RFC 6749 §4.1.2.1) and `iss` (RFC 9207) instead.
 ///
 /// The start limit is asked only when it must be: its layer defers a request
 /// from a browser that can decide consents, and one carrying no session, and
@@ -326,34 +328,38 @@ pub(super) async fn handle_authorize_request(
         )));
     };
     let session_token_grant = browser_session.granted();
-    let next_step = code_authorization_starter.start(
-        &AuthorizeRequest {
-            response_type: &params.response_type,
-            code_challenge_method: &params.code_challenge_method,
-            client_id: &params.client_id,
-            scope: &params.scope,
-            code_challenge: &params.code_challenge,
-            redirect_uri: &params.redirect_uri,
-            client_state: &params.state,
-            launch: params.launch.as_deref(),
-            aud: params.aud.as_deref(),
-            session_token_grant: &session_token_grant,
-            can_decide_consents: can_decide_consents(browser_session),
-            may_raise_for_owner: &may_raise_for_owner,
-            sid: browser_sid,
-            reviews_session_shortfall: params.prompts_consent(),
-        },
-        FreshIds {
-            request_id: Uuid::new_v4().to_string(),
-            code: generate_authorization_code(),
-        },
-        chrono::Utc::now(),
-    )?;
-    Ok(found_redirect(&next_step_location(next_step, "")))
+    let issuer = code_authorization_starter.issuer();
+    let next_step = code_authorization_starter
+        .start(
+            &AuthorizeRequest {
+                response_type: &params.response_type,
+                code_challenge_method: &params.code_challenge_method,
+                client_id: &params.client_id,
+                scope: &params.scope,
+                code_challenge: &params.code_challenge,
+                redirect_uri: &params.redirect_uri,
+                client_state: &params.state,
+                launch: params.launch.as_deref(),
+                aud: params.aud.as_deref(),
+                session_token_grant: &session_token_grant,
+                can_decide_consents: can_decide_consents(browser_session),
+                may_raise_for_owner: &may_raise_for_owner,
+                sid: browser_sid,
+                reviews_session_shortfall: params.prompts_consent(),
+            },
+            FreshIds {
+                request_id: Uuid::new_v4().to_string(),
+                code: generate_authorization_code(),
+            },
+            chrono::Utc::now(),
+        )
+        .map_err(|error| AuthorizeError::from_start_error(issuer, error))?;
+    Ok(found_redirect(&next_step_location(issuer, next_step, "")))
 }
 
 /// Where `next_step` sends the browser: straight back to the client with the
-/// fresh code when fully pre-approved (RFC 6749 §4.1.2), else to a page for
+/// fresh code, and `iss` naming the server's `issuer` (RFC 9207), when fully
+/// pre-approved (RFC 6749 §4.1.2), else to a page for
 /// the request, relative to `/oauth/` ([`request_page_location`]) after
 /// `page_prefix`: empty for `/oauth/authorize`'s own `Location`, which the
 /// browser resolves against the endpoint, and `/oauth/` for the limited
@@ -367,13 +373,17 @@ pub(super) async fn handle_authorize_request(
 /// goes on or cancels.
 ///
 /// [`request_page_location`]: super::pages::request_page_location
-pub(super) fn next_step_location(next_step: AuthorizeNextStep, page_prefix: &str) -> String {
+pub(super) fn next_step_location(
+    issuer: &str,
+    next_step: AuthorizeNextStep,
+    page_prefix: &str,
+) -> String {
     let request_page = match next_step {
         AuthorizeNextStep::RedirectToClient {
             redirect_uri,
             code,
             client_state,
-        } => return build_client_redirect_url(&redirect_uri, &code, &client_state),
+        } => return build_client_redirect_url(issuer, &redirect_uri, &code, &client_state),
         AuthorizeNextStep::AwaitOwner {
             request_id,
             decidable_in_requesting_browser: true,

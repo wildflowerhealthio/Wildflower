@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/apps-core-js",
   "version": "0.0.0",
   "private": true,
-  "description": "The launcher's apps: HALO catalogs, client registration, the home screen and launching.",
+  "description": "The launcher's apps: the apps set up on the server, the home screen and launching.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -38,6 +38,7 @@
     "@effect/platform": "catalog:",
     "@types/node": "catalog:",
     "@wildflowerhealthio/app-catalog-core-js": "workspace:*",
+    "@wildflowerhealthio/authorization-core": "workspace:*",
     "@wildflowerhealthio/branding-core": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
@@ -51,6 +52,7 @@
   "peerDependencies": {
     "@effect/platform": "catalog:",
     "@wildflowerhealthio/app-catalog-core-js": "workspace:*",
+    "@wildflowerhealthio/authorization-core": "workspace:*",
     "@wildflowerhealthio/branding-core": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",

@@ -41,17 +41,19 @@ pub enum AuthorizationStatus {
     /// tell the two apart, so every denial reads as declined.
     Denied {
         /// Client callback URL carrying `error=access_denied`, an
-        /// `error_description` and `state` for code-flow requests (RFC 6749
-        /// §4.1.2.1) so the wait page can complete the flow. Always set: only
-        /// code-flow requests are polled here.
+        /// `error_description`, `state` and the server's `iss` for code-flow
+        /// requests (RFC 6749 §4.1.2.1, RFC 9207) so the wait page can
+        /// complete the flow. Always set: only code-flow requests are polled
+        /// here.
         #[serde(skip_serializing_if = "Option::is_none")]
         redirect: Option<String>,
     },
     /// `{"status":"approved","redirect":…}`: the request was approved and
     /// its code issued.
     Approved {
-        /// Client callback URL carrying the redeemable `code` and `state`
-        /// (RFC 6749 §4.1.2). The wait page follows it.
+        /// Client callback URL carrying the redeemable `code`, `state` and the
+        /// server's `iss` (RFC 6749 §4.1.2, RFC 9207). The wait page
+        /// follows it.
         redirect: String,
     },
     /// `{"status":"error","message":…}`: the request passed its expiry
@@ -155,6 +157,7 @@ pub(super) async fn handle_authorization_status_request(
             client_state,
         } => AuthorizationStatus::Denied {
             redirect: Some(build_client_error_redirect_url(
+                reader.issuer(),
                 &redirect_uri,
                 OAuthErrorCode::AccessDenied,
                 REQUEST_DECLINED_DESCRIPTION,
@@ -166,7 +169,12 @@ pub(super) async fn handle_authorization_status_request(
             code,
             client_state,
         } => AuthorizationStatus::Approved {
-            redirect: build_client_redirect_url(&redirect_uri, &code, &client_state),
+            redirect: build_client_redirect_url(
+                reader.issuer(),
+                &redirect_uri,
+                &code,
+                &client_state,
+            ),
         },
     })
 }

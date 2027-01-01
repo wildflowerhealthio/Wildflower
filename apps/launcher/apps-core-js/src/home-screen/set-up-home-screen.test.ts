@@ -1,15 +1,18 @@
-import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import { Either, Option, Schema } from 'effect'
-import { describe, expect, it } from 'vite-plus/test'
+import { Either, Schema } from 'effect'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
-  defaultAppsOf,
-  makeDefaultHomeScreen,
+  HomeScreen,
   HomeScreenText,
   makeHomeScreenResource,
+  SERVER_CATALOG_SOFTWARE_IDS,
   setUpHomeScreen,
-  WILDFLOWER_CATALOG_SOURCE,
 } from '../index.ts'
+import {
+  serverCatalogJson,
+  serverCatalogSetUpApps,
+  stubServerCatalog,
+} from '../set-up-apps/set-up-apps.test-helpers.ts'
 import {
   runAgainstServer,
   type SeenRequest,
@@ -17,64 +20,91 @@ import {
   type StubAnswer,
 } from '../test-server.test-helpers.ts'
 
-const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
-  Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
+/** A request's JSON body, read as an object. */
+const decodeJsonObject = Schema.decodeUnknownSync(
+  Schema.Record({ key: Schema.String, value: Schema.Unknown })
 )
-const defaultApps = defaultAppsOf(bundledApps)
-const defaultHomeScreen = makeDefaultHomeScreen(WILDFLOWER_CATALOG_SOURCE.baseUrl, defaultApps)
 
-/** The stored resource a create of the default home screen answers with. */
-const storedDefault = {
-  ...makeHomeScreenResource(SERVER_ORIGIN, defaultHomeScreen),
+/** The first home screen of a new server: the two apps of its own catalog, both set up. */
+const firstHomeScreen = HomeScreen.make([
+  HomeScreen.makeApp(SERVER_CATALOG_SOFTWARE_IDS.appCatalog),
+  HomeScreen.makeApp(SERVER_CATALOG_SOFTWARE_IDS.serverDocs),
+])
+
+/** The stored resource a create of `homeScreen` answers with. */
+const storedAs = (homeScreen: HomeScreen.Type): object => ({
+  ...makeHomeScreenResource(SERVER_ORIGIN, homeScreen),
   id: 'home',
   meta: { versionId: '1' },
-}
+})
 
-/** A server that creates the home screen. */
-const creatingTheHomeScreen = (): StubAnswer => ({ status: 201, body: storedDefault })
+/** A server that creates the home screen it is sent. */
+const creatingTheHomeScreen = ({ body }: SeenRequest): StubAnswer => ({
+  status: 201,
+  body: { ...decodeJsonObject(body), id: 'home', meta: { versionId: '1' } },
+})
 
 /** What each request was, in order. */
 const sent = (requests: readonly SeenRequest[]): readonly string[] =>
   requests.map(({ method, url }) => `${method} ${url.replace(SERVER_ORIGIN, '')}`)
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe('setUpHomeScreen', () => {
-  it('writes the default home screen once, and registers no app', async () => {
+  it('writes the set-up apps the server’s own catalog lists, in its order, once', async () => {
+    const catalogRequests = stubServerCatalog(() => Response.json(serverCatalogJson))
     const { outcome, requests } = await runAgainstServer(
-      setUpHomeScreen(WILDFLOWER_CATALOG_SOURCE),
+      setUpHomeScreen(serverCatalogSetUpApps.toReversed()),
       creatingTheHomeScreen
     )
-    expect(
-      Either.map(outcome, ({ _tag, storedHomeScreen: { id, versionId, text } }) => ({
-        _tag,
-        id,
-        versionId,
-        text,
-      }))
-    ).toEqual(
+    expect(Either.map(outcome, ({ _tag, storedHomeScreen: { text } }) => ({ _tag, text }))).toEqual(
       Either.right({
         _tag: 'Created',
-        id: 'home',
-        versionId: '1',
-        text: HomeScreenText.Readable({ homeScreen: defaultHomeScreen }),
+        text: HomeScreenText.Readable({ homeScreen: firstHomeScreen }),
       })
     )
-    expect(sent(requests)).toEqual(['POST /Basic'])
+    expect([sent(requests), catalogRequests.map(({ url }) => url)]).toEqual([
+      ['POST /Basic'],
+      [`${SERVER_ORIGIN}/apps`],
+    ])
+  })
+
+  it('leaves off an app the catalog lists that isn’t set up', async () => {
+    stubServerCatalog(() => Response.json(serverCatalogJson))
+    const { outcome } = await runAgainstServer(
+      setUpHomeScreen(
+        serverCatalogSetUpApps.filter(
+          ({ softwareId }) => softwareId === SERVER_CATALOG_SOFTWARE_IDS.serverDocs
+        )
+      ),
+      creatingTheHomeScreen
+    )
+    expect(Either.map(outcome, ({ storedHomeScreen: { text } }) => text)).toEqual(
+      Either.right(
+        HomeScreenText.Readable({
+          homeScreen: HomeScreen.make([HomeScreen.makeApp(SERVER_CATALOG_SOFTWARE_IDS.serverDocs)]),
+        })
+      )
+    )
   })
 
   it('answers the home screen another tab made first, written by neither', async () => {
-    const { outcome } = await runAgainstServer(setUpHomeScreen(WILDFLOWER_CATALOG_SOURCE), () => ({
+    stubServerCatalog(() => Response.json(serverCatalogJson))
+    const { outcome } = await runAgainstServer(setUpHomeScreen(serverCatalogSetUpApps), () => ({
       status: 200,
-      body: storedDefault,
+      body: storedAs(firstHomeScreen),
     }))
     expect(Either.map(outcome, ({ _tag }) => _tag)).toEqual(Either.right('Found'))
   })
 
-  it('starts with only Wildflower’s apps, from the copy this build carries', () => {
-    expect(defaultApps.map(({ app }) => app.id)).toEqual(
-      bundledApps
-        .filter(({ publisher }) => publisher.id === AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID)
-        .filter(({ scopes }) => scopes?.includes('launch') === true)
-        .map(({ id }) => id)
+  it('writes nothing when the server’s catalog can’t be read', async () => {
+    stubServerCatalog(() => new Response('Bad Gateway', { status: 502 }))
+    const { outcome, requests } = await runAgainstServer(
+      setUpHomeScreen(serverCatalogSetUpApps),
+      creatingTheHomeScreen
     )
+    expect([Either.isLeft(outcome), sent(requests)]).toEqual([true, []])
   })
 })

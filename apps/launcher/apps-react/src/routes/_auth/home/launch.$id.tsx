@@ -1,23 +1,36 @@
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import {
-  type CatalogReading,
-  findListedApp,
   HomeScreen,
   HomeScreenText,
+  SERVER_CATALOG_SOFTWARE_IDS,
+  type SetUpApp,
 } from '@wildflowerhealthio/apps-core-js'
-import { Either, Match, Option } from 'effect'
+import { Array, Either, Option } from 'effect'
 import { useEffect, useRef, type JSX } from 'react'
 
-import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
-import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
 import {
   homeScreenQueryOptions,
   useStoredHomeScreen,
 } from '../../../home-screen/home-screen-query.ts'
 import { useRunAuthed } from '../../../router-context.ts'
-import { type LaunchProblem, NOT_ON_HOME_SCREEN, rememberLaunchProblem } from './-launch-error.ts'
-import { launchApp, launchableAppOf, type LaunchContext } from './-launch.ts'
+import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.ts'
+import {
+  readSetUpAppsUnlessServerNeedsUpdate,
+  SET_UP_APPS_QUERY_KEY,
+  SetUpAppsReading,
+  setUpAppsOf,
+  useSetUpAppsReading,
+} from '../../../set-up-apps/set-up-apps-query.ts'
+import {
+  APP_NOT_SET_UP,
+  type LaunchProblem,
+  NOT_ON_HOME_SCREEN,
+  rememberLaunchProblem,
+  SERVER_NEEDS_UPDATE,
+  SET_UP_APPS_UNREAD,
+} from './-launch-error.ts'
+import { launchApp, type LaunchContext } from './-launch.ts'
 
 /**
  * Opens the home-screen entry whose key is `id` on arrival, then gets out of
@@ -55,52 +68,76 @@ function LaunchScreen({
 interface HomeScreenAsRead {
   /** The home screen, when the server keeps one this launcher can read. */
   readonly homeScreen: Option.Option<HomeScreen.Type>
-  readonly catalogReadings: readonly CatalogReading[]
+  /** The apps set up on the server, once read. */
+  readonly setUpApps: Option.Option<readonly SetUpApp[]>
+  /** Whether the server is known to need an update, so none of its apps is read. */
+  readonly serverNeedsUpdate: boolean
 }
 
+/** A launch that goes home with `problem`, opening nothing. */
+const goHomeWith = (problem: LaunchProblem): Promise<Either.Either<void, LaunchProblem>> =>
+  Promise.resolve(Either.left(problem))
+
 /**
- * Opens the entry found by `entryKey` on the home screen: a bookmark's page, with no
- * server call, or a listed catalog app through `$set-context`. An entry
- * that isn't there, or a catalog app no catalog lists or with no launch URL,
- * goes home saying so.
+ * Opens what `entryKey` finds on the home screen: a bookmark's page, with no
+ * server call, or an app set up on the server, through `$set-context`. Of
+ * the apps the home screen doesn't show, only the App Catalog opens here
+ * (Settings links it). Anything else goes home saying which case it is,
+ * and, on a server that needs an update, or while the apps set up on it
+ * are unread, any app key says so.
  */
 const openEntry = (
   context: LaunchContext,
-  { homeScreen, catalogReadings }: HomeScreenAsRead,
+  { homeScreen, setUpApps, serverNeedsUpdate }: HomeScreenAsRead,
   entryKey: string
-): Promise<Either.Either<void, LaunchProblem>> =>
-  Option.flatMap(homeScreen, (shown) => HomeScreen.findEntry(shown, entryKey)).pipe(
-    Option.flatMap((entry) =>
-      Match.value(entry).pipe(
-        Match.when({ type: 'bookmark' }, ({ url }) =>
-          Option.some(
-            Promise.resolve().then(() => {
-              context.navigate(url)
-              return Either.void
-            })
-          )
-        ),
-        Match.when({ type: 'catalog-app' }, (catalogApp) =>
-          findListedApp(catalogReadings, catalogApp).pipe(
-            Option.flatMap(launchableAppOf),
-            Option.map((launchableApp) => launchApp(context, launchableApp))
-          )
-        ),
-        Match.exhaustive
-      )
-    ),
-    Option.getOrElse(() => Promise.resolve(Either.left(NOT_ON_HOME_SCREEN)))
+): Promise<Either.Either<void, LaunchProblem>> => {
+  const launchOf = (setUpApp: SetUpApp): Promise<Either.Either<void, LaunchProblem>> =>
+    launchApp(context, setUpApp)
+  const entry = Option.flatMap(homeScreen, (shown) => HomeScreen.findEntry(shown, entryKey))
+  if (Option.isSome(entry) && entry.value.type === 'bookmark') {
+    const { url } = entry.value
+    return Promise.resolve().then(() => {
+      context.navigate(url)
+      return Either.void
+    })
+  }
+  if (serverNeedsUpdate) return goHomeWith(SERVER_NEEDS_UPDATE)
+  if (Option.isNone(setUpApps)) return goHomeWith(SET_UP_APPS_UNREAD)
+  const setUpApp = Array.findFirst(
+    setUpApps.value,
+    ({ softwareId }) => HomeScreen.appKeyOf(softwareId) === entryKey
   )
+  return entry.pipe(
+    Option.match({
+      onSome: () =>
+        Option.match(setUpApp, {
+          onNone: () => goHomeWith(APP_NOT_SET_UP),
+          onSome: launchOf,
+        }),
+      onNone: () =>
+        Option.match(setUpApp, {
+          onNone: () => goHomeWith(NOT_ON_HOME_SCREEN),
+          onSome: (app) =>
+            app.softwareId === SERVER_CATALOG_SOFTWARE_IDS.appCatalog
+              ? launchOf(app)
+              : goHomeWith(NOT_ON_HOME_SCREEN),
+        }),
+    })
+  )
+}
 
+/**
+ * The launch route: it opens the entry once the apps set up on the server
+ * are read, or their read has failed; meanwhile it says it is opening.
+ */
 function LaunchRoute(): JSX.Element {
   const { id } = Route.useParams()
+  const { reading } = useSetUpAppsReading()
+  const serverSupport = useServerHasWhatTheLauncherNeeds()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const runAuthed = useRunAuthed()
   const { data: storedHomeScreen } = useStoredHomeScreen()
-  const { data: catalogReadings } = useSuspenseQuery(
-    catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES)
-  )
   const context: LaunchContext = {
     runAuthed,
     // Replace, so Back from the app skips this transient page.
@@ -111,30 +148,45 @@ function LaunchRoute(): JSX.Element {
   const homeScreen = Option.flatMap(storedHomeScreen, ({ text }) =>
     HomeScreenText.$is('Readable')(text) ? Option.some(text.homeScreen) : Option.none()
   )
-  return (
+  const readOrFailed = SetUpAppsReading.$match(reading, {
+    Read: () => true,
+    Unread: ({ failure }) => Option.isSome(failure),
+  })
+  return readOrFailed ? (
     <LaunchScreen
       id={id}
-      launch={(entryKey) => openEntry(context, { homeScreen, catalogReadings }, entryKey)}
+      launch={(entryKey) =>
+        openEntry(
+          context,
+          {
+            homeScreen,
+            setUpApps: setUpAppsOf(reading),
+            serverNeedsUpdate: serverSupport.data === false,
+          },
+          entryKey
+        )
+      }
       goHome={(problem) => {
         rememberLaunchProblem(queryClient, id, problem)
+        if (problem._tag === 'NotSetUp') {
+          void queryClient.invalidateQueries({ queryKey: SET_UP_APPS_QUERY_KEY })
+        }
         void navigate({ to: '/home', search: { launchError: id }, replace: true })
       }}
     />
+  ) : (
+    <p className="text-body-2">Opening the app…</p>
   )
 }
 
 const Route = createFileRoute('/_auth/home/launch/$id')({
-  loader: ({ context }) =>
-    Promise.all([
-      context.queryClient.query({
-        ...homeScreenQueryOptions(context.runAuthed),
-        staleTime: 'static',
-      }),
-      context.queryClient.query({
-        ...catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES),
-        staleTime: 'static',
-      }),
-    ]),
+  loader: ({ context }) => {
+    void readSetUpAppsUnlessServerNeedsUpdate(context.queryClient, context.runAuthed)
+    return context.queryClient.query({
+      ...homeScreenQueryOptions(context.runAuthed),
+      staleTime: 'static',
+    })
+  },
   component: LaunchRoute,
 })
 

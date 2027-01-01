@@ -1142,3 +1142,84 @@ async fn a_changed_request_never_takes_the_fast_path() {
         serde_json::json!([] as [&str; 0])
     );
 }
+
+/// The `iss` the client callback `url` carries, if it carries one: the server
+/// that answered, named in the response (RFC 9207).
+fn callback_issuer(url: &str) -> Option<String> {
+    Url::parse(url)
+        .expect("callback url")
+        .query_pairs()
+        .find(|(name, _)| name == "iss")
+        .map(|(_, value)| value.into_owned())
+}
+
+/// The fast path's `Location`, straight back to the client with a code,
+/// names the server's origin as `iss` (RFC 9207).
+#[tokio::test]
+async fn the_fast_path_names_the_server_as_issuer() {
+    let (g, owner_token, db) = spin_up();
+    seed_client_with_redirect(&db, "test-app", "https://app.example/cb", &["read"]);
+    authorize_and_approve(
+        &g,
+        &owner_token,
+        &db.paired_browser_token,
+        "test-app",
+        "read",
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
+    )
+    .await;
+
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &authorize_query("test-app", "read"),
+    )
+    .await;
+
+    assert_eq!(res.status(), StatusCode::FOUND);
+    let location = location_of(&res);
+    assert!(
+        location.starts_with("https://app.example/cb?code="),
+        "{location}"
+    );
+    assert_eq!(callback_issuer(&location).as_deref(), Some(SERVER_ORIGIN));
+}
+
+/// The Owner's approval hands back a callback naming the server's origin as
+/// `iss` (RFC 9207), and so does the wait page's poll that hands the same
+/// code to the browser.
+#[tokio::test]
+async fn an_approved_request_names_the_server_as_issuer() {
+    let (g, owner_token, db) = spin_up();
+    seed_client_with_redirect(&db, "test-app", "https://app.example/cb", &["read"]);
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &authorize_query("test-app", "read"),
+    )
+    .await;
+    let request_id = parked_request_id(&res);
+
+    let res = approve_oauth_consent(
+        &g,
+        &owner_token,
+        &request_id,
+        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#.to_owned(),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let approved = body_json(res.into_body()).await;
+    let res = get_authorization_status(&g.router, &db.paired_browser_token, &request_id).await;
+    let polled = body_json(res.into_body()).await;
+
+    let approve_redirect = approved["redirect"].as_str().expect("approve redirect");
+    assert_eq!(
+        callback_issuer(approve_redirect).as_deref(),
+        Some(SERVER_ORIGIN)
+    );
+    let poll_redirect = polled["redirect"].as_str().expect("poll redirect");
+    assert_eq!(
+        callback_issuer(poll_redirect).as_deref(),
+        Some(SERVER_ORIGIN)
+    );
+}

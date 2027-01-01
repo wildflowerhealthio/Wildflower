@@ -2,10 +2,11 @@ import { Either, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { SetContext } from '../http-api-definition/index.ts'
-import { launchCatalogApp } from '../index.ts'
+import { launchSetUpApp } from '../index.ts'
 import { runAgainstServer, SERVER_ORIGIN, type StubAnswer } from '../test-server.test-helpers.ts'
 
-const MEDICATIONS_ID = '51a557fd-12cb-427b-8136-5150f6ae5628'
+/** The `softwareId` the Server Docs' client was registered for. */
+const SERVER_DOCS_ID = '36a8d5fb-cb9e-4353-b0b8-42d98632216a'
 
 /** `$set-context`'s answer: a `Parameters` holding `parameters`. */
 const parametersOf = (...parameters: readonly object[]): object => ({
@@ -35,13 +36,13 @@ const minted = parametersOf(
   }
 )
 
-const launchOf = (launchUrl: string): ReturnType<typeof launchCatalogApp> =>
-  launchCatalogApp({ appId: MEDICATIONS_ID, launchUrl })
+const launchOf = (launchPage: string): ReturnType<typeof launchSetUpApp> =>
+  launchSetUpApp({ softwareId: SERVER_DOCS_ID, launchPage })
 
-describe('launchCatalogApp', () => {
-  it('posts the app’s catalog id as appID, in a Parameters, to $set-context at the FHIR base', async () => {
+describe('launchSetUpApp', () => {
+  it('posts the app’s softwareId as appID, in a Parameters, to $set-context at the FHIR base', async () => {
     const { requests } = await runAgainstServer(
-      launchOf('https://medications.wildflowerhealth.io/'),
+      launchOf('https://server-docs.wildflowerhealth.io/'),
       () => ({
         status: 200,
         body: minted,
@@ -56,24 +57,24 @@ describe('launchCatalogApp', () => {
         contentType: 'application/fhir+json',
         body: {
           resourceType: 'Parameters',
-          parameter: [{ name: 'appID', valueString: MEDICATIONS_ID }],
+          parameter: [{ name: 'appID', valueString: SERVER_DOCS_ID }],
         },
       },
     ])
   })
 
-  it('answers the launch URL with iss and the minted launch, after any query it has', async () => {
+  it('answers the launch page with iss and the minted launch, after any query it has', async () => {
     const [plain, withQuery] = await Promise.all(
       [
-        'https://medications.wildflowerhealth.io/',
+        'https://server-docs.wildflowerhealth.io/',
         'https://app.example/launch.html?site=a%20b',
-      ].map((launchUrl) =>
-        runAgainstServer(launchOf(launchUrl), () => ({ status: 200, body: minted }))
+      ].map((launchPage) =>
+        runAgainstServer(launchOf(launchPage), () => ({ status: 200, body: minted }))
       )
     )
     expect([plain?.outcome, withQuery?.outcome]).toEqual([
       Either.right(
-        'https://medications.wildflowerhealth.io/?iss=https%3A%2F%2Fruth.wildflower.example&launch=minted-launch'
+        'https://server-docs.wildflowerhealth.io/?iss=https%3A%2F%2Fruth.wildflower.example&launch=minted-launch'
       ),
       Either.right(
         'https://app.example/launch.html?site=a%20b&iss=https%3A%2F%2Fruth.wildflower.example&launch=minted-launch'
@@ -92,7 +93,7 @@ describe('launchCatalogApp', () => {
     ]
     const outcomes = await Promise.all(
       refusals.map(([status, code]) =>
-        runAgainstServer(launchOf('https://medications.wildflowerhealth.io/'), () => ({
+        runAgainstServer(launchOf('https://server-docs.wildflowerhealth.io/'), () => ({
           status,
           body: parametersOf(errorOutcome(code, `Refused with ${status}.`)),
         }))
@@ -109,7 +110,7 @@ describe('launchCatalogApp', () => {
 
   it('fails as InsufficientScope for a sign-in without wildflower/launch', async () => {
     const { outcome } = await runAgainstServer(
-      launchOf('https://medications.wildflowerhealth.io/'),
+      launchOf('https://server-docs.wildflowerhealth.io/'),
       () => ({
         status: 403,
         body: { error: 'InsufficientScope', missingScopes: ['wildflower/launch'] },
@@ -120,9 +121,9 @@ describe('launchCatalogApp', () => {
     )
   })
 
-  it('fails as AppNotRegistered for the operation’s own 404: the app isn’t added', async () => {
+  it('fails as AppNotRegistered for the operation’s own 404: the app isn’t set up', async () => {
     const { outcome } = await runAgainstServer(
-      launchOf('https://medications.wildflowerhealth.io/'),
+      launchOf('https://server-docs.wildflowerhealth.io/'),
       () => ({
         status: 404,
         body: parametersOf(errorOutcome('not-found', 'No app with this `appID` is registered.')),
@@ -151,7 +152,7 @@ describe('launchCatalogApp', () => {
     ]
     const outcomes = await Promise.all(
       answers.map((answer) =>
-        runAgainstServer(launchOf('https://medications.wildflowerhealth.io/'), () => answer)
+        runAgainstServer(launchOf('https://server-docs.wildflowerhealth.io/'), () => answer)
       )
     )
     expect(
