@@ -38,6 +38,16 @@ import type { FormatKind } from '../../formats/index.ts'
  * @packageDocumentation
  */
 
+// SKETCH (source files). This file goes. `mintSourceFiles` is the decode's
+// work now, `linkAndStamp`'s two hooks are gone, and `meta.source` is written
+// by the decode (`SourceFile.readFrom`). What is left of Place in
+// `placeFileSet` is what it does for every record: give each its provisional
+// id (`DecodedFileSet.recordsWithProvisionalIdsOf`) and make its file-set
+// record (`FileSetRecord.fromRecordWithProvisionalId`).
+//
+// The "representative" rule goes with it (a record of a study read from many
+// files named the source file with the smallest id). DICOM's decode says
+// which file each record is read from; see its `decode.ts`.
 /** What Place reads off a format's importer: its source-file constants and hooks. */
 type PlacingFormat = Pick<
   FileImporter.Type<unknown, string, unknown>,

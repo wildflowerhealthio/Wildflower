@@ -18,6 +18,24 @@ const display = {
   pluralTitle: 'LifeLabs reports',
   description: 'Import lab results from a LifeLabs report PDF.',
 }
+// SKETCH (source files). The decode stores the PDF once for each Patient it
+// decodes to, the whole file each time:
+//
+//   SourceFile.of(pickedFile, sourceFileFormat, {
+//     storedFor: <None when the PDF names one patient; else that Patient's
+//                 file-set-scoped key>,
+//     fields: {
+//       subject: <that Patient>,
+//       context: { related: [<each DiagnosticReport of that patient>] },
+//       author: [<the ordering Practitioner each report prints>],
+//       date: <the latest "Reported on" among that patient's reports>,
+//       description: "LifeLabs report: results.pdf" (", for TYRA BANKS" when
+//                    the PDF names several people),
+//     },
+//   })
+//
+// Each report and result is `SourceFile.readFrom` its own patient's source
+// file. A PDF that names one patient keeps the id its source file has today.
 const sourceFileFormat = {
   coding: { system: LIFELABS_SYSTEM, code: LIFELABS_PDF_SOURCE_FILE_CODE },
   contentType: 'application/pdf',

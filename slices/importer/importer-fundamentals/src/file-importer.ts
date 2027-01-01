@@ -15,6 +15,16 @@ import type * as FileSetNote from './file-set-note.ts'
 import type * as PickedFile from './picked-file.ts'
 import type * as SectionedList from './sectioned-list.ts'
 
+// SKETCH (source files). Gone from this file: `PickedSourceFile`,
+// `SourceFileNotFound`, and the two hooks `linkSourceFile` and
+// `linkToSourceFiles`. What they patched in after the decode, the decode
+// writes: it makes the source files (`SourceFile.of`), so it knows each one's
+// key and id while it writes the records.
+//
+// `sourceFileFormat` stays as it is. The decode passes it to `SourceFile.of`,
+// and the server's list of stored files still searches and reads by it
+// (`PickedFile.categoryToken`, `isSourceFile`, `FromDocumentReference`). That
+// list is a reader of stored documents, not a step of the import.
 /** One picked file of a set, beside the source file Place stores it as. */
 interface PickedSourceFile {
   readonly pickedFile: PickedFile.Type

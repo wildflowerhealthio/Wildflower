@@ -279,6 +279,30 @@ const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
  * row listed for review and the reference every resource's `meta.source` names
  * are both read back off this result.
  */
+// SKETCH (source files). `linkToPatientAndStudy` goes, and so do
+// `addGridfsFileIds` and `sourceFileIdsByIdentity` in `dicom-importer.ts`.
+// `decodeStudy` makes one source file for each picked file of the study:
+//
+//   SourceFile.of(pickedFile, sourceFileFormat, {
+//     storedFor: Option.none(),
+//     fields: {
+//       subject: <the study's Patient, named as the ImagingStudy names it>,
+//       context: { related: [<the ImagingStudy, displayed by the section title>] },
+//       masterIdentifier: sopInstanceIdentifier(header.sopInstanceUid),
+//       date: <the file's own content date and time, when it states one>,
+//       description: "DICOM image: CT Chest, series 2, instance 14",
+//     },
+//   })
+//
+// Each `ImagingStudy` instance's `gridfsFileId` is written here, from the
+// source file made for that instance's file (`SourceFile.referenceTo`), so no
+// instance can name a file that is not there and `SourceFileNotFound` has no
+// case left. When two picked files carry one SOP Instance UID the instance
+// names the one with the smallest id, as today.
+//
+// `meta.source`: the Patient and the `ImagingStudy` are read from every file
+// of the study, so they name the source file with the smallest id, as today,
+// by DICOM's own choice.
 const linkToPatientAndStudy = (
   sourceFile: PickedFile.SourceFile,
   studyResources: SectionedList.Type<FhirResourceWithId>

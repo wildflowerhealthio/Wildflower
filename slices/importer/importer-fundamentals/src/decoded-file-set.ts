@@ -25,6 +25,19 @@ import * as ProvisionalId from './provisional-id.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
 
+// SKETCH (source files). `PickedFileIdentity` and `unidentified` go. A picked
+// file no longer says what it identifies as for Place to write on a source
+// file: the decode writes the source file, `masterIdentifier` and all
+// (`SourceFile.of`). `Type.pickedFiles` holds the picked files themselves.
+//
+// `Type.sectionedList` holds the set's source files among its records, in
+// whichever section the format puts them: DICOM's in the study's section,
+// LifeLabs' in a section of its own before the reports. "A set's source files
+// are minted by Place, never decoded" turns round: always decoded, and Place
+// mints nothing.
+//
+// A set may hold no source file at all, and then nothing of it is stored but
+// its records.
 /**
  * One picked file of a set, beside what its own content identifies it as.
  *
