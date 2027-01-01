@@ -199,6 +199,36 @@ mod tests {
         }
     }
 
+    proptest! {
+        /// Deleting every code takes every code, whichever client it was
+        /// issued to, and counts what went.
+        #[test]
+        fn delete_every_authorization_code_leaves_none(
+            codes in prop::collection::vec(arb_authorization_code(), 0..5)
+        ) {
+            let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
+            let mut issued = std::collections::HashMap::new();
+            for code in codes {
+                issued.insert(code.code.clone(), code);
+            }
+            for code in issued.values() {
+                store.write(|tx| tx.issue_authorization_code(code)).expect("issue");
+            }
+
+            let deleted = store
+                .write(|tx| tx.delete_every_authorization_code())
+                .expect("delete");
+
+            prop_assert_eq!(deleted, issued.len());
+            for code in issued.keys() {
+                prop_assert!(store
+                    .write(|tx| tx.redeem_authorization_code(code))
+                    .expect("redeem")
+                    .is_none());
+            }
+        }
+    }
+
     /// Redemption is destructive and single-winner: the first call returns the
     /// row, the second sees `None` (RFC 6749 §10.5).
     #[test]

@@ -909,6 +909,54 @@ mod tests {
             .expect("reads");
     }
 
+    /// Deleting every request empties all three tables, whatever each
+    /// request's flow, state or client, and counts what went.
+    #[test]
+    fn delete_every_request_leaves_none_of_any_flow() {
+        let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
+        insert_code(&store, &code_request("req-1", false));
+        insert_code(
+            &store,
+            &code_with_status(code_request("req-2", false), RequestStatus::Approved),
+        );
+        insert_device(&store, &device_request("dev-1"));
+        let pairing = PairingRequest::new(
+            NewPairingRequestArgs {
+                id: "pair-1".to_owned(),
+                client_id: "browser-session".to_owned(),
+                requested_scopes: vec!["openid".to_owned()],
+                ttl: Duration::minutes(5),
+                user_code: "UC-pair-1".to_owned(),
+                browser_name: "Firefox".to_owned(),
+            },
+            Utc::now(),
+        );
+        let widening = SessionWideningRequest::new(
+            NewSessionWideningRequestArgs {
+                id: "widen-1".to_owned(),
+                sid: "sid-1".to_owned(),
+                client_id: "app".to_owned(),
+                browser_name: "Firefox".to_owned(),
+                requested_scopes: vec!["openid".to_owned()],
+                ttl: Duration::minutes(5),
+            },
+            Utc::now(),
+        );
+        store
+            .write(|tx| {
+                tx.insert_pairing_request(&pairing)?;
+                tx.insert_session_widening_request(&widening)
+            })
+            .expect("insert");
+
+        let deleted = store.write(|tx| tx.delete_every_request()).expect("delete");
+
+        assert_eq!(deleted, 5);
+        for id in ["req-1", "req-2", "dev-1", "pair-1", "widen-1"] {
+            assert_eq!(stored(&store, id), None, "{id}");
+        }
+    }
+
     /// An insert leaves an unrelated expired row for the retention sweep, so
     /// the window is the only thing that decides when it goes.
     #[test]

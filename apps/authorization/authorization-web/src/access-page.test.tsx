@@ -347,6 +347,84 @@ describe('the access page', () => {
     })
   })
 
+  it('offers the two resets, each asking first and saying what is lost', async () => {
+    // Arrange
+    const server = stubServer()
+    mountAccessPages(server)
+    const startOver = await sectionTitled('Start over')
+
+    // Act
+    fireEvent.click(within(startOver).getByRole('button', { name: 'Reset approvals and apps' }))
+
+    // Assert
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/every app you added is removed/)).toBeTruthy()
+    expect(within(dialog).getByText(/App Catalog and Server Docs can be restored/)).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(server.writes()).toEqual([])
+  })
+
+  it('resets the approvals, then signs in again', async () => {
+    // Arrange — once the reset lands, the page's bearer is refused.
+    const resetLanded = (): boolean =>
+      server.requests.some((request) => request.url.endsWith('/authorization/resets'))
+    const refusedOnceReset = (answer: () => Response) => (): Response =>
+      resetLanded() ? new Response(null, { status: 401 }) : answer()
+    const server: StubServer = stubServer(
+      refusedOnceReset(() => Response.json([medicationsGrant, hostGrant, ownGrant, pebbleGrant])),
+      refusedOnceReset(() =>
+        Response.json([thisBrowserSession, otherBrowserSession, pairedBrowserSession])
+      ),
+      undefined,
+      refusedOnceReset(() => Response.json([hostClient, medicationsClient]))
+    )
+    const onSessionExpired = vi.fn()
+    mountAccessPages(server, buildSessionQueryClient(onSessionExpired))
+    const startOver = await sectionTitled('Start over')
+    fireEvent.click(within(startOver).getByRole('button', { name: 'Reset approvals' }))
+
+    // Act
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset' }))
+
+    // Assert
+    await waitFor(() => {
+      expect(onSessionExpired).toHaveBeenCalled()
+    })
+    expect(server.writes()).toEqual([
+      {
+        method: 'POST',
+        url: 'https://pavlov.wildflowerhealth.io/authorization/resets',
+        authorization: 'Bearer tok_owner',
+        body: { reset: 'approvals' },
+      },
+    ])
+  })
+
+  it('shows a failed reset above the buttons', async () => {
+    // Arrange
+    const server = stubServer(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => new Response(null, { status: 500 })
+    )
+    mountAccessPages(server)
+    const startOver = await sectionTitled('Start over')
+    fireEvent.click(within(startOver).getByRole('button', { name: 'Reset approvals' }))
+
+    // Act
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset' }))
+
+    // Assert
+    const banner = await within(startOver).findByRole('alert')
+    const resetButton = within(startOver).getByRole('button', { name: 'Reset approvals' })
+    expect(
+      banner.compareDocumentPosition(resetButton) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('opens a grant’s detail from its row', async () => {
     // Arrange
     const server = stubServer()
@@ -709,7 +787,8 @@ const stubServer = (
   answerBrowserSessions: () => Response = () =>
     Response.json([thisBrowserSession, otherBrowserSession, pairedBrowserSession]),
   answerRevokeBrowserSession: () => Response = () => new Response(null, { status: 204 }),
-  answerClients: () => Response = () => Response.json([hostClient, medicationsClient])
+  answerClients: () => Response = () => Response.json([hostClient, medicationsClient]),
+  answerReset: () => Response = () => new Response(null, { status: 204 })
 ): StubServer => {
   const requests: RecordedRequest[] = []
   const answer = (method: string, url: string): Response => {
@@ -731,6 +810,9 @@ const stubServer = (
     }
     if (method === 'DELETE' && path.startsWith('/authorization/browser-sessions/')) {
       return answerRevokeBrowserSession()
+    }
+    if (method === 'POST' && path === '/authorization/resets') {
+      return answerReset()
     }
     if (method === 'PATCH') {
       return Response.json({ ...medicationsClient, disabledAt: '2026-10-13T12:00:00.000Z' })

@@ -57,3 +57,34 @@ impl AccessReset {
         self == AccessReset::ApprovalsAndApps && KeptClient::of(client).is_none()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::client::RegistrationSource;
+    use crate::domain::test_fake::client;
+    use crate::{LAUNCHER_CLIENT_ID, WILDFLOWER_HOST_APP_CLIENT_ID};
+
+    /// Resetting the approvals removes no client; resetting the apps too
+    /// removes only a client the server doesn't keep, not a server-defined
+    /// one or one the host ensures.
+    #[test]
+    fn only_resetting_the_apps_removes_a_client_and_only_one_the_server_doesn_t_keep() {
+        let server_defined = Client {
+            registration_source: RegistrationSource::ServerDefined,
+            ..client(WILDFLOWER_HOST_APP_CLIENT_ID, &["openid"])
+        };
+        let host_ensured = client(LAUNCHER_CLIENT_ID, &["openid"]);
+        let added = client("catalog-app", &["openid"]);
+        for (reset, row, removed) in [
+            (AccessReset::Approvals, &server_defined, false),
+            (AccessReset::Approvals, &host_ensured, false),
+            (AccessReset::Approvals, &added, false),
+            (AccessReset::ApprovalsAndApps, &server_defined, false),
+            (AccessReset::ApprovalsAndApps, &host_ensured, false),
+            (AccessReset::ApprovalsAndApps, &added, true),
+        ] {
+            assert_eq!(reset.removes(row), removed, "{reset:?} {}", row.client_id);
+        }
+    }
+}

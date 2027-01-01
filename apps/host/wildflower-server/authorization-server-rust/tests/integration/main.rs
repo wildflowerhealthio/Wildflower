@@ -5,6 +5,7 @@
 // Helpers outside a `#[test]` fn, like the tests, unwrap their fixtures.
 #![allow(clippy::unwrap_used)]
 
+mod access_resets;
 mod approval_scopes;
 mod authorization_start_limit;
 mod bearer_only;
