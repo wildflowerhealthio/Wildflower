@@ -32,7 +32,7 @@ Every decision goes through `decider`, over a clone of the store the test arrang
 
 ## Clients
 
-The tests name the two essential apps by the crate's own ids.
+The tests name the essential apps by the crate's own ids.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs tests::HOST}}
 

@@ -38,7 +38,9 @@ const takeOn = (
 describe('takeRetainedSignInRequests', () => {
   it('should take the self-addressed request and leave the sign-in request on a sign-in return', async () => {
     // Act
-    const result = await takeOn(RootArrival.SignInReturn({ code: 'code-1', state: 'state-1' }))
+    const result = await takeOn(
+      RootArrival.SignInReturn({ code: 'code-1', state: 'state-1', iss: Option.none() })
+    )
 
     // Assert — `completeSignIn` takes the sign-in request itself
     expect(result).toEqual({

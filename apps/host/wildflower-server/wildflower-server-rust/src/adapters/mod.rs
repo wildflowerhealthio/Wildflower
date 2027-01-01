@@ -17,13 +17,10 @@
 //!   authorization requests, each and all together.
 //! - [`health_probe`] — the reachability monitor's `HealthProbe`, over
 //!   `reqwest`.
-//! - [`launch_context_minter`] — apps' `LaunchContextMinter`, from the authorization server's
-//!   launch contexts.
 
 pub(crate) mod access_token_verifier;
 pub(crate) mod acme_certificate;
 pub(crate) mod authorization_start_limit;
 pub(crate) mod certificate_history;
 pub(crate) mod health_probe;
-pub(crate) mod launch_context_minter;
 pub(crate) mod software_id_launch_minter;

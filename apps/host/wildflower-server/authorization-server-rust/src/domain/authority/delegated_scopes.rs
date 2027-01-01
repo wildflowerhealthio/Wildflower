@@ -716,16 +716,16 @@ mod tests {
     #[test]
     fn a_widening_prompt_grants_only_what_was_asked() {
         let approvable = ApprovableScopes::for_session_widening(&owned_scopes(&[
-            "wildflower/Apps.r",
+            "wildflower/RequestLog.r",
             "system/Patient.rs",
         ]));
         assert_eq!(
             approvable.grantable_subset(owned_scopes(&[
-                "wildflower/Apps.r",
+                "wildflower/RequestLog.r",
                 "system/Observation.rs",
                 "wildflower/launch",
             ])),
-            ["wildflower/Apps.r"],
+            ["wildflower/RequestLog.r"],
         );
         assert_eq!(
             approvable.missing_approval_scopes(&Grant::parse(Vec::<&str>::new())),
@@ -945,7 +945,7 @@ mod tests {
             "wildflower/launch",
             "system/Patient.cruds",
             "system/Observation.rs",
-            "wildflower/Apps.r",
+            "wildflower/RequestLog.r",
         ]);
         assert_eq!(
             session_bounded_scopes(
@@ -955,7 +955,7 @@ mod tests {
             [
                 "system/Patient.cruds",
                 "system/Observation.rs",
-                "wildflower/Apps.r",
+                "wildflower/RequestLog.r",
                 "openid",
             ],
         );
@@ -1050,7 +1050,7 @@ mod tests {
         let authorized = owned_scopes(&[
             "patient/Observation.read",
             "user/*.cruds",
-            "wildflower/Apps.r",
+            "wildflower/RequestLog.r",
             "wildflower/launch",
             "openid",
         ]);

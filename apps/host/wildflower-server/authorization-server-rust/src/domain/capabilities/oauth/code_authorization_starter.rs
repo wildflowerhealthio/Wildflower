@@ -34,6 +34,7 @@ use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::authorize_refusal::AuthorizeRefusal;
 use crate::domain::browser_session::StaleSessionCutoff;
 use crate::domain::capabilities::writers::{CodeApproval, CodeAuthority, RequestApprover};
+use crate::domain::client::registration::is_registrable_client_id;
 use crate::domain::client_redirect::{
     parse_redirect_uri, BROWSER_SIGNED_OUT_DESCRIPTION, SCOPES_NOT_REGISTERED_DESCRIPTION,
 };
@@ -240,6 +241,12 @@ impl<S: GrantStore> CodeAuthorizationStarter<S> {
         }
     }
 
+    /// The issuer the client callback of every request this starter answers
+    /// names (RFC 9207): the server's origin, the `iss` its tokens carry.
+    pub(crate) fn issuer(&self) -> &str {
+        &self.server_origin
+    }
+
     /// Validate `authorize_query` (client and redirect first, then the redirectable
     /// params), park it, and decide: a fully pre-approved request is issued a
     /// code under the standing grant's authority and sent back to the client;
@@ -249,9 +256,11 @@ impl<S: GrantStore> CodeAuthorizationStarter<S> {
     /// committed.
     ///
     /// The request is resolved against its client's registration
-    /// ([`ResolvedCodeRequest`]). A disabled client is refused. A fixed
-    /// (server-defined) registration holds the request to its redirects and
-    /// scopes. Any other client is trusted on first use: a request outside the
+    /// ([`ResolvedCodeRequest`]). A `client_id` that names no client and is
+    /// not one a client can be registered under
+    /// ([`is_registrable_client_id`]) is refused, as is a disabled client. A
+    /// fixed (server-defined) registration holds the request to its redirects
+    /// and scopes. Any other client is trusted on first use: a request outside the
     /// registration is parked with a warning rather than rejected, never takes
     /// the fast path, and — while its redirect is untrusted — renders every
     /// failure locally rather than risk an open redirect.
@@ -352,7 +361,13 @@ impl<S: GrantStore> CodeAuthorizationStarter<S> {
             return Err(AuthorizationStartError::NoActiveSigningKey);
         }
         let maybe_existing_client = tx.client_by_id(authorize_query.client_id)?;
-        // Either refusal is an unconditional local page.
+        if maybe_existing_client.is_none() && !is_registrable_client_id(authorize_query.client_id) {
+            return Err(AuthorizationStartError::LocalPage(
+                AuthorizeRefusal::InvalidClientId,
+            ));
+        }
+        // Either of `parse_redirect_uri`'s refusals is an unconditional local
+        // page.
         let requested_redirect_uri = parse_redirect_uri(authorize_query.redirect_uri)
             .map_err(AuthorizationStartError::LocalPage)?;
         let requested_scopes: Vec<String> = authorize_query
@@ -1119,6 +1134,46 @@ mod tests {
             Err(AuthorizationStartError::LocalPage(
                 AuthorizeRefusal::RedirectUriNotAllowed
             ))
+        ));
+    }
+
+    /// Trust on first use takes a new client only under an id it could be
+    /// registered under: a blank one, `.`, `..` or one with a control
+    /// character renders the local page and parks nothing, while an existing
+    /// client goes on under whatever id its row holds.
+    #[test]
+    fn an_unknown_client_id_of_an_unregistrable_shape_fails_locally() {
+        let store = FakeGrantStore::default();
+        store.tx().upsert_client(&client(".", &["openid"])).unwrap();
+        let (code_authorization_starter, owner_approval) = starter(store);
+        for client_id in ["", " ", "..", "app\u{7}"] {
+            assert!(
+                matches!(
+                    code_authorization_starter.start(
+                        &request(client_id, "openid"),
+                        ids(),
+                        Utc::now()
+                    ),
+                    Err(AuthorizationStartError::LocalPage(
+                        AuthorizeRefusal::InvalidClientId
+                    ))
+                ),
+                "{client_id:?}"
+            );
+        }
+        assert_eq!(
+            code_authorization_starter
+                .store
+                .tx()
+                .code_request_by_id("req-1")
+                .unwrap(),
+            None
+        );
+        assert_eq!(owner_approval.count(), 0);
+
+        assert!(matches!(
+            code_authorization_starter.start(&request(".", "openid"), ids(), Utc::now()),
+            Ok(AuthorizeNextStep::AwaitOwner { .. })
         ));
     }
 

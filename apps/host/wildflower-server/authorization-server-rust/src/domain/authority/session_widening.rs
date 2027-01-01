@@ -81,7 +81,7 @@ mod tests {
     use crate::domain::test_fake::{approve_stored, FakeGrantStore};
 
     /// A paired session `sid-1` holding `wildflower/launch` and
-    /// `wildflower/Apps.r`, as an approved widening leaves it, and a widening
+    /// `wildflower/RequestLog.r`, as an approved widening leaves it, and a widening
     /// `widen-1` of it, stored pending.
     fn widened_session_and_widening(store: &FakeGrantStore) -> SessionWideningRequest {
         store
@@ -92,7 +92,7 @@ mod tests {
                     "Firefox on Linux".to_owned(),
                     vec![
                         "wildflower/launch".to_owned(),
-                        "wildflower/Apps.r".to_owned(),
+                        "wildflower/RequestLog.r".to_owned(),
                     ],
                     Duration::hours(24),
                     Utc::now(),
@@ -105,7 +105,7 @@ mod tests {
                 sid: "sid-1".to_owned(),
                 client_id: "app".to_owned(),
                 browser_name: "Firefox on Linux".to_owned(),
-                requested_scopes: vec!["wildflower/Apps.r".to_owned()],
+                requested_scopes: vec!["wildflower/RequestLog.r".to_owned()],
                 ttl: Duration::minutes(5),
             },
             Utc::now(),
@@ -140,7 +140,7 @@ mod tests {
         )
         .unwrap()
         .is_none());
-        approve_stored(&store, "widen-1", &["wildflower/Apps.r"], None);
+        approve_stored(&store, "widen-1", &["wildflower/RequestLog.r"], None);
         let approved = stored(&store);
         let claimed = ClaimedSessionWidening::claim(
             &mut store.tx(),
@@ -153,7 +153,7 @@ mod tests {
         assert_eq!(claimed.session().sid, "sid-1");
         assert_eq!(
             claimed.token_scopes(),
-            ["wildflower/launch", "wildflower/Apps.r"]
+            ["wildflower/launch", "wildflower/RequestLog.r"]
         );
         assert_eq!(claimed.client_id(), BROWSER_SESSION_CLIENT_ID);
         assert_eq!(stored(&store).state.status(), RequestStatus::Claimed);
@@ -173,7 +173,7 @@ mod tests {
     fn a_widening_of_an_ended_session_is_not_claimed() {
         let store = FakeGrantStore::default();
         widened_session_and_widening(&store);
-        approve_stored(&store, "widen-1", &["wildflower/Apps.r"], None);
+        approve_stored(&store, "widen-1", &["wildflower/RequestLog.r"], None);
         store
             .tx()
             .revoke_browser_session("sid-1", Utc::now())

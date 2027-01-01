@@ -1,4 +1,7 @@
-import type { DiscoveredSmartServer } from '@wildflowerhealthio/authorization-core/smart-client'
+import {
+  type DiscoveredSmartServer,
+  ResponseIssuerUnbound,
+} from '@wildflowerhealthio/authorization-core/smart-client'
 import { Effect, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -32,6 +35,7 @@ const DISCOVERED: DiscoveredSmartServer = {
     authorizationEndpoint: SMART_CONFIGURATION.authorization_endpoint,
     tokenEndpoint: SMART_CONFIGURATION.token_endpoint,
   },
+  responseIssuer: ResponseIssuerUnbound.make({}),
   managementEndpoint: Option.none(),
   wildflowerAuthorizationApi: Option.none(),
 }

@@ -4,6 +4,7 @@ The host keeps everything it owns under one directory, the data root:
 
 ```text
 <data root>/
+  host.lock               desktop only: locked by the one host process running this root
   servers.json            the install's servers
   recorder-bookmarks.json the Recorder's bookmarks
   saved_data/             desktop only: files a page in the sniffer webview downloads
@@ -12,6 +13,7 @@ The host keeps everything it owns under one directory, the data root:
   servers/<domain>/       one folder per server, named by its domain
     wildflower.sqlite
     health-data.sqlite
+    fhir-exports/         the FHIR API's bulk-export and `$sql-export` files
     certificates/         the server's certificates, their keys and history
 ```
 
@@ -25,6 +27,10 @@ Linux, iOS and Android, since they hold private keys. On Windows they keep
 the permissions they inherit from the data root. The data root itself is made
 for the host's user only (mode 0700) at every start on macOS, Linux and
 Android; on iOS it is `Documents`, whose mode is the platform's.
+
+On the desktop one host process at a time runs a data root, the one holding
+the lock on `host.lock`
+([One host process on the desktop](#one-host-process-on-the-desktop)).
 
 `setup()` in [`src-tauri/src/lib.rs`](./src-tauri/src/lib.rs) resolves the data
 root and hands it to the slices that keep install-wide files, among them
@@ -43,6 +49,13 @@ logged, and no server runs; the base's `servers_list` answers with the error,
 which the base shows. Every slice that needs a path joins onto the data root or
 the server's folder rather than resolving its own.
 
+Deleting `health-data.sqlite` deletes `fhir-exports/` with it, since every
+export there was made from it. A database download is written beside the
+database as `<stem>.export-<random>.tmp`, and loses that name as soon as it is
+written, so its space is freed when the download ends, however it ends. The
+start that applies the deletions also removes any such file, and its
+`-journal`, that an earlier run left there.
+
 Recordings are the exception: the Recorder resolves its own folder, one the
 user can browse to, which is outside the data root on the desktop and Android
 and inside it on iOS, where the data root is `Documents` itself (see
@@ -50,18 +63,32 @@ and inside it on iOS, where the data root is `Documents` itself (see
 
 ## One host process on the desktop
 
-On Windows, macOS and Linux, `run()` in
-[`src-tauri/src/lib.rs`](./src-tauri/src/lib.rs) registers
-`tauri-plugin-single-instance` ahead of every other plugin. A start of the
-host that finds a running copy asks that copy to bring its `main` window
-forward (shown, out of the taskbar or dock, focused) and exits with code 0.
-It does so in the plugin's setup, before it opens a window, reads the data
-root or starts a server. The running copy does nothing else with the second
-start: the host reads no command-line arguments.
+Two processes on one data root would dial the relay for the same tunnels and
+rewrite `servers.json` over each other. On Windows, macOS and Linux, `run()` in
+[`src-tauri/src/lib.rs`](./src-tauri/src/lib.rs) meets a second start with two
+mechanisms, in this order:
 
-The plugin finds the running copy by the app's identifier
-(`io.wildflowerhealth.hostapp`), not by the data root, and each platform has
-its own means:
+1. **The single-instance plugin** (`tauri-plugin-single-instance`, registered
+   ahead of every other plugin) is what the person sees. A start that finds
+   the running copy asks it to bring its `main` window forward (shown, out of
+   the taskbar or dock, focused where the system allows it) and exits with
+   code 0, in the plugin's setup.
+2. **The lock on the data root** is the guarantee. A start the plugin lets
+   through creates the data root and takes an exclusive lock on `host.lock`
+   ([`src-tauri/src/data_root_claim.rs`](./src-tauri/src/data_root_claim.rs)),
+   which it holds for as long as it runs. If another process holds the lock,
+   the start prints one line to stderr and exits with code 1. Started from a
+   menu, that shows the person nothing.
+
+Both come before any window exists and before anything reads the data root.
+Tauri builds the windows only after the lock is taken, so on Linux, where the
+webview keeps its profile under the data root, the profile is opened after it
+too.
+
+### Where the plugin finds the running copy
+
+The plugin looks for the app's identifier (`io.wildflowerhealth.hostapp`), not
+the data root, and each platform has its own means:
 
 | Platform | How a start finds the running copy                                             | Within                                   |
 | -------- | ------------------------------------------------------------------------------ | ---------------------------------------- |
@@ -69,41 +96,47 @@ its own means:
 | Linux    | the name `<identifier>.SingleInstance` on the D-Bus session bus                | one session bus                          |
 | macOS    | a connection to the copy's socket, `/tmp/io_wildflowerhealth_hostapp_si.sock`  | one account (only its owner can connect) |
 
-Nothing in the data root refuses a second process, so where the plugin can't
-find the running copy both run, on the same `servers.json`, each dialling the
-relay for the same tunnels and each ordering its writes only against its own.
-That is the case when:
+It lets a start through to the lock when:
 
-- **Linux has no session bus**, or the connection to it fails for any reason
-  but the name being taken: the start goes ahead as its own process. So does
-  a start on a different session bus from the running copy's (a remote shell
-  with none of its own, say).
+- **Linux has no session bus**, the connection to it fails for any reason but
+  the name being taken, or the start is on a different session bus from the
+  running copy's (a remote shell with its own, say).
 - **Windows finds the mutex and not the window**, which is a running copy
-  still starting or already ending: the start goes ahead as its own process.
-  Two sign-in sessions of one account each get their own copy.
-- **macOS can't connect** for any reason but the socket being absent or
-  unanswered, or the running copy couldn't listen on it: the start goes
-  ahead as its own process. Two starts at the same moment can both find no
-  socket, and both go ahead. Launch Services already brings a running app
-  forward for an ordinary launch, without the plugin; the socket covers a
-  start of the binary itself.
-- **The identifier is shared and the data root is not**, or the reverse. A
-  development build has the installed build's identifier, so `tauri dev`
-  beside an installed host brings the installed one forward and exits. Two
-  processes given different data roots (another `$XDG_DATA_HOME`) are still
-  one app to the plugin, and the second exits.
+  still starting or already ending, or the start is in another sign-in
+  session of the same account.
+- **macOS can't connect** for any reason, the running copy couldn't listen on
+  the socket, or two starts at the same moment both find no socket. Launch
+  Services already brings a running app forward for an ordinary launch; the
+  socket covers a start of the binary itself.
 
-A second start that has found the running copy hands it a message and
-exits. On Windows it waits for the copy to take the message, so a copy that
-has stopped answering keeps it waiting. On Linux it exits whether or not the
-message arrived, so the window may stay where it was.
+A development build has the installed build's identifier, and with it the same
+data root, so `tauri dev` beside an installed host brings the installed one
+forward and exits. Two processes given different data roots (another
+`$XDG_DATA_HOME`) hold different locks but are still one app to the plugin, so
+the second exits.
 
-When the running copy has no `main` window, it logs a warning and shows
-nothing. Closing `main` disposes the Recorder's window and the app exits
-with its last window, so that is a copy on its way out; the second start has
-exited too, and the person starts the host once more.
+A second start that has found the running copy hands it a message. On Windows
+it waits for the copy to take the message, so a copy that has stopped answering
+keeps it waiting. On Linux it exits whether or not the message arrived, so the
+window may stay where it was. The running copy reads nothing from the message:
+the host takes no command-line arguments. With no `main` window, because it is
+still starting or is on its way out, the copy logs a warning and shows nothing.
 
-iOS and Android run one process per app, and the plugin is not built there.
+Whether the window comes forward on Linux is the window manager's choice. Under
+GNOME's (Mutter) on X11 it comes to the front from behind other windows, but a
+minimized one stays minimized and is only marked as wanting attention. On
+Wayland GNOME gives focus only for the activation token the launcher hands the
+second start, which the plugin doesn't pass on, so the window stays where it is.
+
+### The lock file
+
+`host.lock` stays when the process ends; the OS releases the lock however the
+process ends. On a filesystem that can't lock at all, the start goes ahead with
+a warning in the log, and only the plugin is left to stop a second one; any
+other failure to open or lock the file stops the start.
+
+iOS and Android run one process per app: the plugin is not built there, and no
+lock is taken.
 
 ## `servers.json`
 

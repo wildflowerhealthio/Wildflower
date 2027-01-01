@@ -1,5 +1,6 @@
 import { FetchHttpClient, type HttpClient } from '@effect/platform'
 import type { QueryClient } from '@tanstack/react-query'
+import { SignedInFhirBase } from '@wildflowerhealthio/apps-core-js'
 import type { BearerAuthStateStore } from '@wildflowerhealthio/authorization-react'
 import type { Layer } from 'effect'
 
@@ -41,7 +42,10 @@ const apiTransport = (
  * Build the shared `QueryClient` + authed runner threaded into the
  * router context. Page-lifetime; one HTTP layer for every request.
  * Clients are tokenless; the transport addresses each request to the
- * session's server and authenticates it with the session's bearer.
+ * session's server and authenticates it with the session's bearer. The
+ * session's server is also the FHIR base the home screen names its Owner by
+ * and a launched app is sent as `iss` (`SignedInFhirBase`): a Wildflower
+ * server serves FHIR at its root.
  *
  * @param session - The page's session, read lazily on every request (see
  *   {@link apiTransport}).
@@ -63,6 +67,7 @@ const buildAppQueryRuntime = (
   const queryClient = buildQueryClient(onUnauthorized)
   const { runAuthed, runtimeLayer } = buildRunAuthed(
     apiTransport(FetchHttpClient.layer, session),
+    SignedInFhirBase.layerOf(session.serverUrl),
     effectTelemetryLayer
   )
   return { queryClient, runAuthed, runtimeLayer }

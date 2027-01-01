@@ -12,29 +12,22 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  * `system/` rather than `patient/`, because a snapshot holds several people's
  * records and the loader writes them all.
  *
- * The seeded OAuth clients carry exactly this set — the production client
- * (the authorization server migration `0028_rekey_site_app_clients`) and the debug-only dev
- * client in `authorization-server-rust`'s `seed_dev_app_clients`, whose test reads this
- * string out of this file — so
- * a scope added here alone fails `/authorize` against a Wildflower host.
+ * The app's App Catalog entry declares this same set, the scopes the launcher
+ * registers the app with; `app-catalog-web`'s `catalog-registrations.test.ts`
+ * holds the two together. A scope added here alone sends the next sign-in to
+ * the Owner with a warning.
  */
 const SYNTHETIC_DATA_SCOPE =
   'launch openid fhirUser system/Patient.cu system/Practitioner.cu system/DocumentReference.cu system/Observation.cu system/DiagnosticReport.cu system/Medication.cu system/MedicationRequest.cu system/MedicationDispense.cu system/ServiceRequest.cu system/ImagingStudy.cu'
 
 /**
- * The OAuth client the build launches as, which depends on how it is served:
+ * The OAuth client the build signs in as:
  *
- * - A **production** build is published to
- *   `https://synthetic-data.wildflowerhealth.io/` and launches as the
- *   `synthetic-data` tile's client, `225ba6af034a3acec6be7ff8010df67f`.
- * - The **vite dev server** (`vp run -F @wildflowerhealthio/synthetic-data-web dev`, on the port
- *   `dev-app-ports.json` pins) launches as the `synthetic-data-dev`
- *   tile's client, `07a31e58db3367afda5c6480e03ed993`.
- *
- * The ids are random (`openssl rand -hex 16`), not the tile ids. Either way
- * `clientId` equals the app row's `client_id`: a launch checks the caller's
- * grant against that client's scopes, and `/authorize` matches the redirect
- * against that client's registered URIs.
+ * - A **production** build, published to
+ *   `https://synthetic-data.wildflowerhealth.io/`, signs in as the client its App
+ *   Catalog entry preassigns.
+ * - The **vite dev server** signs in as a client no server holds in advance:
+ *   its first sign-in asks the Owner, with a warning.
  */
 const SYNTHETIC_DATA_CLIENT_ID = import.meta.env.DEV
   ? '07a31e58db3367afda5c6480e03ed993'

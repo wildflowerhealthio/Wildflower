@@ -72,12 +72,8 @@ vp build    # production build to dist/
   `oauthClient` returning to that page, so a renamed or new hosted app fails
   there until the file follows. Each first-party entry's `oauthClient`
   (client id, redirect URIs, grant types, `none` as its token endpoint
-  authentication) and scopes are copied from the client the authorization
-  server's migrations seed for the app; the App Catalog
-  (`apps/app-catalog/`) publishes the same registrations, which
-  `authorization-server-rust`'s
-  `app_catalog_preassigns_clients_as_seeded` test holds to those
-  rows. In `suggested_apps.json`, a third-party entry's scopes are copied by
+  authentication) and scopes are the app's in the App Catalog
+  (`apps/app-catalog/`), copied by hand. In `suggested_apps.json`, a third-party entry's scopes are copied by
   hand from the app.
 
 ## Styling conventions

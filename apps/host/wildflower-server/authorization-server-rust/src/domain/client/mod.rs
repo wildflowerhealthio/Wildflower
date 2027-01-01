@@ -12,7 +12,7 @@ use chrono::{DateTime, Utc};
 use diesel::prelude::{Insertable, Queryable, Selectable};
 use url::Url;
 
-use crate::db::clients::{clients, JsonAllowedGrantTypes, JsonUrls};
+use crate::db::clients::{clients, JsonAllowedGrantTypes, JsonUrls, OptionalUrl};
 use crate::db::shared::JsonStrings;
 
 pub use kind::{AllowedGrantType, ClientKind};
@@ -62,6 +62,15 @@ pub struct Client {
     /// registration endpoint (RFC 7591 `software_id`); `None` when no
     /// registration there named one.
     pub software_id: Option<String>,
+    /// The page that starts the client's sign-in when a launcher opens it with
+    /// `iss` and `launch` (OpenID Connect's `initiate_login_uri`; a SMART
+    /// app's launch URL), as its registration gave it; `None` when it gave
+    /// none, and the client can't be launched from here.
+    #[diesel(serialize_as = OptionalUrl, deserialize_as = OptionalUrl)]
+    pub initiate_login_uri: Option<Url>,
+    /// The client's logo (RFC 7591 `logo_uri`), as its registration gave it.
+    #[diesel(serialize_as = OptionalUrl, deserialize_as = OptionalUrl)]
+    pub logo_uri: Option<Url>,
     /// How long the client's refresh-token families last. Set when the client
     /// is registered and changed only by the Owner, so neither boot-time
     /// seeding nor an approval that widens the registration rewrites it.

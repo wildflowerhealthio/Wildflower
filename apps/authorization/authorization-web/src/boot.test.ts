@@ -79,6 +79,7 @@ const SERVER_URL = 'https://pavlov.wildflowerhealth.io'
 const wildflowerConfiguration = {
   issuer: SERVER_URL,
   authorization_endpoint: `${SERVER_URL}/oauth/authorize`,
+  authorization_response_iss_parameter_supported: true,
   token_endpoint: `${SERVER_URL}/oauth/token`,
   wildflower_authorization_api: `${SERVER_URL}/authorization/`,
   capabilities: ['wildflower-server'],

@@ -6,25 +6,22 @@ import {
   Load,
   type PlannedWorkout,
 } from '@wildflowerhealthio/strength-core'
-import { type FinishedWorkout, WorkoutSubmission } from '@wildflowerhealthio/watch-lifts-core-js'
-import { DateTime, Match, Option } from 'effect'
+import { WorkoutSubmission } from '@wildflowerhealthio/watch-lifts-core-js'
+import { Match, Option } from 'effect'
 import { Fragment, useEffect, useRef, useState, type JSX } from 'react'
 
+import { dayTextOf } from './day-text.ts'
 import { type ExerciseSets, exerciseSetsOf, notCleanTextOf } from './exercise-sets.ts'
 import { loadTextOf } from './load-text.ts'
 import { PageAction } from './page-action.tsx'
 import { SetsToCheck } from './sets-to-check.tsx'
-import type { WaitingWorkoutWrite, WorkoutWrite, WriteFailure } from './write-waiting-workouts.ts'
+import {
+  isOnRecord,
+  type WaitingWorkoutWrite,
+  type WorkoutWrite,
+  type WriteFailure,
+} from './write-waiting-workouts.ts'
 import styles from './waiting-workout-article.module.css'
-
-/** The day a workout started, where the phone is: `Thu, Dec 24`. */
-const dayTextOf = ({ startedAt }: FinishedWorkout.Type): string =>
-  DateTime.formatLocal(DateTime.unsafeMake(startedAt * 1000), {
-    locale: 'en-US',
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  })
 
 /** What to do about a workout the page can't write, after why. */
 const ENTER_IT_IN_STRENGTH =
@@ -86,10 +83,24 @@ interface WriteStatus {
   readonly isProblem: boolean
 }
 
+/**
+ * What the page says of a workout removed from the phone; of one whose save
+ * failed, that it may be on the record all the same.
+ */
+const removedStatusOf = (workoutWrite: WorkoutWrite, lifterName: string): WriteStatus => ({
+  text: [
+    'Will be removed from this phone when you send a session or press Done.',
+    ...(workoutWrite._tag === 'Unsaved' && Option.isSome(workoutWrite.saveFailure)
+      ? [`The save that failed may have reached ${lifterName}'s record: look there first.`]
+      : []),
+  ].join(' '),
+  isProblem: false,
+})
+
 /** What the page says of a workout past the check, or `None` for one waiting to be checked and saved. */
 const writeStatusOf = (
   workoutWrite: WorkoutWrite,
-  { lifterName, isRemoved }: { readonly lifterName: string; readonly isRemoved: boolean }
+  lifterName: string
 ): Option.Option<WriteStatus> =>
   Match.value(workoutWrite).pipe(
     Match.tagsExhaustive({
@@ -103,14 +114,7 @@ const writeStatusOf = (
       AlreadyWritten: () =>
         Option.some({ text: `Saved to ${lifterName}'s record earlier.`, isProblem: false }),
       Refused: ({ refusal }) =>
-        Option.some(
-          isRemoved
-            ? {
-                text: 'Will be removed from this phone when you send a session or press Done.',
-                isProblem: false,
-              }
-            : { text: refusalMessage(refusal, lifterName), isProblem: true }
-        ),
+        Option.some({ text: refusalMessage(refusal, lifterName), isProblem: true }),
       Failed: ({ error }) => Option.some(notSavedYet(error)),
     })
   )
@@ -126,6 +130,8 @@ interface WaitingWorkoutArticleProps {
   readonly waitingWorkoutWrite: WaitingWorkoutWrite
   /** Whether the user has had this workout taken off the phone at the next hand-back. */
   readonly isRemoved: boolean
+  /** Whether it can be removed, or kept after all, now. */
+  readonly canChangeRemoval: boolean
   readonly onRemovedChange: (isRemoved: boolean) => void
   /** Whether its save is under way. */
   readonly isSaving: boolean
@@ -180,13 +186,16 @@ const RepsTable = ({
  * why and shows its reps, so it can be entered by hand.
  *
  * @remarks
- * Only a refused workout can be removed from the phone: a failed one may yet
- * be written, and the others are gone from it anyway. Removing takes effect at
- * the next hand-back and can be undone until then.
+ * Any not on the record can be removed from the phone: it then shows its reps,
+ * as changed, so it can be entered by hand, and keeps the changes should it be
+ * kept after all. Removing takes effect at the next hand-back and can be
+ * undone until then. Its button stays in one place, removed or not, so focus
+ * stays on it.
  */
 const WaitingWorkoutArticle = ({
   waitingWorkoutWrite: { waiting, workoutWrite },
   isRemoved,
+  canChangeRemoval,
   onRemovedChange,
   isSaving,
   isSaveMain,
@@ -209,7 +218,9 @@ const WaitingWorkoutArticle = ({
     if (workoutWrite._tag === 'Unsaved') saveButtonRef.current?.focus()
     else headingRef.current?.focus()
   }, [isSaving, workoutWrite._tag])
-  const writeStatus = writeStatusOf(workoutWrite, { lifterName, isRemoved })
+  const writeStatus = isRemoved
+    ? Option.some(removedStatusOf(workoutWrite, lifterName))
+    : writeStatusOf(workoutWrite, lifterName)
   const statusLine = writeStatus.pipe(
     Option.map(({ text, isProblem }) =>
       isProblem ? (
@@ -228,100 +239,104 @@ const WaitingWorkoutArticle = ({
         {lifterName}, {dayTextOf(finishedWorkout)}
       </h3>
       {statusLine}
-      {Match.value(workoutWrite).pipe(
-        Match.tag('Unsaved', ({ submission, saveFailure }) => {
-          const checked = Option.getOrElse(changed, () => submission)
-          return (
-            <>
-              <SetsToCheck
-                exerciseSets={exerciseSetsOf(waiting, Option.some(checked))}
-                disabled={isSaving || Option.isSome(saveFailure)}
-                changeSet={(setChange) => {
-                  setChanged((before) =>
-                    Option.orElse(
-                      WorkoutSubmission.changeSet(
-                        Option.getOrElse(before, () => submission),
-                        setChange
-                      ),
-                      () => before
+      {isRemoved ? (
+        <RepsTable exerciseSets={exerciseSetsOf(waiting, changed)} />
+      ) : (
+        Match.value(workoutWrite).pipe(
+          Match.tag('Unsaved', ({ submission, saveFailure }) => {
+            const checked = Option.getOrElse(changed, () => submission)
+            return (
+              <>
+                <SetsToCheck
+                  exerciseSets={exerciseSetsOf(waiting, Option.some(checked))}
+                  disabled={isSaving || Option.isSome(saveFailure)}
+                  changeSet={(setChange) => {
+                    setChanged((before) =>
+                      Option.orElse(
+                        WorkoutSubmission.changeSet(
+                          Option.getOrElse(before, () => submission),
+                          setChange
+                        ),
+                        () => before
+                      )
                     )
-                  )
-                }}
-              />
-              {saveFailure.pipe(
-                Option.map((error) => (
-                  <Fragment key="save-failure">
-                    <ErrorBanner error={notSavedYet(error).text} />
-                    <p className="text-body-3">
-                      The sets stay as they were sent: that save may have reached the record.
-                    </p>
-                  </Fragment>
-                )),
-                Option.getOrNull
-              )}
-              {Option.isNone(saveFailure) && (
-                <p className="text-body-3">Check the sets, then save.</p>
-              )}
-              <PageAction
-                ref={saveButtonRef}
-                isMain={isSaveMain}
-                disabled={isSaving}
-                onClick={() => {
-                  isSavePressedRef.current = true
-                  void save(checked)
-                }}
-              >
-                {Match.value({ isSaving, hasFailed: Option.isSome(saveFailure) }).pipe(
-                  Match.when({ isSaving: true }, () => 'Saving…'),
-                  Match.when({ hasFailed: true }, () => 'Try saving again'),
-                  Match.orElse(() => `Save to ${lifterName}'s record`)
+                  }}
+                />
+                {saveFailure.pipe(
+                  Option.map((error) => (
+                    <Fragment key="save-failure">
+                      <ErrorBanner error={notSavedYet(error).text} />
+                      <p className="text-body-3">
+                        The sets stay as they were sent: that save may have reached the record.
+                      </p>
+                    </Fragment>
+                  )),
+                  Option.getOrNull
                 )}
-              </PageAction>
+                {Option.isNone(saveFailure) && (
+                  <p className="text-body-3">Check the sets, then save.</p>
+                )}
+                <PageAction
+                  ref={saveButtonRef}
+                  isMain={isSaveMain}
+                  disabled={isSaving}
+                  onClick={() => {
+                    isSavePressedRef.current = true
+                    void save(checked)
+                  }}
+                >
+                  {Match.value({ isSaving, hasFailed: Option.isSome(saveFailure) }).pipe(
+                    Match.when({ isSaving: true }, () => 'Saving…'),
+                    Match.when({ hasFailed: true }, () => 'Try saving again'),
+                    Match.orElse(() => `Save to ${lifterName}'s record`)
+                  )}
+                </PageAction>
+              </>
+            )
+          }),
+          Match.tag('Written', ({ submitted }) => (
+            <>
+              <p className="text-body-3">Next time: {nextLoadsText(submitted)}.</p>
+              <details className={styles['waiting-workout-article__reps']}>
+                <summary
+                  className={cn(styles['waiting-workout-article__reps-summary'], 'text-body-3')}
+                >
+                  {lifterName}&apos;s reps
+                </summary>
+                <RepsTable exerciseSets={exerciseSetsOf(waiting, changed)} />
+              </details>
             </>
-          )
-        }),
-        Match.tag('Written', ({ submitted }) => (
-          <>
-            <p className="text-body-3">Next time: {nextLoadsText(submitted)}.</p>
+          )),
+          Match.tag('AlreadyWritten', () => (
             <details className={styles['waiting-workout-article__reps']}>
               <summary
                 className={cn(styles['waiting-workout-article__reps-summary'], 'text-body-3')}
               >
-                {lifterName}&apos;s reps
+                {lifterName}&apos;s reps as the watch sent them
               </summary>
-              <RepsTable exerciseSets={exerciseSetsOf(waiting, changed)} />
+              <RepsTable exerciseSets={exerciseSetsOf(waiting, Option.none())} />
             </details>
-          </>
-        )),
-        Match.tag('AlreadyWritten', () => (
-          <details className={styles['waiting-workout-article__reps']}>
-            <summary className={cn(styles['waiting-workout-article__reps-summary'], 'text-body-3')}>
-              {lifterName}&apos;s reps as the watch sent them
-            </summary>
-            <RepsTable exerciseSets={exerciseSetsOf(waiting, Option.none())} />
-          </details>
-        )),
-        Match.tag('Refused', () => (
-          <>
+          )),
+          Match.tag('Refused', 'AfterUnsaved', 'Failed', () => (
             <RepsTable exerciseSets={exerciseSetsOf(waiting, changed)} />
-            <button
-              type="button"
-              className="button-2"
-              onClick={() => {
-                onRemovedChange(!isRemoved)
-              }}
-            >
-              {isRemoved ? 'Keep on this phone' : 'Remove from this phone'}
-            </button>
-          </>
-        )),
-        Match.tag('AfterUnsaved', 'Failed', () => (
-          <RepsTable exerciseSets={exerciseSetsOf(waiting, Option.none())} />
-        )),
-        Match.exhaustive
+          )),
+          Match.exhaustive
+        )
+      )}
+      {!isOnRecord(workoutWrite) && (
+        <button
+          type="button"
+          className="button-2"
+          disabled={!canChangeRemoval}
+          onClick={() => {
+            onRemovedChange(!isRemoved)
+          }}
+        >
+          {isRemoved ? 'Keep on this phone' : 'Remove from this phone'}
+        </button>
       )}
     </article>
   )
 }
 
-export { WaitingWorkoutArticle, type WaitingWorkoutArticleProps }
+export { RepsTable, WaitingWorkoutArticle, type WaitingWorkoutArticleProps }

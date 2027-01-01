@@ -28,6 +28,17 @@ const OAuthConsentRegistrationSchema = Schema.Union(
   })
 )
 
+/**
+ * The `patient/` scopes an app's standing grant already holds, and the
+ * patients they reach today. A grant holds one set of scopes for whichever
+ * patient its latest approval named, so approving for a patient outside
+ * `patients` brings that patient all of `scopes`, whatever else is approved.
+ */
+const StandingPatientAccessSchema = Schema.Struct({
+  patients: Schema.Array(Schema.String),
+  scopes: Schema.Array(Schema.String),
+})
+
 const OAuthConsentSchema = Schema.Struct({
   id: Schema.String,
   clientId: Schema.String,
@@ -60,6 +71,14 @@ const OAuthConsentSchema = Schema.Struct({
    * asks the server's Owner in place of Allow.
    */
   missingApprovalScopes: Schema.Array(Schema.String),
+  /**
+   * What the app's standing grant already holds for a patient — see
+   * {@link StandingPatientAccessSchema}. `null` when the app has no standing
+   * grant, or one with no `patient/` scope. Drives the card's notice that
+   * this access will reach a newly named patient, and gates whether
+   * {@link ApproveOAuthConsentBody.acknowledgedPatientChange} is required.
+   */
+  standingPatientAccess: Schema.NullOr(StandingPatientAccessSchema),
 })
 
 const ApproveOAuthConsentBody = Schema.Struct({
@@ -73,6 +92,14 @@ const ApproveOAuthConsentBody = Schema.Struct({
    * was shown (the `registered` case).
    */
   acknowledgedRegistrationChange: Schema.Boolean,
+  /**
+   * Whether the Owner ticked the acknowledgment that the access the app
+   * already holds will reach the patient this approval names. Required (and
+   * enforced server-side) whenever `patient` is set and is not one of the
+   * consent's `standingPatientAccess.patients`; ignored otherwise. Send
+   * `false` when no acknowledgment was shown.
+   */
+  acknowledgedPatientChange: Schema.Boolean,
 })
 
 /**
@@ -115,6 +142,16 @@ const LaunchPatientMismatchSchema = Schema.Struct({
   id: Schema.String,
 })
 
+/**
+ * Returned when an approval names a patient the standing grant's `patient/`
+ * scopes don't reach yet (see {@link StandingPatientAccessSchema}) without
+ * `acknowledgedPatientChange: true`. Nothing is written.
+ */
+const PatientChangeNotAcknowledgedSchema = Schema.Struct({
+  error: Schema.Literal('PatientChangeNotAcknowledged'),
+  id: Schema.String,
+})
+
 const httpApiGroup = HttpApiGroup.make('oauth-consent', { topLevel: false })
   .add(
     HttpApiEndpoint.get('GetOAuthConsent', '/oauth-consents/:id')
@@ -130,6 +167,7 @@ const httpApiGroup = HttpApiGroup.make('oauth-consent', { topLevel: false })
       .addError(OAuthConsentNotFoundSchema, { status: 404 })
       .addError(RegistrationNotAcknowledgedSchema, { status: 409 })
       .addError(LaunchPatientMismatchSchema, { status: 409 })
+      .addError(PatientChangeNotAcknowledgedSchema, { status: 409 })
   )
   .add(
     HttpApiEndpoint.post('DenyOAuthConsent', '/oauth-consents/:id/deny')
@@ -166,5 +204,7 @@ export {
   OAuthConsentNotFoundSchema,
   RegistrationNotAcknowledgedSchema,
   LaunchPatientMismatchSchema,
+  PatientChangeNotAcknowledgedSchema,
+  StandingPatientAccessSchema,
   ApproveOAuthConsentBody,
 }

@@ -13,6 +13,39 @@ import { Schema } from 'effect'
 import * as RefreshPolicy from './refresh-policy.ts'
 
 /**
+ * A reason the server keeps a client that this app doesn't know, from a newer
+ * server. It still means the registration endpoint refuses the client, so it
+ * is never read as `null`.
+ */
+const UnrecognisedKeptReasonSchema = Schema.TaggedStruct('UnrecognisedKeptReason', {
+  reason: Schema.String,
+})
+
+/**
+ * Why the server keeps a client: `server_defined` or `host_ensured`, the
+ * registration endpoint's refusals, or any other reason a newer server gives,
+ * as {@link UnrecognisedKeptReasonSchema}. Tolerant so that one new reason
+ * doesn't fail the whole list; on the wire it is a string either way.
+ */
+const KeptSchema = Schema.Union(
+  Schema.Literal('server_defined', 'host_ensured'),
+  Schema.transform(Schema.String, Schema.typeSchema(UnrecognisedKeptReasonSchema), {
+    strict: true,
+    decode: (reason) => UnrecognisedKeptReasonSchema.make({ reason }),
+    encode: ({ reason }) => reason,
+  })
+).annotations({ jsonSchema: { type: 'string' } })
+
+/**
+ * A URL the client's registration gave, or `null` when it gave none, which the
+ * server says by leaving the key out. So does a server too old to have the
+ * key, and this app keeps working with it.
+ */
+const RegisteredUrlSchema = Schema.optionalWith(Schema.NullOr(Schema.String), {
+  default: () => null,
+})
+
+/**
  * One client as `GET /authorization/clients` returns it.
  *
  * - `clientId` is random and opaque; `name` is what a reader is shown
@@ -20,9 +53,16 @@ import * as RefreshPolicy from './refresh-policy.ts'
  * - `disabledAt` is when the Owner disabled the client, and `null` while it's
  *   enabled. While it's set, `/oauth/authorize` and `/oauth/token` refuse the
  *   client.
+ * - `softwareId` is the HALO catalog entry the client was registered for, and
+ *   `null` when no registration named one.
+ * - `initiateLoginUri` is the page a launcher opens to launch the client (a
+ *   SMART app's launch URL), and `logoUri` its logo ({@link RegisteredUrlSchema}).
  * - `essential` marks a client the Owner can't lose without being stuck — the
- *   Wildflower host app's and the browser-session client — which can't be
- *   disabled.
+ *   Wildflower host app's, the browser-session client, the Launcher's and the
+ *   Authorization app's — which can't be disabled.
+ * - `kept` says why the server keeps the client, which the registration
+ *   endpoint won't register over or delete ({@link KeptSchema}), and `null`
+ *   for a client it will.
  * - `refreshPolicy` is how long the client's sign-ins last once it has signed
  *   in ({@link RefreshPolicy.Schema}).
  */
@@ -35,7 +75,11 @@ const ClientSchema = Schema.Struct({
   allowedGrantTypes: Schema.Array(Schema.String),
   registeredAt: Schema.DateTimeUtc,
   disabledAt: Schema.NullOr(Schema.DateTimeUtc),
+  softwareId: Schema.NullOr(Schema.String),
+  initiateLoginUri: RegisteredUrlSchema,
+  logoUri: RegisteredUrlSchema,
   essential: Schema.Boolean,
+  kept: Schema.NullOr(KeptSchema),
   refreshPolicy: RefreshPolicy.Schema,
 })
 

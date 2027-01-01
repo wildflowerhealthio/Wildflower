@@ -5,13 +5,12 @@ The static API console published at
 [Scalar](https://scalar.com) reference for the Wildflower server's HTTP API,
 pointed at whichever running server the reader chooses.
 
-It documents five slices, one sidebar group each, from the **committed OpenAPI
+It documents four slices, one sidebar group each, from the **committed OpenAPI
 snapshots**:
 
 | Sidebar group            | Snapshot                                                                                                |
 | ------------------------ | ------------------------------------------------------------------------------------------------------- |
 | Wildflower Authorization | `apps/host/wildflower-server/authorization-server-rust/openapi/authorization-server-oauth.openapi.json` |
-| Apps                     | `apps/host/wildflower-server/apps-rust/openapi/apps.openapi.json`                                       |
 | Databases                | `apps/host/wildflower-server/databases-rust/openapi/databases.openapi.json`                             |
 | Request log              | `apps/host/wildflower-server/request-log-rust/openapi/request-log.openapi.json`                         |
 | FHIR R4                  | `slices/fhir/fhir-r4/openapi/fhir-r4.openapi.json`                                                      |
@@ -134,8 +133,9 @@ works from wherever the console is served").
    allowed to request. The Owner approves (or narrows) it on the server's own
    consent page; `allowed_scopes` is only the ceiling, so the grant is whatever
    they agree to.
-3. **Redemption.** The server sends the browser back with `code` + `state`, the
-   console checks the `state` against what it stashed, redeems the code at the
+3. **Redemption.** The server sends the browser back with `code`, `state` and
+   `iss`, the console checks the `state` against what it stashed and the `iss`
+   as `authorization-core` does (RFC 9207), redeems the code at the
    `token_endpoint` with the PKCE verifier (no client secret — a static page
    keeps none), and prefills every source's bearer field with the access token.
    The authorization response is stripped from the address bar immediately,
@@ -165,13 +165,13 @@ not a return leg" is an `Option`, not a failure. `main.ts` is the only place an
 Effect is run: one handler renders any error's `reason` on the status line.
 
 Scalar's own OAuth2 support is deliberately **not** used. It authorizes
-per-document, so a five-slice console would ask the reader to sign in five times;
+per-document, so a four-slice console would ask the reader to sign in four times;
 it drives the flow through a popup whose location it polls, which would boot a
 second copy of this bundle inside the popup; and it generates `state` with
 `Math.random`. The flow above is a few hundred lines of dependency-free code in
 `authorization-core/smart-client` (`smart-discovery.ts`, `pkce.ts`,
 `authorization-flow.ts`, `sign-in.ts`), all unit-tested there and shared with the
-hosted launcher, and it puts one token into all five documents through Scalar's
+hosted launcher, and it puts one token into all four documents through Scalar's
 `authentication` configuration block. This console supplies the app-specific
 half — client id, scopes and the `sessionStorage` key the retained sign-in
 request is namespaced under — from `src/smart-client.ts`, and derives its
@@ -199,11 +199,11 @@ the tab does the same. The spirit is the embedded store's in
 [Auth Token Storage Explanation](../../slices/authorization/docs/Auth%20Token%20Storage%20Explanation.md).
 
 The one thing that does touch `sessionStorage` is the retained sign-in request —
-the PKCE verifier, the `state` and the target server — because a full-page
-redirect leaves nowhere else to keep it. It holds no credential, and it is
-deleted the moment the console comes back, before the code is redeemed. Any
-refresh token the server returns is discarded: there is no session to refresh
-into.
+the PKCE verifier, the `state`, the target server and what its response must say
+about its issuer — because a full-page redirect leaves nowhere else to keep it.
+It holds no credential, and it is deleted the moment the console comes back,
+before the code is redeemed. Any refresh token the server returns is discarded:
+there is no session to refresh into.
 
 ### Sign-in works from wherever the console is served
 

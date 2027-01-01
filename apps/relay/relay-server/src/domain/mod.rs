@@ -41,8 +41,7 @@ mod tunnel_error;
 mod tunnel_store;
 // The in-memory `FakeTunnelStore` the capability tests drive, plus the
 // `stored_tunnel` builder the `db` and registry tests seed from too. At the
-// domain root (not under `capabilities`) since it's reused above that layer
-// — the apps-rust `domain::test_fake` placement.
+// domain root (not under `capabilities`) since it's reused above that layer.
 #[cfg(test)]
 pub(crate) mod test_fake;
 

@@ -44,7 +44,7 @@ The maintainer reads names first, then asks what each new concept is for:
 
 ### 2.5 HTTP and resource design
 
-- **APIs are resource-shaped.** A PATCH on the field that changes, not an enable/disable verb; `PUT /home-screen` with the whole ordered array so ordering is atomic. Disabling is a timestamp the server clamps to now; enabling sets it to null (#258, #736).
+- **APIs are resource-shaped.** A PATCH on the field that changes, not an enable/disable verb; a list is one `PUT` of the whole ordered array, so ordering is atomic. Disabling is a timestamp the server clamps to now; enabling sets it to null (#258, #736).
 - **Match the RFC's vocabulary.** "I want to match them fairly exactly." Device flow, not "out of band"; the spec's error codes (`invalid_grant`) and required headers (#19, #149).
 - **Status codes are exact and declared.** A 404 is a 404; a client declares the 204 and 302 it accepts. A trailing slash in a route table is a fault (#253, #258).
 

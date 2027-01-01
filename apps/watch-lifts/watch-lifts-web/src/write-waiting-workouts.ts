@@ -172,39 +172,64 @@ const checkWaitingWorkout = (
   })
 
 /**
- * Check one lifter's waiting workouts, in the order performed, writing
- * nothing: each decides the loads the next was planned at, so once one is
- * unsaved the later ones wait for it, and once one fails they fail with it.
+ * Check one lifter's waiting workouts, writing nothing, each on its own
+ * against the record as it stands, in the order performed: {@link inTurn}
+ * says which wait for an earlier one.
  */
 const checkWaitingWorkouts = (
   waitingOfLifter: ReadonlyArray<FinishedWorkout.Waiting>
 ): Effect.Effect<ReadonlyArray<WaitingWorkoutWrite>, never, SmartServices> =>
-  Effect.reduce(
-    WorkoutSubmission.inOrderPerformed(waitingOfLifter),
-    Arr.empty<WaitingWorkoutWrite>(),
-    (earlier, waiting) =>
-      pipe(
-        Arr.last(earlier),
-        Option.map(({ workoutWrite }) => workoutWrite),
-        Option.flatMap((earlierWrite) =>
-          Match.value(earlierWrite).pipe(
-            Match.tag('Failed', (earlierFailure) => Option.some<WorkoutWrite>(earlierFailure)),
-            Match.tag('Unsaved', 'AfterUnsaved', () =>
-              Option.some<WorkoutWrite>(WorkoutWrite.AfterUnsaved())
-            ),
-            Match.orElse(() => Option.none<WorkoutWrite>())
-          )
-        ),
-        Option.match({
-          onNone: () => checkWaitingWorkout(waiting),
-          onSome: (waitsOnEarlier) => Effect.succeed(waitsOnEarlier),
-        }),
-        Effect.map((workoutWrite) => [...earlier, { waiting, workoutWrite }])
-      )
+  Effect.forEach(WorkoutSubmission.inOrderPerformed(waitingOfLifter), (waiting) =>
+    Effect.map(checkWaitingWorkout(waiting), (workoutWrite) => ({ waiting, workoutWrite }))
   )
+
+/**
+ * One lifter's workouts, in the order performed, each as it stands in turn:
+ * each decides the loads the next was planned at, so once one is unsaved, or
+ * its save is under way, the later ones wait for it, and once one has failed
+ * they fail with it. One on the record stays so, whatever came before it,
+ * and passes on what holds the later ones back. One removed from the phone
+ * holds nothing back, as if it were not there, and keeps its own write.
+ */
+const inTurn = (
+  writesOfLifter: ReadonlyArray<WaitingWorkoutWrite>,
+  {
+    isRemoved,
+    isSaving,
+  }: {
+    readonly isRemoved: (id: FinishedWorkout.Id) => boolean
+    readonly isSaving: (id: FinishedWorkout.Id) => boolean
+  }
+): ReadonlyArray<WaitingWorkoutWrite> =>
+  Arr.mapAccum(
+    writesOfLifter,
+    Option.none<WorkoutWrite>(),
+    (heldBackAs, ownWrite): [Option.Option<WorkoutWrite>, WaitingWorkoutWrite] => {
+      const { finishedWorkout } = ownWrite.waiting
+      if (isRemoved(finishedWorkout)) return [heldBackAs, ownWrite]
+      const workoutWrite = isOnRecord(ownWrite.workoutWrite)
+        ? ownWrite.workoutWrite
+        : Option.getOrElse(heldBackAs, () => ownWrite.workoutWrite)
+      const laterHeldBackAs = Match.value(workoutWrite).pipe(
+        Match.tag('Failed', (failure) => Option.some<WorkoutWrite>(failure)),
+        Match.tag('Unsaved', 'AfterUnsaved', () =>
+          Option.some<WorkoutWrite>(WorkoutWrite.AfterUnsaved())
+        ),
+        Match.orElse(() =>
+          Option.orElse(heldBackAs, () =>
+            isSaving(finishedWorkout)
+              ? Option.some<WorkoutWrite>(WorkoutWrite.AfterUnsaved())
+              : Option.none()
+          )
+        )
+      )
+      return [laterHeldBackAs, { waiting: ownWrite.waiting, workoutWrite }]
+    }
+  )[1]
 
 export {
   checkWaitingWorkouts,
+  inTurn,
   isOnRecord,
   isUnsaved,
   saveSubmission,

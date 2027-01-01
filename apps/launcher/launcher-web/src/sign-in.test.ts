@@ -216,7 +216,11 @@ describe('finishSignIn', () => {
     const state = new URL(started.value).searchParams.get('state') ?? ''
 
     // Act — the callback lands on the app root with the code and state.
-    const completed = await finishSignIn(`?code=the-code&state=${state}`, page, '/')
+    const completed = await finishSignIn(
+      `?code=the-code&state=${state}&iss=${encodeURIComponent(SERVER_URL)}`,
+      page,
+      '/'
+    )
 
     // Assert — the return path the sign-in started with rides back on the
     // session, since the callback URL carries no query of its own.
@@ -251,15 +255,25 @@ describe('finishSignIn', () => {
 
   it('reports the server’s refusal as a reason', async () => {
     // Arrange
-    const page = pageAt('https://wildflowerhealth.io/', { fetch: neverCalled })
+    const page = pageAt('https://wildflowerhealth.io/', {
+      fetch: discoveryOnly(),
+      sessionStorage: memoryStore(),
+    })
+    const started = await startSignIn(SERVER_URL, page, '/')
+    if (started.tag !== 'Ok') throw new Error(started.reason)
+    const state = new URL(started.value).searchParams.get('state') ?? ''
 
     // Act — the authorization server bounced the request back as an error.
-    const completed = await finishSignIn('?error=access_denied&state=whatever', page, '/')
+    const completed = await finishSignIn(
+      `?error=access_denied&state=${state}&iss=${encodeURIComponent(SERVER_URL)}`,
+      page,
+      '/'
+    )
 
     // Assert
     expect(completed.tag).toBe('Failed')
     if (completed.tag !== 'Failed') return
-    expect(completed.problem.reason.length).toBeGreaterThan(0)
+    expect(completed.problem.reason).toBe('The server refused the sign-in: access_denied.')
   })
 
   it('names the server a failed return leg was signing in to', async () => {
@@ -285,7 +299,11 @@ describe('finishSignIn', () => {
     const state = new URL(started.value).searchParams.get('state') ?? ''
 
     // Act
-    const completed = await finishSignIn(`?code=the-code&state=${state}`, page, '/')
+    const completed = await finishSignIn(
+      `?code=the-code&state=${state}&iss=${encodeURIComponent(SERVER_URL)}`,
+      page,
+      '/'
+    )
 
     // Assert
     expect(completed.tag).toBe('Failed')
@@ -553,7 +571,9 @@ const discoveryOnly = (): typeof globalThis.fetch => (input) => {
   if (url.endsWith('/.well-known/smart-configuration')) {
     return Promise.resolve(
       jsonResponse({
+        issuer: SERVER_URL,
         authorization_endpoint: `${SERVER_URL}/oauth/authorize`,
+        authorization_response_iss_parameter_supported: true,
         token_endpoint: `${SERVER_URL}/oauth/token`,
         capabilities: [WILDFLOWER_SERVER_CAPABILITY],
       })

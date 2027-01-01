@@ -58,6 +58,8 @@ wildflowerhealthio-tunnel = { path = "../../wildflower-server/tunnel-rust" }
 # The Wildflower server's config and ports, which the host builds.
 wildflowerhealthio-wildflower-server = { path = "../../wildflower-server/wildflower-server-rust" }
 anyhow.workspace = true
+# `ClaimError`'s `Display`/`source`, the line a refused start prints.
+thiserror = "2"
 # Typed loopback base URL for the server's `ServerRuntimeConfig`.
 url = "2"
 tauri-plugin-log = "2"

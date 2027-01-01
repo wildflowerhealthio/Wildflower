@@ -1,8 +1,7 @@
 # AGENTS.md — apps/importer-web
 
 The Importer, shipped as a SMART-on-FHIR app served from its own
-origin on GitHub Pages (<https://importer.wildflowerhealth.io/>), with a debug-only dev row for local
-development. It pairs
+origin on GitHub Pages (<https://importer.wildflowerhealth.io/>). It pairs
 [`importer-react`](../../slices/importer/importer-react/AGENTS.md)'s
 `ImporterScreen` with
 [`anonymizer-react`](../../slices/anonymizer/anonymizer-react/AGENTS.md)'s
@@ -22,12 +21,8 @@ SMART-built context, and a standalone
 `ConnectMenu` beside the EHR launch. **Unlike the read-only SMART apps, this app
 writes.** Everything that follows from that is called out below.
 
-The npm package is `importer-web`. The app's tile id is `importer`, its
-published path segment, as `medications` is the medications app's; its OAuth
-`client_id` is a random id, `165cd26573e5ac72378e6ad2d2198330`. The debug-only
-dev row is `importer-dev`, whose client is `57268ff88aea38d6a22de56ae53e2c28`.
-Those identities are load-bearing — see
-[Seeded registration](#seeded-registration).
+The npm package is `importer-web`. See [Registration](#registration) for its
+OAuth client.
 
 ## Layout
 
@@ -67,12 +62,11 @@ Two facts about an app served off its own origin drive everything in that
 runtime:
 
 - **It is served from a different origin than the API** — the published Pages
-  site (`https://importer.wildflowerhealth.io/`) in production, or the
-  loopback dev origin (`http://localhost:5193/`) under the debug-only
-  `importer-dev` row. The typed FHIR client emits _relative_ paths
-  (`/DocumentReference`), which would resolve against the app's own
-  origin and 404. So the layer prefixes them with the FHIR base the SMART
-  handshake named.
+  site (`https://importer.wildflowerhealth.io/`) in production, or the loopback
+  dev origin (`http://localhost:5193/`) under the vite dev server. The typed
+  FHIR client emits _relative_ paths (`/DocumentReference`), which would resolve
+  against the app's own origin and 404. So the layer prefixes them with the FHIR
+  base the SMART handshake named.
 - **The granted SMART token is its only credential.** So this app
   authenticates the way any SMART app does — with the token it was granted,
   attached as a bearer header.
@@ -93,10 +87,9 @@ launch, whose redirect URI is the app directory.
 
 The app is reachable two ways, both wired here:
 
-- **EHR launch** — the homescreen tile (the `importer` row) opens the app
-  root with `iss={origin}` and a `launch`, and `SmartAppRoot` starts the
-  SMART authorize redirect against that FHIR base at once. The app root is the
-  redirect target too.
+- **EHR launch** — the launcher's home-screen tile opens the app root with `iss`
+  and a `launch`, and `SmartAppRoot` starts the SMART authorize redirect against
+  that FHIR base at once. The app root is the redirect target too.
 - **Standalone launch** — a visitor lands on the published `index.html` directly.
   With no OAuth callback in the URL, `app-root.tsx`'s `AppRoot` (the shared
   `SmartAppRoot` from `smart-app-react`) renders `SiteHeader` +
@@ -106,11 +99,10 @@ The app is reachable two ways, both wired here:
   sign-in's return and the bare visit apart; a return's branch renders
   `BrandBar` + `App` instead.
 
-Both run through the one registered client (the `importer` tile's, or the
-`importer-dev` tile's in a vite dev build), whose redirect URI is the app root — so the same handshake
-completion path serves both.
+Both sign in as the one client, whose redirect URI is the app root, so the same
+handshake completion path serves both.
 
-## Scopes: this app writes, and the two sides must match exactly
+## Scopes: this app writes, and the App Catalog entry must match
 
 `src/config.ts` requests (in `smartRegistration`, for either launch):
 
@@ -137,7 +129,7 @@ accepts the writes and the set has room to grow.
   confirm step uploads, plus the `Patient` and `Observation` resources the
   registered `fhir-r4` source extracts out of a capture. `Practitioner`,
   `DiagnosticReport`, `Medication`, `MedicationRequest`, `MedicationDispense`,
-  `ServiceRequest`, and `ImagingStudy` are also granted (`0009`): the `fhir-r4`
+  `ServiceRequest`, and `ImagingStudy` are also granted: the `fhir-r4`
   source does not yet recognize those from HAR traffic, so today they reach the
   store only through the preview's inline JSON editor — a resource the reviewer
   hand-authors or edits into one of those types.
@@ -145,27 +137,10 @@ accepts the writes and the set has room to grow.
   records a browsing session, not a clinical fact about a person — so it is
   unreachable through patient context and a `patient/` scope would match
   nothing.
-- **The pin.** This string MUST equal the `allowed_scopes` JSON array the
-  `authorization-server-rust` migrations seed for the Importer's client — originally
-  `0008_seed_wildflower_importer_client`, widened by
-  `0009_widen_importer_client_write_scopes` (which broadens every type to full
-  `.cruds` and adds `Practitioner`, `DiagnosticReport`, `Medication`,
-  `MedicationRequest`, `MedicationDispense`, `ServiceRequest`, and
-  `ImagingStudy`; `0015_repair_importer_client_write_scopes` re-applies it on an
-  install that skipped it) — element for element: a scope the app requests but
-  the client is not allowed fails the authorize step. **There is no
-  cross-language test that checks this** — the repo's derive-both-sides pattern
-  needs one source, and a SQL seed and a TS constant have none in common. So the
-  pairing is held by three mirrors instead: the doc comment in `src/config.ts`,
-  the migrations' own comments, and the exact
-  vector asserted in `authorization-server-rust`'s `db/clients.rs`. Change
-  one, change all four. A **dev** build authorizes against the sibling
-  `importer-dev` tile's client instead (`authorization-server-rust`'s `seed_dev_app_clients`,
-  see [Seeded registration](#seeded-registration) below), which carries the same
-  set — widen it in step too, or `/authorize` fails only in a vite dev build. Do
-  **not** invent a parity test that hand-copies the list a third time — that is
-  the self-referential drift guard [Review
-  Standards](../../docs/Agents/Review%20Standards%20Reference.md) names.
+- **The pin.** The app's App Catalog entry declares this same scope string and
+  the production client id; `app-catalog-web`'s `catalog-registrations.test.ts`
+  holds the two together. A scope added in `src/config.ts` alone sends the next
+  sign-in to the Owner with a warning.
 
 ## Traps
 
@@ -217,32 +192,15 @@ accepts the writes and the set has room to grow.
   (`node_modules/.bin/vp`) — the global `vp`'s bundled vitest cannot resolve
   jsdom.
 
-## Seeded registration
+## Registration
 
-The app is registered as a row served from the published site, by two
-migrations that must land together — an app registration whose `client_id` has no
-registered client cannot launch:
-
-- `apps/host/wildflower-server/apps-rust/migrations/0006_seed_wildflower_importer_app/` — the
-  registration and its launch URL
-  (`https://importer.wildflowerhealth.io/?launch={launch}&iss={origin}`
-  since `0016_launch_first_party_apps_at_root`, and under the tile id
-  `importer` since `0019_rekey_site_apps`).
-- `apps/host/wildflower-server/authorization-server-rust/migrations/0008_seed_wildflower_importer_client/`
-  — the OAuth client, re-keyed to `165cd26573e5ac72378e6ad2d2198330` by
-  `0028_rekey_site_app_clients`. Its one registered redirect is
-  `https://importer.wildflowerhealth.io/`, the page it launches from.
-
-The `clientId` in `src/config.ts` must equal the registration's `client_id`,
-the client's id in both.
-
-A **debug build** additionally seeds an `importer-dev` row
-(`apps-rust`'s `dev_seed.rs`) whose launch URL names this app's vite dev-server
-port (`dev-app-ports.json` → `5193`), plus its sibling OAuth client
-(`authorization-server-rust`'s `seed_dev_app_clients`) carrying the same write scopes. That
-row is what a developer running `vp run -F @wildflowerhealthio/importer-web dev` launches;
-there is no fallback build, so the tile opens nothing when vite is not holding
-the port.
+The launcher registers the app from its entry in the
+[App Catalog](../app-catalog/AGENTS.md), so the production `clientId` in
+`src/config.ts` is the entry's. The vite dev server
+(`vp run -F @wildflowerhealthio/importer-web dev`, on the port
+`dev-app-ports.json` pins) signs in as a client no server holds in advance: open
+the dev server, pick a server on the connect menu, and its first sign-in asks
+the Owner, with a warning.
 
 ## Published on GitHub Pages
 
@@ -271,8 +229,8 @@ package's `"."` export as a `source`-only seam) is
 around `<App page={…} />`; `SmartAppRoot` holds every branch behind the telemetry
 consent dialog and owns the `QueryClientProvider` and the chrome gate:
 
-- **`LaunchRequest`** → the launch page (`BrandBar` over `Launching
-  Importer…`), once the visitor has answered, while it starts the sign-in
+- **`LaunchRequest`** → the launch page (`BrandBar` over
+  `Loading…`), once the visitor has answered, while it starts the sign-in
   redirect.
 - **`SignInReturn` or `SelfAddressedSignInReturn`** → `<BrandBar />` (with
   the telemetry status control at its end) + `<App />`.
@@ -331,7 +289,6 @@ workspace `source` condition at bundle time.
   the screen this app mounts, and its traps.
 - [importer slice AGENTS.md](../../slices/importer/AGENTS.md) — the
   preview-then-confirm opt-in seam.
-- [Apps Explanation](../../docs/Apps/Explanation.md) — how a first-party app is
-  registered and launched from the published site, and how the debug-only `-dev`
-  rows work.
+- [Apps Explanation](../../docs/Apps/Explanation.md) — how the launcher adds an
+  app and launches it from its published site.
 - [apps/AGENTS.md](../../AGENTS.md) — the rules every app follows.

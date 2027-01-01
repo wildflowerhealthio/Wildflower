@@ -4,7 +4,9 @@ import * as fc from 'fast-check'
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import {
+  aFirstSet,
   ALONE,
+  arrived,
   aSet,
   buildLogDriver,
   type Button,
@@ -52,6 +54,9 @@ const viewAfter = (session: Session.Type, buttons: ReadonlyArray<Button>): strin
 const FAST_PRESS_MS = 150
 
 const cardOf = (lifter: number): string => `offers-set | set-of ${lifter} | nothing | starts`
+
+const warmUpCardOf = (lifter: number): string =>
+  `offers-set | warm-up-of ${lifter} | nothing | starts`
 
 /** The phase the `workouts` step prints first. */
 const phaseOf = (workouts: string | undefined): string | undefined => workouts?.split(' ')[0]
@@ -210,34 +215,48 @@ describe('the start', () => {
 })
 
 describe('a set', () => {
-  it('should be entered at the reps asked for with two presses, the other lifter then on the card', () => {
+  it('should be entered at the reps asked for with two presses, the other lifter then on the card of their warm-up', () => {
     expect(viewAfter(PAIR, started)).toBe(cardOf(0))
     expect(viewAfter(PAIR, [...started, 'select'])).toBe('set-under-way | end | reps 5 | answers')
-    expect(viewAfter(PAIR, [...started, ...aSet])).toBe(cardOf(1))
+    expect(viewAfter(PAIR, [...started, ...aSet])).toBe(warmUpCardOf(1))
     expect(viewAfter(PAIR, [...started, ...aSet, 'up'])).toBe(
       'offers-set | set 0 0 0 5 | nothing | changes'
     )
   })
 
   it("should be the other lifter's when they are chosen, first or out of turn", () => {
-    expect(afterPresses(PAIR, [...started, 'down', 'select'], ['view', 'started-set'])).toEqual([
-      'set-under-way | end | reps 5 | answers',
-      expect.stringMatching(/^0 1 0 /),
-    ])
+    expect(
+      afterPresses(PAIR, [...started, 'down', 'down', 'select'], ['view', 'started-set'])
+    ).toEqual(['set-under-way | end | reps 5 | answers', expect.stringMatching(/^0 1 0 /)])
     // The second lifter first: they go first again on the tie.
-    expect(viewAfter(PAIR, [...started, 'down', ...aSet, ...aSet])).toBe(cardOf(1))
+    expect(viewAfter(PAIR, [...started, 'down', 'down', ...aSet, ...aFirstSet])).toBe(cardOf(1))
     // The first lifter twice running.
-    expect(afterPresses(PAIR, [...started, ...aSet, 'down', ...aSet], ['view', 'log'])).toEqual([
-      cardOf(1),
-      expect.stringContaining('set 0 0 0 5, set 0 0 1 5 | offers-set | set-of 1, exercise 1'),
+    expect(
+      afterPresses(PAIR, [...started, ...aSet, 'down', 'down', ...aSet], ['view', 'log'])
+    ).toEqual([
+      warmUpCardOf(1),
+      expect.stringContaining(
+        'set 0 0 0 5, set 0 0 1 5 | offers-set | warm-up-of 1, set-of 1, exercise 1'
+      ),
     ])
   })
 
   it('should never lose a press of an unbroken run, however fast', () => {
-    // A press for the exercise, then two for each set and one for each next exercise.
+    // A press for the exercise, then for each set one Down past a warm-up
+    // offered and two Selects, and one for each next exercise.
+    const buttons = everySet.slice(wearerSaid.length)
     const views = (apartMs: number): ReadonlyArray<string | undefined> =>
-      Array.from({ length: 23 }, (_, presses) =>
-        run([...pressedSteps(PAIR, wearerSaid), ...selectSteps(presses, apartMs), 'view'])
+      Array.from({ length: buttons.length + 1 }, (_, presses) =>
+        run([
+          ...pressedSteps(PAIR, wearerSaid),
+          ...buttons
+            .slice(0, presses)
+            .flatMap((button, index) => [
+              `press ${button} ${FIRST_PRESS_AT + 1000 + index}`,
+              `pass ${apartMs}`,
+            ]),
+          'view',
+        ])
           .at(-1)
           ?.split(' | ')
           .slice(0, 2)
@@ -247,14 +266,22 @@ describe('a set', () => {
     const setUnderWay = 'set-under-way end'
     const setsOf = (...lifters: ReadonlyArray<number>): ReadonlyArray<string> =>
       lifters.flatMap((lifter) => [`offers-set set-of ${lifter}`, setUnderWay])
+    const firstSetsOf = (...lifters: ReadonlyArray<number>): ReadonlyArray<string> =>
+      lifters.flatMap((lifter) => [`offers-set warm-up-of ${lifter}`, ...setsOf(lifter)])
     for (const apartMs of [1, FAST_PRESS_MS, 999]) {
       expect(views(apartMs)).toEqual([
         'asks-exercise exercise 0',
-        ...setsOf(0, 1, 0, 1),
+        'offers-set warm-up-of 0',
+        ...setsOf(0),
+        ...firstSetsOf(1),
+        ...setsOf(0, 1),
         'asks-exercise exercise 1',
-        ...setsOf(0, 1, 0, 1),
+        ...firstSetsOf(0, 1),
+        ...setsOf(0, 1),
         'asks-exercise exercise 2',
-        ...setsOf(1, 1),
+        ...firstSetsOf(1),
+        ...setsOf(1),
+        'all-done finish',
       ])
     }
   })
@@ -293,7 +320,7 @@ describe('a set', () => {
 
   it('should not have been started once Back is pressed', () => {
     expect(afterPresses(PAIR, [...started, 'select', 'back'], ['view', 'started-set'])).toEqual([
-      cardOf(0),
+      warmUpCardOf(0),
       'none',
     ])
   })
@@ -301,45 +328,113 @@ describe('a set', () => {
   it('should still be under way when the app is opened again, whoever it is of', () => {
     const results = afterPresses(
       PAIR,
-      [...started, 'down', 'select', 'down'],
+      [...started, 'down', 'down', 'select', 'down'],
       ['restart', 'open', 'view', ...pressSteps(['select'], FIRST_PRESS_AT + 120), 'workouts']
     )
 
     expect(results[2]).toBe('set-under-way | end | reps 5 | answers')
-    // The second lifter's, from 50 seconds to 120, 100 after the start at 20.
-    expect(results.at(-1)).toMatch(/^underway 1800000020 \| 2 0 .* \| 2 1 0 0 0 0 1 100 0 5 70 0 /)
+    // The second lifter's, from 70 seconds to 120, 100 after the start at 20.
+    expect(results.at(-1)).toMatch(/^underway 1800000020 \| 3 0 .* \| 3 1 0 0 0 0 1 100 0 5 50 0 /)
+  })
+})
+
+describe('a warm-up', () => {
+  const warmUpUnderWay = 'warm-up-under-way | end | nothing | answers'
+
+  it('should be where the lifters arrive at an exercise, its lifter’s first set one Down away', () => {
+    expect(viewAfter(PAIR, arrived)).toBe(warmUpCardOf(0))
+    expect(viewAfter(PAIR, [...arrived, 'down'])).toBe(cardOf(0))
+  })
+
+  it('should be started by Select, and not ended by a Select close behind', () => {
+    expect(afterPresses(PAIR, [...arrived, 'select'], ['view', 'started-set', 'ignoring'])).toEqual(
+      [warmUpUnderWay, expect.stringMatching(/^0 0 0 \d+ warm-up$/), 'yes']
+    )
+    for (const selects of [1, 2, 40]) {
+      expect(
+        afterPresses(
+          PAIR,
+          [...arrived, 'select'],
+          [...selectSteps(selects, FAST_PRESS_MS), 'view']
+        ).at(-1)
+      ).toBe(warmUpUnderWay)
+    }
+  })
+
+  it('should have Up and Down do nothing, Back cancel its start, and Select end it a second after', () => {
+    expect(viewAfter(PAIR, [...arrived, 'select', 'up', 'down', 'hold-down'])).toBe(warmUpUnderWay)
+    expect(afterPresses(PAIR, [...arrived, 'select', 'back'], ['view', 'started-set'])).toEqual([
+      warmUpCardOf(0),
+      'none',
+    ])
+    expect(afterPresses(PAIR, [...arrived, 'select', 'wait', 'select'], ['view', 'log'])).toEqual([
+      warmUpCardOf(1),
+      expect.stringMatching(
+        /^cancel-workout, plan, wearer, exercise 0, warm-up 0 0 \| offers-set who-goes-first \| warm-up-of 1, set-of 1, set-of 0,/
+      ),
+    ])
+  })
+
+  it('should be a line that only asks to be taken back, and passes over a Select close behind', () => {
+    const warmedUp: ReadonlyArray<Button> = [...arrived, 'select', 'wait', 'select']
+    const asked: ReadonlyArray<Button> = [...warmedUp, 'up', 'select']
+
+    expect(viewAfter(PAIR, [...warmedUp, 'up'])).toBe(
+      'offers-set | warm-up 0 0 | nothing | changes'
+    )
+    expect(viewAfter(PAIR, [...asked, 'up', 'down'])).toBe(
+      'offers-set | warm-up 0 0 | take-back | answers'
+    )
+    expect(viewAfter(PAIR, [...asked, 'select'])).toBe(
+      'offers-set | warm-up 0 0 | take-back | answers'
+    )
+    expect(afterPresses(PAIR, [...asked, 'wait', 'select'], ['view', 'log'])).toEqual([
+      warmUpCardOf(0),
+      expect.stringMatching(/^cancel-workout, plan, wearer, exercise 0 \|/),
+    ])
+    expect(viewAfter(PAIR, [...asked, 'back'])).toBe('offers-set | warm-up 0 0 | nothing | changes')
+  })
+
+  it('should still be under way when the app is opened again, passing over a Select close behind', () => {
+    const results = afterPresses(
+      PAIR,
+      [...arrived, 'select'],
+      ['restart', 'open', 'view', 'ignoring', 'pass 1000', 'ignoring']
+    )
+
+    expect(results.slice(2)).toEqual([warmUpUnderWay, 'yes', 'passed', 'no'])
   })
 })
 
 describe('an exercise', () => {
   it('should be switched to under the sets, and the one left be there to go back to', () => {
-    const switched: ReadonlyArray<Button> = [...started, ...aSet, 'down', 'down', 'select']
+    const switched: ReadonlyArray<Button> = [...started, ...aSet, ...times(3, 'down'), 'select']
 
     expect(afterPresses(PAIR, switched, ['view', 'log'])).toEqual([
-      cardOf(0),
-      'plan, wearer, exercise 0, set 0 0 0 5, exercise 1 | offers-set who-goes-first | set-of 0, set-of 1, exercise 0, exercise 2, finish-early',
+      warmUpCardOf(0),
+      'cancel-workout, plan, wearer, exercise 0, set 0 0 0 5, exercise 1 | offers-set who-goes-first | warm-up-of 0, set-of 0, warm-up-of 1, set-of 1, exercise 0, exercise 2, finish-early',
     ])
     // Switched again with nothing entered, the heading is only the one under way.
-    expect(afterPresses(PAIR, [...switched, 'down', 'down', 'down', 'select'], ['log'])[0]).toMatch(
-      /^plan, wearer, exercise 0, set 0 0 0 5, exercise 2 \|/
+    expect(afterPresses(PAIR, [...switched, ...times(5, 'down'), 'select'], ['log'])[0]).toMatch(
+      /^cancel-workout, plan, wearer, exercise 0, set 0 0 0 5, exercise 2 \|/
     )
   })
 
   it('should be asked for once one is done', () => {
-    expect(viewAfter(PAIR, [...started, ...times(4, ...aSet)])).toBe(
+    expect(viewAfter(PAIR, [...started, ...aSet, ...aFirstSet, ...aSet, ...aSet])).toBe(
       'asks-exercise | exercise 1 | nothing | answers'
     )
   })
 })
 
 describe('back in the log', () => {
-  const twoEntered = [...started, ...aSet, ...aSet]
+  const twoEntered = [...started, ...aSet, ...aFirstSet]
 
   it('should have the reps of a set changed from the ones entered', () => {
     const toSalksSet = [...started, 'select', 'down', 'select', 'up', 'select'] as const
 
     expect(viewAfter(PAIR, toSalksSet)).toBe('offers-set | set 0 0 0 4 | reps 4 | answers')
-    expect(viewAfter(PAIR, [...toSalksSet, 'up', 'select'])).toBe(cardOf(1))
+    expect(viewAfter(PAIR, [...toSalksSet, 'up', 'select'])).toBe(warmUpCardOf(1))
     expect(viewAfter(PAIR, [...toSalksSet, 'up', 'up', 'up', 'select', 'up'])).toBe(
       'offers-set | set 0 0 0 7 | nothing | changes'
     )
@@ -359,8 +454,8 @@ describe('back in the log', () => {
         'offers-set | set 0 0 0 5 | reps other | answers'
       )
       expect(afterPresses(PAIR, [...asked, ...downs, 'wait', 'select'], ['view', 'log'])).toEqual([
-        cardOf(0),
-        expect.stringMatching(/^plan, wearer, exercise 0, set 0 1 0 5 \|/),
+        warmUpCardOf(0),
+        expect.stringMatching(/^cancel-workout, plan, wearer, exercise 0, set 0 1 0 5 \|/),
       ])
     }
   })
@@ -388,7 +483,7 @@ describe('back in the log', () => {
         expect.stringContaining('sit-out 0 0'),
       ])
     }
-    expect(viewAfter(PAIR, [...toSitOut, 'wait', 'select'])).toBe(cardOf(0))
+    expect(viewAfter(PAIR, [...toSitOut, 'wait', 'select'])).toBe(warmUpCardOf(0))
   })
 
   it('should ask again who has the watch on, from who has, passing over a Select close behind', () => {
@@ -400,7 +495,7 @@ describe('back in the log', () => {
     ])
     expect(
       afterPresses(PAIR, [...toWearer, 'down', 'select'], ['view', 'wearer-to-offer'])
-    ).toEqual([cardOf(1), '1'])
+    ).toEqual([warmUpCardOf(1), '1'])
     expect(viewAfter(PAIR, [...toWearer, 'down', 'back'])).toBe(
       'offers-set | wearer | nothing | changes'
     )
@@ -426,14 +521,14 @@ describe('back in the log', () => {
     expect(viewWith('down')).toBe('offers-set | wearer | wearer 0 | answers')
     expect(viewWith('down', 'down')).toBe('offers-set | wearer | wearer 1 | answers')
     expect(viewWith('down', 'down', 'up')).toBe('offers-set | wearer | wearer 0 | answers')
-    expect(viewWith('down', 'select')).toBe(cardOf(1))
+    expect(viewWith('down', 'select')).toBe(warmUpCardOf(1))
   })
 
   it('should change nothing from its headings, the plan or, once finished, anywhere', () => {
-    expect(viewAfter(PAIR, [...started, 'up', 'select'])).toBe(
+    expect(viewAfter(PAIR, [...started, 'up', 'up', 'select'])).toBe(
       'offers-set | exercise 0 | nothing | nothing'
     )
-    expect(viewAfter(PAIR, [...started, 'up', 'up', 'up', 'select'])).toBe(
+    expect(viewAfter(PAIR, [...started, ...times(4, 'up'), 'select'])).toBe(
       'offers-set | plan | nothing | nothing'
     )
     const finished = [...pressedSteps(PAIR, [...started, ...aSet]), 'finish', 'open']
@@ -458,7 +553,7 @@ describe('back in the log', () => {
         'down',
         'down',
         'select',
-        ...aSet,
+        ...aFirstSet,
         ...buttons,
       ])?.split(' | ')[1]
 
@@ -469,21 +564,140 @@ describe('back in the log', () => {
       'plan',
       'plan',
     ])
-    expect(at('hold-up', 'hold-down')).toBe('set-of 1')
-    expect(at('hold-up', 'back')).toBe('set-of 1')
+    expect(at('hold-up', 'hold-down')).toBe('warm-up-of 1')
+    expect(at('hold-up', 'back')).toBe('warm-up-of 1')
     // Held where it jumps nowhere, Down is a press.
-    expect(at('hold-down')).toBe('set-of 0')
-    expect(at('down', 'down', 'back')).toBe('set-of 1')
+    expect(at('hold-down')).toBe('set-of 1')
+    expect(at('down', 'down', 'back')).toBe('warm-up-of 1')
   })
 
   it('should leave the app on Back only from the first choice, or where nothing is chosen', () => {
     const lastPress = (...buttons: ReadonlyArray<Button>): string | undefined =>
-      run(pressedSteps(PAIR, [...started, ...buttons])).at(-1)
+      run(pressedSteps(PAIR, [...arrived, ...buttons])).at(-1)
 
     expect(lastPress('back')).toBe('leave')
     expect(lastPress('down', 'back')).toBe('stay')
     expect(lastPress('up', 'back')).toBe('stay')
     expect(lastPress('select', 'back')).toBe('done')
+  })
+})
+
+describe('cancelling the workouts', () => {
+  /** Salk's first set entered, Curie's warm-up offered. */
+  const underWay: ReadonlyArray<Button> = [...started, ...aSet]
+  const toTop: ReadonlyArray<Button> = [...underWay, ...times(5, 'hold-up'), 'up']
+  const asksToCancel = 'asks-to-cancel | keep-lifting | nothing | answers'
+  const cancelLine = 'offers-set | cancel-workout | nothing | answers'
+
+  it('should be one Up above the plan, where holding Up stops', () => {
+    expect(viewAfter(PAIR, [...underWay, ...times(5, 'hold-up')])).toBe(
+      'offers-set | plan | nothing | nothing'
+    )
+    expect(viewAfter(PAIR, toTop)).toBe(cancelLine)
+    expect(viewAfter(PAIR, [...toTop, 'hold-up'])).toBe(cancelLine)
+  })
+
+  it.each<readonly [string, ReadonlyArray<Button>, string]>([
+    ['the line above the plan', [], 'plan'],
+    ['the wearer', ['down', 'down'], 'wearer'],
+  ])(
+    'should keep the cursor on its line, from %s, when the workouts time out and the line above the plan goes',
+    (_, downs, line) => {
+      const results = afterPresses(
+        PAIR,
+        [...toTop, ...downs],
+        [`finish-timed-out ${FIRST_PRESS_AT + 13 * 60 * 60}`, 'refresh', 'view']
+      )
+
+      expect(results).toEqual(['timed-out', 'refreshed', `sending | ${line} | nothing | nothing`])
+    }
+  )
+
+  it('should open where it opened before the line was there: on the plan before the start, at the end of the log once under way', () => {
+    expect(viewAfter(PAIR, [])).toBe(PLAN)
+    expect(afterPresses(PAIR, underWay, ['restart', 'open', 'view']).at(-1)).toBe(warmUpCardOf(1))
+    expect(viewAfter(PAIR, toTop)).toBe(cancelLine)
+  })
+
+  it('should ask first, from the line above the plan, on the answer that keeps the workouts, past a Select close behind', () => {
+    expect(afterPresses(PAIR, [...toTop, 'select'], ['view', 'ignoring'])).toEqual([
+      asksToCancel,
+      'yes',
+    ])
+    // Back, and the answer that keeps them, go back to the line.
+    expect(viewAfter(PAIR, [...toTop, 'select', 'back'])).toBe(cancelLine)
+    expect(viewAfter(PAIR, [...toTop, 'select', 'wait', 'select'])).toBe(cancelLine)
+    expect(viewAfter(PAIR, [...toTop, 'select', 'down'])).toBe(
+      'asks-to-cancel | cancel-for-good | nothing | answers'
+    )
+  })
+
+  it('should leave the session held as it was, its workouts not started and nothing kept, on the plan', () => {
+    const results = afterPresses(
+      PAIR,
+      [...toTop, 'select', 'down', 'wait', 'select'],
+      ['view', 'workouts', 'session', 'log']
+    )
+
+    expect(results).toEqual([
+      PLAN,
+      expect.stringMatching(/^not-started 0 /),
+      `held ${wireText(PAIR)}`,
+      'plan | shows-plan | start',
+    ])
+  })
+
+  it('should be the third answer to finishing with sets left, which asks the same, and goes back to the end of the log', () => {
+    const toFinishEarly: ReadonlyArray<Button> = [...underWay, ...times(10, 'down'), 'select']
+
+    expect(afterPresses(PAIR, toFinishEarly, ['log']).at(-1)).toMatch(
+      /\| asks-to-finish \| keep-lifting, finish, cancel-workout$/
+    )
+    expect(viewAfter(PAIR, [...toFinishEarly, 'down', 'down', 'select'])).toBe(asksToCancel)
+    expect(viewAfter(PAIR, [...toFinishEarly, 'down', 'down', 'select', 'back'])).toBe(
+      warmUpCardOf(1)
+    )
+    expect(viewAfter(PAIR, [...toFinishEarly, 'down', 'down', 'select', 'wait', 'select'])).toBe(
+      warmUpCardOf(1)
+    )
+  })
+
+  it.each<readonly [string, ReadonlyArray<Button>]>([
+    ['the line above the plan', toTop],
+    [
+      '"Cancel workout" under finishing',
+      [...underWay, ...times(10, 'down'), 'select', 'down', 'down'],
+    ],
+  ])('should not come of a run of Selects from %s, however long', (_, buttons) => {
+    for (const apartMs of [1, FAST_PRESS_MS, 999]) {
+      const results = run([
+        ...pressedSteps(PAIR, buttons),
+        ...selectSteps(40, apartMs, FIRST_PRESS_AT + 1000),
+        'view',
+        'workouts',
+      ])
+
+      expect(phaseOf(results.at(-1))).toBe('underway')
+    }
+  })
+
+  it('should take a new plan waiting in place of the session held', () => {
+    const results = run([
+      ...pressedSteps(PAIR, underWay),
+      `arrive ${wireText(NEW_SESSION)}`,
+      'refresh',
+      ...pressSteps(
+        [...times(5, 'hold-up'), 'up', 'select', 'down', 'wait', 'select'],
+        FIRST_PRESS_AT + 600
+      ),
+      'session',
+      'workouts',
+    ])
+
+    expect(results.slice(-2)).toEqual([
+      `held ${wireText(NEW_SESSION)}`,
+      expect.stringMatching(/^not-started 0 /),
+    ])
   })
 })
 
@@ -496,8 +710,8 @@ describe('finishing', () => {
     expect(viewAfter(PAIR, [...asked, 'select'])).toBe(
       'asks-to-finish | keep-lifting | nothing | answers'
     )
-    expect(viewAfter(PAIR, [...asked, 'wait', 'select'])).toBe(cardOf(1))
-    expect(viewAfter(PAIR, [...asked, 'back'])).toBe(cardOf(1))
+    expect(viewAfter(PAIR, [...asked, 'wait', 'select'])).toBe(warmUpCardOf(1))
+    expect(viewAfter(PAIR, [...asked, 'back'])).toBe(warmUpCardOf(1))
     expect(afterPresses(PAIR, [...asked, 'down', 'select'], ['view', 'workouts'])).toEqual([
       'sending | end | nothing | nothing',
       expect.stringMatching(/^finished/),
@@ -543,7 +757,7 @@ describe('finishing', () => {
 
 describe('the finished workouts', () => {
   const finished: ReadonlyArray<string> = [
-    ...pressedSteps(PAIR, [...started, ...aSet, ...aSet]),
+    ...pressedSteps(PAIR, [...started, ...aSet, ...aFirstSet]),
     'finish',
     'open',
   ]
@@ -622,7 +836,7 @@ describe('a new plan while workouts are under way', () => {
       afterArrival([...toNewPlan, 'select', ...answer], ['unanswered', 'view', 'log', 'workouts'])
     ).toEqual([
       'no',
-      cardOf(1),
+      warmUpCardOf(1),
       expect.stringMatching(/, finish-early, new-plan$/),
       expect.stringMatching(/^underway/),
     ])
@@ -634,7 +848,7 @@ describe('a new plan while workouts are under way', () => {
     expect(afterArrival(toNewPlan, sentAgain).at(-1)).toBe(
       'offers-set | finish-early | nothing | answers'
     )
-    expect(afterArrival([...toNewPlan, 'select', 'down'], sentAgain).at(-1)).toBe(cardOf(1))
+    expect(afterArrival([...toNewPlan, 'select', 'down'], sentAgain).at(-1)).toBe(warmUpCardOf(1))
   })
 
   it('should ask again when another new plan takes its place, refusing neither unseen', () => {
@@ -646,7 +860,7 @@ describe('a new plan while workouts are under way', () => {
       [...thirdArrives, 'view', 'ignoring', 'unanswered', 'log']
     )
     expect(results.slice(2)).toEqual([
-      cardOf(1),
+      warmUpCardOf(1),
       'yes',
       'yes',
       expect.stringMatching(/, finish-early, new-plan$/),
@@ -716,7 +930,7 @@ describe('workouts under way for over 12 hours', () => {
       'timed-out',
       'sending | end | nothing | nothing',
       `held ${wireText(PAIR)}`,
-      expect.stringMatching(/^finished .* \| 2 1 0 /),
+      expect.stringMatching(/^finished .* \| 3 1 0 /),
     ])
   })
 
@@ -751,7 +965,7 @@ describe('any presses', () => {
 
         const [, , view = '', log, startedSet, workouts] = results
         expect(results.slice(8)).toEqual([view, log, startedSet, workouts])
-        expect(view.startsWith('set-under-way')).toBe(startedSet !== 'none')
+        expect(/^(set|warm-up)-under-way/.test(view)).toBe(startedSet !== 'none')
       }),
       { numRuns: numRunsFor({ base: 40 }) }
     )
@@ -810,12 +1024,13 @@ describe('any presses', () => {
     )
   })
 
-  it('should enter every set and finish at the end of one run of Selects and a pause, for any session', () => {
+  it('should take every warm-up, enter every set and finish at the end of one run of Selects a second apart and a pause, for any session', () => {
     fc.assert(
       fc.property(sessionArbitrary, (session) => {
-        const sets = session.exercises
-          .flatMap(({ planned }) => planned)
-          .reduce((count, planned) => count + (planned?.sets ?? 0), 0)
+        const planned = session.exercises.flatMap((exercise) =>
+          exercise.planned.flatMap((ofLifter) => (ofLifter === null ? [] : [ofLifter]))
+        )
+        const sets = planned.reduce((count, { sets: ofLifter }) => count + ofLifter, 0)
         const toStart =
           session.exercises.length > 3 ? times(session.exercises.length - 3, 'down') : []
         const start = session.lifters.length === 1 ? (['select'] as const) : wearerSaid
@@ -823,7 +1038,12 @@ describe('any presses', () => {
         const [view, workouts] = afterPresses(
           session,
           [...toStart, ...start],
-          [...selectSteps(2 * sets + session.exercises.length, FAST_PRESS_MS), 'view', 'workouts']
+          [
+            // A Select a second after the one that started a warm-up ends it.
+            ...selectSteps(2 * sets + session.exercises.length + 2 * planned.length, 1001),
+            'view',
+            'workouts',
+          ]
         ).slice(-2)
 
         expect(view).toBe('all-done | finish | nothing | answers')

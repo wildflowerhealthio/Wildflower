@@ -78,6 +78,13 @@ In order of how bad losing them is:
 - **A request for the wrong server.** `iss` and `aud` are the server's own
   origin and are checked against configuration, never the request. A token
   minted by another Wildflower server is refused by construction.
+- **A sign-in answered by the wrong server.** Every authorization response
+  names its server as `iss` (RFC 9207). Wildflower's sign-in client believes a
+  server's `issuer` only on the origin of the FHIR base whose configuration
+  names it. It redeems a returned code only when its `state` matches and its
+  `iss` is exactly that issuer, or is absent from a server that does not
+  advertise the parameter. Only then do the code and the PKCE verifier go to
+  the token endpoint that configuration names.
 - **Stolen or replayed tokens.** Access tokens live 15 minutes; refresh
   tokens rotate in families and a replay revokes the family; authorization
   codes are single-use, 60 seconds, bound to PKCE S256, client and redirect.
@@ -112,9 +119,8 @@ In order of how bad losing them is:
   host app's builds all come from it. A malicious commit is a malicious app
   in the Owner's browser with the scopes it was approved for.
 - **An app the Owner approves.** Consent is the control. A SMART app granted
-  `patient/*.rs` reads the whole compartment, and the FHIR server does not
-  enforce patient compartments, so a patient-scoped token reads every
-  patient (#416).
+  `patient/*.rs` reads everything about the patient chosen for it, and one
+  granted `system/*.rs` everything about every patient.
 - **Traffic analysis.** The relay and anyone on the path see when the device
   is online, who connects, and how much.
 - **Denial of service.** The limits (connection caps, handshake timeouts,

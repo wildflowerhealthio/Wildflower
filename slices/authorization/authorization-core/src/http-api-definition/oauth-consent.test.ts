@@ -8,6 +8,7 @@ import {
   OAuthConsentRegistrationSchema,
   OAuthConsentResultSchema,
   OAuthConsentSchema,
+  PatientChangeNotAcknowledgedSchema,
   RegistrationNotAcknowledgedSchema,
 } from './oauth-consent.ts'
 
@@ -112,6 +113,7 @@ describe('OAuthConsentSchema', () => {
       patient: null,
       registration: { status: 'changed', redirectUriIsNew: false, newScopes: [] },
       missingApprovalScopes: ['wildflower/Client.u'],
+      standingPatientAccess: { patients: ['ada'], scopes: ['patient/*.cruds'] },
     }
 
     // Act
@@ -124,6 +126,10 @@ describe('OAuthConsentSchema', () => {
       newScopes: [],
     })
     expect(decoded.missingApprovalScopes).toEqual(['wildflower/Client.u'])
+    expect(decoded.standingPatientAccess).toEqual({
+      patients: ['ada'],
+      scopes: ['patient/*.cruds'],
+    })
   })
 
   it('requires missingApprovalScopes', () => {
@@ -137,17 +143,56 @@ describe('OAuthConsentSchema', () => {
       preApprovedScopes: [],
       patient: null,
       registration: { status: 'registered' },
+      standingPatientAccess: null,
     }
 
     // Act / Assert
     expect(() => Schema.decodeUnknownSync(OAuthConsentSchema)(wire)).toThrow()
+  })
+
+  it('requires standingPatientAccess, which is null for an app holding none', () => {
+    // Arrange
+    const withoutIt = {
+      id: 'consent-1',
+      clientId: 'app.example',
+      clientName: 'App Example',
+      scopes: ['patient/Observation.r'],
+      redirectUri: 'https://app.example/cb',
+      preApprovedScopes: [],
+      patient: null,
+      registration: { status: 'registered' },
+      missingApprovalScopes: [],
+    }
+
+    // Act / Assert
+    expect(() => Schema.decodeUnknownSync(OAuthConsentSchema)(withoutIt)).toThrow()
+    expect(
+      Schema.decodeUnknownSync(OAuthConsentSchema)({ ...withoutIt, standingPatientAccess: null })
+        .standingPatientAccess
+    ).toBeNull()
   })
 })
 
 describe('ApproveOAuthConsentBody', () => {
   it('requires acknowledgedRegistrationChange', () => {
     // Arrange
-    const wire = { approvedScopes: ['patient/Observation.r'], patient: null }
+    const wire = {
+      approvedScopes: ['patient/Observation.r'],
+      patient: null,
+      acknowledgedPatientChange: false,
+    }
+
+    // Act / Assert
+    expect(() => Schema.decodeUnknownSync(ApproveOAuthConsentBody)(wire)).toThrow()
+  })
+
+  it('requires acknowledgedPatientChange', () => {
+    // Arrange
+    const wire = {
+      approvedScopes: ['patient/Observation.r'],
+      patient: 'grace',
+      acknowledgedRegistrationChange: false,
+    }
 
     // Act / Assert
     expect(() => Schema.decodeUnknownSync(ApproveOAuthConsentBody)(wire)).toThrow()
@@ -159,6 +204,7 @@ describe('ApproveOAuthConsentBody', () => {
       approvedScopes: ['patient/Observation.r'],
       patient: null,
       acknowledgedRegistrationChange: true,
+      acknowledgedPatientChange: false,
     }
 
     // Act
@@ -179,6 +225,19 @@ describe('RegistrationNotAcknowledgedSchema', () => {
 
     // Assert
     expect(decoded).toEqual({ error: 'RegistrationNotAcknowledged', id: 'consent-1' })
+  })
+})
+
+describe('PatientChangeNotAcknowledgedSchema', () => {
+  it('decodes the tagged error shape', () => {
+    // Arrange
+    const wire = { error: 'PatientChangeNotAcknowledged', id: 'consent-1' }
+
+    // Act
+    const decoded = Schema.decodeUnknownSync(PatientChangeNotAcknowledgedSchema)(wire)
+
+    // Assert
+    expect(decoded).toEqual({ error: 'PatientChangeNotAcknowledged', id: 'consent-1' })
   })
 })
 

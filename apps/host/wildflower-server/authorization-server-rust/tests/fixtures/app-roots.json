@@ -1,0 +1,35 @@
+[
+  {
+    "page": "https://launcher.wildflowerhealth.io/",
+    "root": "https://launcher.wildflowerhealth.io/"
+  },
+  {
+    "page": "https://launcher.wildflowerhealth.io",
+    "root": "https://launcher.wildflowerhealth.io/"
+  },
+  {
+    "page": "https://launcher.wildflowerhealth.io/pr-7/",
+    "root": "https://launcher.wildflowerhealth.io/pr-7/"
+  },
+  {
+    "page": "https://launcher.wildflowerhealth.io/pr-7/?theme=dark",
+    "root": "https://launcher.wildflowerhealth.io/pr-7/"
+  },
+  {
+    "page": "https://launcher.wildflowerhealth.io/pr-7/#top",
+    "root": "https://launcher.wildflowerhealth.io/pr-7/"
+  },
+  { "page": "https://apps.example/launcher", "root": "https://apps.example/" },
+  { "page": "https://apps.example/launcher?theme=dark", "root": "https://apps.example/" },
+  { "page": "https://apps.example/launcher/index.html", "root": "https://apps.example/launcher/" },
+  {
+    "page": "https://apps.example/team/launcher/index.html?server=x",
+    "root": "https://apps.example/team/launcher/"
+  },
+  {
+    "page": "https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fhopper.example",
+    "root": "https://authorization.wildflowerhealth.io/"
+  },
+  { "page": "http://localhost:5200/", "root": "http://localhost:5200/" },
+  { "page": "http://127.0.0.1:5200/app", "root": "http://127.0.0.1:5200/" }
+]

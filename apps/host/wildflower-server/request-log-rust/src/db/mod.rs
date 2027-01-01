@@ -4,8 +4,7 @@
 //! app-wide diesel r2d2 pool and applies the request-log migrations onto it)
 //! plus the `logged_requests` query bodies (`logged_requests`). The diesel
 //! `table!` schema lives in `schema`. Built on Diesel over
-//! `wildflowerhealthio_persistence::DieselPool` onto the shared database file, mirroring
-//! `apps-rust`'s `SqliteAppsStore`.
+//! `wildflowerhealthio_persistence::DieselPool` onto the shared database file.
 
 pub(crate) mod logged_requests;
 mod request_log_store;

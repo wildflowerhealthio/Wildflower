@@ -25,7 +25,9 @@ ad-hoc inline styles:
   properties (`--color-neutral-*`, `--radius-*`, `--font-size-*`,
   `--font-weight-*`). Use tokens, not literal values.
 - **Dark mode** is driven by the `:root[data-color-scheme='dark']` attribute
-  (set in JS), **not** `prefers-color-scheme`.
+  (set in JS), **not** `prefers-color-scheme`. Always set the attribute, to
+  `light` or `dark`: until it is there, a dark OS gets the dark page canvas
+  under the light palette.
 - **Fonts** — one UI family, **Atkinson Hyperlegible Next Variable**
   (`--font-sans`), shipped via `@font-face`: body, labels, inputs, buttons
   *and* titles — weight carries the hierarchy. **Atkinson Hyperlegible Mono

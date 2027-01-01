@@ -157,8 +157,11 @@ const FRESH_TOKEN_REJECTED_REASON =
  * `sessionStorage` (the session's server included) and reloads the bare
  * landing page at `basepath`, so the reader picks a server rather than being
  * signed straight back in.
+ *
+ * Resolves once the first route has loaded, so the caller keeps its loading
+ * screen up until there is a page to replace it.
  */
-const buildAppTree = ({
+const buildAppTree = async ({
   history,
   tokenStore,
   awaitAuthReady,
@@ -168,7 +171,7 @@ const buildAppTree = ({
   ehrLaunch,
   signedInAt,
   basepath = '/',
-}: RenderAppOptions): JSX.Element => {
+}: RenderAppOptions): Promise<JSX.Element> => {
   // Router isn't built until after the query runtime (its context needs the
   // runtime), so the closures that navigate imperatively read it through this
   // deferred cell, populated right after `createRouter`.
@@ -244,6 +247,10 @@ const buildAppTree = ({
     defaultPreload: 'intent',
   })
   routerHandle.current = router
+
+  // The router draws nothing while its first route loads, so mounting it before
+  // then would blank the page between the boot screen and that route.
+  await router.load()
 
   return (
     <ErrorBoundary

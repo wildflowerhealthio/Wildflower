@@ -1,0 +1,26 @@
+.app-set-up {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding: var(--space-5);
+  background: var(--color-raised);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-3);
+}
+
+.app-set-up p {
+  margin: 0;
+}
+
+.app-set-up__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+/* Focused by the page itself, once a change is made, so it shows no ring. */
+.app-set-up__standing:focus {
+  outline: none;
+}

@@ -8,7 +8,9 @@ is [`watch-lifts-web`](./watch-lifts-web/AGENTS.md). The package beside them,
 the page makes one: from each chosen lifter's Strength record, once signed in,
 or from the lifters' names and weights typed into its table. The lifters enter
 their sets on the watch, in the order they choose, starting and ending each one,
-the watch counts each one's rest and vibrates when it has been long enough, and
+each can warm up before their first set at an exercise, started and ended the
+same way, the watch counts each one's rest and vibrates when it has been long
+enough, and
 the finished workouts go
 to the phone, which keeps them until the page has written them to the lifters'
 records. [Watch Session Explanation](./docs/Watch%20Session%20Explanation.md)
@@ -94,7 +96,8 @@ generic over the settings.
   are `session.h`'s; the app's `test/session-wire.test.ts` round-trips one
   through the other and compares the caps.
 - **The watch stores the entries and only what they don't say:** the exercise
-  chosen, who has the watch on and the start of the set under way. Whose turn it
+  chosen, who has the watch on and the start of the set or warm-up under way.
+  A warm-up is an entry, before its lifter's first set at the exercise. Whose turn it
   is, the exercise under way and the end are read from them every time
   (`watch-lifts-watchapp/src/c/workouts.c`), so nothing stores a turn or
   advances one. Either lifter can start their set, in turn or not, so the start
@@ -112,12 +115,13 @@ generic over the settings.
   remembered name for: the cursor is then on no choice. A lifter it offers is
   chosen, so it passes over a Select in the second after the cursor comes to
   them.
-- **No run of fast presses finishes, drops or discards the workouts.** Select is
+- **No run of fast presses finishes, drops, cancels or discards the workouts.** Select is
   passed over when finishing becomes the one thing left to choose and when
   anything is asked, until a second has passed without one (`LogView`'s
   `ignores_select`), and what is asked starts on the answer that keeps the
   workouts. Sitting out and taking an entry back are guarded the same way, since
-  a Down held too long lands on them.
+  a Down held too long lands on them. Cancelling the workouts asks first too:
+  the watchapp README's "Asked first" and "Cancelling" say how.
 - **What arrives moves nothing.** A session that comes during a workout adds the
   last choice and a mark in the top line, and leaves the cursor, the offset and
   the heights as they were (`log-layout.test.ts`).
@@ -162,14 +166,16 @@ generic over the settings.
   versions:** the watch's C, the PebbleKit JS, `localStorage` and the page. The
   phone reads every version of the message, and what is added to a finished
   workout's JSON goes beside the fields already there
-  (`setTimesByExerciseIndex` beside `setRepsByExerciseIndex`), so a page or a
-  phone from before it still reads the reps.
+  (`setTimesByExerciseIndex` and `warmUpTimesByExerciseIndex` beside
+  `setRepsByExerciseIndex`), so a page or a phone from before it still reads
+  the reps.
 - **A heart rate never costs a set.** What can't be read of one is no heart
   rate (`heartRate` is `null`), and the reps beside it stand. It is kept as one
   text of hex, two digits a sample, since the page is handed it in its URL.
-- **The heart rate goes on the record cut into sets and rests,** an Observation
-  for each, by `strength-core`'s `WorkoutHeartRate`: the phone and the page pass
-  the whole trace on and decide nothing about it.
+- **The heart rate goes on the record cut into sets, rests and warm-ups,** an
+  Observation for each, by `strength-core`'s `WorkoutHeartRate`: the phone and
+  the page pass the whole trace and the warm-ups' spans on and decide nothing
+  about them.
 - **The heart rate is sampled more often than it is kept.** The app asks for a
   reading every 3 seconds and keeps the latest in each 5 (`heart-rate-trace.c`),
   so one that comes late leaves no gap. Each sample says whose it is, and only

@@ -53,9 +53,16 @@ assumes.
   is a bare `401`.
 - **Re-tokening and deletion take effect at once**: the old control channel is
   dropped.
-- **Process limits.** At most 4096 concurrent front connections, a 5 s hello
-  timeout, a DynamicUser that can bind only 80 and 443, and a sudoers file
-  that limits the deploy user.
+- **Process limits.** At most 4096 concurrent front connections, `:443` and
+  `:80` together, with these deadlines: 5 s for the ClientHello (or the
+  `:80` request head); on the relay's own site, 5 s for the TLS handshake,
+  30 s for each request head (which also closes a keep-alive connection left
+  idle that long) and 30 s after the head for the body to arrive and the
+  route to produce its answer (`408` past it); on a tunnel, once the
+  device's end of sending reaches the relay, 30 s for the visitor to take
+  what is still buffered for it and then 5 s for it to finish sending. Also
+  a DynamicUser that can bind only 80 and 443, and a sudoers file that
+  limits the deploy user.
 
 ## What the relay does not enforce
 
@@ -65,6 +72,18 @@ assumes.
 - **Admin brute force.** Signature attempts are not rate-limited; the 32-byte
   minimum key length is the protection.
 - **Name retirement.** A deleted tunnel's name is free to create again.
+- **A deadline on every connection.** A tunnel connection lasts as long as
+  the device keeps its side open. A visitor that stops reading holds its
+  connection: on the site, while a response larger than the socket buffers
+  is being written, since writing a response has no deadline; on a tunnel,
+  while more of the device's bytes than the relay's pipe holds are still on
+  their way, since the device's end of sending reaches the relay only
+  behind them. A site client that sends a request at least every 30 s keeps
+  its connection too.
+- **A per-address share of connections.** The 4096 are one total for every
+  visitor. One address can hold all of them, for as long as the deadlines
+  above allow or, where none applies, indefinitely, and meanwhile the front
+  refuses everyone else, the site and certificate validations included.
 - **Visitor identity.** The relay writes the address it accepted the
   connection from into the PROXY header; the device trusts it only as far as
   it trusts the operator.
@@ -79,7 +98,7 @@ assumes.
 | Stolen noise key                          | A rogue relay devices accept. Rotate the key; every device must re-pin.                                                                                                         |
 | Compromised `main` or `relay` environment | Controls the binary and its secrets on the next push. Equivalent to the operator.                                                                                               |
 | Claim-code guessing                       | 31^8 space, rate-limited, valid at most ten days, one code per tunnel.                                                                                                          |
-| Flooding                                  | Connection cap and hello timeout protect the process; a device's tunnel can still be kept busy.                                                                                 |
+| Flooding                                  | The cap and deadlines protect the process. With no per-address share, one address can still hold every connection (above); a device's tunnel can still be kept busy.            |
 | Stock rathole instead of wildflower-relay | No PROXY header, so a visitor can forge its address; the device grants nothing on it ([Stock Rathole Server How-To](../../../docs/Relay/Stock%20Rathole%20Server%20How-To.md)). |
 
 ## Logging

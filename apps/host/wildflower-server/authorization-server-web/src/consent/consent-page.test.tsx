@@ -98,6 +98,7 @@ const consentFor = (
   patient: null,
   registration: { status: 'registered' },
   missingApprovalScopes,
+  standingPatientAccess: null,
 })
 
 /** A stub server holding `consent`, deciding with `decision`, and finding `patients`. */
@@ -419,6 +420,7 @@ describe('ConsentPage — scopes', () => {
           approvedScopes: ['user/Observation.rs'],
           patient: null,
           acknowledgedRegistrationChange: false,
+          acknowledgedPatientChange: false,
         },
       ])
     })
@@ -452,6 +454,7 @@ describe('ConsentPage — returning to its tab', () => {
           approvedScopes: ['user/Observation.rs'],
           patient: null,
           acknowledgedRegistrationChange: false,
+          acknowledgedPatientChange: false,
         },
       ])
     })
@@ -503,6 +506,7 @@ describe('ConsentPage — patient search', () => {
           approvedScopes: ['launch/patient', 'openid'],
           patient: 'pat-1',
           acknowledgedRegistrationChange: false,
+          acknowledgedPatientChange: false,
         },
       ])
     })

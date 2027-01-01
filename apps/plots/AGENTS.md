@@ -67,12 +67,10 @@ plots-react          the Plot chart, table, scatter, series panel, controls and 
   [AGENTS.md](./plots-react/AGENTS.md).
 
 The app is [`plots-web`](./plots-web/AGENTS.md), published at
-<https://plots.wildflowerhealth.io/> (tile `plots`), which
-composes core and react around a SMART shell. A
-new kind of record is a new package beside
-`plots-observations` that exports a
-`SeriesSource` and joins `SERIES_SOURCES` (and `RecordResources`), plus
-the app's paged read for it in `useRecordRead`.
+<https://plots.wildflowerhealth.io/>, which composes core and react around a
+SMART shell. A new kind of record is a new package beside `plots-observations`
+that exports a `SeriesSource` and joins `SERIES_SOURCES` (and
+`RecordResources`), plus the app's paged read for it in `useRecordRead`.
 
 ## Rules
 

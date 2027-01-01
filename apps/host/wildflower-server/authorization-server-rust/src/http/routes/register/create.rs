@@ -14,7 +14,10 @@ use wildflowerhealthio_scopes::KnownScope;
 
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::capabilities::{RegistrationOutcome, Scoped};
-use crate::domain::client::registration::{mint_client_id, ClientRegistration};
+use crate::domain::client::registration::{
+    holds_bidirectional_formatting, is_presentable_text, is_registrable_client_id, mint_client_id,
+    ClientRegistration, MAX_CLIENT_ID_CHARS,
+};
 use crate::domain::client::{AllowedGrantType, Client, ClientKind};
 use crate::domain::client_redirect::{is_https_or_loopback, parse_redirect_uri};
 use crate::http::errors::ServerDefinedClientBody;
@@ -63,6 +66,13 @@ pub(crate) struct ClientMetadata {
     /// The HALO catalog entry the client is registered for, at most 255
     /// characters with no control characters.
     software_id: Option<String>,
+    /// The page that starts the client's sign-in when opened with `iss` and
+    /// `launch`, a SMART app's launch URL (OpenID Connect Dynamic Client
+    /// Registration §2): an absolute URL without a fragment, `https`, or
+    /// `http` to `localhost`, `127.0.0.0/8` or `[::1]`.
+    initiate_login_uri: Option<String>,
+    /// The client's logo: an absolute `https` URL.
+    logo_uri: Option<String>,
 }
 
 impl TryFrom<ClientMetadata> for ClientRegistration {
@@ -80,7 +90,8 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
     /// other than `none`, a `client_id`, `software_id` or `client_name` that
     /// is blank, too long or holds a control character, a `client_id` or
     /// `client_name` with a bidirectional formatting character, a `client_id`
-    /// that is a dot segment, a `scope` too long, a grant type `/oauth/token`
+    /// that is a dot segment, an `initiate_login_uri` or `logo_uri` outside
+    /// what its field says, a `scope` too long, a grant type `/oauth/token`
     /// doesn't take, or fields that contradict each other
     /// ([`ensure_consistent`]).
     fn try_from(metadata: ClientMetadata) -> Result<Self, Self::Error> {
@@ -93,6 +104,8 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
             client_name,
             scope,
             software_id,
+            initiate_login_uri,
+            logo_uri,
         } = metadata;
         if token_endpoint_auth_method.as_deref() != Some("none") {
             return Err(AuthorizationServerError::InvalidClientMetadata {
@@ -154,12 +167,14 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
             allowed_scopes,
             allowed_grant_types,
             software_id,
+            initiate_login_uri: initiate_login_uri
+                .as_deref()
+                .map(initiate_login_uri_of)
+                .transpose()?,
+            logo_uri: logo_uri.as_deref().map(logo_uri_of).transpose()?,
         })
     }
 }
-
-/// The most characters a presented `client_id` may hold.
-const MAX_CLIENT_ID_CHARS: usize = 255;
 
 /// The most characters a presented `client_name` may hold.
 const MAX_CLIENT_NAME_CHARS: usize = 100;
@@ -173,45 +188,11 @@ const MAX_SCOPE_CHARS: usize = 4096;
 /// The most `redirect_uris` a registration may list.
 const MAX_REDIRECT_URIS: usize = 20;
 
-/// The Unicode bidirectional formatting characters: marks, embeddings,
-/// overrides and isolates (U+200E, U+200F, U+202A–U+202E, U+2066–U+2069,
-/// U+061C). In a name they can make it render as another.
-const BIDIRECTIONAL_FORMATTING: [char; 12] = [
-    '\u{061C}', '\u{200E}', '\u{200F}', '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}', '\u{202E}',
-    '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}',
-];
-
-/// Whether `text` is fit to store and show: not blank, at most `max_chars`
-/// characters, and no control characters.
-fn is_presentable_text(text: &str, max_chars: usize) -> bool {
-    !text.trim().is_empty()
-        && text.chars().count() <= max_chars
-        && !text.chars().any(char::is_control)
-}
-
-/// Whether `text` holds a bidirectional formatting character, which can make
-/// it render as another text.
-fn holds_bidirectional_formatting(text: &str) -> bool {
-    text.chars().any(|c| BIDIRECTIONAL_FORMATTING.contains(&c))
-}
-
 /// Whether `name` is fit to show the Owner as an app's name: presentable
 /// text of at most [`MAX_CLIENT_NAME_CHARS`] characters, with no
 /// bidirectional formatting character.
 fn is_displayable_name(name: &str) -> bool {
     is_presentable_text(name, MAX_CLIENT_NAME_CHARS) && !holds_bidirectional_formatting(name)
-}
-
-/// Whether a client can be registered under `client_id`: presentable text of
-/// at most [`MAX_CLIENT_ID_CHARS`] characters, with no bidirectional
-/// formatting character, since it names a client registered without a name.
-/// `.` and `..` are refused because a URL parser resolves them away as dot
-/// segments, percent-encoded or not, so no `registration_client_uri` could
-/// reach the client.
-fn is_registrable_client_id(client_id: &str) -> bool {
-    is_presentable_text(client_id, MAX_CLIENT_ID_CHARS)
-        && !holds_bidirectional_formatting(client_id)
-        && !matches!(client_id, "." | "..")
 }
 
 /// The sent `redirect_uris`, each parsed by the rule `/oauth/authorize` holds a
@@ -235,6 +216,30 @@ fn redirect_uris_of(sent: &[String]) -> Result<Vec<Url>, AuthorizationServerErro
                 })
         })
         .collect()
+}
+
+/// The sent `initiate_login_uri`, held to what a redirect URI is
+/// ([`redirect_uris_of`]): a launcher sends the browser there with a launch
+/// for the client.
+fn initiate_login_uri_of(sent: &str) -> Result<Url, AuthorizationServerError> {
+    Url::parse(sent)
+        .ok()
+        .filter(|url| url.fragment().is_none() && is_https_or_loopback(url))
+        .ok_or(AuthorizationServerError::InvalidClientMetadata {
+            description: "initiate_login_uri must be an absolute https URL, or http to \
+                          localhost, 127.0.0.0/8 or [::1], without a fragment",
+        })
+}
+
+/// The sent `logo_uri`, an absolute `https` URL: a launcher shows it as an
+/// image on a page of its own.
+fn logo_uri_of(sent: &str) -> Result<Url, AuthorizationServerError> {
+    Url::parse(sent)
+        .ok()
+        .filter(|url| url.scheme() == "https")
+        .ok_or(AuthorizationServerError::InvalidClientMetadata {
+            description: "logo_uri must be an absolute https URL",
+        })
 }
 
 /// The sent `grant_types`, each read by its wire name, or
@@ -339,6 +344,15 @@ pub(crate) struct ClientInformationResponse {
     /// was registered any other way.
     #[serde(skip_serializing_if = "Option::is_none")]
     software_id: Option<String>,
+    /// The page that starts the client's sign-in when opened with `iss` and
+    /// `launch`; absent when no registration gave one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    initiate_login_uri: Option<Url>,
+    /// The client's logo; absent when no registration gave one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    logo_uri: Option<Url>,
     /// The client's configuration endpoint, where it is read and deleted.
     registration_client_uri: String,
 }
@@ -362,6 +376,8 @@ impl ClientInformationResponse {
             grant_types: client.allowed_grant_types,
             client_name: client.name,
             software_id: client.software_id,
+            initiate_login_uri: client.initiate_login_uri,
+            logo_uri: client.logo_uri,
         }
     }
 }
@@ -373,8 +389,9 @@ impl ClientInformationResponse {
 ///   so a later request outside its registration still reaches the Owner
 ///   with a warning. `201`.
 /// - A client holds it and the metadata is within its registration: only
-///   its blanks are filled, a `software_id` where it has none and the name
-///   where it is still the `client_id`. `200`.
+///   its blanks are filled, a `software_id`, `initiate_login_uri` or
+///   `logo_uri` where it has none and the name where it is still the
+///   `client_id`. `200`.
 /// - A client holds it and the metadata steps outside its registration, or
 ///   names another `software_id`: `400 invalid_client_metadata`, and nothing
 ///   changes. A registration is never widened here.
@@ -382,6 +399,8 @@ impl ClientInformationResponse {
 ///   and nothing changes. `$set-context` launches the one client registered
 ///   under a `software_id`.
 /// - The client is server-defined: `403 ServerDefinedClient`.
+/// - The client is one the host ensures, the Launcher's or the Authorization
+///   app's: `403 HostEnsuredClient`, whether or not a row holds it.
 /// - The body isn't the JSON object described: `400 invalid_client_metadata`.
 ///
 /// Acquired through [`LiveClientsRegistrar`] (scope `wildflower/Client.c`).
@@ -394,7 +413,7 @@ impl ClientInformationResponse {
         (status = 201, description = "The client, created", body = ClientInformationResponse),
         (status = 200, description = "The client was already registered; it as stored, its blanks filled", body = ClientInformationResponse),
         (status = 400, description = "RFC 7591 `invalid_redirect_uri` or `invalid_client_metadata`; nothing was written", body = OAuthError),
-        (status = 403, description = "The client is server-defined (this body), or the caller's token lacks `wildflower/Client.c` (the shared insufficient-scope body)", body = ServerDefinedClientBody),
+        (status = 403, description = "The client is server-defined (this body), or one the host ensures (`HostEnsuredClient`, the same shape), or the caller's token lacks `wildflower/Client.c` (the shared insufficient-scope body)", body = ServerDefinedClientBody),
         (status = 500, description = "A store failed; logged, with no body"),
     ),
 )]
@@ -424,6 +443,7 @@ pub(super) async fn handle_register_client(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::client::registration::BIDIRECTIONAL_FORMATTING;
 
     /// A plain or accented name is displayable; a blank one, one too long,
     /// one with a control character and one with any bidirectional formatting

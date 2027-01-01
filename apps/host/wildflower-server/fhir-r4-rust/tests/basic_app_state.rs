@@ -944,6 +944,7 @@ impl AccessTokenVerifier for ClientAndScopeAsToken {
             jti: None,
             expires_at: chrono::DateTime::from_timestamp(4_000_000_000, 0).expect("a time"),
             scope: Some(scope.to_owned()),
+            patient: None,
         })
     }
 }
@@ -1056,7 +1057,7 @@ async fn reach_of(router: &Router, scope: &str) -> Reach {
 /// HFS gates `Basic` by SMART v2 scope like any other type, and nothing else
 /// stands in front of it: state one client stored is reached by another
 /// client's token on its scope alone, so a wildcard scope reaches every app's
-/// state. The tokens name no patient, so a `patient/` scope reaches nothing,
+/// state. These tokens name no patient, so a `patient/` scope reaches nothing,
 /// and HFS refuses a scope narrowed to one state code (`?code=`) outright.
 #[tokio::test]
 async fn what_each_scope_reaches_of_another_client_s_state() {

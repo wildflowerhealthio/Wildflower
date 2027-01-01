@@ -290,6 +290,7 @@ impl FrontSettings {
                     defaults.max_connections,
                 )?,
                 hello_timeout: secs(Self::HELLO_TIMEOUT_VAR, defaults.hello_timeout)?,
+                ..defaults
             },
         })
     }

@@ -1,4 +1,5 @@
 import { HttpClient, HttpClientResponse } from '@effect/platform'
+import { SignedInFhirBase } from '@wildflowerhealthio/apps-core-js'
 import type { BaseRouterContext } from '@wildflowerhealthio/shared-structures-react'
 import { Effect, Layer } from 'effect'
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
@@ -22,7 +23,11 @@ describe('RouterContext assembly', () => {
   // satisfy `RouterContext`.
   it('should type RouterContext with queryClient, runAuthed, runtimeLayer, awaitAuthReady', () => {
     // Arrange / Act
-    const { runAuthed, runtimeLayer } = buildRunAuthed(stubHttpClientLayer(), Layer.empty)
+    const { runAuthed, runtimeLayer } = buildRunAuthed(
+      stubHttpClientLayer(),
+      SignedInFhirBase.layerOf(() => undefined),
+      Layer.empty
+    )
     const context = {
       queryClient: buildQueryClient(() => undefined),
       runAuthed,

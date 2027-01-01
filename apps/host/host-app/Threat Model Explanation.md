@@ -13,16 +13,16 @@ Everything lives under one data root, laid out in the
 encrypted by the app: no SQLCipher, no keychain or keystore, no stronghold.
 Protection is the OS sandbox plus file modes.
 
-| File                                  | Holds                                                                                                              | Mode                |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------- |
-| `servers/<domain>/health-data.sqlite` | Every FHIR record; HFS settings and export jobs                                                                    | default             |
-| `servers/<domain>/fhir-exports/`      | Bulk-export NDJSON and `$sql-export` files                                                                         | default             |
-| `servers/<domain>/wildflower.sqlite`  | RSA signing key (private components, plaintext), grants, token hashes, browser sessions, request log, app registry | default             |
-| `servers/<domain>/certificates/`      | The TLS private key (PKCS#8), chain and history                                                                    | 0700 on Unix        |
-| `acme-account/`                       | The ACME account key per CA, shared by the install                                                                 | 0700 on Unix        |
-| `servers.json`                        | Each server's tunnel token in plaintext, relay pin, run policy                                                     | 0600                |
-| webview `localStorage`                | The telemetry consent answer                                                                                       | platform            |
-| `Wildflower Recordings/` (outside)    | `.har` recordings, response bodies unanonymized                                                                    | 0600 on macOS/Linux |
+| File                                  | Holds                                                                                                                 | Mode                |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `servers/<domain>/health-data.sqlite` | Every FHIR record; HFS settings and export jobs                                                                       | default             |
+| `servers/<domain>/fhir-exports/`      | Bulk-export NDJSON and `$sql-export` files; deleted with `health-data.sqlite`                                         | default             |
+| `servers/<domain>/wildflower.sqlite`  | RSA signing key (private components, plaintext), grants, token hashes, browser sessions, registered apps, request log | default             |
+| `servers/<domain>/certificates/`      | The TLS private key (PKCS#8), chain and history                                                                       | 0700 on Unix        |
+| `acme-account/`                       | The ACME account key per CA, shared by the install                                                                    | 0700 on Unix        |
+| `servers.json`                        | Each server's tunnel token in plaintext, relay pin, run policy                                                        | 0600                |
+| webview `localStorage`                | The telemetry consent answer                                                                                          | platform            |
+| `Wildflower Recordings/` (outside)    | `.har` recordings, response bodies unanonymized                                                                       | 0600 on macOS/Linux |
 
 The data root itself is its user's only (mode 0700) on macOS, Linux and
 Android, so the files written under it with the default mode are out of other
@@ -57,7 +57,9 @@ the tunnel token together.
 ## Code that can reach the data
 
 - **Rust.** The server, the unit runner and the Tauri commands. Only Rust
-  opens the databases and key files.
+  opens the databases and key files, and on the desktop only the one host
+  process that holds the data root's lock
+  ([Data Directory Explanation](./Data%20Directory%20Explanation.md)).
 - **The base webview** (label `main`, the bundled Servers and Recorder UI).
   Runs with `csp: null` and `withGlobalTauri`. Its capability grants the
   server commands (add, set credentials, list, run policy, update, remove,
@@ -75,15 +77,14 @@ the tunnel token together.
 - **No Rust telemetry.** Only the base webview runs the Sentry SDK, behind
   consent ([Telemetry Explanation](../../../slices/telemetry/docs/Telemetry%20Explanation.md)).
 
-On the desktop a start of the host that finds a running copy brings that
-copy's window forward and exits before it reads the data root
+On the desktop an ordinary second start of the host brings the running copy's
+window forward and exits, and the data root's lock stops a second process that
+didn't find the running copy
 ([One host process on the desktop](./Data%20Directory%20Explanation.md#one-host-process-on-the-desktop)).
-That spares the person a second copy from an ordinary second start; it is
-not a boundary. Nothing in the data root refuses a second process, and where
-the running copy can't be found (listed there) two processes read and write
-the same files. Any program of the same account can make the request a
-second start makes; the host reads nothing from it, and only brings its
-window forward.
+Both guard against an accident and neither is a boundary: a program of the same
+account can read the data root without asking for the lock, and can make the
+request a second start makes. The host reads nothing from that request and only
+brings its window forward.
 
 ## The Owner's authority on the device
 

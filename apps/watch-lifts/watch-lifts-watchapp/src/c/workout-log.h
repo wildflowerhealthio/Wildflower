@@ -40,10 +40,12 @@ typedef enum {
   LineWearer,
   // The heading of the lines after it, which are all at one exercise.
   LineExercise,
-  // A set or a sit-out entered.
+  // A set, a sit-out or a warm-up entered.
   LineEntry,
   // The workouts are finished.
   LineFinished,
+  // Cancel the workouts under way: above the plan once they have begun.
+  LineCancelWorkout,
 } LogLineKind;
 
 typedef struct {
@@ -69,6 +71,8 @@ typedef enum {
   EndOffersSet,
   // Nothing to choose: a set is under way.
   EndHasSetUnderWay,
+  // Nothing to choose: a warm-up is under way.
+  EndHasWarmUpUnderWay,
   // No set is left.
   EndIsAllDone,
   // Whether to finish with sets left.
@@ -81,6 +85,8 @@ typedef enum {
   EndAsksToDiscard,
   // Nothing to choose: every finished workout is on the phone.
   EndIsOnPhone,
+  // Whether to cancel the workouts under way.
+  EndAsksToCancel,
 } LogEnd;
 
 // What the lifters asked for at the end of the log, that nothing held says:
@@ -91,6 +97,7 @@ typedef enum {
   AskedToFinish,
   AskedToTakeNewPlan,
   AskedToDiscard,
+  AskedToCancel,
 } LogAsked;
 
 typedef enum {
@@ -100,13 +107,16 @@ typedef enum {
   ChoiceExercise,
   // lifter's next set at the exercise under way.
   ChoiceSet,
+  // lifter's warm-up before their first set at the exercise under way.
+  ChoiceWarmUp,
   // Asks whether to, first.
   ChoiceFinishEarly,
   ChoiceFinish,
   // Asks whether to drop the workouts, first. Always the last choice, so a
   // session that arrives moves nothing.
   ChoiceNewPlan,
-  // Goes on with the workouts, for EndAsksToFinish and EndAsksToTakeNewPlan.
+  // Goes on with the workouts, for EndAsksToFinish, EndAsksToTakeNewPlan and
+  // EndAsksToCancel.
   ChoiceKeepLifting,
   ChoiceTakeNewPlan,
   // Asks whether to, first.
@@ -114,24 +124,30 @@ typedef enum {
   // Goes on waiting for the phone.
   ChoiceKeepWorkouts,
   ChoiceDiscardForGood,
+  // Asks whether to, first: for EndAsksToFinish, as the line above the plan
+  // does.
+  ChoiceCancelWorkout,
+  ChoiceCancelForGood,
 } LogChoiceKind;
 
 typedef struct {
   LogChoiceKind kind;
-  // Only meaningful for ChoiceWearer and ChoiceSet.
+  // Only meaningful for ChoiceWearer, ChoiceSet and ChoiceWarmUp.
   uint8_t lifter;
   // Only meaningful for ChoiceExercise.
   uint8_t exercise;
 } LogChoice;
 
 // Room for every line of any session: an entry takes up one of the sets asked
-// for, or a sit-out one of those it leaves out, and each has at most one
-// heading; then the exercise under way with nothing entered there, the plan,
-// the wearer and the finish.
+// for, or a sit-out one of those it leaves out, or is a lifter's one warm-up
+// at an exercise, and each has at most one heading; then the exercise under
+// way with nothing entered there, the plan, the wearer, and the finish or,
+// while the workouts are under way, the line that cancels them.
 #define WORKOUT_LOG_MAX_LINES \
-  (2 * SESSION_MAX_LIFTERS * SESSION_MAX_EXERCISES * SESSION_MAX_SETS + 4)
-// Both lifters' sets or as many exercises, finishing and the new plan.
-#define WORKOUT_LOG_MAX_CHOICES (SESSION_MAX_LIFTERS + SESSION_MAX_EXERCISES + 2)
+  (2 * SESSION_MAX_LIFTERS * SESSION_MAX_EXERCISES * (SESSION_MAX_SETS + 1) + 4)
+// Both lifters' warm-ups and sets, or as many exercises, finishing and the new
+// plan.
+#define WORKOUT_LOG_MAX_CHOICES (2 * SESSION_MAX_LIFTERS + SESSION_MAX_EXERCISES + 2)
 
 // How many of the plan's exercises are on the screen at once. A longer plan is
 // read an exercise at a time.
@@ -143,6 +159,9 @@ typedef struct {
   uint16_t line_count;
   uint8_t choice_count;
   LogEnd end;
+  // The index of the plan's line: 1 under the line that cancels the workouts,
+  // and otherwise 0.
+  uint8_t plan_line;
   // How many places Up and Down stop at in the plan's line, one for each
   // exercise that can be the first on the screen. Before the start the plan is
   // open, those places are the end's, and this is 0.
@@ -181,6 +200,8 @@ typedef struct {
 } LogStop;
 
 // Fills log with the lines, in order:
+//   - the line that cancels the workouts, while they are under way and have
+//     begun: the lifters have got as far as an exercise;
 //   - the plan, once there is a session;
 //   - the wearer, for two lifters once the workouts are started;
 //   - each entry, in the order made (workouts_next_entry), under its exercise's
@@ -190,6 +211,16 @@ typedef struct {
 // Then its end and the choices there. asked counts for nothing where what is
 // held gives no such question.
 void workout_log_make(const HeldWorkouts *held, LogAsked asked, WorkoutLog *log);
+
+// Whether taking back entry, a warm-up, offers it again at the end of the log:
+// its lifter has entered no set and no sit-out at its exercise, and the
+// exercise is the one under way once it is taken back, as
+// workouts_take_back_entry leaves it.
+bool workout_log_offers_warm_up_again(
+  const Session *session,
+  const Workouts *workouts,
+  const Entry *entry
+);
 
 // Whether the plan's line is open while no stop is in it: before the start.
 bool workout_log_has_open_plan(const WorkoutLog *log);

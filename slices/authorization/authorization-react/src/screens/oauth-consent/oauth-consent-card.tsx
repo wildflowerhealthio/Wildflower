@@ -18,6 +18,7 @@ import type {
   OAuthConsentResult,
 } from '../../queries/index.ts'
 import { AppAvatar } from './app-avatar.tsx'
+import { PatientChangeWarning } from './patient-change-warning.tsx'
 import { PatientChoice } from './patient-choice.tsx'
 import { RegistrationWarning } from './registration-warning.tsx'
 import styles from '../../styles/consent-card.module.css'
@@ -163,6 +164,20 @@ const OAuthConsentCard = ({
   // picker disappears and no patient is sent.
   const draftHasPatientScope =
     draftHasPatientContextScope || draft.known.some((known) => known.name === 'launch/patient')
+  // The patient the approval names: only while the draft still grants a
+  // patient-context scope or `launch/patient`; a patient chosen before pruning
+  // both is dropped.
+  const approvalPatient = draftHasPatientScope ? draft.patient : null
+  // The app holds one set of scopes for whichever patient it was last approved
+  // for, so naming a patient its standing access doesn't reach yet gives it all
+  // of that access to them. The Owner acknowledges it first; the server
+  // refuses the approval otherwise.
+  const { standingPatientAccess } = consent
+  const patientChangeNeedsAcknowledgment =
+    standingPatientAccess !== null &&
+    approvalPatient !== null &&
+    !standingPatientAccess.patients.includes(approvalPatient)
+  const [patientChangeAcknowledged, setPatientChangeAcknowledged] = useState(false)
 
   const patientBarRef = useRef<HTMLDivElement>(null)
   const errorRef = useRef<HTMLDivElement>(null)
@@ -205,13 +220,12 @@ const OAuthConsentCard = ({
         id: consent.id,
         payload: {
           approvedScopes: GrantDraft.serializeAll(draft),
-          // Only bind a launch patient when the draft still grants a patient-context
-          // scope or `launch/patient`; a patient chosen before pruning both is dropped.
-          patient: draftHasPatientScope ? draft.patient : null,
+          patient: approvalPatient,
           // `registered` shows no checkbox and always sends `false`; the server
           // ignores the flag for that status anyway.
           acknowledgedRegistrationChange:
             registrationNeedsAcknowledgment && registrationAcknowledged,
+          acknowledgedPatientChange: patientChangeNeedsAcknowledgment && patientChangeAcknowledged,
         },
       },
       {
@@ -291,6 +305,8 @@ const OAuthConsentCard = ({
             searchedName={patientSearch?.name.trim() ?? ''}
             onChange={(patientId) => {
               setPatientError(null)
+              // The acknowledgment was for the patient picked before.
+              setPatientChangeAcknowledged(false)
               setPickedPatient(pickablePatients.find((patient) => patient.id === patientId) ?? null)
               setDraft((previous) => ({ ...previous, patient: patientId }))
             }}
@@ -304,6 +320,19 @@ const OAuthConsentCard = ({
             </p>
           ) : null}
         </div>
+      ) : null}
+
+      {canAllow && patientChangeNeedsAcknowledgment ? (
+        <PatientChangeWarning
+          appName={appName}
+          patientName={
+            pickablePatients.find((patient) => patient.id === approvalPatient)?.displayName ??
+            'this patient'
+          }
+          standingScopes={standingPatientAccess.scopes}
+          acknowledged={patientChangeAcknowledged}
+          onAcknowledgeChange={setPatientChangeAcknowledged}
+        />
       ) : null}
 
       {canAllow ? (
@@ -325,15 +354,6 @@ const OAuthConsentCard = ({
       ) : null}
 
       <div className={styles['footer']}>
-        {/* Stopgap until the FHIR server enforces patient compartments (#416):
-            a patient-context scope is checked like a system one. Tracks the
-            draft, so it goes once every patient-context scope is unticked. */}
-        {canAllow && draftHasPatientContextScope ? (
-          <p role="note" className={styles['patient-scope-warning']}>
-            This server can't yet limit an app to one patient. If you allow this, the app can read
-            the records it asks for for every patient on this server.
-          </p>
-        ) : null}
         {canAllow ? null : (
           <p role="note" className={styles['ask-owner-reason']}>
             {CANNOT_ALLOW}
@@ -357,11 +377,13 @@ const OAuthConsentCard = ({
               // A fully-pruned draft serializes to no scopes, which the backend
               // treats as a deny — block the approve action rather than let an
               // empty grant submit as an accidental denial. A `new`/`changed`
-              // registration additionally gates on the acknowledgment checkbox.
+              // registration additionally gates on the acknowledgment checkbox,
+              // as does a patient the app's standing access doesn't reach yet.
               disabled={
                 submitting ||
                 !GrantDraft.hasScopes(draft) ||
-                (registrationNeedsAcknowledgment && !registrationAcknowledged)
+                (registrationNeedsAcknowledgment && !registrationAcknowledged) ||
+                (patientChangeNeedsAcknowledgment && !patientChangeAcknowledged)
               }
               onClick={handleApprove}
             >

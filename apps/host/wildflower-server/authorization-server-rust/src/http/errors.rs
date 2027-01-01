@@ -140,8 +140,8 @@ pub(crate) struct ClientNotFoundBody {
 pub(crate) struct EssentialClientBody {
     /// Always `"EssentialClient"`.
     pub(crate) error: &'static str,
-    /// The essential client the caller tried to disable: the host app's or
-    /// the browser-session client.
+    /// The essential client the caller tried to disable: the host app's, the
+    /// browser-session client, the Launcher's or the Authorization app's.
     pub(crate) client_id: String,
 }
 
@@ -155,6 +155,19 @@ pub(crate) struct ServerDefinedClientBody {
     pub(crate) error: &'static str,
     /// The server-defined client the caller named: the host app's, the
     /// browser-session client or the FHIR server UI's.
+    pub(crate) client_id: String,
+}
+
+/// Wire shape for `HostEnsuredClient` (403) — the named client is one the
+/// host ensures at every boot, which the registration endpoint can't register
+/// over or delete.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct HostEnsuredClientBody {
+    /// Always `"HostEnsuredClient"`.
+    pub(crate) error: &'static str,
+    /// The host-ensured client the caller named: the Launcher's or the
+    /// Authorization app's.
     pub(crate) client_id: String,
 }
 
@@ -186,6 +199,18 @@ pub(crate) struct OAuthConsentNotFoundBody {
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct RegistrationNotAcknowledgedBody {
     /// Always `"RegistrationNotAcknowledged"`.
+    pub(crate) error: &'static str,
+    /// The id of the request whose approval was refused; nothing was written.
+    pub(crate) id: String,
+}
+
+/// Wire shape for `PatientChangeNotAcknowledged` (409) — the approval named a
+/// patient other than the standing grant's, bringing that patient the
+/// `patient/` scopes the grant already holds, and did not carry the Owner's
+/// acknowledgement.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct PatientChangeNotAcknowledgedBody {
+    /// Always `"PatientChangeNotAcknowledged"`.
     pub(crate) error: &'static str,
     /// The id of the request whose approval was refused; nothing was written.
     pub(crate) id: String,
@@ -247,16 +272,18 @@ impl IntoResponse for AuthorizationServerError {
     /// - a refusal of an otherwise valid request is a `409` of the same shape:
     ///   `EssentialClient` (`clientId`), a request to disable a client the Owner
     ///   needs to get in; `RegistrationNotAcknowledged` (`id`), an approval
-    ///   outside the app's registration without the Owner's acknowledgement; and
+    ///   outside the app's registration without the Owner's acknowledgement;
     ///   `LaunchPatientMismatch` (`id`), an approval naming a patient other than
-    ///   the one the app's launch binds;
+    ///   the one the app's launch binds; and `PatientChangeNotAcknowledged`
+    ///   (`id`), an approval naming a patient other than the standing grant's
+    ///   without the Owner's acknowledgement;
     /// - a missing scope, the caller's (`InsufficientScope`) or on an approval the
     ///   approver's (`InsufficientApproverScope`), is the shared `403` listing the
     ///   scopes lacking;
     /// - a registration naming a client the server defines
-    ///   (`ServerDefinedClient`, `clientId`), or a caller deleting its own
-    ///   client (`OwnClient`, `clientId`), is a `403` of the same shape as the
-    ///   `404`s;
+    ///   (`ServerDefinedClient`, `clientId`) or the host ensures
+    ///   (`HostEnsuredClient`, `clientId`), or a caller deleting its own client
+    ///   (`OwnClient`, `clientId`), is a `403` of the same shape as the `404`s;
     /// - registration metadata the endpoint refuses (`InvalidRedirectUri`,
     ///   `InvalidClientMetadata`) is a `400` with RFC 7591 §3.2.2's body: the
     ///   `error` code and an `error_description`;
@@ -325,6 +352,14 @@ impl IntoResponse for AuthorizationServerError {
                 }),
             )
                 .into_response(),
+            AuthorizationServerError::HostEnsuredClient { client_id } => (
+                StatusCode::FORBIDDEN,
+                Json(HostEnsuredClientBody {
+                    error: "HostEnsuredClient",
+                    client_id,
+                }),
+            )
+                .into_response(),
             AuthorizationServerError::OwnClient { client_id } => (
                 StatusCode::FORBIDDEN,
                 Json(OwnClientBody {
@@ -381,6 +416,14 @@ impl IntoResponse for AuthorizationServerError {
                 }),
             )
                 .into_response(),
+            AuthorizationServerError::PatientChangeNotAcknowledged { id } => (
+                StatusCode::CONFLICT,
+                Json(PatientChangeNotAcknowledgedBody {
+                    error: "PatientChangeNotAcknowledged",
+                    id,
+                }),
+            )
+                .into_response(),
             AuthorizationServerError::InsufficientScope { missing_scopes } => {
                 insufficient_scope(missing_scopes)
             }
@@ -401,6 +444,7 @@ fn title(kind: AuthorizeRefusal) -> &'static str {
     match kind {
         AuthorizeRefusal::InvalidRedirectUri => "Invalid redirect URI",
         AuthorizeRefusal::InvalidScheme => "Invalid redirect URI scheme",
+        AuthorizeRefusal::InvalidClientId => "Invalid client ID",
         AuthorizeRefusal::DisabledClient => "Disabled client",
         AuthorizeRefusal::RedirectUriNotAllowed => "Redirect URI not allowed",
         AuthorizeRefusal::UnsupportedResponseType => "Unsupported response type",
@@ -569,6 +613,25 @@ mod tests {
         assert_eq!(
             serde_json::from_slice::<serde_json::Value>(&body).expect("json"),
             serde_json::json!({ "error": "LaunchPatientMismatch", "id": "consent-1" }),
+        );
+    }
+
+    /// An unacknowledged patient change is a `409` carrying the
+    /// `PatientChangeNotAcknowledged` tag and the consent id — the shape
+    /// `authorization-core`'s `PatientChangeNotAcknowledgedSchema` decodes.
+    #[tokio::test]
+    async fn patient_change_not_acknowledged_maps_to_a_tagged_409() {
+        let response = AuthorizationServerError::PatientChangeNotAcknowledged {
+            id: "consent-1".to_owned(),
+        }
+        .into_response();
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&body).expect("json"),
+            serde_json::json!({ "error": "PatientChangeNotAcknowledged", "id": "consent-1" }),
         );
     }
 }

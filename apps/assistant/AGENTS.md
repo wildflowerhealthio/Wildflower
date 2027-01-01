@@ -17,10 +17,10 @@ user gave it.
   `AssistantChat`, from key setup to the streamed transcript with its
   tool-call cards, write cards and composer, and the tools' reads and
   writes over the SMART runtime.
-- **[`assistant-web`](./assistant-web/AGENTS.md)** — the app: the SMART
-  shell (`SmartAppRoot`, `usePatientChoice`, `config.ts`) at
-  <https://assistant.wildflowerhealth.io/> (tile `assistant`), which mounts
-  `AssistantChat` under the chosen patient.
+- **[`assistant-web`](./assistant-web/AGENTS.md)** — the app: the SMART shell
+  (`SmartAppRoot`, `usePatientChoice`, `config.ts`) at
+  <https://assistant.wildflowerhealth.io/>, which mounts `AssistantChat` under
+  the chosen patient.
 
 ## Rules
 

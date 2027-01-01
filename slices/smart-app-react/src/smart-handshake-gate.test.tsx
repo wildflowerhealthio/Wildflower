@@ -8,7 +8,7 @@ import {
   type SmartRuntime,
   useRunSmart,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { Effect } from 'effect'
+import { Effect, Option } from 'effect'
 import { StrictMode, useEffect, useState, type JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -50,7 +50,7 @@ const connection = stubConnection()
 
 /** The sign-in the app root landed on, and what it is told of the connection. */
 const landingWith = (onSignedIn: SignInLanding['onSignedIn'] = vi.fn()): SignInLanding => ({
-  arrival: RootArrival.SignInReturn({ code: 'code-1', state: 'state-1' }),
+  arrival: RootArrival.SignInReturn({ code: 'code-1', state: 'state-1', iss: Option.none() }),
   registration: { clientId: 'medication-app', scope: 'launch openid' },
   appRootRedirectUri: 'https://apps.example/app/',
   onSignedIn,

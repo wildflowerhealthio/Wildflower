@@ -99,30 +99,33 @@ the row is created or widened only when the Owner approves — see
   families it minted whatever the policy says. The policy is read on every
   refresh, so a change applies to the client's families on their next one.
   A family a limit refuses is ended then, so it stays ended if the policy is
-  loosened later. Migration `0050` seeds the policy of the clients the
-  migrations seed:
+  loosened later. Migrations `0050`, `0059` and `0060` give the clients the
+  migrations seed their policies:
 
-  | Client                                                       | Ends with browser session | Idle       | Max      |
-  | ------------------------------------------------------------ | ------------------------- | ---------- | -------- |
-  | Wildflower Authorization                                     | yes                       | 30 minutes | —        |
-  | Launcher, Server API Console, FHIR server UI                 | yes                       | 2 hours    | —        |
-  | Medications, Plots, Strength, Importer, Synthetic Data, OHIF | no                        | 7 days     | 30 days  |
-  | FHIR Sync for Pebble                                         | no                        | 30 days    | 365 days |
-  | Wildflower Host                                              | no                        | —          | —        |
-  | Wildflower Browsers                                          | yes                       | —          | —        |
+  | Client                                             | Ends with browser session | Idle       | Max      |
+  | -------------------------------------------------- | ------------------------- | ---------- | -------- |
+  | Wildflower Authorization                           | yes                       | 30 minutes | —        |
+  | Launcher, App Catalog, Server Docs, FHIR server UI | yes                       | 2 hours    | —        |
+  | FHIR Sync for Pebble, where its seeded row remains | no                        | 30 days    | 365 days |
+  | Wildflower Host                                    | no                        | —          | —        |
+  | Wildflower Browsers                                | yes                       | —          | —        |
 
-  Each dev build's client has its production client's policy. A client
-  [trusted on first use](#trust-on-first-use), and any other client the
-  migrations left (the SMART sample apps), starts with a policy by its
-  scopes: with any `wildflower/` scope it ends with the browser session and
-  lasts 2 hours idle; otherwise it lasts a day idle and 7 days at most.
+  Any other client, one [trusted on first use](#trust-on-first-use) or
+  registered at the registration endpoint included, starts with a policy by
+  its scopes: with any `wildflower/` scope it ends with the browser session
+  and lasts 2 hours idle; otherwise it lasts 10 days idle and 30 days at
+  most, so an app opened weekly never has to sign in again for being idle.
   A widening that gives a client its first `wildflower/` scope tightens its
   policy to at least that session-bound two-hour one, keeping any limit it
   already holds tighter. Any other widening leaves the policy alone, and so
   does the seeding every boot runs.
 
 - **Owner management:** `GET /authorization/clients` lists every row (never the
-  secret hash) with an `essential` flag and its `refreshPolicy`.
+  secret hash) with an `essential` flag, its `refreshPolicy`, its
+  `softwareId`, and `kept`, why the registration endpoint refuses it:
+  `server_defined` or `host_ensured`, as the refusal names it. Each is
+  `null` when there is nothing to say. A client registered with a launch page
+  or a logo also has `initiateLoginUri` or `logoUri`.
   `PATCH /authorization/clients/:clientId` takes one of two bodies and answers
   with the updated row. `{ "refreshPolicy": … }` replaces the whole policy,
   each limit in seconds between one and the ceiling, or `null`.
@@ -147,7 +150,7 @@ the row is created or widened only when the Owner approves — see
 - **Registration (RFC 7591 / 7592):** `POST /authorization/register` takes
   RFC 7591 client metadata (`redirect_uris`, `grant_types`,
   `response_types`, `token_endpoint_auth_method`, `client_name`, `scope`,
-  `software_id`) and
+  `software_id`, `logo_uri`), with OpenID Connect's `initiate_login_uri`, and
   answers `201` with the client as created, or `200` with it as stored when
   it was already registered, in RFC 7591's client information response,
   plus its `registration_client_uri`, `/authorization/register/{clientId}`.
@@ -155,7 +158,11 @@ the row is created or widened only when the Owner approves — see
   ends everything the client holds: its grants, authorization codes,
   requests of every flow and state, the launch contexts bound to it,
   refresh-token families and live access tokens. `software_id` is
-  the HALO catalog entry the client was registered for. Where this departs
+  the HALO catalog entry the client was registered for, `initiate_login_uri`
+  the page a launcher opens to launch it (a SMART app's launch URL), `https`
+  or loopback `http` without a fragment, and `logo_uri` its logo, `https`. So
+  a launcher can list and launch the apps that are set up without reading a
+  catalog. Where this departs
   from the RFCs:
   - **A registration may carry its `client_id`**, and the server registers
     the client under it: an app compiles its id in, and the HALO catalog
@@ -184,10 +191,10 @@ the row is created or widened only when the Owner approves — see
   `client_id` already registered, metadata within its registration (each
   redirect registered, each scope covered by an allowed one, each grant type
   allowed, a public client) fills only its blanks: an empty `software_id`,
-  and a name still equal to the `client_id`. Metadata outside it, or another
+  `initiate_login_uri` or `logo_uri`, and a name still equal to the `client_id`. Metadata outside it, or another
   `software_id`, is `400 invalid_client_metadata` and changes nothing, so
   this endpoint never widens or narrows a registration, renames a named
-  client or repoints its `software_id`. A `client_id` is at most 255
+  client or repoints its `software_id`, launch page or logo. A `client_id` is at most 255
   characters, as is a `software_id`, and a `client_name` at most 100, without
   control characters; a `client_id` and a `client_name` also hold no
   bidirectional formatting character, and a `client_id` is not `.` or `..`.
@@ -196,9 +203,11 @@ the row is created or widened only when the Owner approves — see
   `response_types` other than `code` for the `authorization_code` grant and
   none without it, or `offline_access` without `refresh_token`. A
   server-defined client is read here but never registered over or deleted
-  (`403 ServerDefinedClient`), and no caller deletes its own client (`403
+  (`403 ServerDefinedClient`), nor is the Launcher's or the Authorization
+  app's client, which the host ensures at every boot (`403
+  HostEnsuredClient`), and no caller deletes its own client (`403
   OwnClient`). The routes take `wildflower/Client.c`, `.r` and `.d`, which
-  the Owner's browser sessions, the Launcher, the Server API Console and any
+  the Owner's browser sessions, the Launcher, Server Docs and any
   client approved on first use with `wildflower/*.cruds` hold.
 
 Two clients are seeded by the server at startup, both `kind: 'public'` with
@@ -220,18 +229,41 @@ Both are [essential clients](#essential-client), which can't be disabled.
 
 A client the Owner can't lose without being stuck: the
 [Wildflower host app](#wildflower-host-app)'s, which is how
-the Owner reaches the server at all, and the browser-session client
+the Owner reaches the server at all, the browser-session client
 (`BROWSER_SESSION_CLIENT_ID`), which every [browser session](#browser-session)'s
-token is issued to. Disabling either would leave the Owner no way in, so a
+token is issued to, and the two [host-ensured clients](#host-ensured-client),
+the Launcher's and the Authorization app's. Disabling any would leave the
+Owner no way in, so a
 `PATCH /authorization/clients/:clientId` that sets a `disabledAt` on one is
 refused with a `409 EssentialClient`, and nothing is written. Re-enabling one
 stays allowed, so an essential client disabled out of band (direct SQL) can be
 recovered; while the browser-session client is disabled that way,
 `/oauth/sign-in` signs no browser in and `/oauth/pair` starts no
-[browser pairing](#browser-pairing). `GET /authorization/clients` flags both
-`essential`, and the "Trusted Apps" list offers them no switch. The rule lives
+[browser pairing](#browser-pairing). `GET /authorization/clients` flags each
+`essential`, and the "Trusted Apps" list offers it no switch. The rule lives
 in one place, `is_essential_client`, which the client reader and disabler
 share.
+
+### Host-ensured client
+
+A client the host ensures at every boot: the Launcher's
+(`LAUNCHER_CLIENT_ID`) and the Wildflower Authorization app's
+(`AUTHORIZATION_APP_CLIENT_ID`), the Owner's way in from a browser. Every
+boot sets each row's registration to exactly what the host defines: one
+redirect, the folder of the page the server is configured to open the app
+at (what the app presents when opened there), the app's own scopes, and the
+authorization-code and refresh grants. It inserts a missing row, enables a
+disabled one, drops what an approval added since the last boot, and widens
+the scopes with no approval when a build asks for more. Both are
+[essential](#essential-client), so `PATCH` can't disable them (`409
+EssentialClient`), and the registration endpoint refuses to register over or
+delete either, with or without a row (`403 HostEnsuredClient`). Between boots
+each is [trusted on first use](#trust-on-first-use), not server-defined, so a
+copy of the app served elsewhere, such as a PR preview, still signs in under
+the same client through the Owner's warning, and the approval lasts until
+the server next starts. The rule lives in one place, `is_host_ensured_client`,
+which the registrar, the deleter and `is_essential_client` share, and
+`GET /authorization/clients` marks both `kept: "host_ensured"`.
 
 ### Trust on first use
 
@@ -259,6 +291,15 @@ expired prompt leaves no trace of it.
 Approving a `new` or `changed` prompt requires the Owner's explicit
 `acknowledgedRegistrationChange` (the consent UI's "I recognise this app and this
 redirect address" checkbox) — the server rejects the approval without it.
+A standing grant holds one set of scopes, for whichever patient its latest
+approval named; there are no scopes per patient. The consent carries the
+`patient/` scopes the grant already holds and the patients they reach as
+`standingPatientAccess`, and approving for any other patient gives the app
+that access to them too, whatever is ticked. Such an approval requires the
+Owner's explicit `acknowledgedPatientChange` (the consent UI's "Give this
+app this access to this patient's records" checkbox) — the server rejects
+the approval without it.
+
 Writing the row, created or widened, takes both `wildflower/Client.c` and
 `wildflower/Client.u` of the approver (see [Approval scopes](#approval-scopes)).
 On approval the row is created (`kind: 'public'`, every grant type, name
@@ -349,7 +390,7 @@ went on for the same app before (a row in
 ### LaunchContext
 
 One SMART App Launch `launch` value this server handed out, and what it
-binds. An in-process launcher (the apps slice's `POST /apps/{id}`, the base's
+binds. An in-process launcher (the FHIR server's `$set-context`, the base's
 Launch) mints it through the authorization server's `LaunchContextMinter` and puts it in the
 app's launch URL; the app forwards it to `/oauth/authorize`.
 
@@ -788,8 +829,8 @@ is `authorization-react`'s `OAuthConsentCard`: the app's identity and where it
 sends the browser back to, the [trust-on-first-use](#trust-on-first-use)
 warning and its acknowledgement, the requested scopes (unticking only), the
 patient search, and Approve and Deny. The decision's answer carries the
-client's callback (`code` + `state`, or `error=access_denied` + `state`), and
-the page leaves for it with `location.replace`, only for an `http:`/`https:`
+client's callback (`code` + `state`, or `error=access_denied` + `state`, then
+`iss`), and the page leaves for it with `location.replace`, only for an `http:`/`https:`
 URL. A browser that can't read the request (`401`, `403`, or `404` once it is
 no longer pending) goes to the wait page instead. A browser whose session
 lacks some of the request's [approval scopes](#approval-scopes) (the read's
@@ -800,10 +841,9 @@ includes `wildflower/AuthorizationRequest.u`. Asking posts
 `/authorization/oauth-consents/{id}/ask-owner`, which raises the request for
 the Owner so the host notifies them, then goes to the wait page; if the post
 fails, the page says to approve on the device running the server.
-The FHIR server doesn't yet limit a `patient/` scope to the token's patient
-(it checks it like a `system/` one, #416), so while the draft grants any
-`patient/` scope the card warns, above Allow and Deny, that the app can read
-those records for every patient.
+The FHIR server limits a `patient/` scope to the patient the token names, so
+while the draft grants one the card asks for a patient before it can be
+allowed.
 
 The host app opens the card as `/oauth/authorize/{id}/consent?then=back` in a
 browser signed in as the Owner (the desktop's default browser, an in-app
@@ -1278,6 +1318,14 @@ every request is served at that origin. Both checks are performed by
 `accepted_audiences`) — not by manual post-verify checks — so a caller using
 `verify_access_token` directly is forced to pass them and can't silently accept
 any iss/aud.
+
+Three things share the name `iss`. A token's `iss` claim is above. An
+authorization response's `iss` parameter (RFC 9207) is the same origin, naming
+the server that answered; the SMART client's check of it is in the
+[authorization-core README](../authorization-core/README.md#which-server-answered-rfc-9207).
+A SMART launch's `iss` query parameter is the FHIR base an app is opened
+against; a URL that also carries an authorization-response parameter is never
+read as a launch.
 
 ### `sub` (subject)
 
