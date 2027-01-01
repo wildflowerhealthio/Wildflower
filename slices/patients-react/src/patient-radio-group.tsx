@@ -7,7 +7,11 @@ interface PatientRadioGroupProps {
   /** What the choice is of, shown above the radios and naming the group. */
   readonly legend: string
   readonly patients: readonly PatientOption[]
-  /** The chosen patient's id, or `null` when none is chosen (or "No patient" is). */
+  /**
+   * The chosen patient's id, or `null` when none is chosen (or "No patient"
+   * is). An id `patients` doesn't list leaves every radio unchosen, "No
+   * patient" too, so the page lists the chosen patient or clears the choice.
+   */
   readonly value: string | null
   readonly onChange: (patientId: string) => void
   /**

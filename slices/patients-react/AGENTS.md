@@ -31,6 +31,10 @@ reads over a SMART connection.
   words.
 - **Built on `react-tundraish`'s `RadioGroup` and `CheckboxGroup`**: native
   inputs, with no styles of this package's own.
+- **The page lists whoever is chosen.** A control shows and hands back only
+  the patients it is given. A chosen, ticked or fixed patient the page hasn't
+  listed (on a page not yet read, or deleted since) has no row: the page
+  lists them, or clears the choice.
 - **One option shape.** A new control here takes `PatientOption`s. A birth
   date goes in `birthDate`, never folded into `displayName`, so every control
   says it the same way.

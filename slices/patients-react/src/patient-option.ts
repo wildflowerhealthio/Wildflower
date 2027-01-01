@@ -10,7 +10,8 @@ interface PatientOption {
   /**
    * The patient's birth date as their record gives it (`YYYY`, `YYYY-MM` or
    * `YYYY-MM-DD`), shown beside the name so two patients of one name read
-   * apart. Absent when the page has not read it.
+   * apart. Absent when the page has not read it or the record gives none;
+   * two patients of one name then read alike.
    */
   readonly birthDate?: string
 }

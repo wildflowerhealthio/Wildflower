@@ -12,7 +12,9 @@ interface PatientChecklistProps {
   readonly value: readonly string[]
   /**
    * The patients whose ticks are on and can't be taken off, whether or not
-   * `value` holds them. Empty when every tick is the reader's to change.
+   * `value` holds them. Empty when every tick is the reader's to change. One
+   * that `patients` doesn't list has no row, so the page lists every fixed
+   * patient.
    */
   readonly fixedPatientIds: readonly string[]
   /** Why the fixed ticks can't be taken off, said on each of them. */
@@ -20,7 +22,7 @@ interface PatientChecklistProps {
   /**
    * Called with the ticked patients' ids after a tick changes: those of
    * `patients`, in their order, so the same ticks are always the same list.
-   * The fixed patients are among them.
+   * The fixed patients that `patients` lists are among them.
    */
   readonly onChange: (patientIds: readonly string[]) => void
   readonly className?: string
@@ -29,7 +31,8 @@ interface PatientChecklistProps {
 /**
  * A choice of any number of `patients`: one native checkbox per patient. It
  * hands back only patients it shows, so an id in `value` that `patients`
- * doesn't list is dropped at the next tick.
+ * doesn't list is dropped at the next tick: a page that reads patients in
+ * pages lists every ticked and fixed patient before it offers the choice.
  */
 const PatientChecklist = ({
   label,
