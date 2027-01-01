@@ -77,17 +77,14 @@ the tunnel token together.
 - **No Rust telemetry.** Only the base webview runs the Sentry SDK, behind
   consent ([Telemetry Explanation](../../../slices/telemetry/docs/Telemetry%20Explanation.md)).
 
-On the desktop an ordinary second start of the host brings the running copy's
-window forward and exits, and the data root's lock stops a second process that
-didn't find the running copy
+On Windows and Linux an ordinary second start of the host brings the running
+copy's window forward and exits, and on every desktop the data root's lock stops
+any other second process
 ([One host process on the desktop](./Data%20Directory%20Explanation.md#one-host-process-on-the-desktop)).
 Both guard against an accident and neither is a boundary: a program of the same
 account can read the data root without asking for the lock, and can make the
 request a second start makes. The host uses nothing in that request and only
-brings its window forward. On macOS the plugin's socket is at a fixed path in
-`/tmp` and its owner isn't checked, so another account that listens there first
-keeps the host from starting: each start takes it for the running copy and
-exits. That reaches no data.
+brings its window forward.
 
 ## The Owner's authority on the device
 

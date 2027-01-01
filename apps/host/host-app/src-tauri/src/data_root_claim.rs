@@ -8,11 +8,9 @@
 //! reading it. A phone runs one process per app, so this module is desktop
 //! only.
 //!
-//! An ordinary second start doesn't reach the claim: the single-instance
-//! plugin, registered first in `run()`, brings the running host forward and
-//! ends it. The claim stops what the plugin lets through, since the plugin
-//! looks for the app's identifier within one desktop session and knows
-//! nothing of the data root.
+//! On Windows and Linux an ordinary second start doesn't reach the claim:
+//! `second_start` brings the running host forward and ends it. The claim stops
+//! every other one.
 
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io;

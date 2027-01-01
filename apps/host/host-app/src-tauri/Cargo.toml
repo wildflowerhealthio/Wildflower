@@ -74,12 +74,17 @@ tauri-plugin-notification = "2"
 # decodes `tauri.conf.json` through. Pinned exactly, as in `wildflowerhealthio-tauri-unit-runner`.
 tauri-plugin-background-service = "=1.0.1"
 
-# Desktop only: a second start of the host brings the running copy's `main`
-# window forward and exits. Registered first in `run()`. `Cargo.lock` keeps
-# it on 2.4, the last minor that accepts tauri 2.11 (2.5 requires 2.12), so it
-# moves with the other Tauri crates.
-[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Windows and Linux: a second start of the host brings the running copy's
+# `main` window forward and exits (`second_start.rs`). `Cargo.lock` keeps it on
+# 2.4, the last minor that accepts tauri 2.11 (2.5 requires 2.12), so it moves
+# with the other Tauri crates.
+[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = "2"
+
+# Reads the session bus address before the single-instance plugin does, which
+# panics on one it can't read. The requirement is the plugin's own.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5.9"
 
 # Opt the host into the workspace lints (notably `unsafe_code = "forbid"`).
 [lints]

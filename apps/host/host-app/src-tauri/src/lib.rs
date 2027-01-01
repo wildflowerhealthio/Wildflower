@@ -2,8 +2,6 @@ use anyhow::Context;
 use std::path::{Path, PathBuf};
 use tauri::Manager;
 use url::Url;
-#[cfg(desktop)]
-use wildflowerhealthio_browser_sniffer_tauri::events::MAIN_WINDOW_LABEL;
 use wildflowerhealthio_servers::{ServerDetail, ServerRecord};
 use wildflowerhealthio_shared_structures::authorization_app::AuthorizationAppBase;
 use wildflowerhealthio_shared_structures::launcher::LauncherBase;
@@ -15,6 +13,8 @@ use wildflowerhealthio_wildflower_server::WildflowerServerConfig;
 
 #[cfg(desktop)]
 mod data_root_claim;
+#[cfg(any(windows, target_os = "linux"))]
+mod second_start;
 
 // The scopes the host app's OAuth client may be granted, sourced from the
 // SINGLE SOURCE OF TRUTH `apps/host/host-app/tauri-shared-config.json`
@@ -228,38 +228,6 @@ fn server_config(
     })
 }
 
-/// Put the running host's `main` window in front of the person who has just
-/// started the host again: shown, out of the taskbar or dock, and focused.
-/// Each step is asked for whatever the others answer. One that answers `Ok`
-/// may still do nothing: tao drops the focus request of a window it holds to
-/// be minimized, and GNOME on Wayland keeps focus where it is.
-///
-/// With no `main` window there is nothing to bring forward. That is a host
-/// still starting, whose window is about to open, or one on its way out:
-/// closing `main` disposes the Recorder's window, and the app exits with its
-/// last window. The start that asked ends either way.
-#[cfg(desktop)]
-fn bring_main_window_forward(app: &tauri::AppHandle) {
-    let Some(main_window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
-        tauri_plugin_log::log::warn!(
-            "[host] the host was started again, and there is no `{MAIN_WINDOW_LABEL}` window \
-             to bring forward"
-        );
-        return;
-    };
-    for step in [
-        main_window.show(),
-        main_window.unminimize(),
-        main_window.set_focus(),
-    ] {
-        if let Err(error) = step {
-            tauri_plugin_log::log::warn!(
-                "[host] could not bring the `{MAIN_WINDOW_LABEL}` window forward: {error}"
-            );
-        }
-    }
-}
-
 /// Build and run the Tauri application.
 ///
 /// # Panics
@@ -268,10 +236,10 @@ fn bring_main_window_forward(app: &tauri::AppHandle) {
 /// resolved or created — an unrecoverable failure with no window through
 /// which to surface a dialog, so dying with the error is the honest outcome.
 /// Recoverable startup failures (e.g. the server registry) are handled inside
-/// `.setup()` where a handle still exists. On the desktop, a start that finds
-/// the running host ends with exit code 0 once that host is asked to come
-/// forward; one that doesn't find it, on a data root another host process
-/// holds, ends with exit code 1 and a line on stderr.
+/// `.setup()` where a handle still exists. On Windows and Linux, a start that
+/// finds the running host ends with exit code 0 once that host is asked to
+/// come forward; on the desktop, any other start on a data root another host
+/// process holds ends with exit code 1 and a line on stderr.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Runs every server as a unit. Built before the Tauri builder: the
@@ -285,15 +253,10 @@ pub fn run() {
         BACKGROUND_SESSION_LENGTH,
     );
     let builder = tauri::Builder::default();
-    // First among the host's plugins, so a second start that finds the running host
-    // ends in this plugin's setup, before any other plugin's and before the
-    // data root is claimed below: it opens no window and touches nothing in
-    // the data root. The host reads no command-line arguments, so the second
-    // start's arguments and working directory are not looked at.
-    #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(
-        |app, _arguments, _working_directory| bring_main_window_forward(app),
-    ));
+    // Ahead of the host's other plugins, and of the claim on the data root
+    // below: an ordinary second start ends in this plugin's setup.
+    #[cfg(any(windows, target_os = "linux"))]
+    let builder = second_start::bring_the_running_host_forward(builder);
     let app = builder
         .invoke_handler(tauri::generate_handler![
             // Gated web→host data-plane transport for the desktop sniffer's
@@ -453,8 +416,8 @@ pub fn run() {
     // Before anything reads the data root or any window exists: Tauri builds
     // the configured windows, whose webview profile on Linux lives under the
     // data root, only once the app runs. On the desktop a second host process
-    // on the same root that the single-instance plugin let through ends here,
-    // and this one holds its claim for as long as it runs.
+    // on the same root that `second_start` didn't end ends here, and this one
+    // holds its claim for as long as it runs.
     let data_root = resolve_data_dir(app.handle()).expect("the data root resolves");
     create_data_root(&data_root).expect("the data root can be created");
     #[cfg(desktop)]
@@ -582,26 +545,6 @@ mod tests {
             plugin_config.android_foreground_service_types
         );
         assert!(plugin_config.ios_requires_network_connectivity);
-    }
-
-    /// A second start brings forward the window with this label, and a label
-    /// the config doesn't declare would only log a warning.
-    #[cfg(desktop)]
-    #[test]
-    fn the_configured_window_has_the_main_label() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tauri.conf.json");
-        let config: tauri::Config = serde_json::from_str(
-            &std::fs::read_to_string(&path)
-                .unwrap_or_else(|error| panic!("failed to read {}: {error}", path.display())),
-        )
-        .expect("tauri.conf.json decodes");
-        let labels: Vec<&str> = config
-            .app
-            .windows
-            .iter()
-            .map(|window| window.label.as_str())
-            .collect();
-        assert_eq!(labels, [super::MAIN_WINDOW_LABEL]);
     }
 
     /// Reads one of the Apple plists next to this crate and flattens it, so a

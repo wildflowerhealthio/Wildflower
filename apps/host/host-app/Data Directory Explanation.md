@@ -64,56 +64,53 @@ and inside it on iOS, where the data root is `Documents` itself (see
 ## One host process on the desktop
 
 Two processes on one data root would dial the relay for the same tunnels and
-rewrite `servers.json` over each other. On Windows, macOS and Linux, `run()` in
+rewrite `servers.json` over each other. `run()` in
 [`src-tauri/src/lib.rs`](./src-tauri/src/lib.rs) meets a second start with two
 mechanisms, in this order:
 
-1. **The single-instance plugin** (`tauri-plugin-single-instance`, registered
-   ahead of the host's other plugins) is what the person sees. A start that finds
-   the running copy asks it to bring its `main` window forward (shown, out of
-   the taskbar or dock, focused where the system allows it) and exits with
-   code 0, in the plugin's setup.
-2. **The lock on the data root** is the guarantee. A start the plugin lets
-   through creates the data root and takes an exclusive lock on `host.lock`
-   ([`src-tauri/src/data_root_claim.rs`](./src-tauri/src/data_root_claim.rs)),
-   which it holds for as long as it runs. If another process holds the lock,
-   the start prints one line to stderr and exits with code 1. Started from a
-   menu, that shows the person nothing.
+1. **The single-instance plugin**, on Windows and Linux, is what the person
+   sees ([`src-tauri/src/second_start.rs`](./src-tauri/src/second_start.rs)). It
+   is registered ahead of the host's other plugins. A start that finds the
+   running copy asks it to bring its `main` window forward (shown, out of the
+   taskbar, focused where the system allows it) and exits with code 0, in the
+   plugin's setup.
+2. **The lock on the data root**, on every desktop, is the guarantee
+   ([`src-tauri/src/data_root_claim.rs`](./src-tauri/src/data_root_claim.rs)).
+   A start that gets this far creates the data root and takes an exclusive lock
+   on `host.lock`, which it holds for as long as it runs. If another process
+   holds the lock, the start prints one line to stderr and exits with code 1.
+   Started from a menu, that shows the person nothing.
 
 Both come before any window exists and before anything reads the data root.
 Tauri builds the windows only after the lock is taken, so on Linux, where the
 webview keeps its profile under the data root, the profile is opened after it
 too.
 
+macOS brings a running app forward itself when it is opened again. The plugin
+isn't used there: its socket would be at a fixed path in `/tmp`, where another
+account could listen first and keep the host from starting.
+
 ### Where the plugin finds the running copy
 
 The plugin looks for the app's identifier (`io.wildflowerhealth.hostapp`), not
-the data root, and each platform has its own means:
+the data root:
 
 | Platform | How a start finds the running copy                                             | Within              |
 | -------- | ------------------------------------------------------------------------------ | ------------------- |
 | Windows  | a named mutex (`<identifier>-sim`), then a message to the copy's hidden window | one sign-in session |
 | Linux    | the name `<identifier>.SingleInstance` on the D-Bus session bus                | one session bus     |
-| macOS    | a connection to the copy's socket, `/tmp/io_wildflowerhealth_hostapp_si.sock`  | one account         |
 
 It lets a start through to the lock when:
 
 - **The running copy is on its way out.** It gives up its claim as the app
   exits and holds the lock until the process ends.
 - **Linux has no session bus to connect to**, or the start is on a different
-  session bus from the running copy's (a remote shell with its own, say).
-- **Windows finds the mutex and not the window**, which is a running copy
-  still starting, or the start is in another sign-in session of the same
-  account.
-- **macOS can't connect** for any reason, the running copy couldn't listen on
-  the socket, or two starts at the same moment both find no socket. After
-  such a pair the one left running may not be found again until it restarts.
-  Launch Services already brings a running app forward for an ordinary
-  launch; the socket covers a start of the binary itself.
-
-On Linux a `DBUS_SESSION_BUS_ADDRESS` that is set to something the plugin can't
-read (empty, `disabled:` or `autolaunch:`) stops the host from starting at all:
-the plugin panics.
+  session bus from the running copy's (a remote shell with its own, say). When
+  the bus address can't be read at all (`DBUS_SESSION_BUS_ADDRESS` set to
+  nothing, or to `disabled:`), the host starts without the plugin and says so on
+  stderr.
+- **Windows finds the mutex and not the window**, which is a running copy still
+  starting, or the start is in another sign-in session of the same account.
 
 A development build has the installed build's identifier, and with it the same
 data root, so `tauri dev` beside an installed host brings the installed one
@@ -121,12 +118,12 @@ forward and exits. Two processes given different data roots (another
 `$XDG_DATA_HOME`) hold different locks but are still one app to the plugin, so
 the second exits.
 
-A second start that has found the running copy hands it a message. On Windows
-and Linux it waits for the copy to take the message, so a copy that has stopped
-answering keeps it waiting. On Linux it exits with code 0 even if the message
-fails. The running copy uses nothing in the message: the host takes no
-command-line arguments. With no `main` window, because it is
-still starting or is on its way out, the copy logs a warning and shows nothing.
+A second start that has found the running copy hands it a message and waits for
+the copy to take it, so a copy that has stopped answering keeps it waiting. On
+Linux it exits with code 0 even if the message fails. The running copy uses
+nothing in the message: the host takes no command-line arguments. With no `main`
+window, because it is still starting or is on its way out, the copy logs a
+warning and shows nothing.
 
 The window doesn't always come forward on Linux. Under GNOME's window manager
 (Mutter) on X11 it comes to the front from behind other windows, but a minimized
@@ -142,8 +139,7 @@ process ends. On a filesystem that can't lock at all, the start goes ahead with
 a warning in the log, and only the plugin is left to stop a second one; any
 other failure to open or lock the file stops the start.
 
-iOS and Android run one process per app: the plugin is not built there, and no
-lock is taken.
+iOS and Android run one process per app: neither mechanism is built there.
 
 ## `servers.json`
 

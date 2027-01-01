@@ -3974,6 +3974,7 @@ dependencies = [
  "wildflowerhealthio-tauri-unit-runner",
  "wildflowerhealthio-tunnel",
  "wildflowerhealthio-wildflower-server",
+ "zbus",
 ]
 
 [[package]]
