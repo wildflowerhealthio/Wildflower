@@ -39,10 +39,13 @@ anonymized performance data, each behind its own switch. See the
 
 ## Catalogs
 
-The launcher offers apps from Wildflower's App Catalog,
+Apps are added to a server from Wildflower's App Catalog,
 <https://app-catalog.wildflowerhealth.io/> (`apps/app-catalog/`): a [HALO app
 catalog](https://simplifier.net/guide/halo/Home/HALO-Components/App-Catalog), a
-JSON array of apps at `GET /apps`, public and read with no credentials.
+JSON array of apps at `GET /apps`, public and read with no credentials. The
+launcher reads no public catalog: it shows the apps set up on the server, the
+clients in its list (`GET /authorization/clients`) registered for a catalog
+entry (`softwareId`) that name a launch page.
 
 A server also publishes a catalog of its own at `GET <FHIR base>/apps`, in the
 same shape and as public: the two apps that come with it, the App Catalog and
@@ -56,33 +59,35 @@ its entry here is registered again. The file is
 On a Wildflower server the launcher keeps its home screen on the server as
 [SMART App State](https://hl7.org/fhir/smart-app-launch/STU2.1/app-state.html):
 one `Basic` with the code `https://launcher.wildflowerhealth.io|home-screen`
-and the subject `<FHIR base>/Person/owner`, holding an ordered list of catalog
-apps (a catalog and the app's `id` in it) and bookmarks (a name, an optional
-subtitle and an `https` URL). Each change is one write over the version read
+and the subject `<FHIR base>/Person/owner`, holding an ordered list of apps
+(each by its `softwareId` alone) and bookmarks (a name, an optional subtitle
+and an `https` URL). An app's name, logo and launch page are read from the
+server's list of clients; an app no longer set up is taken off the home screen
+once that list has been read. Each change is one write over the version read
 (`If-Match`), so a change made on another device first is never overwritten,
 and what a newer launcher wrote there that an older one doesn't understand is
 kept as it was. Any app holding a wildcard scope can read and write this
 resource (#2039).
 
-When the launcher finds no home screen on the server, it writes one: Wildflower
-Health's apps in the catalog copy it ships with. It does so whenever no home
-screen is found. It adds no app to the server.
+When the launcher finds no home screen on the server, it writes one: the apps
+the server's own catalog lists that are set up on it, in the catalog's order.
+It does so whenever no home screen is found. It adds no app to the server.
 
 ## Adding an app
 
 An app's OAuth client exists because one of three things happened:
 
-- **the Owner added the app** from the App Catalog, signed in to the server, or
-  from the launcher. Either registers its catalog entry's
-  `preassignedCredentials` at `POST /authorization/register` (RFC 7591) with the
-  entry's `id` as `software_id`, its launch page (`initiate_login_uri`) and its
-  icon (`logo_uri`), which the server keeps and lists with the client. A tile
-  whose app the server doesn't hold for its catalog entry asks to add it, with
-  the same confirmation as Browse apps; removing the app deletes the client
-  (RFC 7592);
+- **the Owner added the app** from the App Catalog, signed in to the server.
+  It registers its catalog entry's `preassignedCredentials` at
+  `POST /authorization/register` (RFC 7591) with the entry's `id` as
+  `software_id`, its launch page (`initiate_login_uri`) and its icon
+  (`logo_uri`), which the server keeps and lists with the client. The
+  launcher's Settings → Apps then offers to put it on the home screen;
+  removing the app deletes the client (RFC 7592);
 - **the Owner approved it at its first sign-in**, which the consent card warns
   is a new app. This is how an app no catalog lists, a PR preview or a dev
-  server signs in. Its tile, if a catalog lists it, still asks to add it;
+  server signs in. It names no `softwareId`, so the launcher shows no tile for
+  it;
 - **the server set it up itself**: the App Catalog and Server Docs, once, and
   at every start the clients in
   [Seeding](../../apps/host/wildflower-server/authorization-server-rust/docs/Book/Assembly/Seeding%20Explanation.md).
@@ -93,15 +98,17 @@ whose registration the server defines, which is held to its own.
 
 ## Launching
 
-A catalog app's tile launches through HALO's `$set-context`: the launcher
-posts the app's catalog `id` as `appID`, the server mints a launch for the
-client registered for that `id`, and the tab goes to the catalog entry's
-`launchUrl` with `iss` (the FHIR base) and that `launch` added, nothing else.
+An app's tile launches through HALO's `$set-context`: the launcher posts the
+app's `softwareId` as `appID`, the server mints a launch for the client
+registered for it, and the tab goes to the client's launch page with `iss` (the
+FHIR base) and that `launch` added, nothing else.
 The app's `/oauth/authorize` must present the `launch` within five minutes, as
 that client, and it works once (see the authorization server's
 [Jargon Explanation](../../slices/authorization/docs/Jargon%20Explanation.md)).
-A refusal stays on the home screen with the server's outcome. A bookmark is a
-plain link, with no launch and no credential.
+A refusal stays on the home screen with the server's outcome; one saying no
+client is registered for the app reads the list of clients again and says the
+app isn't set up any more. A bookmark is a plain link, with no launch and no
+credential.
 
 A server whose SMART configuration advertises no `registration_endpoint`, or
 whose CapabilityStatement lists no `set-context` operation, is told it needs an

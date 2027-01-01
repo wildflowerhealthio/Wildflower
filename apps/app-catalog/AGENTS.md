@@ -10,8 +10,7 @@ that server and removes them. Signed out it is the public catalog.
 ## Packages
 
 The catalog's schema, and how a reader finds apps in one, are
-[`slices/app-catalog-core-js`](../../slices/app-catalog-core-js/AGENTS.md),
-which the launcher reads catalogs with too.
+[`slices/app-catalog-core-js`](../../slices/app-catalog-core-js/AGENTS.md).
 
 - **`app-catalog-web`** — the site at the catalog's origin. Its
   `public/apps.json` is the catalog, hand-edited; the build publishes it as
@@ -22,9 +21,9 @@ which the launcher reads catalogs with too.
 - **The catalog is a committed file, decoded by a test.** Every edit goes
   through `public/apps.json`; `src/catalog.test.ts` holds Wildflower Health's
   entries to `branding-core`, and `src/catalog-registrations.test.ts` holds each
-  one's client id and scopes to the app's own config: the launcher registers an
+  one's client id and scopes to the app's own config: this site registers an
   app from its entry
-  ([Apps Explanation](../../docs/Apps/Explanation.md#the-launchers-home-screen)).
+  ([Apps Explanation](../../docs/Apps/Explanation.md#adding-an-app)).
 - **No telemetry.** The site is a public page, so it asks no consent question
   and reports nothing. It imports `ConnectMenu` from
   `smart-app-react/connect-menu`, never the package's index, which would bring
@@ -33,9 +32,7 @@ which the launcher reads catalogs with too.
   wildflower/Client.crd`, the client a server registers for it
   (`src/server-session/registration.ts`).
 - **A page reads the catalog from `/apps`**, as any HALO client does, so an
-  edit reaches readers when it is published. The launcher's bundled copy is
-  only a fallback, labelled as such, and is as old as the launcher's last
-  build ([apps/launcher/AGENTS.md](../launcher/AGENTS.md)).
+  edit reaches readers when it is published.
 
 ## References
 
