@@ -1,7 +1,7 @@
 import { useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import { type BatchEntryOutcome, persistBatchBundle } from '@wildflowerhealthio/fhir-r4/clients'
 import { Snapshot } from '@wildflowerhealthio/synthetic-data-core-js'
-import { Effect } from 'effect'
+import { Array as Arr, Effect } from 'effect'
 import { useCallback, useRef, useState } from 'react'
 
 import { fetcherAt } from './snapshot-files.ts'
@@ -114,7 +114,9 @@ const useSnapshotLoad = (): SnapshotLoad => {
       void Effect.runPromise(readEvery)
         .then(([failures, resources]) => {
           if (failures.length > 0) {
-            update({ _tag: 'unreadable', failures })
+            // A file stored for several people is linked by a source file of each,
+            // and fails each of them the same way: it is reported once.
+            update({ _tag: 'unreadable', failures: Arr.dedupe(failures) })
             return undefined
           }
           return latest.current === ticket ? writeEvery(resources) : undefined
