@@ -16,6 +16,7 @@ mod delegate;
 mod owner_person;
 mod patient_everything;
 mod set_context;
+mod shared_record_read;
 mod smart_configuration;
 
 use std::convert::Infallible;
@@ -46,6 +47,7 @@ use crate::set_context::{
     set_context_handler, set_context_method_not_allowed, SetContextState,
     MAX_SET_CONTEXT_BODY_BYTES,
 };
+use crate::shared_record_read::mark_shared_record_read;
 use crate::smart_configuration::{smart_configuration_handler, SmartConfigState};
 
 pub use crate::auth::{AccessTokenVerifier, AccessTokenVerifyError, VerifiedAccessToken};
@@ -180,6 +182,10 @@ fn sql_export_dir(bulk_export_dir: &Path) -> anyhow::Result<String> {
 ///   with `$set-context` added to its operations (see
 ///   [`capability_statement`]). Any other method, and `/metadata/`, still
 ///   reach HFS.
+///
+/// Every other request goes to HFS as it came, one that reads a medicine,
+/// practitioner or organization by id being marked on the way so that a
+/// `patient/` scope can read it (see [`shared_record_read`]).
 ///
 /// When `access_token_verifier` is `Some`, HFS auth is enabled: each bearer
 /// is verified through it, in process (signature, expiry, `iss` and `aud`,
@@ -374,7 +380,7 @@ where
         .merge(patient_everything_route)
         .merge(set_context_route)
         .merge(capability_statement_route)
-        .fallback_service(hfs_router)
+        .fallback_service(hfs_router.layer(axum::middleware::from_fn(mark_shared_record_read)))
         .layer(DefaultBodyLimit::max(MAX_FHIR_BODY_BYTES))
         .layer(fhir_api_gate);
 

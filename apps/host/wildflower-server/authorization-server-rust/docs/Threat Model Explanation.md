@@ -182,7 +182,10 @@ which this doc assumes rather than repeats.
   sign-in code travelling in a URL, assume the origin is only ever reached
   over the device-terminated TLS the tunnel provides.
 - **The FHIR server's own authorization.** HFS checks the token again, and
-  it is what confines a `patient/` scope to the patient the token names. A
+  it is what confines a `patient/` scope to the patient the token names. The
+  exception is a `Medication`, `Practitioner` or `Organization`, which names
+  no patient: a `patient/` scope that reads the type reads any one of them by
+  id, whichever patient's record refers to it, and can't list them. A
   `patient/` scope whose token names none reaches nothing. A device-flow token
   names a patient only when its approval binds one, which the device consent
   card never does.

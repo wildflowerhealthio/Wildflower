@@ -63,7 +63,8 @@ impl AccessTokenVerifier for PatientAndScopeAsToken {
 const EVERY_RECORD: &str = "- system/*.cruds";
 
 /// A FHIR router over a throwaway sqlite db, with HFS auth on and no host
-/// gate in front, holding Grace, her prescription and the medicine it names.
+/// gate in front, holding Grace, her prescription, and a medicine, prescriber,
+/// organization and location that name no patient; and Ada.
 async fn router_holding_grace_s_prescription() -> (Router, TempDb) {
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
@@ -105,6 +106,10 @@ async fn router_holding_grace_s_prescription() -> (Router, TempDb) {
             "id": "grace-medicine",
             "code": { "text": "A medicine" },
         }),
+        json!({ "resourceType": "Practitioner", "id": "grace-prescriber" }),
+        json!({ "resourceType": "Organization", "id": "grace-clinic", "name": "A clinic" }),
+        json!({ "resourceType": "Location", "id": "grace-pharmacy" }),
+        json!({ "resourceType": "Patient", "id": "ada" }),
         json!({
             "resourceType": "MedicationRequest",
             "id": "grace-prescription",
@@ -112,6 +117,7 @@ async fn router_holding_grace_s_prescription() -> (Router, TempDb) {
             "intent": "order",
             "medicationReference": { "reference": "Medication/grace-medicine" },
             "subject": { "reference": "Patient/grace" },
+            "requester": { "reference": "Practitioner/grace-prescriber" },
         }),
     ] {
         let target = format!(
@@ -196,45 +202,110 @@ async fn a_scope_spelled_only_in_a_v1_word_reaches_nothing() {
     }
 }
 
-/// A `patient/` scope reaches the patient's prescription and not the medicine
-/// the prescription names: HFS confines the scope to the Patient compartment,
-/// and a `Medication` names no patient, so it is in nobody's. An app that
-/// follows `medicationReference` is answered `403` there, whichever patient
-/// it was launched for. A `user/` scope reaches the medicine.
+/// The records Grace's prescription names that belong to no patient.
+const SHARED_RECORDS: [&str; 3] = [
+    "/Medication/grace-medicine",
+    "/Organization/grace-clinic",
+    "/Practitioner/grace-prescriber",
+];
+
+/// An app that follows a prescription's references reads the medicine,
+/// prescriber and organization they name, under the `patient/` scope that
+/// reads the prescription, though none of them is in the patient's
+/// compartment.
 #[tokio::test]
-async fn a_patient_scope_does_not_reach_the_medicine_a_prescription_names() {
+async fn a_patient_scope_reads_what_a_prescription_names() {
     let (router, _db) = router_holding_grace_s_prescription().await;
-    let graces_app = "grace patient/*.rs";
 
-    let (searched, prescriptions) = send(
-        &router,
-        "GET",
-        "/MedicationRequest?patient=grace",
-        graces_app,
-        None,
-    )
-    .await;
-    assert_eq!(searched, StatusCode::OK);
-    assert_eq!(
-        prescriptions["entry"][0]["resource"]["medicationReference"]["reference"],
-        "Medication/grace-medicine"
-    );
+    for scope in ["patient/*.rs", "patient/*.read patient/*.rs"] {
+        let token = format!("grace {scope}");
+        for target in SHARED_RECORDS {
+            let (read, record) = send(&router, "GET", target, &token, None).await;
+            assert_eq!(
+                read,
+                StatusCode::OK,
+                "{scope} asking for {target}: {record}"
+            );
+            assert_eq!(
+                target,
+                format!(
+                    "/{}/{}",
+                    record["resourceType"].as_str().expect("a type"),
+                    record["id"].as_str().expect("an id")
+                )
+            );
+        }
+    }
+}
 
-    let (read, refusal) = send(
-        &router,
-        "GET",
-        "/Medication/grace-medicine",
-        graces_app,
-        None,
-    )
-    .await;
-    assert_eq!(read, StatusCode::FORBIDDEN, "{refusal}");
+/// Reading a shared record takes a `patient/` scope that reads its type, and a
+/// token that names a patient.
+#[tokio::test]
+async fn a_shared_record_is_refused_without_a_scope_for_its_type_or_a_patient() {
+    let (router, _db) = router_holding_grace_s_prescription().await;
+
+    for token in [
+        "grace patient/MedicationRequest.rs",
+        "grace patient/*.s",
+        "- patient/*.rs",
+    ] {
+        for target in SHARED_RECORDS {
+            assert_eq!(
+                status_of_get(&router, target, token).await,
+                StatusCode::FORBIDDEN,
+                "{token} asking for {target}"
+            );
+        }
+    }
+    let one_type = "grace patient/Medication.r";
     assert_eq!(
-        refusal["issue"][0]["details"]["text"],
-        "read of this Medication is not permitted: the token's patient/ scope is confined to the launch patient's compartment and the resource is not in it"
-    );
-    assert_eq!(
-        status_of_get(&router, "/Medication/grace-medicine", "- user/*.rs").await,
+        status_of_get(&router, "/Medication/grace-medicine", one_type).await,
         StatusCode::OK
     );
+    assert_eq!(
+        status_of_get(&router, "/Practitioner/grace-prescriber", one_type).await,
+        StatusCode::FORBIDDEN
+    );
+}
+
+/// The read by id is all a `patient/` scope gains: it lists no shared records,
+/// reads no history, writes none, exports none, and reaches no other patient
+/// or type outside the compartment.
+#[tokio::test]
+async fn a_patient_scope_gains_only_the_read_by_id_of_a_shared_record() {
+    let (router, _db) = router_holding_grace_s_prescription().await;
+    let graces_app = "grace patient/*.cruds";
+
+    for target in [
+        "/Medication",
+        "/Practitioner?_id=grace-prescriber",
+        "/Medication/_history",
+        "/Medication/grace-medicine/_history",
+        "/_history",
+        "/$export?_type=Medication",
+        "/Patient/ada",
+        "/Location/grace-pharmacy",
+    ] {
+        assert_eq!(
+            status_of_get(&router, target, graces_app).await,
+            StatusCode::FORBIDDEN,
+            "{target}"
+        );
+    }
+    let medicine = json!({
+        "resourceType": "Medication",
+        "id": "grace-medicine",
+        "code": { "text": "Another medicine" },
+    });
+    for (method, body) in [("PUT", Some(medicine)), ("DELETE", None)] {
+        let (written, answer) = send(
+            &router,
+            method,
+            "/Medication/grace-medicine",
+            graces_app,
+            body,
+        )
+        .await;
+        assert_eq!(written, StatusCode::FORBIDDEN, "{method}: {answer}");
+    }
 }
