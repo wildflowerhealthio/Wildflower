@@ -62,6 +62,8 @@ const LAUNCH_ERROR_MESSAGES: Record<string, string> = {
   AuthorizeFailed: 'Could not start the SMART launch.',
   AuthorizationDenied: 'The authorization server refused the launch.',
   HandshakeFailed: 'Could not complete the SMART sign-in.',
+  UnmatchedRefusal:
+    'A sign-in came back with an error, but it is not one this page is waiting for. Connect again.',
 }
 
 /** Shown when the tag is absent or unrecognised — still better than nothing. */

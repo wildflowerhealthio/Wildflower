@@ -73,6 +73,7 @@ describe('rootArrivalFrom', () => {
           description: 'No thanks',
           uri: undefined,
         },
+        origin: { state: 'xyz', iss: Option.none() },
       })
     )
   })

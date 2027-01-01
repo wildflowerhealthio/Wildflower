@@ -7,12 +7,14 @@
  */
 
 export {
+  answersRetainedRequest,
   AuthorizationRejected,
   authorizationRedirectOutcome,
   authorizationRequestUrl,
   isAuthorizationResponse,
   parseRetainedSignInRequest,
   parseTokenResponse,
+  ResponseOrigin,
   searchWithoutAuthorizationResponse,
   serializeRetainedSignInRequest,
   TokenExchangeFailed,

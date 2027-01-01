@@ -1,7 +1,9 @@
 import type { HttpClient } from '@effect/platform'
 import {
+  answersRetainedRequest,
   type ClientRegistration,
   completeSignIn,
+  peekRetainedSignInRequest,
   retainedRequestUnrecognisedFromAnotherVersion,
   type RetainedRequestUnrecognised,
   type RetainedRequestUnusable,
@@ -12,6 +14,7 @@ import {
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import { Data, Effect, Match, Option } from 'effect'
 
+import type { LaunchErrorBody } from './launch-error.ts'
 import {
   decodeRetainedSelfAddressedSignInRequest,
   type RetainedSelfAddressedSignInRequestStore,
@@ -218,6 +221,33 @@ const completeSignInAfterRedirectHere = (
   })
 
 /**
+ * What the app root shows for the sign-in `refused`: the server's own refusal
+ * when it answers the sign-in request this tab retained, and otherwise a
+ * failure that repeats none of it, since anyone who can make a link to the page
+ * could have written it.
+ *
+ * @remarks
+ * It only reads the retained request, so it runs before
+ * {@link discardRefusedSignInAfterRedirectHere} drops it. A request that can't
+ * be read counts as none. A self-addressed sign-in goes to no authorization
+ * server, so no refusal answers one.
+ */
+const refusalToShow = ({
+  refusal,
+  origin,
+}: Data.TaggedEnum.Value<RootArrival, 'SignInRefused'>): Effect.Effect<
+  LaunchErrorBody,
+  never,
+  RetainedSignInRequestStore
+> =>
+  peekRetainedSignInRequest.pipe(
+    Effect.orElseSucceed(Option.none),
+    Effect.map((retained) =>
+      answersRetainedRequest(origin, retained) ? refusal : { error: 'UnmatchedRefusal' }
+    )
+  )
+
+/**
  * Drop every retained sign-in request and scrub the callback, for the
  * authorization server's refusal, which the root shows on the connect menu.
  *
@@ -241,6 +271,7 @@ export {
   completeSignInAfterRedirectHere,
   discardRefusedSignInAfterRedirectHere,
   NoSignInInProgress,
+  refusalToShow,
   type SignInAfterRedirectError,
   type SignInLanding,
 }
