@@ -108,12 +108,13 @@ const browserSignIn: LandingSignIn = {
 
 /**
  * Whether the landing should start signing in as soon as it opens, rather than
- * wait for a click (unless the reader came back to it, see `ConnectProvider`): the page already has a usable server (named by the URL, as
+ * wait for a click: the page already has a usable server (named by the URL, as
  * in a server's own link into the app, the auth gate's bounce or a SMART
  * launch's `iss`, which `main-web`'s boot turns into `?server=`, or remembered
  * from this tab's last sign-in, as after a reload or an expiry), that server is
  * reachable from this page, and no sign-in has just failed — retrying one on
  * arrival would loop the reader through the authorization server.
+ * `ConnectProvider` still waits when the reader came Back to this page.
  */
 const shouldSignInOnArrival = (arrival: {
   readonly hasChosenServer: boolean

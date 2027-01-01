@@ -54,8 +54,9 @@ const cameBackToThisPage = (): boolean =>
  * history, so Back from the server's sign-in page, or from the signed-in app,
  * loads it again. Signing in again would send the reader straight forward to
  * where they just left, so it then opens `idle`, on `children`, whose menu offers
- * the same server one press away. Back to a signed-in page that the browser has
- * to load again does sign in, and returns there.
+ * the same server one press away. Back to a page at another address, which then
+ * sends the reader here to sign in, does sign in. A signed-in page at this same
+ * address (Authorization's) can't be told apart, and waits for that press too.
  *
  * **One at a time.** A connect that settles with nothing to show stays in
  * flight: the page is on its way to the authorization server, and a second

@@ -344,18 +344,20 @@ package, in an order that is load-bearing:
   same state. There is one busy flag, one problem at a time, and one `pageshow`
   reset, so Back from the authorization server leaves nothing disabled. While it
   signs in on arrival the provider shows `LaunchPage` in place of the page,
-  which is drawn once the reader is needed. Back or Forward
-  to this very page does not sign in on arrival: the sign-in leaves the page in
-  the history, so doing it again would send the reader forward to the server or
-  the signed-in app they just left. It opens on the menu, with the chosen
-  server's row. Back to another of the app's pages that needs a sign-in, a
-  reload, a link and a bookmark all sign in on arrival. The menu's `arrivalProblem` (the
-  arrival's launch failure, or the launcher's boot redemption failure) shows at
-  the top until the reader starts a connect; a connect's own problem shows
-  beside where it started, at the top for the chosen server and at the bottom
-  for a pick. A Wildflower page wraps itself in the provider, keeps only the
-  policy (which server, whether to sign in on arrival, what `connect` means) and
-  holds no sign-in state of its own; the `fhir-r4` menu brings its own provider.
+  which is drawn once the reader is needed. Back or Forward to this very page
+  does not sign in on arrival: the sign-in leaves the page in the history, so
+  doing it again would send the reader forward to the server or the signed-in
+  app they just left. It opens on the menu, with the chosen server's row, as
+  does a signed-in page at the same address that the browser has to load again
+  (Authorization's). Back to a page at another address that needs a sign-in, a
+  reload, a link and a bookmark all sign in on arrival. The menu's
+  `arrivalProblem` (the arrival's launch failure, or the launcher's boot
+  redemption failure) shows at the top until the reader starts a connect; a
+  connect's own problem shows beside where it started, at the top for the chosen
+  server and at the bottom for a pick. A Wildflower page wraps itself in the
+  provider, keeps only the policy (which server, whether to sign in on arrival,
+  what `connect` means) and holds no sign-in state of its own; the `fhir-r4`
+  menu brings its own provider.
 
 ## The patient choice
 
