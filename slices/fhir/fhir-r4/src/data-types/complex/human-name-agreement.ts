@@ -53,6 +53,13 @@ const mostAgreementFirst: Order.Order<Type> = Order.mapInput(
 /** What two comparable names agree on by one resource type's rule; `None` when they agree on nothing. */
 type AgreementOfNames = (queryName: Comparable, storedName: Comparable) => Option.Option<Type>
 
+/** The most of `agreements` ({@link mostAgreementFirst}); `None` when there is none. */
+const mostAgreementOf = (agreements: readonly Type[]): Option.Option<Type> =>
+  Arr.match(agreements, {
+    onEmpty: () => Option.none(),
+    onNonEmpty: (some) => Option.some(Arr.min(some, mostAgreementFirst)),
+  })
+
 /**
  * The most any name of `queryNames` agrees with any of `storedNames` on by
  * `agreementOfNames` ({@link mostAgreementFirst}); `None` when no two agree
@@ -71,10 +78,7 @@ const mostBetween = (
   const agreements = comparablesOf(queryNames).flatMap((queryName) =>
     Arr.filterMap(comparableStoredNames, (storedName) => agreementOfNames(queryName, storedName))
   )
-  return Arr.match(agreements, {
-    onEmpty: () => Option.none(),
-    onNonEmpty: (some) => Option.some(Arr.min(some, mostAgreementFirst)),
-  })
+  return mostAgreementOf(agreements)
 }
 
 export {
@@ -85,6 +89,7 @@ export {
   FamilyOnly,
   GivenOnly,
   mostAgreementFirst,
+  mostAgreementOf,
   mostBetween,
 }
 export type { AgreementOfNames, Type }
