@@ -7,7 +7,7 @@
  *
  * @packageDocumentation
  */
-import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
+import { dedupeInOrderBy, TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Array, Option, Order, pipe } from 'effect'
 
 import type { FhirResource } from '../resources/fhir-resource.ts'
@@ -114,7 +114,7 @@ const laterCandidatesFor = <T extends HoldsResource>(
       TextKeyedMap.listAt(itemsByCandidateLookupKey, candidateLookupKey)
     ),
     Array.filter(({ position }) => position > itemWithKeys.position),
-    Array.dedupeWith((one, other) => one.position === other.position),
+    (candidates) => dedupeInOrderBy(candidates, ({ position }) => position),
     Array.sortWith(({ position }) => position, Order.number)
   )
 
