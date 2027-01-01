@@ -63,6 +63,7 @@ import { UnknownEntriesNote } from '../../../home-screen/unknown-entries-note.ts
 import { useRunAuthed } from '../../../router-context.ts'
 import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.ts'
 import { AppCatalogPageLink } from '../../../set-up-apps/app-catalog-page-link.tsx'
+import { missingScopeOr } from '../../../set-up-apps/missing-scope-or.ts'
 import {
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
@@ -133,7 +134,8 @@ const HomeScreenState = ({
   message,
   children,
 }: {
-  readonly message: string
+  /** A sentence, or a missing scope, which the app's own renderer names. */
+  readonly message: unknown
   readonly children?: ReactNode
 }): JSX.Element => (
   <div className={homeStyles['apps-home__state']}>
@@ -180,7 +182,12 @@ const SettingUpHomeScreen = (): JSX.Element => {
     setUpOnce()
   }, [setUpOnce])
   return setUp.isError ? (
-    <HomeScreenState message="Couldn’t set up your home screen. Try again in a moment.">
+    <HomeScreenState
+      message={missingScopeOr(
+        'Couldn’t set up your home screen. Try again in a moment.',
+        setUp.error
+      )}
+    >
       <button
         type="button"
         className="button-2 outline"
@@ -237,7 +244,12 @@ const UnshownHomeScreen = ({
   return (
     <HomeScreenState
       message={
-        startNew.isError ? 'Couldn’t start a new home screen. Try again in a moment.' : message
+        startNew.isError
+          ? missingScopeOr(
+              'Couldn’t start a new home screen. Try again in a moment.',
+              startNew.error
+            )
+          : message
       }
     >
       <>

@@ -284,6 +284,68 @@ describe('the first run', () => {
   })
 })
 
+describe('a sign-in without the scope to read the list of clients', () => {
+  /** Home over `store`, the list refused for its scope, and the app's renderer naming the scope. */
+  const renderWithoutScope = (store: HomeScreenStore): void => {
+    stubServer((request) =>
+      request.path === '/authorization/clients'
+        ? Response.json(
+            { error: 'InsufficientScope', missingScopes: ['wildflower/Client.r'] },
+            { status: 403 }
+          )
+        : server(store)(request)
+    )
+    renderWithQueryClient(
+      <ErrorBodyRendererContext.Provider
+        value={(error) =>
+          isInsufficientScopeBody(error) ? (
+            <p role="alert">asks for {error.missingScopes.join(', ')}</p>
+          ) : null
+        }
+      >
+        <HomeUnderTest />
+      </ErrorBodyRendererContext.Provider>
+    )
+  }
+
+  test('is named by a first run that couldn’t set up the home screen', async () => {
+    const store = homeScreenStore(Option.none())
+    renderWithoutScope(store)
+
+    expect([(await screen.findByRole('alert')).textContent, store.writes()]).toEqual([
+      'asks for wildflower/Client.r',
+      [],
+    ])
+  })
+
+  test('is named by a new start that couldn’t replace an older home screen', async () => {
+    const store = homeScreenStore(
+      Option.some({
+        ...makeHomeScreenResource(SERVER_ORIGIN, FIRST_HOME_SCREEN),
+        extension: [
+          {
+            url: 'https://launcher.wildflowerhealth.io/home-screen',
+            valueString: '{"version":1,"entries":[]}',
+          },
+        ],
+        id: 'home',
+        meta: { versionId: '1' },
+      })
+    )
+    renderWithoutScope(store)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Start a new home screen' }))
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Start a new home screen' })
+    )
+
+    expect([
+      (await screen.findByText('asks for wildflower/Client.r')).getAttribute('role'),
+      store.writes(),
+    ]).toEqual(['alert', []])
+  })
+})
+
 describe('a server without what the launcher needs', () => {
   test('gets one state saying it needs an update, and nothing is written to it', async () => {
     const store = homeScreenStore(Option.none())
