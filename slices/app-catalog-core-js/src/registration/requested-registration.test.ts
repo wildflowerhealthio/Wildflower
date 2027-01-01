@@ -3,24 +3,19 @@ import { Array, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 import { AppCatalog } from '../index.ts'
 
+import { catalogEntries, medications, withoutLaunchUrl } from './catalog-entries.test-helpers.ts'
 import * as ClientRegistration from './client-registration.ts'
 import { RequestedRegistration, requestedRegistrationOf } from './index.ts'
-
-// Wildflower's own catalog, as published.
-import publishedCatalogJson from '../../../../apps/app-catalog/app-catalog-web/public/apps.json' with { type: 'json' }
-
-/** The catalog this build carries: every entry is a real one. */
-const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(publishedCatalogJson)
 
 const encodeClientMetadata = Schema.encodeSync(ClientRegistration.ClientMetadataSchema)
 
 /**
- * A catalog entry, from the bundled catalog, with its scopes and redirect
+ * A catalog entry, from the sample entries, with its scopes and redirect
  * URIs each kept, trimmed or left out, and sometimes without credentials.
  */
 const anyApp: fc.Arbitrary<AppCatalog.App> = fc
   .record({
-    app: fc.constantFrom(...bundledApps),
+    app: fc.constantFrom(...catalogEntries),
     keepsCredentials: fc.boolean(),
     keptScopes: fc.option(fc.nat(), { nil: undefined }),
     keepsRedirectUris: fc.boolean(),
@@ -68,9 +63,6 @@ const expectedRequestOf = (app: AppCatalog.App): unknown => {
 
 describe('requestedRegistrationOf', () => {
   it('asks for the registration a catalog entry carries, as RFC 7591 metadata', () => {
-    const medications = bundledApps.find(({ name }) => name === 'Wildflower Medications')
-    if (medications === undefined) throw new Error('the bundled catalog has no Medications')
-
     expect(encodedRequestOf(medications)).toEqual({
       client_id: '9769f8b274370708d0d3ebb2e3e59b7c',
       redirect_uris: ['https://medications.wildflowerhealth.io/'],
@@ -97,12 +89,12 @@ describe('requestedRegistrationOf', () => {
   it.each(['.', '..'])(
     'reads a client id of %j, which would rewrite the endpoint’s path, as incomplete',
     (clientId) => {
-      const [app] = bundledApps
-      if (app?.preassignedCredentials === undefined) throw new Error('no app with credentials')
+      const { preassignedCredentials } = medications
+      if (preassignedCredentials === undefined) throw new Error('Medications has no credentials')
       expect(
         encodedRequestOf({
-          ...app,
-          preassignedCredentials: { ...app.preassignedCredentials, clientId },
+          ...medications,
+          preassignedCredentials: { ...preassignedCredentials, clientId },
         })
       ).toBe('Incomplete')
     }
@@ -111,14 +103,45 @@ describe('requestedRegistrationOf', () => {
   it.each(['\t', '\n', ' ', '\u0085', '\u00a0'])(
     'reads a scope holding %j, which the server would split into two scopes, as incomplete',
     (whitespace) => {
-      const [app] = bundledApps
-      if (app?.preassignedCredentials === undefined) throw new Error('no app with credentials')
       expect(
         encodedRequestOf({
-          ...app,
+          ...medications,
           scopes: [`patient/Observation.rs?x${whitespace}system/*.cruds`],
         })
       ).toBe('Incomplete')
     }
   )
+
+  it('leaves initiate_login_uri out for an entry with no launchUrl', () => {
+    expect(encodedRequestOf(withoutLaunchUrl)).toEqual({
+      client_id: 'nightly-summary',
+      redirect_uris: ['https://summary.example/callback'],
+      grant_types: ['authorization_code'],
+      token_endpoint_auth_method: 'none',
+      client_name: 'Nightly Summary',
+      scope: 'launch openid system/Observation.rs',
+      software_id: withoutLaunchUrl.id,
+      logo_uri: withoutLaunchUrl.iconUrl,
+    })
+  })
+
+  it.each(['https://app.example/launch#/start', 'https://app.example/launch#'])(
+    'reads a launchUrl of %j, whose fragment the server refuses, as incomplete',
+    (launchUrl) => {
+      expect(
+        encodedRequestOf({
+          ...medications,
+          launchUrl: Schema.decodeSync(AppCatalog.LaunchUrl)(launchUrl),
+        })
+      ).toBe('Incomplete')
+    }
+  )
+
+  it('sends a launchUrl whose query holds an escaped #, which is no fragment', () => {
+    const app = {
+      ...medications,
+      launchUrl: Schema.decodeSync(AppCatalog.LaunchUrl)('https://app.example/launch?at=%23top'),
+    }
+    expect(encodedRequestOf(app)).toEqual(expectedRequestOf(app))
+  })
 })

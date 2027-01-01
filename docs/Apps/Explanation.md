@@ -81,9 +81,10 @@ An app's OAuth client exists because one of three things happened:
   It registers its catalog entry's `preassignedCredentials` at
   `POST /authorization/register` (RFC 7591) with the entry's `id` as
   `software_id`, its launch page (`initiate_login_uri`) and its icon
-  (`logo_uri`), which the server keeps and lists with the client. The
-  launcher's Settings → Apps then offers to put it on the home screen;
-  removing the app deletes the client (RFC 7592);
+  (`logo_uri`), which the server keeps and lists with the client as they were
+  sent when the app was added: adding it again fills only those the client
+  lacks. The launcher's Settings → Apps then offers to put it on the home
+  screen; removing the app deletes the client (RFC 7592);
 - **the Owner approved it at its first sign-in**, which the consent card warns
   is a new app. This is how an app no catalog lists, a PR preview or a dev
   server signs in. It names no `softwareId`, so the launcher shows no tile for

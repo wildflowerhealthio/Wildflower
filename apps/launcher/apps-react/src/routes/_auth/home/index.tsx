@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the home screen composes its tiles, their arranging, launching, its first run and the launcher's walkthrough
 import {
   type Announcements,
   DndContext,
@@ -16,7 +17,6 @@ import {
 } from '@dnd-kit/sortable'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-// oxlint-disable import/max-dependencies -- the home screen composes its tiles, their arranging, launching, its first run and the launcher's walkthrough
 import {
   entryOfHomeTile,
   HomeScreen,

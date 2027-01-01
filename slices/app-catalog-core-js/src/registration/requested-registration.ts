@@ -17,10 +17,12 @@ type RequestedRegistration = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoneInAdvance: Record<never, never>
   /**
-   * The entry's credentials can't be sent: they list no redirect URI, which
-   * the server requires, or a client id (`.`, `..`) that would rewrite the
-   * path of its configuration endpoint; or one of its scopes holds
-   * whitespace, which the server would read as several scopes.
+   * The entry asks for a registration the server would refuse, or one that
+   * can't be sent: its credentials list no redirect URI, which the server
+   * requires, or a client id (`.`, `..`) that would rewrite the path of its
+   * configuration endpoint; or one of its scopes holds whitespace, which the
+   * server would read as several scopes; or its `launchUrl` holds a fragment,
+   * which the server refuses as the page a launcher opens.
    */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Incomplete: Record<never, never>
@@ -42,18 +44,28 @@ const SERVER_SCOPE_SEPARATOR = /[\s\u0085]/u
 const holdsSeveralScopes = (scope: string): boolean => SERVER_SCOPE_SEPARATOR.test(scope)
 
 /**
+ * Whether `launchUrl` holds a fragment, an empty one included, which the
+ * server refuses in an `initiate_login_uri`. A `LaunchUrl` is written
+ * canonically, so a `#` in it can only start its fragment.
+ */
+const holdsFragment = (launchUrl: AppCatalog.LaunchUrl): boolean => launchUrl.includes('#')
+
+/**
  * The registration `app` asks for, from its `preassignedCredentials`: its
  * client id, redirect URIs, grant types and auth method, its name, its
  * scopes space-separated (absent when the entry lists none), its catalog `id`
- * as the `software_id`, and its launch page and icon, which the server keeps
- * so that a launcher can show and open the app without the catalog.
+ * as the `software_id`, and its launch page and icon. The server keeps the
+ * launch page and icon sent when the app was added, and a later add fills
+ * only those it lacks, so a launcher can show and open an added app without
+ * the catalog, from what was sent then.
  */
 const requestedRegistrationOf = (app: AppCatalog.App): RequestedRegistration =>
   Option.fromNullable(app.preassignedCredentials).pipe(
     Option.map(({ clientId, redirectUris, grantTypes, tokenEndpointAuthMethod }) =>
       redirectUris === undefined ||
       Array.contains(PATH_REWRITING_CLIENT_IDS, clientId) ||
-      Array.some(app.scopes ?? [], holdsSeveralScopes)
+      Array.some(app.scopes ?? [], holdsSeveralScopes) ||
+      Option.exists(Option.fromNullable(app.launchUrl), holdsFragment)
         ? RequestedRegistration.Incomplete()
         : RequestedRegistration.Requested({
             clientMetadata: {

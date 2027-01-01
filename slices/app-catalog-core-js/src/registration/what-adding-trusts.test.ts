@@ -1,31 +1,12 @@
-import { Option, Schema } from 'effect'
+import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
-import { AppCatalog } from '../index.ts'
 
-import { RequestedRegistration, requestedRegistrationOf, whatAddingTrustsOf } from './index.ts'
-
-// Wildflower's own catalog, as published.
-import publishedCatalogJson from '../../../../apps/app-catalog/app-catalog-web/public/apps.json' with { type: 'json' }
-
-const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(publishedCatalogJson)
-
-const trustsOf = (name: string): ReturnType<typeof whatAddingTrustsOf> => {
-  const app = bundledApps.find((bundledApp) => bundledApp.name === name)
-  if (app === undefined) throw new Error(`the bundled catalog has no ${name}`)
-  return RequestedRegistration.$match(requestedRegistrationOf(app), {
-    NoneInAdvance: () => {
-      throw new Error(`${name} asks for no registration`)
-    },
-    Incomplete: () => {
-      throw new Error(`${name}'s entry is incomplete`)
-    },
-    Requested: ({ clientMetadata }) => whatAddingTrustsOf(clientMetadata),
-  })
-}
+import { medications, medicationViewer, metadataOf } from './catalog-entries.test-helpers.ts'
+import { whatAddingTrustsOf } from './index.ts'
 
 describe('whatAddingTrustsOf', () => {
   it('names where an app returns the Owner, and what it may ask for, in words', () => {
-    expect(trustsOf('Wildflower Medications')).toEqual({
+    expect(whatAddingTrustsOf(metadataOf(medications))).toEqual({
       returnHosts: ['medications.wildflowerhealth.io'],
       launchHostIfElsewhere: Option.none(),
       scopePhrases: [
@@ -40,7 +21,7 @@ describe('whatAddingTrustsOf', () => {
   })
 
   it('names no launch host for an app that also returns the Owner there', () => {
-    expect(trustsOf('Medication Viewer')).toEqual({
+    expect(whatAddingTrustsOf(metadataOf(medicationViewer))).toEqual({
       returnHosts: ['mitre.github.io'],
       launchHostIfElsewhere: Option.none(),
       scopePhrases: [

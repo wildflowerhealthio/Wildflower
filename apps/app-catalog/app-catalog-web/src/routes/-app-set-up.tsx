@@ -43,7 +43,7 @@ const NOTHING_TO_ADD: Readonly<Record<StandingWithNothingToDo, string>> = {
   ConfirmedAtFirstSignIn:
     'There’s nothing to add in advance. Your server asks you to approve this app the first time you sign in to it.',
   IncompleteEntry:
-    'This app can’t be added: its catalog entry is missing something. Its publisher can fix it.',
+    'This app can’t be added: its catalog entry isn’t one your server accepts. Its publisher can fix it.',
   HeldByAnotherApp: 'This app can’t be added: another app on your server already uses its ID.',
 }
 

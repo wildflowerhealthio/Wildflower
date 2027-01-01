@@ -449,7 +449,7 @@ describe('Landing', () => {
 
   test('comes back usable when Back restores the page from the back-forward cache', async () => {
     // Arrange — the sign-in on arrival is leaving for the authorization server,
-    // so the "Sign in to …" row and the menu are disabled.
+    // under the loading screen.
     const signIn = recordingSignIn(() =>
       Promise.resolve({ tag: 'Ok', value: 'http://127.0.0.1:8080/oauth/authorize?x=1' })
     )
@@ -457,8 +457,7 @@ describe('Landing', () => {
     await waitFor(() => {
       expect(signIn.left).toHaveLength(1)
     })
-    const retry = screen.getByRole('button', { name: /taking you to sign in/i })
-    expect(retry.hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText('Loading…')).toBeDefined()
 
     // Act — the reader pressed Back at the authorization server.
     act(() => {
@@ -599,16 +598,47 @@ describe('Landing', () => {
     expect(signIn.started).toEqual([])
   })
 
-  test('keeps the menu disabled while the sign-in on arrival is in flight', async () => {
-    // Arrange / Act — a named server, whose sign-in never settles.
+  test('keeps the boot’s loading screen up while the sign-in on arrival is in flight', async () => {
+    // Arrange
     const signIn = recordingSignIn(pendingStart)
+
+    // Act
     await mountLanding('/?server=http%3A%2F%2F127.0.0.1%3A8080', { signIn: signIn.stub })
 
-    // Assert — a pick now would start a second flow over the first.
+    // Assert — nothing here is for the reader yet, so no landing page flashes
+    // past on the way to the authorization server.
     await waitFor(() => {
       expect(signIn.started).toEqual(['http://127.0.0.1:8080'])
     })
-    expect(demoServerButton().hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText('Loading…')).toBeDefined()
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  test('keeps the loading screen up through the page’s own first pageshow', async () => {
+    // Arrange — every load ends in one; only a restored page's is `persisted`.
+    await mountLanding('/?server=http%3A%2F%2F127.0.0.1%3A8080')
+
+    // Act
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }))
+    })
+
+    // Assert
+    expect(screen.getByText('Loading…')).toBeDefined()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  test('shows the menu with the reason when starting the sign-in on arrival rejects', async () => {
+    // Arrange
+    const signIn = recordingSignIn(() => Promise.reject(new Error('Storage is blocked.')))
+
+    // Act
+    await mountLanding('/?server=http%3A%2F%2F127.0.0.1%3A8080', { signIn: signIn.stub })
+
+    // Assert
+    expect(await screen.findByText(/Storage is blocked\./)).toBeDefined()
+    expect(demoServerButton().hasAttribute('disabled')).toBe(false)
   })
 })
 

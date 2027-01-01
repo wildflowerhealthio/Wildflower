@@ -6,8 +6,9 @@ import styles from './launch-page.module.css'
 
 /**
  * The launch page: the slim `BrandBar` over the loading line an app shows
- * while it connects, with the padding of an app's page. The sign-in leaves the
- * page and comes back to the app, so the two read as one wait.
+ * while it connects, with the padding of an app's page. A sign-in leaves from
+ * this page and comes back to it or to the app, so on a phone the line keeps its
+ * place.
  */
 function LaunchPage(): JSX.Element {
   return (

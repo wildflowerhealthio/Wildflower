@@ -21,11 +21,12 @@ The catalog's schema, and how a reader finds apps in one, are
 - **The catalog is a committed file, decoded by a test.** Every edit goes
   through `public/apps.json`; `src/catalog.test.ts` holds Wildflower Health's
   entries to `branding-core`, and `src/catalog-registrations.test.ts` holds each
-  one's client id and scopes to the app's own config: this site registers an
-  app from its entry
+  one's client id and scopes to the app's own config, and holds that no entry,
+  of this catalog or of the server's own, is one adding isn't offered for: this
+  site registers an app from its entry
   ([Apps Explanation](../../docs/Apps/Explanation.md#adding-an-app)).
 - **No telemetry.** The site is a public page, so it asks no consent question
-  and reports nothing. It imports `ConnectMenu` from
+  and reports nothing. It imports `ConnectMenu` and `ConnectProvider` from
   `smart-app-react/connect-menu`, never the package's index, which would bring
   the crash reporter into the bundle.
 - **It holds no health data** and asks for none: its scopes are `openid launch

@@ -19,7 +19,7 @@ import { RequestedRegistration, requestedRegistrationOf } from './requested-regi
  * deletes.
  */
 type CatalogAppStanding = Data.TaggedEnum<{
-  /** Its scopes lack `launch`: it starts from its own app, never from the launcher. */
+  /** Its scopes lack `launch`: it starts from its own app, never from a launcher. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   StartsFromItsOwnApp: Record<never, never>
   /**
@@ -28,7 +28,10 @@ type CatalogAppStanding = Data.TaggedEnum<{
    */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   ConfirmedAtFirstSignIn: Record<never, never>
-  /** Its entry's credentials can't be sent (see `RequestedRegistration.Incomplete`). */
+  /**
+   * Its entry asks for a registration the server would refuse, or one that
+   * can't be sent (see `RequestedRegistration.Incomplete`).
+   */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   IncompleteEntry: Record<never, never>
   /** No client holds its client id. */
@@ -45,7 +48,7 @@ type CatalogAppStanding = Data.TaggedEnum<{
 }>
 const CatalogAppStanding = Data.taggedEnum<CatalogAppStanding>()
 
-/** Whether `app` starts from its own app rather than the launcher: its scopes lack `launch`. */
+/** Whether `app` starts from its own app rather than a launcher: its scopes lack `launch`. */
 const startsFromItsOwnApp = (app: AppCatalog.App): boolean =>
   !Array.contains(app.scopes ?? [], 'launch')
 

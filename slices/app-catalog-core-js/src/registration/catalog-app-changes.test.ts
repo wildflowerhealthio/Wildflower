@@ -1,8 +1,17 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
-import { Effect, Either, Layer, Option, Schema } from 'effect'
+import { Effect, Either, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
-import { AppCatalog } from '../index.ts'
+import type { AppCatalog } from '../index.ts'
 
+import {
+  catalogEntries,
+  medications,
+  metadataOf,
+  pebble,
+  withoutCredentials,
+  withoutLaunchUrl,
+  withoutScopes,
+} from './catalog-entries.test-helpers.ts'
 import { ClientRegistrationHttpApiClient } from './client-registration-http-api-client.ts'
 import type * as ClientRegistration from './client-registration.ts'
 import {
@@ -12,29 +21,8 @@ import {
   removeCatalogApp,
   standingOfStoredClient,
   startsFromItsOwnApp,
-  RequestedRegistration,
-  requestedRegistrationOf,
 } from './index.ts'
 
-// Wildflower's own catalog, as published.
-import publishedCatalogJson from '../../../../apps/app-catalog/app-catalog-web/public/apps.json' with { type: 'json' }
-
-const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(publishedCatalogJson)
-
-const appNamed = (name: string): AppCatalog.App => {
-  const app = bundledApps.find((bundledApp) => bundledApp.name === name)
-  if (app === undefined) throw new Error(`the bundled catalog has no ${name}`)
-  return app
-}
-
-const medications = appNamed('Wildflower Medications')
-const pebble = appNamed('FHIR Sync for Pebble')
-const { preassignedCredentials: _medicationsCredentials, ...medicationsWithoutCredentialsFields } =
-  medications
-const medicationsWithoutCredentials: AppCatalog.App = {
-  ...medicationsWithoutCredentialsFields,
-  registrationModes: [],
-}
 /** Medications with credentials that list no redirect URI. */
 const withoutRedirectUris: AppCatalog.App = {
   ...medications,
@@ -53,19 +41,6 @@ const urlShapedClientIdApp: AppCatalog.App = {
     tokenEndpointAuthMethod: 'none',
     redirectUris: ['https://app.example/cb'],
   },
-}
-
-/** The metadata `app`'s entry asks to be registered with; it must ask for some. */
-function metadataOf(app: AppCatalog.App): ClientRegistration.ClientMetadata {
-  return RequestedRegistration.$match(requestedRegistrationOf(app), {
-    NoneInAdvance: () => {
-      throw new Error(`${app.name} asks for no registration`)
-    },
-    Incomplete: () => {
-      throw new Error(`${app.name}'s entry is incomplete`)
-    },
-    Requested: ({ clientMetadata }) => clientMetadata,
-  })
 }
 
 /** Where the stub server answers: the launcher's transport sends every relative request there. */
@@ -138,9 +113,7 @@ const MEDICATIONS_CLIENT_URL = `${SERVER_ORIGIN}/authorization/register/9769f8b2
 
 describe('startsFromItsOwnApp', () => {
   it('is true only for an entry whose scopes lack launch', () => {
-    expect(bundledApps.filter(startsFromItsOwnApp).map(({ name }) => name)).toEqual([
-      'FHIR Sync for Pebble',
-    ])
+    expect(catalogEntries.filter(startsFromItsOwnApp)).toEqual([pebble, withoutScopes])
     expect(startsFromItsOwnApp({ ...medications, scopes: undefined })).toBe(true)
   })
 })
@@ -255,7 +228,7 @@ describe('readCatalogAppStanding', () => {
 
   it('asks the server nothing about an app that starts from its own app, carries no credentials, or has an incomplete entry', async () => {
     const ownApp = await runAgainst(readCatalogAppStanding(pebble), { status: 500 })
-    const noCredentials = await runAgainst(readCatalogAppStanding(medicationsWithoutCredentials), {
+    const noCredentials = await runAgainst(readCatalogAppStanding(withoutCredentials), {
       status: 500,
     })
     const incomplete = await runAgainst(readCatalogAppStanding(withoutRedirectUris), {
@@ -302,6 +275,7 @@ describe('addCatalogApp', () => {
     [400, { error: 'invalid_redirect_uri', error_description: 'each redirect_uri must be https' }],
     [400, { error: 'invalid_client_metadata', error_description: 'software_id differs' }],
     [403, { error: 'ServerDefinedClient', clientId: '9769f8b274370708d0d3ebb2e3e59b7c' }],
+    [403, { error: 'HostEnsuredClient', clientId: '9769f8b274370708d0d3ebb2e3e59b7c' }],
     [403, { error: 'InsufficientScope', missingScopes: ['wildflower/Client.c'] }],
   ])('fails with the server’s %i refusal, decoded, and sends it once', async (status, body) => {
     const { outcome, requests } = await runAgainst(addCatalogApp(medicationsMetadata), {
@@ -314,6 +288,35 @@ describe('addCatalogApp', () => {
         : body
     expect(outcome).toEqual(Either.left(decoded))
     expect(requests).toHaveLength(1)
+  })
+
+  it('reads an app as held by another when the client already there names another entry', async () => {
+    const { outcome } = await runAgainst(addCatalogApp(medicationsMetadata), {
+      status: 200,
+      body: clientInformation(pebble.id),
+    })
+    expect(outcome).toEqual(
+      Either.right(CatalogAppStanding.HeldByAnotherApp({ softwareId: pebble.id }))
+    )
+  })
+
+  it('sends no initiate_login_uri for an entry with no launchUrl', async () => {
+    const { requests } = await runAgainst(addCatalogApp(metadataOf(withoutLaunchUrl)), {
+      status: 201,
+      body: clientInformation(withoutLaunchUrl.id),
+    })
+    expect(requests.map(({ body }) => body)).toEqual([
+      {
+        client_id: 'nightly-summary',
+        redirect_uris: ['https://summary.example/callback'],
+        grant_types: ['authorization_code'],
+        token_endpoint_auth_method: 'none',
+        client_name: 'Nightly Summary',
+        scope: 'launch openid system/Observation.rs',
+        software_id: withoutLaunchUrl.id,
+        logo_uri: withoutLaunchUrl.iconUrl,
+      },
+    ])
   })
 
   it('reads a refusal with no error_description as having none', async () => {
@@ -350,7 +353,9 @@ describe('removeCatalogApp', () => {
 
   it.each([
     { error: 'ServerDefinedClient', clientId: '9769f8b274370708d0d3ebb2e3e59b7c' },
+    { error: 'HostEnsuredClient', clientId: '9769f8b274370708d0d3ebb2e3e59b7c' },
     { error: 'OwnClient', clientId: '9769f8b274370708d0d3ebb2e3e59b7c' },
+    { error: 'InsufficientScope', missingScopes: ['wildflower/Client.d'] },
   ])('fails with the server’s $error refusal, decoded', async (body) => {
     const { outcome } = await runAgainst(removeCatalogApp(medicationsMetadata), {
       status: 403,

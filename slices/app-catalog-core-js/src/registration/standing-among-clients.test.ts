@@ -1,37 +1,18 @@
-import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { AppCatalog } from '../index.ts'
 import {
-  CatalogAppStanding,
-  catalogAppStandingAmong,
-  RequestedRegistration,
-  requestedRegistrationOf,
-} from './index.ts'
+  medications,
+  metadataOf,
+  pebble,
+  withoutCredentials,
+} from './catalog-entries.test-helpers.ts'
+import { CatalogAppStanding, catalogAppStandingAmong } from './index.ts'
 
-// Wildflower's own catalog, as published.
-import publishedCatalogJson from '../../../../apps/app-catalog/app-catalog-web/public/apps.json' with { type: 'json' }
-
-const publishedApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(publishedCatalogJson)
-
-const appNamed = (name: string): AppCatalog.App => {
-  const app = publishedApps.find((publishedApp) => publishedApp.name === name)
-  if (app === undefined) throw new Error(`the catalog has no ${name}`)
-  return app
-}
-
-const medications = appNamed('Wildflower Medications')
-const pebble = appNamed('FHIR Sync for Pebble')
-const { preassignedCredentials, ...withoutCredentials } = medications
-const clientId = preassignedCredentials?.clientId ?? ''
+const clientMetadata = metadataOf(medications)
+const { client_id: clientId } = clientMetadata
 
 describe('catalogAppStandingAmong', () => {
   it('finds the app’s client by its client id, and reads which entry it was registered for', () => {
-    const { clientMetadata } = Option.getOrThrow(
-      Option.liftPredicate(RequestedRegistration.$is('Requested'))(
-        requestedRegistrationOf(medications)
-      )
-    )
     const another = { clientId: 'another-app', softwareId: medications.id }
     expect([
       catalogAppStandingAmong([another], medications),
@@ -50,7 +31,7 @@ describe('catalogAppStandingAmong', () => {
     const held = [{ clientId, softwareId: medications.id }]
     expect([
       catalogAppStandingAmong(held, pebble),
-      catalogAppStandingAmong(held, { ...withoutCredentials, registrationModes: [] }),
+      catalogAppStandingAmong(held, { ...withoutCredentials, id: medications.id }),
       catalogAppStandingAmong(held, {
         ...medications,
         preassignedCredentials: {
