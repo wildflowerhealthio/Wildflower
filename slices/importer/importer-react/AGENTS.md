@@ -287,7 +287,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   `file-set-lines.ts`, `file-set-title.ts`,
   `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
   `differences-tray.tsx`, `field-value.tsx`, `fold-line.tsx`, `code.tsx`,
-  `combined-records-list.tsx`, `asked-record.ts`, `asked-record-line.tsx`, `go-to-card.ts`
+  `combined-records-list.tsx`, `combined-by-answer.ts`, `combined-by-answer-line.tsx`, `go-to-card.ts`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
   logic (its state, handlers and labels) inline. A hook sits beside a
@@ -478,8 +478,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       (`PlanResolution.ResolvedRecord`) and lays out, in one column, its
       heading (`record-sheet-heading.tsx`, the record's title, the row's,
       `rowTitleOf`, with a Changed `Chip` once the reviewer changed its
-      choice (never of a record a same-person question asks about,
-      `ReasonTag.isChangedFromSuggestion`) and an Edited `Chip` once it is edited, "Combined" for a
+      choice (`ReasonTag.isChoiceChanged`) and an Edited `Chip` once it is edited, "Combined" for a
       record with records combined into it, whose edit is the combined record's
       JSON (`editChipOf`), over the file set it is listed under in mono), then **On import**, **Changed fields**,
       **Referencing records**, **Referenced by**, **References**, the links
@@ -540,9 +539,9 @@ The importer has no HTTP wire union to derive, so there is no separate
       sits under a `RecordSheetSection` (`record-sheet-section.tsx`, a
       region named by its small heading).
     - `record-choice/` — **On import**, the record's `RecordChoice`, always
-      shown: for a record a same-person question asks about,
-      `RecordChoiceSection` shows what becomes of it and a link to the
-      question's card (`AskedRecordLine`), which closes the sheet first; for
+      shown: for a record a same-person question's answer combines,
+      `RecordChoiceSection` shows whom it is combined into and a link to the
+      question's card (`CombinedByAnswerLine`), which closes the sheet first; for
       any other it hands `RecordChoiceRadioGroup` what the
       review says of the record (importer-core's `recordReviewOf`): how many
       records reference it and its possible merges, and, through
@@ -790,18 +789,21 @@ The importer has no HTTP wire union to derive, so there is no separate
       record while two or more are ticked, what becomes of the rest, then one
       button that follows the ticks: "Combine these 2 records", "Keep all 4
       separate". Messages are above the button, and JSON that does not read
-      disables it. Answering takes the button away, so focus moves to the
-      title, and a live line says what was answered: "✓ 2 records combined
-      into one new person. Change the ticks to change this."
-    - `use-same-person-answer.ts` — `useSamePersonAnswer`, the ticks and the
-      draft of the combined record. They start as the plan's answer, else as
-      those presumed one person. Until the question is answered they stay in
-      the card; from then on each tick, and each text that reads as another
-      record, answers again (the import's `answerSamePersonQuestion`), and
-      text that does not read leaves the plan's last answer. A tick that
-      rebuilds an edited record asks first ("Rebuild the combined record?",
-      **Rebuild**, **Go back**); one the provider's confirm cancels is not
-      made. A read again is another question, so the draft starts over.
+      disables it. The plan holds the answer from the start, as presumed, and
+      the button confirms it (`confirmSamePersonAnswer`), which the write waits
+      for; a change after that stays confirmed. The button goes then, so
+      focus moves to the title, and a live line says what was confirmed: "✓ 2
+      records combined into one new person. Change the ticks to change this."
+    - `use-same-person-answer.ts` — `useSamePersonAnswer`, what the card
+      changes of that answer. A tick answers at once
+      (`answerSamePersonQuestion`), so the records' rows follow. An edit of
+      the JSON answers as the reviewer leaves the text field, not at each
+      key, since an answer resolves the whole plan again, about a second of 3,000 records
+      in a development build; whatever would use the edit takes focus first. The draft,
+      held for as long as the plan's ticks are the same, is the text as typed
+      beside the last that read, which the plan has. A tick that rebuilds an
+      edited record asks first ("Rebuild the combined record?", **Rebuild**,
+      **Go back**); one the provider's confirm cancels is not made.
     - `records-to-tick.tsx` — a checkbox per record, named by its record and
       file and described by its birth date, gender, file and strongest
       reasons (`why-listed.ts`: an identifier shared, a health card number by
@@ -818,11 +820,11 @@ The importer has no HTTP wire union to derive, so there is no separate
       rules (`tryKeep`), so the resourceType, id and identifiers cannot
       change.
     - Its tests run the card over the Review machine and the provider.
-  - `asked-record.ts` — `AskedRecord.ifAsked`: what becomes of a record a
-    same-person question asks about, and its card's DOM id. Its row and its
-    sheet show it in place of a choice (`asked-record-line.tsx`): it waits for
-    the answer, is saved as its own person, or "is being combined with Tyra
-    Banks from lab.har and 2 other records", with **Go to the question**
+  - `combined-by-answer.ts` — `CombinedByAnswer.ifCombined`: the name the
+    person a record is combined into is saved under, as reviewed, and the
+    question's card's DOM id; `None` for one no answer combines. Its row and
+    its sheet show it in place of a choice (`combined-by-answer-line.tsx`):
+    "This record is being combined above into Tyra Banks." with **Go to the question**
     (`go-to-card.ts`: scrolls to a card and focuses its first radio or
     checkbox, which the write bar's link does too).
   - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
@@ -1039,10 +1041,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     `AutomaticChoiceSections` namespace, pure: the sections of the
     automatic-choice records read off a review and the records the page titled
     once (`sectionsFromReview`; `use-automatic-choice-records.ts` holds them, with how many
-    records they hold and how many of them a same-person question asks about,
+    records they hold and how many of them a same-person question's answer combines,
     which the heading's line says are not decided automatically, in a `useMemo`), every record
     with no card of its own in exactly one resource type's rows, so a card's record
-    is never also a row; one a same-person question asks about has a row. `Sections` holds the `people`, the Patients and
+    is never also a row; one a same-person question asks about has a row, which follows its tick. `Sections` holds the `people`, the Patients and
     Practitioners that need no decision by resource type (Patient, then
     Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
     `fileSets`, each a `FileSetSection` (its file set as Place gave it, `fileSet`, read or
@@ -1206,8 +1208,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     existing record shows too.
     The picker puts focus back on the link when it closes; the link keeps
     its element when the row moves among the changed rows. The row of a record
-    a same-person question asks about has no select, Reset, Changed chip nor
-    picker link, but `AskedRecordLine` in their place.
+    a same-person question's answer combines has no select, Reset, Changed
+    chip nor picker link, but `CombinedByAnswerLine` in their place. One left
+    unticked has them all, its choice compared with being saved as new
+    (`ReasonTag.isChoiceChanged`).
   - `import-actions-provider.tsx` — `ImportActionsProvider`, which
     `ImporterScreen` puts around the review on screen with the screen's
     actions and the Review machine's state the phase holds (`reviewing`). A record's edit is made over where it starts, so a choice,

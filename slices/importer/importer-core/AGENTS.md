@@ -977,8 +977,11 @@ gives candidates, grading turns them into matches
   when they link several, or when two of the group are at odds, a name
   written only as text read into its parts first. An **`Answer`**
   `{ onePerson, editOfCombined }` is who the reviewer said are one person and
-  their edit of the combined record, and a **`QuestionInPlan`** is a question
-  beside its answer (`ImportPlan`'s `samePersonQuestions`).
+  their edit of the combined record, and a **`QuestionInPlan`**
+  `{ question, answer, isConfirmed }` is a question as the plan holds it
+  (`ImportPlan`'s `samePersonQuestions`): answered as presumed from the
+  start (`answeredAsPresumed`), and waiting to be confirmed.
+  **`keysCombinedBy(answer)`** is who it combines, none for one ticked alone.
   `asksAbout(question, key)` says whether it asks about a record.
 - **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ entries,
   recordReferences, differencesMemo, contributionsMemo,
@@ -1700,24 +1703,28 @@ Its events:
   record's own resource (`PlanEntry.reviewedResourceIfChosen`). A
   `ChoiceMade` whose choice combines into an incoming record changes
   nothing: only an answer makes that combination. Neither event changes
-  a record a same-person question asks about: of several keys, the others
-  take it.
+  a record an answer combines: of several keys, the others take it. One a
+  question asks about and leaves on its own takes both, and a reset saves
+  it as new.
 - `ExistingRecordPicked { key, existing }`: the plan `chooseExisting`
   gives. Nothing changes when the plan holds no record under the key, and
   when the pick is refused: another record's id collides with `existing`'s
   (`otherRecordCollidingWith`).
 - `SamePersonQuestionAnswered { key, answer }`: the same-person question
-  that asks about the record under `key` answered, or answered again: the
-  plan `answerSamePersonQuestion` gives, whatever the choices of those it
-  asks about were. Nothing changes when no question asks about it, or when
+  that asks about the record under `key` answered: the
+  plan `answerSamePersonQuestion` gives, confirmed or not as it was. Nothing changes when no question asks about it, or when
   `answer` names a record it does not ask about.
+- `SamePersonAnswerConfirmed { key }`: that question's answer confirmed
+  (`ImportPlan.withSamePersonAnswerConfirmed`). Until each is, the review's
+  write is `Blocked` and `ImportPlan.keysToDecide` names the question's
+  first record. Nothing changes when it is confirmed already.
 - `RecordEditSet { key, edit }`: the plan with the record under the key
   edited to `edit`, a resource that replaces the record's as decoded, or
   with its edit removed by `None` (`ImportPlan.setEdit`). Nothing changes
   when the plan holds no record under the key, and for a record combined
   into an incoming record, which writes nothing of its own, or kept by an
   answer, whose edit is the answer's.
-- The plan each of the five changes to is the machine's own
+- The plan each of the six changes to is the machine's own
   `planChangedBy({ state, event })`, private to the file, `None` for an
   event that changes no plan (Write asked, a pick or an edit for a record
   the plan does not hold, a pick or an answer refused, a choice that
@@ -1788,8 +1795,9 @@ Beside it:
   server record is of.
 - **`answerSamePersonQuestion(plan, key, answer)`**
   (`answer-same-person-question.ts`) — the one way incoming records are
-  combined. Every record the question asks about is first saved as new, and
-  unedited if the answer before it or this one combines it. Then, with two or
+  combined. Each record the answer before it or this one combines is first
+  saved as new and unedited, and one with no choice yet saved as new; anyone
+  else keeps what the reviewer chose for them. Then, with two or
   more in `onePerson`, the first in merge order is edited to the combined
   record (`editOfCombined`, else as built) and the others are combined into
   it (`combineIncomingRecords`). The answer is stored on the question. So
@@ -1797,7 +1805,8 @@ Beside it:
   alone says the same as none, and keeps an edit made of it.
   **`combinedRecordOf(plan, questionInPlan, onePerson)`** is the record they
   make as built, which the card shows before any edit, `None` for fewer than
-  two.
+  two. **`withAnswersApplied(plan)`** is a plan as suggested with the choices
+  of each answer as presumed: what a review, and a read again, starts with.
 - **`combineIncomingRecords(plan, { terminal, otherConstituents,
   editOfTerminal })`** (`combine-incoming-records.ts`) — the rule for several
   incoming records said to be one. It is `plan` with each record
@@ -1997,8 +2006,8 @@ Beside it:
   record, as a health card province changing a Patient's identifier does.
   No choice a same-person question's answer made is carried over, a
   combination into an incoming record among them: a read again asks every
-  question afresh, and the key of each record it asked about is in
-  `keysOfChoicesNotCarriedOver`.
+  question afresh. A confirmed answer is named once in
+  `keysOfChoicesNotCarriedOver`, by the first record it asks about.
   Don't add is carried over as it is, and so is Save as new, but for a record read
   again with a match it lacked, whatever its grade (`PlanEntry.matchesOf`):
   the reviewer chose Save as new with that server record never offered, and

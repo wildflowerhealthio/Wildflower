@@ -75,8 +75,9 @@ Part of the offline FHIR HAR importer epic (#489).
   person (`SamePersonQuestion`). It is asked once for all the Patients, or all
   the Practitioners, of an import that match each other, straight or through
   others, only when none of them has a match on the server. Those presumed to be one
-  start ticked. The answer, kept in the plan, decides every record asked
-  about, and nothing else does.
+  start ticked. The plan follows the ticks from the start, and nothing is written
+  until the reviewer confirms them. One left unticked is an ordinary record,
+  with a choice of its own.
 - **Contribution**: what one incoming record brings to the existing record
   it merges into (`Contribution`). A merge that takes no field still
   contributes the record's identifiers.
