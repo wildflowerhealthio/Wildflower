@@ -1,7 +1,7 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
 import type { HttpClientError } from '@effect/platform'
 import { PatientMinimal, displayName } from '@wildflowerhealthio/fhir-r4/patient-minimal'
-import type { PatientOption } from '@wildflowerhealthio/scopes-react'
+import type { PatientOption } from '@wildflowerhealthio/patients-react'
 import { Effect, Schema } from 'effect'
 import type { ParseResult } from 'effect'
 
@@ -32,10 +32,14 @@ const PatientSearchBundleSchema = Schema.Struct({
 /** Whether a searchset `resource` is a patient the search found. */
 const isPatientSearchHit = Schema.is(PatientMinimal.Schema)
 
-/** The option the patient picker shows `patient` as: its display name, else its id. */
+/**
+ * The option a card shows `patient` as: its display name, else its id, and
+ * its birth date when the record has one.
+ */
 const patientOptionOf = (patient: PatientMinimal.Type): PatientOption => ({
   id: patient.id,
   displayName: displayName(patient.name) ?? patient.id,
+  ...(patient.birthDate === null ? {} : { birthDate: patient.birthDate }),
 })
 
 /**

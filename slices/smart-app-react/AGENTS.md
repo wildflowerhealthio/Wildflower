@@ -44,7 +44,11 @@ offers the same choices; this package re-exports its preset groups.
   the one on arrival included.
 - `LaunchPage` — the brand bar over `Loading…`: what `SmartAppRoot` shows for a
   launch and `ConnectProvider` for a sign-in on arrival, and what a page can
-  show while it boots.
+  show while it boots. Each app's `index.html` already holds it when it
+  arrives (`launchPageFirstPaint` in `vite.launch-page-first-paint.ts`, a
+  plugin in the app's Vite config), so the page is never blank while its
+  script loads; a SMART app keeps it hidden on a visit that is no launch.
+  `launch-page-first-paint.test.tsx` fails when the two are styled apart.
 - `openSmartAppPage(import.meta.url)`, its `SmartAppPage` (`history`,
   `basepath`), `SmartHandshakeGate({ connecting, children })`,
   `SignInLandingContext` (what the root provides the gate, for a test that

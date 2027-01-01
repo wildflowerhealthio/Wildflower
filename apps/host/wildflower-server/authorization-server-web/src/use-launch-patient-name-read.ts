@@ -5,7 +5,7 @@ import {
   type AuthorizationRouterContext,
 } from '@wildflowerhealthio/authorization-react'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
-import type { PatientOption } from '@wildflowerhealthio/scopes-react'
+import type { PatientOption } from '@wildflowerhealthio/patients-react'
 
 import { readPatientById } from './patient-reads.ts'
 
@@ -48,7 +48,7 @@ const nameReadOf = (patientQuery: {
 }): LaunchPatientNameRead => {
   // A name once read stays, whatever a later read in the background does.
   if (patientQuery.data !== undefined) {
-    return LaunchPatientNameRead.Read({ displayName: patientQuery.data.displayName })
+    return LaunchPatientNameRead.Read({ patient: patientQuery.data })
   }
   if (patientQuery.isLoadingError) return LaunchPatientNameRead.Unreadable()
   return LaunchPatientNameRead.Reading()

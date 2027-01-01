@@ -46,7 +46,9 @@ const serverSupportQueryOptions = (
 /**
  * Whether the signed-in server has what the launcher needs, as read so
  * far: what needs it (the first run, and reading the apps set up) waits on
- * it; the stored home screen and its bookmarks don't.
+ * it. The stored home screen and its bookmarks don't, past the second
+ * Home's loader gives the first read of the apps
+ * (`readSetUpAppsWaitingTheFirstTime`).
  */
 const useServerHasWhatTheLauncherNeeds = (): UseQueryResult<boolean> =>
   useQuery(serverSupportQueryOptions(useRunAuthed()))

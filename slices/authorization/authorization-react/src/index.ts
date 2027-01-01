@@ -52,7 +52,7 @@ export { TrustedAppsSection } from './components/TrustedAppsSection.tsx'
 // The consent card, for a surface that sends the decision and reads the
 // patients on its own session: the authorization server's consent page
 // (`apps/host/wildflower-server/authorization-server-web`).
-export { consentAsksForPatient } from './screens/oauth-consent/consent-asks-for-patient.ts'
+export { consentListsPatients } from './screens/oauth-consent/consent-lists-patients.ts'
 export {
   OAuthConsentCard,
   type OAuthConsentCardProps,

@@ -46,8 +46,10 @@ describe('makePatientAccessWidening', () => {
     )
 
     expect(Option.getOrNull(widening)).toEqual({
-      approvedLimit: PatientLimit.onlyPatient('grace'),
-      standingScopesForAddedPatients: ['patient/Patient.r'],
+      standingAccessForAddedPatients: Option.some({
+        patients: PatientLimit.onlyPatient('grace'),
+        scopes: ['patient/Patient.r'],
+      }),
       addedScopesForOthers: ['patient/Observation.r'],
     })
   })
@@ -62,30 +64,77 @@ describe('makePatientAccessWidening', () => {
     ).toEqual(Option.none())
   })
 
+  test('only the patients the standing limit does not admit are added', () => {
+    const addedBy = (approvedLimit: PatientLimit.Type): PatientLimit.Type | null =>
+      makePatientAccessWidening(
+        consentWith({ patientLimit: adaAndGrace, scopes: ['patient/Patient.r'] }),
+        GrantDraft.fromScopes(['patient/Observation.r']),
+        approvedLimit
+      ).pipe(
+        Option.flatMap((widening) => widening.standingAccessForAddedPatients),
+        Option.map((standingAccess) => standingAccess.patients),
+        Option.getOrNull
+      )
+
+    expect(addedBy(PatientLimit.onlyPatients(['alan', 'grace', 'ada']))).toEqual(
+      PatientLimit.onlyPatient('alan')
+    )
+    expect(addedBy(PatientLimit.anyone)).toEqual(PatientLimit.anyone)
+    // Ada alone adds nobody; Grace, whom it leaves out, receives the new scope.
+    expect(addedBy(PatientLimit.onlyPatient('ada'))).toBeNull()
+  })
+
   test('two are equal only when they say the same', () => {
-    const addedFor = (
+    const wideningOf = (
       approvedScopes: readonly string[],
-      approvedLimit: PatientLimit.Type = PatientLimit.onlyPatient('ada')
+      approvedLimit: PatientLimit.Type
     ): ReturnType<typeof makePatientAccessWidening> =>
       makePatientAccessWidening(
-        consentWith({ patientLimit: PatientLimit.anyone, scopes: [] }),
+        consentWith({ patientLimit: adaAndGrace, scopes: ['patient/Patient.r'] }),
         GrantDraft.fromScopes(approvedScopes),
         approvedLimit
       )
+    const forAlan = PatientLimit.onlyPatients(['ada', 'grace', 'alan'])
 
     expect(
-      Equal.equals(addedFor(['patient/Patient.r']), addedFor(['patient/Patient.r', 'openid']))
+      Equal.equals(
+        wideningOf(['patient/Patient.r'], forAlan),
+        wideningOf(['patient/Patient.r', 'openid'], PatientLimit.onlyPatients(['grace', 'alan']))
+      )
     ).toBe(true)
-    expect(Equal.equals(addedFor(['patient/Patient.r']), addedFor(['patient/Patient.rs']))).toBe(
-      false
-    )
     expect(
-      Equal.equals(addedFor(['patient/Patient.r'], adaAndGrace), addedFor(['patient/Patient.r']))
+      Equal.equals(
+        wideningOf(['patient/Patient.r'], forAlan),
+        wideningOf(
+          ['patient/Patient.r'],
+          PatientLimit.onlyPatients(['ada', 'grace', 'alan', 'edsger'])
+        )
+      )
     ).toBe(false)
     expect(
       Equal.equals(
-        addedFor(['patient/Patient.r'], adaAndGrace),
-        addedFor(['patient/Patient.r'], PatientLimit.onlyPatients(['ada', 'grace']))
+        wideningOf(['patient/Observation.r'], PatientLimit.onlyPatient('ada')),
+        wideningOf(['patient/Observation.rs'], PatientLimit.onlyPatient('ada'))
+      )
+    ).toBe(false)
+  })
+
+  test('adding a patient to an app holding no patient/ scope says the same as before', () => {
+    const wideningOf = (
+      approvedLimit: PatientLimit.Type
+    ): ReturnType<typeof makePatientAccessWidening> =>
+      makePatientAccessWidening(
+        consentWith({ patientLimit: adaAndGrace, scopes: ['openid'] }),
+        GrantDraft.fromScopes(['patient/Observation.r']),
+        approvedLimit
+      )
+
+    // Only "already allowed for other patients" shows, for Grace, either way.
+    expect(Option.isSome(wideningOf(PatientLimit.onlyPatient('ada')))).toBe(true)
+    expect(
+      Equal.equals(
+        wideningOf(PatientLimit.onlyPatient('ada')),
+        wideningOf(PatientLimit.onlyPatients(['ada', 'alan']))
       )
     ).toBe(true)
   })

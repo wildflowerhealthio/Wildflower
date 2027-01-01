@@ -2,19 +2,19 @@ import { QueryClient } from '@tanstack/react-query'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import type { PatientOption } from '@wildflowerhealthio/patients-react'
 import {
   ErrorBodyRendererContext,
   type ErrorBodyRenderer,
 } from '@wildflowerhealthio/react-tundraish'
 import { Grant, GrantDraft, ScopeRequest } from '@wildflowerhealthio/scopes-core'
-import type { PatientOption } from '@wildflowerhealthio/scopes-react'
 import { FastCheck as fc } from 'effect'
 import { type JSX, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import type { OAuthConsentResource, OAuthConsentResult } from '../../queries/index.ts'
 import { LaunchPatientNameRead } from '../patient-bar/index.ts'
-import { consentAsksForPatient } from './consent-asks-for-patient.ts'
+import { consentListsPatients } from './consent-lists-patients.ts'
 import { OAuthConsentCard, type OAuthConsentMutation } from './oauth-consent-card.tsx'
 
 /**
@@ -26,13 +26,14 @@ import { OAuthConsentCard, type OAuthConsentMutation } from './oauth-consent-car
  *   - `consentMutation` — a spy `mutate` that records the approve/deny payload
  *     and drives `onSuccess` with a configurable result, so the tests can
  *     assert the exact `approvedScopes` the card emits.
- *   - `patients` — the launch-patient picker's options; empty by default, with
- *     per-test overrides via `patientOptions` / `patientsError`.
+ *   - `patients` — the server's patients, for the limit's checklist and the
+ *     patient bar; empty by default, with per-test overrides via
+ *     `patientOptions` / `patientsError`.
  *
  * A patient-context grant cannot be approved without a patient, so
  * {@link makeConsent}'s launch names one by default (`launchBoundPatient`) and
- * the tests about scope editing stay about scopes; the patient-picking tests
- * start from {@link unboundConsent}.
+ * the tests about scope editing stay about scopes; the tests of a sign-in no
+ * launch started begin from {@link unboundConsent}.
  */
 
 type ApproveVars = {
@@ -74,18 +75,23 @@ const stubConsentMutation = (error: Error | null): OAuthConsentMutation => ({
 
 /** The patients the composer lists. */
 let patientOptions: readonly PatientOption[] = []
+/** Whether the patient list is still being read. */
+let patientsLoading = false
 /** The patient list's read failure, or `null` when it reads. */
 let patientsError: Error | null = null
 /** How far the composer has read the name of the patient a consent's launch names. */
 let launchPatientName: LaunchPatientNameRead = LaunchPatientNameRead.Read({
-  displayName: 'Jordan Lee',
+  patient: { id: 'pat-launch', displayName: 'Jordan Lee' },
 })
 
 beforeEach(() => {
   mutationError = null
   patientOptions = []
+  patientsLoading = false
   patientsError = null
-  launchPatientName = LaunchPatientNameRead.Read({ displayName: 'Jordan Lee' })
+  launchPatientName = LaunchPatientNameRead.Read({
+    patient: { id: 'pat-launch', displayName: 'Jordan Lee' },
+  })
   // jsdom doesn't implement scrollIntoView; the card calls it to bring the error
   // banner / patient bar into view. Stub it so those code paths don't throw (and
   // so tests can assert the scroll-into-view happened).
@@ -128,14 +134,16 @@ const consentFor = (scopes: readonly string[]): OAuthConsentResource => ({
   standingPatientAccess: null,
 })
 
-describe('consentAsksForPatient', () => {
+describe('consentListsPatients', () => {
   test.each([
-    [['launch/patient', 'openid'], true],
-    [['patient/Observation.rs'], true],
-    [['user/Observation.rs', 'openid'], false],
-    [['openid', 'fhirUser'], false],
-  ])('%j → %s', (scopes, expected) => {
-    expect(consentAsksForPatient(consentFor(scopes))).toBe(expected)
+    [['launch/patient', 'openid'], null, true],
+    [['patient/Observation.rs'], null, true],
+    [['user/Observation.rs', 'openid'], null, false],
+    [['openid', 'fhirUser'], null, false],
+    [['patient/Observation.rs'], 'pat-launch', true],
+    [['launch/patient', 'openid'], 'pat-launch', false],
+  ])('%j, launched for %j → %s', (scopes, launchBoundPatient, expected) => {
+    expect(consentListsPatients({ ...consentFor(scopes), launchBoundPatient })).toBe(expected)
   })
 })
 
@@ -182,13 +190,14 @@ describe('OAuthConsentCard — searching for a patient', () => {
   const cardFor = (
     scopes: readonly string[],
     patients: readonly { readonly id: string; readonly displayName: string }[],
-    name: string
+    name: string,
+    onNameChange: (name: string) => void = vi.fn()
   ): JSX.Element => (
     <OAuthConsentCard
       consent={consentFor(scopes)}
-      consentMutation={{ mutate: vi.fn(), isPending: false, error: null }}
+      consentMutation={stubConsentMutation(null)}
       patients={{ options: patients, loading: false, error: null }}
-      patientSearch={{ name, onNameChange: vi.fn() }}
+      patientSearch={{ name, onNameChange }}
       launchPatientName={LaunchPatientNameRead.Reading()}
       onDone={vi.fn()}
       onAskOwner={vi.fn()}
@@ -206,11 +215,30 @@ describe('OAuthConsentCard — searching for a patient', () => {
     expect(screen.getByRole('button', { name: /Jordan Lee/ })).toBeDefined()
   })
 
-  test('a search nobody matches says so, rather than that the server has no patients', () => {
-    render(cardFor(['patient/Observation.rs'], [], 'Nobody'))
+  test("bringing the patient limit back clears the name search, so the checklist is the server's patients", async () => {
+    const user = userEvent.setup({ delay: null })
+    const scopes = ['patient/Observation.r', 'launch/patient']
+    const onNameChange = vi.fn<(name: string) => void>()
+    const { rerender } = render(cardFor(scopes, [jordan, sam], '', onNameChange))
+    await user.click(patientTick('Jordan Lee'))
+    // With the patient/ scope off, the optional patient's search shows.
+    await turnOffPatientAccess(user)
+    rerender(cardFor(scopes, [sam], 'Sam', onNameChange))
+    expect(onNameChange).not.toHaveBeenCalled()
 
-    expect(screen.getByText('No patient matches “Nobody”.')).toBeDefined()
-    expect(screen.queryByText(/no patients to choose from/)).toBeNull()
+    await user.click(screen.getByRole('checkbox', { name: /Read/ }))
+    expect(onNameChange.mock.calls).toEqual([['']])
+    rerender(cardFor(scopes, [jordan, sam], '', onNameChange))
+
+    // Everybody the approval will name is on the card.
+    expect(patientTick('Jordan Lee').checked).toBe(true)
+    expect(patientTick('Sam Rivera').checked).toBe(false)
+    expect(screen.queryByRole('note')).toBeNull()
+    await user.click(allowButton())
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'pat-1', patientLimit: { kind: 'patients', ids: ['pat-1'] } },
+    })
   })
 })
 
@@ -667,41 +695,184 @@ describe('OAuthConsentCard — registration warning', () => {
   })
 })
 
-describe('OAuthConsentCard — launch patient', () => {
-  test('approving with no patient selected shows a validation error and does not submit', async () => {
-    // Arrange — a patient-context request with a pickable patient, none selected.
-    patientOptions = [{ id: 'pat-1', displayName: 'Jordan Lee' }]
+describe('OAuthConsentCard — a sign-in no launch started', () => {
+  const jordan = { id: 'pat-1', displayName: 'Jordan Lee' }
+  const sam = { id: 'pat-2', displayName: 'Sam Rivera' }
+
+  test('opens on Specific patients with nobody ticked, and waits for a tick', async () => {
+    patientOptions = [jordan, sam]
     const { user } = renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
 
-    // Act
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+    expect(limitRadio('Specific patients').checked).toBe(true)
+    expect(patientTick('Jordan Lee').checked).toBe(false)
+    expect(allowButton().disabled).toBe(true)
+    expect(screen.getByRole('note').textContent).toBe(
+      'Tick at least one patient, or choose Anyone.'
+    )
 
-    // Assert — the miss is surfaced, scrolled into view, and nothing was sent.
-    expect((await screen.findByRole('alert')).textContent).toBe('Select a patient to continue.')
-    expect(scrollIntoView).toHaveBeenCalled()
-    expect(mutate).not.toHaveBeenCalled()
+    await user.click(patientTick('Jordan Lee'))
+    expect(screen.queryByRole('note')).toBeNull()
+    expect(allowButton().disabled).toBe(false)
+    await user.click(allowButton())
+
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'pat-1', patientLimit: { kind: 'patients', ids: ['pat-1'] } },
+    })
   })
 
-  test('selecting a patient clears the error and submits that patient id', async () => {
-    // Arrange — trip the validation error first.
-    patientOptions = [{ id: 'pat-1', displayName: 'Jordan Lee' }]
+  test('with several ticked, it asks which one this sign-in is for, and sends them all', async () => {
+    patientOptions = [jordan, sam]
     const { user } = renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
 
-    // Act — pick the patient, then approve.
-    await user.click(screen.getByRole('button', { name: /Select a Patient/ }))
-    await user.click(screen.getByRole('option', { name: /Jordan Lee/ }))
-    expect(screen.queryByRole('alert')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+    // Ticked out of the list's order: the limit is sent in the list's.
+    await user.click(patientTick('Sam Rivera'))
+    expect(signInChoice()).toBeNull()
+    await user.click(patientTick('Jordan Lee'))
+    expect(allowButton().disabled).toBe(true)
+    expect(signInChoice()).not.toBeNull()
+    expect(screen.getByRole('note').textContent).toBe('Select the patient this sign-in is for.')
 
-    // Assert — the approval carries the selected patient.
-    const lastCall = mutate.mock.calls.at(-1)?.[0]
-    expect(lastCall).toMatchObject({ kind: 'approve', payload: { patient: 'pat-1' } })
+    await pickSignInPatient(user, 'Sam Rivera')
+    expect(screen.queryByRole('note')).toBeNull()
+    await user.click(allowButton())
+
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'pat-2', patientLimit: { kind: 'patients', ids: ['pat-1', 'pat-2'] } },
+    })
   })
+
+  test('unticking the patient the sign-in is for leaves it for the one still ticked', async () => {
+    patientOptions = [jordan, sam]
+    const { user } = renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
+    await user.click(patientTick('Jordan Lee'))
+    await user.click(patientTick('Sam Rivera'))
+    await pickSignInPatient(user, 'Sam Rivera')
+
+    await user.click(patientTick('Sam Rivera'))
+    await user.click(allowButton())
+
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'pat-1', patientLimit: { kind: 'patients', ids: ['pat-1'] } },
+    })
+  })
+
+  test('Anyone asks which patient this sign-in is for, and sends a limit of anyone', async () => {
+    patientOptions = [jordan, sam]
+    const { user } = renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
+
+    await user.click(limitRadio('Anyone'))
+    expect(screen.queryByRole('group', { name: 'Specific patients' })).toBeNull()
+    expect(allowButton().disabled).toBe(true)
+    await pickSignInPatient(user, 'Jordan Lee')
+    await user.click(allowButton())
+
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'pat-1', patientLimit: { kind: 'anyone' } },
+    })
+  })
+
+  test('Anyone on a server with one patient is for that patient', async () => {
+    patientOptions = [jordan]
+    const { user } = renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
+
+    await user.click(limitRadio('Anyone'))
+    expect(signInChoice()).toBeNull()
+    await user.click(allowButton())
+
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'pat-1', patientLimit: { kind: 'anyone' } },
+    })
+  })
+
+  test('going back to Specific patients after Anyone drops the ticks and the pick', async () => {
+    patientOptions = [jordan, sam]
+    const { user } = renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
+    await user.click(patientTick('Jordan Lee'))
+    await user.click(patientTick('Sam Rivera'))
+    await pickSignInPatient(user, 'Sam Rivera')
+
+    await user.click(limitRadio('Anyone'))
+    await user.click(limitRadio('Specific patients'))
+
+    expect(patientTick('Jordan Lee').checked).toBe(false)
+    expect(patientTick('Sam Rivera').checked).toBe(false)
+    expect(screen.getByRole('note').textContent).toBe(
+      'Tick at least one patient, or choose Anyone.'
+    )
+    await user.click(patientTick('Jordan Lee'))
+    await user.click(patientTick('Sam Rivera'))
+    expect(
+      within(signInChoice() ?? document.body)
+        .getAllByRole<HTMLInputElement>('radio')
+        .map((radio) => radio.checked)
+    ).toEqual([false, false])
+    expect(allowButton().disabled).toBe(true)
+  })
+
+  test('a pick goes with its tick, and does not come back as the optional patient', async () => {
+    patientOptions = [jordan, sam]
+    const { user } = renderCard(
+      unboundConsent(['patient/Observation.r', 'launch/patient']),
+      vi.fn()
+    )
+    await user.click(patientTick('Jordan Lee'))
+    await user.click(patientTick('Sam Rivera'))
+    await pickSignInPatient(user, 'Sam Rivera')
+
+    await user.click(patientTick('Sam Rivera'))
+    await turnOffPatientAccess(user)
+
+    expect(screen.getByRole('button', { name: /No patient/ })).toBeDefined()
+    await user.click(allowButton())
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: null, patientLimit: { kind: 'patients', ids: [] } },
+    })
+  })
+
+  test('while the patients are loading, it says so and waits', () => {
+    patientsLoading = true
+    renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
+
+    expect(screen.getByText('Loading patients…')).toBeDefined()
+    expect(screen.queryByText(/no patients to choose from/)).toBeNull()
+    expect(allowButton().disabled).toBe(true)
+  })
+
+  test.each([
+    ['with launch/patient, the pick stays', ['patient/Observation.r', 'launch/patient'], 'pat-2'],
+    ['with nothing that takes a patient, it is dropped', ['patient/Observation.r', 'openid'], null],
+  ])(
+    'pruning the patient/ scope after picking whom the sign-in is for: %s',
+    async (_case, scopes, patient) => {
+      patientOptions = [jordan, sam]
+      const { user } = renderCard(unboundConsent(scopes), vi.fn())
+      await user.click(patientTick('Jordan Lee'))
+      await user.click(patientTick('Sam Rivera'))
+      await pickSignInPatient(user, 'Sam Rivera')
+
+      await turnOffPatientAccess(user)
+      await user.click(allowButton())
+
+      expect(screen.queryByRole('radio')).toBeNull()
+      expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+        kind: 'approve',
+        payload: {
+          patient,
+          patientLimit: { kind: 'patients', ids: patient === null ? [] : [patient] },
+        },
+      })
+    }
+  )
 
   test('pruning every patient scope hides the picker and drops the patient', async () => {
     // `launch/patient` plus a non-patient flag, with a patient picked.
-    patientOptions = [{ id: 'pat-1', displayName: 'Jordan Lee' }]
+    patientOptions = [jordan]
     const { user } = renderCard(unboundConsent(['launch/patient', 'openid']), vi.fn())
     await user.click(screen.getByRole('button', { name: /No patient/ }))
     await user.click(screen.getByRole('option', { name: /Jordan Lee/ }))
@@ -711,52 +882,43 @@ describe('OAuthConsentCard — launch patient', () => {
 
     // The picker is gone and approving sends no patient.
     expect(screen.queryByRole('button', { name: /Jordan Lee/ })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+    await user.click(allowButton())
 
     const lastCall = mutate.mock.calls.at(-1)?.[0]
     expect(lastCall).toMatchObject({ kind: 'approve', payload: { patient: null } })
     expect(lastApprovedScopes()).toEqual(['openid'])
   })
 
-  test('a server with no patients says so, and a patient-context grant cannot be approved', async () => {
-    // Arrange — a patient-context request against an empty patient list.
-    const { user } = renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
+  test('a server with no patients says so, and a patient-context grant cannot be approved', () => {
+    renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
 
-    // Act
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
-
-    // Assert — the empty list is explained rather than the bar vanishing, without
-    // asking for a pick nobody can make, and no patientless approval went out.
+    // The empty list is explained rather than the choice vanishing.
     expect(
       screen.getByText(
         'This server has no patients to choose from. Turn off patient access below to allow the rest.'
       )
     ).toBeDefined()
-    expect(screen.queryByText('Select a patient to continue.')).toBeNull()
-    expect(mutate).not.toHaveBeenCalled()
+    expect(allowButton().disabled).toBe(true)
   })
 
   test('a patient list that could not be read shows why, and blocks a patient-context grant', async () => {
-    // Arrange — the Patient search failed (a mis-addressed request, a 403, …).
+    // The Patient search failed (a mis-addressed request, a 403, …).
     patientsError = new Error('Patient search returned 404')
     const { user } = renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
 
-    // Act
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
-
-    // Assert
     expect(screen.getAllByText(/Patient search returned 404/)).not.toHaveLength(0)
     expect(screen.getByText('Turn off patient access below to allow the rest.')).toBeDefined()
-    expect(screen.queryByText('Select a patient to continue.')).toBeNull()
-    expect(mutate).not.toHaveBeenCalled()
+    // Anyone names nobody the sign-in could be for either.
+    await user.click(limitRadio('Anyone'))
+    expect(allowButton().disabled).toBe(true)
   })
 
-  test('a patient-context scope an all-patients wildcard covers asks for no patient', async () => {
-    patientOptions = [{ id: 'pat-1', displayName: 'Jordan Lee' }]
+  test('a patient-context scope an all-patients wildcard covers asks for no limit and no patient', async () => {
+    patientOptions = [jordan]
     const { user } = renderCard(unboundConsent(['patient/Observation.r', 'system/*.r']), vi.fn())
 
-    expect(screen.queryByRole('button', { name: /Select a Patient/ })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+    expect(screen.queryByRole('radio')).toBeNull()
+    await user.click(allowButton())
 
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
@@ -765,52 +927,40 @@ describe('OAuthConsentCard — launch patient', () => {
   })
 
   test('launch/patient beside a covered patient-context scope offers an optional patient', () => {
-    patientOptions = [{ id: 'pat-1', displayName: 'Jordan Lee' }]
+    patientOptions = [jordan]
     renderCard(unboundConsent(['patient/Observation.r', 'system/*.r', 'launch/patient']), vi.fn())
 
     expect(screen.getByRole('button', { name: /No patient/ })).toBeDefined()
+    expect(screen.queryByRole('radio')).toBeNull()
   })
 
-  test('a patient-context scope alongside launch/patient still requires a patient', async () => {
-    // Arrange
-    patientOptions = [{ id: 'pat-1', displayName: 'Jordan Lee' }]
-    const { user } = renderCard(
-      unboundConsent(['patient/Observation.r', 'launch/patient']),
-      vi.fn()
-    )
+  test('a patient-context scope alongside launch/patient asks for the limit, with no "No patient"', () => {
+    patientOptions = [jordan]
+    renderCard(unboundConsent(['patient/Observation.r', 'launch/patient']), vi.fn())
 
-    // Act
-    await user.click(screen.getByRole('button', { name: /Select a Patient/ }))
-
-    // Assert — only the real patients are offered, and approving without one is blocked.
-    expect(screen.queryByRole('option', { name: /No patient/ })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('Select a patient to continue.')
-    expect(mutate).not.toHaveBeenCalled()
+    expect(limitRadio('Specific patients').checked).toBe(true)
+    expect(screen.queryByRole('button', { name: /No patient/ })).toBeNull()
+    expect(allowButton().disabled).toBe(true)
   })
 
   test('pruning the patient-context scope leaves launch/patient with an optional patient', async () => {
-    // Arrange — trip the validation error while the patient-context scope is granted.
-    patientOptions = [{ id: 'pat-1', displayName: 'Jordan Lee' }]
+    patientOptions = [jordan]
     const { user } = renderCard(
       unboundConsent(['patient/Observation.r', 'launch/patient']),
       vi.fn()
     )
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
-    expect(screen.getByRole('alert').textContent).toBe('Select a patient to continue.')
+    expect(allowButton().disabled).toBe(true)
 
-    // Act — untick the only interaction of the patient-context statement, then approve.
-    await user.click(screen.getByRole('button', { name: /^Read$/ }))
-    await user.click(screen.getByRole('checkbox', { name: /Read/ }))
+    await turnOffPatientAccess(user)
 
-    // Assert — the stale error is gone, the picker offers "No patient", and the
-    // approval goes out without one.
-    expect(screen.queryByRole('alert')).toBeNull()
+    // The limit is no longer asked for, the picker offers "No patient", and
+    // the approval goes out without one.
+    expect(screen.queryByRole('radio')).toBeNull()
     expect(screen.getByRole('button', { name: /No patient/ })).toBeDefined()
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+    await user.click(allowButton())
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
-      payload: { patient: null },
+      payload: { patient: null, patientLimit: { kind: 'patients', ids: [] } },
     })
     expect(lastApprovedScopes()).toEqual(['launch/patient'])
   })
@@ -828,15 +978,6 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
       },
     })
 
-  const pickPatient = async (
-    user: ReturnType<typeof userEvent.setup>,
-    current: RegExp,
-    name: RegExp
-  ): Promise<void> => {
-    await user.click(screen.getByRole('button', { name: current }))
-    await user.click(screen.getByRole('option', { name }))
-  }
-
   beforeEach(() => {
     patientOptions = [
       { id: 'ada', displayName: 'Ada Lovelace' },
@@ -844,14 +985,14 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     ]
   })
 
-  test('picking the patient it already reaches shows no callout and sends no acknowledgment', async () => {
+  test('ticking the patient it already reaches shows no callout and sends no acknowledgment', async () => {
     const { user } = renderCard(consentWithAccessForAda(), vi.fn())
 
-    await pickPatient(user, /Select a Patient/, /Ada Lovelace/)
+    await user.click(patientTick('Ada Lovelace'))
 
     expect(screen.queryByRole('note')).toBeNull()
     expect(screen.getByText('Read or write records for other patients')).toBeDefined()
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+    await user.click(allowButton())
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
       payload: {
@@ -862,25 +1003,28 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     })
   })
 
-  test('picking another patient lists what the app already holds and blocks Allow until acknowledged', async () => {
+  test('ticking another patient lists what the app already holds and blocks Allow until acknowledged', async () => {
     const { user } = renderCard(consentWithAccessForAda(), vi.fn())
 
-    await pickPatient(user, /Select a Patient/, /Grace Hopper/)
+    await user.click(patientTick('Grace Hopper'))
 
     const callout = within(screen.getByRole('note'))
     expect(
       callout.getByText('Fitbit Sync has the same access for everyone it is allowed for')
     ).toBeDefined()
     expect(callout.getByText('patient/*.cruds')).toBeDefined()
-    expect(callout.getByText(/all of\s+this access to Grace Hopper's records/)).toBeDefined()
+    expect(
+      callout.getByText(
+        /Allowing it for Grace Hopper gives\s+it all of this access to their records/
+      )
+    ).toBeDefined()
 
-    const allow = screen.getByRole<HTMLButtonElement>('button', { name: 'Allow access' })
-    expect(allow.disabled).toBe(true)
+    expect(allowButton().disabled).toBe(true)
 
     await user.click(screen.getByRole('checkbox', { name: 'Give Fitbit Sync all of this access' }))
-    expect(allow.disabled).toBe(false)
+    expect(allowButton().disabled).toBe(false)
 
-    await user.click(allow)
+    await user.click(allowButton())
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
       payload: {
@@ -891,21 +1035,90 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     })
   })
 
-  test('picking a different patient clears the acknowledgment given for the last one', async () => {
+  test('the callout names only the patients the approval adds, and Anyone as anyone', async () => {
+    const { user } = renderCard(consentWithAccessForAda(), vi.fn())
+
+    await user.click(patientTick('Ada Lovelace'))
+    await user.click(patientTick('Grace Hopper'))
+    expect(screen.getByText(/Allowing it for Grace Hopper gives/)).toBeDefined()
+
+    await user.click(limitRadio('Anyone'))
+    expect(screen.getByText(/Allowing it for anyone gives/)).toBeDefined()
+    expect(screen.queryByText('Read or write records for other patients')).toBeNull()
+  })
+
+  test('changing the limit clears the acknowledgment given for the last one', async () => {
     patientOptions = [...patientOptions, { id: 'jordan', displayName: 'Jordan Lee' }]
     const { user } = renderCard(consentWithAccessForAda(), vi.fn())
-    await pickPatient(user, /Select a Patient/, /Grace Hopper/)
+    await user.click(patientTick('Grace Hopper'))
     await user.click(screen.getByRole('checkbox', { name: /all of this access/ }))
 
-    await pickPatient(user, /Grace Hopper/, /Jordan Lee/)
+    await user.click(patientTick('Jordan Lee'))
 
     const acknowledgment = screen.getByRole<HTMLInputElement>('checkbox', {
       name: /all of this access/,
     })
     expect(acknowledgment.checked).toBe(false)
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Allow access' }).disabled).toBe(
-      true
+    expect(allowButton().disabled).toBe(true)
+  })
+
+  test('unticking a patient and ticking them again brings the acknowledgment back', async () => {
+    patientOptions = [...patientOptions, { id: 'jordan', displayName: 'Jordan Lee' }]
+    const { user } = renderCard(consentWithAccessForAda(), vi.fn())
+    await user.click(patientTick('Jordan Lee'))
+    await user.click(patientTick('Grace Hopper'))
+    await user.click(screen.getByRole('checkbox', { name: /all of this access/ }))
+
+    await user.click(patientTick('Grace Hopper'))
+    expect(
+      screen.getByRole<HTMLInputElement>('checkbox', { name: /all of this access/ }).checked
+    ).toBe(false)
+    await user.click(patientTick('Grace Hopper'))
+
+    expect(screen.getByText(/Allowing it for Grace Hopper and Jordan Lee gives/)).toBeDefined()
+    expect(
+      screen.getByRole<HTMLInputElement>('checkbox', { name: /all of this access/ }).checked
+    ).toBe(true)
+  })
+
+  test('the callout tells two patients of one name apart by birth date', async () => {
+    patientOptions = [
+      { id: 'ada', displayName: 'Ada Lovelace' },
+      { id: 'ada-1815', displayName: 'Ada King', birthDate: '1815-12-10' },
+      { id: 'ada-1980', displayName: 'Ada King', birthDate: '1980-01-05' },
+    ]
+    const { user } = renderCard(consentWithAccessForAda(), vi.fn())
+
+    await user.click(patientTick('Ada King · born 1815-12-10'))
+    await user.click(patientTick('Ada King · born 1980-01-05'))
+
+    expect(
+      screen.getByText(
+        /Allowing it for Ada King · born 1815-12-10 and Ada King · born 1980-01-05 gives/
+      )
+    ).toBeDefined()
+  })
+
+  test('adding a patient beside those already allowed names the added one alone', async () => {
+    patientOptions = [...patientOptions, { id: 'alan', displayName: 'Alan Turing' }]
+    const { user } = renderCard(
+      makeConsent({
+        scopes: ['patient/Observation.r'],
+        launchBoundPatient: null,
+        standingPatientAccess: {
+          patientLimit: { kind: 'patients', ids: ['ada', 'grace'] },
+          scopes: ['patient/Observation.rs'],
+        },
+      }),
+      vi.fn()
     )
+
+    await user.click(patientTick('Alan Turing'))
+    await user.click(patientTick('Grace Hopper'))
+    await user.click(patientTick('Ada Lovelace'))
+
+    expect(screen.getByText(/Allowing it for Alan Turing gives/)).toBeDefined()
+    expect(screen.queryByText(/already allowed for other patients/)).toBeNull()
   })
 
   test('adding a scope to an app allowed for somebody else says they receive it too', async () => {
@@ -921,7 +1134,7 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
       vi.fn()
     )
 
-    await pickPatient(user, /Select a Patient/, /Ada Lovelace/)
+    await user.click(patientTick('Ada Lovelace'))
 
     const callout = within(screen.getByRole('note'))
     expect(callout.getByText(/already allowed for other patients/)).toBeDefined()
@@ -929,10 +1142,9 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     expect(callout.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'patient/Condition.r',
     ])
-    const allow = screen.getByRole<HTMLButtonElement>('button', { name: 'Allow access' })
-    expect(allow.disabled).toBe(true)
+    expect(allowButton().disabled).toBe(true)
     await user.click(screen.getByRole('checkbox', { name: /all of this access/ }))
-    await user.click(allow)
+    await user.click(allowButton())
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
       payload: {
@@ -943,15 +1155,35 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     })
   })
 
-  test('an app with no standing patient access shows no callout for any patient', async () => {
+  test('adding a scope for everybody the app is allowed for shows no callout', async () => {
+    const { user } = renderCard(
+      makeConsent({
+        scopes: ['patient/Condition.r'],
+        launchBoundPatient: null,
+        standingPatientAccess: {
+          patientLimit: { kind: 'patients', ids: ['ada', 'grace'] },
+          scopes: ['patient/Observation.rs'],
+        },
+      }),
+      vi.fn()
+    )
+
+    await user.click(patientTick('Ada Lovelace'))
+    expect(screen.getByText(/already allowed for other patients/)).toBeDefined()
+    await user.click(patientTick('Grace Hopper'))
+
+    expect(screen.queryByText(/already allowed for other patients/)).toBeNull()
+  })
+
+  test('an app with no standing patient access shows no callout for any limit', async () => {
     const { user } = renderCard(unboundConsent(['patient/Observation.r']), vi.fn())
 
-    await pickPatient(user, /Select a Patient/, /Grace Hopper/)
-
+    await user.click(patientTick('Grace Hopper'))
     expect(screen.queryByRole('note')).toBeNull()
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Allow access' }).disabled).toBe(
-      false
-    )
+    expect(allowButton().disabled).toBe(false)
+
+    await user.click(limitRadio('Anyone'))
+    expect(screen.queryByText(/has the same access for everyone/)).toBeNull()
   })
 })
 
@@ -1042,6 +1274,8 @@ describe('OAuthConsentCard — optional launch patient', () => {
 })
 
 describe('OAuthConsentCard — a launch that names its patient', () => {
+  const sam = { id: 'pat-2', displayName: 'Sam Rivera' }
+
   /** The text of the line naming the launch's patient. */
   const launchPatientLine = (): string | null =>
     within(screen.getByRole('group', { name: 'Patient' })).getByText(/^Opened for/).textContent
@@ -1057,26 +1291,182 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
       },
     })
 
-  test('names the patient, fixed, with nobody to search for or pick', async () => {
+  test('names the patient, and opens on Specific patients with their tick fixed', async () => {
+    patientOptions = [sam]
     const { user } = renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
 
     expect(launchPatientLine()).toBe('Opened for Jordan Lee')
     expect(screen.queryByRole('searchbox')).toBeNull()
     expect(screen.queryByRole('button', { name: /Select a Patient|No patient/ })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+    expect(limitRadio('Specific patients').checked).toBe(true)
+    expect(patientTick('Jordan Lee').checked).toBe(true)
+    expect(patientTick('Jordan Lee').disabled).toBe(true)
+    expect(patientTick('Sam Rivera').checked).toBe(false)
+    await user.click(allowButton())
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
       payload: { patient: 'pat-launch', patientLimit: { kind: 'patients', ids: ['pat-launch'] } },
     })
   })
 
+  test("several ticked sends them all, and the token stays the launch patient's", async () => {
+    patientOptions = [sam, { id: 'pat-launch', displayName: 'Jordan Lee' }]
+    const { user } = renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
+
+    await user.click(patientTick('Sam Rivera'))
+    expect(signInChoice()).toBeNull()
+    expect(screen.queryByText('Read or write records for other patients')).toBeNull()
+    await user.click(allowButton())
+
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: {
+        patient: 'pat-launch',
+        patientLimit: { kind: 'patients', ids: ['pat-launch', 'pat-2'] },
+      },
+    })
+  })
+
+  test("Anyone sends a limit of anyone, for the launch patient's token", async () => {
+    patientOptions = [sam]
+    const { user } = renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
+
+    await user.click(limitRadio('Anyone'))
+    expect(screen.queryByRole('group', { name: 'Specific patients' })).toBeNull()
+    await user.click(allowButton())
+
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'pat-launch', patientLimit: { kind: 'anyone' } },
+    })
+  })
+
+  test("Specific patients comes back from Anyone with the launch's patient alone, and sends them", async () => {
+    patientOptions = [sam]
+    const { user } = renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
+    await user.click(patientTick('Sam Rivera'))
+
+    await user.click(limitRadio('Anyone'))
+    await user.click(limitRadio('Specific patients'))
+
+    expect(patientTick('Jordan Lee').checked).toBe(true)
+    expect(patientTick('Sam Rivera').checked).toBe(false)
+    await user.click(allowButton())
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'pat-launch', patientLimit: { kind: 'patients', ids: ['pat-launch'] } },
+    })
+  })
+
+  test.each([
+    [
+      'Anyone',
+      async (user: ReturnType<typeof userEvent.setup>) => user.click(limitRadio('Anyone')),
+    ],
+    [
+      'several patients',
+      async (user: ReturnType<typeof userEvent.setup>) => user.click(patientTick('Sam Rivera')),
+    ],
+  ])(
+    "pruning the patient/ scope after choosing %s sends a limit of the launch's patient alone",
+    async (_choice, choose) => {
+      patientOptions = [sam]
+      const { user } = renderCard(
+        makeConsent({ scopes: ['patient/Observation.r', 'openid'] }),
+        vi.fn()
+      )
+      await choose(user)
+
+      await turnOffPatientAccess(user)
+      await user.click(allowButton())
+
+      expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+        kind: 'approve',
+        payload: {
+          approvedScopes: ['openid'],
+          patient: 'pat-launch',
+          patientLimit: { kind: 'patients', ids: ['pat-launch'] },
+        },
+      })
+    }
+  )
+
+  test('an app already allowed for anyone is not said to be kept from other patients', () => {
+    launchPatientName = LaunchPatientNameRead.Read({
+      patient: { id: 'grace', displayName: 'Grace Hopper' },
+    })
+    renderCard(
+      makeConsent({
+        scopes: ['patient/Observation.r'],
+        launchBoundPatient: 'grace',
+        standingPatientAccess: {
+          patientLimit: { kind: 'anyone' },
+          scopes: ['patient/Observation.rs'],
+        },
+      }),
+      vi.fn()
+    )
+
+    expect(limitRadio('Specific patients').checked).toBe(true)
+    expect(patientTick('Grace Hopper').checked).toBe(true)
+    expect(screen.queryByRole('note')).toBeNull()
+    // Anchored to a line the list does show.
+    expect(screen.getByText('Access your data after 15 minutes')).toBeDefined()
+    expect(screen.queryByText('Read or write records for other patients')).toBeNull()
+  })
+
+  test("patients read apart by birth date, and the launch's tick says why it is fixed", async () => {
+    patientOptions = [
+      { id: 'pat-launch', displayName: 'Jordan Lee', birthDate: '1990-04-02' },
+      { id: 'pat-2', displayName: 'Jordan Lee', birthDate: '1961-11-30' },
+    ]
+    const { user } = renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
+
+    expect(patientTick('Jordan Lee · born 1990-04-02').disabled).toBe(true)
+    expect(screen.getByTitle('Fitbit Sync is being opened for them')).toBeDefined()
+    await user.click(patientTick('Jordan Lee · born 1961-11-30'))
+    await user.click(allowButton())
+
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: {
+        patient: 'pat-launch',
+        patientLimit: { kind: 'patients', ids: ['pat-launch', 'pat-2'] },
+      },
+    })
+  })
+
+  test("a launch patient the server's list doesn't reach keeps their birth date, as their own read has it", () => {
+    patientOptions = [sam]
+    launchPatientName = LaunchPatientNameRead.Read({
+      patient: { id: 'pat-launch', displayName: 'Jordan Lee', birthDate: '1990-04-02' },
+    })
+    renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
+
+    expect(launchPatientLine()).toBe('Opened for Jordan Lee · born 1990-04-02')
+    expect(patientTick('Jordan Lee · born 1990-04-02').checked).toBe(true)
+  })
+
+  test("a patient list that could not be read still offers the launch's patient and Anyone", () => {
+    patientsError = new Error('Patient search returned 404')
+    renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
+
+    expect(screen.getAllByText(/Patient search returned 404/)).not.toHaveLength(0)
+    expect(patientTick('Jordan Lee').checked).toBe(true)
+    expect(screen.queryByText(/Turn off patient access/)).toBeNull()
+    expect(allowButton().disabled).toBe(false)
+  })
+
   test.each([[['system/Observation.r', 'openid']], [['launch/patient']]])(
-    'says who the launch is for, and approves for them, asking for %j',
+    'says who the launch is for and asks for no limit, approving for them, asking for %j',
     async (scopes) => {
+      patientOptions = [sam]
       const { user } = renderCard(makeConsent({ scopes }), vi.fn())
 
       expect(launchPatientLine()).toBe('Opened for Jordan Lee')
       expect(screen.queryByRole('button', { name: /No patient/ })).toBeNull()
+      expect(screen.queryByRole('radio')).toBeNull()
+      expect(screen.queryByRole('checkbox', { name: 'Sam Rivera' })).toBeNull()
       await user.click(screen.getByRole('button', { name: 'Allow access' }))
       expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
         kind: 'approve',
@@ -1122,18 +1512,19 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
     launchPatientName = nameRead
     renderCard(launchedForGraceBesideAda(['patient/Observation.r']), vi.fn())
 
-    expect(
-      within(screen.getByRole('note')).getByText(/all of\s+this access to grace's records/)
-    ).toBeDefined()
+    expect(within(screen.getByRole('note')).getByText(/Allowing it for grace gives/)).toBeDefined()
   })
 
   test('with no patient/ scope, adding them to the limit still takes the acknowledgment', async () => {
-    launchPatientName = LaunchPatientNameRead.Read({ displayName: 'Grace Hopper' })
+    launchPatientName = LaunchPatientNameRead.Read({
+      patient: { id: 'grace', displayName: 'Grace Hopper' },
+    })
     const { user } = renderCard(launchedForGraceBesideAda(['system/Observation.r']), vi.fn())
 
     expect(
-      within(screen.getByRole('note')).getByText(/all of\s+this access to Grace Hopper's records/)
+      within(screen.getByRole('note')).getByText(/Allowing it for Grace Hopper gives/)
     ).toBeDefined()
+    expect(screen.queryByRole('radio')).toBeNull()
     const allow = screen.getByRole<HTMLButtonElement>('button', { name: 'Allow access' })
     expect(allow.disabled).toBe(true)
     await user.click(screen.getByRole('checkbox', { name: /all of this access/ }))
@@ -1197,6 +1588,38 @@ const makeConsent = (
   ...overrides,
 })
 
+const allowButton = (): HTMLButtonElement => screen.getByRole('button', { name: 'Allow access' })
+
+/** The patient limit's **Anyone** or **Specific patients** radio. */
+const limitRadio = (name: 'Anyone' | 'Specific patients'): HTMLInputElement =>
+  within(screen.getByRole('radiogroup', { name: /may be opened for/ })).getByRole('radio', { name })
+
+/** The tick of the patient called `name` on the Specific patients checklist. */
+const patientTick = (name: string): HTMLInputElement =>
+  within(screen.getByRole('group', { name: 'Specific patients' })).getByRole('checkbox', { name })
+
+/** The radios asking whom the sign-in is for, or `null` when the card doesn't ask. */
+const signInChoice = (): HTMLElement | null =>
+  screen.queryByRole('radiogroup', { name: 'This sign-in is for' })
+
+/** Pick the patient called `name` as the one this sign-in is for. */
+const pickSignInPatient = async (
+  user: ReturnType<typeof userEvent.setup>,
+  name: string
+): Promise<void> => {
+  await user.click(
+    within(screen.getByRole('radiogroup', { name: 'This sign-in is for' })).getByRole('radio', {
+      name,
+    })
+  )
+}
+
+/** Untick the only interaction of the `patient/Observation.r` statement. */
+const turnOffPatientAccess = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+  await user.click(screen.getByRole('button', { name: /^Read$/ }))
+  await user.click(screen.getByRole('checkbox', { name: /Read/ }))
+}
+
 /** A consent for `scopes` whose launch names no patient, or that no launch started. */
 const unboundConsent = (scopes: readonly string[]): OAuthConsentResource =>
   makeConsent({ scopes, launchBoundPatient: null })
@@ -1218,7 +1641,7 @@ const renderCard = (
     <OAuthConsentCard
       consent={consent}
       consentMutation={stubConsentMutation(mutationError)}
-      patients={{ options: patientOptions, loading: false, error: patientsError }}
+      patients={{ options: patientOptions, loading: patientsLoading, error: patientsError }}
       launchPatientName={launchPatientName}
       onDone={onDone}
       onAskOwner={onAskOwner}

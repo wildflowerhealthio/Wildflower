@@ -162,6 +162,17 @@ export default defineConfig({
 The helper narrows `id` to the file's own keys, so a new app gets its port by
 adding a row to the JSON, not by hand-rolling a reader.
 
+## The first paint
+
+An app whose first screen is `smart-app-react`'s launch page adds
+`launchPageFirstPaint` from the root
+[`vite.launch-page-first-paint.ts`](../vite.launch-page-first-paint.ts) to its
+Vite plugins, so its `index.html` already draws that page while its script
+loads: `{ arrivals: 'launch-arrivals' }` for a SMART app under `SmartAppRoot`,
+`'every-arrival'` for a page that always boots through the launch page.
+An app that draws something of its own above `SmartAppRoot`, as WatchLifts
+does, leaves it out: React's first commit would move the page.
+
 ## References
 
 - [Architecture / slice layering](../slices/AGENTS.md) — How slices are layered

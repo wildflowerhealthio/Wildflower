@@ -1,9 +1,13 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { setUpHomeScreen, type StoredHomeScreen } from '@wildflowerhealthio/apps-core-js'
+import {
+  setUpHomeScreen,
+  startNewHomeScreen,
+  type StoredHomeScreen,
+} from '@wildflowerhealthio/apps-core-js'
 import { Option } from 'effect'
 
 import type { RunAuthed } from '../router-context.ts'
-import { setUpAppsQueryOptions } from '../set-up-apps/set-up-apps-query.ts'
+import { readSetUpAppsOnPage } from '../set-up-apps/set-up-apps-query.ts'
 import { HOME_SCREEN_QUERY_KEY } from './home-screen-query.ts'
 
 /**
@@ -17,13 +21,25 @@ const runFirstRun = async (
   runAuthed: RunAuthed,
   queryClient: QueryClient
 ): Promise<StoredHomeScreen> => {
-  const setUpApps = await queryClient.query({
-    ...setUpAppsQueryOptions(runAuthed),
-    staleTime: 'static',
-  })
+  const setUpApps = await readSetUpAppsOnPage(queryClient, runAuthed)
   const { storedHomeScreen } = await runAuthed(setUpHomeScreen(setUpApps))
   queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(storedHomeScreen))
   return storedHomeScreen
 }
 
-export { runFirstRun }
+/**
+ * Writes over `storedHomeScreen` the home screen a first run writes
+ * (`startNewHomeScreen`), of the apps the page has read as set up, and
+ * answers it as stored: Home's new start over one it can't show, and
+ * Settings' reset.
+ */
+const runStartNewHomeScreen = async (
+  runAuthed: RunAuthed,
+  queryClient: QueryClient,
+  storedHomeScreen: StoredHomeScreen
+): Promise<StoredHomeScreen> => {
+  const setUpApps = await readSetUpAppsOnPage(queryClient, runAuthed)
+  return runAuthed(startNewHomeScreen(storedHomeScreen, setUpApps))
+}
+
+export { runFirstRun, runStartNewHomeScreen }

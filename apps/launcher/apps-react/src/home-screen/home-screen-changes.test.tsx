@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { act, cleanup, screen, waitFor } from '@testing-library/react'
-import { HomeScreen } from '@wildflowerhealthio/apps-core-js'
+import { HomeScreen, HomeScreenText } from '@wildflowerhealthio/apps-core-js'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
@@ -30,10 +30,15 @@ import {
   serverCatalogSetUpApps,
   servingNothingElse,
   servingServerCatalog,
+  storedHomeScreenResource,
   stubServer,
   testRunAuthed,
 } from '../stub-server.test-helpers.tsx'
-import { type HomeScreenChanges, useHomeScreenChanges } from './home-screen-changes.ts'
+import {
+  type HomeScreenChanges,
+  HomeScreenSaveFailure,
+  useHomeScreenChanges,
+} from './home-screen-changes.ts'
 import { homeScreenQueryOptions } from './home-screen-query.ts'
 import { HomeScreenSaveNotice } from './home-screen-save-notice.tsx'
 
@@ -120,6 +125,105 @@ describe('useHomeScreenChanges', () => {
       { method: 'PUT', path: '/Basic/home', ifMatch: 'W/"2"' },
     ])
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('a reset queued behind a change writes over the version that change stored', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    stubServer(keeping(store))
+    renderWithQueryClient(<TwoParts />)
+    await screen.findByText('read')
+
+    act(() => {
+      parts().first.changeHomeScreen((homeScreen) => HomeScreen.withBookmark(homeScreen, clinic))
+      void parts().second.resetHomeScreen()
+    })
+
+    await waitFor(() => {
+      expect(store.writes()).toEqual([
+        { method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' },
+        { method: 'PUT', path: '/Basic/home', ifMatch: 'W/"2"' },
+      ])
+    })
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(Option.some(FIRST_HOME_SCREEN))
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('a reset clears the failure of an earlier change', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    let putsFailed = 0
+    stubServer((request) => {
+      if (request.method === 'PUT' && putsFailed === 0) {
+        putsFailed += 1
+        return new Response('', { status: 500 })
+      }
+      return keeping(store)(request)
+    })
+    renderWithQueryClient(<TwoParts />)
+    await screen.findByText('read')
+
+    act(() => {
+      parts().first.changeHomeScreen((homeScreen) => HomeScreen.withBookmark(homeScreen, clinic))
+    })
+    await screen.findByRole('alert')
+    act(() => {
+      void parts().first.resetHomeScreen()
+    })
+
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(Option.some(FIRST_HOME_SCREEN))
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+  })
+
+  test('a reset with no home screen stored yet sets up the first, and writes it once', async () => {
+    const store = homeScreenStore(Option.none())
+    stubServer(keeping(store))
+    renderWithQueryClient(<TwoParts />)
+    await screen.findByText('read')
+
+    const stored = await parts().first.resetHomeScreen()
+
+    expect([stored.text, store.storedHomeScreen(), store.writes()]).toEqual([
+      HomeScreenText.Readable({ homeScreen: FIRST_HOME_SCREEN }),
+      Option.some(FIRST_HOME_SCREEN),
+      [{ method: 'POST', path: '/Basic', ifMatch: null }],
+    ])
+  })
+
+  test('a reset over a home screen a newer launcher saved fails as a change does, writing nothing', async () => {
+    const newer = storedHomeScreenResource(HomeScreen.make([serverDocs]), 1)
+    const store = homeScreenStore(
+      Option.some({
+        ...newer,
+        extension: [
+          {
+            url: 'https://launcher.wildflowerhealth.io/home-screen',
+            valueString: '{"version":3,"tiles":[]}',
+          },
+        ],
+      })
+    )
+    stubServer(keeping(store))
+    renderWithQueryClient(<TwoParts />)
+    await screen.findByText('read')
+
+    const outcome = await parts()
+      .first.resetHomeScreen()
+      .then(
+        () => 'reset',
+        () => 'not reset'
+      )
+
+    await waitFor(() => {
+      expect(parts().first.resetFailure).toEqual(
+        Option.some(HomeScreenSaveFailure.FromNewerLauncher())
+      )
+    })
+    expect([outcome, store.writes()]).toEqual(['not reset', []])
   })
 
   test('with no home screen yet, sets it up first, then makes the change to it', async () => {

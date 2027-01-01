@@ -25,7 +25,6 @@ import {
   makeAppsOfferedForHomeScreen,
   makeHomeTiles,
   type SetUpApp,
-  startNewHomeScreen,
   type StoredHomeScreen,
 } from '@wildflowerhealthio/apps-core-js'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
@@ -45,7 +44,7 @@ import { Array, Either, Equal, Match, Option, Schema } from 'effect'
 import { Fragment, type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { useAppsNotSetUpTakenOff } from '../../../home-screen/apps-not-set-up.ts'
-import { runFirstRun } from '../../../home-screen/first-run.ts'
+import { runFirstRun, runStartNewHomeScreen } from '../../../home-screen/first-run.ts'
 import { useHomeScreenChanges } from '../../../home-screen/home-screen-changes.ts'
 import {
   HOME_SCREEN_QUERY_KEY,
@@ -66,12 +65,11 @@ import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.
 import { AppCatalogPageLink } from '../../../set-up-apps/app-catalog-page-link.tsx'
 import { missingScopeOr } from '../../../set-up-apps/missing-scope-or.ts'
 import {
-  readSetUpAppsUnlessServerNeedsUpdate,
+  readSetUpAppsWaitingTheFirstTime,
   SET_UP_APPS_QUERY_KEY,
   type SetUpAppsOnPage,
   SetUpAppsReading,
   setUpAppsOf,
-  setUpAppsQueryOptions,
   useSetUpAppsReading,
 } from '../../../set-up-apps/set-up-apps-query.ts'
 import { SetUpAppsUnreadNotice } from '../../../set-up-apps/set-up-apps-unread-notice.tsx'
@@ -227,15 +225,7 @@ const UnshownHomeScreen = ({
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const startNew = useMutation({
-    // The apps the page has read as set up, read now if they aren't yet: a
-    // read that fails starts nothing.
-    mutationFn: async () => {
-      const setUpApps = await queryClient.query({
-        ...setUpAppsQueryOptions(runAuthed),
-        staleTime: 'static',
-      })
-      return runAuthed(startNewHomeScreen(storedHomeScreen, setUpApps))
-    },
+    mutationFn: () => runStartNewHomeScreen(runAuthed, queryClient, storedHomeScreen),
     onSuccess: (started) => {
       queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(started))
     },
@@ -836,8 +826,11 @@ const AppsHomeBody = ({
  * Owner-facing apps landing. The route `loader` reads the home screen into
  * the shared `QueryClient`, so the component renders it synchronously from
  * cache; a failure of that read propagates to the route's `errorComponent`,
- * {@link AppsHomeError}. The loader only starts the read of the apps set up
- * on the server: the page shows them once read, or a notice that it couldn't.
+ * {@link AppsHomeError}. The loader also starts the read of the apps set up
+ * on the server, and the first time waits a moment on it
+ * (`readSetUpAppsWaitingTheFirstTime`), so the page arrives with its tiles; after that,
+ * or when the read is slow, the page shows them once read, or a notice that
+ * it couldn't.
  *
  * The search params live in the URL, not in component state, so each change
  * to one keeps the others: a launch outcome arriving while the screen is being
@@ -913,12 +906,15 @@ const AppsHomeError = ({ error }: { readonly error: unknown }): JSX.Element => (
 
 const Route = createFileRoute('/_auth/home/')({
   validateSearch: validateHomeSearch,
-  loader: ({ context }) => {
-    void readSetUpAppsUnlessServerNeedsUpdate(context.queryClient, context.runAuthed)
-    return context.queryClient.query({
-      ...homeScreenQueryOptions(context.runAuthed),
-      staleTime: 'static',
-    })
+  loader: async ({ context }) => {
+    const [storedHomeScreen] = await Promise.all([
+      context.queryClient.query({
+        ...homeScreenQueryOptions(context.runAuthed),
+        staleTime: 'static',
+      }),
+      readSetUpAppsWaitingTheFirstTime(context.queryClient, context.runAuthed),
+    ])
+    return storedHomeScreen
   },
   component: AppsHomeScreen,
   errorComponent: AppsHomeError,

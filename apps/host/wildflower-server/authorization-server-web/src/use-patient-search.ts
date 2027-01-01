@@ -16,11 +16,11 @@ const PATIENT_SEARCH_DELAY_MS = 300
 interface UsePatientSearchOptions {
   /** The runner over the browser session (see `browserSessionRunner`). */
   readonly runAuthed: AuthorizationRouterContext.RunAuthed
-  /** Whether the card shows its patient bar. Nothing is read otherwise. */
+  /** Whether the card lists patients. Nothing is read otherwise. */
   readonly enabled: boolean
 }
 
-/** What a consent card's patient bar takes from its page. */
+/** The patients a consent card lists, and its search of them by name, from its page. */
 interface PatientSearch {
   readonly patients: PatientOptionsState
   readonly patientSearch: PatientNameSearch
@@ -38,8 +38,16 @@ const usePatientSearch = ({ runAuthed, enabled }: UsePatientSearchOptions): Pati
     queryKey: ['authorization-pages', 'patients', searchedName],
     queryFn: () => runAuthed(searchPatientsByName(searchedName)),
     enabled,
-    // Keep the last matches on screen while the next search is in flight.
-    placeholderData: keepPreviousData,
+    // The list a card ticks patients on doesn't change under the Owner: a
+    // patient leaving it on a re-read (on focus, on reconnecting, on coming
+    // back from a name search) would stay ticked with no row to untick, or
+    // hand the sign-in to another patient unasked. It is read once for as
+    // long as the page is open.
+    ...(searchedName === '' ? { staleTime: Infinity, gcTime: Infinity } : {}),
+    // Keep the last matches on screen while the next search is in flight. A
+    // cleared search shows no matches in place of the server's patients: a
+    // card lists them all to be ticked, and waits for them.
+    placeholderData: searchedName === '' ? undefined : keepPreviousData,
   })
   return {
     patients: {
@@ -51,7 +59,14 @@ const usePatientSearch = ({ runAuthed, enabled }: UsePatientSearchOptions): Pati
       name: patientName,
       onNameChange: (name) => {
         setPatientName(name)
-        searchName.call(name)
+        // A cleared search lists the server's patients at once: a card clears
+        // it to show them all, and must not show the last matches meanwhile.
+        if (name === '') {
+          searchName.cancel()
+          setSearchedName('')
+        } else {
+          searchName.call(name)
+        }
       },
     },
   }

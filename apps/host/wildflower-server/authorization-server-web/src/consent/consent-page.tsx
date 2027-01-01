@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
 import { OAuthConsent } from '@wildflowerhealthio/authorization-core/http-api-definition'
 import {
-  consentAsksForPatient,
+  consentListsPatients,
   oauthConsentMutationOptions,
   OAuthConsentCard,
   type AuthorizationRouterContext,
@@ -239,9 +239,9 @@ interface DecidableConsentProps {
 
 /**
  * The card for a consent this browser can decide. When the launch names the
- * patient, the card is given their name, read by id; otherwise the patient
- * search the card shows when the request asks for a patient. A reader who
- * can't allow the request is shown no patient, so none is read.
+ * patient, the card is given their name, read by id; and, when it can list
+ * them (`consentListsPatients`), the server's patients. A reader who can't
+ * allow the request is shown no patient, so none is read.
  */
 const DecidableConsent = ({
   consent,
@@ -251,14 +251,12 @@ const DecidableConsent = ({
   onAskOwner,
 }: DecidableConsentProps): JSX.Element => {
   const { launchBoundPatient } = consent
-  // The card shows a patient, searched for or named, only to a reader who can
+  // The card shows a patient, listed or named, only to a reader who can
   // allow the request; for any other, no patient is read.
   const showsPatient = consent.missingApprovalScopes.length === 0
-  // A launch that names its patient leaves nobody to search for: the card
-  // names them instead.
   const { patients, patientSearch } = usePatientSearch({
     runAuthed,
-    enabled: showsPatient && launchBoundPatient === null && consentAsksForPatient(consent),
+    enabled: showsPatient && consentListsPatients(consent),
   })
   const launchPatientName = useLaunchPatientNameRead({
     runAuthed,
