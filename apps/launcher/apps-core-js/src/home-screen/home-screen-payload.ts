@@ -65,7 +65,7 @@ const PayloadJson = Schema.parseJson(
     {
       version: Schema.Number,
       entries: Schema.Array(Schema.Unknown),
-      keptOff: Schema.optionalWith(Schema.Array(SoftwareId), { as: 'Option' }),
+      keptOff: Schema.optionalWith(Schema.Unknown, { as: 'Option' }),
     },
     HomeScreen.KeptProperties
   )
@@ -107,6 +107,23 @@ const bookmarksOfOlderText = (text: unknown): readonly HomeScreen.Bookmark[] =>
     Option.getOrElse(() => [])
   )
 
+const decodeSoftwareId = Schema.decodeUnknownOption(SoftwareId)
+
+/**
+ * The apps kept off the home screen, of `keptOffJson` read each on its own:
+ * an item that is no `softwareId` (a newer launcher's, or damaged) is
+ * dropped, not the home screen with it, and so is a `keptOff` that is no
+ * list; each once.
+ */
+const keptOffOf = (keptOffJson: Option.Option<unknown>): readonly string[] =>
+  keptOffJson.pipe(
+    Option.filter(globalThis.Array.isArray),
+    Option.map((items: readonly unknown[]) =>
+      Array.dedupe(Array.filterMap(items, (item) => decodeSoftwareId(item)))
+    ),
+    Option.getOrElse(() => [])
+  )
+
 const decodeVersionJson = Schema.decodeUnknownEither(VersionJson)
 const decodePayloadJson = Schema.decodeUnknownEither(PayloadJson)
 
@@ -136,7 +153,7 @@ const readHomeScreenText = (text: unknown): HomeScreenText =>
             homeScreen: {
               ...keptProperties,
               entries: entriesOf(entries),
-              keptOff: Array.dedupe(Option.getOrElse(keptOff, () => [])),
+              keptOff: keptOffOf(keptOff),
             },
           }),
       })

@@ -112,5 +112,7 @@ describe('withoutAppsNotSetUp', () => {
   it('gives back the very home screen when every app on it is set up', () => {
     const allSetUp = HomeScreen.make([HomeScreen.makeApp(appCatalog.softwareId), clinic])
     expect(withoutAppsNotSetUp(allSetUp, [appCatalog, lister])).toBe(allSetUp)
+    const keptOffSetUp = HomeScreen.withAppKeptOff(allSetUp, lister.softwareId)
+    expect(withoutAppsNotSetUp(keptOffSetUp, [appCatalog, lister])).toBe(keptOffSetUp)
   })
 })

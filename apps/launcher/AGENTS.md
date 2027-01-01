@@ -51,9 +51,11 @@ the host runs, in
     launch page are the server's) and bookmarks (minted id, name, optional
     subtitle, `https` URL), then `keptOff`, the `softwareId`s of the apps
     kept off it (written only when there is one): offered once and declined,
-    or taken off it by hand. Adding an app takes it off that list, and an app
-    no longer set up leaves it with its tile, so setting it up again offers
-    it again. Other launchers, newer ones among them, write the
+    or taken off it by hand; an item that is no `softwareId` is dropped, not
+    the home screen. Adding an app takes it off that list, and an app Home
+    finds no longer set up leaves it with its tile, so setting it up again
+    offers it again (set up again before any Home page read the list in
+    between, it stays kept off). Other launchers, newer ones among them, write the
     same resource, so: at this build's version each entry is read on its own,
     and an entry or property it doesn't understand is kept and written back in
     place; a later version is read-only; an earlier version is an older
@@ -148,7 +150,7 @@ the host runs, in
     clients afresh once the home screen it changes is read, so the list is
     never older than that home screen; a read that fails takes nothing off.
     It is tried once per answer of the server, by content (the apps the list
-    names and the apps the home screen holds), so a save that keeps failing
+    names and the apps the home screen holds and keeps off), so a save that keeps failing
     is not tried again and again. A refused launch shows the outcome's text under a plain
     sentence and goes nowhere; one refused as not registered reads the list
     of clients again and says the app isn't set up on the server any more.

@@ -25,7 +25,7 @@
   gap: var(--space-5);
 }
 
-.offered-apps__question p {
+.offered-apps__text {
   margin: 0;
 }
 

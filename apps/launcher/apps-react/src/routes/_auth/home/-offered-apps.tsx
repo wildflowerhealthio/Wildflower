@@ -1,4 +1,5 @@
 import type { SetUpApp } from '@wildflowerhealthio/apps-core-js'
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import type { JSX } from 'react'
 
 import { AppIcon } from '../../../set-up-apps/app-icon.tsx'
@@ -39,7 +40,7 @@ function OfferedApps({
         >
           <div className={styles['offered-apps__question']}>
             <AppIcon logo={setUpApp.logo} name={setUpApp.name} />
-            <p className="text-body-2">
+            <p className={cn('text-body-2', styles['offered-apps__text'])}>
               <strong>{setUpApp.name}</strong> is set up on your server. Add it to your home screen?
               You can also add it later in Settings, under Apps.
             </p>

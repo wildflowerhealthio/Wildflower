@@ -108,6 +108,20 @@ const expectKept = (
 }
 
 describe('the home screen’s text', () => {
+  it('reads the apps kept off it each on its own, dropping what is no softwareId', () => {
+    const text = JSON.stringify({
+      version: 2,
+      entries: [],
+      keptOff: ['lister', 1, '', { softwareId: 'a' }, 'lister', 'gone'],
+    })
+    expect(readHomeScreenText(text)).toEqual(
+      HomeScreenText.Readable({ homeScreen: { entries: [], keptOff: ['lister', 'gone'] } })
+    )
+    expect(readHomeScreenText(JSON.stringify({ version: 2, entries: [], keptOff: 'x' }))).toEqual(
+      HomeScreenText.Readable({ homeScreen: { entries: [], keptOff: [] } })
+    )
+  })
+
   it('writes the apps kept off it only when there are some, and reads none when it names none', () => {
     const keptOff = HomeScreen.withAppKeptOff(example, 'lister')
     expect([
@@ -317,6 +331,7 @@ describe('HomeScreen changes', () => {
       ['lister'],
     ])
     expect(HomeScreen.withAppKeptOff(declined, 'lister')).toBe(declined)
+    expect(HomeScreen.withAppKeptOff(example, serverDocs.softwareId)).toBe(example)
   })
 
   it('keeps only the apps asked for off it too', () => {

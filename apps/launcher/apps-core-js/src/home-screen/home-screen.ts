@@ -79,8 +79,10 @@ interface HomeScreen {
    * The apps the Owner has kept off the home screen: offered once and
    * declined, or taken off it by hand. Home doesn't offer them again; they
    * stay listed in Settings, under "Not on your home screen". Adding one to
-   * the home screen takes it off this list, and an app no longer set up on
-   * the server leaves it, so setting it up again offers it again.
+   * the home screen takes it off this list, and an app Home finds no longer
+   * set up on the server leaves it, so setting it up again offers it again.
+   * An app removed and set up again while no Home page read the server's
+   * list in between stays kept off.
    */
   readonly keptOff: readonly string[]
   readonly [property: string]: unknown
@@ -157,10 +159,11 @@ const withApp = (homeScreen: HomeScreen, softwareId: string): HomeScreen =>
 /**
  * The home screen keeping the app registered for `softwareId` off it, as
  * when the Owner declines the offer to add it; the very home screen given
- * when it keeps that app off already.
+ * when it keeps that app off already, or shows it (an Add that landed
+ * first wins).
  */
 const withAppKeptOff = (homeScreen: HomeScreen, softwareId: string): HomeScreen =>
-  keepsOff(homeScreen, softwareId)
+  keepsOff(homeScreen, softwareId) || showsApp(homeScreen, softwareId)
     ? homeScreen
     : { ...homeScreen, keptOff: Array.append(homeScreen.keptOff, softwareId) }
 
