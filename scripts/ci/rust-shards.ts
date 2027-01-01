@@ -124,6 +124,12 @@ const OUTSIDE_INPUTS: ReadonlyMap<string, string> = new Map([
   // The Recorder's wire golden file, which wildflowerhealthio-browser-sniffer-tauri
   // reads from beside the recorder crates.
   ['apps/host/recorder/recorder-wire-golden.json', 'wildflowerhealthio-browser-sniffer-tauri'],
+  // The cases wildflowerhealthio-authorization-server's patient-access widening
+  // rule is held to along with the consent card's.
+  [
+    'slices/authorization/patient-access-widening-test-vectors.json',
+    'wildflowerhealthio-authorization-server',
+  ],
   // The App Catalog, whose preassigned clients wildflowerhealthio-authorization-server
   // holds to the rows its migrations seed.
 ])

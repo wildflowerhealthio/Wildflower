@@ -586,9 +586,23 @@ The helpers of [Standing Grant Patient](<Standing Grant Patient Explanation.md>)
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs seed_app}}
 
+### `patients` and `anyone`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs patients}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs anyone}}
+
 ### `park_request`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs park_request}}
+
+### `authorize_launched_for`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs authorize_launched_for}}
+
+### `assert_launch_is_covered`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs assert_launch_is_covered}}
 
 ### `approve`
 
@@ -597,6 +611,10 @@ The helpers of [Standing Grant Patient](<Standing Grant Patient Explanation.md>)
 ### `park_and_approve`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs park_and_approve}}
+
+### `approve_everything_for_ada`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs approve_everything_for_ada}}
 
 ### `token_response`
 

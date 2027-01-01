@@ -1,0 +1,198 @@
+[
+  {
+    "name": "covered scopes for a patient in the limit",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
+    "standingScopes": ["patient/*.cruds", "openid"],
+    "approvedScopes": ["patient/Observation.r", "openid"],
+    "approvalPatient": "ada",
+    "widens": false
+  },
+  {
+    "name": "covered scopes for a patient outside the limit",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
+    "standingScopes": ["patient/*.cruds", "openid"],
+    "approvedScopes": ["patient/Observation.r", "openid"],
+    "approvalPatient": "grace",
+    "widens": true
+  },
+  {
+    "name": "covered scopes for the first patient of a grant for nobody",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": []
+    },
+    "standingScopes": ["patient/*.cruds", "openid"],
+    "approvedScopes": ["patient/Observation.r", "openid"],
+    "approvalPatient": "grace",
+    "widens": true
+  },
+  {
+    "name": "covered scopes for a patient under a limit of anyone",
+    "standingLimit": {
+      "kind": "anyone"
+    },
+    "standingScopes": ["patient/*.cruds", "openid"],
+    "approvedScopes": ["patient/Observation.r", "openid"],
+    "approvalPatient": "grace",
+    "widens": false
+  },
+  {
+    "name": "a patient outside the limit of a grant with no patient scope",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
+    "standingScopes": ["openid", "system/Patient.rs"],
+    "approvedScopes": ["openid"],
+    "approvalPatient": "grace",
+    "widens": false
+  },
+  {
+    "name": "no patient named",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
+    "standingScopes": ["patient/*.cruds", "openid"],
+    "approvedScopes": ["openid"],
+    "approvalPatient": null,
+    "widens": false
+  },
+  {
+    "name": "a new patient scope while nobody else is allowed",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada"]
+    },
+    "standingScopes": ["patient/Patient.r"],
+    "approvedScopes": ["patient/Observation.r", "openid"],
+    "approvalPatient": "ada",
+    "widens": false
+  },
+  {
+    "name": "a new patient scope while somebody else is allowed",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["patient/Patient.r"],
+    "approvedScopes": ["patient/Observation.r", "openid"],
+    "approvalPatient": "ada",
+    "widens": true
+  },
+  {
+    "name": "a new patient scope while anyone is allowed",
+    "standingLimit": {
+      "kind": "anyone"
+    },
+    "standingScopes": ["patient/Patient.r"],
+    "approvedScopes": ["patient/Observation.r", "openid"],
+    "approvalPatient": "ada",
+    "widens": true
+  },
+  {
+    "name": "a new patient scope over a grant holding none",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["openid"],
+    "approvedScopes": ["patient/Observation.r", "openid"],
+    "approvalPatient": "ada",
+    "widens": true
+  },
+  {
+    "name": "a patient scope the standing ones cover together",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["patient/Patient.r", "patient/Patient.s"],
+    "approvedScopes": ["patient/Patient.rs"],
+    "approvalPatient": "ada",
+    "widens": false
+  },
+  {
+    "name": "a patient scope a standing system scope covers",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["system/*.rs"],
+    "approvedScopes": ["patient/Patient.rs"],
+    "approvalPatient": "ada",
+    "widens": false
+  },
+  {
+    "name": "a patient scope standing patient and system scopes cover together",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["system/Observation.r", "patient/Observation.s"],
+    "approvedScopes": ["patient/Observation.rs"],
+    "approvalPatient": "ada",
+    "widens": false
+  },
+  {
+    "name": "a patient scope only a user scope names",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["user/*.cruds"],
+    "approvedScopes": ["patient/Patient.r"],
+    "approvalPatient": "ada",
+    "widens": true
+  },
+  {
+    "name": "a new system scope, which reaches everyone anyway",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["patient/Patient.r"],
+    "approvedScopes": ["system/Observation.r"],
+    "approvalPatient": "ada",
+    "widens": false
+  },
+  {
+    "name": "a v1 word the standing v2 letters cover",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["patient/Observation.rs"],
+    "approvedScopes": ["patient/Observation.read"],
+    "approvalPatient": "ada",
+    "widens": false
+  },
+  {
+    "name": "a v2 letter over the standing v1 word",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["patient/Observation.read"],
+    "approvedScopes": ["patient/Observation.r"],
+    "approvalPatient": "ada",
+    "widens": true
+  },
+  {
+    "name": "a wildcard over one standing resource",
+    "standingLimit": {
+      "kind": "patients",
+      "ids": ["ada", "grace"]
+    },
+    "standingScopes": ["patient/Observation.cruds"],
+    "approvedScopes": ["patient/*.r"],
+    "approvalPatient": "ada",
+    "widens": true
+  }
+]

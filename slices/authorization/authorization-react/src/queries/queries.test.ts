@@ -30,7 +30,7 @@ const GRANT_BODY = [
     redirectUri: 'https://example.com/cb',
     grantedAt: '2024-01-01T00:00:00.000Z',
     lastUsedAt: null,
-    patient: null,
+    patientLimit: { kind: 'patients', ids: [] },
   },
 ]
 

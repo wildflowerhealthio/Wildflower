@@ -1,6 +1,9 @@
 import { HttpApiEndpoint, HttpApiGroup } from '@effect/platform'
 import { InsufficientScopeSchema } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Schema } from 'effect'
+
+import { PatientLimit } from '../domain/index.ts'
+import { PatientNotNamedSchema, PatientOutsideApprovedLimitSchema } from './oauth-consent.ts'
 import { RequireAuthMiddleware } from './require-auth.ts'
 
 const DeviceConsentSchema = Schema.Struct({
@@ -45,10 +48,12 @@ const DeviceConsentBodySchema = Schema.Struct({
   // An optional adjusted device name the settings approver may set before approving; omitted
   // ⇒ the stored name is kept (server-side COALESCE).
   deviceName: Schema.optional(Schema.String),
-  // The launch patient a one-patient grant is bound to — stored on the authorization
-  // request and minted into the token's `patient` claim (mirrors the oauth-consents
-  // approve body). Omitted for all-patients grants.
+  // The patient the device's token is for, one `patientLimit` admits. Required when a
+  // `patient/` scope is approved; a browser pairing ignores it.
   patient: Schema.optional(Schema.String),
+  // Who the device may have the approved `patient/` scopes for, added to the limit its
+  // standing grant holds. Omitted adds nobody; a browser pairing ignores it.
+  patientLimit: Schema.optional(PatientLimit.Schema),
 })
 
 /**
@@ -79,6 +84,8 @@ const httpApiGroup = HttpApiGroup.make('devices', { topLevel: false })
       .setPayload(DeviceConsentBodySchema)
       .addSuccess(DeviceConsentResultSchema)
       .addError(DeviceConsentNotFoundSchema, { status: 404 })
+      .addError(PatientOutsideApprovedLimitSchema, { status: 409 })
+      .addError(PatientNotNamedSchema, { status: 409 })
   )
   .add(
     HttpApiEndpoint.post('DenyDeviceConsent', '/devices/:userCode/deny')

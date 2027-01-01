@@ -218,7 +218,7 @@ async fn an_approved_widening_lets_the_next_code_carry_what_the_session_lacked()
         &owner_token,
         "POST",
         &format!("/authorization/oauth-consents/{request_id}/approve"),
-        r#"{"approvedScopes":["patient/Patient.rs","patient/Observation.rs","offline_access"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#,
+        r#"{"approvedScopes":["patient/Patient.rs","patient/Observation.rs","offline_access"],"patient":"ada","patientLimit":{"kind":"patients","ids":["ada"]},"acknowledgedRegistrationChange":true,"acknowledgedPatientAccessWidening":false}"#,
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);

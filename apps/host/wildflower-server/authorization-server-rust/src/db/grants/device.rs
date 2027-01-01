@@ -9,6 +9,7 @@ use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use diesel::sqlite::SqliteConnection;
 
+use super::JsonPatientLimit;
 use crate::db::shared::JsonStrings;
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::grant::DeviceGrant;
@@ -23,7 +24,7 @@ diesel::table! {
         scopes -> Text,
         granted_at -> TimestamptzSqlite,
         last_used_at -> Nullable<TimestamptzSqlite>,
-        patient -> Nullable<Text>,
+        patient_limit -> Text,
         device_name -> Text,
     }
 }
@@ -69,7 +70,7 @@ pub(super) fn device_grant_by_client_and_device_name(
         })
 }
 
-/// Overwrite the mutable fields (`scopes`, `granted_at`, `patient`) of the
+/// Overwrite the mutable fields (`scopes`, `granted_at`, `patient_limit`) of the
 /// device grant identified by `grant.id` — the write half of a device
 /// re-pairing, after
 /// `GrantRecorder::record_device_grant` has read
@@ -84,7 +85,7 @@ pub(super) fn update_device_grant(
         .set((
             device_grants::scopes.eq(JsonStrings(grant.scopes.clone())),
             device_grants::granted_at.eq(grant.granted_at),
-            device_grants::patient.eq(grant.patient.clone()),
+            device_grants::patient_limit.eq(JsonPatientLimit(grant.patient_limit.clone())),
         ))
         .execute(conn)
         .map_err(|e| AuthorizationServerError::infrastructure("update_device_grant failed", e))?;
@@ -114,7 +115,7 @@ mod tests {
     use uuid::Uuid;
 
     use crate::db::SqliteGrantStore;
-    use crate::domain::grant::{CumulativeConsent, DeviceGrant};
+    use crate::domain::grant::{CumulativeConsent, DeviceGrant, PatientLimit};
 
     /// The create-or-union device-grant upsert transaction, inlined here so the db
     /// test drives the real adapter's grant primitives directly instead of
@@ -125,14 +126,14 @@ mod tests {
         client_id: &str,
         device_name: &str,
         scopes: &[String],
-        patient: Option<&str>,
+        approved_limit: &PatientLimit,
         now: DateTime<Utc>,
     ) {
         store
             .write(|tx| {
                 match tx.device_grant_by_client_and_device_name(client_id, device_name)? {
                     Some(mut grant) => {
-                        grant.absorb_reapproval(scopes, patient, now);
+                        grant.absorb_reapproval(scopes, approved_limit, now);
                         tx.update_device_grant(&grant)
                     }
                     None => tx.create_device_grant(&DeviceGrant {
@@ -141,7 +142,7 @@ mod tests {
                         scopes: scopes.to_vec(),
                         granted_at: now,
                         last_used_at: None,
-                        patient: patient.map(str::to_owned),
+                        patient_limit: approved_limit.clone(),
                         device_name: device_name.to_owned(),
                     }),
                 }
@@ -164,7 +165,7 @@ mod tests {
             "client-a",
             "Ada's laptop",
             &["openid".to_owned()],
-            None,
+            &PatientLimit::nobody(),
             now,
         );
         let grant = store
@@ -179,7 +180,7 @@ mod tests {
             "client-a",
             "Ada's laptop",
             &["openid".to_owned(), "offline_access".to_owned()],
-            None,
+            &PatientLimit::nobody(),
             Utc::now(),
         );
         let updated = store
@@ -202,7 +203,7 @@ mod tests {
             "client-a",
             "Ada's phone",
             &["openid".to_owned()],
-            None,
+            &PatientLimit::nobody(),
             Utc::now(),
         );
         assert_eq!(store.read(|tx| tx.all_grants()).expect("list").len(), 2);
@@ -218,7 +219,7 @@ mod tests {
             "client-a",
             "Kitchen iPad",
             &["read".to_owned()],
-            None,
+            &PatientLimit::nobody(),
             Utc::now(),
         );
         let grant = store
@@ -236,7 +237,7 @@ mod tests {
             "client-a",
             "Kitchen iPad",
             &["write".to_owned()],
-            None,
+            &PatientLimit::nobody(),
             Utc::now(),
         );
         let repaired = store

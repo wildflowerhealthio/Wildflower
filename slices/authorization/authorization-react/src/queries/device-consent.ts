@@ -1,5 +1,6 @@
 import { type UseMutationOptions } from '@tanstack/react-query'
 import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
+import { PatientLimit } from '@wildflowerhealthio/authorization-core/domain'
 import { Devices } from '@wildflowerhealthio/authorization-core/http-api-definition'
 import { Data, Effect, Schema } from 'effect'
 
@@ -45,10 +46,13 @@ type DeviceConsentDecision =
       readonly kind: 'approve'
       readonly userCode: string
       readonly approvedScopes: readonly string[]
+      /**
+       * The patient the device's token is for, and the only patient this approval
+       * adds to the device's limit; `null` when it grants no `patient/` scope.
+       */
+      readonly patient: string | null
       /** An adjusted device name (settings approver renaming the device); omitted keeps the stored one. */
       readonly deviceName?: string
-      /** The launch patient a one-patient grant is bound to (JWT `patient` claim); omitted for all-patients. */
-      readonly patient?: string
     }
   | { readonly kind: 'deny'; readonly userCode: string }
 
@@ -69,8 +73,13 @@ const deviceConsentMutationOptions = (
               path: { userCode: decision.userCode },
               payload: {
                 approvedScopes: [...decision.approvedScopes],
+                ...(decision.patient === null
+                  ? {}
+                  : {
+                      patient: decision.patient,
+                      patientLimit: PatientLimit.onlyPatient(decision.patient),
+                    }),
                 ...(decision.deviceName === undefined ? {} : { deviceName: decision.deviceName }),
-                ...(decision.patient === undefined ? {} : { patient: decision.patient }),
               },
             })
           : c.devices.DenyDeviceConsent({ path: { userCode: decision.userCode } })

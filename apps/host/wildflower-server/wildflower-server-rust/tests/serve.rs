@@ -1964,8 +1964,9 @@ async fn the_fhir_ui_sends_its_sign_in_through_the_authorization_server() {
             &serde_json::json!({
                 "approvedScopes": ["user/*.cruds"],
                 "patient": null,
+                "patientLimit": { "kind": "patients", "ids": [] },
                 "acknowledgedRegistrationChange": true,
-                "acknowledgedPatientChange": false,
+                "acknowledgedPatientAccessWidening": false,
             }),
         ))
         .await

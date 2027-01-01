@@ -1,0 +1,35 @@
+/*
+ * The patient bar of a consent card: sunken, with the name search before the
+ * picker. The card it sits in gives it its edges.
+ */
+
+.patient-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+  background: var(--color-sunken);
+}
+
+.patient-bar__eyebrow {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-1);
+  letter-spacing: var(--letter-spacing-4);
+  text-transform: uppercase;
+  color: var(--color-neutral-5);
+}
+
+/* Why there is no picker: still loading, an unreadable list, or no patients. */
+.patient-bar__note {
+  flex: 1;
+  margin: 0;
+  color: var(--color-neutral-5);
+}
+
+/* A message on its own row: a failed search above the pill, or the "select a
+ * patient" validation under it. */
+.patient-bar__row {
+  flex-basis: 100%;
+  margin: 0;
+}

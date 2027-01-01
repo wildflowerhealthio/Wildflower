@@ -203,7 +203,7 @@ async fn a_scope_spelled_only_in_a_v1_word_reaches_nothing() {
 }
 
 /// The records Grace's prescription names that belong to no patient.
-const SHARED_RECORDS: [&str; 3] = [
+const PATIENTLESS_RECORDS: [&str; 3] = [
     "/Medication/grace-medicine",
     "/Organization/grace-clinic",
     "/Practitioner/grace-prescriber",
@@ -219,7 +219,9 @@ async fn a_patient_scope_reads_what_a_prescription_names() {
 
     for scope in ["patient/*.rs", "patient/*.read patient/*.rs"] {
         let token = format!("grace {scope}");
-        for target in SHARED_RECORDS {
+        for target in PATIENTLESS_RECORDS {
+            let (head, _) = send(&router, "HEAD", target, &token, None).await;
+            assert_eq!(head, StatusCode::OK, "{scope}: HEAD {target}");
             let (read, record) = send(&router, "GET", target, &token, None).await;
             assert_eq!(
                 read,
@@ -238,10 +240,10 @@ async fn a_patient_scope_reads_what_a_prescription_names() {
     }
 }
 
-/// Reading a shared record takes a `patient/` scope that reads its type, and a
+/// Reading a record that names no patient takes a `patient/` scope that reads its type, and a
 /// token that names a patient.
 #[tokio::test]
-async fn a_shared_record_is_refused_without_a_scope_for_its_type_or_a_patient() {
+async fn a_patientless_record_is_refused_without_a_scope_for_its_type_or_a_patient() {
     let (router, _db) = router_holding_grace_s_prescription().await;
 
     for token in [
@@ -249,7 +251,7 @@ async fn a_shared_record_is_refused_without_a_scope_for_its_type_or_a_patient() 
         "grace patient/*.s",
         "- patient/*.rs",
     ] {
-        for target in SHARED_RECORDS {
+        for target in PATIENTLESS_RECORDS {
             assert_eq!(
                 status_of_get(&router, target, token).await,
                 StatusCode::FORBIDDEN,
@@ -268,11 +270,11 @@ async fn a_shared_record_is_refused_without_a_scope_for_its_type_or_a_patient() 
     );
 }
 
-/// The read by id is all a `patient/` scope gains: it lists no shared records,
-/// reads no history, writes none, exports none, and reaches no other patient
+/// The read by id is all a `patient/` scope gains: it lists no such
+/// records, reads no history, writes none, exports none, and reaches no other patient
 /// or type outside the compartment.
 #[tokio::test]
-async fn a_patient_scope_gains_only_the_read_by_id_of_a_shared_record() {
+async fn a_patient_scope_gains_only_the_read_by_id_of_a_patientless_record() {
     let (router, _db) = router_holding_grace_s_prescription().await;
     let graces_app = "grace patient/*.cruds";
 
@@ -281,6 +283,7 @@ async fn a_patient_scope_gains_only_the_read_by_id_of_a_shared_record() {
         "/Practitioner?_id=grace-prescriber",
         "/Medication/_history",
         "/Medication/grace-medicine/_history",
+        "/Medication/grace-medicine/_history/1",
         "/_history",
         "/$export?_type=Medication",
         "/Patient/ada",
@@ -308,4 +311,48 @@ async fn a_patient_scope_gains_only_the_read_by_id_of_a_shared_record() {
         .await;
         assert_eq!(written, StatusCode::FORBIDDEN, "{method}: {answer}");
     }
+}
+
+/// A batch entry and an `_include` reach a medicine no further than they did:
+/// the entry is refused, and the search answers the prescription alone.
+#[tokio::test]
+async fn a_batch_entry_and_an_include_stay_in_the_compartment() {
+    let (router, _db) = router_holding_grace_s_prescription().await;
+    let graces_app = "grace patient/*.rs";
+
+    let batch = json!({
+        "resourceType": "Bundle",
+        "type": "batch",
+        "entry": [
+            { "request": { "method": "GET", "url": "Medication/grace-medicine" } },
+            { "request": { "method": "GET", "url": "MedicationRequest/grace-prescription" } },
+        ],
+    });
+    let (answered, answers) = send(&router, "POST", "/", graces_app, Some(batch)).await;
+    assert_eq!(answered, StatusCode::OK, "{answers}");
+    for (entry, status) in [(0, "403"), (1, "200")] {
+        assert!(
+            answers["entry"][entry]["response"]["status"]
+                .as_str()
+                .is_some_and(|stated| stated.starts_with(status)),
+            "entry {entry}: {answers}"
+        );
+    }
+
+    let (searched, found) = send(
+        &router,
+        "GET",
+        "/MedicationRequest?patient=grace&_include=MedicationRequest:medication",
+        graces_app,
+        None,
+    )
+    .await;
+    assert_eq!(searched, StatusCode::OK, "{found}");
+    let found_types: Vec<&str> = found["entry"]
+        .as_array()
+        .expect("entries")
+        .iter()
+        .filter_map(|entry| entry["resource"]["resourceType"].as_str())
+        .collect();
+    assert_eq!(found_types, ["MedicationRequest"]);
 }

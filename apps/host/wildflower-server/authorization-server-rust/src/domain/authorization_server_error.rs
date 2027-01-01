@@ -156,15 +156,30 @@ pub enum AuthorizationServerError {
         /// The authorization request the Owner approved.
         id: String,
     },
-    /// The Owner approved an authorization-code consent for a patient other
-    /// than its standing grant's, which brings that patient the `patient/`
-    /// scopes the grant already holds, without acknowledging it — the
-    /// consent approve surface's **409**. The card must show what the app
-    /// already holds and send `acknowledgedPatientChange: true`. Nothing is
-    /// written when it is raised.
-    PatientChangeNotAcknowledged {
+    /// The Owner approved an authorization-code consent that would give
+    /// somebody `patient/` access beyond what the approval names (see
+    /// [`would_widen_patient_access`](crate::domain::grant::AuthorizationCodeGrant::would_widen_patient_access)),
+    /// without acknowledging it — the consent approve surface's **409**. The
+    /// card must show who would receive what and send
+    /// `acknowledgedPatientAccessWidening: true`. Nothing is written when it
+    /// is raised.
+    PatientAccessWideningNotAcknowledged {
         /// The authorization request the Owner approved.
         id: String,
+    },
+    /// The Owner approved a consent, in either flow, whose token is for a
+    /// patient outside the limit the same approval names — the approve
+    /// surfaces' **409**. Nothing is written when it is raised.
+    PatientOutsideApprovedLimit {
+        /// The patient the approval names its token for.
+        patient: String,
+    },
+    /// The Owner approved a `patient/` scope, in either flow, without naming
+    /// the patient the token is for, so it would reach nobody — the approve
+    /// surfaces' **409**. Nothing is written when it is raised.
+    PatientNotNamed {
+        /// The `patient/` scopes the approval would grant.
+        patient_scopes: Vec<String>,
     },
     /// An infrastructure failure in the backing store (a lock, query, or
     /// mapping error) — opaque to clients: the HTTP layer logs `context` +
@@ -259,11 +274,21 @@ impl std::fmt::Display for AuthorizationServerError {
                     "consent {id} was approved for a patient other than the one its launch binds"
                 )
             }
-            AuthorizationServerError::PatientChangeNotAcknowledged { id } => {
+            AuthorizationServerError::PatientAccessWideningNotAcknowledged { id } => {
                 write!(
                     f,
-                    "consent {id} was approved for a patient other than its standing grant's \
-                     without acknowledging what the grant already holds"
+                    "consent {id} would give patients beyond those it was approved for more \
+                     access, without acknowledging it"
+                )
+            }
+            AuthorizationServerError::PatientOutsideApprovedLimit { .. } => {
+                f.write_str("the approval's token is for a patient outside the limit it approves")
+            }
+            AuthorizationServerError::PatientNotNamed { patient_scopes } => {
+                write!(
+                    f,
+                    "the approval grants {} and names no patient for its token",
+                    patient_scopes.join(" ")
                 )
             }
             AuthorizationServerError::Infrastructure { context, source } => {

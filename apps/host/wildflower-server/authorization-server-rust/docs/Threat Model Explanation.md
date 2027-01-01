@@ -136,6 +136,21 @@ which this doc assumes rather than repeats.
   use, an id with no row reaches the Owner as a new app's request, and gets
   nothing without their approval. `/oauth/token` refuses it as an unknown
   client.
+- **A grant's patient limit bounds `patient/` scopes, and nothing else.** A
+  standing grant holds one set of scopes and who its `patient/` scopes may
+  reach, anyone or a set of patients
+  ([Grant](./Book/Domain/Grant%20Explanation.md)). A request for such a scope
+  skips the Owner only when its launch names a patient in the limit, and its
+  token carries that patient and no other; the FHIR server is what confines
+  the scope to them, but for the records that name no patient (under "The FHIR
+  server's own authorization"). A `user/` or `system/` scope reaches every patient
+  whatever the limit says, so a request for only those isn't held to it. An
+  approval only ever adds. In the code flow, one that would give a patient
+  more than it names is refused until the Owner acknowledges it; the
+  acknowledgement is a yes, not tied to the list the card showed, so a second
+  approval for the same app between the card loading and the tick can add to
+  what it covers. A device approval takes none, since nothing is issued on a
+  device grant without another approval.
 - **Codes carry no more than the browser's session.** An authorization code
   holds its approval's resource scopes narrowed to what the session of the
   browser that made the request holds, and `wildflower/launch` only if that
@@ -186,9 +201,9 @@ which this doc assumes rather than repeats.
   exception is a `Medication`, `Practitioner` or `Organization`, which names
   no patient: a `patient/` scope that reads the type reads any one of them by
   id, whichever patient's record refers to it, and can't list them. A
-  `patient/` scope whose token names none reaches nothing. A device-flow token
-  names a patient only when its approval binds one, which the device consent
-  card never does.
+  `patient/` scope whose token names none reaches nothing, so an approval of
+  one must name a patient. Both the consent card and the device page's card
+  ask for one.
 - **The host app.** It mints sign-in codes in process; whoever can run code
   in that process is the Owner.
 

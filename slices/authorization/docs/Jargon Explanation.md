@@ -291,14 +291,14 @@ expired prompt leaves no trace of it.
 Approving a `new` or `changed` prompt requires the Owner's explicit
 `acknowledgedRegistrationChange` (the consent UI's "I recognise this app and this
 redirect address" checkbox) — the server rejects the approval without it.
-A standing grant holds one set of scopes, for whichever patient its latest
-approval named; there are no scopes per patient. The consent carries the
-`patient/` scopes the grant already holds and the patients they reach as
-`standingPatientAccess`, and approving for any other patient gives the app
-that access to them too, whatever is ticked. Such an approval requires the
-Owner's explicit `acknowledgedPatientChange` (the consent UI's "Give this
-app this access to this patient's records" checkbox) — the server rejects
-the approval without it.
+A standing [grant](#grant) holds one set of scopes for everyone in its
+[patient limit](#patient-limit). The consent carries the FHIR scopes the
+grant already holds and its limit as `standingPatientAccess`. Approving for a
+patient outside the limit gives the app its `patient/` scopes for them too, whatever is
+ticked, and approving a new `patient/` scope gives it for everyone already in
+the limit. Either requires the Owner's explicit
+`acknowledgedPatientAccessWidening` (the consent UI's "Give this app all of
+this access" checkbox) — the server rejects the approval without it.
 
 Writing the row, created or widened, takes both `wildflower/Client.c` and
 `wildflower/Client.u` of the approver (see [Approval scopes](#approval-scopes)).
@@ -415,8 +415,9 @@ app's launch URL; the app forwards it to `/oauth/authorize`.
   expired launch a later mint has pruned. A request with no `launch` is plain
   OAuth.
 - **Patient:** when the context binds a patient, the consent approval must name
-  the same patient (`409 LaunchPatientMismatch` otherwise), and a standing
-  grant for another patient doesn't take the fast path.
+  the same patient (`409 LaunchPatientMismatch` otherwise), and a request for a
+  `patient/` scope takes the fast path only when the grant's
+  [patient limit](#patient-limit) admits them.
 
 ### AuthorizationCode
 
@@ -474,9 +475,33 @@ that session also holds of the grant (see
 - **Key fields:** `clientId`, `scopes`, `redirectUri`, `grantedAt`,
   `lastUsedAt` (when the grant last let a code be issued without
   asking the Owner; for a device grant, when a refresh token it earned
-  was last rotated), `patient` (SMART-on-FHIR launch context).
+  was last rotated), `patientLimit` (see [Patient limit](#patient-limit)).
 
 Display name lives on [`Client`](#client)`.name`, not on `Grant`.
+
+### Patient limit
+
+Who a [grant](#grant)'s `patient/` scopes may reach: **anyone**, or a set of
+patients (`PatientLimit`; `{"kind":"anyone"}` or `{"kind":"patients","ids":[…]}`
+on the wire). The scopes apply to everyone in the limit alike; there are no
+scopes per patient.
+
+- **It bounds only `patient/` scopes**, the ones the FHIR server confines to
+  the token's patient (and to medicines, practitioners and organizations read
+  by id, which name no patient). A `user/` or `system/` scope reaches every patient
+  whatever the limit says.
+- **It only grows.** An approval adds its own `patientLimit` to the grant's.
+- **It is not whom a token is for.** A token's `patient` is its launch's or,
+  when the launch names none, the one the approval names, who must be in the
+  limit that approval sets (`409 PatientOutsideApprovedLimit`). Approving a
+  `patient/` scope with no patient named is a `409 PatientNotNamed`. The
+  [consent card](#consent-card) and the [device page](#device-page)'s card each
+  send the one patient the Owner picks, with a limit of that patient alone.
+- **The [fast path](#grant) is held to it.** A request for a `patient/` scope
+  takes it only when its launch names a patient in the limit. One whose launch
+  names nobody always goes to the consent card, which asks whom it is for
+  (no launch the server mints names a patient, so for now that is every one);
+  `launch/patient` with no `patient/` scope doesn't.
 
 ### SigningKey
 
@@ -542,7 +567,8 @@ The host app's path to becoming an Owner-authenticated client. Flow:
    [Approval scopes](#approval-scopes)). The Owner may add scopes beyond
    what the device requested (up to the client's `allowedScopes`) or prune them
    — see [Expandable consent](#expandable-consent) — and, from the settings
-   surface, adjust the device name.
+   surface, adjust the device name. To approve a `patient/` scope they pick the
+   patient the device's token is for.
 4. Browser polls `POST /oauth/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code`
    until status flips. Returns `authorization_pending` while waiting,
    `slow_down` if polled faster than the advertised `interval` (5s),
@@ -867,9 +893,16 @@ Continue (RFC 8628 §5.4), so a phished link can't approve a code on its own.
 On the [browser session](#browser-session) it reads
 `GET /authorization/devices/{userCode}` and shows `authorization-react`'s
 `DeviceConsentCard`, which posts `/approve` or `/deny`; then it tells the Owner
-they can return to the device. It decides a [browser pairing](#browser-pairing)
+they can return to the device. While the draft grants a `patient/` scope the
+device asked for, the card asks for a patient before it can be approved, with
+the consent card's patient search (FHIR `GET /Patient?name=…`). Neither card asks
+for a `patient/` scope that isn't sent, because an all-patients wildcard in the
+draft covers it (`patient/Observation.r` beside `system/*.r`). A device that
+asked for no `patient/` scope can't be given one there: what the Owner adds is
+for all patients. It decides a [browser pairing](#browser-pairing)
 the same way: the card then says "A browser wants to sign in to your server",
-names the browser and marks it **Remote**, and shows no application; once
+names the browser and marks it **Remote**, and shows no application and no
+patient search; once
 approved, the page says the browser signs in on its own. Opened by the host
 app as `/oauth/device?user_code=…&then=back`, it instead says how it went and goes
 back, or closes the window, with a Close button that does it again, as the

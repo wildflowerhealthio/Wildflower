@@ -31,7 +31,7 @@ The `/oauth` surfaces' error enums hold the shared `InternalError` instead, whic
 
 #### `into_response`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs AuthorizationServerError::into_response tests="tests::launch_patient_mismatch_maps_to_a_tagged_409 tests::patient_change_not_acknowledged_maps_to_a_tagged_409"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs AuthorizationServerError::into_response tests="tests::launch_patient_mismatch_maps_to_a_tagged_409 tests::patient_access_widening_not_acknowledged_maps_to_a_tagged_409 tests::an_approval_whose_patients_do_not_hold_together_maps_to_a_tagged_409"}}
 
 ### The bodies
 
@@ -61,7 +61,13 @@ The `/oauth` surfaces' error enums hold the shared `InternalError` instead, whic
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs LaunchPatientMismatchBody}}
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs PatientChangeNotAcknowledgedBody}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs PatientAccessWideningNotAcknowledgedBody}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs PatientOutsideApprovedLimitBody}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs PatientNotNamedBody}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs DeviceConsentApprovalConflictBody}}
 
 ### Error pages
 

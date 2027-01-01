@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
 import { Effect, Layer } from 'effect'
-import { type JSX, type ReactNode } from 'react'
+import { type ComponentProps, type JSX, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import {
@@ -11,6 +11,8 @@ import {
   useRunAuthed,
   type DeviceConsent,
 } from '../../queries/index.ts'
+import type { PatientOptionsState } from '../patient-bar/index.ts'
+import { deviceConsentAsksForPatient } from './device-consent-asks-for-patient.ts'
 import { DeviceConsentCard } from './device-consent-card.tsx'
 
 /**
@@ -44,10 +46,23 @@ beforeEach(() => {
   runAuthedStub.mockReset()
   // Sensible default decision; each test overrides the first call.
   runAuthedStub.mockResolvedValue({ status: 'approved' })
+  // jsdom has no scrollIntoView; the card scrolls its patient bar into view.
+  Element.prototype.scrollIntoView = vi.fn()
 })
 
 afterEach(() => {
   cleanup()
+})
+
+describe('deviceConsentAsksForPatient', () => {
+  test.each([
+    ['device', ['patient/Observation.rs', 'openid'], true],
+    ['device', ['patient/Observation.read'], true],
+    ['device', ['system/Observation.rs', 'launch/patient'], false],
+    ['browser', ['patient/Observation.rs'], false],
+  ] as const)('a %s asking for %j → %s', (kind, startingScopes, expected) => {
+    expect(deviceConsentAsksForPatient(makeConsent({ kind, startingScopes }))).toBe(expected)
+  })
 })
 
 describe('DeviceConsentCard', () => {
@@ -63,7 +78,7 @@ describe('DeviceConsentCard', () => {
     // The scope picker mounted on its summary view, framing the ask in the
     // asking voice (the client name is the subject when no device name is set).
     expect(screen.getByText('Acme CLI is asking to')).toBeDefined()
-    expect(screen.queryByText('patient/Observation.rs')).toBeNull()
+    expect(screen.queryByText('system/Observation.rs')).toBeNull()
   })
 
   test('withholds the whose-records selector and which-patient pill', () => {
@@ -76,41 +91,20 @@ describe('DeviceConsentCard', () => {
     expect(screen.queryByRole('button', { name: /Select a Patient/ })).toBeNull()
   })
 
-  test('honors a device-requested patient/ scope and approves it with no launch patient', async () => {
-    // "Apps can still use them if that's what they expect": a device may request patient/
-    // scopes and have them granted as-is. With no one-patient subject to pick, the approve
-    // payload carries the requested scope untouched and no `patient` claim.
-    let capturedPayload: unknown
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test stub: only `devices.ApproveDeviceConsent` is touched on this path
-    const clientLayer = Layer.succeed(AuthorizationServerHttpApiClient, {
-      devices: {
-        ApproveDeviceConsent: (input: { readonly payload: unknown }) => {
-          capturedPayload = input.payload
-          return Effect.succeed({ status: 'approved' })
-        },
-      },
-    } as unknown as AuthorizationServerHttpApiClient['Type'])
-    runAuthedStub.mockImplementationOnce((effect) =>
-      Effect.runPromise(
-        Effect.provide(
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test runner: the mutation's Effect needs only the stubbed client
-          effect as Effect.Effect<unknown, never, AuthorizationServerHttpApiClient>,
-          clientLayer
-        )
+  test.each(['patient/Observation.r', 'patient/Observation.read', 'patient/*.r', 'patient/*.read'])(
+    'a requested %s can be turned off, whatever spelling the allowed scopes have',
+    async (patientScope) => {
+      const { user } = renderCard(
+        makeConsent({ startingScopes: [patientScope], allowedScopes: ['system/*.cruds'] }),
+        vi.fn()
       )
-    )
-    const onDone = vi.fn()
-    const { user } = renderCard(makeConsent({ allowedScopes: ['system/*.cruds'] }), onDone)
 
-    // Act — approve straight away; there is no patient to pick.
-    await user.click(screen.getByRole('button', { name: 'Approve' }))
+      await user.click(screen.getByRole('button', { name: /^Read$/ }))
+      await user.click(screen.getByRole('checkbox', { name: /Read/ }))
 
-    // Assert — the requested patient/ scope rides through, with no `patient` in the body.
-    await waitFor(() => {
-      expect(onDone).toHaveBeenCalledTimes(1)
-    })
-    expect(capturedPayload).toEqual({ approvedScopes: ['patient/Observation.rs'] })
-  })
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' }).disabled).toBe(true)
+    }
+  )
 
   test('approves and finishes when the server records the grant', async () => {
     // Arrange
@@ -228,6 +222,189 @@ describe('DeviceConsentCard', () => {
     })
   })
 
+  describe("a device that asks for one patient's records", () => {
+    const patientConsent = makeConsent({
+      startingScopes: ['patient/Observation.r', 'system/Condition.r'],
+    })
+
+    test('a device that asks for none gets no patient bar, and sends no patient', async () => {
+      const approvalPayloads = recordApprovals()
+      const { user } = renderCard(makeConsent(), vi.fn(), { options: [jordan] })
+
+      expect(screen.queryByRole('button', { name: 'Select a Patient' })).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Approve' }))
+
+      await waitFor(() => {
+        expect(approvalPayloads).toEqual([{ approvedScopes: ['system/Observation.rs'] }])
+      })
+    })
+
+    test('approving asks for the patient first, then sends them and a limit of them alone', async () => {
+      const approvalPayloads = recordApprovals()
+      const onDone = vi.fn()
+      const { user } = renderCard(patientConsent, onDone, { options: [jordan] })
+
+      await user.click(screen.getByRole('button', { name: 'Approve' }))
+      expect(screen.getByRole('alert').textContent).toBe('Select a patient to continue.')
+      expect(approvalPayloads).toEqual([])
+
+      await user.click(screen.getByRole('button', { name: 'Select a Patient' }))
+      expect(screen.queryByRole('option', { name: 'No patient' })).toBeNull()
+      await user.click(screen.getByRole('option', { name: /Jordan Lee/ }))
+      expect(screen.queryByRole('alert')).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Approve' }))
+
+      await waitFor(() => {
+        expect(onDone).toHaveBeenCalledTimes(1)
+      })
+      expect(approvalPayloads).toEqual([
+        {
+          approvedScopes: ['patient/Observation.r', 'system/Condition.r'],
+          patient: 'pat-1',
+          patientLimit: { kind: 'patients', ids: ['pat-1'] },
+        },
+      ])
+    })
+
+    test('a patient/ scope an all-patients wildcard covers is not sent, so asks for no patient', async () => {
+      const approvalPayloads = recordApprovals()
+      const { user } = renderCard(
+        makeConsent({ startingScopes: ['patient/Observation.r', 'system/*.r'] }),
+        vi.fn(),
+        { options: [jordan] }
+      )
+
+      expect(screen.queryByRole('button', { name: 'Select a Patient' })).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Approve' }))
+
+      await waitFor(() => {
+        expect(approvalPayloads).toEqual([{ approvedScopes: ['system/*.r'] }])
+      })
+    })
+
+    test.each([
+      'patient/Observation.r',
+      'patient/Observation.read',
+      'patient/*.r',
+      'patient/*.read',
+    ])(
+      '%s turned off and on again brings back the bar and the earlier pick',
+      async (patientScope) => {
+        const approvalPayloads = recordApprovals()
+        const { user } = renderCard(makeConsent({ startingScopes: [patientScope] }), vi.fn(), {
+          options: [jordan],
+        })
+        await pickJordan(user)
+
+        await turnOffPatientAccess(user)
+        expect(screen.queryByRole('button', { name: 'Jordan Lee' })).toBeNull()
+        await user.click(screen.getByRole('checkbox', { name: /Read/ }))
+
+        expect(screen.getByRole('button', { name: 'Jordan Lee' })).toBeDefined()
+        await user.click(screen.getByRole('button', { name: 'Approve' }))
+        await waitFor(() => {
+          expect(approvalPayloads).toEqual([
+            {
+              approvedScopes: [patientScope],
+              patient: 'pat-1',
+              patientLimit: { kind: 'patients', ids: ['pat-1'] },
+            },
+          ])
+        })
+      }
+    )
+
+    test('turning off one of two patient/ scopes keeps the bar and the pick', async () => {
+      const approvalPayloads = recordApprovals()
+      const { user } = renderCard(
+        makeConsent({ startingScopes: ['patient/Observation.r', 'patient/Condition.r'] }),
+        vi.fn(),
+        { options: [jordan] }
+      )
+      await pickJordan(user)
+
+      await turnOffPatientAccess(user)
+
+      expect(screen.getByRole('button', { name: 'Jordan Lee' })).toBeDefined()
+      await user.click(screen.getByRole('button', { name: 'Approve' }))
+      await waitFor(() => {
+        expect(approvalPayloads).toEqual([
+          {
+            approvedScopes: [expect.stringMatching(/^patient\/(Observation|Condition)\.r$/)],
+            patient: 'pat-1',
+            patientLimit: { kind: 'patients', ids: ['pat-1'] },
+          },
+        ])
+      })
+    })
+
+    test.each([
+      ['no longer lists them', { options: [{ id: 'pat-2', displayName: 'Sam Rivera' }] }, null],
+      ['fails', { error: new Error('Server unreachable') }, /Server unreachable/],
+    ])(
+      'the picked patient stays named, and is sent, when a later search %s',
+      async (_case, laterRead, failure) => {
+        const approvalPayloads = recordApprovals()
+        const { user, readPatients } = renderCard(patientConsent, vi.fn(), { options: [jordan] })
+        await pickJordan(user)
+
+        readPatients(laterRead)
+
+        expect(screen.getByRole('button', { name: 'Jordan Lee' })).toBeDefined()
+        expect(screen.queryByText(/Turn off patient access/)).toBeNull()
+        expect(failure === null || screen.getAllByText(failure).length > 0).toBe(true)
+        await user.click(screen.getByRole('button', { name: 'Approve' }))
+        await waitFor(() => {
+          expect(approvalPayloads).toEqual([
+            {
+              approvedScopes: ['patient/Observation.r', 'system/Condition.r'],
+              patient: 'pat-1',
+              patientLimit: { kind: 'patients', ids: ['pat-1'] },
+            },
+          ])
+        })
+      }
+    )
+
+    test('turning the patient/ access off takes the bar away and sends no patient', async () => {
+      const approvalPayloads = recordApprovals()
+      const { user } = renderCard(patientConsent, vi.fn(), { options: [jordan] })
+      await pickJordan(user)
+
+      await turnOffPatientAccess(user)
+
+      expect(screen.queryByRole('button', { name: 'Jordan Lee' })).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Approve' }))
+      await waitFor(() => {
+        expect(approvalPayloads).toEqual([{ approvedScopes: ['system/Condition.r'] }])
+      })
+    })
+
+    test.each([
+      ['a server with no patients', {}, /This server has no patients to choose from/],
+      ['patients that could not be read', { error: new Error('Forbidden') }, /Forbidden/],
+    ])(
+      '%s says so and what to turn off, and the rest can be approved',
+      async (_case, read, why) => {
+        const approvalPayloads = recordApprovals()
+        const { user } = renderCard(patientConsent, vi.fn(), read)
+
+        expect(screen.getAllByText(why)).not.toHaveLength(0)
+        expect(screen.getByText(/Turn off patient access below to allow the rest\./)).toBeDefined()
+
+        await user.click(screen.getByRole('button', { name: 'Approve' }))
+        expect(screen.queryByText('Select a patient to continue.')).toBeNull()
+        expect(approvalPayloads).toEqual([])
+
+        await turnOffPatientAccess(user)
+        await user.click(screen.getByRole('button', { name: 'Approve' }))
+        await waitFor(() => {
+          expect(approvalPayloads).toEqual([{ approvedScopes: ['system/Condition.r'] }])
+        })
+      }
+    )
+  })
+
   describe('a browser pairing', () => {
     /** The Owner's scopes, which a pairing requests and may be granted up to. */
     const ownerScopes = ['system/*.cruds', 'wildflower/*.cruds', 'wildflower/launch']
@@ -256,25 +433,7 @@ describe('DeviceConsentCard', () => {
     })
 
     test('approves everything it opens with ticked', async () => {
-      let capturedPayload: unknown
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test stub: only `devices.ApproveDeviceConsent` is touched on this path
-      const clientLayer = Layer.succeed(AuthorizationServerHttpApiClient, {
-        devices: {
-          ApproveDeviceConsent: (input: { readonly payload: unknown }) => {
-            capturedPayload = input.payload
-            return Effect.succeed({ status: 'approved' })
-          },
-        },
-      } as unknown as AuthorizationServerHttpApiClient['Type'])
-      runAuthedStub.mockImplementationOnce((effect) =>
-        Effect.runPromise(
-          Effect.provide(
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test runner: the mutation's Effect needs only the stubbed client
-            effect as Effect.Effect<unknown, never, AuthorizationServerHttpApiClient>,
-            clientLayer
-          )
-        )
-      )
+      const approvalPayloads = recordApprovals()
       const onDone = vi.fn()
       const { user } = renderCard(browserConsent, onDone)
 
@@ -283,12 +442,68 @@ describe('DeviceConsentCard', () => {
       await waitFor(() => {
         expect(onDone).toHaveBeenCalledTimes(1)
       })
-      expect(capturedPayload).toEqual({ approvedScopes: ownerScopes })
+      expect(approvalPayloads).toEqual([{ approvedScopes: ownerScopes }])
+    })
+
+    test('never asks for a patient, even holding a patient/ scope', async () => {
+      const approvalPayloads = recordApprovals()
+      const { user } = renderCard(
+        { ...browserConsent, startingScopes: ['patient/Observation.rs'] },
+        vi.fn(),
+        { options: [jordan] }
+      )
+
+      expect(screen.queryByRole('button', { name: 'Select a Patient' })).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Approve' }))
+
+      await waitFor(() => {
+        expect(approvalPayloads).toEqual([{ approvedScopes: ['patient/Observation.rs'] }])
+      })
     })
   })
 })
 
 // Helpers
+
+/** The patient the patient tests pick. */
+const jordan = { id: 'pat-1', displayName: 'Jordan Lee' }
+
+const pickJordan = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+  await user.click(screen.getByRole('button', { name: 'Select a Patient' }))
+  await user.click(screen.getByRole('option', { name: /Jordan Lee/ }))
+}
+
+/** Turn off the card's first `patient/` interaction: the first statement's Read. */
+const turnOffPatientAccess = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+  const [patientRead] = screen.getAllByRole('button', { name: /^Read$/ })
+  if (patientRead === undefined) throw new Error('the card shows no Read statement')
+  await user.click(patientRead)
+  await user.click(screen.getByRole('checkbox', { name: /Read/ }))
+}
+
+/** Let the next approval reach a server that records it; returns the bodies it received. */
+const recordApprovals = (): readonly unknown[] => {
+  const approvalPayloads: unknown[] = []
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test stub: only `devices.ApproveDeviceConsent` is touched on this path
+  const clientLayer = Layer.succeed(AuthorizationServerHttpApiClient, {
+    devices: {
+      ApproveDeviceConsent: (input: { readonly payload: unknown }) => {
+        approvalPayloads.push(input.payload)
+        return Effect.succeed({ status: 'approved' })
+      },
+    },
+  } as unknown as AuthorizationServerHttpApiClient['Type'])
+  runAuthedStub.mockImplementationOnce((effect) =>
+    Effect.runPromise(
+      Effect.provide(
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test runner: the mutation's Effect needs only the stubbed client
+        effect as Effect.Effect<unknown, never, AuthorizationServerHttpApiClient>,
+        clientLayer
+      )
+    )
+  )
+  return approvalPayloads
+}
 
 const makeConsent = (overrides?: Partial<DeviceConsent>): DeviceConsent => ({
   kind: 'device',
@@ -296,9 +511,9 @@ const makeConsent = (overrides?: Partial<DeviceConsent>): DeviceConsent => ({
   clientId: 'cli.acme.example',
   clientName: 'Acme CLI',
   deviceName: null,
-  startingScopes: ['patient/Observation.rs'],
+  startingScopes: ['system/Observation.rs'],
   // The client is allowed a wider set — device consent is expandable.
-  allowedScopes: ['patient/*.cruds'],
+  allowedScopes: ['system/*.cruds'],
   missingApprovalScopes: [],
   ...overrides,
 })
@@ -306,26 +521,49 @@ const makeConsent = (overrides?: Partial<DeviceConsent>): DeviceConsent => ({
 /** The card on a real decision mutation over the stubbed runner. */
 const CardOnStubbedRunner = ({
   consent,
+  patients,
   onDone,
-}: {
-  readonly consent: DeviceConsent
-  readonly onDone: () => void
-}): JSX.Element => {
+}: Pick<
+  ComponentProps<typeof DeviceConsentCard>,
+  'consent' | 'patients' | 'onDone'
+>): JSX.Element => {
   const consentMutation = useMutation(deviceConsentMutationOptions(useRunAuthed()))
-  return <DeviceConsentCard consent={consent} consentMutation={consentMutation} onDone={onDone} />
+  return (
+    <DeviceConsentCard
+      consent={consent}
+      consentMutation={consentMutation}
+      patients={patients}
+      onDone={onDone}
+    />
+  )
 }
 
 const renderCard = (
   consent: DeviceConsent,
-  onDone: () => void
-): { readonly user: ReturnType<typeof userEvent.setup> } => {
+  onDone: () => void,
+  patients: Partial<PatientOptionsState> = {}
+): {
+  readonly user: ReturnType<typeof userEvent.setup>
+  /** Re-render the card as its composer does once another patient search lands. */
+  readonly readPatients: (read: Partial<PatientOptionsState>) => void
+} => {
   const queryClient = new QueryClient()
   const user = userEvent.setup()
   const wrapper = ({ children }: { readonly children: ReactNode }): JSX.Element => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
-  render(<CardOnStubbedRunner consent={consent} onDone={onDone} />, {
-    wrapper,
-  })
-  return { user }
+  const cardWith = (read: Partial<PatientOptionsState>): JSX.Element => (
+    <CardOnStubbedRunner
+      consent={consent}
+      patients={{ options: [], loading: false, error: null, ...read }}
+      onDone={onDone}
+    />
+  )
+  const { rerender } = render(cardWith(patients), { wrapper })
+  return {
+    user,
+    readPatients: (read) => {
+      rerender(cardWith(read))
+    },
+  }
 }

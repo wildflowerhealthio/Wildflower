@@ -119,7 +119,7 @@ In order of how bad losing them is:
   host app's builds all come from it. A malicious commit is a malicious app
   in the Owner's browser with the scopes it was approved for.
 - **An app the Owner approves.** Consent is the control. A SMART app granted
-  `patient/*.rs` reads everything about the patient chosen for it, and any
+  `patient/*.rs` reads everything about the patients it is allowed for, and any
   medicine, practitioner or organization whose id it knows; one granted
   `system/*.rs` reads everything about every patient.
 - **Traffic analysis.** The relay and anyone on the path see when the device

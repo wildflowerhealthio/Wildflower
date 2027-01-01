@@ -114,7 +114,8 @@ async fn device_consent_clamps_granted_scopes_to_client_allowed() {
 
 /// Device-flow consent takes an optional `patient` from the approve body onto
 /// the approved request, as the code flow does, so an approver that selects a
-/// patient binds it to what the device is issued.
+/// patient binds it to what the device is issued, and a `patientLimit` onto
+/// the device's grant.
 #[tokio::test]
 async fn device_consent_threads_patient_onto_request() {
     let (g, owner_token, db) = spin_up();
@@ -134,7 +135,9 @@ async fn device_consent_threads_patient_onto_request() {
             .header("host", "127.0.0.1")
             .header("authorization", format!("Bearer {owner_token}"))
             .header("content-type", "application/json"),
-        Body::from(r#"{"approvedScopes":["read"],"patient":"Patient/123"}"#),
+        Body::from(
+            r#"{"approvedScopes":["read"],"patient":"ada","patientLimit":{"kind":"patients","ids":["ada","grace"]}}"#,
+        ),
     );
     let res = g.router.clone().oneshot(approve).await.expect("oneshot");
     assert_eq!(res.status(), StatusCode::OK);
@@ -154,7 +157,19 @@ async fn device_consent_threads_patient_onto_request() {
             .state
             .approval()
             .and_then(|approval| approval.patient.as_deref()),
-        Some("Patient/123")
+        Some("ada")
+    );
+    // The grant holds the limit, not whom the token is for.
+    let grants = store_handle(&db)
+        .read(|tx| tx.all_grants())
+        .expect("query grants");
+    assert!(
+        matches!(
+            grants.as_slice(),
+            [Grant::DeviceCode(grant)] if grant.patient_limit
+                == PatientLimit::Patients(["ada", "grace"].map(str::to_owned).into())
+        ),
+        "{grants:?}"
     );
 }
 
@@ -605,7 +620,7 @@ async fn offline_access_issues_rotating_refresh_token() {
         &db.paired_browser_token,
         "test-app",
         "read%20offline_access",
-        r#"{"approvedScopes":["read","offline_access"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
+        r#"{"approvedScopes":["read","offline_access"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":false,"acknowledgedPatientAccessWidening":false}"#,
     )
     .await;
 
@@ -829,7 +844,7 @@ async fn revoking_grant_revokes_refresh_tokens() {
         &db.paired_browser_token,
         "test-app",
         "read",
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":false,"acknowledgedPatientChange":false}"#,
+        r#"{"approvedScopes":["read"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":false,"acknowledgedPatientAccessWidening":false}"#,
     )
     .await;
     let store = store_handle(&db);

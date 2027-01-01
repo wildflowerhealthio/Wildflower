@@ -13,6 +13,7 @@ const definition: SeriesSource.SeriesSource<readonly number[], string, PointSeri
   read: (values) => ({
     series: values.length === 0 ? [] : [pointSeriesOf([])],
     undated: 0,
+    retracted: 0,
     dropped: 0,
   }),
   seriesIdOf: (name) => SeriesId.fromFields('n', [name]),

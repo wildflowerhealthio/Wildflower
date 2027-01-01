@@ -81,10 +81,12 @@ pub use wildflowerhealthio_authorization_server::domain::browser_session::Browse
 pub use wildflowerhealthio_authorization_server::domain::client::{
     AllowedGrantType, Client, ClientKind, RefreshPolicy, RegistrationSource,
 };
+pub use wildflowerhealthio_authorization_server::domain::grant::{Grant, PatientLimit};
 pub use wildflowerhealthio_authorization_server::domain::grant_store::{
     AuthorizationCodesTx, AuthorizationRequestsTx, BrowserSessionsTx, ClientsTx, GrantsTx,
     LaunchContextsTx, RefreshTokensTx, SigningKeysTx,
 };
+pub use wildflowerhealthio_authorization_server::domain::launch_context::LaunchContext;
 pub use wildflowerhealthio_authorization_server::domain::refresh_token::{
     RefreshToken, RefreshTokenFamily,
 };

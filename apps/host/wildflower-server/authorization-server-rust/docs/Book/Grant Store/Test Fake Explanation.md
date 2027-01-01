@@ -127,6 +127,8 @@ The request fixtures are made by the entities' own constructors and transitions,
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/test_fake/fixtures.rs code_grant}}
 
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/test_fake/fixtures.rs patients}}
+
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/test_fake/fixtures.rs seed_active_signing_key}}
 
 ### Proofs

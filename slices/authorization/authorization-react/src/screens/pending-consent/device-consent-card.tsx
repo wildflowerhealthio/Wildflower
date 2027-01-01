@@ -6,7 +6,8 @@
  * The device-code consent is **expandable**: the owner edits the request through
  * the shared {@link ScopePicker} in `expandable` mode, so they can add scopes the
  * device didn't request (up to the client's `allowedScopes`) as well as prune
- * them. The submitted grant is whatever the draft serializes to.
+ * them. The submitted grant is whatever the draft serializes to. While a device's
+ * draft grants a `patient/` scope, the card asks whose records it is for.
  *
  * Renders the design-system "device authorization" card; its skin lives in
  * `device-consent-card.module.css` (token-driven). The surrounding chrome
@@ -26,6 +27,13 @@ import type {
   DeviceConsentDecision,
   DeviceConsentResult,
 } from '../../queries/index.ts'
+import {
+  approvalTakesPatient,
+  PatientBar,
+  useDraftPatient,
+  type PatientNameSearch,
+  type PatientOptionsState,
+} from '../patient-bar/index.ts'
 import styles from './device-consent-card.module.css'
 
 /**
@@ -41,17 +49,27 @@ type DeviceConsentMutation = Pick<
 interface DeviceConsentCardProps {
   readonly consent: DeviceConsent
   readonly consentMutation: DeviceConsentMutation
+  /**
+   * The patients the patient bar offers. Read by the composing surface, which
+   * asks for them only when `deviceConsentAsksForPatient` says the bar can show.
+   */
+  readonly patients: PatientOptionsState
+  /** A name search beside the patient picker. Absent ⇒ the picker lists `patients` alone. */
+  readonly patientSearch?: PatientNameSearch
   /** Called with the server's answer once the Owner's decision is recorded. */
   readonly onDone: (result: DeviceConsentResult) => void
 }
 
 /**
- * The device-consent card. What sends the decision comes from its composer:
- * the authorization server's own device page, on the browser session.
+ * The device-consent card. What sends the decision and what reads the patients
+ * come from its composer: the authorization server's own device page, on the
+ * browser session.
  */
 const DeviceConsentCard = ({
   consent,
   consentMutation,
+  patients: patientOptions,
+  patientSearch,
   onDone,
 }: DeviceConsentCardProps): JSX.Element => {
   // Expandable envelope: seed the sections from the starting scopes, but let the approver grant
@@ -66,6 +84,17 @@ const DeviceConsentCard = ({
   )
   const [draft, setDraft] = useState(() => GrantDraft.fromScopes(consent.startingScopes, null))
   const [denied, setDenied] = useState(false)
+  // Tracks the draft, not the request: turning the last `patient/` scope off
+  // takes the patient bar away, and a patient already picked is not sent unless
+  // the scope comes back. A browser
+  // pairing binds no patient, whatever its scopes.
+  const draftTakesPatient = consent.kind === 'device' && approvalTakesPatient(draft)
+  const draftPatient = useDraftPatient({
+    draft,
+    setDraft,
+    patientRequired: draftTakesPatient,
+    listedPatients: patientOptions.options,
+  })
 
   const submitting = consentMutation.isPending
   // A genuine mutation failure (a `403` shows the permission surface) takes
@@ -78,14 +107,16 @@ const DeviceConsentCard = ({
 
   const handleApprove = (): void => {
     setDenied(false)
+    if (draftPatient.patientMissing) {
+      draftPatient.askForMissingPatient()
+      return
+    }
     consentMutation.mutate(
       {
         kind: 'approve',
         userCode: consent.userCode,
         approvedScopes: GrantDraft.serializeAll(draft),
-        // The chosen launch patient rides to the token's `patient` claim; the picker
-        // clears it when the subject switches to all-patients.
-        ...(draft.patient === null ? {} : { patient: draft.patient }),
+        patient: draftTakesPatient ? draft.patient : null,
       },
       {
         onSuccess: (result) => {
@@ -121,6 +152,19 @@ const DeviceConsentCard = ({
 
       <WhatAsks consent={consent} />
 
+      {draftTakesPatient ? (
+        <PatientBar
+          ref={draftPatient.patientBarRef}
+          className={styles['patient-bar']}
+          patients={{ ...patientOptions, options: draftPatient.pickablePatients }}
+          patientSearch={patientSearch}
+          value={draft.patient}
+          optional={false}
+          showsPatientMissing={draftPatient.showsPatientMissing}
+          onChange={draftPatient.handlePatientChange}
+        />
+      ) : null}
+
       <ScopePicker
         subjectName={subjectName}
         request={request}
@@ -128,8 +172,9 @@ const DeviceConsentCard = ({
         onDraftChange={setDraft}
         mode="expandable"
         phrasing="asking"
-        // A device grant made here targets all patients only — pin the subject and hide the
-        // one-patient / all-patients selector.
+        // Pin the subject to all patients and hide the one-patient / all-patients selector: only
+        // a device that asked for one patient's records gets a section for them, whose patient
+        // the bar above picks.
         forcedSubject="system"
       />
 

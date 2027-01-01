@@ -1,6 +1,6 @@
 /*
- * The callout on the OAuth consent card saying that the access an app already
- * holds will reach the patient being approved. It reads the shared
+ * The callout on the OAuth consent card saying that approving gives a patient
+ * more access than the card names. It reads the shared
  * `--color-warning-*` semantic tokens, as the registration warning beside it
  * does.
  */

@@ -7,7 +7,7 @@ The code authorization starter is what `/oauth/authorize` does once a browser th
 Three questions about the parked request pick the next step:
 
 1. **Does the browser's session hold everything the request asks for?** If not, and the session hasn't gone on past the limited page for this app before, the request waits on that browser's limited page, and nothing else is decided until the browser says to go on.
-2. **Does a standing grant cover it?** When the request makes no change to the app's registration, a standing grant covers every scope it asks for, and a launch's patient is the grant's, the code is issued at once under the grant: the fast path. The [Grant](<../../Domain/Grant Explanation.md#when-a-grant-skips-the-owner>) page has the whole rule.
+2. **Does a standing grant cover it?** When the request makes no change to the app's registration, a standing grant covers every scope it asks for, and any `patient/` scope among them is for a launch's patient whom the grant's limit admits, the code is issued at once under the grant: the fast path. The [Grant](<../../Domain/Grant Explanation.md#when-a-grant-skips-the-owner>) page has the whole rule.
 3. **Can the browser decide it itself?** Otherwise the request waits for a person. A session that may decide consents and holds the request's approval scopes is sent to the consent card; any other browser goes to the wait page while the request is raised for the Owner.
 
 **The starter is public**: no scope opens it, because the caller is the browser of whoever opened the app. Its powers are exactly two operations, [`start`](#item-CodeAuthorizationStarter--start) and [`continue_past_session_shortfall`](#item-CodeAuthorizationStarter--continue_past_session_shortfall), each in one write scope. A request that would bother the Owner, by being raised for the Owner or parked for its limited page, first asks the authorization start limit, which the route hands in.
@@ -82,7 +82,7 @@ The denial is the request's own [`to_denied_on_limited_page`](<../../Domain/Auth
 
 ### `fast_path_coverage`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/code_authorization_starter.rs fast_path_coverage tests="tests::a_launch_bound_patient_the_grant_does_not_name_waits_for_the_owner"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/code_authorization_starter.rs fast_path_coverage tests="tests::a_patient_scope_is_fast_pathed_only_for_a_launch_patient_in_the_limit tests::a_request_without_a_patient_scope_is_not_held_to_the_limit"}}
 
 ### `decide`
 

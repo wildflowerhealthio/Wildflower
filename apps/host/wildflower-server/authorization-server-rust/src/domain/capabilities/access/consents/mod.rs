@@ -38,7 +38,7 @@ use crate::domain::authorization_request::session_widening::SessionWideningReque
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::browser_session::StaleSessionCutoff;
 use crate::domain::client::presented_change::PresentedClientChange;
-use crate::domain::grant::AuthorizationCodeGrant;
+use crate::domain::grant::{AuthorizationCodeGrant, PatientLimit};
 use crate::domain::GrantStore;
 use crate::ports::OwnerApproval;
 
@@ -108,7 +108,7 @@ pub struct OAuthConsentView {
     pub missing_approval_scopes: Vec<String>,
     /// The standing grant an approval would fold into: this client's at this
     /// redirect, if the Owner has approved it there before. The card says
-    /// what it already holds, and for whom.
+    /// what it already holds, and who that reaches.
     pub maybe_standing_grant: Option<AuthorizationCodeGrant>,
 }
 
@@ -192,10 +192,16 @@ pub struct ApproveOAuthConsentInput {
     /// The scopes the Owner ticked. Clamped to what the prompt may grant and
     /// to the approver's own grant; ticking none is a deny.
     pub owner_approved_scopes: Vec<String>,
-    /// Optional SMART-on-FHIR patient context to bind to the grant. When the
-    /// request's SMART launch bound a patient, it must be that patient, or the
-    /// approval fails with [`AuthorizationServerError::LaunchPatientMismatch`].
+    /// The SMART-on-FHIR patient this approval's code is for, required when it
+    /// grants a `patient/` scope and always inside
+    /// [`patient_limit`](Self::patient_limit); see
+    /// [`PatientLimit::check_token_patient`]. When the request's SMART launch
+    /// bound a patient, it must be that patient, or the approval fails with
+    /// [`AuthorizationServerError::LaunchPatientMismatch`].
     pub patient: Option<String>,
+    /// Who the app may have the `patient/` scopes for, added to the limit its
+    /// standing grant holds already.
+    pub patient_limit: PatientLimit,
     /// The Owner's explicit acknowledgement that they recognise this app and
     /// its redirect address. Required when approving
     /// [would change the registration](PresentedClientChange::would_change_registration)
@@ -205,14 +211,15 @@ pub struct ApproveOAuthConsentInput {
     /// [`NoChange`](PresentedClientChange::NoChange) request, which shows no
     /// warning to acknowledge.
     pub acknowledged_registration_change: bool,
-    /// The Owner's explicit acknowledgement that the `patient/` scopes the
-    /// app's standing grant already holds will reach the patient this
-    /// approval names. Required when the approval
-    /// [would carry them to that patient](AuthorizationCodeGrant::would_carry_patient_scopes_to)
-    /// — approving without it fails with
-    /// [`AuthorizationServerError::PatientChangeNotAcknowledged`]. Ignored
-    /// otherwise.
-    pub acknowledged_patient_change: bool,
+    /// The Owner's explicit acknowledgement that the approval gives somebody
+    /// `patient/` access beyond what it names: the standing scopes to a
+    /// patient it adds, or a scope it adds to the patients already allowed.
+    /// Required when it
+    /// [would](AuthorizationCodeGrant::would_widen_patient_access) — approving
+    /// without it fails with
+    /// [`AuthorizationServerError::PatientAccessWideningNotAcknowledged`].
+    /// Ignored otherwise.
+    pub acknowledged_patient_access_widening: bool,
 }
 
 /// The Owner's approval of a device-code consent prompt.
@@ -220,9 +227,14 @@ pub struct ApproveDeviceConsentInput {
     /// The scopes the approver ticked. Clamped to the expansion envelope and
     /// to the approver's own grant; ticking none is a deny.
     pub owner_approved_scopes: Vec<String>,
-    /// Optional SMART-on-FHIR patient context to bind to a device grant. A
-    /// browser pairing binds no patient and ignores it.
+    /// The SMART-on-FHIR patient the device's token is for, held to
+    /// [`patient_limit`](Self::patient_limit) as the code flow's is
+    /// ([`PatientLimit::check_token_patient`]). A browser pairing binds no
+    /// patient and ignores both.
     pub patient: Option<String>,
+    /// Who the device may have the `patient/` scopes for, added to the limit
+    /// its standing grant holds already.
+    pub patient_limit: PatientLimit,
     /// An optional adjusted name (the approver renaming the device or browser
     /// before approving). Left empty, a device keeps its own name, then the
     /// client's name; a browser keeps the name it paired with.
@@ -377,7 +389,7 @@ mod tests {
     use crate::domain::oauth_error_code::OAuthErrorCode;
     use crate::domain::test_fake::{
         client, code_grant, code_request, code_request_for, device_request, fixture_code_args,
-        owned_scopes, pairing_request, seed_fixture_browser_session, FakeGrantStore,
+        owned_scopes, pairing_request, patients, seed_fixture_browser_session, FakeGrantStore,
         RecordingOwnerApproval,
     };
 
@@ -445,8 +457,9 @@ mod tests {
         ApproveOAuthConsentInput {
             owner_approved_scopes: scopes.iter().map(|s| (*s).to_owned()).collect(),
             patient: None,
+            patient_limit: PatientLimit::nobody(),
             acknowledged_registration_change: true,
-            acknowledged_patient_change: true,
+            acknowledged_patient_access_widening: true,
         }
     }
 
@@ -692,6 +705,7 @@ mod tests {
             "req-1",
             ApproveOAuthConsentInput {
                 patient: Some("pat-1".to_owned()),
+                patient_limit: patients(&["pat-1"]),
                 ..approved(&["read"])
             },
             &owner_grant(),
@@ -710,27 +724,27 @@ mod tests {
         );
     }
 
-    /// A standing grant holds one set of scopes for whichever patient its
-    /// latest approval named, so approving for a patient its `patient/`
-    /// scopes don't reach yet, **without** the Owner's acknowledgement,
-    /// writes nothing: no code, the grant as it was, the prompt still
-    /// pending. Acknowledged, the same approval lands and the grant is for
-    /// the patient it names.
+    /// A standing grant holds one set of scopes for everyone in its limit, so
+    /// approving for a patient outside it, **without** the Owner's
+    /// acknowledgement, writes nothing: no code, the grant as it was, the
+    /// prompt still pending. Acknowledged, the same approval lands and the
+    /// limit holds both patients.
     #[test]
-    fn approve_oauth_consent_rejects_an_unacknowledged_patient_change() {
+    fn approve_oauth_consent_rejects_an_unacknowledged_patient_access_widening() {
         let (store, owner_approval) = live_code_store();
         let standing_grant = AuthorizationCodeGrant {
             scopes: owned_scopes(&["patient/*.cruds"]),
-            patient: Some("ada".to_owned()),
+            patient_limit: patients(&["ada"]),
             ..code_grant("g1", "client")
         };
         store
             .tx()
             .create_authorization_code_grant(&standing_grant)
             .unwrap();
-        let for_grace = |acknowledged_patient_change| ApproveOAuthConsentInput {
+        let for_grace = |acknowledged_patient_access_widening| ApproveOAuthConsentInput {
             patient: Some("grace".to_owned()),
-            acknowledged_patient_change,
+            patient_limit: patients(&["grace"]),
+            acknowledged_patient_access_widening,
             ..approved(&["read"])
         };
         let standing_grant_now = || {
@@ -747,13 +761,15 @@ mod tests {
             "req-1",
             for_grace(false),
             &owner_grant(),
-            || panic!("must not mint a code for an unacknowledged patient change"),
+            || panic!("must not mint a code for an unacknowledged widening"),
         );
         assert_eq!(
             result,
-            Err(AuthorizationServerError::PatientChangeNotAcknowledged {
-                id: "req-1".to_owned()
-            }),
+            Err(
+                AuthorizationServerError::PatientAccessWideningNotAcknowledged {
+                    id: "req-1".to_owned()
+                }
+            ),
         );
         assert_eq!(standing_grant_now(), standing_grant);
         assert_eq!(
@@ -775,9 +791,91 @@ mod tests {
             || "the-code".to_owned(),
         )
         .expect("the acknowledged approval lands");
-        let moved_grant = standing_grant_now();
-        assert_eq!(moved_grant.patient.as_deref(), Some("grace"));
-        assert_eq!(moved_grant.scopes, ["patient/*.cruds", "read"]);
+        let widened_grant = standing_grant_now();
+        assert_eq!(widened_grant.patient_limit, patients(&["ada", "grace"]));
+        assert_eq!(widened_grant.scopes, ["patient/*.cruds", "read"]);
+    }
+
+    /// Either flow refuses an approval whose token patient is outside the
+    /// limit it approves, or that grants a `patient/` scope and names no
+    /// token patient, and writes nothing: the prompt stays pending and no
+    /// grant is recorded.
+    #[test]
+    fn an_approval_whose_patients_do_not_hold_together_writes_nothing() {
+        const SCOPE: &str = "patient/Observation.rs";
+        let outside_limit = (
+            Some("ada"),
+            patients(&["grace"]),
+            AuthorizationServerError::PatientOutsideApprovedLimit {
+                patient: "ada".to_owned(),
+            },
+        );
+        let not_named = |patient_limit| {
+            (
+                None,
+                patient_limit,
+                AuthorizationServerError::PatientNotNamed {
+                    patient_scopes: owned_scopes(&[SCOPE]),
+                },
+            )
+        };
+        for (patient, patient_limit, refusal) in [
+            outside_limit,
+            not_named(PatientLimit::nobody()),
+            not_named(PatientLimit::Anyone),
+        ] {
+            let (store, owner_approval) = resource_scope_code_store(SCOPE);
+            store
+                .tx()
+                .insert_device_request(&device_request(
+                    "dev-1",
+                    "WILD-FLWR",
+                    RequestStatus::Pending,
+                ))
+                .unwrap();
+            assert_eq!(
+                approve_code(
+                    &store,
+                    &owner_approval,
+                    "req-1",
+                    ApproveOAuthConsentInput {
+                        patient: patient.map(str::to_owned),
+                        patient_limit: patient_limit.clone(),
+                        ..approved(&[SCOPE])
+                    },
+                    &owner_grant(),
+                    || panic!("must not mint a code"),
+                ),
+                Err(refusal.clone())
+            );
+            assert_eq!(
+                approve_device_consent(
+                    &store,
+                    &owner_approval,
+                    "WILD-FLWR",
+                    ApproveDeviceConsentInput {
+                        owner_approved_scopes: owned_scopes(&[SCOPE]),
+                        patient: patient.map(str::to_owned),
+                        patient_limit,
+                        device_name: None,
+                    },
+                    &owner_grant(),
+                    Utc::now(),
+                ),
+                Err(refusal)
+            );
+            for id in ["req-1", "dev-1"] {
+                assert_eq!(
+                    store
+                        .tx()
+                        .authorization_request_by_id(id)
+                        .unwrap()
+                        .map(|request| request.status()),
+                    Some(RequestStatus::Pending)
+                );
+            }
+            assert_eq!(store.tx().all_grants().unwrap(), []);
+        }
     }
 
     /// A client this authorization server has never seen reaches consent (nothing is
@@ -803,8 +901,9 @@ mod tests {
             ApproveOAuthConsentInput {
                 owner_approved_scopes: vec!["read".to_owned()],
                 patient: None,
+                patient_limit: PatientLimit::nobody(),
                 acknowledged_registration_change: false,
-                acknowledged_patient_change: false,
+                acknowledged_patient_access_widening: false,
             },
             &owner_grant(),
             || panic!("must not mint a code for an unacknowledged registration"),
@@ -1062,6 +1161,7 @@ mod tests {
             ApproveDeviceConsentInput {
                 owner_approved_scopes: vec!["read".to_owned()],
                 patient: None,
+                patient_limit: PatientLimit::nobody(),
                 device_name: Some("My Phone".to_owned()),
             },
             &owner_grant(),
@@ -1175,6 +1275,7 @@ mod tests {
             ApproveDeviceConsentInput {
                 owner_approved_scopes: vec!["system/Patient.r".to_owned()],
                 patient: None,
+                patient_limit: PatientLimit::nobody(),
                 device_name: None,
             },
             &approver_grant,
@@ -1211,6 +1312,7 @@ mod tests {
             ApproveDeviceConsentInput {
                 owner_approved_scopes: vec!["system/Patient.r".to_owned()],
                 patient: None,
+                patient_limit: PatientLimit::nobody(),
                 device_name: Some("My Phone".to_owned()),
             },
             &approver_grant,
@@ -1415,6 +1517,7 @@ mod tests {
             ApproveDeviceConsentInput {
                 owner_approved_scopes: vec!["read".to_owned()],
                 patient: None,
+                patient_limit: PatientLimit::nobody(),
                 device_name: Some("My Phone".to_owned()),
             },
             &deciding_only,
@@ -1444,6 +1547,7 @@ mod tests {
             ApproveDeviceConsentInput {
                 owner_approved_scopes: vec!["wildflower/launch".to_owned()],
                 patient: None,
+                patient_limit: PatientLimit::nobody(),
                 device_name: None,
             },
             &deciding_only,

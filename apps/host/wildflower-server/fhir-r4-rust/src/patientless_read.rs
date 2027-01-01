@@ -7,11 +7,12 @@
 //! refuse an app that follows the reference. This server lets such a scope
 //! read one of them by id, if it covers the type.
 //!
-//! [`mark_shared_record_read`] runs in front of HFS and marks the request it
+//! [`mark_patientless_read`] runs in front of HFS and marks the request it
 //! passes on; HFS's bearer provider, which sees only the token, adds
-//! [`scopes_reading_a_shared_record`] to the principal of a marked request.
-//! The mark is a task-local, so nothing a client sends can set it, and a
-//! request that isn't marked keeps the token's own scopes. Search, history,
+//! [`with_patientless_read`] to the principal of a marked request.
+//! The mark is a task-local set from the method and path alone: no header,
+//! query or body sets it. A request that isn't marked keeps the token's own
+//! scopes. Search, history,
 //! writes, `$export` and the entries of a batch are never marked: HFS judges
 //! those by the token alone.
 
@@ -23,15 +24,15 @@ use helios_auth::{LaunchContext, ScopeSet, SmartPermissions};
 use wildflowerhealthio_shared_structures::fhir_id::is_fhir_id;
 
 /// The types a `patient/` scope reads by id though they belong to no patient.
-const SHARED_TYPES: [&str; 3] = ["Medication", "Organization", "Practitioner"];
+const PATIENTLESS_TYPES: [&str; 3] = ["Medication", "Organization", "Practitioner"];
 
 tokio::task_local! {
-    /// The type of the shared record the request being served reads.
-    static SHARED_TYPE_READ: &'static str;
+    /// The patientless type the request being served reads a record of.
+    static PATIENTLESS_READ: &'static str;
 }
 
-/// The shared type `GET` or `HEAD /{type}/{id}` reads, if it reads one.
-fn shared_type_read_by(method: &Method, path: &str) -> Option<&'static str> {
+/// The patientless type `GET` or `HEAD /{type}/{id}` reads, if it reads one.
+fn patientless_type_read_by(method: &Method, path: &str) -> Option<&'static str> {
     if !matches!(*method, Method::GET | Method::HEAD) {
         return None;
     }
@@ -40,33 +41,40 @@ fn shared_type_read_by(method: &Method, path: &str) -> Option<&'static str> {
     if !is_fhir_id(id) {
         return None;
     }
-    SHARED_TYPES
+    PATIENTLESS_TYPES
         .into_iter()
-        .find(|shared_type| *shared_type == resource_type)
+        .find(|patientless_type| *patientless_type == resource_type)
 }
 
-/// Serve `request`, marked while it is served if it reads a shared record.
-pub(crate) async fn mark_shared_record_read(request: Request, next: Next) -> Response {
-    match shared_type_read_by(request.method(), request.uri().path()) {
-        Some(shared_type) => SHARED_TYPE_READ.scope(shared_type, next.run(request)).await,
+/// Serve `request`, marked while it is served if it reads a patientless record by id.
+pub(crate) async fn mark_patientless_read(request: Request, next: Next) -> Response {
+    match patientless_type_read_by(request.method(), request.uri().path()) {
+        Some(patientless_type) => {
+            PATIENTLESS_READ
+                .scope(patientless_type, next.run(request))
+                .await
+        }
         None => next.run(request).await,
     }
 }
 
 /// `scopes`, and while a marked request is served, a `user/` scope reading
-/// its type if a `patient/` scope among them does. As for every `patient/`
+/// the type it is marked with, if a `patient/` scope among them does. As for every `patient/`
 /// scope, `launch_context` has to name a patient.
-pub(crate) fn scopes_reading_a_shared_record(
+pub(crate) fn with_patientless_read(
     scopes: ScopeSet,
     launch_context: Option<&LaunchContext>,
 ) -> ScopeSet {
-    let Ok(shared_type) = SHARED_TYPE_READ.try_get() else {
+    let Ok(patientless_type) = PATIENTLESS_READ.try_get() else {
         return scopes;
     };
     let names_a_patient = launch_context.and_then(LaunchContext::patient_id).is_some();
     let read = SmartPermissions::READ;
-    if names_a_patient && scopes.is_permitted_by_patient_scope(shared_type, read) {
-        ScopeSet::parse(&format!("{} user/{shared_type}.r", scopes.raw().join(" ")))
+    if names_a_patient && scopes.is_permitted_by_patient_scope(patientless_type, read) {
+        ScopeSet::parse(&format!(
+            "{} user/{patientless_type}.r",
+            scopes.raw().join(" ")
+        ))
     } else {
         scopes
     }
@@ -77,8 +85,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_read_by_id_of_a_shared_type_is_one() {
-        for (method, path, shared_type) in [
+    fn only_a_read_by_id_of_a_patientless_type_is_marked() {
+        for (method, path, patientless_type) in [
             (Method::GET, "/Medication/m1", Some("Medication")),
             (Method::HEAD, "/Practitioner/p1", Some("Practitioner")),
             (Method::GET, "/Organization/o1", Some("Organization")),
@@ -88,13 +96,17 @@ mod tests {
             (Method::GET, "/Medication/", None),
             (Method::GET, "/Medication/_history", None),
             (Method::GET, "/Medication/m1/_history", None),
+            (Method::GET, "/Medication/m1/_history/1", None),
+            (Method::GET, "/%4Dedication/m1", None),
+            (Method::GET, "//Medication/m1", None),
+            (Method::GET, "/Medication/m1/", None),
             (Method::GET, "/Medication/$export", None),
             (Method::GET, "/Basic/b1", None),
             (Method::GET, "/Patient/grace", None),
         ] {
             assert_eq!(
-                shared_type_read_by(&method, path),
-                shared_type,
+                patientless_type_read_by(&method, path),
+                patientless_type,
                 "{method} {path}"
             );
         }

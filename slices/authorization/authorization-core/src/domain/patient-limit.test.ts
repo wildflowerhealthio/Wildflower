@@ -1,0 +1,27 @@
+import { Schema } from 'effect'
+import { describe, expect, test } from 'vite-plus/test'
+
+import { PatientLimit } from './index.ts'
+
+describe('PatientLimit', () => {
+  test.each<PatientLimit.Type>([
+    { kind: 'anyone' },
+    { kind: 'patients', ids: ['lovelace', 'hopper'] },
+    PatientLimit.nobody,
+  ])('reads %j as the server sends it', (wire) => {
+    expect(Schema.decodeUnknownSync(PatientLimit.Schema)(wire)).toEqual(wire)
+  })
+
+  test('a limit of patients without its ids does not decode', () => {
+    expect(() => Schema.decodeUnknownSync(PatientLimit.Schema)({ kind: 'patients' })).toThrow()
+  })
+
+  test.each<[PatientLimit.Type, boolean]>([
+    [{ kind: 'anyone' }, true],
+    [PatientLimit.onlyPatient('lovelace'), true],
+    [PatientLimit.onlyPatient('hopper'), false],
+    [PatientLimit.nobody, false],
+  ])('%j admits lovelace: %s', (limit, expected) => {
+    expect(PatientLimit.admits(limit, 'lovelace')).toBe(expected)
+  })
+})

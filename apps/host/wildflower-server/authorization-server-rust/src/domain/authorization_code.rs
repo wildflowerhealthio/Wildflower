@@ -52,8 +52,8 @@ pub struct AuthorizationCode {
     /// requested.
     #[diesel(serialize_as = JsonStrings, deserialize_as = JsonStrings)]
     pub granted_scopes: Vec<String>,
-    /// The SMART patient the approval named, if any; the tokens carry it as
-    /// their `patient` claim.
+    /// The SMART patient the launch or the approval named, if any; the tokens
+    /// carry it as their `patient` claim.
     pub patient: Option<String>,
     /// When the code was minted.
     pub issued_at: DateTime<Utc>,
