@@ -8,12 +8,12 @@ import {
 } from '@wildflowerhealthio/react-tundraish'
 import { Grant, GrantDraft, ScopeRequest } from '@wildflowerhealthio/scopes-core'
 import type { PatientOption } from '@wildflowerhealthio/scopes-react'
-import { FastCheck as fc, Option } from 'effect'
+import { FastCheck as fc } from 'effect'
 import { type JSX, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import type { OAuthConsentResource, OAuthConsentResult } from '../../queries/index.ts'
-import { LaunchPatientRead } from '../patient-bar/index.ts'
+import { LaunchPatientNameRead } from '../patient-bar/index.ts'
 import { consentAsksForPatient } from './consent-asks-for-patient.ts'
 import { OAuthConsentCard, type OAuthConsentMutation } from './oauth-consent-card.tsx'
 
@@ -77,15 +77,15 @@ let patientOptions: readonly PatientOption[] = []
 /** The patient list's read failure, or `null` when it reads. */
 let patientsError: Error | null = null
 /** How far the composer has read the name of the patient a consent's launch names. */
-let launchPatientReadOf: (patientId: string) => LaunchPatientRead = (patientId) =>
-  LaunchPatientRead.Read({ patientId, displayName: 'Jordan Lee' })
+let launchPatientName: LaunchPatientNameRead = LaunchPatientNameRead.Read({
+  displayName: 'Jordan Lee',
+})
 
 beforeEach(() => {
   mutationError = null
   patientOptions = []
   patientsError = null
-  launchPatientReadOf = (patientId) =>
-    LaunchPatientRead.Read({ patientId, displayName: 'Jordan Lee' })
+  launchPatientName = LaunchPatientNameRead.Read({ displayName: 'Jordan Lee' })
   // jsdom doesn't implement scrollIntoView; the card calls it to bring the error
   // banner / patient bar into view. Stub it so those code paths don't throw (and
   // so tests can assert the scroll-into-view happened).
@@ -149,7 +149,7 @@ describe('OAuthConsentCard — patient search', () => {
         consentMutation={{ mutate: vi.fn(), isPending: false, error: null }}
         patients={{ options: [], loading: false, error: null }}
         patientSearch={patientSearch}
-        launchPatient={Option.none()}
+        launchPatientName={LaunchPatientNameRead.Reading()}
         onDone={vi.fn()}
         onAskOwner={vi.fn()}
       />
@@ -189,7 +189,7 @@ describe('OAuthConsentCard — searching for a patient', () => {
       consentMutation={{ mutate: vi.fn(), isPending: false, error: null }}
       patients={{ options: patients, loading: false, error: null }}
       patientSearch={{ name, onNameChange: vi.fn() }}
-      launchPatient={Option.none()}
+      launchPatientName={LaunchPatientNameRead.Reading()}
       onDone={vi.fn()}
       onAskOwner={vi.fn()}
     />
@@ -650,7 +650,7 @@ describe('OAuthConsentCard — registration warning', () => {
             })}
             consentMutation={stubConsentMutation(null)}
             patients={{ options: [], loading: false, error: null }}
-            launchPatient={Option.some(launchPatientReadOf('pat-launch'))}
+            launchPatientName={launchPatientName}
             onDone={vi.fn()}
             onAskOwner={vi.fn()}
           />
@@ -1088,16 +1088,16 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
   test.each([
     [
       'reading',
-      LaunchPatientRead.Reading,
+      LaunchPatientNameRead.Reading(),
       'Opened for the patient pat-launch. Reading their name…',
     ],
     [
       'unreadable',
-      LaunchPatientRead.Unreadable,
+      LaunchPatientNameRead.Unreadable(),
       "Opened for the patient pat-launch. Couldn't read their name.",
     ],
-  ])('while their name is %s, says so', (_state, readOf, line) => {
-    launchPatientReadOf = (patientId) => readOf({ patientId })
+  ])('while their name is %s, says so', (_state, nameRead, line) => {
+    launchPatientName = nameRead
     renderCard(makeConsent({ scopes: ['patient/Observation.r'] }), vi.fn())
 
     expect(launchPatientLine()).toBe(line)
@@ -1116,10 +1116,10 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
   })
 
   test.each([
-    ['is being read', LaunchPatientRead.Reading],
-    ["couldn't be read", LaunchPatientRead.Unreadable],
-  ])("the callout names the launch's patient by id while their name %s", (_, readOf) => {
-    launchPatientReadOf = (patientId) => readOf({ patientId })
+    ['is being read', LaunchPatientNameRead.Reading()],
+    ["couldn't be read", LaunchPatientNameRead.Unreadable()],
+  ])("the callout names the launch's patient by id while their name %s", (_, nameRead) => {
+    launchPatientName = nameRead
     renderCard(launchedForGraceBesideAda(['patient/Observation.r']), vi.fn())
 
     expect(
@@ -1128,8 +1128,7 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
   })
 
   test('with no patient/ scope, adding them to the limit still takes the acknowledgment', async () => {
-    launchPatientReadOf = (patientId) =>
-      LaunchPatientRead.Read({ patientId, displayName: 'Grace Hopper' })
+    launchPatientName = LaunchPatientNameRead.Read({ displayName: 'Grace Hopper' })
     const { user } = renderCard(launchedForGraceBesideAda(['system/Observation.r']), vi.fn())
 
     expect(
@@ -1220,9 +1219,7 @@ const renderCard = (
       consent={consent}
       consentMutation={stubConsentMutation(mutationError)}
       patients={{ options: patientOptions, loading: false, error: patientsError }}
-      launchPatient={Option.fromNullable(consent.launchBoundPatient).pipe(
-        Option.map(launchPatientReadOf)
-      )}
+      launchPatientName={launchPatientName}
       onDone={onDone}
       onAskOwner={onAskOwner}
     />,

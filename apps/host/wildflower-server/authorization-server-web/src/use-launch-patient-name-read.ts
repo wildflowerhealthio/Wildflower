@@ -1,16 +1,16 @@
 import { HttpClientError } from '@effect/platform'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import {
-  LaunchPatientRead,
+  LaunchPatientNameRead,
   type AuthorizationRouterContext,
 } from '@wildflowerhealthio/authorization-react'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
-import { Option } from 'effect'
+import type { PatientOption } from '@wildflowerhealthio/scopes-react'
 
 import { readPatientById } from './patient-reads.ts'
 
-/** Options for {@link useLaunchPatientRead}. */
-interface UseLaunchPatientReadOptions {
+/** Options for {@link useLaunchPatientNameRead}. */
+interface UseLaunchPatientNameReadOptions {
   /** The runner over the browser session (see `browserSessionRunner`). */
   readonly runAuthed: AuthorizationRouterContext.RunAuthed
   /** The patient the consent's launch names, or `null` when it names nobody. */
@@ -35,15 +35,29 @@ const isRefusal = (error: unknown): boolean => {
   )
 }
 
+/** How far a patient read has got to their name. */
+const nameReadOf = (patientQuery: {
+  readonly data: PatientOption | undefined
+  readonly isLoadingError: boolean
+}): LaunchPatientNameRead => {
+  // A name once read stays, whatever a later read in the background does.
+  if (patientQuery.data !== undefined) {
+    return LaunchPatientNameRead.Read({ displayName: patientQuery.data.displayName })
+  }
+  if (patientQuery.isLoadingError) return LaunchPatientNameRead.Unreadable()
+  return LaunchPatientNameRead.Reading()
+}
+
 /**
- * The patient a consent's launch names, with their name read on the browser
- * session as the consent card shows it; `None` when the launch names nobody.
+ * How far the name of the patient a consent's launch names has been read, on
+ * the browser session, as the consent card shows it. Nothing is read, and
+ * the card uses none of it, when the launch names nobody.
  */
-const useLaunchPatientRead = ({
+const useLaunchPatientNameRead = ({
   runAuthed,
   launchBoundPatient,
   enabled,
-}: UseLaunchPatientReadOptions): Option.Option<LaunchPatientRead> => {
+}: UseLaunchPatientNameReadOptions): LaunchPatientNameRead => {
   const patientQuery = useQuery({
     queryKey: ['authorization-pages', 'patient', launchBoundPatient],
     queryFn:
@@ -55,17 +69,8 @@ const useLaunchPatientRead = ({
     // name is read, or once it can't be.
     retry: (failureCount, error) => failureCount < NAME_READ_RETRIES && !isRefusal(error),
   })
-  return Option.fromNullable(launchBoundPatient).pipe(
-    Option.map((patientId) => {
-      // A name once read stays, whatever a later read in the background does.
-      if (patientQuery.data !== undefined) {
-        return LaunchPatientRead.Read({ patientId, displayName: patientQuery.data.displayName })
-      }
-      if (patientQuery.isLoadingError) return LaunchPatientRead.Unreadable({ patientId })
-      return LaunchPatientRead.Reading({ patientId })
-    })
-  )
+  return nameReadOf(patientQuery)
 }
 
-export { useLaunchPatientRead }
-export type { UseLaunchPatientReadOptions }
+export { useLaunchPatientNameRead }
+export type { UseLaunchPatientNameReadOptions }

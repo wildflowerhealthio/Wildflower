@@ -20,7 +20,7 @@ import {
   PatientBar,
   useDraftPatient,
   launchPatientNameOf,
-  type LaunchPatientRead,
+  type LaunchPatientNameRead,
   type PatientNameSearch,
   type PatientOptionsState,
 } from '../patient-bar/index.ts'
@@ -53,13 +53,12 @@ interface OAuthConsentCardProps {
   /** A name search beside the patient picker. Absent ⇒ the picker lists `patients` alone. */
   readonly patientSearch?: PatientNameSearch
   /**
-   * The patient the consent's launch names (its `launchBoundPatient`), with
-   * their name as far as the composing surface has read it: `Some` with that
-   * id exactly when `consent.launchBoundPatient` is set, `None` when the
-   * launch names nobody. The card names them in place of the patient bar, and
-   * approves for them alone.
+   * How far the composing surface has read the name of the patient the
+   * consent's launch names (its `launchBoundPatient`). The card names that
+   * patient in place of the patient bar, and approves for them alone. Unused
+   * when the launch names nobody.
    */
-  readonly launchPatient: Option.Option<LaunchPatientRead>
+  readonly launchPatientName: LaunchPatientNameRead
   readonly onDone: (result: OAuthConsentResult) => void
   /**
    * Hand the request to the server's Owner, for a reader whose token lacks
@@ -108,7 +107,7 @@ const OAuthConsentCard = ({
   consentMutation,
   patients: patientOptions,
   patientSearch,
-  launchPatient,
+  launchPatientName,
   onDone,
   onAskOwner,
 }: OAuthConsentCardProps): JSX.Element => {
@@ -122,10 +121,7 @@ const OAuthConsentCard = ({
   // subject when registration didn't carry a name).
   const appName = consent.clientName === '' ? consent.clientId : consent.clientName
 
-  const launchPatientId = launchPatient.pipe(
-    Option.map((read) => read.patientId),
-    Option.getOrNull
-  )
+  const launchPatientId = consent.launchBoundPatient
   // Deliberate behavior change: seed every *requested* scope as granted (not just the
   // pre-approved subset) — the user prunes rather than builds.
   const [draft, setDraft] = useState<GrantDraftModel.GrantDraft>(() =>
@@ -170,14 +166,11 @@ const OAuthConsentCard = ({
   })
   // What the card calls the patient the approval names: the launch's as its
   // line does, else the one picked.
-  const approvalPatientName = launchPatient.pipe(
-    Option.map(launchPatientNameOf),
-    Option.getOrElse(
-      () =>
-        draftPatient.pickablePatients.find((patient) => patient.id === approvalPatient)
-          ?.displayName ?? 'this patient'
-    )
-  )
+  const approvalPatientName =
+    launchPatientId === null
+      ? (draftPatient.pickablePatients.find((patient) => patient.id === approvalPatient)
+          ?.displayName ?? 'this patient')
+      : launchPatientNameOf(launchPatientId, launchPatientName)
   // What approving gives a patient beyond what the card names. The Owner
   // acknowledges it first; the server refuses the approval otherwise. Their
   // tick is for exactly what the callout said, so a change of patient or of
@@ -295,14 +288,13 @@ const OAuthConsentCard = ({
 
       {/* A reader who can't allow gets none of the decision's controls: they
           only shape an approval it can't make. */}
-      {canAllow
-        ? launchPatient.pipe(
-            Option.map((read) => (
-              <LaunchPatient key="launch-patient" className={styles['patient-bar']} read={read} />
-            )),
-            Option.getOrNull
-          )
-        : null}
+      {canAllow && launchPatientId !== null ? (
+        <LaunchPatient
+          className={styles['patient-bar']}
+          patientId={launchPatientId}
+          nameRead={launchPatientName}
+        />
+      ) : null}
       {canAllow && launchPatientId === null && draftHasPatientScope ? (
         <PatientBar
           ref={draftPatient.patientBarRef}

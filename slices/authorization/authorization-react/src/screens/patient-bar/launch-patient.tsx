@@ -1,30 +1,33 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { useId, type JSX, type ReactNode } from 'react'
 
-import { LaunchPatientRead } from './launch-patient-read.ts'
+import { LaunchPatientNameRead } from './launch-patient-name-read.ts'
 import styles from './launch-patient.module.css'
 
-/** What the line says of the launch's patient, as far as their name was read. */
-const lineOf: (read: LaunchPatientRead) => ReactNode = LaunchPatientRead.$match({
-  Reading: ({ patientId }) => (
-    <>
-      Opened for the patient <code>{patientId}</code>. Reading their name…
-    </>
-  ),
-  Read: ({ displayName }) => (
-    <>
-      Opened for <strong>{displayName}</strong>
-    </>
-  ),
-  Unreadable: ({ patientId }) => (
-    <>
-      Opened for the patient <code>{patientId}</code>. Couldn't read their name.
-    </>
-  ),
-})
+/** What the line says of the launch's patient `patientId`, as far as their name was read. */
+const lineOf = (patientId: string, nameRead: LaunchPatientNameRead): ReactNode =>
+  LaunchPatientNameRead.$match(nameRead, {
+    Reading: () => (
+      <>
+        Opened for the patient <code>{patientId}</code>. Reading their name…
+      </>
+    ),
+    Read: ({ displayName }) => (
+      <>
+        Opened for <strong>{displayName}</strong>
+      </>
+    ),
+    Unreadable: () => (
+      <>
+        Opened for the patient <code>{patientId}</code>. Couldn't read their name.
+      </>
+    ),
+  })
 
 interface LaunchPatientProps {
-  readonly read: LaunchPatientRead
+  /** The patient the launch names. */
+  readonly patientId: string
+  readonly nameRead: LaunchPatientNameRead
   /** The card's own frame around the line. */
   readonly className?: string
 }
@@ -34,7 +37,7 @@ interface LaunchPatientProps {
  * place of the patient bar: a launch names its patient, so there is nobody
  * to pick. It says who the launch is for whatever the app asks for.
  */
-const LaunchPatient = ({ read, className }: LaunchPatientProps): JSX.Element => {
+const LaunchPatient = ({ patientId, nameRead, className }: LaunchPatientProps): JSX.Element => {
   const eyebrowId = useId()
   return (
     <div
@@ -45,7 +48,7 @@ const LaunchPatient = ({ read, className }: LaunchPatientProps): JSX.Element => 
       <p id={eyebrowId} className={styles['launch-patient__eyebrow']}>
         Patient
       </p>
-      <p className={styles['launch-patient__line']}>{lineOf(read)}</p>
+      <p className={styles['launch-patient__line']}>{lineOf(patientId, nameRead)}</p>
     </div>
   )
 }

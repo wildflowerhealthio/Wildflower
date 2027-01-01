@@ -18,7 +18,7 @@ import { useEffect, useState, type JSX } from 'react'
 
 import { followableClientCallback } from '../client-callback.ts'
 import { DecidedThenBack } from '../decided-then-back.tsx'
-import { useLaunchPatientRead } from '../use-launch-patient-read.ts'
+import { useLaunchPatientNameRead } from '../use-launch-patient-name-read.ts'
 import { usePatientSearch } from '../use-patient-search.ts'
 import styles from './consent-page.module.css'
 
@@ -239,7 +239,7 @@ interface DecidableConsentProps {
 
 /**
  * The card for a consent this browser can decide. When the launch names the
- * patient, the card is given that patient, read by id; otherwise the patient
+ * patient, the card is given their name, read by id; otherwise the patient
  * search the card shows when the request asks for a patient. A reader who
  * can't allow the request is shown no patient, so none is read.
  */
@@ -260,7 +260,7 @@ const DecidableConsent = ({
     runAuthed,
     enabled: showsPatient && launchBoundPatient === null && consentAsksForPatient(consent),
   })
-  const launchPatient = useLaunchPatientRead({
+  const launchPatientName = useLaunchPatientNameRead({
     runAuthed,
     launchBoundPatient,
     enabled: showsPatient,
@@ -271,7 +271,7 @@ const DecidableConsent = ({
       consentMutation={consentMutation}
       patients={patients}
       patientSearch={patientSearch}
-      launchPatient={launchPatient}
+      launchPatientName={launchPatientName}
       onDone={onDone}
       onAskOwner={onAskOwner}
     />
