@@ -42,10 +42,8 @@ import {
 } from '../testing/combined-records.test-helpers.ts'
 import {
   detached,
-  exactMatches,
   fileSetRecordOf,
   fuzzyMatches,
-  observationWire,
   OTHER_SOURCE,
   serverHolding,
   SOURCE,
@@ -272,30 +270,6 @@ describe('combineIncomingRecords, the record combined in goes wherever the termi
       ),
     })
   })
-
-  it('should be undecided while the terminal one is, blocking the write on both', () => {
-    // Arrange — the server holds a Patient the lab's Tyra may be, so she is asked of the reviewer
-    const suggested = planOf(
-      [fromLab, fromPharmacy],
-      serverHolding([[keyOf(fromLab), fuzzyMatches([storedTyra, 'possible'])]])
-    )
-
-    // Act
-    const plan = withCombination(suggested, fromPharmacy, fromLab)
-
-    // Assert
-    expect({
-      isUndecided: [fromLab, fromPharmacy].map((fileSetRecord) =>
-        ImportPlan.isUndecided(plan, entryIn(plan, fileSetRecord))
-      ),
-      labels: labelsOf(plan, [fromLab, fromPharmacy]),
-      blockedBy: blockedBy(plan),
-    }).toEqual({
-      isUndecided: [true, true],
-      labels: ['Open', 'CombinedIntoUndecidedRecord'],
-      blockedBy: [keyOf(fromLab), keyOf(fromPharmacy)],
-    })
-  })
 })
 
 describe('combineIncomingRecords, a chain of combinations', () => {
@@ -399,22 +373,19 @@ describe('combineIncomingRecords, the choice and the edit it makes', () => {
   })
 
   it('should combine none of several records when one is refused, naming that record', () => {
-    // Arrange — the server holds the clinic's Tyra
-    const plan = planOf(
-      [fromLab, fromPharmacy, fromClinic],
-      serverHolding([[keyOf(fromClinic), exactMatches(storedTyra)]])
-    )
+    // Arrange — the lab's result is no Patient
+    const plan = planOf([fromLab, fromPharmacy, labResult])
 
     // Act
     const combinedPlan = combineIncomingRecords(plan, {
-      otherConstituents: [keyOf(fromPharmacy), keyOf(fromClinic)],
+      otherConstituents: [keyOf(fromPharmacy), keyOf(labResult)],
       terminal: keyOf(fromLab),
       editOfTerminal: Option.none(),
     })
 
     // Assert
     expect(combinedPlan).toEqual(
-      Either.left(CombineRefusal.GoesToExistingRecord({ record: keyOf(fromClinic) }))
+      Either.left(CombineRefusal.UndefinedForConstituents({ record: keyOf(labResult) }))
     )
   })
 
@@ -574,26 +545,6 @@ describe('combineIncomingRecords, the choice and the edit it makes', () => {
       )
     }
   )
-
-  it('should refuse to combine a record with an identity match on the server that may be its own, which goes to that server record', () => {
-    // Arrange — the server holds the pharmacy's Tyra
-    const plan = planOf(
-      [fromLab, fromPharmacy],
-      serverHolding([[keyOf(fromPharmacy), exactMatches(storedTyra)]])
-    )
-
-    // Act
-    const combinedPlan = combineIncomingRecords(plan, {
-      otherConstituents: [keyOf(fromPharmacy)],
-      terminal: keyOf(fromLab),
-      editOfTerminal: Option.none(),
-    })
-
-    // Assert
-    expect(combinedPlan).toEqual(
-      Either.left(CombineRefusal.GoesToExistingRecord({ record: keyOf(fromPharmacy) }))
-    )
-  })
 })
 
 describe('combineIncomingRecords, who can be combined', () => {
@@ -603,30 +554,23 @@ describe('combineIncomingRecords, who can be combined', () => {
     'tyra',
     'hospital.har'
   )
-  /** The lab's and clinic's Tyras free, the pharmacy's held by the server, the hospital's combined into the lab's. */
+  /** The lab's, pharmacy's and clinic's Tyras free, the hospital's combined into the lab's. */
   const planOfFour = (): ImportPlan.Type =>
     withCombination(
-      planOf(
-        [fromLab, fromPharmacy, fromClinic, fromHospital],
-        serverHolding([[keyOf(fromPharmacy), exactMatches(storedTyra)]])
-      ),
+      planOf([fromLab, fromPharmacy, fromClinic, fromHospital]),
       fromHospital,
       fromLab
     )
 
-  it('should refuse every pair with a record the server holds or one combined already, naming it, and combine every other', () => {
+  it('should refuse every pair with a record combined already, naming it, and combine every other', () => {
     // Arrange
     const plan = planOfFour()
     const keys = [fromLab, fromPharmacy, fromClinic, fromHospital].map(keyOf)
-    /** Why the record under `key` can be in no combination; `None` for the lab's and the clinic's. */
-    const refusalOf = (key: RecordKey.Type): Option.Option<CombineRefusal> => {
-      if (RecordKeyed.sameKey(key, keyOf(fromPharmacy))) {
-        return Option.some(CombineRefusal.GoesToExistingRecord({ record: key }))
-      }
-      return RecordKeyed.sameKey(key, keyOf(fromHospital))
+    /** Why the record under `key` can be in no combination; `None` for every Tyra but the hospital's. */
+    const refusalOf = (key: RecordKey.Type): Option.Option<CombineRefusal> =>
+      RecordKeyed.sameKey(key, keyOf(fromHospital))
         ? Option.some(CombineRefusal.RecordIsNotTerminal({ record: key }))
         : Option.none()
-    }
     const pairs = keys.flatMap((terminal) =>
       keys
         .filter((otherConstituent) => otherConstituent !== terminal)
@@ -650,19 +594,7 @@ describe('combineIncomingRecords, who can be combined', () => {
         Option.orElse(refusalOf(terminal), () => refusalOf(otherConstituent))
       )
     )
-    expect(refusals.filter(Option.isNone)).toHaveLength(2)
-  })
-
-  it('should refuse a record with an identity match on the server that may be its own as the terminal one', () => {
-    const combinedPlan = combineIncomingRecords(planOfFour(), {
-      otherConstituents: [keyOf(fromClinic)],
-      terminal: keyOf(fromPharmacy),
-      editOfTerminal: Option.none(),
-    })
-
-    expect(combinedPlan).toEqual(
-      Either.left(CombineRefusal.GoesToExistingRecord({ record: keyOf(fromPharmacy) }))
-    )
+    expect(refusals.filter(Option.isNone)).toHaveLength(6)
   })
 
   it('should refuse a record already combined into another as one to combine, naming it', () => {
@@ -840,68 +772,6 @@ describe('combineIncomingRecords, an implied record that is terminal or on a cha
 
     // Assert
     expect(labels).toEqual(['Unneeded', 'Unneeded'])
-  })
-})
-
-describe('combineIncomingRecords, a record whose identifier the server holds', () => {
-  it('should let a record be combined whose identifier is evidently a stranger’s on the server', () => {
-    // Arrange — the server holds the pharmacy's number for a Patient born another day
-    const storedStranger = stored({
-      ...tyraWire('rx-tyra', { birthDate: '1950-01-01' }, OTHER_SOURCE),
-      id: 'stranger',
-    })
-    const plan = planOf(
-      [fromLab, fromPharmacy],
-      serverHolding([[keyOf(fromPharmacy), exactMatches(storedStranger)]])
-    )
-
-    // Act
-    const combined = withCombination(plan, fromPharmacy, fromLab)
-
-    // Assert
-    expect(ImportPlan.idIfAdded(combined, entryIn(combined, fromPharmacy))).toEqual(
-      Option.some(fromLab.provisionalId.id)
-    )
-  })
-
-  it('should not let a record be combined that has an identity match while which patient it names is only unknown', () => {
-    // Arrange — two Patients of the import carry the card number both results name theirs by, and the server holds the first result
-    const CARD = { system: OTHER_SOURCE, value: 'shared-card' }
-    const withCard = (value: string): FileSetRecord.Type =>
-      fileSetRecordOf(
-        detached(tyraWire(value, { identifier: [{ system: SOURCE, value }, CARD] })),
-        value,
-        `${value}.har`
-      )
-    const firstResult = resultOf('first-result', CARD.system, CARD.value)
-    const secondResult = resultOf('second-result', CARD.system, CARD.value)
-    const plan = planOf(
-      [withCard('lab-tyra'), withCard('clinic-tyra'), firstResult, secondResult],
-      serverHolding([
-        [
-          keyOf(firstResult),
-          exactMatches(
-            stored({
-              ...observationWire,
-              id: 'o-1',
-              identifier: [{ system: SOURCE, value: 'first-result' }],
-            })
-          ),
-        ],
-      ])
-    )
-
-    // Act
-    const combinedPlan = combineIncomingRecords(plan, {
-      terminal: keyOf(secondResult),
-      otherConstituents: [keyOf(firstResult)],
-      editOfTerminal: Option.none(),
-    })
-
-    // Assert
-    expect(combinedPlan).toEqual(
-      Either.left(CombineRefusal.GoesToExistingRecord({ record: keyOf(firstResult) }))
-    )
   })
 })
 

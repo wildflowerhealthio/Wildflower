@@ -138,7 +138,6 @@ const WORDS: readonly (readonly [PlanResolution.Label, string])[] = [
   ['DontAdd', 'not added'],
   ['Unneeded', 'not needed'],
   ['CombinedIntoNewRecord', 'combined'],
-  ['CombinedIntoUndecidedRecord', 'combined'],
   ['Open', 'open'],
 ]
 
@@ -211,29 +210,24 @@ describe('fileSetLine', () => {
           DontAdd: 3,
           Unneeded: 4,
           CombinedIntoNewRecord: 2,
-          CombinedIntoUndecidedRecord: 1,
           Open: 1,
         })
       )
     ).toBe(
-      '80 records · 12 new · 2 updated · 55 linked · 3 not added · 4 not needed · 3 combined · 1 open'
+      '79 records · 12 new · 2 updated · 55 linked · 3 not added · 4 not needed · 2 combined · 1 open'
     )
   })
 
-  it('leaves out exactly the zero parts, gives labels that share a word one part, and its parts sum to the records it counts', () => {
+  it('leaves out exactly the zero parts, and its parts sum to the records it counts', () => {
     fc.assert(
       fc.property(arbitraryCounts, (counts) => {
         const [records, ...parts] = fileSetLine(counts).split(' · ')
         const total = PlanTotals.recordsOf(counts)
         expect(records).toBe(`${total} ${total === 1 ? 'record' : 'records'}`)
         expect(parts).toEqual(
-          Arr.dedupe(WORDS.map(([, word]) => word)).flatMap((word) => {
-            const recordsOfWord = WORDS.filter(([, labelWord]) => labelWord === word).reduce(
-              (sum, [label]) => sum + counts.byLabel[label],
-              0
-            )
-            return recordsOfWord === 0 ? [] : [`${recordsOfWord} ${word}`]
-          })
+          WORDS.flatMap(([label, word]) =>
+            counts.byLabel[label] === 0 ? [] : [`${counts.byLabel[label]} ${word}`]
+          )
         )
         expect(parts.reduce((sum, part) => sum + Number.parseInt(part, 10), 0)).toBe(total)
       }),
@@ -1121,7 +1115,6 @@ describe('a record’s sheet on the references it makes', () => {
       DontAdd: 'Not added',
       Unneeded: 'Not needed',
       CombinedIntoNewRecord: 'Combined',
-      CombinedIntoUndecidedRecord: 'Combined, needs a decision',
       Open: 'Select…',
       displayOnly: 'Display only',
     })
