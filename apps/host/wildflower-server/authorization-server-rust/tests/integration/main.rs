@@ -29,5 +29,6 @@ mod session_required;
 mod session_shortfall;
 mod session_widening;
 mod smoke;
+mod standing_grant_patient;
 mod token_revocation;
 mod wait_page;

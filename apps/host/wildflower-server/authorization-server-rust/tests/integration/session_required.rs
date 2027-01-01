@@ -70,11 +70,10 @@ async fn park_and_approve(
 }
 
 /// The approval of `app_query`'s scopes.
-const APPROVE_APP: &str = r#"{"approvedScopes":["patient/Patient.rs","patient/Observation.rs","offline_access"],"acknowledgedRegistrationChange":true}"#;
+const APPROVE_APP: &str = r#"{"approvedScopes":["patient/Patient.rs","patient/Observation.rs","offline_access"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#;
 
 /// The approval of `fhir_ui_query`'s scope.
-const APPROVE_FHIR_UI: &str =
-    r#"{"approvedScopes":["user/*.cruds"],"acknowledgedRegistrationChange":true}"#;
+const APPROVE_FHIR_UI: &str = r#"{"approvedScopes":["user/*.cruds"],"acknowledgedRegistrationChange":true,"acknowledgedPatientChange":false}"#;
 
 /// The `next` a pairing-page `Location` (`pair?next=…`, relative to
 /// `/oauth/authorize`) carries, decoded.

@@ -24,14 +24,15 @@ use crate::domain::client_redirect::{
     build_client_error_redirect_url, build_client_redirect_url, BROWSER_SIGNED_OUT_DESCRIPTION,
     REQUEST_DECLINED_DESCRIPTION,
 };
-use crate::domain::grant_store::{AuthorizationRequestsTx, ClientsTx};
+use crate::domain::grant_store::{AuthorizationRequestsTx, ClientsTx, GrantsTx};
 use crate::domain::oauth_error_code::OAuthErrorCode;
 use crate::domain::{GrantStore, GrantTx};
 
 impl<S: GrantStore> ConsentReader<S> {
     /// Load a pending authorization-code consent prompt for the launcher, with
     /// the client's display name and its presented client change resolved against
-    /// the current row, and the approval scopes the reader lacks.
+    /// the current row, the approval scopes the reader lacks, and the standing
+    /// grant an approval would fold into.
     ///
     /// # Errors
     ///
@@ -54,6 +55,10 @@ impl<S: GrantStore> ConsentReader<S> {
                     .missing_approval_scopes(&self.reader_grant),
                 client_name: resolved.client_name().to_owned(),
                 presented_client_change: resolved.presented_client_change().clone(),
+                maybe_standing_grant: tx.grant_by_client_and_redirect(
+                    &pending_request.client_id,
+                    &pending_request.redirect_uri,
+                )?,
                 pending_request,
             })
         })
@@ -131,6 +136,10 @@ impl<S: GrantStore> ConsentDecider<S> {
     /// [acknowledge](ApproveOAuthConsentInput::acknowledged_registration_change) it;
     /// [`LaunchPatientMismatch`](AuthorizationServerError::LaunchPatientMismatch)
     /// when the request's SMART launch bound another patient;
+    /// [`PatientChangeNotAcknowledged`](AuthorizationServerError::PatientChangeNotAcknowledged)
+    /// when the approval would carry the standing grant's `patient/` scopes
+    /// to the patient it names and the Owner didn't
+    /// [acknowledge](ApproveOAuthConsentInput::acknowledged_patient_change) it;
     /// [`OAuthConsentNotFound`](AuthorizationServerError::OAuthConsentNotFound)
     /// when `id` names no live code-flow prompt.
     pub(crate) fn approve_oauth_consent(
@@ -169,7 +178,8 @@ impl<S: GrantStore> ConsentDecider<S> {
     /// `tx`. The checks run in order: a disabled client's prompt is denied;
     /// the [`DelegatedScopes`] proof comes first after that, so an approver
     /// lacking an approval scope is refused before anything else; then the
-    /// acknowledgement of a registration change; then the launch's patient.
+    /// acknowledgement of a registration change; then the launch's patient;
+    /// then the acknowledgement of a patient other than the standing grant's.
     /// Each refusal is an error that writes nothing, and only then does a
     /// clamp that left nothing become a deny.
     fn approve_oauth_in(
@@ -213,6 +223,20 @@ impl<S: GrantStore> ConsentDecider<S> {
         }
         if !pending_request.admits_patient(input.patient.as_deref()) {
             return Err(AuthorizationServerError::LaunchPatientMismatch { id: id.to_owned() });
+        }
+        // The grant this approval folds into holds one set of scopes, for
+        // whichever patient the latest approval named: naming another brings
+        // that patient all of it, so the approver says they were shown it.
+        let maybe_standing_grant =
+            tx.grant_by_client_and_redirect(&pending_request.client_id, requested_redirect_uri)?;
+        if !input.acknowledged_patient_change
+            && maybe_standing_grant.is_some_and(|standing_grant| {
+                standing_grant.would_carry_patient_scopes_to(input.patient.as_deref())
+            })
+        {
+            return Err(AuthorizationServerError::PatientChangeNotAcknowledged {
+                id: id.to_owned(),
+            });
         }
         let Some(delegated_scopes) = maybe_delegated_scopes else {
             deny_pending_request(tx, &pending_request, now, id)?;

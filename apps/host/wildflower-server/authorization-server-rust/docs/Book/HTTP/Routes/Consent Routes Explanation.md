@@ -46,11 +46,17 @@ The [presented client change](<../../Domain/Client Explanation.md#item-Presented
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth_consents/get.rs ClientRegistrationBody::from}}
 
+### `StandingPatientAccessBody`
+
+What the app's [standing grant](<../../Domain/Grant Explanation.md#one-set-of-scopes-whoever-the-patient>) already holds for a patient, which the card shows before the Owner approves for another.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth_consents/get.rs StandingPatientAccessBody}}
+
 ## `http::routes::oauth_consents::approve`
 
 ### `ApproveOAuthConsentBody`
 
-It has its own shape rather than the device page's [`ApproveBody`](<../Errors and Wire Shapes Explanation.md#item-ApproveBody>), because only this surface carries a registration warning.
+It has its own shape rather than the device page's [`ApproveBody`](<../Errors and Wire Shapes Explanation.md#item-ApproveBody>), because only this surface carries a registration warning and a standing grant's patient.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth_consents/approve.rs ApproveOAuthConsentBody}}
 

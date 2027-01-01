@@ -204,6 +204,18 @@ pub(crate) struct RegistrationNotAcknowledgedBody {
     pub(crate) id: String,
 }
 
+/// Wire shape for `PatientChangeNotAcknowledged` (409) — the approval named a
+/// patient other than the standing grant's, bringing that patient the
+/// `patient/` scopes the grant already holds, and did not carry the Owner's
+/// acknowledgement.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct PatientChangeNotAcknowledgedBody {
+    /// Always `"PatientChangeNotAcknowledged"`.
+    pub(crate) error: &'static str,
+    /// The id of the request whose approval was refused; nothing was written.
+    pub(crate) id: String,
+}
+
 /// Wire shape for `LaunchPatientMismatch` (409) — the approval named a patient
 /// other than the one the request's SMART launch binds.
 #[derive(Debug, Serialize, ToSchema)]
@@ -260,9 +272,11 @@ impl IntoResponse for AuthorizationServerError {
     /// - a refusal of an otherwise valid request is a `409` of the same shape:
     ///   `EssentialClient` (`clientId`), a request to disable a client the Owner
     ///   needs to get in; `RegistrationNotAcknowledged` (`id`), an approval
-    ///   outside the app's registration without the Owner's acknowledgement; and
+    ///   outside the app's registration without the Owner's acknowledgement;
     ///   `LaunchPatientMismatch` (`id`), an approval naming a patient other than
-    ///   the one the app's launch binds;
+    ///   the one the app's launch binds; and `PatientChangeNotAcknowledged`
+    ///   (`id`), an approval naming a patient other than the standing grant's
+    ///   without the Owner's acknowledgement;
     /// - a missing scope, the caller's (`InsufficientScope`) or on an approval the
     ///   approver's (`InsufficientApproverScope`), is the shared `403` listing the
     ///   scopes lacking;
@@ -398,6 +412,14 @@ impl IntoResponse for AuthorizationServerError {
                 StatusCode::CONFLICT,
                 Json(LaunchPatientMismatchBody {
                     error: "LaunchPatientMismatch",
+                    id,
+                }),
+            )
+                .into_response(),
+            AuthorizationServerError::PatientChangeNotAcknowledged { id } => (
+                StatusCode::CONFLICT,
+                Json(PatientChangeNotAcknowledgedBody {
+                    error: "PatientChangeNotAcknowledged",
                     id,
                 }),
             )
@@ -591,6 +613,25 @@ mod tests {
         assert_eq!(
             serde_json::from_slice::<serde_json::Value>(&body).expect("json"),
             serde_json::json!({ "error": "LaunchPatientMismatch", "id": "consent-1" }),
+        );
+    }
+
+    /// An unacknowledged patient change is a `409` carrying the
+    /// `PatientChangeNotAcknowledged` tag and the consent id — the shape
+    /// `authorization-core`'s `PatientChangeNotAcknowledgedSchema` decodes.
+    #[tokio::test]
+    async fn patient_change_not_acknowledged_maps_to_a_tagged_409() {
+        let response = AuthorizationServerError::PatientChangeNotAcknowledged {
+            id: "consent-1".to_owned(),
+        }
+        .into_response();
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&body).expect("json"),
+            serde_json::json!({ "error": "PatientChangeNotAcknowledged", "id": "consent-1" }),
         );
     }
 }

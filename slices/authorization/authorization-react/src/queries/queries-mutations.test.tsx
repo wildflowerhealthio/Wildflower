@@ -456,6 +456,7 @@ describe('oauthConsentMutationOptions approve', () => {
         approvedScopes: ['patient/Observation.rs', 'patient/Condition.rs'],
         patient: null,
         acknowledgedRegistrationChange: false,
+        acknowledgedPatientChange: false,
       },
     })
 

@@ -291,6 +291,15 @@ expired prompt leaves no trace of it.
 Approving a `new` or `changed` prompt requires the Owner's explicit
 `acknowledgedRegistrationChange` (the consent UI's "I recognise this app and this
 redirect address" checkbox) — the server rejects the approval without it.
+A standing grant holds one set of scopes, for whichever patient its latest
+approval named; there are no scopes per patient. The consent carries the
+`patient/` scopes the grant already holds and the patients they reach as
+`standingPatientAccess`, and approving for any other patient gives the app
+that access to them too, whatever is ticked. Such an approval requires the
+Owner's explicit `acknowledgedPatientChange` (the consent UI's "Give this
+app this access to this patient's records" checkbox) — the server rejects
+the approval without it.
+
 Writing the row, created or widened, takes both `wildflower/Client.c` and
 `wildflower/Client.u` of the approver (see [Approval scopes](#approval-scopes)).
 On approval the row is created (`kind: 'public'`, every grant type, name

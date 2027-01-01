@@ -26,6 +26,7 @@ use diesel::prelude::{Insertable, Queryable, Selectable};
 use serde::Serialize;
 use url::Url;
 use utoipa::ToSchema;
+use wildflowerhealthio_scopes::{ContextLevel, FhirResourceScope, Scope};
 
 use crate::db::grants::authorization_code::authorization_code_grants;
 use crate::db::grants::device::device_grants;
@@ -39,6 +40,12 @@ use crate::db::shared::{JsonStrings, UrlText};
 /// gone on past the limited page for this client), and a launch's patient,
 /// if any, is this grant's. A grant covering only some scopes pre-ticks them
 /// on the consent card.
+///
+/// The grant holds one set of scopes, for whichever patient its latest
+/// approval named: there are no scopes per patient. An approval naming
+/// another patient brings that patient everything the grant already holds,
+/// so such an approval says it has been shown as much
+/// ([`would_carry_patient_scopes_to`](Self::would_carry_patient_scopes_to)).
 ///
 /// One grant per `(client_id, redirect_uri)`. Diesel-mapped 1:1 to the
 /// `authorization_code_grants` table; on the wire it rides inside
@@ -69,7 +76,8 @@ pub struct AuthorizationCodeGrant {
     #[schema(value_type = Option<String>, format = DateTime, required = true)]
     pub last_used_at: Option<DateTime<Utc>>,
     /// The SMART patient the latest approval named, carried forward to the
-    /// codes this grant lets be issued without asking the Owner.
+    /// codes this grant lets be issued without asking the Owner, with every
+    /// scope the grant holds.
     #[schema(required = true)]
     pub patient: Option<String>,
     /// The exact redirect URI this grant covers — `/authorize` keys the
@@ -77,6 +85,38 @@ pub struct AuthorizationCodeGrant {
     #[diesel(serialize_as = UrlText, deserialize_as = UrlText)]
     #[schema(value_type = String)]
     pub redirect_uri: Url,
+}
+
+impl AuthorizationCodeGrant {
+    /// The standing `patient/` scopes, in order: the access that reaches the
+    /// grant's patient and nobody else.
+    #[must_use]
+    pub fn patient_context_scopes(&self) -> Vec<String> {
+        self.scopes
+            .iter()
+            .filter(|standing_scope| {
+                matches!(
+                    Scope::from(standing_scope.as_str()),
+                    Scope::FhirResource(FhirResourceScope {
+                        context: ContextLevel::Patient,
+                        ..
+                    })
+                )
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// Whether an approval naming `approval_patient` would bring the standing
+    /// `patient/` scopes to a patient they don't reach today: it names a
+    /// patient, not this grant's, and the grant holds such scopes. An
+    /// approval naming the grant's own patient, or none, carries them to
+    /// nobody new.
+    #[must_use]
+    pub fn would_carry_patient_scopes_to(&self, approval_patient: Option<&str>) -> bool {
+        approval_patient.is_some_and(|named| self.patient.as_deref() != Some(named))
+            && !self.patient_context_scopes().is_empty()
+    }
 }
 
 /// A standing device pairing: the durable record of an approved device-code
@@ -345,6 +385,48 @@ mod tests {
         device.scopes = vec!["patient/Observation.r".to_owned()];
         device.absorb_reapproval(&["patient/Observation.s".to_owned()], None, later);
         assert_eq!(device.scopes, vec!["patient/Observation.rs".to_owned()]);
+    }
+
+    /// The standing `patient/` scopes are the grant's patient-context ones,
+    /// in either spelling, and nothing else it holds.
+    #[test]
+    fn patient_context_scopes_are_the_patient_ones_alone() {
+        let mut code = code_grant();
+        code.scopes = vec![
+            "patient/*.cruds".to_owned(),
+            "openid".to_owned(),
+            "system/Observation.rs".to_owned(),
+            "patient/Condition.read".to_owned(),
+            "launch/patient".to_owned(),
+            "wildflower/Grant.r".to_owned(),
+        ];
+        assert_eq!(
+            code.patient_context_scopes(),
+            ["patient/*.cruds", "patient/Condition.read"]
+        );
+    }
+
+    /// An approval carries the standing `patient/` scopes to someone new
+    /// only when it names a patient other than the grant's: the grant's own
+    /// patient and no patient carry them nowhere, and a grant holding no
+    /// `patient/` scope has none to carry.
+    #[test]
+    fn only_an_approval_naming_another_patient_carries_the_patient_scopes() {
+        let mut for_ada = code_grant();
+        for_ada.scopes = vec!["patient/*.cruds".to_owned(), "openid".to_owned()];
+        for_ada.patient = Some("ada".to_owned());
+        assert!(for_ada.would_carry_patient_scopes_to(Some("grace")));
+        assert!(!for_ada.would_carry_patient_scopes_to(Some("ada")));
+        assert!(!for_ada.would_carry_patient_scopes_to(None));
+
+        let mut for_nobody = for_ada.clone();
+        for_nobody.patient = None;
+        assert!(for_nobody.would_carry_patient_scopes_to(Some("grace")));
+        assert!(!for_nobody.would_carry_patient_scopes_to(None));
+
+        let mut without_patient_scopes = for_ada;
+        without_patient_scopes.scopes = vec!["openid".to_owned(), "system/*.rs".to_owned()];
+        assert!(!without_patient_scopes.would_carry_patient_scopes_to(Some("grace")));
     }
 
     /// Re-approving exactly what is already consented leaves the scope list

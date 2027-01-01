@@ -110,7 +110,11 @@ codes, 90 days for the lineage). See the
 - `/authorization/oauth-consents/:id` (+ `/approve`, `/deny`) — Owner actions
   on a pending OAuth code-flow request. The consent carries a `registration`
   verdict (`registered` / `new` / `changed`); approving a `new` or `changed`
-  one requires `acknowledgedRegistrationChange: true`. A decision answers with the
+  one requires `acknowledgedRegistrationChange: true`. It also carries
+  `standingPatientAccess`, the `patient/` scopes the app's standing grant
+  already holds and the patients they reach; approving for any other patient
+  gives the app that access to them too, and requires
+  `acknowledgedPatientChange: true`. A decision answers with the
   client's callback (`redirect`: the code on an approval, `access_denied` on a
   denial), for the consent card to leave for.
 - `/authorization/devices/:userCode` (+ `/approve`, `/deny`) — Owner actions
