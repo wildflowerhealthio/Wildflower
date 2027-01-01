@@ -255,7 +255,8 @@ interface RedeemableCode {
  * a failure, never something to redeem anyway. The issuer check
  * ({@link responseIssuerRejection}, RFC 9207) then holds the code to the server
  * the sign-in was sent to, before its verifier goes to that server's token
- * endpoint.
+ * endpoint. An error response is reported without either check, since it carries
+ * no code to redeem.
  */
 const authorizationRedirectOutcome = (
   search: string,
