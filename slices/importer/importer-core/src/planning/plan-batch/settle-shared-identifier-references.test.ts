@@ -210,6 +210,21 @@ describe('groupFileSetRecords, a reference by an identifier several records shar
     expect(named).toEqual([null])
   })
 
+  it('should keep a record on the person its own file set holds when another file set that holds no one brings it too', () => {
+    // Arrange
+    const inLab = resultByHealthCard('a1c', LAB, null)
+    const inOther = resultByHealthCard('a1c', 'other.har', null)
+
+    // Act
+    const named = [
+      subjectsNamedAmong([labTyra, clinicNadia, inLab, inOther], [inLab]),
+      subjectsNamedAmong([inOther, clinicNadia, labTyra, inLab], [inLab]),
+    ]
+
+    // Assert
+    expect(named).toEqual([[`${LAB}/tyra`], [`${LAB}/tyra`]])
+  })
+
   it('should name none for a record two file sets bring, each holding another person under the identifier, in either order', () => {
     // Arrange
     const inLab = resultByHealthCard('a1c', LAB)
