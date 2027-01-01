@@ -270,9 +270,12 @@ that endpoint.
   - **Any one of several scopes** takes the same shape (the OHIF server's DICOM
     file reader, which takes a `patient/` or a `user/` read of
     `DocumentReference`): listing both in `required_scopes()` would demand both,
-    so it is empty, `build(state, granted)` stores the `Grant`, and each method
-    checks that the grant covers one of the scopes before it reaches the store
-    (`DicomFileReader::get_file`). When none is covered, refuse with
+    so it is empty and `build(state, granted)` stores the `Grant`. Keep the check
+    in **one** place every method goes through: one private accessor that proves
+    the grant covers one of the scopes before it hands out the store, so a method
+    can't reach the store unchecked. The DICOM file reader has a single method,
+    `DicomFileReader::get_file`, which holds that check itself; a second method
+    would move the check into such an accessor. When none is covered, refuse with
     `MissingScopes::uncovered` of them all, converted into the slice's
     `InsufficientScope`, so the `403` names every scope that would do.
 - **Authenticated-only** (the authorization server's logout and `GET /authorization/session`): the

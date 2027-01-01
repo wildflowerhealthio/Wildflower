@@ -1029,7 +1029,8 @@ async fn a_patient_scope_downloads_only_the_named_patient_s_image_files() {
     // download's scope gate, is what refused.
     let detail = refused["detail"].as_str().expect("a detail");
     assert!(
-        detail.contains("confined to the launch patient's compartment"),
+        detail
+            .contains("confined to the launch patient's compartment and the resource is not in it"),
         "{detail}",
     );
     let refusal = other.text();
