@@ -2,7 +2,7 @@
 
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/mod.rs}}
 
-The `/authorization` surface is where the server is administered: the Owner's UI decides a consent prompt, lists the standing grants and revokes one, disables an app, signs a browser out, revokes a token, and the launcher registers and deletes an app's client. A paired browser reaches the same surface, holding less. **What a caller may do here is exactly what its token's scopes cover.** The scopes are Wildflower resource scopes (`wildflower/Grant.r` to read the grants, `wildflower/Grant.d` to revoke one), and the Owner's token carries `wildflower/*.cruds`, which [covers](<../Domain/Scopes Explanation.md#item-allowed_scope_covers>) every one of them.
+The `/authorization` surface is where the server is administered: the Owner's UI decides a consent prompt, lists the standing grants and revokes one, disables an app, signs a browser out, revokes a token, starts the server's access over, and the launcher registers and deletes an app's client. A paired browser reaches the same surface, holding less. **What a caller may do here is exactly what its token's scopes cover.** The scopes are Wildflower resource scopes (`wildflower/Grant.r` to read the grants, `wildflower/Grant.d` to revoke one), and the Owner's token carries `wildflower/*.cruds`, which [covers](<../Domain/Scopes Explanation.md#item-allowed_scope_covers>) every one of them.
 
 ## The `Scoped<…>` extractor
 
@@ -31,6 +31,7 @@ Each capability's file declares its gate as a `*_scopes()` function, which the c
 | [`BrowserSessionsReader`](<Access/Browser Sessions Explanation.md#item-BrowserSessionsReader>)   | `GET /authorization/browser-sessions`                                             | `wildflower/BrowserSession.r`                                          |
 | [`BrowserSessionsRevoker`](<Access/Browser Sessions Explanation.md#item-BrowserSessionsRevoker>) | `DELETE /authorization/browser-sessions/{sid}`                                    | `wildflower/BrowserSession.d`                                          |
 | [`TokenRevoker`](<Access/Tokens Explanation.md#item-TokenRevoker>)                               | `POST /authorization/revocations`                                                 | `wildflower/Token.d`                                                   |
+| [`AccessResetter`](<Access/Resets Explanation.md#item-AccessResetter>)                           | `POST /authorization/resets`                                                      | `wildflower/Grant.d`, `Token.d`, `BrowserSession.d` and `Client.d`     |
 
 ## `domain::capabilities::access`
 
@@ -49,3 +50,4 @@ Each capability's file declares its gate as a `*_scopes()` function, which the c
 - [Clients](<Access/Clients Explanation.md>): the trusted-apps list, disabling or re-enabling an app, and registering or deleting one.
 - [Browser Sessions](<Access/Browser Sessions Explanation.md>): the signed-in browsers, and signing one out.
 - [Tokens](<Access/Tokens Explanation.md>): revoking a token by its `jti`, or every token of a subject.
+- [Resets](<Access/Resets Explanation.md>): starting the server's access over, with its apps or without.

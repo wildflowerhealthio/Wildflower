@@ -64,6 +64,12 @@ that.
   signs in again. Revoking a session is one call,
   `DELETE /authorization/browser-sessions/:sid`, which ends everything minted
   under it.
+- **"Start over" ends this page's bearer.** The access page's last section
+  offers the two resets, `POST /authorization/resets` (`authorization-react`'s
+  `useResetAccessMutation`), each behind a confirm dialog that says what is
+  lost. The reset keeps this browser's session and ends everything else, the
+  page's own token included, so the page's next request, a `401`, signs in
+  again; a failure shows in the error banner above the buttons.
 - **Nothing boots before the telemetry consent dialog is answered.**
   `src/app-root.tsx`'s `ConsentedEntryRoot` runs the boot (the sign-in
   redemption) only after an answer, reporting to `VITE_SENTRY_DSN_AUTHORIZATION_WEB`

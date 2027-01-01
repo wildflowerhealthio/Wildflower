@@ -1155,8 +1155,9 @@ The Owner lists the live sessions, neither revoked nor expired, with
 marked `heldByCaller` when the caller's token names it as its `sid`, and
 revokes one with `DELETE /authorization/browser-sessions/{sid}`
 (`wildflower/BrowserSession.d`); Wildflower Authorization's Browsers section
-shows the first as "This browser", and revoking it signs that browser out. A
-browser signs itself out with `POST /oauth/sign-out`, the **Sign out** button
+shows the first as "This browser", and revoking it signs that browser out.
+A reset of the server's access (`POST /authorization/resets`) revokes every
+session but the caller's. A browser signs itself out with `POST /oauth/sign-out`, the **Sign out** button
 in the footer of the server's own pages, under "Signed in until" the session's
 expiry, which `GET /authorization/session` answers as
 `browserSessionExpiresAt`. Sign-out is authenticated by the cookie alone, and

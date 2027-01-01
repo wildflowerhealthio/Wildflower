@@ -1,0 +1,31 @@
+# Resets
+
+{{#covers apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/resets.rs}}
+
+The Owner can start the server's access over, at one of the two depths an [access reset](<../../Domain/Access Reset Explanation.md>) names. **A reset is every revoke this surface offers, done at once for everything**: every grant revoked, every token and refresh family ended, every browser but the caller's signed out, and, at the deeper one, every app the server doesn't keep deleted. So it is gated by every scope those revokes are gated by one at a time: `wildflower/Grant.d`, `wildflower/Token.d`, `wildflower/BrowserSession.d` and `wildflower/Client.d`. The Owner's token covers them, and so do the Authorization app's scopes, which is where the Owner starts one.
+
+**It is ordered as deleting one client is**, for every client at once. The revocation epochs move before the write, so a write that fails leaves over-revoked tokens, which a retry finishes, rather than a committed write with live tokens. The epochs move again after the write, for a token minted between the two. The browser-session client's epoch never moves: its tokens are the browsers' session cookies, and the caller's browser has to stay signed in to approve the sign-in that comes next. The other browsers end by their sessions' rows, revoked in the write.
+
+**Nothing pending survives.** A code request can name a client no row holds (one trusted on first use is only registered once the Owner approves it), and a launch from the server's launcher is bound to no client, so the reset clears the request, code and launch tables whole rather than client by client.
+
+## `domain::capabilities::access::resets`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/resets.rs self}}
+
+### `access_resetter_scopes`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/resets.rs access_resetter_scopes}}
+
+### `AccessResetter`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/resets.rs AccessResetter}}
+
+#### `new`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/resets.rs AccessResetter::new}}
+
+#### `reset`
+
+The tests reset one server, holding something of every kind a reset deletes or ends, a request from a client no row holds and a launch bound to none among them. A port records what the reset calls out to, in order: the epochs it moves and the republish of the Owner prompt.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/resets.rs AccessResetter::reset tests="tests::resetting_the_approvals_ends_every_approval_and_keeps_every_client tests::resetting_the_approvals_and_apps_keeps_only_the_clients_the_server_keeps tests::a_caller_under_no_browser_session_leaves_none_live tests::a_failed_epoch_move_changes_nothing"}}

@@ -44,3 +44,9 @@ The cutoff is the sweep's, [`purge_expired`](<../Domain/Retention Explanation.md
 Deleting a client deletes its codes, so none outlives it into a client registered again under the same id.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/authorization_codes.rs SqliteGrantTx::delete_authorization_codes_for_client}}
+
+#### `delete_every_authorization_code`
+
+A reset of the server's access deletes every code, whichever client it was issued to.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/authorization_codes.rs SqliteGrantTx::delete_every_authorization_code tests="tests::delete_every_authorization_code_leaves_none"}}

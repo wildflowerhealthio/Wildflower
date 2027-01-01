@@ -180,11 +180,55 @@ The host app's client is how the Owner reaches the server at all, the browser-se
 
 ## `domain::host_ensured_client`
 
-[Seeding](<../Assembly/Seeding Explanation.md#item-define_host_ensured_client>) sets each of these clients to the registration of the app the server is configured with at every boot, and enables it. They are also [essential](#item-is_essential_client), so no one disables them. {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar}} and {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsDeleter}} refuse both, by id, so no holder of a `wildflower/Client.*` scope can remove the Owner's way in. A server-defined registration would refuse a request outside it, and so would turn away a preview of the launcher signing in under its own client; these are not server-defined, so an Owner's approval may widen one until the next boot.
+**The host defines these two clients' registrations**, for the launcher and the Authorization app it is configured with: [seeding](<../Assembly/Seeding Explanation.md>) at every boot, and a [reset of the server's apps](<Access Reset Explanation.md>), set each back to that definition and enable it. They are also [essential](#item-is_essential_client), so no one disables them. {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar}} and {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsDeleter}} refuse both, by id, so no holder of a `wildflower/Client.*` scope can remove the Owner's way in. A server-defined registration would refuse a request outside it, and so would turn away a preview of the launcher signing in under its own client; these are not server-defined, so an Owner's approval may widen one until the next definition.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs self}}
 
 ### `is_host_ensured_client`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs is_host_ensured_client tests="tests::only_the_launcher_s_and_the_authorization_app_s_clients_are_ensured"}}
+
+### The scopes and policies each app's client is defined with
+
+The client ids and scopes are the apps' own, which a test reads out of each app's source.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs LAUNCHER_SCOPES tests="tests::the_ensured_clients_are_the_ones_the_apps_sign_in_as"}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs AUTHORIZATION_APP_SCOPES}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs LAUNCHER_REFRESH_POLICY}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs AUTHORIZATION_APP_REFRESH_POLICY}}
+
+### `HostEnsuredApps`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs HostEnsuredApps}}
+
+#### `of`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs HostEnsuredApps::of}}
+
+#### `define_clients`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs HostEnsuredApps::define_clients}}
+
+### `HostEnsuredRegistration`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs HostEnsuredRegistration}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs HostEnsuredRegistration::client}}
+
+### `app_root_of`
+
+**The redirect is the one the app will present.** Each app returns from its sign-in to the folder of the page it was opened at, so the redirect is the configured page's path up to its last `/`, without query or fragment. A page named without a trailing slash (`https://apps.example/launcher`) is in the origin's root folder, so its redirect is `https://apps.example/`; a page naming a file (`…/launcher/index.html`) is in `…/launcher/`. A web server that answers the slash-less address by redirecting the browser to `…/launcher/` leaves the app presenting `…/launcher/` instead, which reaches the Owner with the warning: configure the address the browser ends up at. The table both this and the launcher's own sign-in are tested against is `tests/fixtures/app-roots.json`.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs app_root_of tests="tests::an_app_s_root_is_the_redirect_it_presents"}}
+
+### `define_host_ensured_client`
+
+**Every definition puts each registration back to exactly what the host defines.** A redirect the Owner approved for a copy of the app served elsewhere, a scope an approval added, and a launcher the host was configured with before are dropped, so a mistaken approval under the app's trusted name lasts only until the server next starts or the Owner resets its apps. A disable is cleared. A standing grant for a dropped redirect stays, but it can't bring the redirect back: a request to an unregistered redirect never takes the fast path ([`GrantCoverage::resolve`](<../Authority/Standing Grant Explanation.md>)), so it goes to the Owner with the warning again. A build whose constants ask for more scopes widens the row at its first boot, with no approval: the app is the server's own.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/host_ensured_client.rs define_host_ensured_client}}
 
 ## `domain::kept_client`
 

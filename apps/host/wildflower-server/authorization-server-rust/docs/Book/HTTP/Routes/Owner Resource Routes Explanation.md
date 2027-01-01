@@ -14,10 +14,11 @@
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/browser_sessions/mod.rs}}
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/browser_sessions/list_all.rs}}
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/browser_sessions/revoke_by_id.rs}}
+{{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/resets.rs}}
 
-These routes are the Owner's view of what they have let in, and the switches to take it back: **the standing grants** apps hold, **the apps** themselves, and **the browsers** the server has signed in. The Owner's access-management screens call them with the Owner's token, and the launcher registers and deletes an app's client through the registration routes with its own.
+These routes are the Owner's view of what they have let in, and the switches to take it back: **the standing grants** apps hold, **the apps** themselves, **the browsers** the server has signed in, and **a reset**, one switch for all of them at once. The Owner's access-management screens call them with the Owner's token, and the launcher registers and deletes an app's client through the registration routes with its own.
 
-They live under `/authorization`, behind [`require_valid_session`](<../Middleware Explanation.md#item-require_valid_session>), and are uncached. Each handler takes its capability through `Scoped<…>`, which needs **one scope per resource and permission**: `wildflower/Grant.r` and `.d`, `wildflower/Client.c`, `.r`, `.u` and `.d`, `wildflower/BrowserSession.r` and `.d`. A token without it gets a `403` naming the missing scope, before the handler runs. The Owner's scopes cover every one of them. The capability is the only way to the store, so the scope can't be skipped.
+They live under `/authorization`, behind [`require_valid_session`](<../Middleware Explanation.md#item-require_valid_session>), and are uncached. Each handler takes its capability through `Scoped<…>`, which needs **one scope per resource and permission**: `wildflower/Grant.r` and `.d`, `wildflower/Client.c`, `.r`, `.u` and `.d`, `wildflower/BrowserSession.r` and `.d`; a reset needs every one of the deletes it is made of. A token without it gets a `403` naming the missing scope, before the handler runs. The Owner's scopes cover every one of them. The capability is the only way to the store, so the scope can't be skipped.
 
 ## `http::routes::grants`
 
@@ -162,3 +163,21 @@ The [Client Registration](<../../Integration Tests/Client Registration Explanati
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/browser_sessions/revoke_by_id.rs handle_revoke_browser_session}}
 
 The [Browser Sessions](<../../Integration Tests/Browser Sessions Explanation.md>) tests hold these routes to listing live sessions, revoking one, signing out the caller's own, ending an app authorized in a revoked session, and their scopes.
+
+## `http::routes::resets`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/resets.rs self}}
+
+### `openapi_router`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/resets.rs openapi_router}}
+
+### `handle_create_reset`
+
+**A reset starts the server's access over, and keeps the browser that asked signed in.** The body names the [`AccessReset`](<../../Domain/Access Reset Explanation.md#item-AccessReset>), and the [resetter](<../../Capabilities/Access/Resets Explanation.md>)'s [`reset`](<../../Capabilities/Access/Resets Explanation.md#item-AccessResetter--reset>) carries it out. The caller's `sid` comes from `Authenticated<LiveSessionReader>`, as the browsers list's does.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/resets.rs ResetRequest}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/resets.rs handle_create_reset}}
+
+The [Access Resets](<../../Integration Tests/Access Resets Explanation.md>) tests hold this route to refusing every old token, asking the Owner again, leaving only the clients the server keeps, and its scopes.

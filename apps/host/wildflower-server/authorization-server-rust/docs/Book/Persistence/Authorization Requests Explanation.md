@@ -124,3 +124,7 @@ The cutoff is the sweep's, [`purge_expired`](<../Domain/Retention Explanation.md
 Deleting a client deletes every request it made, approved ones included, so none outlives it into a client registered again under the same id.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/authorization_requests/mod.rs SqliteGrantTx::delete_requests_for_client}}
+
+A reset of the server's access deletes every request of every flow, one from a client no row holds included.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/authorization_requests/mod.rs SqliteGrantTx::delete_every_request tests="tests::delete_every_request_leaves_none_of_any_flow"}}

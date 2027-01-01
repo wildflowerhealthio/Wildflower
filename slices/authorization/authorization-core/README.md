@@ -134,6 +134,11 @@ codes, 90 days for the lineage). See the
 - `/authorization/browser-sessions`, `/authorization/browser-sessions/:sid` —
   list the live browser sessions, the caller's marked `heldByCaller`, and
   revoke one, which ends everything minted under it.
+- `/authorization/resets` — start the server's access over: `approvals`
+  deletes every standing grant, pending request, code and launch, ends every
+  token and refresh family, and revokes every browser session but the
+  caller's; `approvals_and_apps` also deletes every client the server doesn't
+  keep. It ends the caller's own bearer, so the caller signs in again.
 - `/oauth/sign-out` — a browser ending its own browser session (a form post
   authenticated by its `__Host-browser_session` cookie): the session is
   revoked, the cookie cleared, and the browser sent on to the launcher. See

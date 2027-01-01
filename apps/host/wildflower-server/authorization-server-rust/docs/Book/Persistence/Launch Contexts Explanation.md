@@ -41,3 +41,9 @@ The mint calls it before each insert, so the table holds only live launches and 
 Deleting a client deletes the launches bound to it, so none fixes the patient for a client registered again under the same id. A launch any client may consume stays.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/launch_contexts.rs SqliteGrantTx::delete_launch_contexts_for_client}}
+
+#### `delete_every_launch_context`
+
+A reset of the server's access deletes every launch, one any client may consume included.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/launch_contexts.rs SqliteGrantTx::delete_every_launch_context tests="tests::delete_every_launch_context_takes_bound_and_unbound_alike"}}

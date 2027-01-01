@@ -31,7 +31,7 @@ Two clients are **essential** (see [`is_essential_client`](<../Domain/Client Exp
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/lib.rs BROWSER_SESSION_CLIENT_ID}}
 
-**Two more clients are the Owner's way in from a browser**, the Launcher's and the Authorization app's. The apps compile their ids in, so the ids are constants here too, and seeding [ensures](<Seeding Explanation.md#item-ensure_launcher_client>) a client under each for the launcher and Authorization app the host is configured with.
+**Two more clients are the Owner's way in from a browser**, the Launcher's and the Authorization app's. The apps compile their ids in, so the ids are constants here too, and seeding [ensures](<../Domain/Client Explanation.md#item-HostEnsuredApps--define_clients>) a client under each for the launcher and Authorization app the host is configured with.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/lib.rs LAUNCHER_CLIENT_ID}}
 

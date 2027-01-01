@@ -788,6 +788,30 @@ The helpers of [Token Revocation](<Token Revocation Explanation.md>).
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/token_revocation.rs assert_refresh_revoked}}
 
+## `integration::access_resets`
+
+The helpers of [Access Resets](<Access Resets Explanation.md>).
+
+### `AUTHORIZATION_APP_SCOPES`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs AUTHORIZATION_APP_SCOPES}}
+
+### `APPROVE_READ`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs APPROVE_READ}}
+
+### `post_reset`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs post_reset}}
+
+### `gate_status`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs gate_status}}
+
+### `authorization_app_signed_in`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs authorization_app_signed_in}}
+
 ## `integration::cache_suppression`
 
 The helpers of [Cache Suppression](<Cache Suppression Explanation.md>).
