@@ -1,15 +1,28 @@
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  type HomeScreen,
+  HomeScreen,
   readSetUpApps,
   type SetUpApp,
   withoutAppsNotSetUp,
 } from '@wildflowerhealthio/apps-core-js'
-import { Effect, Option } from 'effect'
+import { Array, Effect, Option, Order } from 'effect'
 import { useEffect, useRef } from 'react'
 
 import { SET_UP_APPS_QUERY_KEY } from '../set-up-apps/set-up-apps-query.ts'
 import { useHomeScreenChanges } from './home-screen-changes.ts'
+
+/**
+ * What a try at taking apps off answers to, by content alone: the apps the
+ * list names, in any order, and the apps the home screen holds.
+ */
+const tryKeyOf = (homeScreen: HomeScreen.Type, setUpApps: readonly SetUpApp[]): string =>
+  JSON.stringify([
+    Array.sort(
+      Array.map(setUpApps, ({ softwareId }) => softwareId),
+      Order.string
+    ),
+    Array.map(HomeScreen.appsOf(homeScreen), ({ softwareId }) => softwareId),
+  ])
 
 /**
  * Takes the apps that aren't set up on the server off the home screen
@@ -20,8 +33,10 @@ import { useHomeScreenChanges } from './home-screen-changes.ts'
  * server's list of clients afresh once the home screen it changes is read,
  * keeps what it read for the page, and takes off only what that read lacks,
  * over the version read. A read that fails takes nothing off. It is the
- * launcher's own tidying, so no page says when it isn't saved; the next
- * read of the list tries again.
+ * launcher's own tidying, so no page says when it isn't saved. It is tried
+ * once for each answer the server gives, by content: again only once the
+ * list names other apps, or the home screen holds other apps, never because
+ * a failed save read the same ones back.
  */
 const useAppsNotSetUpTakenOff = (
   homeScreen: HomeScreen.Type,
@@ -32,10 +47,11 @@ const useAppsNotSetUpTakenOff = (
   const shownSetUpApps = Option.getOrNull(setUpApps)
   const holdsAppsNotSetUp =
     shownSetUpApps !== null && withoutAppsNotSetUp(homeScreen, shownSetUpApps) !== homeScreen
-  const lookedFor = useRef<readonly SetUpApp[] | null>(null)
+  const triedFor = useRef<string | null>(null)
+  const tryKey = tryKeyOf(homeScreen, shownSetUpApps ?? [])
   useEffect(() => {
-    if (!holdsAppsNotSetUp || lookedFor.current === shownSetUpApps) return
-    lookedFor.current = shownSetUpApps
+    if (!holdsAppsNotSetUp || triedFor.current === tryKey) return
+    triedFor.current = tryKey
     changeHomeScreenReading((current) =>
       readSetUpApps.pipe(
         Effect.tap((freshSetUpApps) =>
@@ -45,7 +61,7 @@ const useAppsNotSetUpTakenOff = (
         Effect.orElseSucceed(() => current)
       )
     )
-  }, [holdsAppsNotSetUp, shownSetUpApps, changeHomeScreenReading, queryClient])
+  }, [holdsAppsNotSetUp, tryKey, changeHomeScreenReading, queryClient])
 }
 
 export { useAppsNotSetUpTakenOff }

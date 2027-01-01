@@ -1,5 +1,11 @@
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import {
   HomeScreen,
@@ -567,6 +573,43 @@ describe('tiles', () => {
       Option.some(HomeScreen.make([appCatalog, serverDocs, clinic])),
       [{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }],
     ])
+  })
+})
+
+describe('taking apps that left the server off the home screen', () => {
+  test('is tried once for an answer of the server, not again and again while its save keeps failing', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    const requests = stubServer((request) =>
+      request.method === 'PUT'
+        ? new Response(null, { status: 503 })
+        : server(store, () => [APP_CATALOG])(request)
+    )
+    renderWithQueryClient(<HomeUnderTest />)
+
+    // The one try: a fresh read of the list, then the write that fails, then
+    // the home screen read again, which still holds the app.
+    await waitFor(() => {
+      expect(sent(requests).filter((request) => request === 'PUT /Basic/home')).toHaveLength(1)
+    })
+    await waitFor(() => {
+      expect(sent(requests).filter((request) => request === 'GET /Basic')).toHaveLength(2)
+    })
+    // Anchored to a later, unrelated read: focus reads the list again, and
+    // the same answer starts no second try.
+    act(() => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    await waitFor(() => {
+      expect(
+        sent(requests).filter((request) => request === 'GET /authorization/clients').length
+      ).toBeGreaterThanOrEqual(3)
+    })
+    act(() => {
+      focusManager.setFocused(undefined)
+    })
+    await screen.findByRole('link', { name: 'Wildflower App Catalog' })
+    expect(sent(requests).filter((request) => request === 'PUT /Basic/home')).toHaveLength(1)
   })
 })
 
