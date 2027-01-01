@@ -85,11 +85,12 @@ const isPresumedOnePerson = ({
   IncomingResource.resourceTypeOf(first) === 'Practitioner' ||
   MatchGrade.isPresumedMatch(MatchBasis.gradeOf(basis))
 
-/** A name written only as text, with the family and given names read from it (`HumanName.partsOf`); any other as it is. */
+/** A name written only as text, with the family name, given names and suffixes ("Jr") read from it (`HumanName.partsOf`); any other as it is. */
 const withPartsRead = (name: typeof HumanName.Schema.Type): typeof HumanName.Schema.Type =>
   Option.match(HumanName.partsOf(name), {
     onNone: () => name,
-    onSome: ({ family, given }) => (name.family === null ? { ...name, family, given } : name),
+    onSome: ({ family, given, suffix }) =>
+      name.family === null ? { ...name, family, given, suffix: [...name.suffix, ...suffix] } : name,
   })
 
 /** `resource` with each name of a person in parts ({@link withPartsRead}). */

@@ -234,6 +234,7 @@ describe('SamePersonQuestion.questionsAmong', () => {
   it.each([
     [['Dr. Smith', 'Anna Smith', 'Ben Smith'], []],
     [['J. Smith', 'John Smith', 'Jane Smith'], []],
+    [['John Smith Jr', 'John Smith Sr'], []],
     [
       ['Dr. Smith', 'J. Smith', 'John Smith'],
       ['Dr. Smith', 'J. Smith', 'John Smith'],
