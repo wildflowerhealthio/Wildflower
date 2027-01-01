@@ -136,8 +136,8 @@ second start, which the plugin doesn't pass on, so the window stays where it is.
 
 `host.lock` stays when the process ends; the OS releases the lock however the
 process ends. On a filesystem that can't lock at all, the start goes ahead with
-a warning in the log, and only the plugin is left to stop a second one; any
-other failure to open or lock the file stops the start.
+a warning in the log, and only the plugin, where there is one, is left to stop
+a second process; any other failure to open or lock the file stops the start.
 
 iOS and Android run one process per app: neither mechanism is built there.
 

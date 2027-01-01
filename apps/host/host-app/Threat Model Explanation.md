@@ -79,7 +79,7 @@ the tunnel token together.
 
 On Windows and Linux an ordinary second start of the host brings the running
 copy's window forward and exits, and on every desktop the data root's lock stops
-any other second process
+any other second process where the filesystem can lock
 ([One host process on the desktop](./Data%20Directory%20Explanation.md#one-host-process-on-the-desktop)).
 Both guard against an accident and neither is a boundary: a program of the same
 account can read the data root without asking for the lock, and can make the

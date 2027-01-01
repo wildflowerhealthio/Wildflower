@@ -71,9 +71,9 @@ pub const SNIFFER_DISPOSED: &str = "SnifferDisposed";
 pub const OPEN_FAILED: &str = "OpenFailed";
 
 /// Window label assigned to the main React SPA webview by
-/// `apps/host/host-app/src-tauri/tauri.conf.json`. Re-exported so
-/// integration tests can drift-guard against a config rename; not
-/// referenced at runtime in this crate (the sniffer opens as a peer
+/// `apps/host/host-app/src-tauri/tauri.conf.json`. The host app finds its
+/// window by it when it is started a second time, and holds it to the config
+/// in a test; not referenced at runtime in this crate (the sniffer opens as a peer
 /// top-level window — the plugin's `native-webview` window — not a child of the
 /// main window).
 pub const MAIN_WINDOW_LABEL: &str = "main";

@@ -82,7 +82,9 @@ tauri-plugin-background-service = "=1.0.1"
 tauri-plugin-single-instance = "2"
 
 # Reads the session bus address before the single-instance plugin does, which
-# panics on one it can't read. The requirement is the plugin's own.
+# panics on one it can't read. Keep the requirement the plugin's own, so both
+# read it with the same zbus; drop it, and the check, once the plugin is on
+# 2.5.4, which starts without the bus.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "5.9"
 
