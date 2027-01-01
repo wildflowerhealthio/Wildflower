@@ -30,6 +30,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use bytes::Bytes;
 use http::header::{self, HeaderMap};
 use http::{Method, Request, StatusCode};
@@ -951,6 +953,83 @@ async fn a_patient_scope_reaches_only_the_patient_the_token_names() {
                 assert_eq!(entries, found, "{case}, {parameter}: {}", searched.text());
             }
         }
+    }
+
+    shut_down(&shutdown, serving).await;
+}
+
+/// A `patient/` read of `DocumentReference` downloads the image files of the
+/// patient the token names, as Imaging does, and another patient's is refused
+/// with none of its bytes.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_patient_scope_downloads_only_the_named_patient_s_image_files() {
+    let server_dir = tempfile::tempdir().expect("temp server folder");
+    let shutdown = CancellationToken::new();
+    let (tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    let writer = client_token(
+        server_dir.path(),
+        SERVER_ORIGIN,
+        &["system/*.cruds".to_owned()],
+    );
+    let image_of = |patient: &str| format!("DICM image of {patient}");
+    for patient in ["ada", "grace"] {
+        let subject = serde_json::json!({ "reference": format!("Patient/{patient}") });
+        for (path, body) in [
+            (
+                format!("/Patient/{patient}"),
+                serde_json::json!({ "resourceType": "Patient", "id": patient }),
+            ),
+            (
+                format!("/DocumentReference/{patient}-image"),
+                serde_json::json!({
+                    "resourceType": "DocumentReference",
+                    "id": format!("{patient}-image"),
+                    "status": "current",
+                    "subject": subject,
+                    "content": [{
+                        "attachment": {
+                            "contentType": "application/dicom",
+                            "data": STANDARD.encode(image_of(patient)),
+                        },
+                    }],
+                }),
+            ),
+        ] {
+            let stored = tunnel
+                .send(with_json(
+                    request(Method::PUT, &path)
+                        .header(header::AUTHORIZATION, format!("Bearer {writer}")),
+                    &body,
+                ))
+                .await;
+            assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
+        }
+    }
+
+    let bearer = client_token_for_patient(
+        server_dir.path(),
+        SERVER_ORIGIN,
+        &["patient/DocumentReference.rs".to_owned()],
+        Some("ada"),
+    );
+    let own = tunnel
+        .send(get_with_bearer("/api/dicom/files/ada-image", &bearer))
+        .await;
+    assert_eq!(own.status, StatusCode::OK, "{}", own.text());
+    assert_eq!(own.text(), image_of("ada"));
+
+    let other = tunnel
+        .send(get_with_bearer("/api/dicom/files/grace-image", &bearer))
+        .await;
+    assert_eq!(other.status, StatusCode::FORBIDDEN, "{}", other.text());
+    assert_eq!(other.json()["error"], "DicomFileForbidden");
+    let refusal = other.text();
+    for file in [image_of("grace"), STANDARD.encode(image_of("grace"))] {
+        assert!(
+            !refusal.contains(&file),
+            "the refusal carries the file: {refusal}"
+        );
     }
 
     shut_down(&shutdown, serving).await;

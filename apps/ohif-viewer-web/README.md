@@ -93,6 +93,14 @@ together. `?client_id=` on the launch URL or a value saved from the SMART
 Preferences panel still overrides the client ID, for launching from another FHIR
 server.
 
+The scopes are `patient/` reads of `Patient`, `ImagingStudy` and
+`DocumentReference`, because the viewer shows one person: the token reaches
+only the patient it names, and when the launch names nobody the consent card
+asks who it is for. The image download, `GET /api/dicom/files/{id}`
+(`slices/ohif-server-rust`), takes a `patient/` or `user/` read of
+`DocumentReference` and reads the file with the caller's own token, so the FHIR
+server refuses another patient's file.
+
 ### Dev build
 
 `vp run -F @wildflowerhealthio/ohif-viewer-web dev` previews `dist/` on the port
