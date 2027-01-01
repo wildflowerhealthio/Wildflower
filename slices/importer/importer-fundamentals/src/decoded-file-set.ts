@@ -25,19 +25,42 @@ import * as ProvisionalId from './provisional-id.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
 
-// SKETCH (source files). `PickedFileIdentity` and `unidentified` go. A picked
-// file no longer says what it identifies as for Place to write on a source
-// file: the decode writes the source file, `masterIdentifier` and all
-// (`SourceFile.of`). `Type.pickedFiles` holds the picked files themselves.
+// SKETCH (source files). A source file is the `DocumentReference` that stores
+// one picked file's bytes. Each format's decode writes its own, as decoded
+// records of the file set, and from there on they are records like any
+// other: nothing after the decode knows a source file from a prescription.
+// There is no shared builder; a format writes the resource as it writes its
+// Patient.
 //
-// `Type.sectionedList` holds the set's source files among its records, in
-// whichever section the format puts them: DICOM's in the study's section,
-// LifeLabs' in a section of its own before the reports. "A set's source files
-// are minted by Place, never decoded" turns round: always decoded, and Place
-// mints nothing.
+// So `Type.sectionedList` holds the set's source files among its records, in
+// whichever section the format puts them. "A set's source files are minted by
+// Place, never decoded" turns round: always decoded, and Place mints nothing.
+// A decode chooses how many there are: one for each picked file ordinarily,
+// one for each patient a file names if the format says so, or none.
 //
-// A set may hold no source file at all, and then nothing of it is stored but
-// its records.
+// `PickedFileIdentity` and `unidentified` go; `Type.pickedFiles` holds the
+// picked files themselves. What a file identifies itself as is an identifier
+// on the source file its decode writes.
+//
+// What makes two picked files one stored file is said with identifiers, as
+// for any record, and each format chooses them:
+// - the id the file states of itself, where it has one (DICOM: the SOP
+//   Instance UID), which is the record's own id at its source
+//   (`DecodedRecord.sourceRecordId`), so copies of it join and importing it
+//   again updates the one document;
+// - the hash of its bytes, as an identifier that matching reads. Whether it
+//   is also the record's own id for a file that states none (a HAR) is that
+//   format's line.
+// The file's name is the attachment's `title` and no identifier: two
+// different files are both called `results.pdf`.
+//
+// Matching a stored file by what it points at (its patient, its study or
+// reports) is not drawn. It would be matching rules for `DocumentReference`
+// in fhir-r4, and needs nothing here to change.
+//
+// A source file's id is derived as any record's is, so it is no longer the
+// hash of bytes and name. A file stored before this is not found by id when
+// imported again; it is stored once more.
 /**
  * One picked file of a set, beside what its own content identifies it as.
  *

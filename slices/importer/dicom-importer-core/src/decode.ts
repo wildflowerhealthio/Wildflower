@@ -281,28 +281,33 @@ const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
  */
 // SKETCH (source files). `linkToPatientAndStudy` goes, and so do
 // `addGridfsFileIds` and `sourceFileIdsByIdentity` in `dicom-importer.ts`.
-// `decodeStudy` makes one source file for each picked file of the study:
+// `decodeStudy` writes one source file for each picked file of the study, a
+// decoded record whose resource is:
 //
-//   SourceFile.of(pickedFile, sourceFileFormat, {
-//     storedFor: Option.none(),
-//     fields: {
-//       subject: <the study's Patient, named as the ImagingStudy names it>,
-//       context: { related: [<the ImagingStudy, displayed by the section title>] },
-//       masterIdentifier: sopInstanceIdentifier(header.sopInstanceUid),
-//       date: <the file's own content date and time, when it states one>,
-//       description: "DICOM image: CT Chest, series 2, instance 14",
-//     },
-//   })
+//   DocumentReference
+//     type, category   the format's coding (`sourceFileFormat`)
+//     identifier       the SOP Instance UID (its `sourceRecordId` too),
+//                      then the hash of the file's bytes
+//     subject          the study's Patient, named as the ImagingStudy names it
+//     context.related  the ImagingStudy, displayed by the section title
+//     date             the file's own content date and time, when stated
+//     description      "DICOM image: CT Chest, series 2, instance 14"
+//     content          the bytes, their hash, size, and the file's name
 //
-// Each `ImagingStudy` instance's `gridfsFileId` is written here, from the
-// source file made for that instance's file (`SourceFile.referenceTo`), so no
-// instance can name a file that is not there and `SourceFileNotFound` has no
-// case left. When two picked files carry one SOP Instance UID the instance
-// names the one with the smallest id, as today.
+// Two picked files with one SOP Instance UID are then one record, joined by
+// Group as copies of any record are, the newest file set's taken.
+//
+// Each `ImagingStudy` instance's `gridfsFileId` is the id of the source file
+// of that instance's file. It is text and no reference, so nothing lands it:
+// the decode derives the id itself (`ProvisionalId.derived` from the SOP
+// Instance UID), which is the one place a decode knows how ids are derived.
+// `SourceFileNotFound` has no case left. If the source file is not added, or
+// goes into a server document under another id, the instance still holds the
+// derived id.
 //
 // `meta.source`: the Patient and the `ImagingStudy` are read from every file
-// of the study, so they name the source file with the smallest id, as today,
-// by DICOM's own choice.
+// of the study, so they name the source file with the smallest SOP Instance
+// UID, by DICOM's own choice.
 const linkToPatientAndStudy = (
   sourceFile: PickedFile.SourceFile,
   studyResources: SectionedList.Type<FhirResourceWithId>

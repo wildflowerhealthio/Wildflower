@@ -173,18 +173,18 @@ const sourceFileFormat = {
   descriptionPrefix: `${display.title}: `,
 }
 
-// SKETCH (source files). The decode makes one source file for the capture,
-// with no `subject`, as today:
+// SKETCH (source files). The decode writes one source file for the capture,
+// with no `subject`, as today, a decoded record whose resource is:
 //
-//   SourceFile.of(pickedFile, sourceFileFormat, {
-//     storedFor: Option.none(),
-//     fields: {
-//       date: <when the capture's last response began>,
-//       description: "HAR archive: rexall.har (rexall.ca, 42 responses)",
-//     },
-//   })
+//   DocumentReference
+//     type, category   the format's coding (`sourceFileFormat`)
+//     securityLabel    raw
+//     identifier       the hash of the file's bytes
+//     date             when the capture's last response began
+//     description      "HAR archive: rexall.har (rexall.ca, 42 responses)"
+//     content          the bytes, their hash, size, and the file's name
 //
-// and every record is `SourceFile.readFrom` it. It could be stored for each
+// and every record names it in `meta.source`. It could be stored for each
 // patient it names, as #2198 did on main. It is not drawn that way: a
 // capture is stored raw, cookies and portal tokens included, and filed under
 // a patient it is readable by any app granted that patient's documents. That

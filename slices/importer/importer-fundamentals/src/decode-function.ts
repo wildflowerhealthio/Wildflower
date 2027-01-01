@@ -54,10 +54,10 @@ type Type<in TSettings, TFormat extends string, out R = never> = <P extends Pick
 
 // SKETCH (source files). `Type` and `Config.decodeFileSet` take
 // `PickedFile.WithContentHash`, no longer any `P extends PickedFile.Type`:
-// the decode builds source files, whose identifier holds the content hash.
-// `claimPicks` already hashes every pick before its format's decode runs, so
-// no caller changes. `DecodedFileSet.Type` and `FormatDecode.Decoded` lose
-// their `P` with it.
+// the decode writes source files, whose attachment and identifier hold the
+// content hash. `claimPicks` already hashes every pick before its format's
+// decode runs, so no caller changes. `DecodedFileSet.Type` and
+// `FormatDecode.Decoded` lose their `P` with it.
 /** What {@link make} needs of a format, `R` being what its `decodeFileSet` requires. */
 interface Config<TFormat extends string, TSettings, R = never> {
   readonly format: TFormat

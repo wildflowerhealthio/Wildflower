@@ -262,12 +262,11 @@ const wireOf = (
   }
 }
 
-// SKETCH (source files). `mintSourceFile` and `wireOf` move to
-// `SourceFile.of`, which returns a decoded record with no id: Place derives
-// the id, as for any record. The `Format` service goes with them; the codec
-// `FromDocumentReference` takes the format's constants as an argument and
-// keeps only its read leg (a stored source file back to a picked file), as
-// nothing encodes a picked file outside a decode any more.
+// SKETCH (source files). `mintSourceFile` and `wireOf` go: each format's
+// decode writes its own `DocumentReference`. The `Format` service goes with
+// them; the codec `FromDocumentReference` takes the format's constants as an
+// argument and keeps only its read leg (a stored source file back to a
+// picked file), as nothing encodes a picked file any more.
 /**
  * Mint the source file `picked` is stored as, under its content hash: decide
  * its id, and build the resource.

@@ -19,23 +19,23 @@ const display = {
   description: 'Import lab results from a LifeLabs report PDF.',
 }
 // SKETCH (source files). The decode stores the PDF once for each Patient it
-// decodes to, the whole file each time:
+// decodes to, the whole file each time, a decoded record whose resource is:
 //
-//   SourceFile.of(pickedFile, sourceFileFormat, {
-//     storedFor: <None when the PDF names one patient; else that Patient's
-//                 file-set-scoped key>,
-//     fields: {
-//       subject: <that Patient>,
-//       context: { related: [<each DiagnosticReport of that patient>] },
-//       author: [<the ordering Practitioner each report prints>],
-//       date: <the latest "Reported on" among that patient's reports>,
-//       description: "LifeLabs report: results.pdf" (", for TYRA BANKS" when
-//                    the PDF names several people),
-//     },
-//   })
+//   DocumentReference
+//     type, category   the format's coding (`sourceFileFormat`)
+//     identifier       the hash of the file's bytes
+//     subject          that Patient
+//     context.related  each DiagnosticReport of that patient
+//     author           the ordering Practitioner each of those reports prints
+//     date             the latest "Reported on" among them
+//     description      "LifeLabs report: results.pdf", and ", for TYRA BANKS"
+//                      when the PDF names several people
+//     content          the bytes, their hash, size, and the file's name
 //
-// Each report and result is `SourceFile.readFrom` its own patient's source
-// file. A PDF that names one patient keeps the id its source file has today.
+// A PDF states no id of its own, so its source file has no `sourceRecordId`:
+// it is a record of its own in each import, found on the server by its hash,
+// with its patient compared as for any record. Each report and result names
+// its own patient's source file in `meta.source`.
 const sourceFileFormat = {
   coding: { system: LIFELABS_SYSTEM, code: LIFELABS_PDF_SOURCE_FILE_CODE },
   contentType: 'application/pdf',
