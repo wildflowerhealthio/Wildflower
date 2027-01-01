@@ -2,6 +2,7 @@ import { CheckboxGroup } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
 import { patientOptionLineOf, type PatientOption } from './patient-option.ts'
+import { tickedPatientIdsAfterToggle } from './ticked-patient-ids.ts'
 
 interface PatientChecklistProps {
   /** The checklist's accessible name. */
@@ -10,14 +11,16 @@ interface PatientChecklistProps {
   /** The ticked patients' ids. */
   readonly value: readonly string[]
   /**
-   * A patient whose tick is on and can't be taken off, whether or not `value`
-   * holds them, or `null` when every tick is the reader's to change.
+   * The patients whose ticks are on and can't be taken off, whether or not
+   * `value` holds them. Empty when every tick is the reader's to change.
    */
-  readonly fixedPatientId: string | null
+  readonly fixedPatientIds: readonly string[]
+  /** Why the fixed ticks can't be taken off, said on each of them. */
+  readonly fixedReason?: string
   /**
    * Called with the ticked patients' ids after a tick changes: those of
    * `patients`, in their order, so the same ticks are always the same list.
-   * The fixed patient is among them.
+   * The fixed patients are among them.
    */
   readonly onChange: (patientIds: readonly string[]) => void
   readonly className?: string
@@ -32,12 +35,12 @@ const PatientChecklist = ({
   label,
   patients,
   value,
-  fixedPatientId,
+  fixedPatientIds,
+  fixedReason,
   onChange,
   className,
 }: PatientChecklistProps): JSX.Element => {
-  const isTicked = (patientId: string): boolean =>
-    patientId === fixedPatientId || value.includes(patientId)
+  const isFixed = (patientId: string): boolean => fixedPatientIds.includes(patientId)
   return (
     <CheckboxGroup
       className={className}
@@ -45,17 +48,21 @@ const PatientChecklist = ({
       items={patients.map((patient) => ({
         id: patient.id,
         label: patientOptionLineOf(patient),
-        checked: isTicked(patient.id),
-        locked: patient.id === fixedPatientId,
+        checked: isFixed(patient.id) || value.includes(patient.id),
+        locked: isFixed(patient.id),
         disabled: false,
+        reason: isFixed(patient.id) ? fixedReason : undefined,
       }))}
       onToggle={(toggledId) => {
         onChange(
-          patients
-            .map((patient) => patient.id)
-            .filter((patientId) =>
-              patientId === toggledId ? !isTicked(patientId) : isTicked(patientId)
-            )
+          tickedPatientIdsAfterToggle(
+            {
+              listedPatientIds: patients.map((patient) => patient.id),
+              tickedPatientIds: value,
+              fixedPatientIds,
+            },
+            toggledId
+          )
         )
       }}
     />

@@ -3,24 +3,26 @@
 The controls a page chooses patients with. Each is presentational: the page
 that shows one reads the patients itself, says so while they load or when the
 read fails, and hands the control the patients as `PatientOption`s. So the
-same control serves a page that reads over a browser session (the
-authorization server's consent card) and one that reads over a SMART
-connection.
+same control can serve a page that reads over a browser session and one that
+reads over a SMART connection.
 
 ## Exports
 
 - `PatientOption` — one patient to choose: `id` (the FHIR `Patient` id),
   `displayName`, and `birthDate` where the page has read it.
-  `patientOptionLineOf` is the line every control shows for one:
-  `Name · born YYYY-MM-DD`, or the name alone.
+  `patientOptionLineOf` is the line a patient is shown as,
+  `Name · born YYYY-MM-DD` or the name alone, and `bornLineOf` its
+  `born YYYY-MM-DD`. `smart-app-react`'s patient line and picker rows say
+  both through them.
 - `PatientRadioGroup({ legend, patients, value, onChange, onChooseNoPatient? })`
   — pick one patient. With `onChooseNoPatient` the radios lead with "No
   patient", chosen while `value` is `null`; without it nothing is chosen
   until a patient is.
-- `PatientChecklist({ label, patients, value, fixedPatientId, onChange })` —
-  tick any number of patients. `fixedPatientId` names one whose tick is on and
-  can't be taken off. `onChange` gets the ticked ids in `patients`' order, and
-  only ids the checklist shows.
+- `PatientChecklist({ label, patients, value, fixedPatientIds, fixedReason?, onChange })`
+  — tick any number of patients. `fixedPatientIds` names those whose ticks
+  are on and can't be taken off, and `fixedReason` says why on each of them.
+  `onChange` gets the ticked ids in `patients`' order, and only ids the
+  checklist shows.
 
 ## Guardrails
 
@@ -29,8 +31,9 @@ connection.
   words.
 - **Built on `react-tundraish`'s `RadioGroup` and `CheckboxGroup`**: native
   inputs, with no styles of this package's own.
-- **One option shape.** A new control here takes `PatientOption`s, and a page
-  fills `birthDate` rather than folding it into `displayName`.
+- **One option shape.** A new control here takes `PatientOption`s. A birth
+  date goes in `birthDate`, never folded into `displayName`, so every control
+  says it the same way.
 
 ## References
 

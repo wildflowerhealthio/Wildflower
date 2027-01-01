@@ -4,5 +4,5 @@
  */
 
 export { PatientChecklist, type PatientChecklistProps } from './patient-checklist.tsx'
-export { patientOptionLineOf, type PatientOption } from './patient-option.ts'
+export { bornLineOf, patientOptionLineOf, type PatientOption } from './patient-option.ts'
 export { PatientRadioGroup, type PatientRadioGroupProps } from './patient-radio-group.tsx'

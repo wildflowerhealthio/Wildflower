@@ -21,7 +21,7 @@ const tick = (name: string): HTMLInputElement =>
 
 const renderChecklist = (
   value: readonly string[],
-  fixedPatientId: string | null
+  fixedPatientIds: readonly string[]
 ): { readonly onChange: ReturnType<typeof vi.fn<(patientIds: readonly string[]) => void>> } => {
   const onChange = vi.fn<(patientIds: readonly string[]) => void>()
   render(
@@ -29,7 +29,8 @@ const renderChecklist = (
       label="Specific patients"
       patients={[lovelace, hopper, turing]}
       value={value}
-      fixedPatientId={fixedPatientId}
+      fixedPatientIds={fixedPatientIds}
+      fixedReason="Opened for them"
       onChange={onChange}
     />
   )
@@ -38,7 +39,7 @@ const renderChecklist = (
 
 describe('PatientChecklist', () => {
   test("a tick hands back the ticked patients in the list's order, whatever order they were ticked in", async () => {
-    const { onChange } = renderChecklist(['turing'], null)
+    const { onChange } = renderChecklist(['turing'], [])
 
     expect(tick('Alan Turing').checked).toBe(true)
     expect(tick('Ada Lovelace').checked).toBe(false)
@@ -48,25 +49,28 @@ describe('PatientChecklist', () => {
   })
 
   test('taking a tick off hands back the rest', async () => {
-    const { onChange } = renderChecklist(['lovelace', 'hopper'], null)
+    const { onChange } = renderChecklist(['lovelace', 'hopper'], [])
 
     await userEvent.setup().click(tick('Grace Hopper · born 1906-12-09'))
 
     expect(onChange.mock.calls).toEqual([[['lovelace']]])
   })
 
-  test("the fixed patient's tick is on, can't be taken off, and is handed back with any other", async () => {
-    const { onChange } = renderChecklist([], 'hopper')
+  test("fixed patients' ticks are on, can't be taken off, say why, and are handed back with any other", async () => {
+    const { onChange } = renderChecklist(['lovelace'], ['hopper', 'lovelace'])
 
-    expect(tick('Grace Hopper · born 1906-12-09').checked).toBe(true)
-    expect(tick('Grace Hopper · born 1906-12-09').disabled).toBe(true)
+    for (const fixedName of ['Ada Lovelace', 'Grace Hopper · born 1906-12-09']) {
+      expect(tick(fixedName).checked).toBe(true)
+      expect(tick(fixedName).disabled).toBe(true)
+    }
+    expect(screen.getAllByTitle('Opened for them')).toHaveLength(2)
     await userEvent.setup().click(tick('Alan Turing'))
 
-    expect(onChange.mock.calls).toEqual([[['hopper', 'turing']]])
+    expect(onChange.mock.calls).toEqual([[['lovelace', 'hopper', 'turing']]])
   })
 
   test("a ticked id the list doesn't show is not handed back", async () => {
-    const { onChange } = renderChecklist(['babbage', 'lovelace'], null)
+    const { onChange } = renderChecklist(['babbage', 'lovelace'], [])
 
     await userEvent.setup().click(tick('Alan Turing'))
 

@@ -15,9 +15,15 @@ interface PatientOption {
   readonly birthDate?: string
 }
 
-/** The line a control shows for `patient`: `Name · born YYYY-MM-DD`, or the name alone. */
-const patientOptionLineOf = ({ displayName, birthDate }: PatientOption): string =>
-  birthDate === undefined ? displayName : `${displayName} · born ${birthDate}`
+/** How a birth date is said beside a patient's name: `born YYYY-MM-DD`. */
+const bornLineOf = (birthDate: string): string => `born ${birthDate}`
 
-export { patientOptionLineOf }
+/** The line a patient is shown as: `Name · born YYYY-MM-DD`, or the name alone. */
+const patientOptionLineOf = ({
+  displayName,
+  birthDate,
+}: Pick<PatientOption, 'displayName' | 'birthDate'>): string =>
+  birthDate === undefined ? displayName : `${displayName} · ${bornLineOf(birthDate)}`
+
+export { bornLineOf, patientOptionLineOf }
 export type { PatientOption }
