@@ -47,8 +47,9 @@ pub struct CodeRequest {
     /// The SMART App Launch `launch` value the request consumed, or `None`
     /// for a plain OAuth request.
     pub launch: Option<String>,
-    /// The patient the consumed launch binds, if any: a bare `Patient` id,
-    /// as a token's `patient` carries it. An approval must name this patient
+    /// The patient the consumed launch binds, if any: a bare `Patient` id
+    /// (see [`LaunchContext`](crate::domain::launch_context::LaunchContext)).
+    /// An approval must name this patient
     /// ([`CodeRequest::admits_patient`]).
     pub launch_bound_patient: Option<String>,
     /// The requested scopes a standing grant already covered when it parked;
