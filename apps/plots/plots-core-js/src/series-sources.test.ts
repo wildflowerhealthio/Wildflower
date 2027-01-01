@@ -155,6 +155,7 @@ describe('readRecord', () => {
       metformin('mr-1', {}),
       metformin('mr-undated', { authoredOn: undefined }),
       metformin('mr-cancelled', { status: 'cancelled' }),
+      metformin('mr-no-dose', { dosageInstruction: [] }),
     ]
     const observationReading = observationSource.read(observations)
     const medicationReading = medicationSource.read(medicationRequests)
@@ -167,6 +168,6 @@ describe('readRecord', () => {
       'o:http://loinc.org|2339-0|mmol/L',
       'm:metformin tablet|mg|administration',
     ])
-    expect(counts).toEqual({ undated: 1, retracted: 2, dropped: 1 })
+    expect(counts).toEqual({ undated: 1, retracted: 2, dropped: 2 })
   })
 })
