@@ -1046,7 +1046,7 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
   const launchPatientLine = (): string | null =>
     within(screen.getByRole('group', { name: 'Patient' })).getByText(/^Opened for/).textContent
 
-  /** A request for `patient/Observation.r` from an app already allowed `patient/*.cruds` for Ada. */
+  /** A request for `scopes`, launched for Grace, from an app already allowed `patient/*.cruds` for Ada. */
   const launchedForGraceBesideAda = (scopes: readonly string[]): OAuthConsentResource =>
     makeConsent({
       scopes,
