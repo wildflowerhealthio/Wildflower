@@ -240,8 +240,8 @@ async fn a_patient_scope_reads_what_a_prescription_names() {
     }
 }
 
-/// Reading a record that names no patient takes a `patient/` scope that reads its type, and a
-/// token that names a patient.
+/// Reading a record that names no patient takes a `patient/` scope that reads
+/// its type, and a token that names a patient.
 #[tokio::test]
 async fn a_patientless_record_is_refused_without_a_scope_for_its_type_or_a_patient() {
     let (router, _db) = router_holding_grace_s_prescription().await;
@@ -270,14 +270,18 @@ async fn a_patientless_record_is_refused_without_a_scope_for_its_type_or_a_patie
     );
 }
 
-/// The read by id is all a `patient/` scope gains: it lists no such
-/// records, reads no history, writes none, exports none, and reaches no other patient
-/// or type outside the compartment.
+/// The read by id is all a `patient/` scope gains: it lists no such records,
+/// reads no history, writes none, exports none, and reaches no other patient or
+/// type outside the compartment.
 #[tokio::test]
 async fn a_patient_scope_gains_only_the_read_by_id_of_a_patientless_record() {
     let (router, _db) = router_holding_grace_s_prescription().await;
     let graces_app = "grace patient/*.cruds";
 
+    assert_eq!(
+        status_of_get(&router, "/Medication/grace-medicine", graces_app).await,
+        StatusCode::OK
+    );
     for target in [
         "/Medication",
         "/Practitioner?_id=grace-prescriber",

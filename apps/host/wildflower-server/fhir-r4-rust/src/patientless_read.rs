@@ -8,12 +8,12 @@
 //! read one of them by id, if it covers the type.
 //!
 //! [`mark_patientless_read`] runs in front of HFS and marks the request it
-//! passes on; HFS's bearer provider, which sees only the token, adds
-//! the one scope ([`with_patientless_read`]) to the principal of a marked
-//! request. The mark is a task-local set from the method and path alone: no
-//! header, query or body sets it. A request that isn't marked keeps the token's
-//! own scopes. Search, history, writes, `$export` and the entries of a batch are
-//! never marked: HFS judges those by the token alone.
+//! passes on; HFS's bearer provider, which sees only the token, adds the one
+//! scope ([`with_patientless_read`]) to the principal of a marked request. The
+//! mark is a task-local set from the method and path alone: no header, query or
+//! body sets it. A request that isn't marked keeps the token's own scopes.
+//! Search, history, writes, `$export` and the entries of a batch are never
+//! marked: HFS judges those by the token alone.
 
 use axum::extract::Request;
 use axum::http::Method;
