@@ -10,7 +10,9 @@
  * preview, a tab left open over an update), so what this build doesn't
  * understand is kept as it was read and written back unchanged, in its
  * place: an entry of a kind it doesn't know (`UnknownEntry`), and any
- * property it doesn't know, on an entry or on the home screen itself.
+ * property it doesn't know, on an entry or on the home screen itself. The
+ * one exception is `keptOff`: an item there that is no `softwareId` is
+ * dropped, so a later write loses it.
  */
 
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
