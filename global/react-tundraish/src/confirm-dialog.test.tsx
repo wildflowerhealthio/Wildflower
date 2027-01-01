@@ -227,6 +227,7 @@ const restoreOrDelete = (
 interface ConfirmOverrides {
   readonly confirmLabel?: string
   readonly confirmText?: string
+  readonly cancelLabel?: string
   readonly destructive?: boolean
   readonly pending?: boolean
   readonly onConfirm?: () => void
@@ -237,6 +238,7 @@ interface ConfirmOverrides {
 const renderConfirm = ({
   confirmLabel = 'Revoke',
   confirmText,
+  cancelLabel,
   destructive = true,
   pending = false,
   onConfirm = vi.fn(),
@@ -250,6 +252,7 @@ const renderConfirm = ({
       destructive={destructive}
       pending={pending}
       confirmText={confirmText}
+      cancelLabel={cancelLabel}
       onConfirm={onConfirm}
       onCancel={onCancel}
     >
