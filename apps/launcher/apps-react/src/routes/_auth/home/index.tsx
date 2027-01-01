@@ -22,6 +22,7 @@ import {
   HomeScreen,
   HomeScreenText,
   type HomeTile,
+  makeAppsOfferedForHomeScreen,
   makeHomeTiles,
   type SetUpApp,
   startNewHomeScreen,
@@ -88,6 +89,7 @@ import {
   useLaunchProblem,
 } from './-launch-error.ts'
 import { launchApp, type LaunchContext } from './-launch.ts'
+import { focusNextOffer, OfferedApps } from './-offered-apps.tsx'
 import { type LaunchPlace, SortableHomeTile, tileNameOf } from './-tiles.tsx'
 import homeStyles from '../../../styles/apps-home.module.css'
 import tileStyles from './-tiles.module.css'
@@ -547,6 +549,34 @@ const HomeTiles = ({
     changeHomeScreen((current) => HomeScreen.withoutEntry(current, entryKey))
   }
 
+  // Each app newly set up is offered once, above the tiles; not while the
+  // home screen is being arranged. After an answer, focus goes to the next
+  // offer, else to the app just added, else to the first tile.
+  const offeredApps = editing
+    ? []
+    : makeAppsOfferedForHomeScreen(
+        homeScreen,
+        Option.getOrElse(setUpApps, () => [])
+      )
+  const addToHomeScreen = (setUpApp: SetUpApp): void => {
+    const moved = focusNextOffer(setUpApp.softwareId)
+    changeHomeScreen(
+      (current) => HomeScreen.withApp(current, setUpApp.softwareId),
+      () => {
+        if (!moved) focusTileOf(tilesRef.current, HomeScreen.appKeyOf(setUpApp.softwareId))
+      }
+    )
+  }
+  const keepOffHomeScreen = (setUpApp: SetUpApp): void => {
+    const moved = focusNextOffer(setUpApp.softwareId)
+    changeHomeScreen(
+      (current) => HomeScreen.withAppKeptOff(current, setUpApp.softwareId),
+      () => {
+        if (!moved) focusTileOf(tilesRef.current, '')
+      }
+    )
+  }
+
   return (
     <>
       <HomeScreenSaveNotice saveFailure={saveFailure} />
@@ -557,6 +587,11 @@ const HomeTiles = ({
         )),
         Option.getOrNull
       )}
+      <OfferedApps
+        offeredApps={offeredApps}
+        addToHomeScreen={addToHomeScreen}
+        keepOffHomeScreen={keepOffHomeScreen}
+      />
       {Array.isNonEmptyReadonlyArray(tiles) ? (
         <DndContext
           sensors={sensors}

@@ -49,7 +49,11 @@ the host runs, in
     extension's `valueString` (`home-screen-payload.ts`, version 2): an
     ordered list of apps (each by its `softwareId` alone; its name, logo and
     launch page are the server's) and bookmarks (minted id, name, optional
-    subtitle, `https` URL). Other launchers, newer ones among them, write the
+    subtitle, `https` URL), then `keptOff`, the `softwareId`s of the apps
+    kept off it (written only when there is one): offered once and declined,
+    or taken off it by hand. Adding an app takes it off that list, and an app
+    no longer set up leaves it with its tile, so setting it up again offers
+    it again. Other launchers, newer ones among them, write the
     same resource, so: at this build's version each entry is read on its own,
     and an entry or property it doesn't understand is kept and written back in
     place; a later version is read-only; an earlier version is an older
@@ -69,7 +73,8 @@ the host runs, in
     The decisions that join the home screen to the set-up apps are pure, in
     `home-screen-apps.ts`: `makeHomeTiles` (every bookmark, and each app that
     is set up, in the home screen's order), `makeAppsNotOnHomeScreen` (the
-    set-up apps it doesn't show, by name), `makeFirstHomeScreen` (the set-up
+    set-up apps it doesn't show, by name), `makeAppsOfferedForHomeScreen`
+    (those it neither shows nor keeps off, in the server's order), `makeFirstHomeScreen` (the set-up
     apps the server's own catalog lists, in its order) and
     `withoutAppsNotSetUp`. `setUpHomeScreen` is the first run, whenever no
     home screen is found: it writes `makeFirstHomeScreen` of the server's
@@ -124,12 +129,20 @@ the host runs, in
     phone's home screen draws them (`-tiles.module.css`): columns sized in
     `rem`, so a larger text size gives fewer, larger ones; the whole tile is
     its link, whose accessible name and tooltip give the name in full, and
-    for a bookmark its subtitle after it, which the grid doesn't draw. A logo that is missing or doesn't load leaves a square
+    for a bookmark its subtitle after it, which the grid doesn't draw, in
+    either mode. A logo that is missing or doesn't load leaves a square
     with the name's first letter (`AppIcon`). An app's tile opens at once
     (`-launch.ts`, here or in a new tab, or through
     `/home/launch/$id` keyed by the entry's key, which opens an entry on the
     home screen, or the App Catalog for Settings' link, and says which case
-    any other key is). A bookmark is a plain link. An app no longer set up
+    any other key is). A bookmark is a plain link. Above the tiles, Home
+    offers each app set up on the server that the home screen neither shows
+    nor keeps off (`-offered-apps.tsx`): its icon, "… is set up on your
+    server. Add it to your home screen?", then Add to home screen or No,
+    thanks, either answer kept with the home screen, so it is asked once;
+    not while arranging. Focus then goes to the next offer, else to the app
+    just added, else to the first tile. Taking an app's tile off keeps it
+    off too. An app no longer set up
     shows no tile, and is taken off the home screen by a change queued behind
     every other (`home-screen/apps-not-set-up.ts`) that reads the list of
     clients afresh once the home screen it changes is read, so the list is

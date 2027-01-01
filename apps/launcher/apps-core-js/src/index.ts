@@ -12,6 +12,7 @@ export {
   findSetUpApp,
   HomeTile,
   makeAppsNotOnHomeScreen,
+  makeAppsOfferedForHomeScreen,
   makeFirstHomeScreen,
   makeHomeTiles,
   withoutAppsNotSetUp,

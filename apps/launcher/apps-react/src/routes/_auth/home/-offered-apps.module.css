@@ -1,0 +1,36 @@
+/* The offers to add newly set-up apps, above the home screen's tiles. */
+.offered-apps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* One offer: its question, then its two answers beneath. */
+.offered-apps__offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-3);
+  background: var(--card-color-background);
+}
+
+.offered-apps__question {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.offered-apps__question p {
+  margin: 0;
+}
+
+.offered-apps__answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

@@ -62,6 +62,7 @@ const notUnderstoodOf = (homeScreen: HomeScreen.Type): NotUnderstood => {
   const {
     entries,
     version: _version,
+    keptOff: _keptOff,
     ...homeScreenProperties
   } = Schema.decodeSync(TextJson)(homeScreenTextOf(homeScreen))
   const isKnown = (entry: Record<string, unknown>): boolean =>
@@ -107,6 +108,15 @@ const expectKept = (
 }
 
 describe('the home screen’s text', () => {
+  it('writes the apps kept off it only when there are some, and reads none when it names none', () => {
+    const keptOff = HomeScreen.withAppKeptOff(example, 'lister')
+    expect([
+      'keptOff' in JSON.parse(homeScreenTextOf(example)),
+      JSON.parse(homeScreenTextOf(keptOff)).keptOff,
+      readHomeScreenText(homeScreenTextOf(keptOff)),
+    ]).toEqual([false, ['lister'], HomeScreenText.Readable({ homeScreen: keptOff })])
+  })
+
   it('is versioned JSON, entries in order, an app by its softwareId alone', () => {
     expect(JSON.parse(homeScreenTextOf(example))).toEqual({
       version: 2,
@@ -281,7 +291,7 @@ describe('HomeScreen changes', () => {
 
   it('keeps only the apps asked for, and gives back the very home screen when it keeps them all', () => {
     expect([
-      HomeScreen.withAppsKeptIf(example, ({ softwareId }) => softwareId !== serverDocs.softwareId),
+      HomeScreen.withAppsKeptIf(example, (softwareId) => softwareId !== serverDocs.softwareId),
       HomeScreen.withAppsKeptIf(example, () => false),
     ]).toEqual([
       HomeScreen.make([appCatalog, clinic, pharmacy]),
@@ -295,6 +305,25 @@ describe('HomeScreen changes', () => {
       HomeScreen.make([appCatalog, serverDocs, pharmacy])
     )
     expect(HomeScreen.withoutEntry(example, 'not-on-it')).toBe(example)
+  })
+
+  it('keeps an app taken off by hand, or declined, off it, until it is added again', () => {
+    const takenOff = HomeScreen.withoutEntry(example, HomeScreen.entryKeyOf(serverDocs))
+    const declined = HomeScreen.withAppKeptOff(takenOff, 'lister')
+    const addedAgain = HomeScreen.withApp(declined, serverDocs.softwareId)
+    expect([takenOff.keptOff, declined.keptOff, addedAgain.keptOff]).toEqual([
+      [serverDocs.softwareId],
+      [serverDocs.softwareId, 'lister'],
+      ['lister'],
+    ])
+    expect(HomeScreen.withAppKeptOff(declined, 'lister')).toBe(declined)
+  })
+
+  it('keeps only the apps asked for off it too', () => {
+    const keptOff = HomeScreen.withAppKeptOff(HomeScreen.withAppKeptOff(example, 'lister'), 'gone')
+    expect(
+      HomeScreen.withAppsKeptIf(keptOff, (softwareId) => softwareId !== 'gone').keptOff
+    ).toEqual(['lister'])
   })
 
   it('moves an entry to where another is, either way', () => {
