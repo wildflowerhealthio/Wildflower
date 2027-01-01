@@ -101,7 +101,7 @@ const AppsListUnderTest = (): JSX.Element => {
 }
 
 /** Renders {@link AppsListUnderTest} in a query client with the launcher's defaults. */
-const renderAppsList = (): void => {
+const renderAppsList = (): QueryClient => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: LAUNCHER_STALE_TIME_MS } },
   })
@@ -110,6 +110,7 @@ const renderAppsList = (): void => {
       <AppsListUnderTest />
     </QueryClientProvider>
   )
+  return queryClient
 }
 
 const clinic: HomeScreen.Bookmark = {
@@ -564,10 +565,8 @@ describe('Settings → Apps, restoring an app that came with the server', () => 
     }
   })
 
-  test('lists the App Catalog once removed, and Restore sets it up again and puts it on the home screen', async () => {
-    const store = homeScreenStore(
-      Option.some(HomeScreen.make([HomeScreen.makeApp(SERVER_DOCS.softwareId)]))
-    )
+  test('lists the App Catalog once removed, and Restore sets it up again and puts it on an empty home screen, focus following it', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([])))
     let setUpApps: readonly SetUpApp[] = [SERVER_DOCS]
     const requests = stubServer((request) =>
       store.answer(request).pipe(
@@ -597,12 +596,7 @@ describe('Settings → Apps, restoring an app that came with the server', () => 
 
     await waitFor(() => {
       expect(store.storedHomeScreen()).toEqual(
-        Option.some(
-          HomeScreen.make([
-            HomeScreen.makeApp(SERVER_DOCS.softwareId),
-            HomeScreen.makeApp(APP_CATALOG.softwareId),
-          ])
-        )
+        Option.some(HomeScreen.make([HomeScreen.makeApp(APP_CATALOG.softwareId)]))
       )
     })
     const registration = requests.find(
@@ -626,16 +620,16 @@ describe('Settings → Apps, restoring an app that came with the server', () => 
         Option.getOrElse(() => servingNothingElse(request))
       )
     )
-    renderAppsList()
+    const queryClient = renderAppsList()
 
     await screen.findByText('Not on your home screen')
     await waitFor(() => {
-      expect(requests.some(({ path }) => path === '/apps')).toBe(true)
+      expect(queryClient.getQueryState(['server-catalog'])?.status).toBe('success')
     })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    })
-    expect(screen.queryByText('Came with your server')).toBeNull()
+    expect([
+      requests.some(({ path }) => path === '/apps'),
+      screen.queryByText('Came with your server'),
+    ]).toEqual([true, null])
   })
 
   test('says above the list, in the App Catalog’s words, why a restore was refused, and keeps offering it', async () => {

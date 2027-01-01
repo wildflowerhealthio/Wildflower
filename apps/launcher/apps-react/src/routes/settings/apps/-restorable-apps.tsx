@@ -27,7 +27,7 @@ import styles from './-restorable-apps.module.css'
 /**
  * The server's own catalog, not read again while the page's queries stand:
  * what it lists changes only with the server. A new sign-in, or a new token,
- * clears every query, this one with them.
+ * has every query read again, this one with them.
  */
 const SERVER_CATALOG_QUERY_KEY = ['server-catalog'] as const
 
@@ -60,10 +60,13 @@ function RestorableApps({
   const [confirming, setConfirming] = useState(false)
   const restore = useMutation({
     mutationFn: ({ clientMetadata }: RestorableApp) => runAuthed(addCatalogApp(clientMetadata)),
-    onSuccess: (_standing, { app }) => {
+    // The list of clients is read again before the app goes on the home
+    // screen, so the page names it as it lands there.
+    onSuccess: async (_standing, { app }) => {
+      await queryClient.invalidateQueries({ queryKey: SET_UP_APPS_QUERY_KEY })
       addToHomeScreen(app.id)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: SET_UP_APPS_QUERY_KEY }),
+    onError: () => queryClient.invalidateQueries({ queryKey: SET_UP_APPS_QUERY_KEY }),
   })
   const restorableApps = makeRestorableApps(serverCatalog.data ?? [], setUpApps)
   if (!Array.isNonEmptyReadonlyArray(restorableApps)) return null
@@ -99,7 +102,7 @@ function RestorableApps({
           title: restorable.app.name,
           subtitle: (
             <span className={styles['restorable-apps__text']}>
-              <span>Removed from your server.</span>
+              <span>Not set up on your server now.</span>
               <button
                 type="button"
                 className="button-3 outline"
