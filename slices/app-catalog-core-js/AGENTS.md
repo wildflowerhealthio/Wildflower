@@ -2,10 +2,10 @@
 
 A HALO 2.0.0-DFT-preBallot App Catalog as data: the `AppCatalog` namespace,
 and how a reader finds apps in one. Pure: no React, no DOM. Two apps use it:
-the App Catalog, whose site publishes Wildflower's own catalog
-([apps/app-catalog](../../apps/app-catalog/AGENTS.md)), and the launcher,
-which offers apps from the catalogs it reads and adds them
-([apps/launcher](../../apps/launcher/AGENTS.md)).
+the App Catalog, whose site publishes Wildflower's own catalog and adds its
+apps to a server ([apps/app-catalog](../../apps/app-catalog/AGENTS.md)), and
+the launcher, which reads no catalog and uses only `HttpsUrl`, for a
+bookmark's address ([apps/launcher](../../apps/launcher/AGENTS.md)).
 
 - **The schema.** The HALO application object as Effect Schema (`App`, told
   apart by its `type`: a `SmartApp` with its `launchUrl`, or a
@@ -38,8 +38,7 @@ which offers apps from the catalogs it reads and adds them
   (`readStoredClient`), or `catalogAppStandingAmong` from the server's list of
   clients, one read for every app; and `addCatalogApp` and
   `removeCatalogApp` take the metadata a standing carries and answer where it
-  then stands. `whatAddingTrustsOf` reads, from that same metadata, what an
-  Add's confirmation shows. An app whose scopes lack `launch` starts from its
+  then stands. An app whose scopes lack `launch` starts from its
   own app and is not read. The calls go to the fixed path
   `/authorization/register` on the server the composing app's `HttpClient`
   sends them to, not the advertised URL, so its bearer goes only to that
