@@ -21,11 +21,20 @@ patients opens `/rules`, which says a rule works on one person's record and
 shows no plan.
 
 - **Rules** (`/patients/$patientId`): each rule in `src/rules.tsx`'s `RULES`
-  (today `SleepPerDay`), its title linking to its page, its version, and the
-  patient's counts of values: new, updated, withdrawn, current, and of the
-  rule's sources "left out or unreadable" (the patient's own that did not
-  decode, and entries that did not decode at all). The counts are dimmed and
-  busy while Generate saves or the record is read again. Under them,
+  (today `SleepPerDay`), its title linking to its page, its version, the
+  rule's newest day in words (`-latest-day.tsx`): the newest day on which
+  the rule makes its leading value now (the night's sleep), else its newest
+  day with any value it makes now, never one withdrawn; "Night's sleep:
+  7 h 12 min" over its period, then whether it is saved ("Saved in the
+  record.", "Found, not saved yet.", not found while a saved entry that may
+  be it could not be read, or "Found; saved differently."), and a link to
+  the day; with nothing made, "Nothing is worked out for any day yet.",
+  never a zero. What to do, and whether Generate can, is left to the
+  notice. Then the patient's counts of values: new, updated, withdrawn,
+  current, and of the rule's sources "left out or unreadable" (the
+  patient's own that did not decode, and entries that did not decode at
+  all). The newest day and the counts are dimmed and busy while Generate
+  saves or the record is read again. Under them,
   `derivation-react`'s `DerivationNotice` with `titleShownAbove`, so Generate,
   the reasons it is withheld and what it did (saved, stopped part-way,
   crashed) are the notice's own words.

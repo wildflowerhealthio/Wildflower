@@ -6,6 +6,7 @@ import { String as Str } from 'effect'
 import type { JSX } from 'react'
 
 import type { ShownRule } from '../../../rules.tsx'
+import { LatestDaySummary } from './-latest-day.tsx'
 import { leftOutOfRecord } from './-left-out.ts'
 import { StaleRegion } from './-stale-region.tsx'
 import styles from './-rule-summary.module.css'
@@ -58,11 +59,12 @@ const RuleCounts = ({
 )
 
 /**
- * The counts of the patient's reading of `rule`, once it is read: dimmed
- * while Generate saves or the record is read again, which the notice below
- * says, or a line above them when it does not.
+ * The patient's reading of `rule`, once it is read: its newest day in
+ * words, then its counts, both dimmed while Generate saves or the record
+ * is read again, which the notice below says, or a line above them when it
+ * does not.
  */
-const RuleCountsOfReading = ({
+const RuleReadingShown = ({
   rule,
   patientId,
   reading,
@@ -77,6 +79,7 @@ const RuleCountsOfReading = ({
   if (DerivationPlanReading.$is('Unreadable')(reading)) return null
   return (
     <StaleRegion read={reading} besideNotice>
+      <LatestDaySummary rule={rule} patientId={patientId} read={reading} />
       <RuleCounts title={rule.derivation.title} counts={countsOf(reading, patientId, rule)} />
     </StaleRegion>
   )
@@ -84,7 +87,7 @@ const RuleCountsOfReading = ({
 
 /**
  * One rule on the rules page: its title, linking to its days, its version,
- * the counts of the patient's values, and `derivation-react`'s notice, which
+ * its newest day in words and the counts of the patient's values, and `derivation-react`'s notice, which
  * says what Generate would save, why it is withheld, and what it did. While
  * the record cannot be read, the notice says so.
  */
@@ -107,7 +110,7 @@ function RuleSummary({
         Version {derivation.version}
       </p>
       <PlanReading patientId={patientId}>
-        {(reading) => <RuleCountsOfReading rule={rule} patientId={patientId} reading={reading} />}
+        {(reading) => <RuleReadingShown rule={rule} patientId={patientId} reading={reading} />}
       </PlanReading>
       <Notice patientId={patientId} titleShownAbove />
     </article>
