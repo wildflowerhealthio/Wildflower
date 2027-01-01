@@ -178,10 +178,11 @@ const tileOf = (name: string): HTMLElement => {
   return tile
 }
 
-/** The names the tiles show, in order. */
+/** The names the tiles show, in order: the home screen's entries, not the offers above them. */
 const tileNames = (): readonly (string | null)[] =>
   screen
     .getAllByRole('listitem')
+    .filter((item) => item.dataset['entryKey'] !== undefined)
     .map((tile) => tile.querySelector('[class*="tiles__name"]')?.textContent ?? null)
 
 // jsdom does not implement the native <dialog>; stub the two methods `Dialog`
@@ -444,6 +445,114 @@ describe('a home screen this build can’t change', () => {
       Option.some(HomeScreen.withBookmark(FIRST_HOME_SCREEN, clinic))
     )
     expect(store.writes()).toEqual([{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }])
+  })
+})
+
+describe('apps offered for the home screen', () => {
+  /** A made-up app set up on the server after the first run. */
+  const LAB_RESULTS: SetUpApp = {
+    ...SERVER_DOCS,
+    softwareId: '7d1f1c2e-5b7a-4f0e-9a51-2c6f7e3b8d40',
+    clientId: 'lab-results',
+    name: 'Lab Results',
+    logo: Option.none(),
+  }
+
+  test('offers an app set up but not on the home screen once, and Add puts it at the end', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    stubServer(server(store, () => [APP_CATALOG, SERVER_DOCS, LAB_RESULTS]))
+    renderWithQueryClient(<HomeUnderTest />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Lab Results to home screen' }))
+
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(
+        Option.some(
+          HomeScreen.make([appCatalog, serverDocs, HomeScreen.makeApp(LAB_RESULTS.softwareId)])
+        )
+      )
+    })
+    await screen.findByRole('link', { name: 'Lab Results' })
+    expect(screen.queryByRole('list', { name: 'Newly set up apps' })).toBeNull()
+  })
+
+  test('No, thanks keeps it off the home screen, and it isn’t offered again', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    stubServer(server(store, () => [APP_CATALOG, SERVER_DOCS, LAB_RESULTS]))
+    renderWithQueryClient(<HomeUnderTest />)
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'No, thanks, keep Lab Results off home screen' })
+    )
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(
+        Option.some(
+          HomeScreen.withAppKeptOff(
+            HomeScreen.make([appCatalog, serverDocs]),
+            LAB_RESULTS.softwareId
+          )
+        )
+      )
+    })
+    cleanup()
+    renderWithQueryClient(<HomeUnderTest />)
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
+
+    expect([
+      screen.queryByRole('list', { name: 'Newly set up apps' }),
+      screen.queryByRole('link', { name: 'Lab Results' }),
+    ]).toEqual([null, null])
+  })
+
+  test('moves focus to the next offer once one is answered, and to the app added once none is left', async () => {
+    const DIARY: SetUpApp = {
+      ...LAB_RESULTS,
+      softwareId: 'sleep-diary',
+      clientId: 'diary',
+      name: 'Sleep Diary',
+    }
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    stubServer(server(store, () => [APP_CATALOG, SERVER_DOCS, LAB_RESULTS, DIARY]))
+    renderWithQueryClient(<HomeUnderTest />)
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'No, thanks, keep Lab Results off home screen' })
+    )
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add Sleep Diary to home screen' })
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Add Sleep Diary to home screen' }))
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Sleep Diary' }))
+    })
+  })
+
+  test('offers the app again when its answer could not be saved', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    stubServer(server(store, () => [APP_CATALOG, SERVER_DOCS, LAB_RESULTS]))
+    renderWithQueryClient(<HomeUnderTest />)
+
+    const add = await screen.findByRole('button', { name: 'Add Lab Results to home screen' })
+    store.changeElsewhere(HomeScreen.make([appCatalog, serverDocs, clinic]))
+    fireEvent.click(add)
+
+    expect(
+      await screen.findByRole('button', { name: 'Add Lab Results to home screen' })
+    ).toBeDefined()
+    await screen.findByRole('link', { name: 'My clinic, Book a visit' })
+    expect(store.storedHomeScreen()).toEqual(
+      Option.some(HomeScreen.make([appCatalog, serverDocs, clinic]))
+    )
+  })
+
+  test('offers nothing while the home screen is being arranged', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
+    stubServer(server(store, () => [APP_CATALOG, SERVER_DOCS, LAB_RESULTS]))
+    renderWithQueryClient(<HomeUnderTest editing />)
+
+    await screen.findByRole('button', { name: 'Remove Wildflower Server Docs from home screen' })
+    expect(screen.queryByRole('list', { name: 'Newly set up apps' })).toBeNull()
   })
 })
 
@@ -928,7 +1037,12 @@ describe('arranging', () => {
     ).toBe('status')
     await waitFor(() => {
       expect(store.storedHomeScreen()).toEqual(
-        Option.some(HomeScreen.make([folder, serverDocs, clinic]))
+        Option.some(
+          HomeScreen.withAppKeptOff(
+            HomeScreen.make([folder, serverDocs, clinic]),
+            APP_CATALOG.softwareId
+          )
+        )
       )
     })
     expect(store.writes()).toEqual([{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }])
@@ -1121,6 +1235,15 @@ describe('tiles for a screen reader', () => {
     ]).toEqual([null, null, null, 0])
   })
 
+  test('in edit mode, a bookmark’s handle is named with its subtitle, as its link is', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
+    stubServer(server(store))
+    renderWithQueryClient(<HomeUnderTest editing />)
+
+    const handle = await screen.findByRole('button', { name: 'My clinic, Book a visit' })
+    expect(handle.getAttribute('title')).toBe('My clinic, Book a visit')
+  })
+
   test('in edit mode, each tile’s handle is named for its app, and the remove control stands outside it', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs])))
     stubServer(server(store))
@@ -1140,7 +1263,11 @@ describe('tiles for a screen reader', () => {
     expect(handle.getAttribute('aria-pressed')).not.toBe('true')
     fireEvent.click(remove)
     await waitFor(() => {
-      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([serverDocs])))
+      expect(store.storedHomeScreen()).toEqual(
+        Option.some(
+          HomeScreen.withAppKeptOff(HomeScreen.make([serverDocs]), APP_CATALOG.softwareId)
+        )
+      )
     })
   })
 

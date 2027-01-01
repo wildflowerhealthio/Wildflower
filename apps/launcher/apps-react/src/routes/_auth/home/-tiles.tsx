@@ -68,6 +68,12 @@ const bookmarkLabelOf = (bookmark: HomeScreen.Bookmark): string =>
     Option.getOrElse(() => bookmark.name)
   )
 
+/** What a tile is named to a screen reader and in its tooltip, in either mode. */
+const tileLabelOf: (homeTile: HomeTile) => string = HomeTile.$match({
+  BookmarkTile: ({ bookmark }) => bookmarkLabelOf(bookmark),
+  AppTile: ({ setUpApp }) => setUpApp.name,
+})
+
 /**
  * An app's launch target: a real link to the app's launch route, by its
  * entry's key, so it behaves like any link — hover shows where it goes, and
@@ -209,8 +215,8 @@ const SortableHomeTile = ({
             )}
             {...attributes}
             {...listeners}
-            aria-label={name}
-            title={name}
+            aria-label={tileLabelOf(homeTile)}
+            title={tileLabelOf(homeTile)}
           >
             <HomeTileFace homeTile={homeTile} />
           </div>

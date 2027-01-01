@@ -109,7 +109,11 @@ describe('useHomeScreenChanges', () => {
     })
 
     await waitFor(() => {
-      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([clinic, appCatalog])))
+      expect(store.storedHomeScreen()).toEqual(
+        Option.some(
+          HomeScreen.withAppKeptOff(HomeScreen.make([clinic, appCatalog]), serverDocs.softwareId)
+        )
+      )
     })
     expect(store.writes()).toEqual([
       { method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' },
@@ -165,7 +169,11 @@ describe('useHomeScreenChanges', () => {
     })
 
     await waitFor(() => {
-      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([appCatalog, clinic])))
+      expect(store.storedHomeScreen()).toEqual(
+        Option.some(
+          HomeScreen.withAppKeptOff(HomeScreen.make([appCatalog, clinic]), serverDocs.softwareId)
+        )
+      )
     })
     expect(store.writes().map(({ ifMatch }) => ifMatch)).toEqual(['W/"1"', 'W/"2"'])
   })
@@ -192,7 +200,11 @@ describe('useHomeScreenChanges', () => {
     })
 
     await waitFor(() => {
-      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([appCatalog, clinic])))
+      expect(store.storedHomeScreen()).toEqual(
+        Option.some(
+          HomeScreen.withAppKeptOff(HomeScreen.make([appCatalog, clinic]), serverDocs.softwareId)
+        )
+      )
     })
     expect(screen.queryByRole('alert')).toBeNull()
   })
