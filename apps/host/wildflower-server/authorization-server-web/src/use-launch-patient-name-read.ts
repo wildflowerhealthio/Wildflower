@@ -5,7 +5,7 @@ import {
   type AuthorizationRouterContext,
 } from '@wildflowerhealthio/authorization-react'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
-import type { PatientOption } from '@wildflowerhealthio/scopes-react'
+import type { PatientOption } from '@wildflowerhealthio/patients-react'
 
 import { readPatientById } from './patient-reads.ts'
 

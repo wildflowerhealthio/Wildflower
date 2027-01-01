@@ -1,4 +1,4 @@
-import type { PatientOption } from '@wildflowerhealthio/scopes-react'
+import type { PatientOption } from '@wildflowerhealthio/patients-react'
 import type { JSX } from 'react'
 
 import type { PatientAccessWidening } from './patient-access-widening.ts'
@@ -9,7 +9,7 @@ const patientNames = new Intl.ListFormat('en', { style: 'long', type: 'conjuncti
 interface PatientAccessWideningWarningProps {
   /** The app's display name. */
   readonly appName: string
-  /** The patients the card can name; anybody else the approval is for is called by id. */
+  /** The patients the card can name; anybody else the approval adds is called by id. */
   readonly namedPatients: readonly PatientOption[]
   readonly widening: PatientAccessWidening
   /** Whether the acknowledgment checkbox is currently ticked. */
@@ -33,7 +33,7 @@ interface PatientAccessWideningWarningProps {
 const PatientAccessWideningWarning = ({
   appName,
   namedPatients,
-  widening: { approvedLimit, standingScopesForAddedPatients, addedScopesForOthers },
+  widening: { addedPatients, standingScopesForAddedPatients, addedScopesForOthers },
   acknowledged,
   onAcknowledgeChange,
 }: PatientAccessWideningWarningProps): JSX.Element => (
@@ -48,10 +48,10 @@ const PatientAccessWideningWarning = ({
       <>
         <p className={styles['body']}>
           {appName} was already allowed the access below. Allowing it for{' '}
-          {approvedLimit.kind === 'anyone'
+          {addedPatients.kind === 'anyone'
             ? 'anyone'
             : patientNames.format(
-                approvedLimit.ids.map(
+                addedPatients.ids.map(
                   (patientId) =>
                     namedPatients.find((patient) => patient.id === patientId)?.displayName ??
                     patientId

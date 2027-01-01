@@ -533,7 +533,14 @@ describe('ConsentPage — patient search', () => {
       {
         resourceType: 'Bundle',
         entry: [
-          { resource: { resourceType: 'Patient', id: 'pat-2', name: [{ text: 'Sam Rivera' }] } },
+          {
+            resource: {
+              resourceType: 'Patient',
+              id: 'pat-2',
+              name: [{ text: 'Sam Rivera' }],
+              birthDate: '1961-11-30',
+            },
+          },
         ],
       }
     )
@@ -554,7 +561,7 @@ describe('ConsentPage — patient search', () => {
       (await screen.findByText('Jordan Lee', { selector: 'strong' })).closest('p')?.textContent
     ).toBe('Opened for Jordan Lee')
     expect(screen.queryByRole('searchbox', { name: 'Find a patient' })).toBeNull()
-    await user.click(await screen.findByRole('checkbox', { name: 'Sam Rivera' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Sam Rivera · born 1961-11-30' }))
     await user.click(screen.getByRole('button', { name: 'Allow access' }))
 
     await waitFor(() => {

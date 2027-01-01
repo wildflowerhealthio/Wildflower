@@ -111,7 +111,7 @@ Security Policy (below).
   it fills the code box from `user_code` but reads no request until the Owner
   presses Continue (RFC 8628 §5.4), then reads
   `GET /authorization/devices/{userCode}` and shows the card, which posts
-  `/approve` or `/deny` and has the consent card's patient search
+  `/approve` or `/deny` and has a search of the server's patients by name
   (`src/use-patient-search.ts`) when a device asks for a `patient/` scope. A `404` keeps the code box with an error; a `401` or
   `403` on the read or the decision (the session ended or changed since load)
   says to approve on the server too. The request stays pending in both cases.

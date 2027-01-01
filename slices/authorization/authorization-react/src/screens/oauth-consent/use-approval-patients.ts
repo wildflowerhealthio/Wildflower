@@ -1,6 +1,6 @@
 import { PatientLimit } from '@wildflowerhealthio/authorization-core/domain'
+import type { PatientOption } from '@wildflowerhealthio/patients-react'
 import type { GrantDraft } from '@wildflowerhealthio/scopes-core'
-import type { PatientOption } from '@wildflowerhealthio/scopes-react'
 import { Array, Option, pipe } from 'effect'
 import type { Dispatch, SetStateAction } from 'react'
 import { useMemo, useState } from 'react'
@@ -22,6 +22,8 @@ interface UseApprovalPatientsOptions {
   readonly launchPatientName: LaunchPatientNameRead
   /** The server's patients, as the card's composer lists them: all of them while the limit is asked for. */
   readonly listedPatients: readonly PatientOption[]
+  /** The limit the app's standing grant already holds, or `null` when it has none. */
+  readonly standingPatientLimit: PatientLimit.Type | null
 }
 
 /** Whom a consent card's approval is for, and what the card shows to choose them. */
@@ -65,7 +67,10 @@ interface ApprovalPatients {
   readonly missingPatientNote: string | null
   /** The limit the approval sets. */
   readonly approvedLimit: PatientLimit.Type
-  /** Whether `approvedLimit` lets the app's `patient/` scopes reach anybody but the approval's patient. */
+  /**
+   * Whether the app's `patient/` scopes may reach anybody but the approval's
+   * patient, by the limit it approves or the one its grant already holds.
+   */
   readonly reachesBeyondApprovalPatient: boolean
 }
 
@@ -92,6 +97,7 @@ const useApprovalPatients = ({
   launchPatientId,
   launchPatientName,
   listedPatients,
+  standingPatientLimit,
 }: UseApprovalPatientsOptions): ApprovalPatients => {
   const asksForPatientLimit = useMemo(() => approvalTakesPatient(draft), [draft])
   const offersOptionalPatient =
@@ -107,13 +113,13 @@ const useApprovalPatients = ({
     PatientLimit.onlyPatients(Array.fromNullable(launchPatientId))
   )
 
-  // The launch's patient is named as their line names them, whether or not
-  // the server's list reaches them.
+  // The launch's patient leads, as the server's list has them; where it
+  // doesn't reach them, named as their line names them.
   const checklistPatients =
     launchPatientId === null
       ? listedPatients
       : [
-          {
+          listedPatients.find((patient) => patient.id === launchPatientId) ?? {
             id: launchPatientId,
             displayName: launchPatientNameOf(launchPatientId, launchPatientName),
           },
@@ -163,7 +169,9 @@ const useApprovalPatients = ({
     approvedLimit,
     reachesBeyondApprovalPatient:
       asksForPatientLimit &&
-      PatientLimit.admitsSomeoneOutside(approvedLimit, limitOfApprovalPatient),
+      [approvedLimit, ...Array.fromNullable(standingPatientLimit)].some((heldLimit) =>
+        PatientLimit.admitsSomeoneOutside(heldLimit, limitOfApprovalPatient)
+      ),
   }
 }
 

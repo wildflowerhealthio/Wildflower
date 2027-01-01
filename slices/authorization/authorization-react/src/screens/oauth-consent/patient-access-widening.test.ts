@@ -46,7 +46,7 @@ describe('makePatientAccessWidening', () => {
     )
 
     expect(Option.getOrNull(widening)).toEqual({
-      approvedLimit: PatientLimit.onlyPatient('grace'),
+      addedPatients: PatientLimit.onlyPatient('grace'),
       standingScopesForAddedPatients: ['patient/Patient.r'],
       addedScopesForOthers: ['patient/Observation.r'],
     })
@@ -62,32 +62,58 @@ describe('makePatientAccessWidening', () => {
     ).toEqual(Option.none())
   })
 
+  test('only the patients the standing limit does not admit are added', () => {
+    const addedBy = (approvedLimit: PatientLimit.Type): PatientLimit.Type | null =>
+      makePatientAccessWidening(
+        consentWith({ patientLimit: adaAndGrace, scopes: ['patient/Patient.r'] }),
+        GrantDraft.fromScopes(['patient/Observation.r']),
+        approvedLimit
+      ).pipe(
+        Option.map((widening) => widening.addedPatients),
+        Option.getOrNull
+      )
+
+    expect(addedBy(PatientLimit.onlyPatients(['alan', 'grace', 'ada']))).toEqual(
+      PatientLimit.onlyPatient('alan')
+    )
+    expect(addedBy(PatientLimit.anyone)).toEqual(PatientLimit.anyone)
+    // Ada alone adds nobody; Grace, whom it leaves out, receives the new scope.
+    expect(addedBy(PatientLimit.onlyPatient('ada'))).toEqual(PatientLimit.nobody)
+  })
+
   test('two are equal only when they say the same', () => {
-    const addedFor = (
+    const wideningOf = (
       approvedScopes: readonly string[],
-      approvedLimit: PatientLimit.Type = PatientLimit.onlyPatient('ada')
+      approvedLimit: PatientLimit.Type
     ): ReturnType<typeof makePatientAccessWidening> =>
       makePatientAccessWidening(
-        consentWith({ patientLimit: PatientLimit.anyone, scopes: [] }),
+        consentWith({ patientLimit: adaAndGrace, scopes: ['patient/Patient.r'] }),
         GrantDraft.fromScopes(approvedScopes),
         approvedLimit
       )
+    const forAlan = PatientLimit.onlyPatients(['ada', 'grace', 'alan'])
 
     expect(
-      Equal.equals(addedFor(['patient/Patient.r']), addedFor(['patient/Patient.r', 'openid']))
+      Equal.equals(
+        wideningOf(['patient/Patient.r'], forAlan),
+        wideningOf(['patient/Patient.r', 'openid'], PatientLimit.onlyPatients(['grace', 'alan']))
+      )
     ).toBe(true)
-    expect(Equal.equals(addedFor(['patient/Patient.r']), addedFor(['patient/Patient.rs']))).toBe(
-      false
-    )
     expect(
-      Equal.equals(addedFor(['patient/Patient.r'], adaAndGrace), addedFor(['patient/Patient.r']))
+      Equal.equals(
+        wideningOf(['patient/Patient.r'], forAlan),
+        wideningOf(
+          ['patient/Patient.r'],
+          PatientLimit.onlyPatients(['ada', 'grace', 'alan', 'edsger'])
+        )
+      )
     ).toBe(false)
     expect(
       Equal.equals(
-        addedFor(['patient/Patient.r'], adaAndGrace),
-        addedFor(['patient/Patient.r'], PatientLimit.onlyPatients(['ada', 'grace']))
+        wideningOf(['patient/Observation.r'], PatientLimit.onlyPatient('ada')),
+        wideningOf(['patient/Observation.rs'], PatientLimit.onlyPatient('ada'))
       )
-    ).toBe(true)
+    ).toBe(false)
   })
 })
 

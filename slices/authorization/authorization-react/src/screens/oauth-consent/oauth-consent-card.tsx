@@ -148,6 +148,7 @@ const OAuthConsentCard = ({
     launchPatientId,
     launchPatientName,
     listedPatients: patientOptions.options,
+    standingPatientLimit: consent.standingPatientAccess?.patientLimit ?? null,
   })
   // What approving gives a patient beyond what the card names. The Owner
   // acknowledges it first; the server refuses the approval otherwise. Their

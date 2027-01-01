@@ -78,7 +78,8 @@ const PatientLimitChoice = ({
           label="Specific patients"
           patients={patients.options}
           value={value.ids}
-          fixedPatientId={launchPatientId}
+          fixedPatientIds={Array.fromNullable(launchPatientId)}
+          fixedReason={`${appName} is being opened for them`}
           onChange={(patientIds) => {
             onChange(PatientLimit.onlyPatients(patientIds))
           }}

@@ -11,16 +11,19 @@ import { hasPatientContextScope } from '../patient-bar/index.ts'
  * the two lists holds a scope. Two of them are equal when they say the same.
  */
 interface PatientAccessWidening {
-  /** Who the approval allows the app for. */
-  readonly approvedLimit: PatientLimit.Type
   /**
-   * The scopes the app already holds, when `approvedLimit` admits somebody it
-   * isn't allowed for yet; empty otherwise.
+   * Whom the approval allows the app for that it isn't allowed for yet:
+   * anyone, or the patients it adds. Nobody when it adds nobody.
+   */
+  readonly addedPatients: PatientLimit.Type
+  /**
+   * The scopes the app already holds, which `addedPatients` receive; empty
+   * when the approval adds nobody.
    */
   readonly standingScopesForAddedPatients: readonly string[]
   /**
-   * The scopes the approval adds, when the app is allowed for somebody
-   * `approvedLimit` leaves out; empty otherwise.
+   * The scopes the approval adds, when the app is allowed for somebody the
+   * approval's limit leaves out; empty otherwise.
    */
   readonly addedScopesForOthers: readonly string[]
 }
@@ -29,11 +32,26 @@ interface PatientAccessWidening {
 const isPatientContextScope = (scope: string): boolean =>
   hasPatientContextScope(Grant.parse([scope]))
 
-/** `limit`, equal to any other that lists the same patients in the same order. */
-const comparableLimitOf = (limit: PatientLimit.Type): PatientLimit.Type =>
-  limit.kind === 'anyone'
-    ? Data.struct(limit)
-    : Data.struct({ kind: limit.kind, ids: Data.array(limit.ids) })
+/**
+ * Whom `approvedLimit` admits that `standingLimit` doesn't, equal to any
+ * other that lists the same patients in the same order.
+ */
+const addedPatientsOf = (
+  approvedLimit: PatientLimit.Type,
+  standingLimit: PatientLimit.Type
+): PatientLimit.Type => {
+  if (!PatientLimit.admitsSomeoneOutside(approvedLimit, standingLimit)) {
+    return Data.struct({ kind: 'patients', ids: Data.array<string[]>([]) })
+  }
+  return approvedLimit.kind === 'anyone'
+    ? Data.struct(approvedLimit)
+    : Data.struct({
+        kind: approvedLimit.kind,
+        ids: Data.array(
+          approvedLimit.ids.filter((patientId) => !PatientLimit.admits(standingLimit, patientId))
+        ),
+      })
+}
 
 /**
  * What approving `draft` for `approvedLimit` gives beyond what it names, or
@@ -53,9 +71,10 @@ const makePatientAccessWidening = (
   if (standingPatientAccess === null) return Option.none()
   const { patientLimit: standingLimit, scopes: standingScopes } = standingPatientAccess
   const standingGrant = Grant.parse(standingScopes)
+  const addedPatients = addedPatientsOf(approvedLimit, standingLimit)
   const standingScopesForAddedPatients = PatientLimit.admitsSomeoneOutside(
-    approvedLimit,
-    standingLimit
+    addedPatients,
+    PatientLimit.nobody
   )
     ? standingScopes.filter(isPatientContextScope)
     : []
@@ -70,7 +89,7 @@ const makePatientAccessWidening = (
     ? Option.none()
     : Option.some(
         Data.struct({
-          approvedLimit: comparableLimitOf(approvedLimit),
+          addedPatients,
           standingScopesForAddedPatients: Data.array(standingScopesForAddedPatients),
           addedScopesForOthers: Data.array(addedScopesForOthers),
         })
