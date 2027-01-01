@@ -58,7 +58,8 @@ const generatedKeyOf = (entry: HomeScreen.Entry): string =>
 
 /**
  * A home screen of up to twelve entries, no two sharing a key, some of a
- * kind this build doesn't know, with properties it doesn't know too.
+ * kind this build doesn't know, up to four apps kept off it, with
+ * properties it doesn't know too.
  */
 const homeScreen: fc.Arbitrary<HomeScreen.Type> = fc
   .tuple(
@@ -66,8 +67,9 @@ const homeScreen: fc.Arbitrary<HomeScreen.Type> = fc
       selector: generatedKeyOf,
       maxLength: 12,
     }),
+    fc.uniqueArray(fc.uuid(), { maxLength: 4 }),
     newerProperties
   )
-  .map(([entries, kept]) => ({ ...kept, entries }))
+  .map(([entries, keptOff, kept]) => ({ ...kept, entries, keptOff }))
 
 export { app, bookmark, homeScreen, httpsUrl, trimmedText }

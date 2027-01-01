@@ -14,8 +14,10 @@ import { Schema } from 'effect'
  *
  * `error` is the constant discriminant a client switches on (note it is the
  * field `error`, **not** an Effect `_tag`). `missingScopes` names the scopes
- * the caller must additionally hold, as canonical scope strings that
- * `scopes-core` can parse back into a structured `Scope` for display.
+ * the token doesn't cover (all of them are needed when the operation requires
+ * every one, any one is enough when it requires one of several), as canonical
+ * scope strings that `scopes-core` can parse back into a structured `Scope`
+ * for display.
  *
  * Attach it to a scope-gated endpoint (or group) with
  * `.addError(InsufficientScopeSchema, { status: 403 })` so the generated

@@ -27,7 +27,7 @@ function AppsNotOnHomeScreen({
       maxLines={null}
       items={Array.map(appsNotOnHomeScreen, (setUpApp): ItemListItem => ({
         id: HomeScreen.appKeyOf(setUpApp.softwareId),
-        leading: <AppIcon logo={setUpApp.logo} />,
+        leading: <AppIcon logo={setUpApp.logo} name={setUpApp.name} />,
         title: setUpApp.name,
         subtitle: (
           <span className={styles['apps-not-on-home-screen__text']}>

@@ -104,8 +104,8 @@ async fn get_file(router: &Router, id: &str) -> (StatusCode, Vec<u8>, Option<Str
         .header("authorization", "Bearer test-token")
         .body(Body::empty())
         .expect("build request");
-    // The OHIF server slice is scope-gated: inject ScopeClaims covering the
-    // required `user/DocumentReference.r` scope.
+    // The OHIF server slice is scope-gated: inject ScopeClaims covering a
+    // `DocumentReference` read, which the download requires.
     request
         .extensions_mut()
         .insert(ScopeClaims::new(Some("system/*.cruds".to_owned())));

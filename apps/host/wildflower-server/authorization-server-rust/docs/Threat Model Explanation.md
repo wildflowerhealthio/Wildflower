@@ -142,7 +142,8 @@ which this doc assumes rather than repeats.
   ([Grant](./Book/Domain/Grant%20Explanation.md)). A request for such a scope
   skips the Owner only when its launch names a patient in the limit, and its
   token carries that patient and no other; the FHIR server is what confines
-  the scope to them. A `user/` or `system/` scope reaches every patient
+  the scope to them, but for the records that name no patient (under "The FHIR
+  server's own authorization"). A `user/` or `system/` scope reaches every patient
   whatever the limit says, so a request for only those isn't held to it.
   When a launch's request reaches the consent card, the card is told whom
   the launch names, and an approval naming anybody else is refused. An
@@ -198,7 +199,10 @@ which this doc assumes rather than repeats.
   sign-in code travelling in a URL, assume the origin is only ever reached
   over the device-terminated TLS the tunnel provides.
 - **The FHIR server's own authorization.** HFS checks the token again, and
-  it is what confines a `patient/` scope to the patient the token names. A
+  it is what confines a `patient/` scope to the patient the token names. The
+  exception is a `Medication`, `Practitioner` or `Organization`, which names
+  no patient: a `patient/` scope that reads the type reads any one of them by
+  id, whichever patient's record refers to it, and can't list them. A
   `patient/` scope whose token names none reaches nothing, so an approval of
   one must name a patient. Both the consent card and the device page's card
   ask for one.

@@ -44,6 +44,7 @@ import {
 import { SetUpAppsUnreadNotice } from '../../../set-up-apps/set-up-apps-unread-notice.tsx'
 import { AppCatalogNote } from './-app-catalog-note.tsx'
 import { AppsNotOnHomeScreen } from './-apps-not-on-home-screen.tsx'
+import { RestorableApps } from './-restorable-apps.tsx'
 
 /** The row of one home-screen tile: a bookmark links to its page; an app shows its name and where it comes from. */
 const rowOfHomeTile = (homeTile: HomeTile): ItemListItem =>
@@ -59,7 +60,7 @@ const rowOfHomeTile = (homeTile: HomeTile): ItemListItem =>
       }
     : {
         id: HomeScreen.entryKeyOf(homeTile.app),
-        leading: <AppIcon logo={homeTile.setUpApp.logo} />,
+        leading: <AppIcon logo={homeTile.setUpApp.logo} name={homeTile.setUpApp.name} />,
         title: homeTile.setUpApp.name,
         subtitle: launchPageHostOf(homeTile.setUpApp),
       }
@@ -158,6 +159,19 @@ const HomeScreenEntries = ({
         )),
         Option.getOrNull
       )}
+      {setUpApps.pipe(
+        Option.map((readSetUpApps) => (
+          <RestorableApps
+            key="restorable"
+            setUpApps={readSetUpApps}
+            addToHomeScreen={(softwareId) => {
+              focusAfterAdding.current = true
+              homeScreenEdits.addToHomeScreen(softwareId)
+            }}
+          />
+        )),
+        Option.getOrNull
+      )}
     </>
   )
 }
@@ -177,7 +191,8 @@ interface AppsListBodyProps {
  * The apps settings landing: where apps are added to the server (the App
  * Catalog), then the home screen's entries in its order, each bookmark
  * linking to its page, then the apps set up on the server that the home
- * screen doesn't show, each with Add to home screen. An app's name and
+ * screen doesn't show, each with Add to home screen, then the apps the
+ * server came with that aren't set up now, each with Restore. An app's name and
  * address are its client's, so its row links nowhere. The header's "+" adds
  * a bookmark; arranging the home screen is Home's edit mode. Presentational
  * + prop-driven so it renders in tests without the route loader.

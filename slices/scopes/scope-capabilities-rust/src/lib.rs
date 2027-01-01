@@ -28,7 +28,10 @@
 //!   depends on *which* resource a method targets, so the extractor's static gate
 //!   requires only what every method needs (possibly nothing, "authenticated
 //!   only") and [`build`](Capability::build) stores the caller's [`Grant`] for
-//!   the methods to re-check per call. A direct
+//!   the methods to re-check per call. The same shape serves a capability that
+//!   any one of several scopes unlocks, which a static gate (every scope it
+//!   lists) cannot say: its methods check that the stored grant covers one of
+//!   them. A direct
 //!   `Capability` impl that neither declares scopes nor stores the grant is a
 //!   bug — that's what `FixedScopeCapability` is for.
 //! - **Authenticated-only** — `impl AuthenticatedCapability for …`, acquired
@@ -128,8 +131,8 @@ impl MissingScopes {
 /// flavour's trait, and the one the [`Scoped`] extractor drives. Implement
 /// [`FixedScopeCapability`] instead when one static scope set gates the whole
 /// capability (the common case); implement this directly only when the required
-/// scope depends on the target resource, and then store `granted` for the
-/// methods to re-check per call.
+/// scope depends on the target resource, or when any one of several scopes is
+/// enough, and then store `granted` for the methods to check per call.
 pub trait Capability: Sized {
     /// The slice's router state (e.g. `Arc<AuthorizationServerState>`) — the same type the
     /// router is built over, so `Scoped<Self>` is a valid extractor for it.
@@ -328,7 +331,8 @@ impl<F: AuthenticatedCapability> FromRequestParts<F::State> for Authenticated<F>
 
 /// Wire shape for a 403 — the caller authenticated, but their token doesn't cover
 /// the scope(s) an operation requires. `missingScopes` names the scopes the
-/// caller must additionally hold.
+/// token doesn't cover: all of them are needed when the operation requires
+/// every one, and any one is enough when it requires one of several.
 #[derive(Debug, Serialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]

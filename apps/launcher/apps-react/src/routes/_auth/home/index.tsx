@@ -13,7 +13,7 @@ import {
 import {
   SortableContext,
   sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
+  rectSortingStrategy,
 } from '@dnd-kit/sortable'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
@@ -22,6 +22,7 @@ import {
   HomeScreen,
   HomeScreenText,
   type HomeTile,
+  makeAppsOfferedForHomeScreen,
   makeHomeTiles,
   type SetUpApp,
   startNewHomeScreen,
@@ -88,9 +89,10 @@ import {
   useLaunchProblem,
 } from './-launch-error.ts'
 import { launchApp, type LaunchContext } from './-launch.ts'
+import { focusNextOffer, OfferedApps } from './-offered-apps.tsx'
 import { type LaunchPlace, SortableHomeTile, tileNameOf } from './-tiles.tsx'
-import tileStyles from '../../../styles/app-tiles.module.css'
 import homeStyles from '../../../styles/apps-home.module.css'
+import tileStyles from './-tiles.module.css'
 
 export interface HomeSearch {
   /**
@@ -446,7 +448,7 @@ const HomeTiles = ({
 }: HomeTilesProps): JSX.Element => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
-  const { changeHomeScreen, saveFailure } = useHomeScreenChanges()
+  const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
   const setUpApps = setUpAppsOf(setUpAppsOnPage.reading)
   useAppsNotSetUpTakenOff(homeScreen, setUpApps)
   const tilesRef = useRef<HTMLUListElement>(null)
@@ -547,6 +549,55 @@ const HomeTiles = ({
     changeHomeScreen((current) => HomeScreen.withoutEntry(current, entryKey))
   }
 
+  // Each app newly set up is offered once, above the tiles; not while the
+  // home screen is being arranged. After an answer, focus goes to the next
+  // offer, else, once the home screen shows the answer, to the app just
+  // added, or to the first tile.
+  // An answered offer goes at once, while this page's changes are saving;
+  // once they are done, the home screen decides: the answer shows, or a
+  // change that failed was taken back and the app is offered again.
+  const [answeredWhileSaving, setAnsweredWhileSaving] = useState<ReadonlySet<string>>(new Set())
+  const answeredOffers = isSaving ? answeredWhileSaving : new Set<string>()
+  const offeredApps = editing
+    ? []
+    : makeAppsOfferedForHomeScreen(
+        homeScreen,
+        Option.getOrElse(setUpApps, () => [])
+      ).filter(({ softwareId }) => !answeredOffers.has(softwareId))
+  const focusAfterAnswering = useRef(
+    Option.none<{ readonly softwareId: string; readonly added: boolean }>()
+  )
+  useEffect(() => {
+    const answered = focusAfterAnswering.current.pipe(
+      Option.filter(({ softwareId, added }) =>
+        added
+          ? HomeScreen.showsApp(homeScreen, softwareId)
+          : HomeScreen.keepsOff(homeScreen, softwareId)
+      )
+    )
+    if (Option.isNone(answered)) return
+    focusAfterAnswering.current = Option.none()
+    focusTileOf(tilesRef.current, HomeScreen.appKeyOf(answered.value.softwareId))
+  }, [homeScreen])
+  const answerOffer = (setUpApp: SetUpApp, added: boolean): void => {
+    const { softwareId } = setUpApp
+    if (!focusNextOffer(softwareId, answeredOffers)) {
+      focusAfterAnswering.current = Option.some({ softwareId, added })
+    }
+    setAnsweredWhileSaving(new Set([...answeredOffers, softwareId]))
+    changeHomeScreen((current) =>
+      added
+        ? HomeScreen.withApp(current, softwareId)
+        : HomeScreen.withAppKeptOff(current, softwareId)
+    )
+  }
+  const addToHomeScreen = (setUpApp: SetUpApp): void => {
+    answerOffer(setUpApp, true)
+  }
+  const keepOffHomeScreen = (setUpApp: SetUpApp): void => {
+    answerOffer(setUpApp, false)
+  }
+
   return (
     <>
       <HomeScreenSaveNotice saveFailure={saveFailure} />
@@ -557,6 +608,11 @@ const HomeTiles = ({
         )),
         Option.getOrNull
       )}
+      <OfferedApps
+        offeredApps={offeredApps}
+        addToHomeScreen={addToHomeScreen}
+        keepOffHomeScreen={keepOffHomeScreen}
+      />
       {Array.isNonEmptyReadonlyArray(tiles) ? (
         <DndContext
           sensors={sensors}
@@ -567,13 +623,10 @@ const HomeTiles = ({
             screenReaderInstructions: { draggable: DRAG_INSTRUCTIONS },
           }}
         >
-          <SortableContext
-            items={tiles.map(entryKeyOfHomeTile)}
-            strategy={verticalListSortingStrategy}
-          >
+          <SortableContext items={tiles.map(entryKeyOfHomeTile)} strategy={rectSortingStrategy}>
             <ul
               ref={tilesRef}
-              className={tileStyles['app-tiles']}
+              className={tileStyles['tiles']}
               {...walkthroughAnchor(LauncherWalkthroughAnchor.appTiles)}
             >
               {tiles.map((homeTile) => (

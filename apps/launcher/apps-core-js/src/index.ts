@@ -12,6 +12,7 @@ export {
   findSetUpApp,
   HomeTile,
   makeAppsNotOnHomeScreen,
+  makeAppsOfferedForHomeScreen,
   makeFirstHomeScreen,
   makeHomeTiles,
   withoutAppsNotSetUp,
@@ -45,7 +46,10 @@ export type { LaunchTargetParts } from './launch/launch-target.ts'
 export { hasWhatTheLauncherNeeds, readServerSupport } from './server-support.ts'
 export type { ServerSupport } from './server-support.ts'
 export { appCatalogPageFor, signedInAppCatalogPage } from './set-up-apps/app-catalog-page.ts'
+export { makeRestorableApps } from './set-up-apps/restorable-apps.ts'
+export type { RestorableApp } from './set-up-apps/restorable-apps.ts'
 export {
+  readServerCatalog,
   readServerCatalogSoftwareIds,
   SERVER_CATALOG_SOFTWARE_IDS,
 } from './set-up-apps/server-catalog.ts'

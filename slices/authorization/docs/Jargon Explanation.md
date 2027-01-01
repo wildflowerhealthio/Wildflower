@@ -487,7 +487,8 @@ on the wire). The scopes apply to everyone in the limit alike; there are no
 scopes per patient.
 
 - **It bounds only `patient/` scopes**, the ones the FHIR server confines to
-  the token's patient. A `user/` or `system/` scope reaches every patient
+  the token's patient (and to medicines, practitioners and organizations read
+  by id, which name no patient). A `user/` or `system/` scope reaches every patient
   whatever the limit says.
 - **It only grows.** An approval adds its own `patientLimit` to the grant's.
 - **It is not whom a token is for.** A token's `patient` is its launch's or,
@@ -869,9 +870,9 @@ no patient, neither the search nor the launch's. Asking posts
 `/authorization/oauth-consents/{id}/ask-owner`, which raises the request for
 the Owner so the host notifies them, then goes to the wait page; if the post
 fails, the page says to approve on the device running the server.
-The FHIR server limits a `patient/` scope to the patient the token names, so
-while the draft grants one the card asks for a patient before it can be
-allowed. When the request's launch names the patient, the card asks for
+A `patient/` scope reaches nothing unless the token names a patient, so while
+the draft grants one the card asks for a patient before it can be allowed.
+When the request's launch names the patient, the card asks for
 nobody: a fixed line in place of the patient search says whom the app was
 opened for, and the approval is for that patient, whatever the draft grants.
 

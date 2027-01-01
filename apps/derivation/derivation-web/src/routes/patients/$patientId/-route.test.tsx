@@ -21,6 +21,7 @@ import {
   undecodableSpanEntry,
   unendedSpanOn,
 } from '../../../derivation-app.test-helpers.ts'
+import { periodTextOf, shortValueTextOf } from './rules/$rule/-value-text.ts'
 
 /** A saved night's sleep with its hours changed by hand. */
 const changedByHand = (observation: DerivedObservation.Stored): DerivedObservation.Stored => ({
@@ -214,5 +215,118 @@ describe('The rules page', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       )
     ).toHaveLength(1)
     expect(screen.queryByText(/may already be saved/u)).toBeNull()
+  })
+})
+
+/** The newest day in words, above the counts, by its heading's text. */
+const latestDayShown = async (): Promise<HTMLElement> => {
+  const heading = await screen.findByRole('heading', { name: /^Most recent day: / })
+  const section = heading.closest('section')
+  if (section === null) throw new Error('no section around the newest day')
+  return section
+}
+
+describe('The rules page, the newest day in words', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
+  /** The night's sleep the rule makes of `day`'s spans, as the summary words it. */
+  const nightShownOf = (day: string): string => {
+    const night = madeOf(spansOfDay(day))[0]?.observation
+    if (night === undefined) throw new Error(`no night made of ${day}`)
+    return `Night's sleep: ${shortValueTextOf(night)}, ${periodTextOf(night.effectivePeriod ?? null)}`
+  }
+
+  it('should say what the rule found on the newest night before Generate, and that it is saved after', async () => {
+    const server = serverWithPatients()
+    for (const span of [...spansOfDay('2026-12-03'), ...spansOfDay('2026-12-04')]) server.seed(span)
+
+    mountDerivationApp(server, `patients/${PATIENT_ID}`)
+
+    const before = await latestDayShown()
+    expect([
+      within(before).getByRole('heading').textContent,
+      within(before)
+        .getByText(/^Night's sleep: /)
+        .closest('p')?.textContent,
+      within(before).queryByText('Found, not saved yet.') !== null,
+      within(before)
+        .getByRole('link', { name: 'See Friday, 4 December 2026' })
+        .getAttribute('href'),
+    ]).toEqual([
+      'Most recent day: Friday, 4 December 2026',
+      nightShownOf('2026-12-04'),
+      true,
+      `/derivation/patients/${PATIENT_ID}/rules/sleep-per-day/2026-12-04`,
+    ])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+
+    await waitFor(async () => {
+      expect(within(await latestDayShown()).queryByText('Saved in the record.')).not.toBeNull()
+    })
+    expect(within(await latestDayShown()).getByRole('heading').textContent).toBe(
+      'Most recent day: Friday, 4 December 2026'
+    )
+  })
+
+  it('should say a value saved saying something else is saved differently', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-03')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night))
+    seedSaved(server, madeOf(night).slice(0, 1), changedByHand)
+
+    mountDerivationApp(server, `patients/${PATIENT_ID}`)
+
+    expect(within(await latestDayShown()).queryByText('Found; saved differently.')).not.toBeNull()
+  })
+
+  it('should pass over a newer day whose saved value is withdrawn', async () => {
+    const server = serverWithPatients()
+    for (const span of spansOfDay('2026-12-03')) server.seed(span)
+    seedSaved(server, madeOf(spansOfDay('2026-12-03')))
+    seedSaved(server, madeOf(spansOfDay('2026-12-04')), (observation) => ({
+      ...observation,
+      status: 'entered-in-error',
+    }))
+
+    mountDerivationApp(server, `patients/${PATIENT_ID}`)
+
+    const shown = await latestDayShown()
+    expect([
+      within(shown).getByRole('heading').textContent,
+      within(shown)
+        .getByText(/^Night's sleep: /)
+        .closest('p')?.textContent,
+      within(shown).queryByText('Saved in the record.') !== null,
+    ]).toEqual(['Most recent day: Thursday, 3 December 2026', nightShownOf('2026-12-03'), true])
+  })
+
+  it('should not say a value is unsaved while a saved entry that may be it could not be read', async () => {
+    const server = serverWithPatients()
+    for (const span of spansOfDay('2026-12-09')) server.seed(span)
+    const [night] = madeOf(spansOfDay('2026-12-09'))
+    if (night === undefined) throw new Error('a night makes values')
+    // The night's sleep saved in a form no reader can decode.
+    server.seed({
+      ...Schema.encodeSync(Observation.Schema)(night.observation),
+      status: 'half-saved',
+    })
+
+    mountDerivationApp(server, `patients/${PATIENT_ID}`)
+
+    const shown = await latestDayShown()
+    expect(
+      within(shown).queryByText(
+        'Found. Not found on the server; 1 entry there could not be read and may be this value.'
+      )
+    ).not.toBeNull()
+  })
+
+  it('should say that nothing is worked out, not show a zero, when the record holds no sleep', async () => {
+    const server = serverWithPatients()
+
+    mountDerivationApp(server, `patients/${PATIENT_ID}`)
+
+    expect(await screen.findByText('Nothing is worked out for any day yet.')).toBeDefined()
+    expect(screen.queryByRole('heading', { name: /^Most recent day: / })).toBeNull()
   })
 })

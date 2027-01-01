@@ -1,8 +1,8 @@
 /*
  * An app's logo: one fixed square for every logo, whatever its file's shape
- * or size, large enough that a logo drawn with its own margin still reads
- * beside a two- or three-line tile. The edge shows the square where a logo's
- * background matches the tile's.
+ * or size, large enough that a logo drawn with its own margin still reads.
+ * The edge shows the square where a logo's background matches the page's. A
+ * caller may size it (the home screen's grid draws it larger).
  */
 .app-icon {
   display: block;
@@ -15,7 +15,21 @@
   border-radius: var(--radius-2);
 }
 
-/* Where a logo did not load as an image, or there is none: a plain square in its place. */
+/* Where a logo did not load as an image, or there is none: a plain square
+ * holding the name's first letter, so such tiles can be told apart. */
 .app-icon--missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: var(--color-divider);
+  color: var(--color-foreground);
+  font-size: 1.25em;
+  font-weight: var(--font-weight-3);
+  line-height: 1;
+}
+
+/* The letter is drawn, not written, so the text of the tile or row holding
+ * the icon stays the name alone. */
+.app-icon--missing::before {
+  content: attr(data-initial);
 }

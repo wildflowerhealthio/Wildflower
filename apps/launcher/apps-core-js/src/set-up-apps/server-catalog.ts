@@ -1,7 +1,8 @@
 /**
  * The signed-in server's own HALO catalog, `GET <FHIR base>/apps`: the apps
  * that come with a Wildflower server. The launcher reads it for which of
- * them a first run puts on the home screen, and in what order.
+ * them a first run puts on the home screen, and in what order, and for the
+ * entries of those Settings offers to restore once removed.
  */
 
 import {
@@ -10,6 +11,7 @@ import {
   type HttpClientError,
   HttpClientResponse,
 } from '@effect/platform'
+import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Array, Effect, Layer, type ParseResult, Schema } from 'effect'
 
 import { type SignedInFhirBase, signedInFhirBaseUrl } from '../signed-in-fhir-base.ts'
@@ -45,6 +47,26 @@ const serverCatalogTransport: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
 type ServerCatalogReadFailure = HttpClientError.HttpClientError | ParseResult.ParseError
 
 /**
+ * The signed-in server's own catalog, decoded by `catalog`: empty from a
+ * server that serves none (`404`).
+ */
+const readServerCatalogAs = <A, I>(
+  catalog: Schema.Schema<readonly A[], I>
+): Effect.Effect<readonly A[], ServerCatalogReadFailure, SignedInFhirBase> =>
+  Effect.flatMap(signedInFhirBaseUrl, (fhirBaseUrl) =>
+    HttpClient.get(`${fhirBaseUrl}/apps`).pipe(
+      Effect.flatMap((response) =>
+        response.status === 404
+          ? Effect.succeed([])
+          : HttpClientResponse.filterStatusOk(response).pipe(
+              Effect.flatMap(HttpClientResponse.schemaBodyJson(catalog))
+            )
+      ),
+      Effect.provide(serverCatalogTransport)
+    )
+  )
+
+/**
  * The `softwareId`s the signed-in server's own catalog lists, in its order:
  * none from a server that serves no catalog (`404`).
  */
@@ -52,19 +74,20 @@ const readServerCatalogSoftwareIds: Effect.Effect<
   readonly string[],
   ServerCatalogReadFailure,
   SignedInFhirBase
-> = Effect.flatMap(signedInFhirBaseUrl, (fhirBaseUrl) =>
-  HttpClient.get(`${fhirBaseUrl}/apps`).pipe(
-    Effect.flatMap((response) =>
-      response.status === 404
-        ? Effect.succeed([])
-        : HttpClientResponse.filterStatusOk(response).pipe(
-            Effect.flatMap(HttpClientResponse.schemaBodyJson(LooseServerCatalog)),
-            Effect.map(Array.map(({ id }) => id))
-          )
-    ),
-    Effect.provide(serverCatalogTransport)
-  )
+> = Effect.map(
+  readServerCatalogAs(LooseServerCatalog),
+  Array.map(({ id }) => id)
 )
 
-export { readServerCatalogSoftwareIds, SERVER_CATALOG_SOFTWARE_IDS }
+/**
+ * The signed-in server's own catalog, each entry whole, as the App Catalog
+ * reads it: none from a server that serves no catalog (`404`).
+ */
+const readServerCatalog: Effect.Effect<
+  AppCatalog.Catalog,
+  ServerCatalogReadFailure,
+  SignedInFhirBase
+> = readServerCatalogAs(AppCatalog.Catalog)
+
+export { readServerCatalog, readServerCatalogSoftwareIds, SERVER_CATALOG_SOFTWARE_IDS }
 export type { ServerCatalogReadFailure }

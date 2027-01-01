@@ -5,6 +5,7 @@ import {
   HomeScreen,
   HomeTile,
   makeAppsNotOnHomeScreen,
+  makeAppsOfferedForHomeScreen,
   makeFirstHomeScreen,
   makeHomeTiles,
   SERVER_CATALOG_SOFTWARE_IDS,
@@ -81,6 +82,17 @@ describe('makeFirstHomeScreen', () => {
   })
 })
 
+describe('makeAppsOfferedForHomeScreen', () => {
+  it('offers the set-up apps the home screen neither shows nor keeps off, in the server’s order', () => {
+    const zebra = setUpAppOf('zebra', 'Zebra')
+    const apple = setUpAppOf('apple', 'apple')
+    const keptOffLister = HomeScreen.withAppKeptOff(homeScreen, lister.softwareId)
+    expect(
+      makeAppsOfferedForHomeScreen(keptOffLister, [zebra, serverDocs, lister, apple, appCatalog])
+    ).toEqual([zebra, apple])
+  })
+})
+
 describe('withoutAppsNotSetUp', () => {
   it('takes off the apps not set up, keeping everything else in place', () => {
     expect(withoutAppsNotSetUp(homeScreen, [appCatalog])).toEqual(
@@ -92,8 +104,15 @@ describe('withoutAppsNotSetUp', () => {
     )
   })
 
+  it('forgets an app kept off it that is no longer set up, so setting it up again offers it', () => {
+    const keptOff = HomeScreen.withAppKeptOff(homeScreen, lister.softwareId)
+    expect(withoutAppsNotSetUp(keptOff, [appCatalog, serverDocs]).keptOff).toEqual([])
+  })
+
   it('gives back the very home screen when every app on it is set up', () => {
     const allSetUp = HomeScreen.make([HomeScreen.makeApp(appCatalog.softwareId), clinic])
     expect(withoutAppsNotSetUp(allSetUp, [appCatalog, lister])).toBe(allSetUp)
+    const keptOffSetUp = HomeScreen.withAppKeptOff(allSetUp, lister.softwareId)
+    expect(withoutAppsNotSetUp(keptOffSetUp, [appCatalog, lister])).toBe(keptOffSetUp)
   })
 })

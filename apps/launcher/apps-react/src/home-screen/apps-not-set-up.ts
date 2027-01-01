@@ -13,7 +13,7 @@ import { useHomeScreenChanges } from './home-screen-changes.ts'
 
 /**
  * What a try at taking apps off answers to, by content alone: the apps the
- * list names, in any order, and the apps the home screen holds.
+ * list names, in any order, and the apps the home screen holds and keeps off.
  */
 const tryKeyOf = (homeScreen: HomeScreen.Type, setUpApps: readonly SetUpApp[]): string =>
   JSON.stringify([
@@ -22,6 +22,7 @@ const tryKeyOf = (homeScreen: HomeScreen.Type, setUpApps: readonly SetUpApp[]): 
       Order.string
     ),
     Array.map(HomeScreen.appsOf(homeScreen), ({ softwareId }) => softwareId),
+    homeScreen.keptOff,
   ])
 
 /**
@@ -35,7 +36,7 @@ const tryKeyOf = (homeScreen: HomeScreen.Type, setUpApps: readonly SetUpApp[]): 
  * over the version read. A read that fails takes nothing off. It is the
  * launcher's own tidying, so no page says when it isn't saved. It is tried
  * once for each answer the server gives, by content: again only once the
- * list names other apps, or the home screen holds other apps, never because
+ * list names other apps, or the home screen holds or keeps off other apps, never because
  * a failed save read the same ones back.
  */
 const useAppsNotSetUpTakenOff = (

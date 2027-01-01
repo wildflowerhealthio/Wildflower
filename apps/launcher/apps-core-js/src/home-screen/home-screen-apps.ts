@@ -1,6 +1,7 @@
 /**
  * What the home screen and the apps set up on the server make together:
- * the tiles Home shows, the apps settings offers to add to it, the home
+ * the tiles Home shows, the apps Home offers to add to it once, the apps
+ * settings lists as not on it, the home
  * screen a first run writes, and the home screen once apps that left the
  * server are taken off it. The server's list of clients is the only word on
  * which apps there are; the home screen only orders them.
@@ -67,6 +68,21 @@ const makeAppsNotOnHomeScreen = (
   )
 
 /**
+ * The apps of `setUpApps` Home offers to add to `homeScreen`, in the order
+ * the server lists them: those it doesn't show and the Owner hasn't kept off
+ * it.
+ */
+const makeAppsOfferedForHomeScreen = (
+  homeScreen: HomeScreen.Type,
+  setUpApps: readonly SetUpApp[]
+): readonly SetUpApp[] =>
+  Array.filter(
+    setUpApps,
+    ({ softwareId }) =>
+      !HomeScreen.showsApp(homeScreen, softwareId) && !HomeScreen.keepsOff(homeScreen, softwareId)
+  )
+
+/**
  * The home screen a first run writes: the apps the server's own catalog
  * lists (`serverCatalogSoftwareIds`, in its order) that are among
  * `setUpApps`. An app it lists that isn't set up is left off.
@@ -90,7 +106,7 @@ const withoutAppsNotSetUp = (
   homeScreen: HomeScreen.Type,
   setUpApps: readonly SetUpApp[]
 ): HomeScreen.Type =>
-  HomeScreen.withAppsKeptIf(homeScreen, ({ softwareId }) =>
+  HomeScreen.withAppsKeptIf(homeScreen, (softwareId) =>
     Option.isSome(findSetUpApp(setUpApps, softwareId))
   )
 
@@ -99,6 +115,7 @@ export {
   findSetUpApp,
   HomeTile,
   makeAppsNotOnHomeScreen,
+  makeAppsOfferedForHomeScreen,
   makeFirstHomeScreen,
   makeHomeTiles,
   withoutAppsNotSetUp,

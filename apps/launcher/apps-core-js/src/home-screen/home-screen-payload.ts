@@ -2,7 +2,9 @@
  * How the home screen is written down: JSON text, kept in the home-screen
  * resource's one extension (`home-screen-resource.ts`).
  *
- * The JSON is versioned, `{ "version": 2, "entries": [...] }`, so a newer
+ * The JSON is versioned, `{ "version": 2, "entries": [...], "keptOff": [...] }`
+ * (`keptOff` the `softwareId`s of the apps kept off the home screen, written
+ * only when it holds one), so a newer
  * launcher can change its shape. Reading it:
  *
  * - at this build's version, each entry is read on its own: one this build
@@ -17,6 +19,7 @@
 
 import { Array, Data, Either, Option, ParseResult, Schema } from 'effect'
 
+import { SoftwareId } from '../set-up-apps/set-up-app.ts'
 import * as HomeScreen from './home-screen.ts'
 
 /** The version of the JSON this launcher writes, and the latest it reads. */
@@ -53,10 +56,17 @@ const VersionJson = Schema.parseJson(
   Schema.Struct({ version: Schema.Number }, HomeScreen.KeptProperties)
 )
 
-/** The JSON at this build's version: its entries unread, and any other property, kept. */
+/**
+ * The JSON at this build's version: its entries unread, the apps kept off
+ * it (none when missing), and any other property, kept.
+ */
 const PayloadJson = Schema.parseJson(
   Schema.Struct(
-    { version: Schema.Number, entries: Schema.Array(Schema.Unknown) },
+    {
+      version: Schema.Number,
+      entries: Schema.Array(Schema.Unknown),
+      keptOff: Schema.optionalWith(Schema.Unknown, { as: 'Option' }),
+    },
     HomeScreen.KeptProperties
   )
 )
@@ -97,6 +107,23 @@ const bookmarksOfOlderText = (text: unknown): readonly HomeScreen.Bookmark[] =>
     Option.getOrElse(() => [])
   )
 
+const decodeSoftwareId = Schema.decodeUnknownOption(SoftwareId)
+
+/**
+ * The apps kept off the home screen, of `keptOffJson` read each on its own:
+ * an item that is no `softwareId` (a newer launcher's, or damaged) is
+ * dropped, not the home screen with it, and so is a `keptOff` that is no
+ * list; each once.
+ */
+const keptOffOf = (keptOffJson: Option.Option<unknown>): readonly string[] =>
+  keptOffJson.pipe(
+    Option.filter(globalThis.Array.isArray),
+    Option.map((items: readonly unknown[]) =>
+      Array.dedupe(Array.filterMap(items, (item) => decodeSoftwareId(item)))
+    ),
+    Option.getOrElse(() => [])
+  )
+
 const decodeVersionJson = Schema.decodeUnknownEither(VersionJson)
 const decodePayloadJson = Schema.decodeUnknownEither(PayloadJson)
 
@@ -121,20 +148,26 @@ const readHomeScreenText = (text: unknown): HomeScreenText =>
       }
       return Either.match(decodePayloadJson(text), {
         onLeft: damaged,
-        onRight: ({ version: _version, entries, ...keptProperties }) =>
+        onRight: ({ version: _version, entries, keptOff, ...keptProperties }) =>
           HomeScreenText.Readable({
-            homeScreen: { ...keptProperties, entries: entriesOf(entries) },
+            homeScreen: {
+              ...keptProperties,
+              entries: entriesOf(entries),
+              keptOff: keptOffOf(keptOff),
+            },
           }),
       })
     },
   })
 
 /** `homeScreen` as text, at this build's version, with what it kept as read in its place. */
-const homeScreenTextOf = ({ entries, ...keptProperties }: HomeScreen.Type): string =>
+const homeScreenTextOf = ({ entries, keptOff, ...keptProperties }: HomeScreen.Type): string =>
   encodePayloadJson({
     ...keptProperties,
     version: HOME_SCREEN_PAYLOAD_VERSION,
     entries: Array.map(entries, jsonOfEntry),
+    // Left out when it holds no app.
+    keptOff: Option.liftPredicate(keptOff, Array.isNonEmptyReadonlyArray),
   })
 
 export { HOME_SCREEN_PAYLOAD_VERSION, HomeScreenText, homeScreenTextOf, readHomeScreenText }

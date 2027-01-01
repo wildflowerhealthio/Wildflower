@@ -10,7 +10,9 @@
  * preview, a tab left open over an update), so what this build doesn't
  * understand is kept as it was read and written back unchanged, in its
  * place: an entry of a kind it doesn't know (`UnknownEntry`), and any
- * property it doesn't know, on an entry or on the home screen itself.
+ * property it doesn't know, on an entry or on the home screen itself. The
+ * one exception is `keptOff`: an item there that is no `softwareId` is
+ * dropped, so a later write loses it.
  */
 
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
@@ -43,7 +45,7 @@ const Bookmark = Schema.Struct(
     /** Minted by the launcher when the bookmark is made. */
     id: Schema.NonEmptyTrimmedString,
     name: Schema.NonEmptyTrimmedString,
-    /** A line shown under the name. */
+    /** A line about the page: shown under the name in Settings, read after it on Home. */
     subtitle: Schema.optionalWith(Schema.NonEmptyTrimmedString, { as: 'Option' }),
     url: AppCatalog.HttpsUrl,
   },
@@ -68,14 +70,28 @@ interface UnknownEntry {
 /** One entry of the home screen. */
 type Entry = KnownEntry | UnknownEntry
 
-/** The home screen: its entries, in the order the tiles show, and any property this build doesn't know. */
+/**
+ * The home screen: its entries, in the order the tiles show; the apps kept
+ * off it, each by its `softwareId`; and any property this build doesn't
+ * know.
+ */
 interface HomeScreen {
   readonly entries: readonly Entry[]
+  /**
+   * The apps the Owner has kept off the home screen: offered once and
+   * declined, or taken off it by hand. Home doesn't offer them again; they
+   * stay listed in Settings, under "Not on your home screen". Adding one to
+   * the home screen takes it off this list, and an app Home finds no longer
+   * set up on the server leaves it, so setting it up again offers it again.
+   * An app removed and set up again while no Home page read the server's
+   * list in between stays kept off.
+   */
+  readonly keptOff: readonly string[]
   readonly [property: string]: unknown
 }
 
-/** The home screen of `entries`, in their order. */
-const make = (entries: readonly Entry[]): HomeScreen => ({ entries })
+/** The home screen of `entries`, in their order, with no app kept off it. */
+const make = (entries: readonly Entry[]): HomeScreen => ({ entries, keptOff: [] })
 
 /** `homeScreen` with `entries` in place of its own, keeping its other properties. */
 const withEntries = (homeScreen: HomeScreen, entries: readonly Entry[]): HomeScreen => ({
@@ -125,20 +141,50 @@ const appsOf = (homeScreen: HomeScreen): readonly App[] => Array.filter(homeScre
 const showsApp = (homeScreen: HomeScreen, softwareId: string): boolean =>
   Option.isSome(findEntry(homeScreen, appKeyOf(softwareId)))
 
-/** The home screen with the app registered for `softwareId` at its end, unless it shows that app already. */
+/** Whether the Owner has kept the app registered for `softwareId` off the home screen. */
+const keepsOff = (homeScreen: HomeScreen, softwareId: string): boolean =>
+  Array.contains(homeScreen.keptOff, softwareId)
+
+/**
+ * The home screen with the app registered for `softwareId` at its end, and
+ * no longer kept off it; the very home screen given when it shows that app
+ * already.
+ */
 const withApp = (homeScreen: HomeScreen, softwareId: string): HomeScreen =>
   showsApp(homeScreen, softwareId)
     ? homeScreen
-    : withEntries(homeScreen, Array.append(homeScreen.entries, makeApp(softwareId)))
+    : {
+        ...withEntries(homeScreen, Array.append(homeScreen.entries, makeApp(softwareId))),
+        keptOff: Array.filter(homeScreen.keptOff, (keptOff) => keptOff !== softwareId),
+      }
 
-/** The home screen without the entry found by `entryKey`; unchanged when it holds none. */
+/**
+ * The home screen keeping the app registered for `softwareId` off it, as
+ * when the Owner declines the offer to add it; the very home screen given
+ * when it keeps that app off already, or shows it (an Add that landed
+ * first wins).
+ */
+const withAppKeptOff = (homeScreen: HomeScreen, softwareId: string): HomeScreen =>
+  keepsOff(homeScreen, softwareId) || showsApp(homeScreen, softwareId)
+    ? homeScreen
+    : { ...homeScreen, keptOff: Array.append(homeScreen.keptOff, softwareId) }
+
+/**
+ * The home screen without the entry found by `entryKey`, and, when that is
+ * an app, keeping the app off it, so Home doesn't offer it again; unchanged
+ * when it holds no such entry.
+ */
 const withoutEntry = (homeScreen: HomeScreen, entryKey: string): HomeScreen =>
-  Array.some(homeScreen.entries, hasKey(entryKey))
-    ? withEntries(
+  findEntry(homeScreen, entryKey).pipe(
+    Option.map((removed) => {
+      const without = withEntries(
         homeScreen,
         Array.filter(homeScreen.entries, (entry) => !hasKey(entryKey)(entry))
       )
-    : homeScreen
+      return removed.type === 'app' ? withAppKeptOff(without, removed.softwareId) : without
+    }),
+    Option.getOrElse(() => homeScreen)
+  )
 
 /**
  * The home screen with the entry `movedEntryKey` moved to where the entry
@@ -166,16 +212,24 @@ const withEntryMoved = (
   )
 
 /**
- * The home screen without the apps `isKept` turns down, keeping everything
- * else in place; the very home screen given when it turns none down.
+ * The home screen without the apps, on it or kept off it, whose
+ * `softwareId` `isKept` turns down, keeping everything else in place; the
+ * very home screen given when it turns none down.
  */
-const withAppsKeptIf = (homeScreen: HomeScreen, isKept: (app: App) => boolean): HomeScreen =>
-  Array.every(appsOf(homeScreen), isKept)
+const withAppsKeptIf = (
+  homeScreen: HomeScreen,
+  isKept: (softwareId: string) => boolean
+): HomeScreen =>
+  Array.every(appsOf(homeScreen), ({ softwareId }) => isKept(softwareId)) &&
+  Array.every(homeScreen.keptOff, isKept)
     ? homeScreen
-    : withEntries(
-        homeScreen,
-        Array.filter(homeScreen.entries, (entry) => !isApp(entry) || isKept(entry))
-      )
+    : {
+        ...withEntries(
+          homeScreen,
+          Array.filter(homeScreen.entries, (entry) => !isApp(entry) || isKept(entry.softwareId))
+        ),
+        keptOff: Array.filter(homeScreen.keptOff, isKept),
+      }
 
 /** What the Owner fills in for a bookmark. */
 interface BookmarkFields {
@@ -220,6 +274,7 @@ export {
   entryKeyOf,
   findEntry,
   KeptProperties,
+  keepsOff,
   KnownEntry,
   knownEntriesOf,
   make,
@@ -228,6 +283,7 @@ export {
   showsApp,
   unknownEntryCountOf,
   withApp,
+  withAppKeptOff,
   withAppsKeptIf,
   withBookmark,
   withBookmarkEdited,

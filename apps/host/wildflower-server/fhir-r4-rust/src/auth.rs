@@ -15,6 +15,8 @@ use helios_auth::{AuthConfig, AuthProvider, LaunchContext, Principal, ScopeSet, 
 use helios_rest::extractors::TrustedProxies;
 use helios_rest::AuthMiddlewareState;
 
+use crate::patientless_read::with_patientless_read;
+
 /// What a verified access token says about its bearer, as far as HFS reads
 /// it: who the token was issued to, by whom, until when, with which
 /// scopes, and for which patient.
@@ -31,7 +33,9 @@ pub struct VerifiedAccessToken {
     /// Its space-separated SMART scopes (`scope`), when it carries any.
     pub scope: Option<String>,
     /// The id of the patient chosen at approval (`patient`), the one its
-    /// `patient/` scopes reach; `None` when none was, and they reach nothing.
+    /// `patient/` scopes reach, with the records that name no patient
+    /// ([`crate::patientless_read`]); `None` when none was, and they reach
+    /// nothing.
     pub patient: Option<String>,
 }
 
@@ -108,27 +112,30 @@ impl AuthProvider for NoVerifierProvider {
     }
 }
 
-/// HFS's principal for a verified token. HFS reads its subject, issuer,
-/// scopes and patient: it confines a `patient/` scope to that patient's
-/// compartment, and refuses one whose token names none. It carries no tenant
-/// (FHIR is served at a fixed root), and no other claims, which HFS doesn't
-/// read.
+/// HFS's principal for a verified token. HFS reads its subject, issuer, scopes
+/// and patient: it confines a `patient/` scope to that patient's compartment,
+/// and refuses one whose token names none. Its scopes are the token's, and one
+/// more while a record that names no patient is read by id
+/// ([`with_patientless_read`]). It carries no tenant (FHIR is served at a
+/// fixed root), and no other claims, which HFS doesn't read.
 fn principal(verified: VerifiedAccessToken) -> Principal {
+    let scopes = verified
+        .scope
+        .as_deref()
+        .map_or_else(ScopeSet::empty, ScopeSet::parse);
+    let launch_context = verified.patient.map(|patient| LaunchContext {
+        patient: Some(patient),
+        ..LaunchContext::default()
+    });
     Principal {
         subject: verified.subject,
         issuer: verified.issuer,
         tenant_id: None,
-        scopes: verified
-            .scope
-            .as_deref()
-            .map_or_else(ScopeSet::empty, ScopeSet::parse),
+        scopes: with_patientless_read(scopes, launch_context.as_ref()),
         jti: verified.jti,
         expires_at: verified.expires_at,
         custom_claims: serde_json::Map::new(),
-        launch_context: verified.patient.map(|patient| LaunchContext {
-            patient: Some(patient),
-            ..LaunchContext::default()
-        }),
+        launch_context,
     }
 }
 

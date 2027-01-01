@@ -39,8 +39,12 @@ the host runs, in
     with no credentials and no headers at all, so never the session's bearer
     nor the `traceparent` and `b3` headers `HttpClient` propagates by default.
     `SERVER_CATALOG_SOFTWARE_IDS` names its two apps, the App Catalog and the
-    Server Docs. Apps are added to and removed from the server in the App
-    Catalog; the launcher adds and removes none.
+    Server Docs; `readServerCatalog` reads its entries whole, as the App
+    Catalog does. Apps are added to and removed from the server in the App
+    Catalog; the launcher adds none but one the server came with and that
+    was removed, which Settings offers to restore (`makeRestorableApps`:
+    an entry of the server's own catalog no set-up app is registered for,
+    with the registration its entry asks for).
   - **The home screen** (`home-screen/`) is one `Basic` the launcher owns on
     the signed-in server, kept as SMART App State: `code`
     `https://launcher.wildflowerhealth.io|home-screen` (the published
@@ -49,7 +53,13 @@ the host runs, in
     extension's `valueString` (`home-screen-payload.ts`, version 2): an
     ordered list of apps (each by its `softwareId` alone; its name, logo and
     launch page are the server's) and bookmarks (minted id, name, optional
-    subtitle, `https` URL). Other launchers, newer ones among them, write the
+    subtitle, `https` URL), then `keptOff`, the `softwareId`s of the apps
+    kept off it (written only when there is one): offered once and declined,
+    or taken off it by hand; an item that is no `softwareId` is dropped, not
+    the home screen. Adding an app takes it off that list, and an app Home
+    finds no longer set up leaves it with its tile, so setting it up again
+    offers it again (set up again before any Home page read the list in
+    between, it stays kept off). Other launchers, newer ones among them, write the
     same resource, so: at this build's version each entry is read on its own,
     and an entry or property it doesn't understand is kept and written back in
     place; a later version is read-only; an earlier version is an older
@@ -69,7 +79,8 @@ the host runs, in
     The decisions that join the home screen to the set-up apps are pure, in
     `home-screen-apps.ts`: `makeHomeTiles` (every bookmark, and each app that
     is set up, in the home screen's order), `makeAppsNotOnHomeScreen` (the
-    set-up apps it doesn't show, by name), `makeFirstHomeScreen` (the set-up
+    set-up apps it doesn't show, by name), `makeAppsOfferedForHomeScreen`
+    (those it neither shows nor keeps off, in the server's order), `makeFirstHomeScreen` (the set-up
     apps the server's own catalog lists, in its order) and
     `withoutAppsNotSetUp`. `setUpHomeScreen` is the first run, whenever no
     home screen is found: it writes `makeFirstHomeScreen` of the server's
@@ -119,18 +130,31 @@ the host runs, in
     decides whether any page offers to change the home screen: one a newer
     launcher saved shows only that, with a quiet "Check for a newer version";
     one an older launcher saved, or a damaged one, says which and offers
-    Start a new home screen, which asks first. An app's
-    tile shows its name and logo (a plain square without one, `AppIcon`) and
-    opens at once (`-launch.ts`, here or in a new tab, or through
+    Start a new home screen, which asks first. The tiles are a
+    grid of icons, each name beneath its icon and cut at two lines, as a
+    phone's home screen draws them (`-tiles.module.css`): columns sized in
+    `rem`, so a larger text size gives fewer, larger ones; the whole tile is
+    its link, whose accessible name and tooltip give the name in full, and
+    for a bookmark its subtitle after it, which the grid doesn't draw, in
+    either mode. A logo that is missing or doesn't load leaves a square
+    with the name's first letter (`AppIcon`). An app's tile opens at once
+    (`-launch.ts`, here or in a new tab, or through
     `/home/launch/$id` keyed by the entry's key, which opens an entry on the
     home screen, or the App Catalog for Settings' link, and says which case
-    any other key is). A bookmark is a plain link. An app no longer set up
+    any other key is). A bookmark is a plain link. Above the tiles, Home
+    offers each app set up on the server that the home screen neither shows
+    nor keeps off (`-offered-apps.tsx`): its icon, "… is set up on your
+    server. Add it to your home screen?", then Add to home screen or No,
+    thanks, either answer kept with the home screen, so it is asked once;
+    not while arranging. Focus then goes to the next offer, else to the app
+    just added, else to the first tile. Taking an app's tile off keeps it
+    off too. An app no longer set up
     shows no tile, and is taken off the home screen by a change queued behind
     every other (`home-screen/apps-not-set-up.ts`) that reads the list of
     clients afresh once the home screen it changes is read, so the list is
     never older than that home screen; a read that fails takes nothing off.
     It is tried once per answer of the server, by content (the apps the list
-    names and the apps the home screen holds), so a save that keeps failing
+    names and the apps the home screen holds and keeps off), so a save that keeps failing
     is not tried again and again. A refused launch shows the outcome's text under a plain
     sentence and goes nowhere; one refused as not registered reads the list
     of clients again and says the app isn't set up on the server any more.
@@ -147,8 +171,14 @@ the host runs, in
     it ("Not on your home screen", by name), each with Add to home screen
     beneath its name and host, so a phone's width cuts neither, focus then
     following the app to the list above. An app's row shows its logo; it
-    says to tap a bookmark only when one is listed. Its "+" adds
-    a bookmark, and a bookmark's page edits or removes it, focus then going
+    says to tap a bookmark only when one is listed. Then, under "Came
+    with your server", each app the server's own catalog lists that isn't
+    set up now, with Restore (`-restorable-apps.tsx`): it asks once, then
+    registers the app's client again from its entry there (RFC 7591,
+    `app-catalog-core-js/registration`'s `addCatalogApp`, over the session)
+    and puts it on the home screen; a refusal is said above the list in
+    the App Catalog's words, and focus then goes to the home screen's list.
+    The page's "+" adds a bookmark, and a bookmark's page edits or removes it, focus then going
     to the list's heading. Removing a tile in edit mode is announced in a
     live region of its own (dnd-kit's takes only drag announcements); Dismiss
     on a launch notice puts focus back on its tile, on the first tile left

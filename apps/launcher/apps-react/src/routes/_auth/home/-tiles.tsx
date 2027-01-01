@@ -14,7 +14,7 @@ import type { CSSProperties, JSX, MouseEvent, ReactNode } from 'react'
 
 import { AppIcon } from '../../../set-up-apps/app-icon.tsx'
 import { appTileAnchor } from './-home-walkthrough.ts'
-import tileStyles from '../../../styles/app-tiles.module.css'
+import tileStyles from './-tiles.module.css'
 
 /** What a tile is called: its app's name, or its bookmark's. */
 const tileNameOf: (homeTile: HomeTile) => string = HomeTile.$match({
@@ -43,51 +43,36 @@ const launchPlaceFor = (click: {
   return click.ctrlKey || click.metaKey || click.shiftKey ? 'newTab' : 'here'
 }
 
-/** A tile's icon, name, and the line under it (a bookmark's subtitle), if any. */
-const TileFace = ({
-  logo,
-  name,
-  line,
-}: {
-  /** The app's logo, or none for a plain square, as a bookmark has. */
-  readonly logo: Option.Option<string>
-  readonly name: string
-  readonly line: Option.Option<string>
-}): JSX.Element => (
-  <>
-    <AppIcon logo={logo} />
-    <span className={tileStyles['app-tile__head']}>
-      <span className={cn(tileStyles['app-tile__name'], 'text-body-2')}>{name}</span>
-      {line.pipe(
-        Option.map((text) => (
-          <span key="line" className={tileStyles['app-tile__note']}>
-            {text}
-          </span>
-        )),
-        Option.getOrNull
-      )}
-    </span>
-  </>
-)
-
-/** The face of `homeTile`: an app's logo and name, or a bookmark's name and subtitle. */
-const HomeTileFace = ({ homeTile }: { readonly homeTile: HomeTile }): JSX.Element =>
-  HomeTile.$match(homeTile, {
-    BookmarkTile: ({ bookmark }) => (
-      <TileFace logo={Option.none()} name={bookmark.name} line={bookmark.subtitle} />
-    ),
-    AppTile: ({ setUpApp }) => (
-      <TileFace logo={setUpApp.logo} name={setUpApp.name} line={Option.none()} />
-    ),
+/** A tile's face: its icon over its name, cut at two lines beneath it. */
+const HomeTileFace = ({ homeTile }: { readonly homeTile: HomeTile }): JSX.Element => {
+  const name = tileNameOf(homeTile)
+  const logo = HomeTile.$match(homeTile, {
+    BookmarkTile: () => Option.none<string>(),
+    AppTile: ({ setUpApp }) => setUpApp.logo,
   })
-
-/** The classes of a tile's face, by whether a tap on it does something. */
-const faceClassName = (tappable: boolean): string =>
-  cn(
-    tileStyles['app-tile__body'],
-    tileStyles['app-tile__body--with-icon'],
-    tappable ? tileStyles['app-tile__launch'] : null
+  return (
+    <>
+      <AppIcon logo={logo} name={name} className={tileStyles['tiles__icon']} />
+      <span className={tileStyles['tiles__name']}>{name}</span>
+    </>
   )
+}
+
+/**
+ * What a screen reader hears for a bookmark's tile: its name, then its
+ * subtitle, which the grid has no room to draw.
+ */
+const bookmarkLabelOf = (bookmark: HomeScreen.Bookmark): string =>
+  bookmark.subtitle.pipe(
+    Option.map((subtitle) => `${bookmark.name}, ${subtitle}`),
+    Option.getOrElse(() => bookmark.name)
+  )
+
+/** What a tile is named to a screen reader and in its tooltip, in either mode. */
+const tileLabelOf: (homeTile: HomeTile) => string = HomeTile.$match({
+  BookmarkTile: ({ bookmark }) => bookmarkLabelOf(bookmark),
+  AppTile: ({ setUpApp }) => setUpApp.name,
+})
 
 /**
  * An app's launch target: a real link to the app's launch route, by its
@@ -117,8 +102,9 @@ const LaunchLink = ({
     <Link
       to="/home/launch/$id"
       params={{ id: entryKey }}
-      className={faceClassName(true)}
+      className={tileStyles['tiles__face']}
       aria-label={setUpApp.name}
+      title={setUpApp.name}
       rel="nofollow noreferrer"
       onClick={takeOver}
       onAuxClick={takeOver}
@@ -145,7 +131,8 @@ interface SortableHomeTileProps {
 }
 
 /**
- * A single home-screen tile, cribbing the iOS home-screen rearrange language.
+ * A single home-screen tile: an icon with its name beneath, in the grid a
+ * phone's home screen draws, rearranged the way a phone's is.
  * `useSortable` is gated on `editing` via its `disabled` flag — the hook
  * always runs (so it stays inside `DndContext`), but a drag can only start in
  * edit mode. In edit mode the content gently wiggles inside an inner wrapper
@@ -177,12 +164,20 @@ const SortableHomeTile = ({
     isDragging,
   } = useSortable({ id: entryKey, disabled: !editing })
   const style: CSSProperties = {
-    transform: CSS.Transform.toString(transform),
+    // Translate only: the grid's rule gives a scale between rows of unlike
+    // height, which would squash the tiles it moves.
+    transform: CSS.Translate.toString(transform),
     transition: transition ?? undefined,
   }
   const viewFace = Match.value(homeTile).pipe(
     Match.tag('BookmarkTile', ({ bookmark }) => (
-      <a href={bookmark.url} className={faceClassName(true)} rel="noreferrer">
+      <a
+        href={bookmark.url}
+        className={tileStyles['tiles__face']}
+        aria-label={bookmarkLabelOf(bookmark)}
+        title={bookmarkLabelOf(bookmark)}
+        rel="noreferrer"
+      >
         <HomeTileFace homeTile={homeTile} />
       </a>
     )),
@@ -198,9 +193,9 @@ const SortableHomeTile = ({
       ref={setNodeRef}
       style={style}
       className={cn(
-        tileStyles['app-tile'],
-        editing ? tileStyles['app-tile--editing'] : null,
-        isDragging ? tileStyles['app-tile--dragging'] : null
+        tileStyles['tiles__tile'],
+        editing ? tileStyles['tiles__tile--editing'] : null,
+        isDragging ? tileStyles['tiles__tile--dragging'] : null
       )}
       data-entry-key={entryKey}
     >
@@ -215,19 +210,19 @@ const SortableHomeTile = ({
           <div
             ref={setActivatorNodeRef}
             className={cn(
-              faceClassName(false),
-              tileStyles['app-tile__handle'],
-              !isDragging ? tileStyles['app-tile--wiggle'] : null
+              tileStyles['tiles__face'],
+              !isDragging ? tileStyles['tiles__face--wiggle'] : null
             )}
             {...attributes}
             {...listeners}
-            aria-label={name}
+            aria-label={tileLabelOf(homeTile)}
+            title={tileLabelOf(homeTile)}
           >
             <HomeTileFace homeTile={homeTile} />
           </div>
           <button
             type="button"
-            className={tileStyles['app-tile__remove']}
+            className={tileStyles['tiles__remove']}
             data-action="remove"
             aria-label={`Remove ${name} from home screen`}
             onClick={() => {
