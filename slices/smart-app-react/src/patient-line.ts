@@ -16,10 +16,12 @@ const birthLineOf = (patient: PatientResource): string | null => {
 }
 
 /** One line naming a patient: `Name · born YYYY-MM-DD`, or the name alone without a birth date. */
-const patientLineOf = (patient: PatientResource): string =>
-  patientOptionLineOf({
+const patientLineOf = (patient: PatientResource): string => {
+  const birthDate = patient.birthDate ?? null
+  return patientOptionLineOf({
     displayName: patientNameOf(patient),
-    birthDate: patient.birthDate ?? undefined,
+    ...(birthDate === null ? {} : { birthDate }),
   })
+}
 
 export { birthLineOf, patientLineOf, patientNameOf }

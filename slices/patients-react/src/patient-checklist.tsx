@@ -2,7 +2,7 @@ import { CheckboxGroup } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
 import { patientOptionLineOf, type PatientOption } from './patient-option.ts'
-import { tickedPatientIdsAfterToggle } from './ticked-patient-ids.ts'
+import { isPatientTicked, tickedPatientIdsAfterToggle } from './ticked-patient-ids.ts'
 
 interface PatientChecklistProps {
   /** The checklist's accessible name. */
@@ -48,7 +48,7 @@ const PatientChecklist = ({
       items={patients.map((patient) => ({
         id: patient.id,
         label: patientOptionLineOf(patient),
-        checked: isFixed(patient.id) || value.includes(patient.id),
+        checked: isPatientTicked({ tickedPatientIds: value, fixedPatientIds }, patient.id),
         locked: isFixed(patient.id),
         disabled: false,
         reason: isFixed(patient.id) ? fixedReason : undefined,
