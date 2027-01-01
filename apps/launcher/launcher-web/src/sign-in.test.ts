@@ -216,7 +216,11 @@ describe('finishSignIn', () => {
     const state = new URL(started.value).searchParams.get('state') ?? ''
 
     // Act — the callback lands on the app root with the code and state.
-    const completed = await finishSignIn(`?code=the-code&state=${state}`, page, '/')
+    const completed = await finishSignIn(
+      `?code=the-code&state=${state}&iss=${encodeURIComponent(SERVER_URL)}`,
+      page,
+      '/'
+    )
 
     // Assert — the return path the sign-in started with rides back on the
     // session, since the callback URL carries no query of its own.
@@ -285,7 +289,11 @@ describe('finishSignIn', () => {
     const state = new URL(started.value).searchParams.get('state') ?? ''
 
     // Act
-    const completed = await finishSignIn(`?code=the-code&state=${state}`, page, '/')
+    const completed = await finishSignIn(
+      `?code=the-code&state=${state}&iss=${encodeURIComponent(SERVER_URL)}`,
+      page,
+      '/'
+    )
 
     // Assert
     expect(completed.tag).toBe('Failed')
@@ -553,7 +561,9 @@ const discoveryOnly = (): typeof globalThis.fetch => (input) => {
   if (url.endsWith('/.well-known/smart-configuration')) {
     return Promise.resolve(
       jsonResponse({
+        issuer: SERVER_URL,
         authorization_endpoint: `${SERVER_URL}/oauth/authorize`,
+        authorization_response_iss_parameter_supported: true,
         token_endpoint: `${SERVER_URL}/oauth/token`,
         capabilities: [WILDFLOWER_SERVER_CAPABILITY],
       })

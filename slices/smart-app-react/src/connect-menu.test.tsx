@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import {
   type DiscoveredSmartServer,
+  ResponseIssuerUnbound,
   RetainedRequestUnusable,
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import type * as Smart from '@wildflowerhealthio/fhir-r4-react/smart'
@@ -59,6 +60,7 @@ const DISCOVERED: DiscoveredSmartServer = {
     authorizationEndpoint: 'https://ehr.example/authorize',
     tokenEndpoint: 'https://ehr.example/token',
   },
+  responseIssuer: ResponseIssuerUnbound.make({}),
   managementEndpoint: Option.none(),
   wildflowerAuthorizationApi: Option.none(),
 }

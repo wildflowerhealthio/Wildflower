@@ -45,7 +45,7 @@ describe('bootPage', () => {
   it('should come back from a sign-in with the fragment it was opened with', async () => {
     const { page, asked } = await launchAt(`/pr-7/app/some-id?iss=${ISS}#privacy`)
     expect(page.url()).toBe('/pr-7/app/some-id#privacy')
-    page.navigate(`/pr-7/?code=code-1&state=${asked.get('state')}`)
+    page.navigate(`/pr-7/?code=code-1&state=${asked.get('state')}&iss=${ISS}`)
     await bootPage(page, '/pr-7/')
     expect(page.url()).toBe('/pr-7/app/some-id#privacy')
   })
@@ -150,8 +150,9 @@ describe('bootPage', () => {
       for (const [key, value] of page.stored) {
         page.stored.set(key, JSON.stringify({ ...JSON.parse(value), returnTo }))
       }
-      page.navigate(`/pr-7/?code=code-1&state=${asked.get('state')}`)
-      await bootPage(page, '/pr-7/')
+      page.navigate(`/pr-7/?code=code-1&state=${asked.get('state')}&iss=${ISS}`)
+      const boot = await bootPage(page, '/pr-7/')
+      expect(boot._tag).toBe('SignedIn')
       expect(page.url()).toBe('/pr-7/')
     }
   )
