@@ -94,7 +94,7 @@ The [OAuth Endpoints](<../Integration Tests/OAuth Endpoints Explanation.md#item-
 
 #### `mint_for_software_id`
 
-The FHIR server's `$set-context` mints through it, for the client registered with the HALO catalog entry's id as its `software_id`. The context is built by [`for_client`](<../Domain/Launch Context Explanation.md#item-LaunchContext--for_client>), binding no patient: the Owner's consent card isn't yet told a launch's patient, so a launch bound to one could never be approved.
+The FHIR server's `$set-context` mints through it, for the client registered with the HALO catalog entry's id as its `software_id`. The context is built by [`for_client`](<../Domain/Launch Context Explanation.md#item-LaunchContext--for_client>), binding no patient: `$set-context` takes none yet, since nothing checks that a `patient` reference names a patient on this server or reduces it to the bare id a launch binds.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/live_bindings/oauth.rs LaunchContextMinter::mint_for_software_id}}
 

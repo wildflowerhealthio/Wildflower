@@ -66,7 +66,7 @@ Narrowings relative to spec FHIR `$everything`:
 - **The app id** is the app's HALO catalog id, read under either of HALO's spellings: `appID` (its parameter table and `OperationDefinition`) or `appId` (its request examples). It must be a non-empty `valueString`, HALO's type for it, with no `part` or `resource`. It names the OAuth client registered with that `software_id`, which registration keeps to one client.
 - **A launch** answers `200` with `launchID` and an informational `outcome`.
 - **Every other parameter is refused**, not ignored, with `not-supported` naming it: HALO's `patient`, `encounter`, `fhirContext`, `fhirUser`, `need_patient_banner`, `intent`, `smart_style_url`, `tenant` and `resources`, and any name HALO doesn't define, whatever it carries.
-- **`patient` is refused for now.** The authorization server approves a launch bound to a patient only when the Owner names that patient, and the consent card isn't yet told a launch's patient, so such a launch could never be approved. The app chooses its patient itself.
+- **`patient` is refused for now.** Nothing here checks that a `patient` reference names a patient on this server, or reduces it to the bare id a launch binds, so no launch is minted bound to one. The app chooses its patient itself.
 - The body is read up to 64 KiB.
 
 Each answer's status, following HALO's list where it is specific:

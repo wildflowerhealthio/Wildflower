@@ -32,9 +32,9 @@ pub(crate) enum ParametersRefusal {
     /// A parameter this server doesn't serve, named as it was sent: every
     /// HALO input but the app id, and any other name.
     NotServed(String),
-    /// `patient`, which this server doesn't serve yet: the Owner's consent
-    /// card can't yet be told a launch's patient, so a launch bound to one
-    /// could never be approved.
+    /// `patient`, which this server doesn't serve yet: nothing here checks
+    /// that the reference names a patient on this server, or reduces it to
+    /// the bare id a launch binds, so no launch is minted bound to one.
     PatientNotServedYet,
     /// The app id given more than once, under either spelling; the name is
     /// the second one, as it was sent.

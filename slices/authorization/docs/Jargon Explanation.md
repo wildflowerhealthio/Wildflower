@@ -849,7 +849,8 @@ cookie→bearer layer presents as the bearer, and which every request asks for
 with `Wildflower-Session: browser` (so a browser also signed in to the
 FHIR web UI still acts as the Owner), it reads
 `GET /authorization/oauth-consents/{id}`, searches FHIR `GET /Patient?name=…`
-when the request asks for a patient, and posts `/approve` or `/deny`. The card
+when the request asks for a patient, or reads `GET /Patient/{id}` when its
+launch names one (`launchBoundPatient`), and posts `/approve` or `/deny`. The card
 is `authorization-react`'s `OAuthConsentCard`: the app's identity and where it
 sends the browser back to, the [trust-on-first-use](#trust-on-first-use)
 warning and its acknowledgement, the requested scopes (unticking only), the
@@ -868,7 +869,9 @@ the Owner so the host notifies them, then goes to the wait page; if the post
 fails, the page says to approve on the device running the server.
 The FHIR server limits a `patient/` scope to the patient the token names, so
 while the draft grants one the card asks for a patient before it can be
-allowed.
+allowed. When the request's launch names the patient, the card asks for
+nobody: a fixed line in place of the patient search says whom the app was
+opened for, and the approval is for that patient, whatever the draft grants.
 
 The host app opens the card as `/oauth/authorize/{id}/consent?then=back` in a
 browser signed in as the Owner (the desktop's default browser, an in-app
