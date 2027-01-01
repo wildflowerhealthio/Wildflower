@@ -288,7 +288,7 @@ describe('planImport', () => {
     ])
   })
 
-  it('should reference the EHR file’s Patient carrying a health card number, not the implied Patient the lab file’s reference to it names', async () => {
+  it('should reference the implied Patient the lab file’s reference names, not the EHR file’s Patient carrying the same health card number', async () => {
     // Arrange
     const fileSetRecords = await Effect.runPromise(
       placedFileSetRecordsOf({ sourceFileFormat }, await ehrAndLabFile())
@@ -315,8 +315,8 @@ describe('planImport', () => {
           isReferenced: RecordReferences.isReferenced(references, RecordKeyed.keyOf(record)),
         }))
     ).toEqual([
-      { isImplied: false, isReferenced: true },
-      { isImplied: true, isReferenced: false },
+      { isImplied: false, isReferenced: false },
+      { isImplied: true, isReferenced: true },
     ])
   })
 
