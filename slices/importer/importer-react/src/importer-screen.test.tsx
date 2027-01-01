@@ -45,7 +45,7 @@ import {
   DONT_ADD_LABEL,
   EXISTING_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   identityMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_LABEL,
@@ -452,7 +452,7 @@ describe('ImporterScreen', () => {
     const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
     expect(countsIn(summary)['Needs a decision']).toEqual(['1', '1 open'])
     expect(fileLinesIn(summary)).toEqual([['a.har', '4 records · 3 new · 1 open']])
-    expect(screen.getByRole('button', { name: needsADecisionLabel(1) })).toBeDefined()
+    expect(screen.getByRole('button', { name: decisionsToMakeLabel(1) })).toBeDefined()
     expect(writeButton().disabled).toBe(true)
   })
 
@@ -885,7 +885,7 @@ describe('ImporterScreen', () => {
       expect(writeButton().disabled).toBe(true)
 
       // Act
-      await userEvent.click(screen.getByRole('button', { name: needsADecisionLabel(1) }))
+      await userEvent.click(screen.getByRole('button', { name: decisionsToMakeLabel(1) }))
 
       // Assert — the card scrolled to, its first radio focused
       expect(scrollIntoView.mock.contexts).toEqual([card])

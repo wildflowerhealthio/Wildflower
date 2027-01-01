@@ -952,7 +952,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     so each change is announced, and says, first that applies: while the files are
     read again under changed settings, "Reading the files again under the
     new settings…", and Import waits; while a record has no choice, how
-    many need a decision ("2 records need a decision", visually hidden,
+    many need a decision ("2 decisions to make", visually hidden,
     since `GoToRecordButton` beside it says the same and goes to the first
     card that waits, `goToCard`: a same-person question's, listed first, else
     a record's), and Import waits; else what the write holds, over the plan's counts, on two

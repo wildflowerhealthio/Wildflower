@@ -204,12 +204,12 @@ const selectRecordTitle = (record: RecordToSelect): string =>
 
 /**
  * The write bar's action beside a waiting Import while a decision is still
- * to be made, which scrolls to the first record to decide: "2 records need
- * a decision". It counts the records to decide (`ImportPlan.keysToDecide`),
- * so a record combined into one of them is not counted again.
+ * to be made, which scrolls to the first: "2 decisions to make". It counts
+ * decisions (`ImportPlan.keysToDecide`), not records: one same-person
+ * question is one decision about several.
  */
-const needsADecisionLabel = (recordsToDecide: number): string =>
-  `${countOf(recordsToDecide, 'record')} ${recordsToDecide === 1 ? 'needs' : 'need'} a decision`
+const decisionsToMakeLabel = (decisions: number): string =>
+  `${countOf(decisions, 'decision')} to make`
 
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
@@ -1694,7 +1694,7 @@ export {
   summaryHeadingOf,
   summaryTitle,
   TRY_AGAIN_LABEL,
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   UNREADABLE_LINE,
   updatedOnText,
   updateWithImportLabel,

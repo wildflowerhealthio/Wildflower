@@ -45,7 +45,7 @@ import {
   READING_AGAIN_MESSAGE,
   READ_SERVER_AGAIN_LABEL,
   settingsNotAppliedMessage,
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   WOULD_REPLACE_STORED_RECORDS_MESSAGE,
   WRITE_BUTTON_LABEL,
   writeFailureMessage,
@@ -242,11 +242,11 @@ describe('WriteSection', () => {
     const status = screen.getByRole('status')
     expect({
       status: status.textContent,
-      goToRecord: screen.queryAllByRole('button', { name: needsADecisionLabel(1) }).length,
+      goToRecord: screen.queryAllByRole('button', { name: decisionsToMakeLabel(1) }).length,
       writeDisabled: writeButton().disabled,
       describedByStatus: descriptionOf(writeButton()) === status,
     }).toEqual({
-      status: needsADecisionLabel(1),
+      status: decisionsToMakeLabel(1),
       goToRecord: 1,
       writeDisabled: true,
       describedByStatus: true,
@@ -273,7 +273,7 @@ describe('WriteSection', () => {
     renderSection(review)
 
     // Act
-    await userEvent.click(screen.getByRole('button', { name: needsADecisionLabel(2) }))
+    await userEvent.click(screen.getByRole('button', { name: decisionsToMakeLabel(2) }))
 
     // Assert
     expect({
@@ -301,10 +301,10 @@ describe('WriteSection', () => {
     })
 
     expect({ first: first.map((status) => status.textContent), states }).toEqual({
-      first: [needsADecisionLabel(1)],
+      first: [decisionsToMakeLabel(1)],
       states: [
         { sameLine: true, text: writeTally },
-        { sameLine: true, text: needsADecisionLabel(1) },
+        { sameLine: true, text: decisionsToMakeLabel(1) },
       ],
     })
   })
@@ -337,7 +337,7 @@ describe('WriteSection', () => {
         status: screen.getByRole('status').textContent,
         describedByStatus: descriptionOf(writeButton()) === screen.getByRole('status'),
         writeDisabled: writeButton().disabled,
-        goToRecord: screen.queryByRole('button', { name: needsADecisionLabel(1) }),
+        goToRecord: screen.queryByRole('button', { name: decisionsToMakeLabel(1) }),
       }
       cleanup()
       return shown
@@ -538,9 +538,9 @@ describe('WriteSection', () => {
     expect({
       descriptions: descriptions.map((description) => description?.textContent),
       distinctDescriptions: new Set(descriptions).size,
-      goToRecord: screen.getAllByRole('button', { name: needsADecisionLabel(1) }).length,
+      goToRecord: screen.getAllByRole('button', { name: decisionsToMakeLabel(1) }).length,
     }).toEqual({
-      descriptions: Array(2).fill(needsADecisionLabel(1)),
+      descriptions: Array(2).fill(decisionsToMakeLabel(1)),
       distinctDescriptions: 2,
       goToRecord: 2,
     })

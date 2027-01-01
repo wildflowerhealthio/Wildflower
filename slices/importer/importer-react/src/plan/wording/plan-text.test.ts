@@ -70,7 +70,7 @@ import {
   HIDE_LABEL,
   IMPORT_PLAN_KICKER,
   IMPORTING_PLAN_KICKER,
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   NO_RECORDS_READ_SENTENCE,
   NONE_NEW_OR_UPDATED_SENTENCE,
   NOT_RECOGNISED_LINE,
@@ -283,10 +283,10 @@ describe('the texts said in place of each other', () => {
     ])
   })
 
-  it('counts the records that need a decision, singular for one', () => {
-    expect([needsADecisionLabel(1), needsADecisionLabel(2)]).toEqual([
-      '1 record needs a decision',
-      '2 records need a decision',
+  it('counts the decisions to make, singular for one', () => {
+    expect([decisionsToMakeLabel(1), decisionsToMakeLabel(2)]).toEqual([
+      '1 decision to make',
+      '2 decisions to make',
     ])
   })
 })

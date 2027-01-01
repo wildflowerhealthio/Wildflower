@@ -8,7 +8,7 @@ import {
   manualInspectionRecordCardDomIdOf,
   samePersonQuestionCardDomIdOf,
 } from '../manual-inspection-record-card-ids.ts'
-import { needsADecisionLabel } from '../wording/plan-text.ts'
+import { decisionsToMakeLabel } from '../wording/plan-text.ts'
 import styles from './go-to-record-button.module.css'
 
 /** What {@link GoToRecordButton} goes to. */
@@ -20,7 +20,7 @@ interface GoToRecordButtonProps {
 }
 
 /**
- * "2 records need a decision", beside a waiting Import while a decision is
+ * "2 decisions to make", beside a waiting Import while a decision is
  * still to be made: why Import waits, and a way to the first card to decide
  * on (`goToCard`): a same-person question's when one waits, since those are
  * listed first, else the first record's. It is as wide as the
@@ -42,10 +42,13 @@ const GoToRecordButton = ({ plan, keysToDecide }: GoToRecordButtonProps): JSX.El
       className={styles['go-to-record-button']}
       onClick={handleGoToRecord}
       {...widestLabel({
-        labels: [needsADecisionLabel(1), needsADecisionLabel(widestCountUpTo(plan.entries.length))],
+        labels: [
+          decisionsToMakeLabel(1),
+          decisionsToMakeLabel(widestCountUpTo(plan.entries.length)),
+        ],
       })}
     >
-      {needsADecisionLabel(keysToDecide.length)}
+      {decisionsToMakeLabel(keysToDecide.length)}
     </LinkButton>
   )
 }
