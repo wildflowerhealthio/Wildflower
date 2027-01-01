@@ -990,6 +990,25 @@ describe('OAuthConsentCard — optional launch patient', () => {
     })
   })
 
+  test('choosing "No patient" after a patient drops them from the approval', async () => {
+    // Arrange
+    patientOptions = [{ id: 'pat-1', displayName: 'Jordan Lee' }]
+    const { user } = renderCard(unboundConsent(['launch/patient', 'openid']), vi.fn())
+
+    // Act — pick Jordan Lee, then go back to "No patient".
+    await user.click(screen.getByRole('button', { name: /No patient/ }))
+    await user.click(screen.getByRole('option', { name: /Jordan Lee/ }))
+    await user.click(screen.getByRole('button', { name: /Jordan Lee/ }))
+    await user.click(screen.getByRole('option', { name: /No patient/ }))
+    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+
+    // Assert — nobody is named, and nobody is in the limit.
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: null, patientLimit: { kind: 'patients', ids: [] } },
+    })
+  })
+
   test('with no patients to pick, launch/patient alone still approves', async () => {
     // Arrange — nothing to pick from.
     const { user } = renderCard(unboundConsent(['launch/patient', 'openid']), vi.fn())

@@ -495,7 +495,8 @@ scopes per patient.
   limit that approval sets (`409 PatientOutsideApprovedLimit`). Approving a
   `patient/` scope with no patient named is a `409 PatientNotNamed`. The
   [consent card](#consent-card) and the [device page](#device-page)'s card each
-  send the one patient the Owner picks, with a limit of that patient alone.
+  send one patient with a limit of that patient alone: the one the Owner
+  picks, or on the consent card the one the request's launch names.
 - **The [fast path](#grant) is held to it.** A request for a `patient/` scope
   takes it only when its launch names a patient in the limit. One whose launch
   names nobody always goes to the consent card, which asks whom it is for
