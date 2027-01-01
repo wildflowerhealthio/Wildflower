@@ -34,13 +34,15 @@ const searchPatients = (
 
 /**
  * The server's patients whose name matches `name` (FHIR `GET /Patient?name=`).
- * An empty `name` lists the server's first patients. The search reads every
- * patient the session's token may read, not only those the request names.
+ * An empty `name` lists the server's first patients, by family name. The
+ * search reads every patient the session's token may read, not only those
+ * the request names.
  */
 const searchPatientsByName = (name: string): ReturnType<typeof searchPatients> => {
   const trimmedName = name.trim()
-  const pageSize = { _count: String(PATIENT_SEARCH_PAGE_SIZE) }
-  return searchPatients(trimmedName === '' ? pageSize : { ...pageSize, name: trimmedName })
+  // By family name, as the launcher's Home lists them, so the two lists agree.
+  const firstPage = { _count: String(PATIENT_SEARCH_PAGE_SIZE), _sort: 'family' }
+  return searchPatients(trimmedName === '' ? firstPage : { ...firstPage, name: trimmedName })
 }
 
 /**

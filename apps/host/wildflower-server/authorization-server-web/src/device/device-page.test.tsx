@@ -373,7 +373,7 @@ describe('DevicePage — a device that asks for a patient', () => {
 
     await user.type(await screen.findByRole('searchbox', { name: 'Find a patient' }), 'Lee')
     await waitFor(() => {
-      expect(seen.map((request) => request.query)).toContain('_count=20&name=Lee')
+      expect(seen.map((request) => request.query)).toContain('_count=20&_sort=family&name=Lee')
     })
     await user.click(await screen.findByRole('button', { name: 'Select a Patient' }))
     await user.click(await screen.findByRole('option', { name: /Jordan Lee/ }))

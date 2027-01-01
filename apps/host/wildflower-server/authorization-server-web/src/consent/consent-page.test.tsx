@@ -500,7 +500,7 @@ describe('ConsentPage — patient search', () => {
 
     await user.type(await screen.findByRole('searchbox', { name: 'Find a patient' }), 'Lee')
     await waitFor(() => {
-      expect(seen.map((request) => request.query)).toContain('_count=20&name=Lee')
+      expect(seen.map((request) => request.query)).toContain('_count=20&_sort=family&name=Lee')
     })
     await user.click(screen.getByRole('button', { name: /No patient/ }))
     await user.click(await screen.findByRole('option', { name: /Jordan Lee/ }))
@@ -740,7 +740,7 @@ describe('ConsentPage — the patients a limit is chosen from', () => {
         seen.filter(({ path }) => path === '/authorization/oauth-consents/req-1')
       ).toHaveLength(2)
     })
-    expect(patientReads()).toEqual(['_count=20'])
+    expect(patientReads()).toEqual(['_count=20&_sort=family'])
   })
 
   test("bringing the limit back after a name search waits for the server's patients, not the last matches", async () => {
