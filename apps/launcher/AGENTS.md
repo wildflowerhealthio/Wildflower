@@ -128,8 +128,8 @@ the host runs, in
     launch of an app says the apps couldn't be read (or, on a server that
     needs an update, that it needs one). The home screen
     (`routes/_auth/home/`) shows the stored home screen's tiles in its order
-    once it is read; only the first run waits on the server's support beyond
-    that. A first run (`home-screen/first-run.ts`, wherever it starts) says
+    once it is read; beyond that only the first run waits on the server's
+    support, and Home's first load for at most the second above. A first run (`home-screen/first-run.ts`, wherever it starts) says
     "Setting up your home screen…". One rule, `homeScreenCanBeChanged`,
     decides whether any page offers to change the home screen: one a newer
     launcher saved shows only that, with a quiet "Check for a newer version";

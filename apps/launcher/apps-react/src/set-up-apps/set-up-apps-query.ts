@@ -21,9 +21,9 @@ import {
 const SET_UP_APPS_QUERY_KEY = ['set-up-apps'] as const
 
 /**
- * How long after a read of the apps set up a page mounting counts as the
- * same navigation, whose loader started that read: it shows what that read
- * gave rather than reading again.
+ * How long after a read of the apps set up, answered or failed, a page
+ * mounting counts as the same navigation, whose loader started that read: it
+ * shows what that read gave rather than reading again.
  */
 const ONE_NAVIGATION_MS = 1000
 
@@ -50,7 +50,8 @@ const setUpAppsQueryOptions = (
     queryKey: SET_UP_APPS_QUERY_KEY,
     queryFn: () => runAuthed(readSetUpApps),
     staleTime: 0,
-    refetchOnMount: ({ state }) => Date.now() - state.dataUpdatedAt > ONE_NAVIGATION_MS,
+    refetchOnMount: ({ state }) =>
+      Date.now() - Math.max(state.dataUpdatedAt, state.errorUpdatedAt) > ONE_NAVIGATION_MS,
     retryOnMount: false,
     retry: (failureCount, fiberFailure) => {
       const failure = unwrapFiberFailure(fiberFailure)
