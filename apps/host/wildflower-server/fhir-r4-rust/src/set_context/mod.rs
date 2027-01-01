@@ -3,9 +3,9 @@
 //! operation, mounted ahead of HFS (see [`lib.rs`](crate)). It mints a SMART
 //! App Launch for the OAuth client registered under a HALO catalog app's id
 //! (its `software_id`), binding the `patient` it names if any, and answers its
-//! `launchID`, which the launcher puts in
-//! the app's launch URL and the app hands to `/oauth/authorize`. The launch is
-//! the authorization server's, minted through the
+//! `launchID`, which the launcher puts in the app's launch URL and the app
+//! hands to `/oauth/authorize`. The launch is the authorization server's,
+//! minted through the
 //! [`SoftwareIdLaunchMinter`](software_id_launch_minter::SoftwareIdLaunchMinter)
 //! port, so its lifetime, single use and consumption are those of its launch
 //! contexts.

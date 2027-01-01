@@ -48,7 +48,8 @@ pub(crate) enum ParametersRefusal {
     PatientNotAReference,
     /// A `patient` reference, as it was sent, that isn't `Patient/<id>` or
     /// that path under this server's FHIR base: another server's, another
-    /// resource type's, a versioned one, or an id outside FHIR's grammar.
+    /// resource type's, a versioned one, an id outside FHIR's grammar, or one
+    /// of dots alone.
     PatientNotOnThisServer(String),
     /// `patient` given more than once.
     PatientRepeated,
@@ -84,7 +85,7 @@ impl RequestedLaunch {
                     }
                 }
                 PATIENT => {
-                    let patient_id = patient_id_of(fhir_base, parameter)?;
+                    let patient_id = patient_id_under(fhir_base, parameter)?;
                     if patient.replace(patient_id).is_some() {
                         return Err(ParametersRefusal::PatientRepeated);
                     }
@@ -157,11 +158,13 @@ fn string_value_of(parameter: &ParametersParameter) -> Option<String> {
     .filter(|value| !value.is_empty())
 }
 
-/// The bare id of the patient `parameter` references: its `valueReference`'s
-/// `reference`, `Patient/<id>` or that path under `fhir_base`, with `<id>` in
-/// FHIR's id grammar. A versioned reference (`…/_history/<version>`) leaves
-/// a `/` in `<id>`, so it is refused with the rest.
-fn patient_id_of(
+/// The bare id of the patient `parameter` references under `fhir_base`: its
+/// `valueReference`'s `reference`, `Patient/<id>` or that path under
+/// `fhir_base`, with `<id>` in FHIR's id grammar and not made of dots alone
+/// (`.` and `..` are path segments a URL folds away). A versioned reference
+/// (`…/_history/<version>`) leaves a `/` in `<id>`, so it is refused with the
+/// rest.
+fn patient_id_under(
     fhir_base: &str,
     parameter: &ParametersParameter,
 ) -> Result<String, ParametersRefusal> {
@@ -185,7 +188,7 @@ fn patient_id_of(
     relative_reference
         .strip_prefix(PATIENT_TYPE)
         .and_then(|path| path.strip_prefix('/'))
-        .filter(|id| is_fhir_id(id))
+        .filter(|id| is_fhir_id(id) && !id.bytes().all(|byte| byte == b'.'))
         .map(str::to_owned)
         .ok_or_else(|| ParametersRefusal::PatientNotOnThisServer(reference_text.clone()))
 }

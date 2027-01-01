@@ -400,7 +400,8 @@ app's launch URL; the app forwards it to `/oauth/authorize`.
 - **Binds:** the app's `client_id`, or no client (the base's launch: a
   server's launcher can be any app, so the first client to present the value
   takes it), and a nullable `patient`. Only a launch that names its client can
-  bind a patient. Nothing sets the patient yet: apps pick it in-app.
+  bind a patient. `$set-context` binds one when the launcher names a
+  patient; every other mint binds none.
 - **TTL:** 5 minutes, the same as an `AuthorizationRequest`.
 - **Single use:** `/oauth/authorize` consumes it with one conditional `UPDATE`
   (unconsumed, unexpired, minted for the presenting client or for any client),

@@ -4,9 +4,9 @@
 //! for the authorization server; `wildflower-server-rust`'s `serve` tests
 //! drive the launch on through `/oauth/authorize`. Covers the launch answered
 //! under either spelling of the app id, the patient a launch binds, each
-//! refusal and its status, the
-//! scope gate, the body limit and media type, other methods, and the
-//! operation listed in a compressed CapabilityStatement.
+//! refusal and its status, the scope gate, the body limit and media type,
+//! other methods, and the operation listed in a compressed
+//! CapabilityStatement.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -299,8 +299,9 @@ async fn a_patient_reference_on_this_server_binds_its_bare_id() {
 /// A `patient` that isn't a reference to a Patient on this server is `400`
 /// and mints nothing: another server's, one under this server's origin but
 /// not its base, another type's, a versioned one, a contained or logical one,
-/// an id outside FHIR's grammar, a `type` other than `Patient`, a string, one
-/// carrying a `part` or `resource`, and one given twice.
+/// an id outside FHIR's grammar or of dots alone, a `type` other than
+/// `Patient`, one with only an `identifier`, a string, one carrying a `part`
+/// or `resource`, and one given twice.
 #[tokio::test]
 async fn a_patient_not_on_this_server_is_refused() {
     let minter = Arc::new(RecordingSoftwareIdLaunchMinter::default());
@@ -332,6 +333,12 @@ async fn a_patient_not_on_this_server_is_refused() {
         "urn:uuid:d12004a7-5ed5-41ab-a8f2-0de5f0c98847".to_owned(),
         "Patient/pat_1".to_owned(),
         "Patient/".to_owned(),
+        "Patient/.".to_owned(),
+        "Patient/..".to_owned(),
+        format!("{FHIR_BASE}/Patient/.."),
+        format!("{FHIR_BASE}//Patient/pat-1"),
+        "Patient/Patient/pat-1".to_owned(),
+        format!("Patient/{}", "a".repeat(65)),
         "pat-1".to_owned(),
     ] {
         refused.push((
@@ -342,6 +349,7 @@ async fn a_patient_not_on_this_server_is_refused() {
     for malformed in [
         patient(&json!({ "reference": "Patient/pat-1", "type": "Group" })),
         patient(&json!({ "type": "Patient", "display": "Ada" })),
+        patient(&json!({ "identifier": { "system": "urn:example:mrn", "value": "12345" } })),
         json!({ "name": "patient", "valueString": "Patient/pat-1" }),
         json!({
             "name": "patient",

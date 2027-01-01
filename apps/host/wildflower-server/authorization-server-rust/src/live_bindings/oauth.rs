@@ -245,8 +245,9 @@ impl LaunchContextMinter {
     /// binding `patient` when given, and return its `launch` value. `patient`
     /// must be a bare `Patient` id (`pat-1`, not `Patient/pat-1`), as the
     /// token's `patient` carries it. The launch expires five minutes from
-    /// now, and works for one `/oauth/authorize` by that client. Unless exactly one client has `software_id` and it isn't
-    /// disabled, nothing is minted and the [`SoftwareIdRefusal`] says why.
+    /// now, and works for one `/oauth/authorize` by that client. Unless
+    /// exactly one client has `software_id` and it isn't disabled, nothing is
+    /// minted and the [`SoftwareIdRefusal`] says why.
     ///
     /// # Errors
     ///

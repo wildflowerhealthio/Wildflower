@@ -121,15 +121,17 @@ which this doc assumes rather than repeats.
 - **Binding a patient at launch grants nothing by itself.** `$set-context`
   takes a reference to a `Patient` on this server and binds its bare id; it
   doesn't check that the patient exists or that the caller can read them.
-  The patient only narrows what the launch can lead to: an approval must
-  name that patient, and the token carries that patient and no other. A
-  request for a `patient/` scope skips the Owner only when the grant's
-  patient limit already admits that patient; otherwise the consent card
-  names them, and the Owner approves them or not. A caller that names
-  somebody else's patient gains no reach of its own, since the app's token
-  goes to the app's redirect, and a patient who doesn't exist leaves the
-  token's `patient/` scopes reaching nobody until a `Patient` with that id is
-  stored.
+  Naming a patient gains no reach beyond what the app's grant already gives:
+  an approval must name that patient, and the token carries that patient and
+  no other. A request for a `patient/` scope skips the Owner only when the
+  grant's patient limit already admits that patient; otherwise the consent
+  card names them, and the Owner approves them or not. So a caller holding
+  `wildflower/launch`, the app itself included, can open the app on any
+  patient in its limit without a prompt, and on nobody else. A request with
+  no `patient/` scope isn't held to the limit: it carries the launch's
+  patient as context only, and its `user/` or `system/` scopes reach every
+  patient anyway. A patient who doesn't exist leaves the token's `patient/`
+  scopes reaching nobody until a `Patient` with that id is stored.
 - **The App Catalog can add and remove apps.** Migration `0059` sets up its
   client with `wildflower/Client.crd`, trusted on first use, and its first
   sign-in still needs the Owner's approval. Once approved it holds what every
