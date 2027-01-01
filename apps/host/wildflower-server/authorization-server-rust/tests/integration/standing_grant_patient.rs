@@ -528,6 +528,81 @@ async fn the_consent_read_names_the_launch_s_patient_whom_an_approval_must_name(
     assert_eq!(standing_grant(&g, &owner_token).await, Value::Null);
 }
 
+/// A launch `$set-context` mints for a patient, through the minter it mints
+/// with, binds that patient: the consent read names them, an approval naming
+/// anybody else is refused, and the approval naming them is issued a token
+/// that carries them.
+#[tokio::test]
+async fn a_launch_minted_for_a_patient_is_approved_for_them_alone() {
+    let (g, owner_token, db) = spin_up();
+    seed_app(&db);
+    store_handle(&db)
+        .write(|tx| {
+            let app = tx.client_by_id(APP)?.expect("the app is registered");
+            tx.delete_client(APP)?;
+            tx.insert_client(&Client {
+                software_id: Some("catalog-entry".to_owned()),
+                ..app
+            })
+        })
+        .expect("give the app its catalog id");
+    let launch = g
+        .launch_context_minter
+        .mint_for_software_id("catalog-entry", Some("ada"))
+        .expect("store")
+        .expect("one client has the catalog id");
+
+    let request_id = parked_request_id(
+        &get_authorize(
+            &g.router,
+            &db.paired_browser_token,
+            &format!(
+                "{}&launch={launch}",
+                authorize_query(APP, "patient%2FObservation.r")
+            ),
+        )
+        .await,
+    );
+    assert_eq!(
+        get_oauth_consent(&g, &owner_token, &request_id).await["launchBoundPatient"],
+        "ada"
+    );
+    let for_grace = approve(
+        &g,
+        &owner_token,
+        &request_id,
+        &["patient/Observation.r"],
+        Some("grace"),
+        patients(&["grace"]),
+        true,
+    )
+    .await;
+    assert_eq!(
+        (for_grace.status(), body_json(for_grace.into_body()).await),
+        (
+            StatusCode::CONFLICT,
+            serde_json::json!({ "error": "LaunchPatientMismatch", "id": request_id })
+        )
+    );
+
+    let for_ada = approve(
+        &g,
+        &owner_token,
+        &request_id,
+        &["patient/Observation.r"],
+        Some("ada"),
+        patients(&["ada"]),
+        true,
+    )
+    .await;
+    assert_eq!(for_ada.status(), StatusCode::OK);
+    let callback = body_json(for_ada.into_body()).await["redirect"]
+        .as_str()
+        .expect("the app's callback")
+        .to_owned();
+    assert_eq!(redeem(&g, &callback).await["patient"], "ada");
+}
+
 /// An app with no standing grant has no standing patient access to show, and
 /// one whose grant holds no `patient/` scope and admits nobody has none to
 /// bring to a patient: a first approval naming one takes no acknowledgement.

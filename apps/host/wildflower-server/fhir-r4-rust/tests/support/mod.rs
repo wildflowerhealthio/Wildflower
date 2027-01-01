@@ -10,6 +10,7 @@ impl SoftwareIdLaunchMinter for NoRegisteredApps {
     fn mint_launch_for_software_id(
         &self,
         _software_id: &str,
+        _patient: Option<&str>,
     ) -> Result<String, SoftwareIdLaunchRefusal> {
         Err(SoftwareIdLaunchRefusal::NoClient)
     }

@@ -24,7 +24,9 @@ pub enum SoftwareIdLaunchRefusal {
 /// `software_id`, the app's HALO catalog entry id.
 pub trait SoftwareIdLaunchMinter: Send + Sync + 'static {
     /// Mint a launch for the one OAuth client registered under
-    /// `software_id`, binding no patient, and return its `launch` value.
+    /// `software_id`, binding `patient` when given, and return its `launch`
+    /// value. `patient` is a bare `Patient` id (`pat-1`), which `$set-context`
+    /// has read from a reference to a patient on this server.
     ///
     /// # Errors
     ///
@@ -34,5 +36,6 @@ pub trait SoftwareIdLaunchMinter: Send + Sync + 'static {
     fn mint_launch_for_software_id(
         &self,
         software_id: &str,
+        patient: Option<&str>,
     ) -> Result<String, SoftwareIdLaunchRefusal>;
 }

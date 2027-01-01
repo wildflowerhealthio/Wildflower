@@ -113,10 +113,25 @@ which this doc assumes rather than repeats.
   `$set-context` mints a SMART launch for the one client registered under a
   `software_id`. It takes `wildflower/launch`, which no wildcard covers:
   holders are the Owner's browser sessions, the Launcher, Server Docs, and any client the Owner granted it. A launch binds the
-  client and nothing else: no patient, no scopes, no approval. It is
-  consumed once, by that client's `/oauth/authorize`, within five minutes,
-  and the request it starts still needs the Owner's approval or a standing
-  grant. A disabled client gets no launch.
+  client and, when the caller names one, a patient, and nothing else: no
+  scopes, no approval. It is consumed once, by that client's
+  `/oauth/authorize`, within five minutes, and the request it starts still
+  needs the Owner's approval or a standing grant. A disabled client gets no
+  launch.
+- **Binding a patient at launch grants nothing by itself.** `$set-context`
+  takes a reference to a `Patient` on this server and binds its bare id; it
+  doesn't check that the patient exists or that the caller can read them.
+  Naming a patient gains no reach beyond what the app's grant already gives:
+  an approval must name that patient, and the token carries that patient and
+  no other. A request for a `patient/` scope skips the Owner only when the
+  grant's patient limit already admits that patient; otherwise the consent
+  card names them, and the Owner approves them or not. So a caller holding
+  `wildflower/launch`, the app itself included, can open the app on any
+  patient in its limit without a prompt, and on nobody else. A request with
+  no `patient/` scope isn't held to the limit: it carries the launch's
+  patient as context only, and its `user/` or `system/` scopes reach every
+  patient anyway. A patient who doesn't exist leaves the token's `patient/`
+  scopes reaching nobody until a `Patient` with that id is stored.
 - **The App Catalog can add and remove apps.** Migration `0059` sets up its
   client with `wildflower/Client.crd`, trusted on first use, and its first
   sign-in still needs the Owner's approval. Once approved it holds what every

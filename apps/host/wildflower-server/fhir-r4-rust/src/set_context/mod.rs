@@ -2,9 +2,10 @@
 //! [`$set-context`](https://simplifier.net/guide/halo/Home/FHIR-Artifacts/Operation-set-context)
 //! operation, mounted ahead of HFS (see [`lib.rs`](crate)). It mints a SMART
 //! App Launch for the OAuth client registered under a HALO catalog app's id
-//! (its `software_id`) and answers its `launchID`, which the launcher puts in
-//! the app's launch URL and the app hands to `/oauth/authorize`. The launch is
-//! the authorization server's, minted through the
+//! (its `software_id`), binding the `patient` it names if any, and answers its
+//! `launchID`, which the launcher puts in the app's launch URL and the app
+//! hands to `/oauth/authorize`. The launch is the authorization server's,
+//! minted through the
 //! [`SoftwareIdLaunchMinter`](software_id_launch_minter::SoftwareIdLaunchMinter)
 //! port, so its lifetime, single use and consumption are those of its launch
 //! contexts.
@@ -40,8 +41,8 @@ pub(crate) use self::app_launcher::SetContextState;
 pub(crate) const SET_CONTEXT_DEFINITION: &str =
     "http://fhir.infoway-inforoute.ca/io/HALO/OperationDefinition/set-context";
 
-/// Upper bound on a `$set-context` body. Its `Parameters` names one app; the
-/// FHIR API's own limit is sized for bulk uploads.
+/// Upper bound on a `$set-context` body. Its `Parameters` names one app and,
+/// at most, one patient; the FHIR API's own limit is sized for bulk uploads.
 pub(crate) const MAX_SET_CONTEXT_BODY_BYTES: usize = 64 * 1024;
 
 /// `POST /$set-context`: read the request's `Parameters`, mint the launch it
@@ -80,7 +81,7 @@ pub(crate) async fn set_context_handler(
             ))
         }
     };
-    let requested = match RequestedLaunch::try_from_parameters(&parameters) {
+    let requested = match RequestedLaunch::try_from_parameters(launcher.fhir_base(), &parameters) {
         Ok(requested) => requested,
         Err(refusal) => {
             return refused(
