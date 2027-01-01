@@ -129,7 +129,7 @@ const answerSamePersonQuestion = (
     return ImportPlan.withSamePersonAnswer(answered, key, answer)
   })
 
-/** `plan` with the choices the answer `questionInPlan` holds makes ({@link answerSamePersonQuestion}); `plan` as it is when that answer is refused. */
+/** `plan` with the choices the answer to one of its questions makes ({@link answerSamePersonQuestion}); `plan` as it is when that answer is refused. */
 const withAnswerApplied = (
   plan: ImportPlan.Type,
   { question, answer }: SamePersonQuestion.QuestionInPlan

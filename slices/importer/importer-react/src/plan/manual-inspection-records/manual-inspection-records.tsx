@@ -1,6 +1,6 @@
 import { OnePerRecord, RecordReviewed, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf, type Review } from '@wildflowerhealthio/importer-core/review'
-import { Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
 import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
@@ -60,7 +60,11 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
       </div>
       {samePersonQuestions.map((questionInPlan, index) => (
         <SamePersonQuestionCard
-          key={samePersonQuestionCardDomId(index)}
+          // By its first record, so what the card holds follows its question when a read again reorders them.
+          key={Arr.head(questionInPlan.question.recordKeys).pipe(
+            Option.map(recordKeyText),
+            Option.getOrElse(() => samePersonQuestionCardDomId(index))
+          )}
           review={review}
           questionInPlan={questionInPlan}
           domId={samePersonQuestionCardDomId(index)}
