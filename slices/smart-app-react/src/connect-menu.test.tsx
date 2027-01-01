@@ -503,10 +503,13 @@ describe('ConnectMenu, what the page arrived with', () => {
   const chosenServerButton = (): HTMLElement =>
     screen.getByRole('button', { name: /^(Sign in to |Taking you to sign in)/ })
 
-  /** Make the browser's own record of this page's load say it was a `type`. */
-  const browserRecordsPageLoadAs = (type: NavigationTimingType): void => {
+  /** Make the browser's own record of this page's load say it was a `type`, of the address `name`. */
+  const browserRecordsPageLoadAs = (
+    type: NavigationTimingType,
+    name = window.location.href
+  ): void => {
     const pageLoad = {
-      name: 'https://app.example/',
+      name,
       entryType: 'navigation',
       startTime: 0,
       duration: 0,
@@ -640,6 +643,15 @@ describe('ConnectMenu, what the page arrived with', () => {
       expect(screen.getByText('Loading…')).toBeDefined()
     }
   )
+
+  it('signs in on arrival when Back was to another page, which sent the reader here', async () => {
+    browserRecordsPageLoadAs('back_forward', new URL('/home', window.location.href).href)
+    render(<WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />)
+
+    await waitFor(() => {
+      expect(connectMock).toHaveBeenCalledWith(CHOSEN.url)
+    })
+  })
 
   it('waits for the reader on a page loaded by Back or Forward, the chosen server one press away', async () => {
     browserRecordsPageLoadAs('back_forward')

@@ -18,7 +18,7 @@ interface ConnectProviderProps {
   readonly connect: (url: string) => Promise<string | undefined>
   /**
    * The server to sign in to as soon as the page opens, if any, unless the
-   * reader came to the page by Back or Forward. Read on mount only, so a later
+   * reader came back to this page by Back or Forward. Read on mount only, so a later
    * render that points the page somewhere else (a pick writes `?server=`) does
    * not start a second sign-in.
    */
@@ -28,15 +28,19 @@ interface ConnectProviderProps {
 }
 
 /**
- * Whether the browser loaded this page for a Back or a Forward, by its own
- * record of the load. A reload, a link and a typed or bookmarked address are
- * each another kind of load; a page restored from the back-forward cache was
- * not loaded again, and keeps the kind it first had.
+ * Whether Back or Forward brought the reader to this very page, by the browser's
+ * own record of the load. Back to another of the app's pages that then sent them
+ * here to sign in isn't: the record names the address that was loaded.
  */
-const pageWasLoadedByBackOrForward = (): boolean =>
+const cameBackToThisPage = (): boolean =>
   performance
     .getEntriesByType('navigation')
-    .some((pageLoad) => 'type' in pageLoad && pageLoad.type === 'back_forward')
+    .some(
+      (pageLoad) =>
+        'type' in pageLoad &&
+        pageLoad.type === 'back_forward' &&
+        new URL(pageLoad.name).pathname === window.location.pathname
+    )
 
 /**
  * Runs every sign-in of a page with a `ConnectMenu` on it, through one state.
@@ -49,8 +53,9 @@ const pageWasLoadedByBackOrForward = (): boolean =>
  * **Back is never a sign-in.** The sign-in on arrival leaves this page in the
  * history, so Back from the server's sign-in page, or from the signed-in app,
  * loads it again. Signing in again would send the reader straight forward to
- * where they just left, so a page loaded by Back or Forward opens `idle`, on
- * `children`, whose menu offers the same server one press away.
+ * where they just left, so it then opens `idle`, on `children`, whose menu offers
+ * the same server one press away. Back to a signed-in page that the browser has
+ * to load again does sign in, and returns there.
  *
  * **One at a time.** A connect that settles with nothing to show stays in
  * flight: the page is on its way to the authorization server, and a second
@@ -70,7 +75,7 @@ function ConnectProvider({
   children,
 }: ConnectProviderProps): JSX.Element {
   const [state, setState] = useState<ConnectState>(() =>
-    signInOnArrivalTo === undefined || pageWasLoadedByBackOrForward()
+    signInOnArrivalTo === undefined || cameBackToThisPage()
       ? { kind: 'idle' }
       : { kind: 'signing-in-on-arrival' }
   )

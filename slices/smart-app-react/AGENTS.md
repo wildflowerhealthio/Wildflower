@@ -344,12 +344,12 @@ package, in an order that is load-bearing:
   same state. There is one busy flag, one problem at a time, and one `pageshow`
   reset, so Back from the authorization server leaves nothing disabled. While it
   signs in on arrival the provider shows `LaunchPage` in place of the page,
-  which is drawn once the reader is needed. A page the browser loaded for a Back
-  or a Forward (its navigation entry's type is `back_forward`) does not sign in
-  on arrival: the sign-in leaves the page in the history, so doing it again
-  would send the reader forward to the server or the signed-in app they just
-  left. It opens on the menu, with the chosen server's row; a reload, a link and
-  a bookmark sign in as before. The menu's `arrivalProblem` (the
+  which is drawn once the reader is needed. Back or Forward
+  to this very page does not sign in on arrival: the sign-in leaves the page in
+  the history, so doing it again would send the reader forward to the server or
+  the signed-in app they just left. It opens on the menu, with the chosen
+  server's row. Back to another of the app's pages that needs a sign-in, a
+  reload, a link and a bookmark all sign in on arrival. The menu's `arrivalProblem` (the
   arrival's launch failure, or the launcher's boot redemption failure) shows at
   the top until the reader starts a connect; a connect's own problem shows
   beside where it started, at the top for the chosen server and at the bottom
