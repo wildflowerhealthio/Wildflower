@@ -159,8 +159,8 @@ the host runs, in
     name and birth date. The pick is kept in the tab's `sessionStorage` for
     that FHIR base (`-launch-patient.ts`), as the option it was shown as,
     never in the stored home screen, so it lasts until the tab closes or
-    signs out; kept text whose `id` is no FHIR id reads as no pick. Every
-    launch reads it as it starts (`launchApp`) and sends its id; a tab that
+    signs out; kept text whose `id` is no FHIR id, or is dots alone, reads
+    as no pick. Every launch reads it as it starts (`launchApp`) and sends its id; a tab that
     starts with storage of its own (right-click → "Open in new tab") starts
     with "No patient". The patients read are cached by FHIR base. While
     they are being read Home says so; when they can't be read it says
