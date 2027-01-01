@@ -16,10 +16,9 @@ import type * as PlanResolution from './plan-resolution.ts'
  * @remarks
  * `byLabel` counts the records under each label of their resolution
  * (`PlanResolution.Label`), every label present, so the records under `Open`
- * are those waiting on a decision of their own, those under
- * `CombinedIntoUndecidedRecord` wait on their terminal record's, and a
- * record nothing is written for though its choice would write it counts
- * under `Unneeded`, never `Create` or `Update`. `needsDecision` counts the
+ * are those waiting on a decision, and a record nothing is written for
+ * though its choice would write it counts under `Unneeded`, never `Create`
+ * or `Update`. `needsDecision` counts the
  * records listed under Needs a decision, whatever their label; every
  * `Open` record is one of them.
  */
@@ -55,7 +54,6 @@ const makeCounts = (
     CombinedIntoNewRecord: recordsLabelled('CombinedIntoNewRecord'),
     LinkToExisting: recordsLabelled('LinkToExisting'),
     DontAdd: recordsLabelled('DontAdd'),
-    CombinedIntoUndecidedRecord: recordsLabelled('CombinedIntoUndecidedRecord'),
     Open: recordsLabelled('Open'),
     Unneeded: recordsLabelled('Unneeded'),
   },

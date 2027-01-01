@@ -64,9 +64,7 @@ const isFolded = (row: Row): boolean =>
 
 /**
  * Where a label sorts among the listed rows: Update, Create, then not added
- * or needed, then linked, combined or open. Combined and open rank alike, so a
- * combined record keeps its place whatever is decided, or not yet, for its
- * kept record.
+ * or needed, then linked, combined or open, which rank alike.
  */
 const LABEL_RANK: { readonly [Label in PlanResolution.Label]: number } = {
   Update: 1,
@@ -75,7 +73,6 @@ const LABEL_RANK: { readonly [Label in PlanResolution.Label]: number } = {
   Unneeded: 3,
   LinkToExisting: 4,
   CombinedIntoNewRecord: 4,
-  CombinedIntoUndecidedRecord: 4,
   Open: 4,
 }
 
