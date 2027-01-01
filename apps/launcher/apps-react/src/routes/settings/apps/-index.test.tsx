@@ -16,7 +16,7 @@ import {
 } from '@wildflowerhealthio/apps-core-js'
 import { Option } from 'effect'
 import type { JSX, ReactNode } from 'react'
-import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 // The root context the `useRouteContext` mock reads; its `runAuthed` is set
 // below, once the test server's imports are in.
@@ -61,6 +61,7 @@ import {
   listingClients,
   SERVER_DOCS,
   servingNothingElse,
+  servingServerCatalog,
   stubServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
@@ -100,7 +101,7 @@ const AppsListUnderTest = (): JSX.Element => {
 }
 
 /** Renders {@link AppsListUnderTest} in a query client with the launcher's defaults. */
-const renderAppsList = (): void => {
+const renderAppsList = (): QueryClient => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: LAUNCHER_STALE_TIME_MS } },
   })
@@ -109,6 +110,7 @@ const renderAppsList = (): void => {
       <AppsListUnderTest />
     </QueryClientProvider>
   )
+  return queryClient
 }
 
 const clinic: HomeScreen.Bookmark = {
@@ -547,5 +549,120 @@ describe('Settings → Apps against a server', () => {
     act(() => {
       focusManager.setFocused(undefined)
     })
+  })
+})
+
+describe('Settings → Apps, restoring an app that came with the server', () => {
+  // jsdom does not implement the native <dialog>; stub the two methods
+  // `ConfirmDialog` drives for these tests.
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function showModal(): void {
+      this.setAttribute('open', '')
+    }
+    HTMLDialogElement.prototype.close = function close(): void {
+      this.removeAttribute('open')
+      this.dispatchEvent(new Event('close'))
+    }
+  })
+
+  test('lists the App Catalog once removed, and Restore sets it up again and puts it on an empty home screen, focus following it', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([])))
+    let setUpApps: readonly SetUpApp[] = [SERVER_DOCS]
+    const requests = stubServer((request) =>
+      store.answer(request).pipe(
+        Option.orElse(() => listingClients(setUpApps)(request)),
+        Option.orElse(() => servingServerCatalog(request)),
+        Option.orElse(() =>
+          request.method === 'POST' && request.path === '/authorization/register'
+            ? Option.some(
+                (() => {
+                  setUpApps = [SERVER_DOCS, APP_CATALOG]
+                  return Response.json(
+                    { client_id: APP_CATALOG.clientId, software_id: APP_CATALOG.softwareId },
+                    { status: 201 }
+                  )
+                })()
+              )
+            : Option.none()
+        ),
+        Option.getOrElse(() => servingNothingElse(request))
+      )
+    )
+    renderAppsList()
+
+    await screen.findByText('Came with your server')
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Wildflower App Catalog' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }))
+
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(
+        Option.some(HomeScreen.make([HomeScreen.makeApp(APP_CATALOG.softwareId)]))
+      )
+    })
+    const registration = requests.find(
+      ({ method, path }) => method === 'POST' && path === '/authorization/register'
+    )
+    expect([registration?.body, screen.queryByText('Came with your server')]).toEqual([
+      expect.objectContaining({ software_id: APP_CATALOG.softwareId }),
+      null,
+    ])
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('On your home screen')
+    })
+  })
+
+  test('lists nothing to restore while every app the server came with is set up', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([])))
+    const requests = stubServer((request) =>
+      store.answer(request).pipe(
+        Option.orElse(() => listingClients([APP_CATALOG, SERVER_DOCS])(request)),
+        Option.orElse(() => servingServerCatalog(request)),
+        Option.getOrElse(() => servingNothingElse(request))
+      )
+    )
+    const queryClient = renderAppsList()
+
+    await screen.findByText('Not on your home screen')
+    await waitFor(() => {
+      expect(queryClient.getQueryState(['server-catalog'])?.status).toBe('success')
+    })
+    expect([
+      requests.some(({ path }) => path === '/apps'),
+      screen.queryByText('Came with your server'),
+    ]).toEqual([true, null])
+  })
+
+  test('says above the list, in the App Catalog’s words, why a restore was refused, and keeps offering it', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([])))
+    stubServer((request) =>
+      store.answer(request).pipe(
+        Option.orElse(() => listingClients([SERVER_DOCS])(request)),
+        Option.orElse(() => servingServerCatalog(request)),
+        Option.orElse(() =>
+          request.method === 'POST' && request.path === '/authorization/register'
+            ? Option.some(
+                Response.json(
+                  { error: 'invalid_client_metadata', error_description: 'scope not allowed' },
+                  { status: 400 }
+                )
+              )
+            : Option.none()
+        ),
+        Option.getOrElse(() => servingNothingElse(request))
+      )
+    )
+    renderAppsList()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore Wildflower App Catalog' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Wildflower App Catalog: Your server wouldn’t add it: it didn’t accept this app’s catalog entry.'
+    )
+    expect([
+      screen.getByText('Your server said: scope not allowed') !== null,
+      screen.getByRole('button', { name: 'Restore Wildflower App Catalog' }) !== null,
+      store.storedHomeScreen(),
+    ]).toEqual([true, true, Option.some(HomeScreen.make([]))])
   })
 })

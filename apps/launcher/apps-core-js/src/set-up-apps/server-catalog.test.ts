@@ -1,9 +1,11 @@
+import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Effect, Either } from 'effect'
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { ServerCatalogReadFailure } from '../index.ts'
 
 import {
+  readServerCatalog,
   readServerCatalogSoftwareIds,
   SERVER_CATALOG_SOFTWARE_IDS,
   SignedInFhirBase,
@@ -50,5 +52,28 @@ describe('readServerCatalogSoftwareIds', () => {
     const failed = await readCatalog()
     stubServerCatalog(() => Response.json({ apps: [] }))
     expect([Either.isLeft(failed), Either.isLeft(await readCatalog())]).toEqual([true, true])
+  })
+})
+
+describe('readServerCatalog', () => {
+  const readWhole = (): Promise<Either.Either<AppCatalog.Catalog, ServerCatalogReadFailure>> =>
+    Effect.runPromise(
+      readServerCatalog.pipe(
+        Effect.either,
+        Effect.provide(SignedInFhirBase.layerOf(() => `${FHIR_BASE}/`))
+      )
+    )
+
+  it('reads each entry whole, in the catalog’s order, and none from a server that serves none', async () => {
+    stubServerCatalog(() => Response.json(serverCatalogJson))
+    const whole = await readWhole()
+    stubServerCatalog(() => new Response('Not Found', { status: 404 }))
+    expect([
+      Either.map(whole, (catalog) => catalog.map(({ id, name }) => [id, name])),
+      await readWhole(),
+    ]).toEqual([
+      Either.right(serverCatalogJson.map(({ id, name }) => [id, name])),
+      Either.right([]),
+    ])
   })
 })
