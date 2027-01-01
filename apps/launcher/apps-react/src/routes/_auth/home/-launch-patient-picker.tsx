@@ -69,11 +69,6 @@ const LaunchPatientChoice = ({ fhirBaseUrl }: { readonly fhirBaseUrl: string }):
           </button>
         </>
       ) : null}
-      {(serverPatients.data?.length ?? 0) >= LAUNCH_PATIENTS_PAGE_SIZE ? (
-        <p className="text-body-3">
-          Only the first {LAUNCH_PATIENTS_PAGE_SIZE} patients on your server are listed.
-        </p>
-      ) : null}
       {serverPatients.isSuccess && !Array.isNonEmptyReadonlyArray(patients) ? (
         <p className="text-body-3">
           No patients are on your server yet, so apps open with no patient.
@@ -92,6 +87,11 @@ const LaunchPatientChoice = ({ fhirBaseUrl }: { readonly fhirBaseUrl: string }):
           }}
         />
       )}
+      {(serverPatients.data?.length ?? 0) >= LAUNCH_PATIENTS_PAGE_SIZE ? (
+        <p className="text-body-3">
+          Only the first {LAUNCH_PATIENTS_PAGE_SIZE} patients on your server are listed.
+        </p>
+      ) : null}
     </div>
   )
 }

@@ -19,12 +19,12 @@ import type { RunAuthed } from '../../../router-context.ts'
 /**
  * The picked patient as the tab keeps it: the option Home shows it as, so
  * the pick can be shown before the server's patients are read, or when they
- * can't be. Its `id` is held to FHIR's grammar for an id, since a launch
- * sends it in a reference.
+ * can't be. Its `id` is held to what the server takes in a launch's
+ * reference: FHIR's grammar for an id, and not dots alone.
  */
 const PickedLaunchPatientJson = Schema.parseJson(
   Schema.Struct({
-    id: Schema.String.pipe(Schema.pattern(/^[A-Za-z0-9\-.]{1,64}$/)),
+    id: Schema.String.pipe(Schema.pattern(/^(?!\.+$)[A-Za-z0-9\-.]{1,64}$/)),
     displayName: Schema.String,
     birthDate: Schema.optionalWith(Schema.String, { exact: true }),
   })

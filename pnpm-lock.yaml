@@ -1585,6 +1585,9 @@ importers:
       '@wildflowerhealthio/effect-messaging-react':
         specifier: workspace:*
         version: link:../../../global/effect-messaging/effect-messaging-react
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../../slices/fhir/fhir-r4
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink

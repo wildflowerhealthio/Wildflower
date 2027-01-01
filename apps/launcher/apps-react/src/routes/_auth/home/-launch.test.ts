@@ -107,22 +107,34 @@ describe('launchApp', () => {
     })
   })
 
-  test('a kept pick whose id is no FHIR id, or kept for another server, reads as no pick', async () => {
-    window.sessionStorage.setItem(
-      `launcher-web.launch-patient:${SERVER_ORIGIN}`,
-      JSON.stringify({ id: 'lovelace/_history/1', displayName: 'Ada Lovelace' })
-    )
+  test.each(['lovelace/_history/1', '..', ''])(
+    'a kept pick whose id is %j, which the server would refuse, reads as no pick',
+    async (id) => {
+      window.sessionStorage.setItem(
+        `launcher-web.launch-patient:${SERVER_ORIGIN}`,
+        JSON.stringify({ id, displayName: 'Ada Lovelace' })
+      )
+
+      const { result, requests } = await launchAgainst(minted)
+
+      expect({ result, bodies: requests.map(({ body }) => body) }).toEqual({
+        result: Either.void,
+        bodies: [parametersOf({ name: 'appID', valueString: SERVER_DOCS.softwareId })],
+      })
+    }
+  )
+
+  test('a pick kept for another server reads as no pick', async () => {
     keepPickedLaunchPatientAt(
       'https://other.example',
       Option.some({ id: 'osler', displayName: 'William Osler' })
     )
 
-    const { result, requests } = await launchAgainst(minted)
+    const { requests } = await launchAgainst(minted)
 
-    expect({ result, bodies: requests.map(({ body }) => body) }).toEqual({
-      result: Either.void,
-      bodies: [parametersOf({ name: 'appID', valueString: SERVER_DOCS.softwareId })],
-    })
+    expect(requests.map(({ body }) => body)).toEqual([
+      parametersOf({ name: 'appID', valueString: SERVER_DOCS.softwareId }),
+    ])
   })
 
   test('keeps a query the launch page already has', async () => {

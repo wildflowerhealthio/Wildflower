@@ -17,3 +17,11 @@
   max-height: 12rem;
   overflow-y: auto;
 }
+
+/* The legend stays in view over the rows that scroll beneath it. */
+.launch-patient-picker__choice > span {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-canvas);
+}
