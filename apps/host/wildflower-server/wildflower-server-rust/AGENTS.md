@@ -33,7 +33,9 @@ only it composes. Rust-only, no `-core`.
     a channel `set_up` creates. At most 64 connections are open at once,
     handshaking or served (`tunnel_listener::Limits`; an upgraded connection,
     a WebSocket, leaves the count); a stream taken past that is closed before
-    its handshake. Each stream runs its opening
+    its handshake. One visitor address (an IPv4 address or an IPv6 `/64`,
+    those with none sharing one) holds at most 16 of them; a connection
+    past that is closed once its PROXY header is read. Each stream runs its opening
     handshake on a task of its own (`handshake_tunnel_connection`), at most
     32 at once, the rest waiting on the channel: its PROXY protocol v2
     header, when it opens with the whole signature, is read for the
