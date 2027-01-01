@@ -1543,22 +1543,35 @@ The importer has no HTTP wire union to derive, so there is no separate
       records the card offered that it is not
       (`savedAsNewNotAsText`: "This is saved as a new record, not as Tyra
       Banks, already on the server.", "This is saved as a new record." when
-      none was offered). When the card's answer leaves the combined record
-      to decide (`CombinationAsAnswer`'s `isLeftToDecide`), the JSON's line
-      says nothing is decided for it yet, and above the buttons the step
-      says which server records it is not and that it needs a decision on
-      its own card (`leftToDecideNotAsText`: "This is not Tyra Banks,
-      already on the server, but a record combined into it may be another:
-      it needs a decision on its own card.").
-      Second, "Check the combined record": where the records go once
-      combined (`combinedRecordJsonLine`, naming the existing record, or the
-      kept record when nothing is added, and saying the JSON shows the
-      identifiers of all of them, which cannot be changed), how the JSON
-      was made (`madeFromLine`: the record listed first stands, except that
-      a fuller name stands for the shorter names it covers and mixed case
-      for capitals, then "Not used
-      lists what was left out." when it lists anything), the
-      different-people warning again, then **Not used**
+      none was offered), then that changing the answer later removes the
+      combined record, asked first if it was changed
+      (`ANSWER_CHANGE_REMOVES_LINE`). When the card's answer leaves the
+      combined record to decide (`CombinationAsAnswer`'s `isLeftToDecide`),
+      the JSON's line says it is used only if the kept record is saved as
+      new, and above the buttons the step says which server records it is
+      not and that it needs a decision on its own card
+      (`leftToDecideNotAsText`: "This is not Tyra Banks, already on the
+      server, but a record combined into it may be another: it needs a
+      decision on its own card.").
+      Second, "Check the combined record": the combined record in plain
+      words (`combined-person-summary.tsx`'s `CombinedPersonSummary`, a
+      card of label-over-value lines that stack at any width): its name as
+      it goes by it (`RowText.nameIfAny`, the casing as the record has it),
+      birth date and gender (`FieldValueText.shownValueOf`), each only when
+      it has one, a Practitioner too, each followed by the files of the
+      ticked records that state that value ("Tyra Jane Banks · from
+      clinic.har", `FileTitles`, a ticked record speaking for the records
+      combined into it before), or "your edit" for a value no ticked record
+      states once the reviewer has changed the JSON; then how many
+      identifiers it carries and from which files, no identifier's value
+      shown, and its other fields by name ("maritalStatus and telecom").
+      The summary reads the JSON as it stands (the draft's
+      `resourceIfReadable`: parsed and decoded, whatever else keeping it
+      would refuse); while it does not read, the summary is gone and above
+      the buttons a warning says "The JSON can't be read: fix it to see
+      the summary." (`JSON_UNREADABLE_LINE`), and Combine records says why
+      when pressed, as below. Then
+      the different-people warning again, then **Not used**
       (`values-set-aside-list.tsx`, nothing when the JSON sets nothing
       aside): a line for each field, reason and value that
       stands among core's `valuesSetAside`, naming each record that states
@@ -1579,26 +1592,43 @@ The importer has no HTTP wire union to derive, so there is no separate
       values from one record labelled by what the line shows of each, and
       numbered, "(1)", "(2)", when those read alike; past
       five lines the first four show and the rest fold under "Show all
-      N". Then the combined record's JSON to edit ("Combined record JSON",
-      `ResourceJsonField` over a `useResourceEditDraft`) and, beside it or
-      under it below 768px, "Made from" (its heading lines also say the JSON
-      is an edit to the kept record, which stays when a record is taken
-      back out of the combination and which an existing record chosen for the
-      kept record, or the answer changed, later removes, asked first "if you
-      changed it": the page asks only when that removes an edit, and the
-      JSON is one only when it is other than what the kept record writes
-      without one, the others' identifiers apart): each ticked record under its name,
+      N". Then **Show the JSON** (`SHOW_JSON_LABEL`), a `<details>` closed
+      at first and opened for the reviewer when an edit is refused. In it,
+      what the JSON is (`combinedRecordJsonLine`: the new record, or what is
+      written into the existing record, or used only if the kept record is
+      saved as new; it shows the identifiers of all the records, which
+      cannot be changed), how it was made (`madeFromLine`: it starts from
+      the kept record, or from what it writes into the existing record, and
+      adds each field and list item the others lack), and, unless an
+      answer's card opened it, that it is kept as an edit to the kept
+      record, which stays when a record is taken back out of the
+      combination and which an existing record chosen for the kept record
+      later removes, asked first "if you changed it"
+      (`editRemovedByLaterChoiceLine`: the page asks only when that removes
+      an edit, and the JSON is one only when it is other than what the kept
+      record writes without one, the others' identifiers apart); these
+      lines describe the JSON field. Then the combined record's JSON to
+      edit ("Combined record JSON", `ResourceJsonField` over a
+      `useResourceEditDraft`) and, beside it or under it below 768px, "Made
+      from": each ticked record under its name,
       read only as reviewed, one open at a time (`<details name>`), at
       first the first record combined into the kept one, which the combined
-      record's JSON starts from unless it goes into an existing record
-      (then the lines say it starts from what the kept record writes
-      there). Above
-      the actions it says when the records could not be combined and the
+      record's JSON starts from unless it goes into an existing record.
+      Above the actions it says when the records could not be combined and the
       JSON is the kept record's alone but for the others' identifiers
-      (`isCombined` false, in place of how the JSON was made), when the JSON
+      (`isCombined` false), when the JSON
       replaces edits of
-      ticked records, and why an edit is refused (the resource editor's
-      rules, so the identifiers cannot be changed). **Combine records**
+      ticked records, why an edit is refused (the resource editor's
+      rules, so the identifiers cannot be changed), whether the JSON can be
+      read, then, in muted lines, where the combined record goes
+      (`whereCombinedRecordGoesLine`: "The records are saved as one new
+      record.", or an answer's line in its place, above), and, when it sets
+      a value aside, which stands where two records disagree
+      (`disagreementLine`: "Where two records disagree, the one listed
+      first stands", what the kept record writes into an existing record
+      first when it goes there, with the exception that a fuller name
+      stands for the shorter names it covers, and mixed case for capitals,
+      only when a name was covered). **Combine records**
       delivers one `IncomingRecordsCombined`: the first ticked record in the
       import is the kept one (`recordsToCombineOf`; the reviewer is never
       asked), the others are combined into it, and the JSON is its edit,
@@ -1614,14 +1644,14 @@ The importer has no HTTP wire union to derive, so there is no separate
       JSON will be lost." (**Close and lose changes**), a `ConfirmDialog` beside
       the dialog; an Escape the browser closes the dialog on without letting
       it be refused asks the same once it has closed, and shows the dialog
-      again with focus back in the JSON (react-tundraish's `Dialog`); an
+      again with focus back where it was (react-tundraish's `Dialog`); an
       Escape the browser applies to the confirm and the dialog together
       closes the confirm only; the step tells the dialog, as the JSON changes, whether
       it holds what was typed (`isChangedFromSeed`). The combined record is read off the
       plan once per selection, when the second step opens
       (`synthesizedCombinationOf`), never as the reviewer types. Focus is on the
-      first checkbox still to tick, then on the JSON (the step opening
-      at its top), and back on the
+      first checkbox still to tick, then on the second step's heading (the
+      step opening at its top), and back on the
       link or the select when the dialog closes; a combination that leaves fewer than two
       records to combine takes the link away, and focus then goes to the
       heading over it (`fallbackFocus`).
@@ -1666,6 +1696,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       the draft of an edit of one resource (its text, seeded once, whether
       it is other than seeded, `isTextChanged`, and `isChangedFromSeed` for
       a text about to be set, so a holder learns it in the same update, the
+      resource the text reads as, `resourceIfReadable`, the
       refusal of the last try to keep it, `tryKeepText`), which the
       resource editor and the combine dialog both hold, and
       `resource-json-field.tsx`' `ResourceJsonField`, the mono `<textarea>`
@@ -1676,8 +1707,10 @@ The importer has no HTTP wire union to derive, so there is no separate
       refused identifier change, Back and Cancel, the combined record made
       once per selection, the different-people warning, the ask before
       closing over typed JSON by each way out, the line that a tick change
-      replaces what was typed, the step headings, the values not used, and
-      the link); `combine-records-dialog/values-set-aside-list.test.tsx`
+      replaces what was typed, the step headings, the summary with the
+      files of each value, a covered name and which value stands, the JSON
+      closed at first, an edit shown in the summary, JSON that cannot be
+      read, the values not used, and the link); `combine-records-dialog/values-set-aside-list.test.tsx`
       (the lines of values set aside read off a real combination, an
       identifier without a system not added, none for records that agree,
       the fold past five lines and Show values);
