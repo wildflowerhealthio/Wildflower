@@ -359,6 +359,7 @@ where
         .layer(DefaultBodyLimit::max(MAX_SET_CONTEXT_BODY_BYTES))
         .with_state(SetContextState {
             software_id_launch_minter,
+            fhir_base: server_origin.clone(),
         });
 
     // The CapabilityStatement is HFS's, read in-process, so it holds a clone

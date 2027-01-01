@@ -3,7 +3,8 @@
 //! host's bearer gate would. A recording [`SoftwareIdLaunchMinter`] stands in
 //! for the authorization server; `wildflower-server-rust`'s `serve` tests
 //! drive the launch on through `/oauth/authorize`. Covers the launch answered
-//! under either spelling of the app id, each refusal and its status, the
+//! under either spelling of the app id, the patient a launch binds, each
+//! refusal and its status, the
 //! scope gate, the body limit and media type, other methods, and the
 //! operation listed in a compressed CapabilityStatement.
 
@@ -50,25 +51,29 @@ impl Drop for TempDb {
     }
 }
 
+/// A launch the minter was asked for: the `software_id` and the patient.
+type AskedLaunch = (String, Option<String>);
+
 /// A [`SoftwareIdLaunchMinter`] that records each launch it is asked for and
 /// answers as the authorization server would for one enabled client
 /// registered under [`KNOWN_SOFTWARE_ID`], two under [`SHARED_SOFTWARE_ID`],
 /// one disabled under [`DISABLED_SOFTWARE_ID`] and none under anything else.
 #[derive(Default)]
 struct RecordingSoftwareIdLaunchMinter {
-    /// Each `software_id` asked for, in order.
-    asked: Mutex<Vec<String>>,
+    /// Each launch asked for, in order.
+    asked: Mutex<Vec<AskedLaunch>>,
 }
 
 impl SoftwareIdLaunchMinter for RecordingSoftwareIdLaunchMinter {
     fn mint_launch_for_software_id(
         &self,
         software_id: &str,
+        patient: Option<&str>,
     ) -> Result<String, SoftwareIdLaunchRefusal> {
         self.asked
             .lock()
             .expect("lock")
-            .push(software_id.to_owned());
+            .push((software_id.to_owned(), patient.map(str::to_owned)));
         match software_id {
             KNOWN_SOFTWARE_ID => Ok(format!("launch-for-{software_id}")),
             SHARED_SOFTWARE_ID => Err(SoftwareIdLaunchRefusal::SeveralClients),
@@ -79,8 +84,8 @@ impl SoftwareIdLaunchMinter for RecordingSoftwareIdLaunchMinter {
 }
 
 impl RecordingSoftwareIdLaunchMinter {
-    /// Each `software_id` asked for so far.
-    fn asked(&self) -> Vec<String> {
+    /// Each launch asked for so far.
+    fn asked(&self) -> Vec<AskedLaunch> {
         self.asked.lock().expect("lock").clone()
     }
 }
@@ -242,7 +247,148 @@ async fn a_known_app_id_answers_its_launch_id_under_either_spelling() {
             "{name}"
         );
     }
-    assert_eq!(minter.asked(), [KNOWN_SOFTWARE_ID, KNOWN_SOFTWARE_ID]);
+    assert_eq!(
+        minter.asked(),
+        [
+            (KNOWN_SOFTWARE_ID.to_owned(), None),
+            (KNOWN_SOFTWARE_ID.to_owned(), None)
+        ]
+    );
+}
+
+/// The `patient` input, as HALO's `valueReference`.
+fn patient(reference: &Value) -> Value {
+    json!({ "name": "patient", "valueReference": reference })
+}
+
+/// A `patient` reference to a Patient on this server, relative or under its
+/// FHIR base, with or without a `type` of `Patient`, mints a launch bound to
+/// the bare id, whichever parameter comes first.
+#[tokio::test]
+async fn a_patient_reference_on_this_server_binds_its_bare_id() {
+    let minter = Arc::new(RecordingSoftwareIdLaunchMinter::default());
+    let (router, _db) = build_router(minter.clone());
+
+    let references = [
+        json!({ "reference": "Patient/pat-1" }),
+        json!({ "reference": format!("{FHIR_BASE}/Patient/pat-1") }),
+        json!({ "reference": "Patient/pat-1", "type": "Patient", "display": "Ada" }),
+    ];
+    for reference in &references {
+        let (status, answered) = set_context(
+            &router,
+            &parameters(&[patient(reference), app_id(KNOWN_SOFTWARE_ID)]),
+            LAUNCH_SCOPE,
+        )
+        .await;
+        assert_eq!(
+            (status, answered["parameter"][0].clone()),
+            (
+                StatusCode::OK,
+                json!({ "name": "launchID", "valueString": "launch-for-known-app" })
+            ),
+            "{reference}"
+        );
+    }
+    assert_eq!(
+        minter.asked(),
+        vec![(KNOWN_SOFTWARE_ID.to_owned(), Some("pat-1".to_owned())); references.len()]
+    );
+}
+
+/// A `patient` that isn't a reference to a Patient on this server is `400`
+/// and mints nothing: another server's, one under this server's origin but
+/// not its base, another type's, a versioned one, a contained or logical one,
+/// an id outside FHIR's grammar, a `type` other than `Patient`, a string, one
+/// carrying a `part` or `resource`, and one given twice.
+#[tokio::test]
+async fn a_patient_not_on_this_server_is_refused() {
+    let minter = Arc::new(RecordingSoftwareIdLaunchMinter::default());
+    let (router, _db) = build_router(minter.clone());
+    let not_on_this_server = |reference: &str| {
+        refusal(
+            "invalid",
+            &format!(
+                "`patient` must reference a patient on this server as `Patient/<id>`, or that \
+                 path under this server's FHIR base, with no version: `{reference}` doesn't."
+            ),
+        )
+    };
+    let not_a_reference = refusal(
+        "invalid",
+        "`patient` must be a `valueReference` with a `reference`, and no `part` or `resource`; \
+         its `type`, if given, must be `Patient`.",
+    );
+
+    let mut refused = Vec::new();
+    for reference in [
+        "https://other.example/Patient/pat-1".to_owned(),
+        format!("{FHIR_BASE}.other.example/Patient/pat-1"),
+        format!("{FHIR_BASE}/fhir/Patient/pat-1"),
+        "Group/pat-1".to_owned(),
+        "Patient/pat-1/_history/2".to_owned(),
+        format!("{FHIR_BASE}/Patient/pat-1/_history/2"),
+        "#pat-1".to_owned(),
+        "urn:uuid:d12004a7-5ed5-41ab-a8f2-0de5f0c98847".to_owned(),
+        "Patient/pat_1".to_owned(),
+        "Patient/".to_owned(),
+        "pat-1".to_owned(),
+    ] {
+        refused.push((
+            patient(&json!({ "reference": reference })),
+            not_on_this_server(&reference),
+        ));
+    }
+    for malformed in [
+        patient(&json!({ "reference": "Patient/pat-1", "type": "Group" })),
+        patient(&json!({ "type": "Patient", "display": "Ada" })),
+        json!({ "name": "patient", "valueString": "Patient/pat-1" }),
+        json!({
+            "name": "patient",
+            "valueReference": { "reference": "Patient/pat-1" },
+            "part": [{ "name": "x", "valueString": "y" }],
+        }),
+        json!({
+            "name": "patient",
+            "resource": { "resourceType": "Patient", "id": "pat-1" },
+        }),
+    ] {
+        refused.push((malformed, not_a_reference.clone()));
+    }
+
+    for (patient_parameter, outcome) in refused {
+        assert_eq!(
+            set_context(
+                &router,
+                &parameters(&[app_id(KNOWN_SOFTWARE_ID), patient_parameter.clone()]),
+                LAUNCH_SCOPE,
+            )
+            .await,
+            (StatusCode::BAD_REQUEST, outcome),
+            "{patient_parameter}"
+        );
+    }
+    let on_this_server = patient(&json!({ "reference": "Patient/pat-1" }));
+    assert_eq!(
+        set_context(
+            &router,
+            &parameters(&[
+                app_id(KNOWN_SOFTWARE_ID),
+                on_this_server.clone(),
+                on_this_server
+            ]),
+            LAUNCH_SCOPE,
+        )
+        .await,
+        (
+            StatusCode::BAD_REQUEST,
+            refusal(
+                "invalid",
+                "`patient` is given more than once: a launch is for one patient."
+            )
+        )
+    );
+    assert!(minter.asked().is_empty(), "no launch was asked for");
 }
 
 /// An app id with no client registered under it is `404`, one with several
@@ -287,8 +433,8 @@ async fn an_app_id_without_one_enabled_client_is_refused() {
     }
 }
 
-/// Every parameter but the app id is refused by name, HALO's own and unknown
-/// ones alike, `patient` saying it can't be set yet. So are a missing app id,
+/// Every parameter but the app id and `patient` is refused by name, HALO's
+/// own and unknown ones alike. So are a missing app id,
 /// one repeated under either spelling or both, one carrying a `part` or a
 /// `resource`, an empty one, one of another type, and a body that isn't a
 /// `Parameters`. All are `400`, and none asks for a launch.
@@ -327,25 +473,7 @@ async fn refused_parameters_mint_nothing() {
             ),
         ));
     }
-    let patient_not_served_yet = refusal(
-        "not-supported",
-        "This server can't set a `patient` yet: the app chooses its patient itself.",
-    );
     refused.extend([
-        (
-            parameters(&[
-                app_id(KNOWN_SOFTWARE_ID),
-                json!({ "name": "patient", "valueReference": { "reference": "Patient/p1" } }),
-            ]),
-            patient_not_served_yet.clone(),
-        ),
-        (
-            parameters(&[
-                json!({ "name": "patient", "part": [{ "name": "x", "valueString": "y" }] }),
-                app_id(KNOWN_SOFTWARE_ID),
-            ]),
-            patient_not_served_yet,
-        ),
         (
             parameters(&[
                 app_id(KNOWN_SOFTWARE_ID),

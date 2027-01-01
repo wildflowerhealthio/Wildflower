@@ -1435,7 +1435,8 @@ const HALO_APP_ID: &str = "halo-catalog-entry";
 /// `software_id`, it answers a `launchID` the authorization server minted for
 /// that app's client, bound to no patient. A browser without a session is
 /// sent to pairing and leaves the launch unspent; the signed-in browser's
-/// `/oauth/authorize` consumes it once.
+/// `/oauth/authorize` consumes it once. A launch for a `patient` reference
+/// under the server's FHIR base binds its bare id.
 #[tokio::test(flavor = "multi_thread")]
 async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
     let server = UiServer::start().await;
@@ -1542,8 +1543,8 @@ async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
         &server.server_dir.path().join("wildflower.sqlite"),
     )
     .expect("open the server's database");
-    let stored = SqliteGrantStore::new(pool)
-        .expect("grant store")
+    let grant_store = SqliteGrantStore::new(pool).expect("grant store");
+    let stored = grant_store
         .read(|tx| tx.launch_context_by_nonce(&launch))
         .expect("launch query")
         .expect("the launch is stored");
@@ -1590,6 +1591,36 @@ async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
          &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz\
          &iss=https%3A%2F%2Ftest.relay.invalid",
         "the launch works once"
+    );
+
+    let for_ada = tunnel
+        .send(with_json(
+            request(Method::POST, "/$set-context")
+                .header(header::AUTHORIZATION, format!("Bearer {launcher}")),
+            &serde_json::json!({
+                "resourceType": "Parameters",
+                "parameter": [
+                    { "name": "appID", "valueString": HALO_APP_ID },
+                    {
+                        "name": "patient",
+                        "valueReference": { "reference": format!("{SERVER_ORIGIN}/Patient/ada") },
+                    },
+                ],
+            }),
+        ))
+        .await;
+    assert_eq!(for_ada.status, StatusCode::OK, "{}", for_ada.text());
+    let launch_for_ada = for_ada.json()["parameter"][0]["valueString"]
+        .as_str()
+        .expect("a launchID")
+        .to_owned();
+    let stored_for_ada = grant_store
+        .read(|tx| tx.launch_context_by_nonce(&launch_for_ada))
+        .expect("launch query")
+        .expect("the launch is stored");
+    assert_eq!(
+        (stored_for_ada.client_id(), stored_for_ada.patient()),
+        (Some(HALO_APP.client_id), Some("ada"))
     );
 
     server.shut_down().await;

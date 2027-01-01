@@ -2,7 +2,8 @@
 //! [`$set-context`](https://simplifier.net/guide/halo/Home/FHIR-Artifacts/Operation-set-context)
 //! operation, mounted ahead of HFS (see [`lib.rs`](crate)). It mints a SMART
 //! App Launch for the OAuth client registered under a HALO catalog app's id
-//! (its `software_id`) and answers its `launchID`, which the launcher puts in
+//! (its `software_id`), binding the `patient` it names if any, and answers its
+//! `launchID`, which the launcher puts in
 //! the app's launch URL and the app hands to `/oauth/authorize`. The launch is
 //! the authorization server's, minted through the
 //! [`SoftwareIdLaunchMinter`](software_id_launch_minter::SoftwareIdLaunchMinter)
@@ -80,7 +81,7 @@ pub(crate) async fn set_context_handler(
             ))
         }
     };
-    let requested = match RequestedLaunch::try_from_parameters(&parameters) {
+    let requested = match RequestedLaunch::try_from_parameters(launcher.fhir_base(), &parameters) {
         Ok(requested) => requested,
         Err(refusal) => {
             return refused(

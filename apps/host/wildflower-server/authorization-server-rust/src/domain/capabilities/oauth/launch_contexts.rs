@@ -64,7 +64,10 @@ impl<S: GrantStore> LaunchContexts<S> {
     }
 
     /// Persist a fresh launch context `nonce` for the one client registered
-    /// with `software_id`, binding no patient, and return it. Otherwise as
+    /// with `software_id`, binding `patient` when given, and return it.
+    /// `patient` must be a bare `Patient` id, as
+    /// [`LaunchContext`]'s `patient` says; `$set-context` reads it from a
+    /// reference to a patient on this server. Otherwise as
     /// [`LaunchContexts::mint`]: the same expiry, the same prune. The client
     /// is read in the write scope the launch is inserted in. Unless exactly
     /// one client has `software_id` and it isn't disabled, nothing is written
@@ -79,6 +82,7 @@ impl<S: GrantStore> LaunchContexts<S> {
     pub(crate) fn mint_for_software_id(
         &self,
         software_id: &str,
+        patient: Option<String>,
         nonce: String,
         now: DateTime<Utc>,
     ) -> Result<Result<LaunchContext, SoftwareIdRefusal>, AuthorizationServerError> {
@@ -91,7 +95,7 @@ impl<S: GrantStore> LaunchContexts<S> {
             if tx.is_client_disabled(&client_id)? {
                 return Ok(Err(SoftwareIdRefusal::ClientDisabled));
             }
-            let launch_context = LaunchContext::for_client(nonce, &client_id, None, now);
+            let launch_context = LaunchContext::for_client(nonce, &client_id, patient, now);
             insert_pruning_expired(tx, &launch_context, now)?;
             Ok(Ok(launch_context))
         })
@@ -259,8 +263,8 @@ mod tests {
     }
 
     /// A context minted for a `software_id` is for the one client registered
-    /// with it, binds no patient, expires after the TTL, and is consumed
-    /// once, by that client only.
+    /// with it, binds the patient it was minted with, expires after the TTL,
+    /// and is consumed once, by that client only.
     #[test]
     fn a_context_for_a_software_id_is_for_its_one_client() {
         let store = FakeGrantStore::default();
@@ -270,12 +274,17 @@ mod tests {
         let now = Utc::now();
 
         let minted = launch_contexts
-            .mint_for_software_id("catalog-entry", "nonce-1".to_owned(), now)
+            .mint_for_software_id(
+                "catalog-entry",
+                Some("ada".to_owned()),
+                "nonce-1".to_owned(),
+                now,
+            )
             .expect("store")
             .expect("one client has the software_id");
         assert_eq!(
             minted,
-            LaunchContext::for_client("nonce-1".to_owned(), "app", None, now)
+            LaunchContext::for_client("nonce-1".to_owned(), "app", Some("ada".to_owned()), now)
         );
         assert_eq!(minted.expires_at, now + LAUNCH_CONTEXT_TTL);
 
@@ -287,7 +296,7 @@ mod tests {
         let consumed = consume(&launch_contexts, "nonce-1", "app", now)
             .unwrap()
             .expect("its own client consumes it");
-        assert_eq!(consumed.patient(), None);
+        assert_eq!(consumed.patient(), Some("ada"));
         assert_eq!(
             consume(&launch_contexts, "nonce-1", "app", now).unwrap(),
             Err(LaunchRefusal::AlreadyUsed),
@@ -318,7 +327,7 @@ mod tests {
         ] {
             assert_eq!(
                 launch_contexts
-                    .mint_for_software_id(software_id, software_id.to_owned(), now)
+                    .mint_for_software_id(software_id, None, software_id.to_owned(), now)
                     .expect("store"),
                 Err(refusal),
                 "{software_id}"

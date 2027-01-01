@@ -28,7 +28,7 @@ The tests consume a launch [as `/oauth/authorize` does](<../Test Fixtures Explan
 
 #### `mint_for_software_id`
 
-**The client is read in the write scope the launch is inserted in**, so the launch is bound to the one client that has the `software_id` when it is minted, and only while that client isn't disabled. It binds no patient.
+**The client is read in the write scope the launch is inserted in**, so the launch is bound to the one client that has the `software_id` when it is minted, and only while that client isn't disabled. It binds the patient it is given, a bare `Patient` id that `$set-context` has read from the request.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/launch_contexts.rs LaunchContexts::mint_for_software_id tests="tests::a_context_for_a_software_id_is_for_its_one_client tests::a_software_id_with_no_client_several_or_a_disabled_one_mints_nothing"}}
 

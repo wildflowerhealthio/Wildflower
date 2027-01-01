@@ -94,7 +94,7 @@ The [OAuth Endpoints](<../Integration Tests/OAuth Endpoints Explanation.md#item-
 
 #### `mint_for_software_id`
 
-The FHIR server's `$set-context` mints through it, for the client registered with the HALO catalog entry's id as its `software_id`. The context is built by [`for_client`](<../Domain/Launch Context Explanation.md#item-LaunchContext--for_client>), binding no patient: `$set-context` takes none yet, since nothing checks that a `patient` reference names a patient on this server or reduces it to the bare id a launch binds.
+The FHIR server's `$set-context` mints through it, for the client registered with the HALO catalog entry's id as its `software_id`. The context is built by [`for_client`](<../Domain/Launch Context Explanation.md#item-LaunchContext--for_client>), binding the patient `$set-context` was given, if any. `$set-context` reads it from a reference to a `Patient` on this server and hands over the bare id (`pat-1`), as a launch's patient must be.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/live_bindings/oauth.rs LaunchContextMinter::mint_for_software_id}}
 
