@@ -112,14 +112,12 @@ impl AuthProvider for NoVerifierProvider {
     }
 }
 
-/// HFS's principal for a verified token. HFS reads its subject, issuer,
-/// scopes and patient: it confines a `patient/` scope to that patient's
-/// compartment, and refuses one whose token names none. Its scopes are the
-/// token's, and one more while a record that names no patient is
-/// read by id
-/// ([`with_patientless_read`]). It carries no tenant
-/// (FHIR is served at a fixed root), and no other claims, which HFS doesn't
-/// read.
+/// HFS's principal for a verified token. HFS reads its subject, issuer, scopes
+/// and patient: it confines a `patient/` scope to that patient's compartment,
+/// and refuses one whose token names none. Its scopes are the token's, and one
+/// more while a record that names no patient is read by id
+/// ([`with_patientless_read`]). It carries no tenant (FHIR is served at a
+/// fixed root), and no other claims, which HFS doesn't read.
 fn principal(verified: VerifiedAccessToken) -> Principal {
     let scopes = verified
         .scope

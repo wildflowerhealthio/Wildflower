@@ -9,12 +9,11 @@
 //!
 //! [`mark_patientless_read`] runs in front of HFS and marks the request it
 //! passes on; HFS's bearer provider, which sees only the token, adds
-//! [`with_patientless_read`] to the principal of a marked request.
-//! The mark is a task-local set from the method and path alone: no header,
-//! query or body sets it. A request that isn't marked keeps the token's own
-//! scopes. Search, history,
-//! writes, `$export` and the entries of a batch are never marked: HFS judges
-//! those by the token alone.
+//! the one scope ([`with_patientless_read`]) to the principal of a marked
+//! request. The mark is a task-local set from the method and path alone: no
+//! header, query or body sets it. A request that isn't marked keeps the token's
+//! own scopes. Search, history, writes, `$export` and the entries of a batch are
+//! never marked: HFS judges those by the token alone.
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -46,7 +45,8 @@ fn patientless_type_read_by(method: &Method, path: &str) -> Option<&'static str>
         .find(|patientless_type| *patientless_type == resource_type)
 }
 
-/// Serve `request`, marked while it is served if it reads a patientless record by id.
+/// Serve `request`, marked while it is served if it reads a patientless record
+/// by id.
 pub(crate) async fn mark_patientless_read(request: Request, next: Next) -> Response {
     match patientless_type_read_by(request.method(), request.uri().path()) {
         Some(patientless_type) => {
@@ -58,9 +58,9 @@ pub(crate) async fn mark_patientless_read(request: Request, next: Next) -> Respo
     }
 }
 
-/// `scopes`, and while a marked request is served, a `user/` scope reading
-/// the type it is marked with, if a `patient/` scope among them does. As for every `patient/`
-/// scope, `launch_context` has to name a patient.
+/// `scopes`, and while a marked request is served, a `user/` scope reading the
+/// type it is marked with, if a `patient/` scope among them does. As for every
+/// `patient/` scope, `launch_context` has to name a patient.
 pub(crate) fn with_patientless_read(
     scopes: ScopeSet,
     launch_context: Option<&LaunchContext>,
