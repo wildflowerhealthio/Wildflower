@@ -1,7 +1,9 @@
 /**
- * Matching pairs among: the resources of one batch graded against each
- * other, on the bases a resource is graded against the store's on
- * (`grade-candidates.ts`).
+ * Matching pairs among: resources not yet stored graded against each other,
+ * on the bases a resource is graded against the store's on
+ * (`grade-candidates.ts`). As there, a resource's candidates are those found
+ * worth comparing with it, and a match is a candidate once graded; here they
+ * are found in the list given, not by a search.
  *
  * @packageDocumentation
  */
@@ -15,14 +17,14 @@ import * as HumanNameMatching from './human-name-matching.ts'
 import * as MatchBasis from './match-basis.ts'
 import * as MatchQuery from './match-query.ts'
 
-/** A value that holds a FHIR resource, whatever else it holds: what {@link matchingPairsAmong} asks of the items of a batch. */
+/** A value that holds a FHIR resource, whatever else it holds: what {@link matchingPairsAmong} asks of its items. */
 interface HoldsResource {
   readonly resource: FhirResource
 }
 
 /**
- * Two items of a batch whose resources are a match of each other, in the
- * batch's order, and the basis they are one on, the same whichever is read
+ * Two items of a list whose resources are a match of each other, in the
+ * list's order, and the basis they are one on, the same whichever is read
  * first. Its grade is `MatchBasis.gradeOf`'s to say.
  */
 interface MatchingPair<T> {
@@ -31,88 +33,95 @@ interface MatchingPair<T> {
 }
 
 /**
- * What two resources of one batch have to share one of to be a match, of one
- * resource type: the token of an identifier, or a key their type's names are
- * compared under (`HumanNameMatching.comparisonKeysOf`).
+ * A key a resource's candidates are looked up by: a resource type, and one
+ * detail of the resource as text. The detail is the search token of an
+ * identifier, or one its type's name-matching rule gives
+ * (`HumanNameMatching.candidateLookupKeysOf`): a family name, a Patient's
+ * birth date. Two resources that share a key are candidates of each other,
+ * and may still be no match; two that share none are no match.
  */
-interface ComparisonKey {
+interface CandidateLookupKey {
   readonly resourceType: FhirResource['resourceType']
   readonly text: string
 }
 
-/** The text a comparison key is held under, which no other key gives. */
-const comparisonKeyTextOf = ({ resourceType, text }: ComparisonKey): string =>
+/** The text a candidate lookup key is held under, which no other key gives. */
+const candidateLookupKeyTextOf = ({ resourceType, text }: CandidateLookupKey): string =>
   JSON.stringify([resourceType, text])
 
-/** An item of a batch, beside what it is compared with the others by. */
-interface BatchMember<T extends HoldsResource> {
+/** An item of a list, beside the keys its candidates are looked up by. */
+interface ItemWithCandidateLookupKeys<T extends HoldsResource> {
   readonly item: T
-  /** Where the item is in the batch. */
+  /** Where the item is in the list. */
   readonly position: number
   /** The search tokens of the qualified identifiers its resource carries. */
   readonly identifierTokens: readonly string[]
-  /** None for a resource of a type not matched by name, which is compared with no other. */
-  readonly comparisonKeys: readonly ComparisonKey[]
+  /** None for a resource of a type not matched by name, which has no candidates. */
+  readonly candidateLookupKeys: readonly CandidateLookupKey[]
 }
 
-/** The members of the batch `items`, in its order. */
-const batchMembersOf = <T extends HoldsResource>(items: readonly T[]): readonly BatchMember<T>[] =>
+/** Each of `items` beside its candidate lookup keys, in their order. */
+const withCandidateLookupKeys = <T extends HoldsResource>(
+  items: readonly T[]
+): readonly ItemWithCandidateLookupKeys<T>[] =>
   items.map((item, position) => {
     const { resource } = item
     const { resourceType } = resource
     const identifierTokens = MatchQuery.qualifiedIdentifiersOf(resource).map(
       TokenSearchParam.fromQualifiedIdentifier
     )
-    const comparisonKeyTexts = HumanNameMatching.isMatchedResourceType(resourceType)
-      ? [...identifierTokens, ...HumanNameMatching.comparisonKeysOf(resource)]
+    const candidateLookupKeyTexts = HumanNameMatching.isMatchedResourceType(resourceType)
+      ? [...identifierTokens, ...HumanNameMatching.candidateLookupKeysOf(resource)]
       : []
     return {
       item,
       position,
       identifierTokens,
-      comparisonKeys: comparisonKeyTexts.map((text) => ({ resourceType, text })),
+      candidateLookupKeys: candidateLookupKeyTexts.map((text) => ({ resourceType, text })),
     }
   })
 
-/** The members of a batch under each comparison key they have. */
-type MembersByComparisonKey<T extends HoldsResource> = TextKeyedMap.Type<
-  ComparisonKey,
-  Array.NonEmptyReadonlyArray<BatchMember<T>>
+/** The items of a list under each candidate lookup key they have. */
+type ItemsByCandidateLookupKey<T extends HoldsResource> = TextKeyedMap.Type<
+  CandidateLookupKey,
+  Array.NonEmptyReadonlyArray<ItemWithCandidateLookupKeys<T>>
 >
 
-/** `members` under each comparison key they have. */
-const membersByComparisonKeyOf = <T extends HoldsResource>(
-  members: readonly BatchMember<T>[]
-): MembersByComparisonKey<T> =>
+/** `itemsWithKeys` under each candidate lookup key they have. */
+const itemsByCandidateLookupKeyOf = <T extends HoldsResource>(
+  itemsWithKeys: readonly ItemWithCandidateLookupKeys<T>[]
+): ItemsByCandidateLookupKey<T> =>
   TextKeyedMap.fromGroupedEntries({
-    textOf: comparisonKeyTextOf,
-    entries: members.flatMap((member) =>
-      member.comparisonKeys.map((comparisonKey) => [comparisonKey, member] as const)
+    textOf: candidateLookupKeyTextOf,
+    entries: itemsWithKeys.flatMap((itemWithKeys) =>
+      itemWithKeys.candidateLookupKeys.map(
+        (candidateLookupKey) => [candidateLookupKey, itemWithKeys] as const
+      )
     ),
   })
 
 /**
- * The members worth comparing with `member`: those after it in the batch
- * that share a comparison key with it, each once, in the batch's order. Only
+ * The candidates of `itemWithKeys` among those after it in the list: each that
+ * shares a candidate lookup key with it, once, in the list's order. Only
  * those after it, so that each two are compared once.
  */
-const laterMembersSharingKeyWith = <T extends HoldsResource>(
-  membersByComparisonKey: MembersByComparisonKey<T>,
-  member: BatchMember<T>
-): readonly BatchMember<T>[] =>
+const laterCandidatesFor = <T extends HoldsResource>(
+  itemsByCandidateLookupKey: ItemsByCandidateLookupKey<T>,
+  itemWithKeys: ItemWithCandidateLookupKeys<T>
+): readonly ItemWithCandidateLookupKeys<T>[] =>
   pipe(
-    member.comparisonKeys.flatMap((comparisonKey) =>
-      TextKeyedMap.listAt(membersByComparisonKey, comparisonKey)
+    itemWithKeys.candidateLookupKeys.flatMap((candidateLookupKey) =>
+      TextKeyedMap.listAt(itemsByCandidateLookupKey, candidateLookupKey)
     ),
-    Array.filter(({ position }) => position > member.position),
+    Array.filter(({ position }) => position > itemWithKeys.position),
     Array.dedupeWith((one, other) => one.position === other.position),
     Array.sortWith(({ position }) => position, Order.number)
   )
 
 /** The basis the resources of `first` and `second` are a match of each other on ({@link matchingPairsAmong}); `None` when they are none. */
 const basisBetween = <T extends HoldsResource>(
-  first: BatchMember<T>,
-  second: BatchMember<T>
+  first: ItemWithCandidateLookupKeys<T>,
+  second: ItemWithCandidateLookupKeys<T>
 ): Option.Option<MatchBasis.Type> => {
   const { resource: firstResource } = first.item
   const { resource: secondResource } = second.item
@@ -135,17 +144,18 @@ const basisBetween = <T extends HoldsResource>(
 
 /**
  * Each two of `items` whose resources are a match of each other, once: the
- * resources of one batch compared with each other as each is with the
- * store's. They come in the order of `items`, by the first of the two and
- * then by the second.
+ * resources compared with each other as each is with the store's. They come
+ * in the order of `items`, by the first of the two and then by the second.
  *
  * Two Patients, or two Practitioners, are a match when:
  *
  * - they share a qualified identifier (`MatchBasis.ByIdentifier`), held with
  *   what their names agree on, what says they are different entities
  *   (`EvidenceOfDifferentEntities.betweenResources`), no patient compared
- *   and `recordsWithIdentifier` 1: the pair is graded alone, since several
- *   accounts of one person are expected in a batch;
+ *   and `recordsWithIdentifier` 1: the store should hold one record of a
+ *   person, but these are not stored yet, and several sources may each have
+ *   one of the same person, so a third with the identifier says nothing
+ *   against the two;
  * - else their names agree on something by their type's rule
  *   (`MatchBasis.ByNameOnly`).
  *
@@ -155,17 +165,17 @@ const basisBetween = <T extends HoldsResource>(
  * ids.
  *
  * @remarks
- * Only items that share a comparison key ({@link ComparisonKey}) are
- * compared, so the cost grows with how many people share one and not with
- * every pair of the batch.
+ * Only items that share a candidate lookup key ({@link CandidateLookupKey})
+ * are compared, so the cost grows with how many people share one and not with
+ * every pair of the list.
  */
 const matchingPairsAmong = <T extends HoldsResource>(
   items: readonly T[]
 ): readonly MatchingPair<T>[] => {
-  const members = batchMembersOf(items)
-  const membersByComparisonKey = membersByComparisonKeyOf(members)
-  return members.flatMap((first) =>
-    Array.filterMap(laterMembersSharingKeyWith(membersByComparisonKey, first), (second) =>
+  const itemsWithKeys = withCandidateLookupKeys(items)
+  const itemsByCandidateLookupKey = itemsByCandidateLookupKeyOf(itemsWithKeys)
+  return itemsWithKeys.flatMap((first) =>
+    Array.filterMap(laterCandidatesFor(itemsByCandidateLookupKey, first), (second) =>
       Option.map(basisBetween(first, second), (basis): MatchingPair<T> => ({
         pair: [first.item, second.item],
         basis,
