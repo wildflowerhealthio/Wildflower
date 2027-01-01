@@ -454,8 +454,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   text it is held under, and an index key that names no record gives no
   keys. **`make(records, named, ambiguousLogicalReferences)`** makes one from the records in plan
   order, the record references' `named` and the logical references by an
-  identifier several records carry and none owns
-  (`ambiguousIdentifiersAmong`), and throws when two records
+  identifier several records share
+  (`sharedIdentifiersAmong`), and throws when two records
   share a provisional literal: a provisional literal is derived from what
   its record is keyed by or from a source file's bytes, or minted, and
   `claimPicks` sets a file picked twice aside, so that is a defect. The
@@ -496,7 +496,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   names the record written under that provisional literal, else the
   first record read from that source URL; else, by its logical reference,
   the one record the import names by it, so where several records carry
-  one identifier `identifierOwnersOf` decides. It reads the index as the
+  one identifier `carriedIdentifiersAmong` decides. It reads the index as the
   reference table does when it lands a reference, so a reference names
   the record it lands on. A reference that names none of them is absent. A record's
   referrers (`RecordReferences`) and each resolved reference's
@@ -1416,9 +1416,13 @@ each candidate graded once. Suggest gives each record its plan entry.
   into.
 - **`groupFileSetRecords(fileSetRecords)`** (`group-file-set-records.ts`)
   — the step: `{ records, recordReferences }`, the import's records
-  (`IncomingRecord.incomingRecordsOf`), each fill on the person the import
+  (`IncomingRecord.incomingRecordsOf`), each reference by an identifier
+  several records share on the one its own file set has
+  (`settleSharedIdentifierReferences`), each fill on the person the import
   says it is for (`settleMedicationDispenseSubjects`), and the references between them
-  (`locateReferences`). It makes the import's only record key index
+  (`locateReferences`). Which records carry an identifier is read off the
+  records as decoded; when a reference was settled, the records are made
+  again from the file-set records that hold it. It makes the import's only record key index
   (`RecordKeyIndex.make` of the records and of the identifiers they carry
   that have an owner), which the plan is handed in its record references.
   It is made before the fills' subjects are settled, which reads it, and
@@ -1445,15 +1449,31 @@ each candidate graded once. Suggest gives each record its plan entry.
   resource may be someone else. Its tests
   run every case in both orders, and a property pins that the order the
   files are picked in never decides who a fill is for.
-- **`locateReferences(identifierOwners, recordKeyIndex, records)`** (`locate-references.ts`) —
+- **`settleSharedIdentifierReferences(sharedIdentifiers, fileSetRecords)`**
+  (`settle-shared-identifier-references.ts`) — the file-set records, each
+  reference by an identifier several records share put on the one of them
+  its own file set has: the only one it holds, else the only one it names.
+  The reference gains that record's provisional literal and keeps its
+  `type`, `identifier` and `display`, so it names that record wherever it
+  is copied to after (a fill's `subject` taken from its prescription, a
+  record combined from several), and Resolve lands it where that record
+  goes. A file means its own record by a number it writes on both: two
+  labs' results naming their patient by one health card number are each
+  on that lab's own Patient. A file set with none of the records, or more
+  than one, leaves its reference as it is, naming none. With no identifier
+  shared it gives back the file-set records it was handed.
+- **`locateReferences(carriedIdentifiers, recordKeyIndex, records)`** (`locate-references.ts`) —
   the `RecordReferences` of an import, in one pass, from its records;
-  only `groupFileSetRecords` calls it. **`identifierOwnersOf(records)`** decides once per
+  only `groupFileSetRecords` calls it. **`carriedIdentifiersAmong(records)`** decides once per
   identifier, across the identifiers each record's resource carries, which
-  record carrying it owns it, the one a reference by it names (a decoded
-  record beats an implied record; then the one left is the owner, and
-  several left leave it with none, even when one of them is keyed by that
-  identifier). **`ownedIdentifiersAmong(identifierOwners)`** are those with
-  an owner, which gives `named`. Which
+  records a reference by it could name, its contenders: a decoded record
+  beats an implied record, but not among people (`SamePersonQuestion.isPerson`),
+  where whether the person one file only names is the one another holds
+  is the reviewer's to say; all left are contenders, even when one of
+  them is keyed by that identifier.
+  **`ownedIdentifiersAmong(carriedIdentifiers)`** are those with one
+  contender, its owner, which gives `named`;
+  **`sharedIdentifiersAmong(carriedIdentifiers)`** are those with several. Which
   identifiers of its file-set records a record carries is settled once,
   where its resource is (`IncomingRecord.incomingRecordsOf`): an
   identifier only an implied file-set record that does not prevail
@@ -1473,8 +1493,9 @@ each candidate graded once. Suggest gives each record its plan entry.
   in the import** when no record carries its identifier: it is external,
   each distinct one once at its first-seen value (`kitchen-sink`'s
   `groupInOrder`), and the server is asked about it. One whose identifier
-  several records carry and none owns is **ambiguous in the
-  import**: linked to none, and the server not asked (see Known gaps).
+  several records share, and its own file set did not settle, is
+  **ambiguous in the import**: linked to none, and the server not asked
+  (see Known gaps).
 
 Find on server (`find-on-server/`) is two finders with one shape: each
 builds its queries, has its `Type` answer them, and assigns each answer to
@@ -3173,11 +3194,10 @@ Planning's and Review's steps and names no machine.
 
 ## Known gaps
 
-- **A logical reference several incoming records match and none is named
-  by stays logical.** When the records left by `identifierOwnersOf`'s rule are
-  several decoded records carrying the identifier, whether or not one is
-  keyed by it, the reference names none of them, links to nothing and asks
-  the server for nothing. Combining those records into one
+- **A logical reference by an identifier several incoming records share,
+  from a file set that has none of them or more than one, stays logical.**
+  It names none of them, links to nothing and asks the server for nothing.
+  Combining those records into one
   (`RecordChoice.CombineIntoIncomingRecord`) does not land it yet (#1470).
 - **Server-record matching across imports has three gaps.** A
   DICOM source file's `gridfsFileId` extension does not follow the source
