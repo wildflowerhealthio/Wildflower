@@ -27,7 +27,7 @@ import {
   tyraWire,
 } from '../plan.test-helpers.ts'
 import { asRead, resolvedOf, SYSTEM } from '../record-sheet/record-sheet.test-helpers.ts'
-import { DecisionReason } from './plan-text.ts'
+import { decisionMetaLine, DecisionReason } from './plan-text.ts'
 import * as ReasonTag from './reason-tag.ts'
 
 /** A stored Tyra. */
@@ -60,6 +60,8 @@ const tyraByName: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
 const REASONS: readonly Suggestion.Reason[] = [
   Suggestion.reasonForMatches(tyraByName, () => ({ differences: [], identifiersAdded: [] })),
   Suggestion.reasonForMatches(tyraByIdentifier, () => ({ differences: [], identifiersAdded: [] })),
+  Suggestion.SamePersonMayBeExisting({ existingRecords: [storedTyra] }),
+  Suggestion.AskedWhetherSamePerson(),
   Suggestion.NamesNoPatient(),
   Suggestion.NoMatch(),
 ]
@@ -75,6 +77,8 @@ describe('ReasonTag.isDecided', () => {
     ).toEqual([
       ['MatchNotCertain', false, true],
       ['MatchCertain', true, false],
+      ['SamePersonMayBeExisting', false, true],
+      ['AskedWhetherSamePerson', true, false],
       ['NamesNoPatient', false, true],
       ['NoMatch', true, false],
     ])
@@ -133,6 +137,7 @@ describe('ReasonTag.reasonTagOf', () => {
         identityMatch([], [chart]),
         identityMatch([gap], [chart]),
         identityMatch([gap, overwrite], []),
+        Suggestion.AskedWhetherSamePerson(),
         Suggestion.NoMatch(),
       ].map(ReasonTag.reasonTagOf)
     ).toEqual([
@@ -140,6 +145,7 @@ describe('ReasonTag.reasonTagOf', () => {
       'Identifier match · adds an identifier',
       'Identifier match · 1 field differs',
       'Identifier match · 2 fields differ',
+      'New · similar to others in your files',
       'New · no match',
     ])
   })
@@ -189,6 +195,27 @@ describe('ReasonTag.decisionReasonOf', () => {
       }),
       DecisionReason.IdentityMatchOfPatientNotCertain(),
     ])
+  })
+
+  it('says of a record only another’s matches are offered for that the other has one', () => {
+    const entry = PlanEntry.make(
+      incomingRecordOf(tyraWire(), 'Tyra'),
+      Suggestion.make(
+        Option.none(),
+        Suggestion.SamePersonMayBeExisting({ existingRecords: [storedTyra] })
+      )
+    )
+    if (!ReasonTag.isAskedEntry(entry)) throw new Error('It is asked about alone')
+
+    expect(
+      decisionMetaLine({
+        isOpen: true,
+        reason: ReasonTag.decisionReasonOf(entry, []),
+        referrers: 2,
+      })
+    ).toBe(
+      'Not selected · similar to another imported record that has a match · referenced by 2 records'
+    )
   })
 
   it('counts the records that match a Patient by name only beside her one identity match, born another day', () => {

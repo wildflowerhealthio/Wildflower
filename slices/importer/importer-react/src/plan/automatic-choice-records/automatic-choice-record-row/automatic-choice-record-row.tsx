@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the row shows a record's choice or its question's answer, its chips and its links, each a module of its own
 import {
   type RecordKey,
   RecordKeyed,

@@ -130,7 +130,7 @@ const SamePersonQuestionCard = ({
         {Option.isSome(combinedRecord) && unticked > 0 ? (
           <p className={styles['same-person-question-card__line']}>{untickedText(unticked)}</p>
         ) : null}
-        <p role="status" className={styles['same-person-question-card__answered']}>
+        <p aria-live="polite" className={styles['same-person-question-card__answered']}>
           {isAnswered ? (
             <>
               <span aria-hidden="true">✓ </span>

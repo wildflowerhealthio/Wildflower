@@ -192,6 +192,18 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
           reasonHoldingMatchesOf(found, { differences })
         ),
     },
+    SamePersonMayBeExisting: {
+      searchResult: ResourceMatch.NothingFound(),
+      suggest: () =>
+        Suggestion.make(
+          Option.none(),
+          Suggestion.SamePersonMayBeExisting({ existingRecords: [existing] })
+        ),
+    },
+    AskedWhetherSamePerson: {
+      searchResult: ResourceMatch.NothingFound(),
+      suggest: () => Suggestion.make(Option.none(), Suggestion.AskedWhetherSamePerson()),
+    },
     NamesNoPatient: {
       searchResult: ResourceMatch.NothingFound(),
       suggest: () =>

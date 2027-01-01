@@ -1,10 +1,7 @@
+// oxlint-disable import/max-dependencies -- renders the section beside the cards its link goes to, from plans built here
 import { act, cleanup, type RenderResult, screen, within } from '@testing-library/react'
-import {
-  ImportPlan,
-  PlanEntry,
-  RecordChoice,
-  Suggestion,
-} from '@wildflowerhealthio/importer-core/domain'
+import { userEvent } from '@testing-library/user-event'
+import { PlanEntry, RecordChoice, Suggestion } from '@wildflowerhealthio/importer-core/domain'
 import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
@@ -15,6 +12,8 @@ import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { fileSetTitleOf } from '../file-set-title.ts'
+import { samePersonQuestionCardDomId } from '../manual-inspection-record-card-ids.ts'
+import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   emptyPickedFile,
@@ -24,6 +23,7 @@ import {
   planOfEntries,
   probableMatch,
   reviewedPlanOf,
+  STORED_TYRA,
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
@@ -248,18 +248,37 @@ describe('WriteSection', () => {
     })
   })
 
-  it('counts one decision for a record merged into a record that needs one', () => {
-    const merged = reviewedPlanOf(combinedPairOf(Option.none()).plan)
+  it('counts one decision for the records a same-person question asks about, and goes to its card, before a record’s that comes first in the plan', async () => {
+    // Arrange — a record that needs a decision, then two Tyras asked about together
+    const { asked } = combinedPairOf()
+    const nadia = needingDecision(
+      incomingRecordOf(tyraWire({ name: [{ family: 'Okoro', given: ['Nadia'] }] }), 'Nadia Okoro'),
+      [probableMatch(STORED_TYRA)]
+    )
+    const review = reviewedPlanOf({
+      ...planOfEntries([nadia, ...asked.entries]),
+      samePersonQuestions: asked.samePersonQuestions,
+    })
+    // jsdom has no `scrollIntoView`
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    renderInPlanContexts(<ManualInspectionRecords review={review} />)
+    renderSection(review)
 
-    renderSection(merged)
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: needsADecisionLabel(2) }))
 
+    // Assert
     expect({
-      // Anchored to a presence: nothing is decided for either of the two records.
-      undecided: merged.write._tag === 'Blocked' ? merged.write.undecided.length : 0,
-      keysToDecide: ImportPlan.keysToDecide(merged.plan).length,
-      status: screen.getByRole('status').textContent,
-      goToRecord: screen.queryAllByRole('button', { name: needsADecisionLabel(1) }).length,
-    }).toEqual({ undecided: 2, keysToDecide: 1, status: needsADecisionLabel(1), goToRecord: 1 })
+      scrolledTo: scrollIntoView.mock.contexts.map((card) =>
+        card instanceof HTMLElement ? card.id : null
+      ),
+      focused: document.activeElement?.getAttribute('aria-label'),
+    }).toEqual({
+      scrolledTo: [samePersonQuestionCardDomId(0)],
+      focused: 'Tyra Banks from a.har',
+    })
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 
   it("announces each state from one status line, the card's, there in every state", () => {

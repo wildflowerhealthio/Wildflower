@@ -46,6 +46,14 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDefined()
   })
 
+  it('should label the button that says no as the caller words it', () => {
+    renderConfirm({ cancelLabel: 'Go back' })
+
+    expect(
+      ['Cancel', 'Go back'].map((name) => screen.queryAllByRole('button', { name }).length)
+    ).toEqual([0, 1])
+  })
+
   it('should call onConfirm when the confirm button is clicked', () => {
     // Arrange
     const onConfirm = vi.fn()

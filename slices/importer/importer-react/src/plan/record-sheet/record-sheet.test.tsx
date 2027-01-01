@@ -29,7 +29,13 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { stubNativeDialogPerTest } from '../../native-dialog.test-helpers.ts'
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
-import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
+import { samePersonQuestionCardDomId } from '../manual-inspection-record-card-ids.ts'
+import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
+import {
+  importActionsOf,
+  PlanContexts,
+  renderInPlanContexts,
+} from '../plan-contexts.test-helpers.tsx'
 import * as PlanPageMemo from '../plan-page-memo.ts'
 import {
   exactMatches,
@@ -42,7 +48,6 @@ import {
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
-import { EDIT_KEPT_RECORD_LINE } from '../wording/plan-text.ts'
 import { RecordSheet } from './record-sheet.tsx'
 
 /**
@@ -57,7 +62,7 @@ import { RecordSheet } from './record-sheet.tsx'
  * reference a record by field, and the references a record makes, a
  * reference to a record of the import showing that record; then its JSON
  * editor: an edit kept, changed and removed, and an edit refused; then a
- * record combined into another imported record, and its kept record.
+ * record a same-person question asks about, and the link to its card.
  */
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
@@ -1329,65 +1334,70 @@ describe('RecordSheet of merged records', () => {
     )
   }
 
-  it('shows a merged record as combined into its kept record, says where it goes, and offers no edit but says where to edit', () => {
-    const { merged, plan } = combinedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
+  it('says what the answer makes of a record in place of its choice, and offers no edit of one it combines', () => {
+    const { kept, merged, plan, asked } = combinedPairOf()
 
-    renderSheetIn(plan, RecordKeyed.keyOf(merged))
-
-    expect({
-      firstOption: optionsShown()[0],
-      otherOptions: optionsShown()
-        .slice(1)
-        .map(({ name, checked }) => [name, checked]),
-      editLinks: within(sheet()).queryAllByRole('button', { name: /Edit JSON|Change edit/u })
-        .length,
-      saysWhereToEdit: sheet().textContent.includes(EDIT_KEPT_RECORD_LINE),
-    }).toEqual({
-      firstOption: {
-        name: 'Combine into this imported record',
-        checked: true,
-        disabled: false,
-        description: [
-          'Combined into Tyra Banks from a.har, which is saved as new. Choose another option to take this record out of the combination.',
-        ],
+    const shown = [
+      [asked, kept],
+      [plan, kept],
+      [plan, merged],
+    ] as const
+    expect(
+      shown.map(([planShown, { record }]) => {
+        renderSheetIn(planShown, RecordKeyed.keyOf(record))
+        const link = within(sheet()).getByRole('button', { name: 'Go to the question' })
+        const read = {
+          says: link.parentElement?.textContent,
+          radios: within(sheet()).queryAllByRole('radio').length,
+          editLinks: within(sheet()).queryAllByRole('button', { name: /Edit JSON|Change edit/u })
+            .length,
+        }
+        cleanup()
+        return read
+      })
+    ).toEqual([
+      {
+        says: 'This record waits for your answer: is it the same person as another? Go to the question',
+        radios: 0,
+        editLinks: 1,
       },
-      otherOptions: [
-        ['Use this existing record', false],
-        ['Save as a new record', false],
-        ["Don't add", false],
-      ],
-      editLinks: 0,
-      saysWhereToEdit: true,
-    })
+      {
+        says: 'This record is being combined with Tyra Banks from b.har. Go to the question',
+        radios: 0,
+        editLinks: 0,
+      },
+      {
+        says: 'This record is being combined with Tyra Banks from a.har. Go to the question',
+        radios: 0,
+        editLinks: 0,
+      },
+    ])
   })
 
-  it('follows a merged record’s one link, to its kept record, where to edit, and lists there the records combined into it', async () => {
-    const { merged, plan } = combinedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
-    renderSheetIn(plan, RecordKeyed.keyOf(merged))
-    /** The sheet's links that name a record. */
-    const recordLinks = (): readonly (string | null)[] =>
-      within(sheet())
-        .queryAllByRole('button', { name: /Tyra Banks from/u })
-        .map((link) => link.textContent)
+  it('closes for the link to the question, which scrolls to its card and focuses its first checkbox', async () => {
+    // Arrange — the card under Needs a decision is on the page beside the sheet
+    const { kept, asked } = combinedPairOf()
+    renderSheetIn(asked, RecordKeyed.keyOf(kept))
+    // jsdom has no `scrollIntoView`
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(asked)} />)
 
-    const linksOfMerged = recordLinks()
-    await userEvent.click(within(sheet()).getByRole('button', { name: 'Tyra Banks from a.har' }))
-    const recordsCombinedIntoIt = within(
-      screen.getByRole('region', { name: 'Combined into this record' })
-    )
+    // Act
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Go to the question' }))
 
+    // Assert
     expect({
-      linksOfMerged,
-      linksOfKept: recordLinks(),
-      mergedRecordsListed: recordsCombinedIntoIt
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-      keptHasEditLink: within(sheet()).queryAllByRole('button', { name: 'Edit JSON' }).length,
+      isSheetOpen: screen.queryByRole('dialog') !== null,
+      scrolledTo: scrollIntoView.mock.contexts.map((card) =>
+        card instanceof HTMLElement ? card.id : null
+      ),
+      focused: document.activeElement?.getAttribute('aria-label'),
     }).toEqual({
-      linksOfMerged: ['Tyra Banks from a.har'],
-      linksOfKept: [],
-      mergedRecordsListed: ['Tyra Banks from b.har'],
-      keptHasEditLink: 1,
+      isSheetOpen: false,
+      scrolledTo: [samePersonQuestionCardDomId(0)],
+      focused: 'Tyra Banks from a.har',
     })
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 })

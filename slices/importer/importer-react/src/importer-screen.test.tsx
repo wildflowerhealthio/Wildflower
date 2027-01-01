@@ -49,10 +49,6 @@ import {
   identityMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_LABEL,
-  COMBINE_RECORDS_LABEL,
-  COMBINE_RECORDS_TITLE,
-  combineRecordsLabel,
-  CHECK_COMBINED_RECORD_LABEL,
   COMBINED_RECORD_JSON_LABEL,
   IMPORT_THESE_RECORDS_HEADING,
   IMPORTING_LABEL,
@@ -86,6 +82,7 @@ import {
   USE_THIS_RECORD_LABEL,
   useRecordLabel,
 } from './plan/wording/plan-text.ts'
+import { SAME_PERSON_QUESTION } from './plan/wording/same-person-question-text.ts'
 import { formatRegistry } from './registry.ts'
 import {
   type CapturedServer,
@@ -2542,7 +2539,7 @@ describe('ImporterScreen', () => {
     })
   })
 
-  describe('merging imported records', () => {
+  describe('several imported records of one person', () => {
     stubNativeDialogPerTest()
 
     /** Tyra captured off three servers: each capture states a field the others lack, and two disagree on her gender. */
@@ -2564,31 +2561,22 @@ describe('ImporterScreen', () => {
       ),
     ]
 
-    it('merges three imported Patients of one person into one, written with all three identifiers and the union of their fields, and writes nothing when the files are imported again', async () => {
+    it('combines three imported Patients said to be one person, written with all three identifiers and the union of their fields, and writes nothing when the files are imported again', async () => {
       // Arrange — nothing stored
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await readFiles(threeCaptures())
 
-      // Act — tick all three, check the merged record, merge
-      await userEvent.click(
-        await screen.findByRole('button', { name: combineRecordsLabel('Patient') })
-      )
-      const dialog = screen.getByRole('dialog', { name: COMBINE_RECORDS_TITLE })
-      for (const checkbox of within(dialog).getAllByRole('checkbox')) {
+      // Act — tick those not ticked already, and answer
+      const card = await screen.findByRole('region', { name: SAME_PERSON_QUESTION })
+      for (const checkbox of within(card).getAllByRole<HTMLInputElement>('checkbox')) {
         // oxlint-disable-next-line no-await-in-loop -- one click after another, as a reviewer ticks
-        await userEvent.click(checkbox)
+        if (!checkbox.checked) await userEvent.click(checkbox)
       }
-      await userEvent.click(
-        within(dialog).getByRole('button', { name: CHECK_COMBINED_RECORD_LABEL })
-      )
       const seeded: unknown = JSON.parse(
-        within(dialog).getByLabelText<HTMLTextAreaElement>(COMBINED_RECORD_JSON_LABEL).value
+        within(card).getByLabelText<HTMLTextAreaElement>(COMBINED_RECORD_JSON_LABEL).value
       )
-      await userEvent.click(within(dialog).getByRole('button', { name: COMBINE_RECORDS_LABEL }))
-      await waitFor(() => {
-        expect(screen.queryByRole('dialog')).toBeNull()
-      })
+      await userEvent.click(within(card).getByRole('button', { name: 'Combine these 3 records' }))
       const toWrite = statusLine()
       await userEvent.click(writeButton())
       await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
@@ -2959,7 +2947,12 @@ describe('ImporterScreen', () => {
       // Act
       await readFiles([
         dicomFile('P1.dcm', { ...STUDY_AT_NOON, PatientID: 'P001', SOPInstanceUID: 'I1' }),
-        dicomFile('P2.dcm', { ...STUDY_AT_NOON, PatientID: 'P002', SOPInstanceUID: 'I2' }),
+        dicomFile('P2.dcm', {
+          ...STUDY_AT_NOON,
+          PatientID: 'P002',
+          PatientName: { family: 'Okoro', given: 'Nadia', text: 'Okoro Nadia' },
+          SOPInstanceUID: 'I2',
+        }),
       ])
       const firstStudy = await screen.findByRole('region', { name: 'DICOM image P1.dcm' })
       const noteText = sharedStudyNote('1.2.3.4.5').text

@@ -113,8 +113,6 @@ const renderEntry = (
       )
     ),
     now: READ_AT,
-    fileSets: review.fileSets,
-    combinedInto: Option.none(),
     fileTitle: RecordText.fileTitleOf(batchOf(plan), entry),
     domId: 'import-plan-record-0',
     openExistingRecordPicker: vi.fn(),
