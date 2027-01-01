@@ -74,7 +74,8 @@ interface CombineCandidate {
  * cannot be combined with the others when it cannot
  * ({@link refusalIfInCombination}). So a person is offered once, as their
  * terminal record (`ImportPlan.terminalEntryOf`), and its other constituents
- * come along.
+ * come along. A record a same-person question asks about is not offered: its
+ * question's card is the one place to say who it is.
  */
 const combineCandidatesOfType = (
   plan: ImportPlan.Type,
@@ -84,6 +85,7 @@ const combineCandidatesOfType = (
     plan.entries.filter(
       (entry) =>
         !RecordReviewed.isCombinedIntoIncoming(entry) &&
+        Option.isNone(ImportPlan.samePersonQuestionAbout(plan, RecordKeyed.keyOf(entry))) &&
         IncomingResource.resourceTypeOf(entry) === resourceType
     )
   ).map((entry) => ({ entry, refusal: refusalIfInCombination(entry) }))

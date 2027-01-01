@@ -12,6 +12,8 @@ export * as ReferenceTarget from './resolve/reference-target.ts'
 export { resolvePlan } from './resolve/resolve-plan.ts'
 export { otherRecordCollidingWith } from './choose-existing.ts'
 export * as CombinedRecords from './combined-records.ts'
+export { answerSamePersonQuestion, combinedRecordOf } from './answer-same-person-question.ts'
+export type { OnePersonCombined } from './answer-same-person-question.ts'
 export {
   combineCandidatesOfType,
   combineIncomingRecords,

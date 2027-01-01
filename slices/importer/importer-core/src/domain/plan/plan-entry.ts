@@ -278,6 +278,8 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
  * - what matches it (`Matched`), each on its basis: the record's matches
  *   ({@link matchesOf}), best grade first, `possible`
  *   ones included;
+ * - then those matched to a record it may be one person with
+ *   (`MatchedThroughAnother`, `Suggestion.Reason`'s `SamePersonMayBeExisting`);
  * - then the existing record the reviewer's own choice merges into
  *   (`ChosenByReviewer`), when none of those is it.
  *
@@ -291,6 +293,13 @@ const existingRecordsToMergeInto = (entry: Type): readonly ExistingRecord.Type[]
       ...matchesOf(entry).map(({ resource, basis }): ExistingRecord.Type => ({
         resource,
         knownBy: ExistingRecord.Matched({ basis }),
+      })),
+      ...(entry.suggestion.reason._tag === 'SamePersonMayBeExisting'
+        ? entry.suggestion.reason.existingRecords
+        : []
+      ).map((resource): ExistingRecord.Type => ({
+        resource,
+        knownBy: ExistingRecord.MatchedThroughAnother(),
       })),
       ...Option.toArray(
         Option.filter(entry.chosen, RecordChoice.is('MergeIntoExistingRecord'))

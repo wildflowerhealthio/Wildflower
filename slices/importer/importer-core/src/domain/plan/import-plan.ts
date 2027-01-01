@@ -23,6 +23,7 @@ import * as ContributionsMemo from './contributions-memo.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
+import * as SamePersonQuestion from './same-person-question.ts'
 
 /**
  * One entry per record of an import, in plan order, each holding its
@@ -50,6 +51,12 @@ interface Type {
   readonly differencesMemo: DifferencesMemo.Type
   readonly contributionsMemo: ContributionsMemo.Type
   readonly externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
+  /**
+   * Which of its records may be one person, each question beside the
+   * reviewer's answer. The choices of every record asked about are written
+   * from the answer (`answerSamePersonQuestion`), and by nothing else.
+   */
+  readonly samePersonQuestions: readonly SamePersonQuestion.QuestionInPlan[]
 }
 
 /**
@@ -72,12 +79,14 @@ const make = ({
   differencesMemo,
   contributionsMemo,
   externalReferenceTargetMatches,
+  samePersonQuestions,
 }: Type): Type => ({
   entries,
   recordReferences,
   differencesMemo,
   contributionsMemo,
   externalReferenceTargetMatches,
+  samePersonQuestions,
 })
 
 /**
@@ -194,6 +203,36 @@ const isUndecided = (plan: Type, entry: PlanEntry.Type): boolean =>
 const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
   Option.flatMap(terminalEntryOf(plan, entry), PlanEntry.idIfAdded)
 
+/** The same-person question of `plan` that asks about the record under `key`, beside its answer; `None` for a record in none. */
+const samePersonQuestionAbout = (
+  plan: Type,
+  key: RecordKey.Type
+): Option.Option<SamePersonQuestion.QuestionInPlan> =>
+  Arr.findFirst(plan.samePersonQuestions, ({ question }) =>
+    SamePersonQuestion.asksAbout(question, key)
+  )
+
+/** `plan` with `answer` stored on the question that asks about the record under `key`. It writes no choice: `answerSamePersonQuestion` does both. */
+const withSamePersonAnswer = (
+  plan: Type,
+  key: RecordKey.Type,
+  answer: SamePersonQuestion.Answer
+): Type => ({
+  ...plan,
+  samePersonQuestions: plan.samePersonQuestions.map((questionInPlan) =>
+    SamePersonQuestion.asksAbout(questionInPlan.question, key)
+      ? { question: questionInPlan.question, answer: Option.some(answer) }
+      : questionInPlan
+  ),
+})
+
+/** The key a decision on the record under `key` is counted by: the first record of its same-person question, for one asked about, else its own. */
+const keyDecidedBy = (plan: Type, key: RecordKey.Type): RecordKey.Type =>
+  samePersonQuestionAbout(plan, key).pipe(
+    Option.flatMap(({ question }) => Arr.head(question.recordKeys)),
+    Option.getOrElse(() => key)
+  )
+
 /**
  * The keys of the records a decision is waited on, each once, in plan
  * order: for each undecided record ({@link isUndecided}), its terminal
@@ -201,13 +240,17 @@ const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
  *
  * @remarks
  * So the constituents of one record are one decision, however many of them
- * are undecided.
+ * are undecided, and so are the records one same-person question asks about
+ * ({@link keyDecidedBy}).
  */
 const keysToDecide = (plan: Type): readonly RecordKey.Type[] =>
   pipe(
     plan.entries.filter((entry) => isUndecided(plan, entry)),
     Arr.map((entry) =>
-      RecordKeyed.keyOf(Option.getOrElse(terminalEntryOf(plan, entry), () => entry))
+      keyDecidedBy(
+        plan,
+        RecordKeyed.keyOf(Option.getOrElse(terminalEntryOf(plan, entry), () => entry))
+      )
     ),
     Arr.dedupe
   )
@@ -368,10 +411,12 @@ export {
   keysToDecide,
   keysWithEditRemoved,
   make,
+  samePersonQuestionAbout,
   terminalChoiceOf,
   terminalEntryOf,
   reset,
   setEdit,
   withEntries,
+  withSamePersonAnswer,
 }
 export type { Type }

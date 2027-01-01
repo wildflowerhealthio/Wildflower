@@ -19,12 +19,15 @@ import { Data, Option } from 'effect'
 type KnownBy = Data.TaggedEnum<{
   /** It matches the incoming record, on `basis` (`MatchBasis.Type`): found by identifier, under the id derived for the record, or by name. */
   Matched: { readonly basis: MatchBasis.Type }
+  /** It matches another record of the import, which the incoming record may be one person with; nothing matches the two themselves. */
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  MatchedThroughAnother: Record<never, never>
   /** The reviewer chose it; nothing the plan read from the server offered it. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   ChosenByReviewer: Record<never, never>
 }>
 
-const { Matched, ChosenByReviewer, $match } = Data.taggedEnum<KnownBy>()
+const { Matched, MatchedThroughAnother, ChosenByReviewer, $match } = Data.taggedEnum<KnownBy>()
 
 /** An existing record an incoming record could merge into: its server resource, and how the plan knows of it. */
 interface Type {
@@ -34,10 +37,12 @@ interface Type {
 
 /**
  * What an existing record known by `knownBy` is a match of the incoming
- * record on; `None` for one the reviewer chose, which nothing matched.
+ * record on; `None` for one matched only through another record, and for one
+ * the reviewer chose.
  */
 const basisOf: (knownBy: KnownBy) => Option.Option<MatchBasis.Type> = $match({
   Matched: ({ basis }) => Option.some(basis),
+  MatchedThroughAnother: () => Option.none(),
   ChosenByReviewer: () => Option.none(),
 })
 
@@ -83,6 +88,7 @@ export {
   gradeIfMatched,
   hasEvidenceOfDifferentPatients,
   Matched,
+  MatchedThroughAnother,
   mayBeOfDifferentPatient,
 }
 export type { KnownBy, Type }

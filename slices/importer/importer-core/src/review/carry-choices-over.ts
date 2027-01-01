@@ -48,14 +48,16 @@ interface ReviewerChoiceMade {
   readonly choice: RecordChoice.Type
 }
 
-/** The reviewer's choice in each entry of `plan` that holds one, by its record's key. */
+/** The reviewer's choice in each entry of `plan` that holds one, by its record's key, but for those a same-person question's answer made: a read again asks every question afresh. */
 const reviewerChoicesOf = (
   plan: ImportPlan.Type
 ): HashMap.HashMap<RecordKey.Type, ReviewerChoiceMade> =>
   HashMap.fromIterable(
     Arr.filterMap(plan.entries, (fromEntry) =>
       Option.map(
-        fromEntry.chosen,
+        Option.filter(fromEntry.chosen, () =>
+          Option.isNone(ImportPlan.samePersonQuestionAbout(plan, RecordKeyed.keyOf(fromEntry)))
+        ),
         (choice) => [RecordKeyed.keyOf(fromEntry), { fromEntry, choice }] as const
       )
     )
@@ -269,6 +271,9 @@ const carryChoicesOver = ({
   ): PlanEntry.Type =>
     pipe(
       HashMap.get(reviewerChoices, RecordKeyed.keyOf(toEntry)),
+      Option.filter(() =>
+        Option.isNone(ImportPlan.samePersonQuestionAbout(onto, RecordKeyed.keyOf(toEntry)))
+      ),
       Option.flatMap(({ fromEntry, choice }) =>
         choiceCarriedOverOf({ choice, fromEntry, toEntry, toPlan: onto, mergedBeforeIt })
       ),
