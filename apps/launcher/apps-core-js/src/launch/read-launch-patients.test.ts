@@ -5,7 +5,7 @@ import { LAUNCH_PATIENTS_PAGE_SIZE, readLaunchPatients } from '../index.ts'
 import { runAgainstServer, SERVER_ORIGIN } from '../test-server.test-helpers.ts'
 
 describe('readLaunchPatients', () => {
-  it('asks for the first page of patients, and gives each with its names and birth date', async () => {
+  it('asks for the first page of patients by family name, and keeps each that reads as one, whatever the others are', async () => {
     const { outcome, requests } = await runAgainstServer(readLaunchPatients, () => ({
       status: 200,
       body: {
@@ -20,9 +20,13 @@ describe('readLaunchPatients', () => {
               birthDate: '1815-12-10',
             },
           },
-          { resource: { resourceType: 'OperationOutcome', issue: [] } },
+          {
+            resource: { resourceType: 'OperationOutcome', issue: [] },
+            search: { mode: 'outcome' },
+          },
           { resource: { resourceType: 'Patient' } },
-          { resource: { resourceType: 'Patient', id: 'osler' } },
+          { resource: { resourceType: 'Patient', id: 'snow', gender: 'M' } },
+          { resource: { resourceType: 'Patient', id: 'osler', telecom: [{ system: 'pigeon' }] } },
         ],
       },
     }))
@@ -37,7 +41,7 @@ describe('readLaunchPatients', () => {
         },
         { resourceType: 'Patient', id: 'osler', name: [], birthDate: null, gender: null },
       ]),
-      sent: [`GET ${SERVER_ORIGIN}/Patient?_count=${LAUNCH_PATIENTS_PAGE_SIZE}`],
+      sent: [`GET ${SERVER_ORIGIN}/Patient?_sort=family&_count=${LAUNCH_PATIENTS_PAGE_SIZE}`],
     })
   })
 
@@ -47,6 +51,14 @@ describe('readLaunchPatients', () => {
       body: { resourceType: 'Bundle', type: 'searchset' },
     }))
     expect(outcome).toEqual(Either.right([]))
+  })
+
+  it('fails when a match carries no resource', async () => {
+    const { outcome } = await runAgainstServer(readLaunchPatients, () => ({
+      status: 200,
+      body: { resourceType: 'Bundle', type: 'searchset', entry: [{ search: { mode: 'match' } }] },
+    }))
+    expect(Either.isLeft(outcome)).toBe(true)
   })
 
   it('fails when the search is refused', async () => {
