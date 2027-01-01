@@ -464,6 +464,7 @@ const parseTokenResponse = (body: unknown): Either.Either<AccessGrant, TokenExch
 export {
   answersRetainedRequest,
   AuthorizationRejected,
+  ResponseOrigin,
   TokenExchangeFailed,
   serializeRetainedSignInRequest,
   parseRetainedSignInRequest,
@@ -474,10 +475,4 @@ export {
   tokenRequestBody,
   parseTokenResponse,
 }
-export type {
-  RetainedSignInRequest,
-  AuthorizationRequestParameters,
-  RedeemableCode,
-  ResponseOrigin,
-  AccessGrant,
-}
+export type { RetainedSignInRequest, AuthorizationRequestParameters, RedeemableCode, AccessGrant }

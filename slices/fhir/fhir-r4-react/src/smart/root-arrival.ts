@@ -1,8 +1,8 @@
 import {
   arrivingSmartLaunchFrom,
   SMART_LAUNCH_PARAMS,
+  ResponseOrigin,
   type ArrivingSmartLaunch,
-  type ResponseOrigin,
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import { Data, identity, Option, Schema } from 'effect'
 
@@ -62,8 +62,7 @@ const OAuthErrorReturn = Schema.Struct({
   error: Schema.NonEmptyString,
   error_description: OptionalText,
   error_uri: OptionalText,
-  state: Schema.optional(Schema.String),
-  iss: Schema.optionalWith(Schema.String, { as: 'Option', exact: true }),
+  ...ResponseOrigin.fields,
 })
 const decodeOAuthErrorReturn = Schema.decodeUnknownOption(OAuthErrorReturn)
 

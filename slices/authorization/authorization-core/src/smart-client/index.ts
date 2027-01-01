@@ -14,6 +14,7 @@ export {
   isAuthorizationResponse,
   parseRetainedSignInRequest,
   parseTokenResponse,
+  ResponseOrigin,
   searchWithoutAuthorizationResponse,
   serializeRetainedSignInRequest,
   TokenExchangeFailed,
@@ -24,7 +25,6 @@ export type {
   AuthorizationRequestParameters,
   RetainedSignInRequest,
   RedeemableCode,
-  ResponseOrigin,
 } from './authorization-flow.ts'
 
 export {
