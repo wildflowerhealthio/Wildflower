@@ -11,6 +11,7 @@ interface PatientChangeWarningProps {
   readonly standingScopes: readonly string[]
   /** Whether the acknowledgment checkbox is currently ticked. */
   readonly acknowledged: boolean
+  /** Called with the checkbox's new state when the Owner ticks or unticks it. */
   readonly onAcknowledgeChange: (acknowledged: boolean) => void
 }
 

@@ -90,21 +90,19 @@ pub struct AuthorizationCodeGrant {
 impl AuthorizationCodeGrant {
     /// The standing `patient/` scopes, in order: the access that reaches the
     /// grant's patient and nobody else.
-    #[must_use]
-    pub fn patient_context_scopes(&self) -> Vec<String> {
+    pub fn patient_context_scopes(&self) -> impl Iterator<Item = &str> {
         self.scopes
             .iter()
+            .map(String::as_str)
             .filter(|standing_scope| {
                 matches!(
-                    Scope::from(standing_scope.as_str()),
+                    Scope::from(*standing_scope),
                     Scope::FhirResource(FhirResourceScope {
                         context: ContextLevel::Patient,
                         ..
                     })
                 )
             })
-            .cloned()
-            .collect()
     }
 
     /// Whether an approval naming `approval_patient` would bring the standing
@@ -115,7 +113,7 @@ impl AuthorizationCodeGrant {
     #[must_use]
     pub fn would_carry_patient_scopes_to(&self, approval_patient: Option<&str>) -> bool {
         approval_patient.is_some_and(|named| self.patient.as_deref() != Some(named))
-            && !self.patient_context_scopes().is_empty()
+            && self.patient_context_scopes().next().is_some()
     }
 }
 
@@ -401,7 +399,7 @@ mod tests {
             "wildflower/Grant.r".to_owned(),
         ];
         assert_eq!(
-            code.patient_context_scopes(),
+            code.patient_context_scopes().collect::<Vec<_>>(),
             ["patient/*.cruds", "patient/Condition.read"]
         );
     }

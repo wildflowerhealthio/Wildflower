@@ -76,7 +76,10 @@ impl StandingPatientAccessBody {
     /// `standing_grant`'s patient access, or `None` when it holds no
     /// `patient/` scope.
     fn from_standing_grant(standing_grant: AuthorizationCodeGrant) -> Option<Self> {
-        let scopes = standing_grant.patient_context_scopes();
+        let scopes: Vec<String> = standing_grant
+            .patient_context_scopes()
+            .map(str::to_owned)
+            .collect();
         (!scopes.is_empty()).then(|| StandingPatientAccessBody {
             patients: standing_grant.patient.into_iter().collect(),
             scopes,
