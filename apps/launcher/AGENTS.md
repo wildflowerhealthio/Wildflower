@@ -159,13 +159,17 @@ the host runs, in
     name and birth date. The pick is kept in the tab's `sessionStorage` for
     that FHIR base (`-launch-patient.ts`), as the option it was shown as,
     never in the stored home screen, so it lasts until the tab closes or
-    signs out. Every launch reads it as it starts (`launchApp`) and sends its
-    id; a tab that starts with storage of its own (right-click → "Open in
-    new tab") starts with "No patient". While
-    the patients are being read Home says so; when they can't be read it
-    says "Couldn’t read the patients on your server. Apps still open with no
-    patient." with Read the patients again; either way the choice still
-    offers "No patient" and the patient already picked. A server with no
+    signs out; kept text whose `id` is no FHIR id reads as no pick. Every
+    launch reads it as it starts (`launchApp`) and sends its id; a tab that
+    starts with storage of its own (right-click → "Open in new tab") starts
+    with "No patient". The patients read are cached by FHIR base. While
+    they are being read Home says so; when they can't be read it says
+    "Couldn’t read the patients on your server. Apps still open for …." (the
+    patient picked, or "with no patient") with Read the patients again;
+    either way the choice still offers "No patient" and the patient already
+    picked. A long list scrolls within itself, so the tiles stay in reach,
+    and a full page says "Only the first 50 patients on your server are
+    listed." A server with no
     patient gets a sentence in place of the choice. A bookmark gets no
     patient: nothing is launched for it. Above the tiles, Home
     offers each app set up on the server that the home screen neither shows

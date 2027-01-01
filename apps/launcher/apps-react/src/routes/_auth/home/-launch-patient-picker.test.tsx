@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { LAUNCH_PATIENTS_PAGE_SIZE } from '@wildflowerhealthio/apps-core-js'
 import { Either, Option } from 'effect'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
@@ -16,13 +17,14 @@ import {
   listingPatients,
   renderWithQueryClient,
   SERVER_DOCS,
+  SERVER_ORIGIN,
   type ServerAnswer,
   servingNothingElse,
   stubServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
 import { LaunchPatientPicker } from './-launch-patient-picker.tsx'
-import { keepPickedLaunchPatient } from './-launch-patient.ts'
+import { keepPickedLaunchPatientAt } from './-launch-patient.ts'
 import { launchApp } from './-launch.ts'
 
 routeContext.runAuthed = testRunAuthed
@@ -136,11 +138,10 @@ describe('<LaunchPatientPicker>', () => {
     expect(patientsSent(requests)).toEqual(['Patient/lovelace', 'Patient/lovelace', null])
   })
 
-  test('when the patients can’t be read, says so, and still offers "No patient" and the patient already picked', async () => {
-    await testRunAuthed(
-      keepPickedLaunchPatient(
-        Option.some({ id: 'lovelace', displayName: 'Ada Lovelace', birthDate: '1815-12-10' })
-      )
+  test('when the patients can’t be read, says apps still open for the patient picked, who stays a choice beside "No patient"', async () => {
+    keepPickedLaunchPatientAt(
+      SERVER_ORIGIN,
+      Option.some({ id: 'lovelace', displayName: 'Ada Lovelace', birthDate: '1815-12-10' })
     )
     let readable = false
     stubServer((request) =>
@@ -150,7 +151,7 @@ describe('<LaunchPatientPicker>', () => {
 
     expect(
       await screen.findByText(
-        'Couldn’t read the patients on your server. Apps still open with no patient.',
+        'Couldn’t read the patients on your server. Apps still open for Ada Lovelace · born 1815-12-10.',
         undefined,
         { timeout: 3000 }
       )
@@ -159,17 +160,47 @@ describe('<LaunchPatientPicker>', () => {
       ['No patient', false],
       ['Ada Lovelace · born 1815-12-10', true],
     ])
+    // With "No patient" picked instead, the sentence says that.
+    fireEvent.click(screen.getByRole('radio', { name: 'No patient' }))
+    expect(
+      await screen.findByText(
+        'Couldn’t read the patients on your server. Apps still open with no patient.'
+      )
+    ).toBeDefined()
 
     readable = true
     fireEvent.click(screen.getByRole('button', { name: 'Read the patients again' }))
     await waitFor(() => {
       expect(choices()).toEqual([
-        ['No patient', false],
-        ['Ada Lovelace · born 1815-12-10', true],
+        ['No patient', true],
+        ['Ada Lovelace · born 1815-12-10', false],
         ['William Osler', false],
       ])
     })
     expect(screen.queryByText(/Couldn’t read the patients/u)).toBeNull()
+  })
+
+  test('says a full page of patients is only the first, and nothing of the kind for fewer', async () => {
+    const patientsNumbering = (count: number): readonly object[] =>
+      globalThis.Array.from({ length: count }, (_, index) => ({
+        resourceType: 'Patient',
+        id: `patient-${index}`,
+      }))
+    stubServer(serverWith(patientsNumbering(LAUNCH_PATIENTS_PAGE_SIZE)))
+    renderWithQueryClient(<LaunchPatientPicker />)
+
+    expect(
+      await screen.findByText(
+        `Only the first ${LAUNCH_PATIENTS_PAGE_SIZE} patients on your server are listed.`
+      )
+    ).toBeDefined()
+
+    cleanup()
+    stubServer(serverWith(patientsNumbering(LAUNCH_PATIENTS_PAGE_SIZE - 1)))
+    renderWithQueryClient(<LaunchPatientPicker />)
+
+    await screen.findByRole('radio', { name: 'patient-0' })
+    expect(screen.queryByText(/Only the first/u)).toBeNull()
   })
 
   test('on a server with no patients, says apps open with no patient, in place of a choice of one', async () => {

@@ -10,3 +10,10 @@
 .launch-patient-picker p {
   margin: 0;
 }
+
+/* A long list scrolls within itself, so the tiles stay on the screen. */
+.launch-patient-picker__choice {
+  align-self: stretch;
+  max-height: 12rem;
+  overflow-y: auto;
+}

@@ -4,12 +4,13 @@ import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import {
   SERVER_DOCS,
+  SERVER_ORIGIN,
   type ServerRequest,
   stubServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
 import { LaunchProblem } from './-launch-error.ts'
-import { keepPickedLaunchPatient } from './-launch-patient.ts'
+import { keepPickedLaunchPatientAt } from './-launch-patient.ts'
 import { launchApp } from './-launch.ts'
 
 /** `$set-context`'s answer: a `Parameters` holding `parameters`. */
@@ -85,10 +86,9 @@ describe('launchApp', () => {
   })
 
   test('sends the patient picked in the tab to $set-context as patient, and keeps it out of the app’s launch URL', async () => {
-    await testRunAuthed(
-      keepPickedLaunchPatient(
-        Option.some({ id: 'lovelace', displayName: 'Ada Lovelace', birthDate: '1815-12-10' })
-      )
+    keepPickedLaunchPatientAt(
+      SERVER_ORIGIN,
+      Option.some({ id: 'lovelace', displayName: 'Ada Lovelace', birthDate: '1815-12-10' })
     )
 
     const { result, navigatedTo, requests } = await launchAgainst(minted)
@@ -104,6 +104,24 @@ describe('launchApp', () => {
           { name: 'patient', valueReference: { reference: 'Patient/lovelace' } }
         ),
       ],
+    })
+  })
+
+  test('a kept pick whose id is no FHIR id, or kept for another server, reads as no pick', async () => {
+    window.sessionStorage.setItem(
+      `launcher-web.launch-patient:${SERVER_ORIGIN}`,
+      JSON.stringify({ id: 'lovelace/_history/1', displayName: 'Ada Lovelace' })
+    )
+    keepPickedLaunchPatientAt(
+      'https://other.example',
+      Option.some({ id: 'osler', displayName: 'William Osler' })
+    )
+
+    const { result, requests } = await launchAgainst(minted)
+
+    expect({ result, bodies: requests.map(({ body }) => body) }).toEqual({
+      result: Either.void,
+      bodies: [parametersOf({ name: 'appID', valueString: SERVER_DOCS.softwareId })],
     })
   })
 

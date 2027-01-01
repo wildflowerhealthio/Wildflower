@@ -894,6 +894,53 @@ describe('who apps are opened for', () => {
     })
   })
 
+  test.each([
+    ['a ctrl-click', 'click', { button: 0, ctrlKey: true }],
+    ['a middle click', 'auxclick', { button: 1 }],
+  ])('goes out with a launch %s opens in a new tab', async (_click, eventType, click) => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    const requests = stubServer((request) =>
+      request.path === '/$set-context'
+        ? Response.json({
+            resourceType: 'Parameters',
+            parameter: [{ name: 'launchID', valueString: 'minted-launch' }],
+          })
+        : server(store, () => serverCatalogSetUpApps, [lovelace])(request)
+    )
+    const newTab = { opener: {}, location: { replace: vi.fn<(url: string) => void>() } }
+    vi.stubGlobal('open', () => newTab)
+    renderWithQueryClient(<HomeUnderTest />)
+    const picked = await screen.findByRole('radio', { name: 'Ada Lovelace · born 1815-12-10' })
+    fireEvent.click(picked)
+    await waitFor(() => {
+      expect(picked).toHaveProperty('checked', true)
+    })
+
+    fireEvent(
+      screen.getByRole('link', { name: 'Wildflower Server Docs' }),
+      new MouseEvent(eventType, { bubbles: true, cancelable: true, ...click })
+    )
+
+    await waitFor(() => {
+      expect(newTab.location.replace.mock.calls).toEqual([
+        [
+          'https://server-docs.wildflowerhealth.io/?iss=https%3A%2F%2Fserver.example&launch=minted-launch',
+        ],
+      ])
+    })
+    expect(requests.filter(({ path }) => path === '/$set-context').map(({ body }) => body)).toEqual(
+      [
+        {
+          resourceType: 'Parameters',
+          parameter: [
+            { name: 'appID', valueString: SERVER_DOCS.softwareId },
+            { name: 'patient', valueReference: { reference: 'Patient/lovelace' } },
+          ],
+        },
+      ]
+    )
+  })
+
   test('is not offered while the home screen is being arranged', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
     stubServer(server(store, () => serverCatalogSetUpApps, [lovelace]))

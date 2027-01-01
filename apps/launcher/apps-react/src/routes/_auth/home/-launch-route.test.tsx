@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   APP_CATALOG,
   SERVER_DOCS,
+  SERVER_ORIGIN,
   stubServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
@@ -16,7 +17,7 @@ import {
   SERVER_NEEDS_UPDATE,
   SET_UP_APPS_UNREAD,
 } from './-launch-error.ts'
-import { keepPickedLaunchPatient } from './-launch-patient.ts'
+import { keepPickedLaunchPatientAt } from './-launch-patient.ts'
 import { LaunchScreen, openEntry } from './launch.$id.tsx'
 
 describe('LaunchScreen', () => {
@@ -108,8 +109,9 @@ describe('openEntry', () => {
   })
 
   it('opens a bookmark’s page as it is, with no server call, whoever is picked in the tab', async () => {
-    await testRunAuthed(
-      keepPickedLaunchPatient(Option.some({ id: 'lovelace', displayName: 'Ada Lovelace' }))
+    keepPickedLaunchPatientAt(
+      SERVER_ORIGIN,
+      Option.some({ id: 'lovelace', displayName: 'Ada Lovelace' })
     )
 
     expect(await open(HomeScreen.entryKeyOf(clinic))).toEqual({

@@ -1,38 +1,47 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { PatientRadioGroup, type PatientOption } from '@wildflowerhealthio/patients-react'
+import { useQuery } from '@tanstack/react-query'
+import { LAUNCH_PATIENTS_PAGE_SIZE, signedInFhirBaseUrl } from '@wildflowerhealthio/apps-core-js'
+import {
+  PatientRadioGroup,
+  patientOptionLineOf,
+  type PatientOption,
+} from '@wildflowerhealthio/patients-react'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { Array, Option } from 'effect'
-import type { JSX } from 'react'
+import { type JSX, useState } from 'react'
 
 import { useRunAuthed } from '../../../router-context.ts'
 import {
-  keepPickedLaunchPatient,
+  keepPickedLaunchPatientAt,
   launchPatientsQueryOptions,
-  PICKED_LAUNCH_PATIENT_QUERY_KEY,
-  pickedLaunchPatientQueryOptions,
+  pickedLaunchPatientAt,
 } from './-launch-patient.ts'
 import styles from './-launch-patient-picker.module.css'
 
 /**
- * Who apps are opened for: "No patient", which a tab starts with, or one of
- * the server's first patients (`LAUNCH_PATIENTS_PAGE_SIZE` of them). The
- * pick is kept for the tab and goes out with each launch. While the
+ * What Home says when the server's patients can't be read: launches still
+ * go out for the patient picked, or for none.
+ */
+const patientsUnreadMessageOf = (pickedPatient: Option.Option<PatientOption>): string =>
+  `Couldn’t read the patients on your server. Apps still open ${pickedPatient.pipe(
+    Option.map((patient) => `for ${patientOptionLineOf(patient)}`),
+    Option.getOrElse(() => 'with no patient')
+  )}.`
+
+/**
+ * The choice of who apps are opened for on the server at `fhirBaseUrl`:
+ * "No patient", which a tab starts with, or one of the server's first
+ * patients, a full page of which is said to be only the first. While the
  * patients are being read, or can't be, it says so above the choice, which
  * still offers "No patient" and the patient already picked.
  */
-const LaunchPatientPicker = (): JSX.Element | null => {
+const LaunchPatientChoice = ({ fhirBaseUrl }: { readonly fhirBaseUrl: string }): JSX.Element => {
   const runAuthed = useRunAuthed()
-  const queryClient = useQueryClient()
-  const { data: pickedPatient } = useQuery(pickedLaunchPatientQueryOptions(runAuthed))
-  const serverPatients = useQuery(launchPatientsQueryOptions(runAuthed))
-  // Nothing until the tab's pick is read: "No patient" must not show as
-  // chosen while a patient is.
-  if (pickedPatient === undefined) return null
+  const [pickedPatient, setPickedPatient] = useState(() => pickedLaunchPatientAt(fhirBaseUrl))
+  const serverPatients = useQuery(launchPatientsQueryOptions(runAuthed, fhirBaseUrl))
 
   const pick = (patient: Option.Option<PatientOption>): void => {
-    void runAuthed(keepPickedLaunchPatient(patient)).then(() => {
-      queryClient.setQueryData(PICKED_LAUNCH_PATIENT_QUERY_KEY, patient)
-    })
+    keepPickedLaunchPatientAt(fhirBaseUrl, patient)
+    setPickedPatient(patient)
   }
   // The picked patient stays a choice whatever the server's patients read as.
   const patients = Array.dedupeWith(
@@ -48,7 +57,7 @@ const LaunchPatientPicker = (): JSX.Element | null => {
       ) : null}
       {serverPatients.isError ? (
         <>
-          <ErrorBanner error="Couldn’t read the patients on your server. Apps still open with no patient." />
+          <ErrorBanner error={patientsUnreadMessageOf(pickedPatient)} />
           <button
             type="button"
             className="button-3 outline"
@@ -60,12 +69,18 @@ const LaunchPatientPicker = (): JSX.Element | null => {
           </button>
         </>
       ) : null}
+      {(serverPatients.data?.length ?? 0) >= LAUNCH_PATIENTS_PAGE_SIZE ? (
+        <p className="text-body-3">
+          Only the first {LAUNCH_PATIENTS_PAGE_SIZE} patients on your server are listed.
+        </p>
+      ) : null}
       {serverPatients.isSuccess && !Array.isNonEmptyReadonlyArray(patients) ? (
         <p className="text-body-3">
           No patients are on your server yet, so apps open with no patient.
         </p>
       ) : (
         <PatientRadioGroup
+          className={styles['launch-patient-picker__choice']}
           legend="Open apps for"
           patients={patients}
           value={Option.getOrNull(Option.map(pickedPatient, ({ id }) => id))}
@@ -78,6 +93,24 @@ const LaunchPatientPicker = (): JSX.Element | null => {
         />
       )}
     </div>
+  )
+}
+
+/**
+ * Who apps are opened for, on Home: {@link LaunchPatientChoice} for the
+ * server the page is signed in to, once its FHIR base is read. The pick is
+ * kept for the tab and that server, and goes out with each launch.
+ */
+const LaunchPatientPicker = (): JSX.Element | null => {
+  const runAuthed = useRunAuthed()
+  // Read afresh at each mount and never kept: a page outlives its sign-ins.
+  const { data: fhirBaseUrl } = useQuery({
+    queryKey: ['signed-in-fhir-base'],
+    queryFn: () => runAuthed(signedInFhirBaseUrl),
+    gcTime: 0,
+  })
+  return fhirBaseUrl === undefined ? null : (
+    <LaunchPatientChoice key={fhirBaseUrl} fhirBaseUrl={fhirBaseUrl} />
   )
 }
 

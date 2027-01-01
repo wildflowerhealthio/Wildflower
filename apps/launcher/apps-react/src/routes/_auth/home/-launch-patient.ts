@@ -19,11 +19,12 @@ import type { RunAuthed } from '../../../router-context.ts'
 /**
  * The picked patient as the tab keeps it: the option Home shows it as, so
  * the pick can be shown before the server's patients are read, or when they
- * can't be.
+ * can't be. Its `id` is held to FHIR's grammar for an id, since a launch
+ * sends it in a reference.
  */
 const PickedLaunchPatientJson = Schema.parseJson(
   Schema.Struct({
-    id: Schema.NonEmptyString,
+    id: Schema.String.pipe(Schema.pattern(/^[A-Za-z0-9\-.]{1,64}$/)),
     displayName: Schema.String,
     birthDate: Schema.optionalWith(Schema.String, { exact: true }),
   })
@@ -34,73 +35,55 @@ const pickedLaunchPatientKeyOf = (fhirBaseUrl: string): string =>
   `launcher-web.launch-patient:${fhirBaseUrl}`
 
 /**
- * The patient picked in this tab for the signed-in server, or none: "No
- * patient", which is also what a tab starts with. Kept text that is no pick
- * reads as none.
+ * The patient picked in this tab for the server at `fhirBaseUrl`, or none:
+ * "No patient", which is also what a tab starts with. Kept text that is no
+ * pick reads as none.
  */
+const pickedLaunchPatientAt = (fhirBaseUrl: string): Option.Option<PatientOption> =>
+  Option.fromNullable(window.sessionStorage.getItem(pickedLaunchPatientKeyOf(fhirBaseUrl))).pipe(
+    Option.flatMap(Schema.decodeOption(PickedLaunchPatientJson))
+  )
+
+/** Keeps `pick` as the tab's pick for the server at `fhirBaseUrl`: a patient, or none for "No patient". */
+const keepPickedLaunchPatientAt = (
+  fhirBaseUrl: string,
+  pick: Option.Option<PatientOption>
+): void => {
+  const key = pickedLaunchPatientKeyOf(fhirBaseUrl)
+  Option.match(pick, {
+    onNone: () => {
+      window.sessionStorage.removeItem(key)
+    },
+    onSome: (patient) => {
+      window.sessionStorage.setItem(key, Schema.encodeSync(PickedLaunchPatientJson)(patient))
+    },
+  })
+}
+
+/** The tab's pick for the signed-in server ({@link pickedLaunchPatientAt}), as a launch reads it. */
 const readPickedLaunchPatient: Effect.Effect<
   Option.Option<PatientOption>,
   never,
   SignedInFhirBase
-> = Effect.map(signedInFhirBaseUrl, (fhirBaseUrl) =>
-  Option.fromNullable(window.sessionStorage.getItem(pickedLaunchPatientKeyOf(fhirBaseUrl))).pipe(
-    Option.flatMap(Schema.decodeOption(PickedLaunchPatientJson))
-  )
-)
-
-/** Keeps `pick` as the tab's pick for the signed-in server: a patient, or none for "No patient". */
-const keepPickedLaunchPatient = (
-  pick: Option.Option<PatientOption>
-): Effect.Effect<void, never, SignedInFhirBase> =>
-  Effect.map(signedInFhirBaseUrl, (fhirBaseUrl) => {
-    const key = pickedLaunchPatientKeyOf(fhirBaseUrl)
-    Option.match(pick, {
-      onNone: () => {
-        window.sessionStorage.removeItem(key)
-      },
-      onSome: (patient) => {
-        window.sessionStorage.setItem(key, Schema.encodeSync(PickedLaunchPatientJson)(patient))
-      },
-    })
-  })
-
-/** The query key of the tab's pick, as Home shows it. */
-const PICKED_LAUNCH_PATIENT_QUERY_KEY = ['picked-launch-patient'] as const
+> = Effect.map(signedInFhirBaseUrl, pickedLaunchPatientAt)
 
 /**
- * The tab's pick ({@link readPickedLaunchPatient}) for Home to show. Only
- * this tab changes it, so it is read once; a launch reads the tab's storage
- * itself.
- */
-const pickedLaunchPatientQueryOptions = (
-  runAuthed: RunAuthed
-): UseQueryOptions<
-  Option.Option<PatientOption>,
-  Error,
-  Option.Option<PatientOption>,
-  typeof PICKED_LAUNCH_PATIENT_QUERY_KEY
-> =>
-  queryOptions({
-    queryKey: PICKED_LAUNCH_PATIENT_QUERY_KEY,
-    queryFn: () => runAuthed(readPickedLaunchPatient),
-    staleTime: Infinity,
-  })
-
-/**
- * The patients a launch can be for (`readLaunchPatients`), as options. A
- * failed read is tried once more, not three times: Home says what it can't
- * read rather than wait.
+ * The patients a launch can be for (`readLaunchPatients`) on the server at
+ * `fhirBaseUrl`, which `runAuthed` is signed in to, as options. A failed
+ * read is tried once more, not three times: Home says what it can't read
+ * rather than wait.
  */
 const launchPatientsQueryOptions = (
-  runAuthed: RunAuthed
+  runAuthed: RunAuthed,
+  fhirBaseUrl: string
 ): UseQueryOptions<
   readonly PatientOption[],
   Error,
   readonly PatientOption[],
-  readonly ['launch-patients']
+  readonly ['launch-patients', string]
 > =>
   queryOptions({
-    queryKey: ['launch-patients'] as const,
+    queryKey: ['launch-patients', fhirBaseUrl] as const,
     queryFn: () =>
       runAuthed(
         Effect.map(readLaunchPatients, (patients): readonly PatientOption[] =>
@@ -111,9 +94,8 @@ const launchPatientsQueryOptions = (
   })
 
 export {
-  keepPickedLaunchPatient,
+  keepPickedLaunchPatientAt,
   launchPatientsQueryOptions,
-  PICKED_LAUNCH_PATIENT_QUERY_KEY,
-  pickedLaunchPatientQueryOptions,
+  pickedLaunchPatientAt,
   readPickedLaunchPatient,
 }
