@@ -643,7 +643,9 @@ fn fast_path_coverage(
 ) -> Option<StandingGrantCoverage> {
     match coverage {
         GrantCoverage::Full(standing_grant_coverage)
-            if patient_context_scopes(&request.requested_scopes).is_empty()
+            if patient_context_scopes(&request.requested_scopes)
+                .next()
+                .is_none()
                 || request
                     .launch_bound_patient
                     .as_deref()

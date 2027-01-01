@@ -13,8 +13,8 @@
 //!
 //! The kinds share **behaviour**, not structure: [`CumulativeConsent`] is the
 //! re-approval rule (an approval only adds, to the scopes and to the limit,
-//! so approving a narrower request never withdraws earlier consent), and the thin [`Grant`] enum is the wire/list
-//! seam — its internally-tagged serde writes the `grantType`-tagged JSON the
+//! so approving a narrower request never withdraws earlier consent), and the
+//! thin [`Grant`] enum is the wire/list seam — its internally-tagged serde writes the `grantType`-tagged JSON the
 //! `access-management` `GrantSchema` decodes. Single-kind operations (upserts, keyed
 //! lookups) never touch the enum; cross-kind reads come off the `grants` SQL
 //! VIEW in [`crate::db`].
@@ -116,7 +116,9 @@ impl PatientLimit {
                 patient: patient.to_owned(),
             }),
             None => {
-                let patient_scopes = patient_context_scopes(granted_scopes);
+                let patient_scopes: Vec<String> = patient_context_scopes(granted_scopes)
+                    .map(str::to_owned)
+                    .collect();
                 if patient_scopes.is_empty() {
                     Ok(())
                 } else {
@@ -130,20 +132,16 @@ impl PatientLimit {
 /// The `patient/` scopes among `scopes`, in order: the access a token has to
 /// the one patient it names, and the only access a [`PatientLimit`] bounds.
 #[must_use]
-pub(crate) fn patient_context_scopes(scopes: &[String]) -> Vec<String> {
-    scopes
-        .iter()
-        .filter(|scope| {
-            matches!(
-                Scope::from(scope.as_str()),
-                Scope::FhirResource(FhirResourceScope {
-                    context: ContextLevel::Patient,
-                    ..
-                })
-            )
-        })
-        .cloned()
-        .collect()
+pub(crate) fn patient_context_scopes(scopes: &[String]) -> impl Iterator<Item = &str> {
+    scopes.iter().map(String::as_str).filter(|scope| {
+        matches!(
+            Scope::from(*scope),
+            Scope::FhirResource(FhirResourceScope {
+                context: ContextLevel::Patient,
+                ..
+            })
+        )
+    })
 }
 
 /// A standing authorization-code consent: client X may have scopes Y at
@@ -219,12 +217,11 @@ impl AuthorizationCodeGrant {
     ) -> bool {
         let brings_someone_the_standing_scopes = approved_limit
             .admits_someone_outside(&self.patient_limit)
-            && !patient_context_scopes(&self.scopes).is_empty();
+            && patient_context_scopes(&self.scopes).next().is_some();
         let standing_scopes = wildflowerhealthio_scopes::Grant::parse(&self.scopes);
         let brings_others_a_new_scope = self.patient_limit.admits_someone_outside(approved_limit)
             && patient_context_scopes(granted_scopes)
-                .iter()
-                .any(|granted| !standing_scopes.covers(&Scope::from(granted.as_str())));
+                .any(|granted| !standing_scopes.covers(&Scope::from(granted)));
         brings_someone_the_standing_scopes || brings_others_a_new_scope
     }
 }
@@ -525,7 +522,8 @@ mod tests {
                 "patient/Condition.read",
                 "launch/patient",
                 "wildflower/Grant.r",
-            ])),
+            ]))
+            .collect::<Vec<_>>(),
             ["patient/*.cruds", "patient/Condition.read"]
         );
     }

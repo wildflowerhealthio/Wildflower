@@ -79,7 +79,9 @@ impl From<AuthorizationCodeGrant> for StandingPatientAccessBody {
     /// Keep the `patient/` scopes of `standing_grant`, and its limit.
     fn from(standing_grant: AuthorizationCodeGrant) -> Self {
         StandingPatientAccessBody {
-            scopes: patient_context_scopes(&standing_grant.scopes),
+            scopes: patient_context_scopes(&standing_grant.scopes)
+                .map(str::to_owned)
+                .collect(),
             patient_limit: standing_grant.patient_limit,
         }
     }
