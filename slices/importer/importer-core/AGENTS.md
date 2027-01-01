@@ -1746,7 +1746,7 @@ and Resolve. It imports `domain/` and `merging/`.
 Exports `ReviewMachine`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `ReferenceTarget`, `PossibleMerge`, `possibleMergesOfRecord`,
 `possibleMergeIntoPicked`, `possibleMergesOf`, `otherRecordCollidingWith`, `combineCandidatesOfType`,
-`recordsToCombineOf`, `combineIncomingRecords`, `CombineRefusal`, `applySamePersonAnswer`, `answerRefusalOf`, `OnePerson`, `planToAnswerOn`, `SamePersonAnswer`, `isTakenBackWithAnswersTo`, `takeBackSamePersonAnswer`, `synthesizedCombinationOf`, `synthesizedResourceOf`,
+`recordsToCombineOf`, `combineIncomingRecords`, `CombineRefusal`, `applySamePersonAnswer`, `answerRefusalOf`, `OnePerson`, `planToAnswerOn`, `SamePersonAnswer`, `isTakenBackWithAnswersTo`, `keysSaidToBeOnePersonOf`, `takeBackSamePersonAnswer`, `synthesizedCombinationOf`, `synthesizedResourceOf`,
 `SetAsideReason`, `ValueSetAside`, `editOfTerminalFrom`, `CombinedRecords`,
 `resourceEditStartsFrom`, `RecordReview` and `recordReviewOf`. A page reads its review off the Review machine's state.
 The page builds the reviewer's events with `ReviewMachine`, and asks it
