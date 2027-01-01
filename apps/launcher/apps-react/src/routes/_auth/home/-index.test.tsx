@@ -182,7 +182,7 @@ const tileOf = (name: string): HTMLElement => {
 const tileNames = (): readonly (string | null)[] =>
   screen
     .getAllByRole('listitem')
-    .map((tile) => tile.querySelector('[class*="app-tile__name"]')?.textContent ?? null)
+    .map((tile) => tile.querySelector('[class*="tiles__name"]')?.textContent ?? null)
 
 // jsdom does not implement the native <dialog>; stub the two methods `Dialog`
 // drives, and put the originals back after each test.
@@ -469,17 +469,43 @@ describe('tiles', () => {
       tileOf('Wildflower App Catalog').querySelector('img')?.getAttribute('src'),
       tileOf('Wildflower Server Docs').querySelector('img'),
       tileOf('Wildflower Server Docs').querySelector('[class*="app-icon--missing"]') === null,
+      tileOf('Wildflower Server Docs')
+        .querySelector('[data-initial]')
+        ?.getAttribute('data-initial'),
+      tileOf('My clinic').querySelector('[data-initial]')?.getAttribute('data-initial'),
       tileOf('My clinic').textContent,
-      within(tileOf('My clinic')).getByRole('link').getAttribute('href'),
+      within(tileOf('My clinic'))
+        .getByRole('link', { name: 'My clinic, Book a visit' })
+        .getAttribute('href'),
       screen.getByRole('link', { name: 'Wildflower Server Docs' }).getAttribute('href'),
     ]).toEqual([
       Option.getOrNull(APP_CATALOG.logo),
       null,
       false,
-      'My clinicBook a visit',
+      'W',
+      'M',
+      'My clinic',
       'https://clinic.example/book',
       `/home/launch/${HomeScreen.entryKeyOf(serverDocs)}`,
     ])
+  })
+
+  test('draw a square with the name’s first letter where an app’s logo fails to load', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog])))
+    stubServer(server(store, () => [APP_CATALOG]))
+    renderWithQueryClient(<HomeUnderTest />)
+
+    await screen.findByRole('link', { name: 'Wildflower App Catalog' })
+    const logo = tileOf('Wildflower App Catalog').querySelector('img')
+    if (logo === null) throw new Error('no logo drawn')
+    fireEvent.error(logo)
+
+    expect([
+      tileOf('Wildflower App Catalog').querySelector('img'),
+      tileOf('Wildflower App Catalog')
+        .querySelector('[data-initial]')
+        ?.getAttribute('data-initial'),
+    ]).toEqual([null, 'W'])
   })
 
   test('hide an app that isn’t set up on the server, and take it off the home screen over the version read', async () => {

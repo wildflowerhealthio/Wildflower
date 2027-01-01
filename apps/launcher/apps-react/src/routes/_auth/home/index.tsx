@@ -13,7 +13,7 @@ import {
 import {
   SortableContext,
   sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
+  rectSortingStrategy,
 } from '@dnd-kit/sortable'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
@@ -89,8 +89,8 @@ import {
 } from './-launch-error.ts'
 import { launchApp, type LaunchContext } from './-launch.ts'
 import { type LaunchPlace, SortableHomeTile, tileNameOf } from './-tiles.tsx'
-import tileStyles from '../../../styles/app-tiles.module.css'
 import homeStyles from '../../../styles/apps-home.module.css'
+import tileStyles from './-tiles.module.css'
 
 export interface HomeSearch {
   /**
@@ -567,13 +567,10 @@ const HomeTiles = ({
             screenReaderInstructions: { draggable: DRAG_INSTRUCTIONS },
           }}
         >
-          <SortableContext
-            items={tiles.map(entryKeyOfHomeTile)}
-            strategy={verticalListSortingStrategy}
-          >
+          <SortableContext items={tiles.map(entryKeyOfHomeTile)} strategy={rectSortingStrategy}>
             <ul
               ref={tilesRef}
-              className={tileStyles['app-tiles']}
+              className={tileStyles['tiles']}
               {...walkthroughAnchor(LauncherWalkthroughAnchor.appTiles)}
             >
               {tiles.map((homeTile) => (
