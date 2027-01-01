@@ -2,7 +2,7 @@
 
 {{#covers apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs}}
 
-**A standing grant holds one set of scopes and one limit on who its `patient/` scopes reach; the launch or the approval says whom a token is for.** These tests hold the server to what follows from that ([One set of scopes, one patient limit](<../Domain/Grant Explanation.md#one-set-of-scopes-one-patient-limit>)): a launch for somebody in the limit skips the Owner and one for anybody else doesn't, an approval adds to the limit, one that gives somebody more than it names says it was shown that or is refused, and what an earlier approval earned keeps its own patient.
+**A standing grant holds one set of scopes and one limit on who its `patient/` scopes reach; the launch or the approval says whom a token is for.** These tests hold the server to what follows from that ([One set of scopes, one patient limit](<../Domain/Grant Explanation.md#one-set-of-scopes-one-patient-limit>)): a launch for somebody in the limit skips the Owner and one for anybody else doesn't, the card is told whom the launch names and an approval must name them, an approval adds to the limit, one that gives somebody more than it names says it was shown that or is refused, and what an earlier approval earned keeps its own patient.
 
 This file's own helpers are on the [Test Fixtures](<Test Fixtures Explanation.md#integrationstanding_grant_patient>) page, with the shared ones.
 
@@ -35,6 +35,10 @@ This file's own helpers are on the [Test Fixtures](<Test Fixtures Explanation.md
 ### `an_approval_whose_patients_do_not_hold_together_is_refused`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs an_approval_whose_patients_do_not_hold_together_is_refused}}
+
+### `the_consent_read_names_the_launch_s_patient_whom_an_approval_must_name`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs the_consent_read_names_the_launch_s_patient_whom_an_approval_must_name}}
 
 ### `a_grant_holding_no_patient_scope_asks_for_no_acknowledgement`
 
