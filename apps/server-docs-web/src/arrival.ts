@@ -36,7 +36,7 @@ const searchSettledFrom = (arrivalSearch: string): string =>
  * A sign-in leaves the page with the button disabled and the status asking the
  * server how to sign in; Back from the authorization server can restore it
  * exactly as it was. Starting over instead puts the controls back to idle, as
- * `smart-app-react`'s `ConnectMenu` does. An ordinary load's `pageshow` is not a
+ * `smart-app-react`'s `ConnectProvider` does. An ordinary load's `pageshow` is not a
  * restore and leaves them alone.
  */
 const resetAuthControlsOnBackForwardRestore = (

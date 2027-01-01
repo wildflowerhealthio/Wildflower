@@ -592,7 +592,11 @@ describe('ConnectMenu, what the page arrived with', () => {
     connectMock.mockResolvedValue('Could not reach the server.')
     render(<WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />)
 
-    expect(await screen.findByText('Could not reach the server.')).toBeDefined()
+    const reason = await screen.findByText('Could not reach the server.')
+    // Beside the chosen server's row: ahead of it, and so of every pick.
+    expect(
+      reason.compareDocumentPosition(chosenServerButton()) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
     expect(chosenServerButton().hasAttribute('disabled')).toBe(false)
     expect(connectMock).toHaveBeenCalledTimes(1)
   })

@@ -42,6 +42,9 @@ offers the same choices; this package re-exports its preset groups.
 - `ConnectProvider({ connect, signInOnArrivalTo })` — wraps a page with a
   `wildflower` menu on it and runs its sign-ins, by the page's own `connect`,
   the one on arrival included.
+- `LaunchPage` — the brand bar over `Loading…`: what `SmartAppRoot` shows for a
+  launch and `ConnectProvider` for a sign-in on arrival, and what a page can
+  show while it boots.
 - `openSmartAppPage(import.meta.url)`, its `SmartAppPage` (`history`,
   `basepath`), `SmartHandshakeGate({ connecting, children })`,
   `SignInLandingContext` (what the root provides the gate, for a test that
@@ -99,9 +102,9 @@ the Assistant and Derivation pick the patient with the patient choice; `apps/fhi
 `apps/watch-lifts/watch-lifts-web` mount
 `SmartAppRoot` too, but are only ever opened standalone, and the latter speaks
 the read-status lines;
-`apps/launcher/launcher-web`'s landing uses only `ConnectProvider` and
-`ConnectMenu`, with `target: 'wildflower'`, as does
-`apps/app-catalog/app-catalog-web`; the launcher's boot also shows `LaunchPage`.
+`apps/launcher/launcher-web`, `apps/authorization/authorization-web` and
+`apps/app-catalog/app-catalog-web` use only `ConnectProvider` and `ConnectMenu`,
+with `target: 'wildflower'`; the boots of the first two also show `LaunchPage`.
 
 ## Booting an app
 
