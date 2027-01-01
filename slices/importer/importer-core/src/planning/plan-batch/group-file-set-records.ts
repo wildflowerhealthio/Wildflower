@@ -4,6 +4,9 @@
  *
  * @packageDocumentation
  */
+import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { HashSet } from 'effect'
+
 import {
   IncomingRecord,
   type FileSetRecord,
@@ -11,12 +14,13 @@ import {
   type RecordReferences,
 } from '../../domain/index.ts'
 import {
-  ambiguousIdentifiersAmong,
-  identifierOwnersOf,
+  carriedIdentifiersAmong,
   locateReferences,
   ownedIdentifiersAmong,
+  sharedIdentifiersAmong,
 } from './locate-references.ts'
 import { settleMedicationDispenseSubjects } from './settle-medication-dispense-subjects.ts'
+import { settleSharedIdentifierReferences } from './settle-shared-identifier-references.ts'
 
 /** An import's records, in plan order, beside the references between them. */
 interface Grouped {
@@ -33,9 +37,16 @@ interface Grouped {
  *
  * @remarks
  * File-set records with equal keys become one incoming record
- * (`IncomingRecord.incomingRecordsOf`), each fill is put on the person the
- * import says it is for ({@link settleMedicationDispenseSubjects}), and the
- * references are read off the records alone.
+ * (`IncomingRecord.incomingRecordsOf`), each reference by an identifier
+ * several records share is put on the one its own file set has
+ * ({@link settleSharedIdentifierReferences}), each fill is put on the person
+ * the import says it is for ({@link settleMedicationDispenseSubjects}), and
+ * the references are read off the records alone.
+ *
+ * Which records carry an identifier is read off the records as decoded:
+ * settling a reference changes no record's key or identifiers. The records
+ * are then made again from the file-set records with their references
+ * settled, unless no identifier is shared and so none was.
  *
  * The record key index made here is the import's only one, made once per read
  * and passed on to the plan in the record references
@@ -43,14 +54,25 @@ interface Grouped {
  * subjects are settled, since finding a fill's prescription reads it, and it
  * still holds after: no record is named by its `subject`.
  */
-const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Grouped => {
+const groupFileSetRecords = (fileSetRecordsAsDecoded: readonly FileSetRecord.Type[]): Grouped => {
+  const recordsAsDecoded = IncomingRecord.incomingRecordsOf(fileSetRecordsAsDecoded)
+  const carriedIdentifiers = carriedIdentifiersAmong(recordsAsDecoded)
+  const sharedIdentifiers = sharedIdentifiersAmong(carriedIdentifiers)
+  const fileSetRecords = settleSharedIdentifierReferences(
+    sharedIdentifiers,
+    fileSetRecordsAsDecoded
+  )
   /** The records with each fill's `subject` still as its prevailing copy states it. */
-  const recordsWithSubjectsAsStated = IncomingRecord.incomingRecordsOf(fileSetRecords)
-  const identifierOwners = identifierOwnersOf(recordsWithSubjectsAsStated)
+  const recordsWithSubjectsAsStated =
+    fileSetRecords === fileSetRecordsAsDecoded
+      ? recordsAsDecoded
+      : IncomingRecord.incomingRecordsOf(fileSetRecords)
   const recordKeyIndex = RecordKeyIndex.make(
     recordsWithSubjectsAsStated,
-    ownedIdentifiersAmong(identifierOwners),
-    ambiguousIdentifiersAmong(identifierOwners)
+    ownedIdentifiersAmong(carriedIdentifiers),
+    HashSet.fromIterable(
+      sharedIdentifiers.map(({ logicalReference }) => LogicalReference.key(logicalReference))
+    )
   )
   const records = settleMedicationDispenseSubjects(
     recordKeyIndex,
@@ -59,7 +81,7 @@ const groupFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Gro
   )
   return {
     records,
-    recordReferences: locateReferences(identifierOwners, recordKeyIndex, records),
+    recordReferences: locateReferences(carriedIdentifiers, recordKeyIndex, records),
   }
 }
 

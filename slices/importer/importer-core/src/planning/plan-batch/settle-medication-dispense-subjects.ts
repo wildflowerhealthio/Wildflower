@@ -207,8 +207,6 @@ const subjectIfPrescriptionsAgree = (
  * nothing can compare with its prescriptions'. Any record but a fill is as it
  * was.
  *
- * @param identifierOwners - Each identifier `records` carry, beside its owner
- *   (`identifierOwnersOf`)
  * @param recordKeyIndex - The record key index of `records`
  * @param fileSetRecords - Every file-set record of the import, in plan order
  * @param records - The records they are (`IncomingRecord.incomingRecordsOf`)
