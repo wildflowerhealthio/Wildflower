@@ -7,7 +7,7 @@
 //! - a request for a `patient/` scope skips the Owner only when its launch
 //!   names a patient in the limit; a request with none isn't held to it;
 //! - an approval adds to the limit and the scopes, and removes nobody;
-//! - the consent read carries the grant's `patient/` scopes and its limit
+//! - the consent read carries the grant's FHIR scopes and its limit
 //!   (`standingPatientAccess`), and an approval that gives somebody access
 //!   beyond what it names takes `acknowledgedPatientAccessWidening`, and is
 //!   refused without it, writing nothing;
@@ -461,6 +461,8 @@ async fn an_approval_whose_patients_do_not_hold_together_is_refused() {
     let not_named = serde_json::json!({ "error": "PatientNotNamed", "patientScopes": ["patient/Observation.r"] });
     for (patient, patient_limit, refusal) in [
         (None, patients(&[]), not_named.clone()),
+        // An empty id names nobody.
+        (Some(""), patients(&[""]), not_named.clone()),
         (None, anyone(), not_named),
         (
             Some("ada"),

@@ -3211,7 +3211,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/StandingPatientAccessBody",
-                "description": "The health-record scopes the app's standing grant already holds, and\nwho its `patient/` ones reach; `null` when it has no standing grant.\nEveryone those reach has the same scopes, so an approval that adds a\npatient brings them its\n`patient/` ones, and one that adds a `patient/` scope brings\nit to everyone already reached; the card says so and the approval\nacknowledges it."
+                "description": "The health-record scopes the app's standing grant already holds, and\nwho its `patient/` ones reach; `null` when it has no standing grant.\nEveryone those reach has the same scopes, so an approval that adds a\npatient brings them its `patient/` ones, and one that adds such a\nscope brings it to everyone already reached; the card says so and the\napproval acknowledges it."
               },
               {
                 "type": "null"

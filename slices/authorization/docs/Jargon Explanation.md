@@ -496,7 +496,8 @@ scopes per patient.
   `patient/` scope with no patient named is a `409 PatientNotNamed`.
 - **The [fast path](#grant) is held to it.** A request for a `patient/` scope
   takes it only when its launch names a patient in the limit. One whose launch
-  names nobody always goes to the consent card, which asks whom it is for;
+  names nobody always goes to the consent card, which asks whom it is for
+  (no launch the server mints names a patient, so for now that is every one);
   `launch/patient` with no `patient/` scope doesn't.
 
 ### SigningKey

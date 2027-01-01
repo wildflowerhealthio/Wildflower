@@ -33,8 +33,7 @@ type Row<K extends Scope.MultiScope.Kind> = {
 type Options = {
   /**
    * Offer the `*` wildcard row where the mode allows it: always in open mode, and in
-   * request mode only when the app itself requested a wildcard scope at this exact
-   * context (`patient/*.…` shows the `*` row in the patient section only).
+   * request mode only when a wildcard scope is grantable at this context, or granted there.
    */
   readonly includeWildcard?: boolean
 }
