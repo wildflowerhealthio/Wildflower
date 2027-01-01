@@ -26,6 +26,7 @@ import {
   NAMED_PATIENT_HAR,
   NO_SUBJECT_HAR,
   RECOGNIZED_HAR,
+  RECOGNIZED_HAR_PATIENT_ID,
   storedSourceFile,
   type StoredSourceFile,
 } from './screen-fixtures.ts'
@@ -206,7 +207,8 @@ describe('ImporterScreen', () => {
     const stored = await storedSourceFile(
       formatRegistry.har.sourceFileFormat,
       'server-session.har',
-      RECOGNIZED_HAR
+      RECOGNIZED_HAR,
+      RECOGNIZED_HAR_PATIENT_ID
     )
     currentRunAuthed = routingServer({ sourceFiles: [stored] })
     render(<ImporterScreen />, { wrapper: withQueryClient })

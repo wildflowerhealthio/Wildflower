@@ -6,7 +6,9 @@ import {
   type FhirResource,
   type FhirResourceWithId,
   Observation,
+  Organization,
   Patient,
+  Practitioner,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
@@ -17,11 +19,21 @@ import {
   MetaSource,
   PickedFile,
   ResourcePlan,
+  type ReviewRow,
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Effect, Either, FastCheck as fc, Option, ParseResult, Schema } from 'effect'
+import {
+  Array as Arr,
+  Effect,
+  Either,
+  Encoding,
+  FastCheck as fc,
+  Option,
+  ParseResult,
+  Schema,
+} from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { importDecoded, type ImportingFormat } from './import-decoded.ts'
@@ -34,18 +46,22 @@ import type * as ReviewGroup from './review-group.ts'
 
 const SYSTEM = 'https://example.test/fhir/CodeSystem/source-file'
 
-/** The FHIR server the test decoders' Patients are detached from. */
+/** The FHIR server the test decoders' records are detached from. */
 const FAKE_BASE_URL = 'https://example.test/fhir'
 
-/** A Patient its source calls `id`, detached as a decoder hands it over. */
+/**
+ * An Organization its source calls `id`, detached as a decoder hands it over:
+ * a record about no patient, so a set of them is stored as one source file
+ * per picked file.
+ */
 const fakeResource = (id: string): DetachedResource.Type =>
   DetachedResource.fromServerRecord(FAKE_BASE_URL)(
-    Schema.decodeUnknownSync(Patient.Schema)({ resourceType: 'Patient', id })
+    Schema.decodeUnknownSync(Organization.Schema)({ resourceType: 'Organization', id })
   )
 
 /** The id the import stores {@link fakeResource}`(id)` under. */
 const fakeResourceId = (id: string): string =>
-  localResourceId(`${FAKE_BASE_URL}/Patient`, 'Patient', id)
+  localResourceId(`${FAKE_BASE_URL}/Organization`, 'Organization', id)
 
 /** A pick as `readBatch` stamps it: its slot in the batch, then its name. */
 const pickedFile = (index: number, fileName: string, bytes: Uint8Array): PickedFile.Type => ({
@@ -233,7 +249,7 @@ const linkingDecode = decodeAndImport(
     linkSourceFile: (sourceFile, decoded): PickedFile.SourceFile => {
       const first = SectionedList.rows(decoded.sectionedList)[0]
       if (first === undefined) return sourceFile
-      const reference = referenceValue(`Patient/${first.resource.id}`)
+      const reference = referenceValue(`Organization/${first.resource.id}`)
       return {
         ...sourceFile,
         subject: reference,
@@ -250,9 +266,9 @@ describe('the source file a format links off its import', () => {
       linkingDecode,
       oneFile('scan.bin', new Uint8Array([9]))
     )
-    expect(sourceRow.subject?.reference).toBe(`Patient/${fakeResourceId('9')}`)
+    expect(sourceRow.subject?.reference).toBe(`Organization/${fakeResourceId('9')}`)
     expect(sourceRow.context?.related.map((one) => one.reference)).toEqual([
-      `Patient/${fakeResourceId('9')}`,
+      `Organization/${fakeResourceId('9')}`,
     ])
   })
 
@@ -338,8 +354,8 @@ describe("decode and import (across a format's files)", () => {
     expect(seen).toHaveLength(2)
     expect(seen).toEqual(
       expect.arrayContaining([
-        [{ pickedFile: files[0], sourceFile: listed[0] }],
-        [{ pickedFile: files[1], sourceFile: listed[1] }],
+        [{ pickedFile: files[0], sourceFile: listed[0], patient: Option.none() }],
+        [{ pickedFile: files[1], sourceFile: listed[1], patient: Option.none() }],
       ])
     )
   })
@@ -702,6 +718,146 @@ const importedSourceFileIds = async (
   return (result.sectionedList.sections[0]?.rows ?? []).map((row) => row.resource.id)
 }
 
+/** `resource` as a keyed record of a file set, detached from the source server. */
+const sourceRecord = (localKey: string, resource: FhirResource): FileSetRecord.Type => ({
+  localKey,
+  resource: DetachedResource.fromServerRecord(SOURCE_BASE_URL)(resource),
+  sourceUrl: Option.none(),
+})
+
+const otherSourcePatient: FhirResource = Schema.decodeUnknownSync(Patient.Schema)({
+  resourceType: 'Patient',
+  id: 'p2',
+})
+
+const sourcePractitioner: FhirResource = Schema.decodeUnknownSync(Practitioner.Schema)({
+  resourceType: 'Practitioner',
+  id: 'dr1',
+})
+
+/** An Observation about `p2` that `dr1` performed. */
+const otherSourceObservation: FhirResource = Schema.decodeUnknownSync(Observation.Schema)({
+  resourceType: 'Observation',
+  status: 'final',
+  code: { text: 'height' },
+  subject: { reference: 'Patient/p2' },
+  performer: [{ reference: 'Practitioner/dr1' }],
+})
+
+/** `scan` decoded to two patients, a result about each, and the second's practitioner. */
+const twoPatients = decodedOf([
+  {
+    title: 'records',
+    rows: [
+      sourceRecord('patient', sourcePatient),
+      sourceRecord('other-patient', otherSourcePatient),
+      sourceRecord('practitioner', sourcePractitioner),
+      sourceRecord('observation', sourceObservation),
+      sourceRecord('other-observation', otherSourceObservation),
+    ],
+  },
+])
+
+const sourceIdOf = (type: string, id: string): string =>
+  localResourceId(`${SOURCE_BASE_URL}/${type}`, type, id)
+
+/** The source file rows `decoded` imports to, each resource a `DocumentReference`. */
+const importedSourceFileRows = async (
+  decoded: FormatDecode.Decoded<typeof testFormat>
+): Promise<readonly (ReviewRow.Type & { readonly resource: PickedFile.SourceFile })[]> => {
+  const result = await Effect.runPromise(importDecoded({ sourceFileFormat }, decoded))
+  return (result.sectionedList.sections[0]?.rows ?? []).flatMap((row) =>
+    row.resource.resourceType === 'DocumentReference' ? [{ ...row, resource: row.resource }] : []
+  )
+}
+
+describe('the source files of a file naming patients', () => {
+  it('stores the file once for each patient, each filed under its patient with the whole file', async () => {
+    const rows = await importedSourceFileRows(twoPatients)
+    expect(rows.map((row) => row.resource.subject?.reference)).toEqual([
+      `Patient/${sourceIdOf('Patient', 'p1')}`,
+      `Patient/${sourceIdOf('Patient', 'p2')}`,
+    ])
+    expect(new Set(rows.map((row) => row.resource.id)).size).toBe(2)
+    expect(rows.map((row) => row.resource.content[0]?.attachment.data)).toEqual([
+      Encoding.encodeBase64(scan.bytes),
+      Encoding.encodeBase64(scan.bytes),
+    ])
+  })
+
+  it('reviews each under its own key and says whose it is', async () => {
+    const result = await Effect.runPromise(importDecoded({ sourceFileFormat }, twoPatients))
+    const [sourceFiles, records] = result.sectionedList.sections
+    const [patient, otherPatient] = records?.rows ?? []
+    expect(sourceFiles?.title).toBe('Source files')
+    expect(sourceFiles?.rows.map(({ reviewKey, title }) => ({ reviewKey, title }))).toEqual([
+      {
+        reviewKey: `${FormatDecode.keyPrefix(scan)}source-file/scan.bin/for/${patient?.reviewKey}`,
+        title: `scan.bin, for ${patient?.title}`,
+      },
+      {
+        reviewKey: `${FormatDecode.keyPrefix(scan)}source-file/scan.bin/for/${otherPatient?.reviewKey}`,
+        title: `scan.bin, for ${otherPatient?.title}`,
+      },
+    ])
+  })
+
+  it("names in each one's related the practitioners its patient's records name", async () => {
+    const rows = await importedSourceFileRows(twoPatients)
+    expect(rows.map((row) => row.resource.context?.related.map((one) => one.reference))).toEqual([
+      undefined,
+      [`Practitioner/${sourceIdOf('Practitioner', 'dr1')}`],
+    ])
+  })
+
+  it("stamps a record with its own patient's source file, and a record of no patient with the smallest", async () => {
+    const [ofPatient, ofOtherPatient] = await importedSourceFileIds(twoPatients)
+    const sources = Object.fromEntries(
+      (await importedRecords(twoPatients)).map((record) => [
+        record.resourceType === 'Observation'
+          ? `Observation of ${record.subject?.reference}`
+          : `${record.resourceType}/${record.id}`,
+        record.meta?.source,
+      ])
+    )
+    const patient = `Patient/${sourceIdOf('Patient', 'p1')}`
+    const otherPatient = `Patient/${sourceIdOf('Patient', 'p2')}`
+    const smallest = [ofPatient ?? '', ofOtherPatient ?? ''].toSorted()[0]
+    expect(sources).toEqual({
+      [patient]: `DocumentReference/${ofPatient}`,
+      [otherPatient]: `DocumentReference/${ofOtherPatient}`,
+      [`Observation of ${patient}`]: `DocumentReference/${ofPatient}`,
+      [`Observation of ${otherPatient}`]: `DocumentReference/${ofOtherPatient}`,
+      [`Practitioner/${sourceIdOf('Practitioner', 'dr1')}`]: `DocumentReference/${smallest}`,
+    })
+  })
+
+  it('mints the same ids on every import', async () => {
+    expect(await importedSourceFileIds(twoPatients)).toEqual(
+      await importedSourceFileIds(twoPatients)
+    )
+  })
+
+  it('files the one source file of a file naming one patient under that patient, titled by the file alone', async () => {
+    const rows = await importedSourceFileRows(
+      decodedOf([{ title: 'records', rows: [sourceRecord('patient', sourcePatient)] }])
+    )
+    expect(rows.map(({ title, resource }) => [title, resource.subject?.reference])).toEqual([
+      ['scan.bin', `Patient/${sourceIdOf('Patient', 'p1')}`],
+    ])
+  })
+
+  it('names every practitioner in the related of a source file filed under no patient', async () => {
+    const [row] = await importedSourceFileRows(
+      decodedOf([{ title: 'records', rows: [sourceRecord('practitioner', sourcePractitioner)] }])
+    )
+    expect(row?.resource.subject).toBeNull()
+    expect(row?.resource.context?.related.map((one) => one.reference)).toEqual([
+      `Practitioner/${sourceIdOf('Practitioner', 'dr1')}`,
+    ])
+  })
+})
+
 describe('the records the import adopts', () => {
   it('adopts each detached record under the id its key derives, its references to records of the set resolved', async () => {
     const detachSource = DetachedResource.fromServerRecord(SOURCE_BASE_URL)
@@ -715,14 +871,13 @@ describe('the records the import adopts', () => {
       resource: detachSource(sourceObservation),
       sourceUrl: Option.none(),
     }
-    const [sourceFileId] = await importedSourceFileIds(decodedOf([]))
+    const decoded = decodedOf([
+      { title: 'records', rows: [patientRecord] },
+      { title: 'results', rows: [observationRecord] },
+    ])
+    const [sourceFileId] = await importedSourceFileIds(decoded)
 
-    const imported = await importedRecords(
-      decodedOf([
-        { title: 'records', rows: [patientRecord] },
-        { title: 'results', rows: [observationRecord] },
-      ])
-    )
+    const imported = await importedRecords(decoded)
     // The Observation is keyless, so the stage minted its id: the expectation
     // reuses it.
     const mintedObservationId = imported[1]?.id ?? ''

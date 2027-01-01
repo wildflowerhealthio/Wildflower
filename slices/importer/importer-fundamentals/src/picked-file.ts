@@ -22,7 +22,7 @@
 import { type WithMandatoryId, withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { joinIdComponents, localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { Context, Effect, Encoding, ParseResult, Schema } from 'effect'
+import { Context, Effect, Encoding, Option, ParseResult, Schema } from 'effect'
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
 import { sha256Base64 } from './sha256.ts'
@@ -199,13 +199,18 @@ const wireOf = (
   id: string,
   picked: NamedBytes,
   hash: string,
-  format: FormatValue
+  format: FormatValue,
+  patientId: Option.Option<string>
 ): FhirR4.DocumentReference => {
   const { coding, contentType, securityLabel, descriptionPrefix } = format
   return {
     resourceType: 'DocumentReference',
     id,
     status: 'current',
+    ...Option.match(patientId, {
+      onNone: () => ({}),
+      onSome: (patient) => ({ subject: { reference: `Patient/${patient}` } }),
+    }),
     type: { coding: [{ system: coding.system, code: coding.code }] },
     category: [{ coding: [{ system: coding.system, code: coding.code }] }],
     description: `${descriptionPrefix}${picked.fileName}`,
@@ -227,18 +232,21 @@ const wireOf = (
 }
 
 /**
- * Mint the source file a picked file is stored as: hash its bytes, decide its id,
- * and build the resource.
+ * Mint the source file a picked file is stored as for one patient, or for
+ * none: hash its bytes, decide its id, and build the resource.
  *
  * @remarks
- * The id is a SHA-256 of the bytes plus the file name, namespaced by the
- * format's coding system, so re-importing the same file upserts rather than
- * duplicating and two formats never collide on identical bytes. The value's
- * own `id` — the batch slot the pick was read in — takes no part in it: the
- * mint decides the source file's id, and reading the source file back yields that one.
+ * The id is a SHA-256 of the bytes plus the file name, and the patient's id
+ * when it is filed under one, namespaced by the format's coding system. So
+ * re-importing the same file upserts rather than duplicating, two formats
+ * never collide on identical bytes, and a file naming two people is stored
+ * under two ids. The value's own `id` — the batch slot the pick was read in —
+ * takes no part in it: the mint decides the source file's id, and reading the
+ * source file back yields that one.
  */
 const toSourceFile = (
   picked: NamedBytes,
+  patientId: Option.Option<string>,
   ast: Schema.Schema.AnyNoContext['ast']
 ): Effect.Effect<SourceFile, ParseResult.ParseIssue, Format> =>
   Effect.gen(function* () {
@@ -250,9 +258,9 @@ const toSourceFile = (
     const id = localResourceId(
       format.coding.system,
       'DocumentReference',
-      joinIdComponents([hash, picked.fileName])
+      joinIdComponents([hash, picked.fileName, ...Option.toArray(patientId)])
     )
-    return yield* decodeResource(wireOf(id, { ...picked, bytes }, hash, format))
+    return yield* decodeResource(wireOf(id, { ...picked, bytes }, hash, format, patientId))
   })
 
 /**
@@ -261,10 +269,11 @@ const toSourceFile = (
  * @remarks
  * The read leg accepts only a source file of this format carrying attachment data
  * — {@link SourceFileOfFormat} — and then projects it, so the file read back
- * carries the stored resource's own id. The write leg mints: it hashes the
- * bytes into the attachment's `hash` and derives the source file's id from them,
- * ignoring the value's own id. Decoding a source file and encoding it again is
- * therefore the identity on the id.
+ * carries the stored resource's own id. The write leg mints the source file of
+ * a file filed under no patient: it hashes the bytes into the attachment's
+ * `hash` and derives the source file's id from them, ignoring the value's own
+ * id. Decoding such a source file and encoding it again is therefore the
+ * identity on the id. {@link filedUnder} mints the one filed under a patient.
  */
 const FromDocumentReference: Schema.Schema<Type, SourceFile, Format> = Schema.transformOrFail(
   SourceFileOfFormat,
@@ -279,12 +288,25 @@ const FromDocumentReference: Schema.Schema<Type, SourceFile, Format> = Schema.tr
         bytes: attachment?.data,
       })
     },
-    encode: (picked, _options, ast) => toSourceFile(picked, ast),
+    encode: (picked, _options, ast) => toSourceFile(picked, Option.none(), ast),
   }
 ).annotations({
   identifier: `PickedFileFromDocumentReference`,
   description: `One picked file, encoded as the FHIR R4 DocumentReference it is stored as.`,
 })
 
-export { Format, FromDocumentReference, categoryToken, isSourceFile }
+/**
+ * The source file `picked` is stored as for the patient with this id: the
+ * codec's write leg, with `subject` naming that `Patient` and the id derived
+ * from the patient as well as the file.
+ */
+const filedUnder = (
+  patientId: string,
+  picked: NamedBytes
+): Effect.Effect<SourceFile, ParseResult.ParseError, Format> =>
+  toSourceFile(picked, Option.some(patientId), FromDocumentReference.ast).pipe(
+    Effect.mapError(ParseResult.parseError)
+  )
+
+export { Format, FromDocumentReference, categoryToken, filedUnder, isSourceFile }
 export type { Coding, FormatValue, NamedBytes, SourceFile, Type }
