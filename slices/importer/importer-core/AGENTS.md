@@ -651,8 +651,9 @@ gives candidates, grading turns them into matches
   choice elements, once per type; **`otherFormsOf(resourceType, field)`**
   is the other forms of the element `field` is a form of;
   **`laidOver(resourceType, under, over)`** lays encoded fields over
-  others, each field of `over` in place of `under`'s and of any other form
-  of its element, so the result states one form at most.
+  others, each field of `over` in place of `under`'s and, when it has a
+  value, of any other form of its element, so the result states one form
+  at most.
 - **`differencesOf(incoming, existing, equivalentLiteralReferences)`** (`differences-of.ts`) —
   the gap rule over two plain resources: the incoming record's, and the
   existing record as it stands. It knows nothing of plan order. A
@@ -675,7 +676,9 @@ gives candidates, grading turns them into matches
   `normalizedFieldsOf` writes them, so a field empty on either side has no
   value there. `identifier` is never removed, since the write keeps the
   existing record's own; a narrative or the rest of `meta`, though never
-  a difference, is removed like any field. The page reads it for an
+  a difference, is removed like any field. A field the incoming record
+  states in another form of its choice element is replaced, not removed.
+  The page reads it for an
   edited merge's changed fields.
   `differencesOf` compares references by what they name, not by how they
   are spelt: a reference with a type and a qualified identifier drops its
