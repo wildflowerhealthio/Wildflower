@@ -105,11 +105,11 @@ the host runs, in
     navigation: a mount within a second of a read shows what it gave). A
     failed read is tried once more, not the query client's three times; a
     sign-in that is over, or without the scope, not at all. Each page's loader
-    waits only on the home screen, and starts the rest without waiting on it
+    but Home's waits only on the home screen, and starts the rest without waiting on it
     (`readSetUpAppsUnlessServerNeedsUpdate`): what the server advertises
     (remembered for the tab once it is a yes), then the set-up apps. Home's
     loader alone also waits on that read, the first time and for at most a
-    second (`firstReadOfSetUpApps`), so the loading screen gives way to the
+    second (`readSetUpAppsWaitingTheFirstTime`), so the loading screen gives way to the
     tiles and not to a Home that is still reading. A read
     that fails after one succeeded keeps the apps already read. A server that
     doesn't advertise what the launcher needs gets one state saying it needs

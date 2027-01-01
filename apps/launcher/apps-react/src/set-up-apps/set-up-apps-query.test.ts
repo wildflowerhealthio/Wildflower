@@ -12,7 +12,7 @@ import {
 } from '../stub-server.test-helpers.tsx'
 import {
   FIRST_READ_WAIT_MS,
-  firstReadOfSetUpApps,
+  readSetUpAppsWaitingTheFirstTime,
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
   setUpAppsQueryOptions,
@@ -83,7 +83,7 @@ describe('readSetUpAppsUnlessServerNeedsUpdate', () => {
   })
 })
 
-describe('firstReadOfSetUpApps', () => {
+describe('readSetUpAppsWaitingTheFirstTime', () => {
   test('waits for the first read of the apps, so Home arrives with its tiles', async () => {
     stubServer((request) =>
       advertisingEverything(request).pipe(
@@ -93,9 +93,20 @@ describe('firstReadOfSetUpApps', () => {
     )
     const queryClient = new QueryClient()
 
-    await firstReadOfSetUpApps(queryClient, testRunAuthed)
+    await readSetUpAppsWaitingTheFirstTime(queryClient, testRunAuthed)
 
     expect(queryClient.getQueryData(SET_UP_APPS_QUERY_KEY)).toEqual(serverCatalogSetUpApps)
+  })
+
+  test('waits no longer than a server that needs an update takes to say so', async () => {
+    vi.useFakeTimers()
+    stubServer(needingAnUpdate)
+    const waited = vi.fn()
+
+    void readSetUpAppsWaitingTheFirstTime(new QueryClient(), testRunAuthed).then(waited)
+
+    await vi.advanceTimersByTimeAsync(FIRST_READ_WAIT_MS - 1)
+    expect(waited).toHaveBeenCalledOnce()
   })
 
   test('stops waiting on a slow first read, so Home says it is reading', async () => {
@@ -103,7 +114,7 @@ describe('firstReadOfSetUpApps', () => {
     stubSilentServer()
     const waited = vi.fn()
 
-    void firstReadOfSetUpApps(new QueryClient(), testRunAuthed).then(waited)
+    void readSetUpAppsWaitingTheFirstTime(new QueryClient(), testRunAuthed).then(waited)
 
     await vi.advanceTimersByTimeAsync(FIRST_READ_WAIT_MS - 1)
     expect(waited).not.toHaveBeenCalled()
@@ -118,7 +129,7 @@ describe('firstReadOfSetUpApps', () => {
     queryClient.setQueryData(SET_UP_APPS_QUERY_KEY, serverCatalogSetUpApps)
     const waited = vi.fn()
 
-    void firstReadOfSetUpApps(queryClient, testRunAuthed).then(waited)
+    void readSetUpAppsWaitingTheFirstTime(queryClient, testRunAuthed).then(waited)
 
     await vi.advanceTimersByTimeAsync(0)
     expect(waited).toHaveBeenCalledOnce()

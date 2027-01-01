@@ -8,7 +8,7 @@ import {
 import { readSetUpApps, type SetUpApp } from '@wildflowerhealthio/apps-core-js'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
-import { Data, Option } from 'effect'
+import { Data, Duration, Effect, Option } from 'effect'
 import { useState } from 'react'
 
 import { type RunAuthed, useRunAuthed } from '../router-context.ts'
@@ -64,7 +64,7 @@ const setUpAppsQueryOptions = (
  * never rejects: the page's own queries hold each failure. A loader starts
  * this without waiting on it, so its page shows the home screen at once and
  * the apps once read; only Home's waits, a moment, the first time
- * ({@link firstReadOfSetUpApps}).
+ * ({@link readSetUpAppsWaitingTheFirstTime}).
  */
 const readSetUpAppsUnlessServerNeedsUpdate = async (
   queryClient: QueryClient,
@@ -95,19 +95,17 @@ const FIRST_READ_WAIT_MS = 1000
  * apps yet, and not at all once something has: a later visit shows the apps
  * already read while it reads them again.
  */
-const firstReadOfSetUpApps = async (
+const readSetUpAppsWaitingTheFirstTime = async (
   queryClient: QueryClient,
   runAuthed: RunAuthed
 ): Promise<void> => {
   const nothingReadYet = queryClient.getQueryData(SET_UP_APPS_QUERY_KEY) === undefined
   const read = readSetUpAppsUnlessServerNeedsUpdate(queryClient, runAuthed)
   if (!nothingReadYet) return
-  await Promise.race([
-    read,
-    new Promise<void>((resolve) => {
-      setTimeout(resolve, FIRST_READ_WAIT_MS)
-    }),
-  ])
+  await Effect.promise(() => read).pipe(
+    Effect.timeoutOption(Duration.millis(FIRST_READ_WAIT_MS)),
+    Effect.runPromise
+  )
 }
 
 /** What a page has read of the apps set up on the server. */
@@ -190,7 +188,7 @@ const useSetUpAppsReading = (): SetUpAppsOnPage => {
 
 export {
   FIRST_READ_WAIT_MS,
-  firstReadOfSetUpApps,
+  readSetUpAppsWaitingTheFirstTime,
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
   SetUpAppsReading,

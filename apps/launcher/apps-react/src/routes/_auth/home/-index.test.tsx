@@ -855,11 +855,8 @@ describe('reading the apps set up on the server', () => {
     )
     const queryClient = launcherLikeQueryClient()
 
-    await readSetUpAppsUnlessServerNeedsUpdate(queryClient, testRunAuthed)
     // The loader's read has answered by the time the page mounts.
-    await waitFor(() => {
-      expect(queryClient.getQueryData(SET_UP_APPS_QUERY_KEY)).toBeDefined()
-    })
+    await readSetUpAppsUnlessServerNeedsUpdate(queryClient, testRunAuthed)
     render(
       <QueryClientProvider client={queryClient}>
         <HomeUnderTest />

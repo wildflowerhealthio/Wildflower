@@ -66,7 +66,7 @@ import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.
 import { AppCatalogPageLink } from '../../../set-up-apps/app-catalog-page-link.tsx'
 import { missingScopeOr } from '../../../set-up-apps/missing-scope-or.ts'
 import {
-  firstReadOfSetUpApps,
+  readSetUpAppsWaitingTheFirstTime,
   SET_UP_APPS_QUERY_KEY,
   type SetUpAppsOnPage,
   SetUpAppsReading,
@@ -838,7 +838,7 @@ const AppsHomeBody = ({
  * cache; a failure of that read propagates to the route's `errorComponent`,
  * {@link AppsHomeError}. The loader also starts the read of the apps set up
  * on the server, and the first time waits a moment on it
- * (`firstReadOfSetUpApps`), so the page arrives with its tiles; after that,
+ * (`readSetUpAppsWaitingTheFirstTime`), so the page arrives with its tiles; after that,
  * or when the read is slow, the page shows them once read, or a notice that
  * it couldn't.
  *
@@ -922,7 +922,7 @@ const Route = createFileRoute('/_auth/home/')({
         ...homeScreenQueryOptions(context.runAuthed),
         staleTime: 'static',
       }),
-      firstReadOfSetUpApps(context.queryClient, context.runAuthed),
+      readSetUpAppsWaitingTheFirstTime(context.queryClient, context.runAuthed),
     ])
     return storedHomeScreen
   },
