@@ -2,7 +2,7 @@ import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Array as Arr, Option } from 'effect'
 import { type JSX, useId } from 'react'
 
-import { NOT_USED_HEADING, SHOW_VALUES_LABEL, showAllLabel } from '../wording/plan-text.ts'
+import { NOT_USED_HEADING, SHOW_VALUES_LABEL, showAllLabel } from '../../wording/plan-text.ts'
 import type { ValuesSetAsideLine } from './values-set-aside-lines.ts'
 import styles from './values-set-aside-list.module.css'
 

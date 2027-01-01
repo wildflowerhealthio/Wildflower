@@ -1,0 +1,67 @@
+/* What the ticked records make: a heading, its fields, what it does not use, then its JSON in a disclosure. */
+.combined-record-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.combined-record-section__title {
+  margin: 0;
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-3);
+  line-height: var(--line-height-3);
+}
+
+/* One grid across every field, so the values line up. */
+.combined-record-section__fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+}
+
+.combined-record-section__field {
+  display: contents;
+}
+
+.combined-record-section__term {
+  color: var(--color-neutral-3);
+}
+
+.combined-record-section__value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.combined-record-section__from,
+.combined-record-section__help {
+  color: var(--color-neutral-3);
+}
+
+.combined-record-section__help {
+  margin: 0;
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+}
+
+.combined-record-section__json > summary {
+  min-height: var(--tap-target);
+  align-content: center;
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
+  cursor: pointer;
+}
+
+.combined-record-section__json > textarea {
+  display: block;
+  margin-top: var(--space-2);
+}
+
+.combined-record-section__refusal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}

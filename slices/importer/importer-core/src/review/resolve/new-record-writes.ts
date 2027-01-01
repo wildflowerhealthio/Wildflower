@@ -43,8 +43,8 @@ const empty: Type = HashMap.empty()
  * @remarks
  * This is all a combination into an incoming record writes: identity, and no
  * content. Group adds the identifiers of a record's other files to it the
- * same way (`IncomingRecord.withIdentifiersAdded`). The combine dialog's
- * synthesized resource shows the identifiers by it too
+ * same way (`IncomingRecord.withIdentifiersAdded`). The
+ * synthesized resource a same-person card shows has the identifiers it gives too
  * (`synthesizedCombinationOf`), before the record has an id.
  */
 const withIdentifiersOf = <TResource extends FhirResource>(

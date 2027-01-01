@@ -11,19 +11,13 @@ import type { PossibleMerge } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
 
 import * as MergeDifferences from '../../../merge-differences.ts'
-import {
-  DONT_ADD_LABEL,
-  combineIntoImportedOptionLabel,
-  SAVE_AS_NEW_LABEL,
-  useRecordLabel,
-} from '../../../wording/plan-text.ts'
+import { DONT_ADD_LABEL, SAVE_AS_NEW_LABEL, useRecordLabel } from '../../../wording/plan-text.ts'
 import type * as AutomaticChoiceRecordRows from '../automatic-choice-record-rows.ts'
 
 /**
  * The colour a row's choice wears while it is picked: `success` for a merge
- * that updates an existing record, `neutral` for one that only links to it
- * and for a merge into an imported record, `accent` for save as new,
- * `muted` for don't add.
+ * that updates an existing record, `neutral` for one that only links to it,
+ * `accent` for save as new, `muted` for don't add.
  */
 type Tone = 'accent' | 'success' | 'neutral' | 'muted'
 
@@ -52,12 +46,9 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
   )
 
 /**
- * The choices `row` offers, in order. For a record combined into an imported
- * record, first comes that choice, "Combine into Tyra Banks", naming the kept
- * record: it is there to show, and only the combine dialog makes it. Then
- * comes one per possible merge, "Use Tyra Banks", with ", updated" when the
- * merge it stands for {@link updates} the existing record. Then save as
- * new, then don't add.
+ * The choices `row` offers, in order: one per possible merge, "Use Tyra
+ * Banks", with ", updated" when the merge it stands for {@link updates} the
+ * existing record; then save as new, then don't add.
  *
  * @remarks
  * A possible merge's choice stands for the record's own merge when that
@@ -67,22 +58,7 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
  */
 const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => {
   const ownMerge = RecordReviewed.effectiveChoiceIfMergeIntoExisting(row)
-  const ownCombinationIntoIncoming = Option.filter(
-    RecordReviewed.effectiveChoiceOf(row),
-    RecordChoice.is('CombineIntoIncomingRecord')
-  )
   return [
-    ...Option.toArray(
-      Option.zipWith(
-        row.keptRecordNameIfCombined,
-        ownCombinationIntoIncoming,
-        (title, choice): RowChoice => ({
-          label: combineIntoImportedOptionLabel(title),
-          tone: 'neutral',
-          choice,
-        })
-      )
-    ),
     ...row.possibleMerges.map(({ possibleMerge, title }): RowChoice => {
       const choice = RecordChoice.mergeFillingGaps(
         possibleMerge.existing,
@@ -106,8 +82,8 @@ const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => 
 
 /**
  * Whether `effectiveChoice` is `rowChoice`: a merge is the choice that
- * merges into the same existing record, and a merge into an imported
- * record, save as new and don't add are their own.
+ * merges into the same existing record, and save as new and don't add are
+ * their own.
  */
 const isRowChoice = (effectiveChoice: RecordChoice.Type, rowChoice: RowChoice): boolean =>
   RecordChoice.is('MergeIntoExistingRecord')(effectiveChoice) &&

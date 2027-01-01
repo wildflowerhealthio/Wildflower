@@ -12,7 +12,7 @@ import {
   literalReferenceOf,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, HashMap, HashSet, Match, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
 import {
   ExistingRecord,
@@ -23,6 +23,7 @@ import {
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
+  SamePersonQuestion,
 } from '../domain/index.ts'
 import { type MergeSequencesByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
 import { otherRecordCollidingWith } from './choose-existing.ts'
@@ -42,20 +43,60 @@ interface ChoicesCarriedOver {
   readonly keysOfEditsNotCarriedOver: readonly RecordKey.Type[]
 }
 
+/**
+ * Whether `choice`, which `entry` of `plan` holds, is one the reviewer made,
+ * and not one the presumed answer to a same-person question did: the answer
+ * is confirmed or its ticks were changed, or the choice is one no answer
+ * makes.
+ */
+const isChosenByReviewer = (
+  plan: ImportPlan.Type,
+  entry: PlanEntry.Type,
+  choice: RecordChoice.Type
+): boolean => {
+  const isOfPresumedAnswer = Option.exists(
+    ImportPlan.samePersonQuestionAbout(plan, RecordKeyed.keyOf(entry)),
+    ({ question, answer, isConfirmed }) =>
+      !isConfirmed &&
+      Equal.equals(Data.array(answer.onePerson), Data.array(question.presumedOnePerson))
+  )
+  return (
+    !isOfPresumedAnswer ||
+    RecordChoice.is('DontAdd')(choice) ||
+    RecordChoice.is('MergeIntoExistingRecord')(choice)
+  )
+}
+
+/** Whether the reviewer edited `entry` of `plan`: not the edit that is a combined record as built, which nobody typed. */
+const isEditedByReviewer = (plan: ImportPlan.Type, entry: PlanEntry.Type): boolean => {
+  const key = RecordKeyed.keyOf(entry)
+  const isCombinedAsBuilt = Option.exists(
+    ImportPlan.samePersonQuestionAbout(plan, key),
+    ({ answer }) =>
+      Option.isNone(answer.editOfCombined) &&
+      SamePersonQuestion.keysCombinedBy(answer).some((combined) =>
+        RecordKeyed.sameKey(combined, key)
+      )
+  )
+  return RecordReviewed.isEdited(entry) && !isCombinedAsBuilt
+}
+
 /** A reviewer's choice beside the entry it was made on. */
 interface ReviewerChoiceMade {
   readonly fromEntry: PlanEntry.Type
   readonly choice: RecordChoice.Type
 }
 
-/** The reviewer's choice in each entry of `plan` that holds one, by its record's key. */
+/** The reviewer's choice in each entry of `plan` that holds one, by its record's key, but for those a same-person question's answer made: a read again asks every question afresh. */
 const reviewerChoicesOf = (
   plan: ImportPlan.Type
 ): HashMap.HashMap<RecordKey.Type, ReviewerChoiceMade> =>
   HashMap.fromIterable(
     Arr.filterMap(plan.entries, (fromEntry) =>
       Option.map(
-        fromEntry.chosen,
+        Option.filter(fromEntry.chosen, () =>
+          Option.isNone(ImportPlan.samePersonQuestionAbout(plan, RecordKeyed.keyOf(fromEntry)))
+        ),
         (choice) => [RecordKeyed.keyOf(fromEntry), { fromEntry, choice }] as const
       )
     )
@@ -99,11 +140,8 @@ const existingRecordIn = (
  *   server record never offered, so they decide again and it is `None`. It
  *   is `None` too for a record only its edit, which is not carried over,
  *   names a patient of ({@link onlyEditNamesPatient}).
- * - A combination into an incoming record is carried over as it is, unless
- *   `toPlan` holds no record under its key, or `toEntry` has a match
- *   `fromEntry` lacked, as for Save as new, or an identity match on the
- *   server that may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`),
- *   which is where it goes.
+ * - A combination into an incoming record is not: only a same-person
+ *   question's answer makes one, and a read again asks that afresh.
  * - Don't add is carried over as it is.
  */
 const choiceCarriedOverOf = ({
@@ -142,14 +180,7 @@ const choiceCarriedOverOf = ({
         })
       )
     }),
-    Match.tag('CombineIntoIncomingRecord', ({ nextConstituent }) => {
-      const goesToServerRecord = PlanEntry.hasIdentityMatchThatMayBeItsOwn(toEntry)
-      const hasMatchNotYetOffered = hasNewMatch({ fromEntry, toEntry })
-      const isOtherRecordGone = !ImportPlan.has(toPlan, nextConstituent)
-      return goesToServerRecord || hasMatchNotYetOffered || isOtherRecordGone
-        ? Option.none()
-        : Option.some(choice)
-    }),
+    Match.tag('CombineIntoIncomingRecord', () => Option.none()),
     Match.tag('SaveAsNewRecord', () => {
       const hasMatchNotYetOffered = hasNewMatch({ fromEntry, toEntry })
       if (hasMatchNotYetOffered) return Option.none()
@@ -167,11 +198,19 @@ const choiceCarriedOverOf = ({
     Match.exhaustive
   )
 
+/** The server records the plan itself offers `entry`'s record (`PlanEntry.existingRecordsToMergeInto`), as literals: every one but the reviewer's own pick. */
+const literalsOffered = (entry: PlanEntry.Type): ReadonlySet<string> =>
+  new Set(
+    PlanEntry.existingRecordsToMergeInto(entry)
+      .filter(({ knownBy }) => knownBy._tag !== 'ChosenByReviewer')
+      .map(({ resource }) => literalReferenceOf(resource))
+  )
+
 /**
- * Whether `toEntry`'s record has a match `fromEntry`'s lacked
- * (`PlanEntry.matchesOf`), whatever its grade: a server record the
- * reviewer was not offered when they chose. A write that got no answer but
- * landed leaves one, and so does a namesake stored since.
+ * Whether `toEntry`'s record is offered a server record `fromEntry`'s was
+ * not, whatever its grade, one matched only to another record it may be one
+ * person with included: the reviewer chose without seeing it. A write that
+ * got no answer but landed leaves one, and so does a namesake stored since.
  */
 const hasNewMatch = ({
   fromEntry,
@@ -180,12 +219,8 @@ const hasNewMatch = ({
   readonly fromEntry: PlanEntry.Type
   readonly toEntry: PlanEntry.Type
 }): boolean => {
-  const fromMatches = new Set(
-    PlanEntry.matchesOf(fromEntry).map(({ resource }) => literalReferenceOf(resource))
-  )
-  return PlanEntry.matchesOf(toEntry).some(
-    ({ resource }) => !fromMatches.has(literalReferenceOf(resource))
-  )
+  const offeredBefore = literalsOffered(fromEntry)
+  return [...literalsOffered(toEntry)].some((literal) => !offeredBefore.has(literal))
 }
 
 /**
@@ -223,9 +258,7 @@ const onlyEditNamesPatient = ({
  * makes it another record: a health card province changing a Patient's
  * identifier, for example.
  *
- * A combination into an incoming record is carried over, unless its own record is
- * read again with a match it lacked or with an identity match that may be
- * its own, or the other record is no longer in the plan. Don't add is
+ * No choice a same-person question's answer made is carried over. Don't add is
  * carried over as it is, and so is Save as new, but for two records.
  * One is read again with a match it lacked, whatever its grade: the
  * reviewer chose Save as new with that server record never offered, and it
@@ -269,6 +302,9 @@ const carryChoicesOver = ({
   ): PlanEntry.Type =>
     pipe(
       HashMap.get(reviewerChoices, RecordKeyed.keyOf(toEntry)),
+      Option.filter(() =>
+        Option.isNone(ImportPlan.samePersonQuestionAbout(onto, RecordKeyed.keyOf(toEntry)))
+      ),
       Option.flatMap(({ fromEntry, choice }) =>
         choiceCarriedOverOf({ choice, fromEntry, toEntry, toPlan: onto, mergedBeforeIt })
       ),
@@ -279,21 +315,25 @@ const carryChoicesOver = ({
     onto,
     decideEntriesInMergeOrder(onto.contributionsMemo, onto.entries, carryOverNext)
   )
-  const keysOfChoicesNotCarriedOver = from.entries
-    .filter((fromEntry) => {
-      const hasReviewerChoice = Option.isSome(fromEntry.chosen)
-      const choiceCarriedOver = Option.flatMap(
-        ImportPlan.get(plan, RecordKeyed.keyOf(fromEntry)),
-        ({ chosen }) => chosen
-      )
-      return hasReviewerChoice && Option.isNone(choiceCarriedOver)
-    })
-    .map(RecordKeyed.keyOf)
+  const keysOfChoicesNotCarriedOver = Arr.dedupe(
+    from.entries
+      .filter((fromEntry) => {
+        const isReviewerChoice = Option.exists(fromEntry.chosen, (choice) =>
+          isChosenByReviewer(from, fromEntry, choice)
+        )
+        const choiceCarriedOver = Option.flatMap(
+          ImportPlan.get(plan, RecordKeyed.keyOf(fromEntry)),
+          ({ chosen }) => chosen
+        )
+        return isReviewerChoice && Option.isNone(choiceCarriedOver)
+      })
+      .map((fromEntry) => ImportPlan.keyDecidedBy(from, RecordKeyed.keyOf(fromEntry)))
+  )
   return {
     plan,
     keysOfChoicesNotCarriedOver,
     keysOfEditsNotCarriedOver: from.entries
-      .filter(({ edit }) => Option.isSome(edit))
+      .filter((fromEntry) => isEditedByReviewer(from, fromEntry))
       .map(RecordKeyed.keyOf),
   }
 }

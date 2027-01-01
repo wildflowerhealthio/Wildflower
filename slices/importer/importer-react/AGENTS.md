@@ -281,14 +281,13 @@ The importer has no HTTP wire union to derive, so there is no separate
   `resource-type-group/` and `automatic-choice-record-row/`), `record-sheet/`
   (one folder per section of the sheet, `details/` among them),
   `existing-picker/` (the existing-record picker, its search, its query and
-  the hook three parts open it with), `combine-records-dialog/` (the combine
-  dialog and the link that opens it) and `wording/` (the words shared across
+  the hook three parts open it with) and `wording/` (the words shared across
   them). Logic or a component more than one folder reads sits in the nearest
   folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
   `file-set-lines.ts`, `file-set-title.ts`,
   `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
   `differences-tray.tsx`, `field-value.tsx`, `fold-line.tsx`, `code.tsx`,
-  `combined-records-list.tsx`
+  `combined-records-list.tsx`, `combined-by-answer.ts`, `combined-by-answer-line.tsx`, `go-to-card.ts`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
   logic (its state, handlers and labels) inline. A hook sits beside a
@@ -479,7 +478,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       (`PlanResolution.ResolvedRecord`) and lays out, in one column, its
       heading (`record-sheet-heading.tsx`, the record's title, the row's,
       `rowTitleOf`, with a Changed `Chip` once the reviewer changed its
-      choice and an Edited `Chip` once it is edited, "Combined" for a
+      choice (`ReasonTag.isChoiceChanged`) and an Edited `Chip` once it is edited, "Combined" for a
       record with records combined into it, whose edit is the combined record's
       JSON (`editChipOf`), over the file set it is listed under in mono), then **On import**, **Changed fields**,
       **Referencing records**, **Referenced by**, **References**, the links
@@ -540,7 +539,10 @@ The importer has no HTTP wire union to derive, so there is no separate
       sits under a `RecordSheetSection` (`record-sheet-section.tsx`, a
       region named by its small heading).
     - `record-choice/` — **On import**, the record's `RecordChoice`, always
-      shown: `RecordChoiceSection` hands `RecordChoiceRadioGroup` what the
+      shown: for a record a same-person question's answer combines,
+      `RecordChoiceSection` shows whom it is combined into and a link to the
+      question's card (`CombinedByAnswerLine`), which closes the sheet first; for
+      any other it hands `RecordChoiceRadioGroup` what the
       review says of the record (importer-core's `recordReviewOf`): how many
       records reference it and its possible merges, and, through
       `ReasonTag.suggestionReasonOf`, why its suggestion was made.
@@ -673,7 +675,9 @@ The importer has no HTTP wire union to derive, so there is no separate
       (`isReadingAgain`, which the page reads off its settings status and
       passes down through `RecordSheetHost` and `RecordSheet`), since the
       read again keeps no edit. **Remove edit** stays, and moves focus to
-      the sheet's title then (`titleRef`).
+      the sheet's title then (`titleRef`). A record an answer combines with
+      others has none of them: its question's card holds the combined
+      record's JSON.
     - `resource-editor/resource-editor.tsx` — `ResourceEditor`, the
       reviewer's JSON editor for one record's resource, in a `Dialog`
       titled "Edit JSON": the record's title, its `consequence` (`editConsequenceOf`,
@@ -764,20 +768,70 @@ The importer has no HTTP wire union to derive, so there is no separate
     titled by its file name.
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`RecordReviewed.isAskedOfReviewer`, read off its
-    suggestion, so a decided record stays listed): the heading, why these
-    records are asked about, and one `ManualInspectionRecordCard` per record in plan
+    suggestion, so a decided record stays listed) or the plan asks a
+    same-person question: the heading, one `SamePersonQuestionCard` per
+    question, why the other records are asked about, and one `ManualInspectionRecordCard` per record in plan
     order, rendered inline, each given what the review says of its record
     (importer-core's `recordReviewOf`: its entry, how many records
     reference it, its possible merges), narrowed to one that needs a
     decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
     index in the plan's entries, which a choice never changes;
     `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
-    as text).
+    as text, and a question's card its DOM id).
+  - `manual-inspection-records/same-person-question-card/` — the card of one
+    same-person question (`ImportPlan.samePersonQuestions`), the one place
+    incoming records are said to be one person.
+    - `same-person-question-card.tsx` — `SamePersonQuestionCard`, "Are these
+      the same person?": the records to tick, a warning `Notice` when those
+      ticked have different birth dates or names no one person goes by
+      (`different-people-warnings.ts`, fhir-r4's
+      `EvidenceOfDifferentEntities`; they can still be combined), the combined
+      record while two or more are ticked, what becomes of the rest, then one
+      button that follows the ticks: "Combine these 2 records", "Keep all 4
+      separate". Messages are above the button, and JSON that does not read
+      disables it. The plan holds the answer from the start, as presumed, and
+      the button confirms it (`confirmSamePersonAnswer`), which the write waits
+      for; a change after that stays confirmed. The button goes then, so
+      focus moves to the title, and a live line says what was confirmed: "✓ 2
+      records combined into one new person. Change the ticks to change this."
+    - `use-same-person-answer.ts` — `useSamePersonAnswer`, what the card
+      changes of that answer. A tick answers at once
+      (`answerSamePersonQuestion`), so the records' rows follow. An edit of
+      the JSON answers as the reviewer leaves the text field, not at each
+      key, since an answer resolves the whole plan again, about a second of 3,000 records
+      in a development build; whatever would use the edit takes focus first. The draft,
+      held for as long as the plan's ticks are the same, is the text as typed
+      beside the last that read, which the plan has. A tick that rebuilds an
+      edited record asks first ("Rebuild the combined record?", **Rebuild**,
+      **Go back**); one the provider's confirm cancels is not made.
+    - `records-to-tick.tsx` — a checkbox per record, named by its record and
+      file and described by its birth date, gender, file and strongest
+      reasons (`why-listed.ts`: an identifier shared, a health card number by
+      name, and another birth date, said of a record not presumed one of the
+      others). All as its file states them, since the kept record's edit is
+      the combined record (`RowText.titleInFileOf`, `recordFromFileOf`).
+    - `combined-record-section.tsx` — **Combined record**: each field with the
+      files it came from, or "edited" (`combined-record-fields.ts`); **Not
+      used**, the values it leaves out, but of a field the reviewer changed
+      (`values-set-aside-lines.ts`, `values-set-aside-list.tsx`, nothing when
+      there are none); and **Show the JSON**, closed, over the sheet's
+      `ResourceJsonField` and `EditRefusalBanner`. Its draft
+      (`combined-record-draft.ts`) reads each text by the resource editor's
+      rules (`tryKeep`), so the resourceType, id and identifiers cannot
+      change.
+    - Its tests run the card over the Review machine and the provider.
+  - `combined-by-answer.ts` — `CombinedByAnswer.ifCombined`: the name the
+    person a record is combined into is saved under, as reviewed, and the
+    question's card's DOM id; `None` for one no answer combines. Its row and
+    its sheet show it in place of a choice (`combined-by-answer-line.tsx`):
+    "This record is being combined above into Tyra Banks." (no "above" in
+    the sheet) with **Go to the question**
+    (`go-to-card.ts`: scrolls to a card and focuses its first radio or
+    checkbox, which the write bar's link does too).
   - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
     one record that needs a decision: "Select a
     Patient record for Tyra Banks from `b.har`", with an Edited `Chip` once
-    the record is edited ("Combined" for one with records combined into it,
-    `editChipOf`), a button that opens the record's sheet as
+    the record is edited, a button that opens the record's sheet as
     a row's text does (`useOpenRecordAction`, `OpenRecordChevron` at its
     end), a meta line ("Not
     selected" while nothing is chosen; "N identifier matches" for a record
@@ -786,7 +840,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     another name" for one whose one identity match is, "identifier match, but its patient is not a certain match" for
     one whose one identity match is a record of a patient who is not
     certainly its own, "names no Patient record" for a clinical
-    record that names no patient, else "N name
+    record that names no patient, "similar to another imported record that has
+    a match" for a person only another record's matches are offered for, else "N name
     matches" and the identity fields no match differs on; "N name matches"
     too after an identity match's part when existing records also match the
     record by name only, as for a Patient whose number is someone else's
@@ -898,10 +953,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     so each change is announced, and says, first that applies: while the files are
     read again under changed settings, "Reading the files again under the
     new settings…", and Import waits; while a record has no choice, how
-    many need a decision ("2 records need a decision", visually hidden,
-    since `GoToRecordButton` beside it says the same and scrolls the first
-    one's card into view, smoothly unless the reader asked for reduced
-    motion, and focuses its first radio), and Import waits; else what the write holds, over the plan's counts, on two
+    many need a decision ("2 decisions to make", visually hidden,
+    since `GoToRecordButton` beside it says the same and goes to the first
+    card that waits, `goToCard`: a same-person question's, listed first, else
+    a record's), and Import waits; else what the write holds, over the plan's counts, on two
     lines: how many records (`recordCountLine`: "62 records"), then,
     quieter, what becomes of them (`recordGroupLine`: "11 new · 2 updated ·
     49 linked"). Import is described by the status line through the id
@@ -987,9 +1042,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     `AutomaticChoiceSections` namespace, pure: the sections of the
     automatic-choice records read off a review and the records the page titled
     once (`sectionsFromReview`; `use-automatic-choice-records.ts` holds them, with how many
-    records they hold, in a `useMemo`), every record
-    that does not need a decision in exactly one resource type's rows, so a card's record
-    is never also a row. `Sections` holds the `people`, the Patients and
+    records they hold and how many of them a same-person question's answer combines,
+    which the heading's line says are not decided automatically, in a `useMemo`), every record
+    with no card of its own in exactly one resource type's rows, so a card's record
+    is never also a row; one a same-person question asks about has a row, which follows its tick. `Sections` holds the `people`, the Patients and
     Practitioners that need no decision by resource type (Patient, then
     Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
     `fileSets`, each a `FileSetSection` (its file set as Place gave it, `fileSet`, read or
@@ -1134,10 +1190,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     as a new record (accent) and Don't add (muted). The selected choice is
     the row's effective choice (`selectedIndexOf`): a merge selects its existing record's
     choice whatever fields it takes. While none is, "Select…" fills the
-    select in the warning tone. After the choices, a Patient or a
-    Practitioner that can be combined with another ends the list with
-    "Combine with another Patient…" (`combineWithAnotherLabel`), which
-    opens the combine dialog with its record ticked and changes no choice. Since a
+    select in the warning tone. Since a
     closed select changes its value per option on Windows and in Firefox,
     a choice the keys moved it to is held, shown (its tone too) but not
     made, and made on Enter or when focus leaves the select, so an edited
@@ -1147,9 +1200,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     pointer press (a click or a tap) or the Enter that picks in a list the
     page sees keys in (Windows, Linux, Firefox), so that choice is made at
     once; a macOS menu opened from the keyboard keeps its keys from the
-    page, so its pick is held like an arrowed one. The combine option is
-    held too, and opens the dialog on Enter or a pick only: leaving the
-    select on it drops it. A Patient's or
+    page, so its pick is held like an arrowed one. A Patient's or
     a Practitioner's row also carries a link into the existing-record
     picker, under its select, which asks its group to
     open the picker for its record: "Use existing…" while the
@@ -1157,7 +1208,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     It is a link on its own, as tall as a tap needs, which a row with no
     existing record shows too.
     The picker puts focus back on the link when it closes; the link keeps
-    its element when the row moves among the changed rows.
+    its element when the row moves among the changed rows. The row of a record
+    a same-person question's answer combines has no select, Reset, Changed
+    chip nor picker link, but `CombinedByAnswerLine` in their place. One left
+    unticked has them all, its choice compared with being saved as new
+    (`ReasonTag.isChoiceChanged`).
   - `import-actions-provider.tsx` — `ImportActionsProvider`, which
     `ImporterScreen` puts around the review on screen with the screen's
     actions and the Review machine's state the phase holds (`reviewing`). A record's edit is made over where it starts, so a choice,
@@ -1180,12 +1235,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`choice-change-confirm-dialog.tsx`) after the review asks first, worded by `choiceChangeConfirmWording` for a change
     of one record ("Remove your edits to this record?", "Your edits were made
     for this record's current choice, so changing it removes them. What
-    you typed will be lost."), of one record with records combined into it,
-    whose edit is the combined record's JSON ("Remove the combined record's
-    JSON?", "This record's JSON holds what combining put together from the
-    records combined into it, and any changes made to it. It was made for
-    this record's current choice, so changing it removes it. The records
-    stay combined.", **Change and remove JSON**), or several, by how many lose their edits
+    you typed will be lost."), or several, by how many lose their edits
     ("Remove your edits to N records?", "N of these records have edits made for
     their current choice, so changing it removes them. What you typed in
     them will be lost."), and, when it removes edits of later records into
@@ -1193,33 +1243,11 @@ The importer has no HTTP wire union to derive, so there is no separate
     names, "Remove your edits to N records?" and "Your edits were made for
     the current choices of their records and of the records before them
     that update the same existing record, so this change removes them. What
-    you typed will be lost.", each with **Change and remove edits**. The
-    wording says edits, plural: one edit can change many fields. A change
-    that removes no edit but takes records combined into another imported
-    record out of their combinations, when the kept record of one of them is
-    edited, asks too, naming each such kept record, whose JSON still holds
-    what those records added and is where to edit it out: "Take this
-    record out of the combination?", "What it added to Tyra Banks from a.har
-    stays in that record's JSON: to take that out, edit Tyra Banks from
-    a.har. Its identifiers no longer go with Tyra Banks from a.har: they
-    go with it where it is written, and records that reference it
-    reference it there.", **Change and take out**; for several, "Take 2
-    records out of their combinations?" and "What they added to …". The
-    identifiers sentence follows where the change sends the records: for
-    Don't add, "… It is not added, so neither are its identifiers, and
-    records that reference it keep a reference by identifier only, or no
-    reference to it."; for a reset to no decision, "… wait on its own
-    decision"; for several going to different places, "… go where its own
-    choice sends it". A change that removes edits and also takes records
-    out of combinations whose kept records are edited says both: its line
-    ends "This change also takes a record out of its combination with
-    Tyra Banks from a.har." and the take-out line, without what stays when
-    the kept record's JSON goes too. The loss counts each edit once, what
-    was typed apart from combined records' JSON: "The combined record's
-    JSON will be lost." or "What you typed in 1 of them will be lost, and
-    so will a combined record's JSON", adding "though the records stay
-    combined" only when every one of those combinations keeps its records.
-    The change is made only on its yes, once
+    you typed will be lost.", each with **Change and remove edits**; and, for an
+    answer that combines records the reviewer edited, "The combined record is
+    made from your files, so the edits you made to the records in it are not
+    used. What you typed will be lost.", with **Combine and remove edits**. The
+    wording says edits, plural: one edit can change many fields. The change is made only on its yes, once
     the confirm has closed, and the action then resolves as the screen's
     does (`Changed`), so its caller can move focus; Cancel changes nothing
     and resolves `Cancelled`. So no control knows of the confirm: the row's select
@@ -1233,22 +1261,19 @@ The importer has no HTTP wire union to derive, so there is no separate
     is delivered behind its status (`useApplyingChoiceStatus`, below), once
     the reviewer has said yes, if asked. Its test pins a change asked about and
     not, Cancel and yes with the outcome each resolves,
-    the wording for one record and several, a reset and a pick, a record
-    taken out of an edited combination and of one not edited, a kept record's
-    change, and the one actions object; and, for a change that lands many records'
+    the wording for one record and several, a reset and a pick, an answer
+    that combines an edited record, and the one actions object; and, for a change that lands many records'
     references elsewhere, the status shown before the change is delivered
     and, with the action unresolved, until the review is another, none below the threshold, none on
     Cancel and shown on the yes before the change is delivered, and the
     status a modal dialog that has closed by the time the action resolves.
   - `choice-change-confirm-scope.ts` — `ChoiceChangeConfirmScope`, a
     tagged union of what a choice change asks about, holding what its
-    wording says, and `makeConfirmScope({ review, change, editsRemoved })`,
-    `None` when it asks nothing: the edits it removes, of the one record
-    it names (`Record`, or `KeptRecord` when records are combined into it),
-    of the several it names (`Records`), or of records after them into the
-    same existing record too (`RecordsAndLaterRecords`); else the records
-    it takes out of combinations whose kept records are edited
-    (`TakenOutOfCombination`, those kept records named).
+    wording says, and `makeConfirmScope(change, editsRemoved)`,
+    `None` when it removes no edit: the edits it removes, of the one record
+    it names (`Record`), of the several it names (`Records`), of records
+    after them into the same existing record too (`RecordsAndLaterRecords`),
+    or of records an answer combines (`SamePersonAnswer`).
   - `use-applying-choice-status.ts` — `useApplyingChoiceStatus`, which
     delivers a choice change that is slow to apply behind its status. Its
     `deliverBehindStatusIfSlow` delivers a change at once unless it lands
@@ -1299,193 +1324,19 @@ The importer has no HTTP wire union to derive, so there is no separate
     the existing-record picker's lists hold their dialog with it, each
     unpacking it under its own names (`openRecordSheet`,
     `openExistingRecordPicker`).
-  - **Combining imported records.** Several imported records of one person
-    are combined in the combine dialog, and from then on the page shows them as
-    one kept record and the records combined into it.
-    - `combine-records-dialog/combine-records-button.tsx` — `CombineRecordsButton`,
-      "Combine Patient records…" (`combineRecordsLabel`, the one place the
-      words are): a link in the heading of a Patient or
-      Practitioner group of the people's section (the group's `menu` slot),
-      and under the Needs a decision heading for a type with a card there,
-      as tall as a tap needs (`--tap-target`).
-      It is offered only while two or more records of the type can be
-      combined (importer-core's `combineCandidatesOfType`), holds whether its
-      dialog is open, and combines through the import's
-      `combineIncomingRecords` (`useImportActions`), which the provider
-      delivers without asking: the dialog says what the combination replaces.
-    - `people-section/people-section.tsx`'s `PeopleGroup` opens the same
-      dialog from a row's select, with that record ticked
-      (`initiallyTickedKeys`), and shows it (`useRecordDialog`), so the row
-      takes no plan. A row offers it while its record and another of the
-      type, anywhere in the import, can be combined. Focus goes back to the
-      select, or to the section's heading when the row is gone.
-    - `combine-records-dialog/combine-records-dialog.tsx` — `CombineRecordsDialog`,
-      a `Dialog` titled "Combine imported records", in two steps, the first as
-      wide as the page's other pickers (`width="column"`), the second the
-      screen's, each a section named by its `h3` heading under the
-      dialog's `h2` title. First,
-      "Tick the Patient records that are the same", what combining does, and
-      every record of the type that is combined into no other, a checkbox
-      each, in one card with a row to a record as the existing-record
-      picker lists its own: its title, for a Patient its birth date and
-      gender (`RowText.personDetailIfAny`, which tell two people of one
-      name apart), "Imported" and each of its files in a chip (those of
-      the records combined into it too, `file-titles.tsx`), where it goes now
-      ("Saved as new", "Goes into the existing record …", "Not added",
-      "Needs a decision"), and how many records are combined into it. Once
-      two or more are ticked, the record the others are combined into is
-      tagged "Kept" (`recordsToCombineOf`). A record with an identifier
-      match on the server that may be its own is listed but cannot be
-      ticked, and says why and what to choose instead, which its checkbox
-      announces (`aria-describedby`). When two ticked records say they are
-      different people (`different-entities-ticked.ts`'
-      `differentEntitiesTickedOf`, every pair compared, fhir-r4's
-      `EvidenceOfDifferentEntities.betweenResources`: for Patients, birth
-      dates on different days; for them and Practitioners, names at odds), a warning over the actions says so, "Tyra
-      Banks from a.har and Tyra Banks from d.har have different birth
-      dates. Combine them only if they are the same person."
-      (`differentEntitiesWarning`), each pair named once, the pairs with
-      the same first record and evidence in one sentence ("… has a
-      different birth date from … and …"); it warns, and the records can still
-      be combined. While the combined record's JSON holds what the reviewer typed,
-      a warning there says "You changed the combined record's JSON.
-      Changing which records are ticked makes the combined record again and
-      replaces what you typed." The action reads "Tick two or more records",
-      disabled, until two are ticked, then **Check the combined record**.
-      Second, "Check the combined record": where the records go once
-      combined (`combinedRecordJsonLine`, naming the existing record, or the
-      kept record when nothing is added, and saying the JSON shows the
-      identifiers of all of them, which cannot be changed), how the JSON
-      was made (`madeFromLine`: the record listed first stands, except that
-      a fuller name stands for the shorter names it covers and mixed case
-      for capitals, then "Not used
-      lists what was left out." when it lists anything), the
-      different-people warning again, then **Not used**
-      (`values-set-aside-list.tsx`, nothing when the JSON sets nothing
-      aside): a line for each field, reason and value that
-      stands among core's `valuesSetAside`, naming each record that states
-      a value set aside ("gender: female is used; male from Tyra Banks from
-      b.har is not.", `values-set-aside-lines.ts`' `valuesSetAsideLinesOf`,
-      the wording's `valuesSetAsideLine`) by what it writes: "… and the
-      records combined into it" for a record with records combined into it,
-      "… as it goes into the existing record T. Banks" for the kept record
-      going there, and a line for each thing
-      another record's identifiers lack, which keeps them out of the JSON
-      and the write ("identifier: 12345 from Tyra Banks from b.har is not
-      added: it has no system.", `identifiersNotAddedLine`), each value as a field's entry reads
-      (`field-value-text.ts`' `shownEntryOfWire`, a name from its parts
-      with its titles and suffixes, from its text only with neither a given
-      nor a family name; a name that is the one its record goes by is
-      said once, as the record: "covers Tyra Banks from a.har"), and each value whole as
-      JSON under **Show values** when one is an object or cut short, two
-      values from one record labelled by what the line shows of each, and
-      numbered, "(1)", "(2)", when those read alike; past
-      five lines the first four show and the rest fold under "Show all
-      N". Then the combined record's JSON to edit ("Combined record JSON",
-      `ResourceJsonField` over a `useResourceEditDraft`) and, beside it or
-      under it below 768px, "Made from" (its heading lines also say the JSON
-      is an edit to the kept record, which stays when a record is taken
-      back out of the combination and which an existing record chosen for the
-      kept record later removes): each ticked record under its name,
-      read only as reviewed, one open at a time (`<details name>`), at
-      first the first record combined into the kept one, which the combined
-      record's JSON starts from unless it goes into an existing record
-      (then the lines say it starts from what the kept record writes
-      there). Above
-      the actions it says when the records could not be combined and the
-      JSON is the kept record's alone but for the others' identifiers
-      (`isCombined` false, in place of how the JSON was made), when the JSON
-      replaces edits of
-      ticked records, and why an edit is refused (the resource editor's
-      rules, so the identifiers cannot be changed). **Combine records**
-      delivers one `IncomingRecordsCombined`: the first ticked record in the
-      import is the kept one (`recordsToCombineOf`; the reviewer is never
-      asked), the others are combined into it, and the JSON is its edit,
-      with the kept record's own identifiers alone (importer-core's
-      `editOfTerminalFrom`: the combination writes the others'); when
-      that is what the record writes with no edit, none is sent, which
-      clears an edit it had. Back goes to the list with the ticks as they
-      were and keeps the step, hidden, with what was typed, so going on
-      shows it again; a tick changed makes the combined record anew. Cancel,
-      Escape, the × and a click outside change nothing: at once while the
-      JSON is as made, else after "Close and lose what you typed?",
-      "Nothing is combined, and what you typed in the combined record's
-      JSON will be lost." (**Close and lose changes**), a `ConfirmDialog` beside
-      the dialog; an Escape the browser closes the dialog on without letting
-      it be refused asks the same once it has closed, and shows the dialog
-      again with focus back in the JSON (react-tundraish's `Dialog`); an
-      Escape the browser applies to the confirm and the dialog together
-      closes the confirm only; the step tells the dialog, as the JSON changes, whether
-      it holds what was typed (`isChangedFromSeed`). The combined record is read off the
-      plan once per selection, when the second step opens
-      (`synthesizedCombinationOf`), never as the reviewer types. Focus is on the
-      first checkbox still to tick, then on the JSON (the step opening
-      at its top), and back on the
-      link or the select when the dialog closes; a combination that leaves fewer than two
-      records to combine takes the link away, and focus then goes to the
-      heading over it (`fallbackFocus`).
-    - A combined record's row says where it goes in its reason line, in place
-      of its tag ("Combined into Tyra Banks from a.har, which is saved as
-      new", `wording/combined-record-text.ts`' `combinedIntoTextOf`, read off
-      `ImportPlan.terminalChoiceOf`: "…which goes into the existing record
-      …", "…which is not added", "…which needs a decision"), and shows that
-      choice first in its select ("Combine into Tyra Banks from a.har", there to show:
-      only the dialog makes it). Its label is `Open` while nothing is
-      decided for its kept record. Its card says the same sentence under
-      its meta line, then how the record leaves the merge ("Choose another
-      option to take this record out of the combination.",
-      `combinedIntoTextWithWayOutOf`), with the kept record its first option, selected
-      (`combined-into-kept-option-card.tsx`), and is not open: the page asks
-      at the kept record. Its sheet has "Combine into this imported record",
-      selected, over the same two sentences (`record-choice/combined-into-kept-option.tsx`),
-      no links into the JSON editor (`RecordEditLinks` shows nothing), and
-      `record-edit/edit-kept-record-note.tsx` in their place: only
-      its identifiers go with the record it is combined into, wherever that
-      goes, so
-      the kept record, a link that shows it in the sheet, is where to
-      edit. Any other choice takes a
-      record out of the combination, and asks first when the kept record is
-      edited (`ImportActionsProvider`); nothing changes which record is kept.
-    - A kept record's row counts the records combined into it ("1 record
-      combined into it"), and its card and sheet list them under "Combined into
-      this record" (`combined-records-list.tsx`,
-      `record-sheet/combined-records/combined-records-section.tsx`). A row's
-      dependencies key in the plan page memo holds the kept record's entry,
-      or the combined records' entries.
-    - A record combined into one nothing is decided for is one decision, at
-      the kept record: the write bar's "N records need a decision", the
-      record its button goes to, and the summary card's "N open" read
-      `ImportPlan.keysToDecide`. A line of counts says "combined" for
-      `CombinedIntoNewRecord`, and for `CombinedIntoUndecidedRecord`, a
-      record combined into one that still needs a decision; labels that
-      share a count word are one part (`labelPartsOf`), so a group's line,
-      a file's line and the summary card agree on what is open. The summary
-      card and the written counts leave the combined records out.
-    - `resource-editor/use-resource-edit-draft.ts` — `useResourceEditDraft`,
-      the draft of an edit of one resource (its text, seeded once, whether
-      it is other than seeded, `isTextChanged`, and `isChangedFromSeed` for
-      a text about to be set, so a holder learns it in the same update, the
-      refusal of the last try to keep it, `tryKeepText`), which the
-      resource editor and the combine dialog both hold, and
-      `resource-json-field.tsx`' `ResourceJsonField`, the mono `<textarea>`
-      both show it in.
-    - Their tests: `combine-records-dialog/combine-records-dialog.test.tsx`
-      (the two steps, the record that cannot be ticked, the seed JSON for
-      three records, an edit, the event, no edit when nothing is added, a
-      refused identifier change, Back and Cancel, the combined record made
-      once per selection, the different-people warning, the ask before
-      closing over typed JSON by each way out, the line that a tick change
-      replaces what was typed, the step headings, the values not used, and
-      the link); `combine-records-dialog/values-set-aside-list.test.tsx`
-      (the lines of values set aside read off a real combination, an
-      identifier without a system not added, none for records that agree,
-      the fold past five lines and Show values);
-      `people-section/people-section.test.tsx` (from a row: the record
-      ticked, focus, the combination, which rows offer it);
-      `wording/combined-record-text.test.ts`;
-      the rows', cards' and sheet's tests for each choice a kept record can
-      have; and in `importer-screen.test.tsx` three files of one person
-      combined into one written Patient that the same files then match.
+  - `resource-editor/use-resource-edit-draft.ts` — `useResourceEditDraft`,
+    the draft of an edit of one resource: its text, seeded once, whether it is
+    other than seeded (`isTextChanged`), the refusal of the last try to keep
+    it, and `tryKeepText`. `resource-json-field.tsx`' `ResourceJsonField` is
+    the mono `<textarea>` a resource's JSON is edited in.
+  - A record combined into another counts as "combined" in a line of counts
+    (`labelPartsOf`), not on the summary card nor in what is written. The
+    records a same-person question asks about are one decision
+    (`ImportPlan.keysToDecide`), which the write bar and the summary card's
+    "N open" count; the card's Needs a decision count is of records.
+    The kept record's sheet lists the others under "Combined into this
+    record" (`combined-records-section.tsx`), and a row's dependencies key in
+    the plan page memo holds its question beside its answer.
   - `existing-picker/existing-picker.tsx` — the **existing-record picker**: point an
     incoming Patient or Practitioner at an existing record Find candidates did
     not offer. It opens for a record of a type an existing-record query can
@@ -2228,7 +2079,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/automatic-choice-records/resource-type-group/resource-type-rows.test.ts`
   pins a page of listed rows (6, then 20 more) and of folded rows (750 at a
   time), each to the last, and none more after exactly one page, and a
-  record combined into an undecided one counted as combined, not open; `plan/wording/reason-tag.test.ts` and
+  record combined into another counted as combined; `plan/wording/reason-tag.test.ts` and
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record), and the
   suggestion reason a sheet says for a record that needs a decision and
@@ -2298,7 +2149,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   lines and picked-file count, and
   `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per
   record that needs a decision, under its DOM id, its title opening its
-  record's sheet but not while the write is in flight;
+  record's sheet but not while the write is in flight, and a same-person
+  question's card before them;
   `plan/automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.test.tsx` renders a row suggested new, whose text
   opens its record's sheet, an
   identity match's update, each with its choices only and its link into

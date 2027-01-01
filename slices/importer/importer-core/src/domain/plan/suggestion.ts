@@ -40,20 +40,38 @@ interface MergeChanges {
  *   does.
  * - `MatchCertain` also: what the merge changes of the server record
  *   ({@link MergeChanges}).
- * - `NamesNoPatient` and `NoMatch`: nothing.
+ * - `AskedWhetherSamePerson`, `NamesNoPatient` and `NoMatch`: nothing. The
+ *   first is a record of a same-person question
+ *   (`SamePersonQuestion.questionsAbout`), whose answer decides it.
+ * - `SamePersonMayBeExisting`: `existingRecords`, the server records matched
+ *   to the records it may be one person with, though none matches it
+ *   (`SamePersonQuestion.existingRecordsOfGroupByKey`).
  */
 type Reason = Data.TaggedEnum<{
   MatchCertain: MergeChanges & {
     readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>
   }
   MatchNotCertain: { readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> }
+  SamePersonMayBeExisting: {
+    readonly existingRecords: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
+  }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  AskedWhetherSamePerson: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NamesNoPatient: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoMatch: Record<never, never>
 }>
 
-const { MatchCertain, MatchNotCertain, NamesNoPatient, NoMatch, $match } = Data.taggedEnum<Reason>()
+const {
+  AskedWhetherSamePerson,
+  MatchCertain,
+  MatchNotCertain,
+  NamesNoPatient,
+  NoMatch,
+  SamePersonMayBeExisting,
+  $match,
+} = Data.taggedEnum<Reason>()
 
 type MatchCertain = ReturnType<typeof MatchCertain>
 type MatchNotCertain = ReturnType<typeof MatchNotCertain>
@@ -82,6 +100,8 @@ const reasonForMatches = (
 const matchesOf: (reason: Reason) => readonly ResourceMatch.Type[] = $match({
   MatchCertain: ({ matches }) => matches,
   MatchNotCertain: ({ matches }) => matches,
+  SamePersonMayBeExisting: () => [],
+  AskedWhetherSamePerson: () => [],
   NamesNoPatient: () => [],
   NoMatch: () => [],
 })
@@ -98,44 +118,69 @@ const make = (choice: Option.Option<RecordChoice.Type>, reason: Reason): Type =>
   reason,
 })
 
-/** A reason the reviewer is asked about a record for ({@link isAskedOfReviewer}). */
+/** A reason the reviewer is asked about a record alone for ({@link isAskedOfReviewer}). */
 type AskedOfReviewerReason = Extract<
   Reason,
-  { readonly _tag: 'MatchNotCertain' | 'NamesNoPatient' }
+  { readonly _tag: 'MatchNotCertain' | 'SamePersonMayBeExisting' | 'NamesNoPatient' }
 >
 
 /**
- * Whether the reviewer is asked about a record suggested for `reason`, which
- * lists it under Needs a decision.
+ * Whether the reviewer is asked about a record suggested for `reason` on a
+ * card of its own, under Needs a decision. One asked about with others
+ * (`AskedWhetherSamePerson`) is on its question's card.
  */
 const isAskedOfReviewer = (reason: Reason): reason is AskedOfReviewerReason =>
   $match(reason, {
     MatchCertain: () => false,
     MatchNotCertain: () => true,
+    SamePersonMayBeExisting: () => true,
+    AskedWhetherSamePerson: () => false,
     NamesNoPatient: () => true,
     NoMatch: () => false,
   })
 
+/** Whether a record suggested for `reason` is the reviewer's to decide: on a card of its own ({@link isAskedOfReviewer}), or on its question's (`AskedWhetherSamePerson`). */
+const isLeftToReviewer = (reason: Reason): boolean =>
+  isAskedOfReviewer(reason) || reason._tag === 'AskedWhetherSamePerson'
+
 /**
  * Whether a record suggested for `reason` keeps an import with no reviewer
  * from writing anything: one asked of the reviewer whose answer decides
- * which server record it merges into. A record that names no patient does not: it is suggested Don't add, which
- * writes nothing of it.
+ * which server record it merges into. A record that names no patient does
+ * not: it is suggested Don't add, which writes nothing of it. Nor does one
+ * that may be one person with another: with nobody to ask, each is saved as
+ * their own ({@link isSavedAsNewWithNoReviewer}).
  */
 const blocksImportWithNoReviewer: (reason: Reason) => boolean = $match({
   MatchCertain: () => false,
   MatchNotCertain: () => true,
+  SamePersonMayBeExisting: () => false,
+  AskedWhetherSamePerson: () => false,
+  NamesNoPatient: () => false,
+  NoMatch: () => false,
+})
+
+/** Whether a record suggested for `reason`, which leaves it undecided, is saved as new by an import with no reviewer: one that may be one person with another record of the import. */
+const isSavedAsNewWithNoReviewer: (reason: Reason) => boolean = $match({
+  MatchCertain: () => false,
+  MatchNotCertain: () => false,
+  SamePersonMayBeExisting: () => true,
+  AskedWhetherSamePerson: () => true,
   NamesNoPatient: () => false,
   NoMatch: () => false,
 })
 
 export {
+  AskedWhetherSamePerson,
   blocksImportWithNoReviewer,
   isAskedOfReviewer,
+  isLeftToReviewer,
+  isSavedAsNewWithNoReviewer,
   make,
   matchesOf,
   NamesNoPatient,
   NoMatch,
   reasonForMatches,
+  SamePersonMayBeExisting,
 }
 export type { AskedOfReviewerReason, MatchCertain, MatchNotCertain, MergeChanges, Reason, Type }

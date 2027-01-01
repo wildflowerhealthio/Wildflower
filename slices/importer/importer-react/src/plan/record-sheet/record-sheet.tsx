@@ -1,16 +1,12 @@
 // oxlint-disable import/max-dependencies -- the sheet lays out its heading, its six sections, its edit links, the picker and the editor, each a file of its own
-import {
-  type RecordKey,
-  RecordKeyed,
-  IncomingResource,
-} from '@wildflowerhealthio/importer-core/domain'
+import { type RecordKey, IncomingResource } from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
-import type { JSX } from 'react'
+import { type JSX, useState } from 'react'
 
 import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
-import * as CombinedRecordText from '../wording/combined-record-text.ts'
+import { goToCard } from '../go-to-card.ts'
 import * as RecordText from '../wording/record-text.ts'
 import type { ReferencedRecords } from '../wording/row-text.ts'
 import { ChangedFieldsSection } from './changed-fields/changed-fields-section.tsx'
@@ -19,7 +15,6 @@ import { WrittenReferenceDetails } from './details/written-reference-details.tsx
 import { IncomingReferenceCountsSection } from './incoming-reference-counts/incoming-reference-counts-section.tsx'
 import { OutgoingReferencesSection } from './outgoing-references/outgoing-references-section.tsx'
 import { RecordChoiceSection } from './record-choice/record-choice-section.tsx'
-import { EditKeptRecordNote } from './record-edit/edit-kept-record-note.tsx'
 import { RecordEditLinks } from './record-edit/record-edit-links.tsx'
 import { RecordSheetHeading } from './record-sheet-heading.tsx'
 import { ResourceEditor } from './resource-editor/resource-editor.tsx'
@@ -59,6 +54,10 @@ interface RecordSheetProps {
  * section reads what it shows, and whether it shows, in a hook of its own.
  *
  * @remarks
+ * A record in a combination has no edit links: its question's card holds the
+ * combined record's JSON. The link to that card closes the sheet first, so
+ * the page is no longer inert when the card takes focus.
+ *
  * The page titles every record once (`useReferencedRecords`); the sheet's
  * hook (`useRecordSheetModel`) works out the record's referrers, which the
  * sections read, the existing-record picker its choice opens, and the
@@ -83,12 +82,21 @@ const RecordSheet = ({
     openResourceEditor,
     resourceEditor,
     handleSwitchActiveRecord: handleFollowReference,
-    keptEntryIfCombined,
+    isInCombination,
     otherConstituents,
   } = useRecordSheetModel(switchActiveRecord, review, referencedRecords, resolved)
+  const [cardToGoTo, setCardToGoTo] = useState<Option.Option<string>>(Option.none())
+  const handleClosed = (): void => {
+    onClosed()
+    if (Option.isSome(cardToGoTo)) goToCard(cardToGoTo.value)
+  }
   return (
     <>
-      <Dialog open onClose={onClosed} title={IncomingResource.resourceTypeOf(resolved)}>
+      <Dialog
+        open={Option.isNone(cardToGoTo)}
+        onClose={handleClosed}
+        title={IncomingResource.resourceTypeOf(resolved)}
+      >
         <div className={styles['record-sheet']}>
           <RecordSheetHeading
             ref={recordSheetTitleRef}
@@ -101,6 +109,9 @@ const RecordSheet = ({
             review={review}
             resolved={resolved}
             openExistingRecordPicker={openExistingRecordPicker}
+            onGoToCard={(domId) => {
+              setCardToGoTo(Option.some(domId))
+            }}
           />
           <CombinedRecordsSection
             now={review.readAt}
@@ -119,23 +130,13 @@ const RecordSheet = ({
             resolved={resolved}
             switchActiveRecord={handleFollowReference}
           />
-          <RecordEditLinks
-            record={resolved}
-            isReadingAgain={isReadingAgain}
-            openResourceEditor={openResourceEditor}
-            titleRef={recordSheetTitleRef}
-          />
-          {keptEntryIfCombined.pipe(
-            Option.map((kept) => (
-              <EditKeptRecordNote
-                key="edit-kept-record"
-                keptRecord={CombinedRecordText.recordFromFileOf(review.readAt, review, kept)}
-                openKeptRecord={() => {
-                  handleFollowReference(RecordKeyed.keyOf(kept))
-                }}
-              />
-            )),
-            Option.getOrNull
+          {isInCombination ? null : (
+            <RecordEditLinks
+              record={resolved}
+              isReadingAgain={isReadingAgain}
+              openResourceEditor={openResourceEditor}
+              titleRef={recordSheetTitleRef}
+            />
           )}
           <WrittenReferenceDetails literalReference={recordLiteralReference} />
         </div>

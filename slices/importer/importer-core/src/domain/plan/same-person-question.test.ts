@@ -117,14 +117,16 @@ const questionsAbout = (
       gradeOfPatientMatch: Option.none(),
     }),
   }
-  return SamePersonQuestion.questionsAmong(
-    records.map((record) =>
-      RecordWithMatches.make(
-        record,
-        keysHeldByServer.some((key) => RecordKeyed.sameKey(key, record)) ? [serverMatch] : []
-      )
-    ),
-    recordReferences
+  return SamePersonQuestion.questionsAbout(
+    SamePersonQuestion.groupsAmong(
+      records.map((record) =>
+        RecordWithMatches.make(
+          record,
+          keysHeldByServer.some((key) => RecordKeyed.sameKey(key, record)) ? [serverMatch] : []
+        )
+      ),
+      recordReferences
+    )
   ).map(({ recordKeys, presumedOnePerson, matchingPairs }) => ({
     askedAbout: recordKeys.map(fileNameOf),
     ticked: presumedOnePerson.map(fileNameOf),
@@ -147,7 +149,7 @@ const nadia = {
   birthDate: '1985-07-01',
 }
 
-describe('SamePersonQuestion.questionsAmong', () => {
+describe('SamePersonQuestion.questionsAbout', () => {
   it('should ask once about everyone who matches, straight or through another, with the likely ones ticked', () => {
     // Act & Assert
     expect(questionsAbout([pharmacy, lab, nadia, clinic, namesake])).toEqual([
@@ -246,6 +248,34 @@ describe('SamePersonQuestion.questionsAmong', () => {
         names.map((text) => ({ fileName: text, resourceType: 'Practitioner' as const, text }))
       )
     ).toMatchObject([{ askedAbout: names, ticked }])
+  })
+
+  it('should tick none of two doctors whose given names are only in the text beside their family name', () => {
+    // Arrange
+    const doctorNamed = (text: string): FileSetRecord.Type =>
+      fileSetRecordOf(
+        detached({
+          resourceType: 'Practitioner',
+          name: [{ family: 'Smith', text }],
+          identifier: [{ system: OTHER_SOURCE, value: text }],
+        }),
+        text,
+        text
+      )
+    const { records, recordReferences } = groupFileSetRecords(
+      ['Anna Smith', 'Ben Smith'].map(doctorNamed)
+    )
+
+    // Act
+    const questions = SamePersonQuestion.questionsAbout(
+      SamePersonQuestion.groupsAmong(
+        records.map((record) => RecordWithMatches.unmatched(record)),
+        recordReferences
+      )
+    )
+
+    // Assert
+    expect(questions).toMatchObject([{ presumedOnePerson: [] }])
   })
 
   it('should tick doctors who share a family name and could be one', () => {

@@ -13,7 +13,7 @@ import {
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Order } from 'effect'
+import { Array as Arr, Option, Order } from 'effect'
 
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as AutomaticChoiceRecordRows from '../automatic-choice-record-row/automatic-choice-record-rows.ts'
@@ -48,9 +48,10 @@ const LISTED_PAGING: Paging = { firstPageSize: 6, pageSize: 20 }
  */
 const FOLDED_PAGING: Paging = { firstPageSize: 750, pageSize: 750 }
 
-/** Whether the reviewer changed a row's choice or edited its record: such a row sorts first. */
+/** Whether the reviewer changed a row's choice or edited its record: such a row sorts first. Not one an answer combines, whose edit is the combined record. */
 const isChangedOrEdited = (row: Row): boolean =>
-  RecordReviewed.isChanged(row) || RecordReviewed.isEdited(row)
+  Option.isNone(row.combinedByAnswer) &&
+  (ReasonTag.isChoiceChanged(row) || RecordReviewed.isEdited(row))
 
 /**
  * Whether a row is folded away as the same as an existing record: its

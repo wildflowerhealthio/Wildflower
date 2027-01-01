@@ -89,5 +89,5 @@ const of = (resolution: PlanResolution.Type): Type => {
 const isNothingToWrite = (write: Type): boolean =>
   write._tag === 'Ready' && write.resources.length === 0
 
-export { isNothingToWrite, match, of }
+export { Blocked, isNothingToWrite, match, of }
 export type { Type }

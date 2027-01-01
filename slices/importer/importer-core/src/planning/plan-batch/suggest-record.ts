@@ -31,7 +31,15 @@ interface SuggestionFacts {
   readonly differencesMemo: DifferencesMemo.Type
   /** The memo what has accumulated into existing is applied through. */
   readonly contributionsMemo: ContributionsMemo.Type
+  /** Why the record may be one person with others of the import, when it may (`suggestPlan`). */
+  readonly reasonIfMayBeSamePerson: Option.Option<SamePersonReason>
 }
+
+/** A reason a record with no match is left undecided for another record of the import. */
+type SamePersonReason = Extract<
+  Suggestion.Reason,
+  { readonly _tag: 'AskedWhetherSamePerson' | 'SamePersonMayBeExisting' }
+>
 
 /**
  * The differences of the record's resource (`IncomingResource.resourceOf`)
@@ -104,7 +112,9 @@ const choiceSuggestedFor = (
  *      difference fills one), the reason holding what the merge changes.
  *   2. No: Needs a decision, nothing pre-selected. Why none is
  *      certain is each match's basis to say.
- * - It has no match. Is it missing its patient (`patientSubjectOfRecord`)?
+ * - It has no match. May it be one person with another record of the
+ *   import? Then nothing is pre-selected, and the reviewer is asked.
+ * - Else, is it missing its patient (`patientSubjectOfRecord`)?
  *   3. Yes: Needs a decision, Don't add pre-selected, so a record no
  *      patient's view would show is written only when the reviewer says so,
  *      and a capture full of them does not hold up the import. A type that
@@ -123,10 +133,14 @@ const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
     return Suggestion.make(choiceSuggestedFor(facts, reason), reason)
   }
 
+  if (Option.isSome(facts.reasonIfMayBeSamePerson)) {
+    return Suggestion.make(Option.none(), facts.reasonIfMayBeSamePerson.value)
+  }
+
   return PatientSubject.isMissing(patientSubjectOfRecord(recordWithMatches.record))
     ? Suggestion.make(Option.some(RecordChoice.DontAdd()), Suggestion.NamesNoPatient())
     : Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
 }
 
 export { suggestRecord }
-export type { SuggestionFacts }
+export type { SamePersonReason, SuggestionFacts }

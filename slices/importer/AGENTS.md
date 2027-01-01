@@ -69,12 +69,15 @@ Part of the offline FHIR HAR importer epic (#489).
   one (`RecordChoice.CombineIntoIncomingRecord`). It combines identity
   alone and takes no field. Records combined together are the **constituents** of
   one record; one of them is **terminal** (`ImportPlan.terminalEntryOf`),
-  and its choice decides where they all go.
+  and its choice decides where they all go. Only the answer to a
+  same-person question makes one.
 - **Same-person question**: which of a group of incoming records are one
   person (`SamePersonQuestion`). It is asked once for all the Patients, or all
   the Practitioners, of an import that match each other, straight or through
   others, only when none of them has a match on the server. Those presumed to be one
-  start ticked.
+  start ticked. The plan follows the ticks from the start, and nothing is written
+  until the reviewer confirms them. One left unticked is an ordinary record,
+  with a choice of its own.
 - **Contribution**: what one incoming record brings to the existing record
   it merges into (`Contribution`). A merge that takes no field still
   contributes the record's identifiers.
@@ -282,7 +285,8 @@ sits above `http-extraction` and below every binding.
   several files bring of one entity become one incoming record, with one entry in
   the plan (`RecordKey` says when). Its candidates are found once on the server (`FindCandidates.findCandidatesOnServer`),
   and its entry holds one choice (save as new, merge into an existing
-  record, combine into another incoming record, or don't add) that every
+  record, combine into another incoming record by a same-person question's
+  answer, or don't add) that every
   reference to it lands on when the plan
   is resolved. No format links
   anything itself: a format's job is to make each resource name its

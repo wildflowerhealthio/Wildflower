@@ -10,6 +10,7 @@ import { Either, Array as Arr, FastCheck as fc, HashSet, Option, pipe, type Reco
 import {
   LogicalReferenceMap,
   ImportPlan,
+  PlanEntry,
   type IncomingRecord,
   IncomingResource,
   type FileSetRecord,
@@ -33,13 +34,10 @@ import {
   storedBrown,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import { planOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { planAsSuggestedOf, planOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { answerSamePersonQuestion } from '../answer-same-person-question.ts'
 import { otherRecordCollidingWith } from '../choose-existing.ts'
-import {
-  combineCandidatesOfType,
-  combineIncomingRecords,
-  recordsToCombineOf,
-} from '../combine-incoming-records.ts'
+import { combineIncomingRecords, recordsToCombineOf } from '../combine-incoming-records.ts'
 
 /**
  * A generated import for the properties of resolving a plan again and
@@ -376,6 +374,45 @@ const generatedImportArbitrary: fc.Arbitrary<GeneratedImport> = fc.record({
 const generatedPlanOf = ({ fileSetRecords, server }: GeneratedImport): ImportPlan.Type =>
   planOf(fileSetRecords, candidatesByGenerated(server), externalReferenceTargetsByGenerated(server))
 
+/** The plan of `generated`'s file-set records with its same-person questions, on a server that holds nothing, so that every group of matching people is asked about. */
+const generatedPlanAskingOf = ({ fileSetRecords }: GeneratedImport): ImportPlan.Type =>
+  planAsSuggestedOf(fileSetRecords)
+
+/** An answer to one of a generated plan's questions: to the `question`th, counted round, ticking the records whose place in it is a bit of `ticks`, the combined record edited when `isEdited`. */
+interface AnswerStep {
+  readonly question: number
+  readonly ticks: number
+  readonly isEdited: boolean
+}
+
+const answerStepArbitrary: fc.Arbitrary<AnswerStep> = fc.record({
+  question: fc.nat({ max: 3 }),
+  ticks: fc.nat({ max: 63 }),
+  isEdited: fc.boolean(),
+})
+
+/** `plan` after `step`; `plan` itself when it asks nothing. */
+const afterAnswerStep = (
+  plan: ImportPlan.Type,
+  { question: at, ticks, isEdited }: AnswerStep
+): ImportPlan.Type =>
+  pipe(
+    pickOf(plan.samePersonQuestions, at),
+    Option.flatMap(({ question: { recordKeys } }) =>
+      Option.flatMap(Arr.head(recordKeys), (first) =>
+        answerSamePersonQuestion(plan, first, {
+          onePerson: recordKeys.filter((_, place) => Math.floor(ticks / 2 ** place) % 2 === 1),
+          editOfCombined: isEdited
+            ? Option.flatMap(ImportPlan.get(plan, first), (entry) =>
+                pickOf(EDITS[IncomingResource.resourceTypeOf(entry)] ?? [], ticks)
+              )
+            : Option.none(),
+        })
+      )
+    ),
+    Option.getOrElse(() => plan)
+  )
+
 /**
  * One reviewer's step over a generated plan, as the Review machine takes
  * it: a choice for the record at `index` (by `option` among the choices its
@@ -449,7 +486,7 @@ const pickOf = <A>(options: readonly A[], option: number): Option.Option<A> =>
 
 /**
  * `plan` after one combination of incoming records: two of the records of
- * one type that can be combined (`combineCandidatesOfType`), or three when
+ * one type that can be combined, or three when
  * `option` is odd, starting at `index` among them counted round, the first
  * in merge order terminal (`recordsToCombineOf`). The terminal record
  * is edited by `option` among its type's edits when half of `option` is
@@ -463,9 +500,12 @@ const afterCombineStep = (
 ): ImportPlan.Type => {
   const combinableByType = Arr.dedupe(plan.entries.map(IncomingResource.resourceTypeOf))
     .map((resourceType) =>
-      combineCandidatesOfType(plan, resourceType)
-        .filter(({ refusal }) => Option.isNone(refusal))
-        .map(({ entry }) => entry)
+      plan.entries.filter(
+        (entry) =>
+          IncomingResource.resourceTypeOf(entry) === resourceType &&
+          !RecordReviewed.isCombinedIntoIncoming(entry) &&
+          !PlanEntry.hasIdentityMatchThatMayBeItsOwn(entry)
+      )
     )
     .filter((entries) => entries.length >= 2)
   return pipe(
@@ -539,11 +579,14 @@ const afterPlanStep = (
       })
 
 export {
+  afterAnswerStep,
   afterPlanStep,
+  answerStepArbitrary,
   BINARY_URL,
   generatedImportArbitrary,
+  generatedPlanAskingOf,
   generatedPlanOf,
   combineHeavyPlanStepArbitrary,
   planStepArbitrary,
 }
-export type { GeneratedImport, PlanStep }
+export type { AnswerStep, GeneratedImport, PlanStep }

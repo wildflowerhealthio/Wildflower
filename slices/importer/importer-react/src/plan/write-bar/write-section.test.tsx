@@ -1,4 +1,6 @@
+// oxlint-disable import/max-dependencies -- renders the section beside the cards its link goes to, from plans built here
 import { act, cleanup, type RenderResult, screen, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
 import {
   ImportPlan,
   PlanEntry,
@@ -15,6 +17,8 @@ import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { fileSetTitleOf } from '../file-set-title.ts'
+import { samePersonQuestionCardDomId } from '../manual-inspection-record-card-ids.ts'
+import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   emptyPickedFile,
@@ -24,6 +28,7 @@ import {
   planOfEntries,
   probableMatch,
   reviewedPlanOf,
+  STORED_TYRA,
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
@@ -40,7 +45,7 @@ import {
   READING_AGAIN_MESSAGE,
   READ_SERVER_AGAIN_LABEL,
   settingsNotAppliedMessage,
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   WOULD_REPLACE_STORED_RECORDS_MESSAGE,
   WRITE_BUTTON_LABEL,
   writeFailureMessage,
@@ -237,29 +242,50 @@ describe('WriteSection', () => {
     const status = screen.getByRole('status')
     expect({
       status: status.textContent,
-      goToRecord: screen.queryAllByRole('button', { name: needsADecisionLabel(1) }).length,
+      goToRecord: screen.queryAllByRole('button', { name: decisionsToMakeLabel(1) }).length,
       writeDisabled: writeButton().disabled,
       describedByStatus: descriptionOf(writeButton()) === status,
     }).toEqual({
-      status: needsADecisionLabel(1),
+      status: decisionsToMakeLabel(1),
       goToRecord: 1,
       writeDisabled: true,
       describedByStatus: true,
     })
   })
 
-  it('counts one decision for a record merged into a record that needs one', () => {
-    const merged = reviewedPlanOf(combinedPairOf(Option.none()).plan)
+  it('counts one decision for the records a same-person question asks about, and goes to its card, before a record’s that comes first in the plan', async () => {
+    // Arrange — a record that needs a decision, then two Tyras asked about together
+    const { asked } = combinedPairOf()
+    const nadia = needingDecision(
+      incomingRecordOf(tyraWire({ name: [{ family: 'Okoro', given: ['Nadia'] }] }), 'Nadia Okoro'),
+      [probableMatch(STORED_TYRA)]
+    )
+    const review = reviewedPlanOf(
+      ImportPlan.make({
+        ...planOfEntries([nadia, ...asked.entries]),
+        samePersonQuestions: asked.samePersonQuestions,
+      })
+    )
+    // jsdom has no `scrollIntoView`
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    renderInPlanContexts(<ManualInspectionRecords review={review} />)
+    renderSection(review)
 
-    renderSection(merged)
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: decisionsToMakeLabel(2) }))
 
+    // Assert
     expect({
-      // Anchored to a presence: nothing is decided for either of the two records.
-      undecided: merged.write._tag === 'Blocked' ? merged.write.undecided.length : 0,
-      keysToDecide: ImportPlan.keysToDecide(merged.plan).length,
-      status: screen.getByRole('status').textContent,
-      goToRecord: screen.queryAllByRole('button', { name: needsADecisionLabel(1) }).length,
-    }).toEqual({ undecided: 2, keysToDecide: 1, status: needsADecisionLabel(1), goToRecord: 1 })
+      scrolledTo: scrollIntoView.mock.contexts.map((card) =>
+        card instanceof HTMLElement ? card.id : null
+      ),
+      focused: document.activeElement?.getAttribute('aria-label'),
+    }).toEqual({
+      scrolledTo: [samePersonQuestionCardDomId(0)],
+      focused: 'Tyra Banks from a.har',
+    })
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 
   it("announces each state from one status line, the card's, there in every state", () => {
@@ -275,10 +301,10 @@ describe('WriteSection', () => {
     })
 
     expect({ first: first.map((status) => status.textContent), states }).toEqual({
-      first: [needsADecisionLabel(1)],
+      first: [decisionsToMakeLabel(1)],
       states: [
         { sameLine: true, text: writeTally },
-        { sameLine: true, text: needsADecisionLabel(1) },
+        { sameLine: true, text: decisionsToMakeLabel(1) },
       ],
     })
   })
@@ -311,7 +337,7 @@ describe('WriteSection', () => {
         status: screen.getByRole('status').textContent,
         describedByStatus: descriptionOf(writeButton()) === screen.getByRole('status'),
         writeDisabled: writeButton().disabled,
-        goToRecord: screen.queryByRole('button', { name: needsADecisionLabel(1) }),
+        goToRecord: screen.queryByRole('button', { name: decisionsToMakeLabel(1) }),
       }
       cleanup()
       return shown
@@ -512,9 +538,9 @@ describe('WriteSection', () => {
     expect({
       descriptions: descriptions.map((description) => description?.textContent),
       distinctDescriptions: new Set(descriptions).size,
-      goToRecord: screen.getAllByRole('button', { name: needsADecisionLabel(1) }).length,
+      goToRecord: screen.getAllByRole('button', { name: decisionsToMakeLabel(1) }).length,
     }).toEqual({
-      descriptions: Array(2).fill(needsADecisionLabel(1)),
+      descriptions: Array(2).fill(decisionsToMakeLabel(1)),
       distinctDescriptions: 2,
       goToRecord: 2,
     })

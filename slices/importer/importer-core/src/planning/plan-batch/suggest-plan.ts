@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { HashMap, HashSet, Option } from 'effect'
 
 import {
   ContributionsMemo,
@@ -13,14 +14,18 @@ import {
   ImportPlan,
   type LogicalReferenceMap,
   PlanEntry,
+  type RecordKey,
+  RecordKeyed,
   type RecordReferences,
   type RecordWithMatches,
+  SamePersonQuestion,
+  Suggestion,
 } from '../../domain/index.ts'
 import {
   type MergeSequencesByExistingRecord,
   decideEntriesInMergeOrder,
 } from '../../merging/index.ts'
-import { suggestRecord } from './suggest-record.ts'
+import { type SamePersonReason, suggestRecord } from './suggest-record.ts'
 
 /**
  * The plan of `recordsWithMatches`. Every record is suggested from what the
@@ -30,6 +35,10 @@ import { suggestRecord } from './suggest-record.ts'
  * records (`DifferencesMemo.make`), the one every suggestion was measured
  * with, and the contributions memo the suggestions applied what had
  * accumulated into existing through (`ContributionsMemo.make`).
+ *
+ * It holds the same-person questions of the records
+ * (`SamePersonQuestion.questionsAbout`), each answered as presumed. Its records
+ * have no choice until the review starts (`withAnswersApplied`).
  *
  * @param recordsWithMatches - The import's records, in plan order, each
  *   beside its matches as graded (`gradeCandidatesOfImport`)
@@ -57,6 +66,16 @@ const suggestPlan = (
 ): ImportPlan.Type => {
   const differencesMemo = DifferencesMemo.make(recordsWithMatches)
   const contributionsMemo = ContributionsMemo.make()
+  const groups = SamePersonQuestion.groupsAmong(recordsWithMatches, recordReferences)
+  const questions = SamePersonQuestion.questionsAbout(groups)
+  const existingRecordsOfGroup = SamePersonQuestion.existingRecordsOfGroupByKey(groups)
+  const keysAskedAbout = HashSet.fromIterable(questions.flatMap(({ recordKeys }) => recordKeys))
+  const reasonIfMayBeSamePersonOf = (key: RecordKey.Type): Option.Option<SamePersonReason> =>
+    HashSet.has(keysAskedAbout, key)
+      ? Option.some(Suggestion.AskedWhetherSamePerson())
+      : Option.map(HashMap.get(existingRecordsOfGroup, key), (existingRecords) =>
+          Suggestion.SamePersonMayBeExisting({ existingRecords })
+        )
   /**
    * The entry made for the next record in merge order: the record with
    * matches and its suggestion, its differences measured with what has
@@ -73,6 +92,7 @@ const suggestPlan = (
         accumulatedIntoExisting,
         differencesMemo,
         contributionsMemo,
+        reasonIfMayBeSamePerson: reasonIfMayBeSamePersonOf(RecordKeyed.keyOf(recordWithMatches)),
       })
     )
   return ImportPlan.make({
@@ -81,6 +101,7 @@ const suggestPlan = (
     differencesMemo,
     contributionsMemo,
     externalReferenceTargetMatches,
+    samePersonQuestions: questions.map(SamePersonQuestion.answeredAsPresumed),
   })
 }
 

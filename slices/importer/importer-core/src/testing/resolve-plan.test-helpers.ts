@@ -1,7 +1,9 @@
 import { DateTime, Option } from 'effect'
 
 import * as ImportPlan from '../domain/plan/import-plan.ts'
-import type * as RecordChoice from '../domain/plan/record-choice.ts'
+import * as PlanEntry from '../domain/plan/plan-entry.ts'
+import * as RecordChoice from '../domain/plan/record-choice.ts'
+import * as Suggestion from '../domain/plan/suggestion.ts'
 import type * as FileSetRecord from '../domain/records/file-set-record.ts'
 import * as OnePerRecord from '../domain/records/one-per-record.ts'
 import * as RecordKeyed from '../domain/records/record-keyed.ts'
@@ -33,7 +35,7 @@ const NOW = DateTime.unsafeMake('2026-11-28T12:00:00Z')
  * graded (`gradeCandidatesOfImport`) and
  * suggested (`suggestPlan`).
  */
-const planOf = (
+const planAsSuggestedOf = (
   fileSetRecords: readonly FileSetRecord.Type[],
   candidatesBy: CandidatesBy = nothingFoundFor,
   externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
@@ -46,6 +48,33 @@ const planOf = (
   })
   return suggestPlan(recordsWithMatches, externalReferenceTargetMatches, recordReferences)
 }
+
+/**
+ * `plan` with no same-person question: each record one leaves undecided is
+ * suggested to be saved as new, as one nobody else matches is.
+ */
+const withNobodyAskedAbout = (plan: ImportPlan.Type): ImportPlan.Type =>
+  ImportPlan.make({
+    ...plan,
+    samePersonQuestions: [],
+    entries: plan.entries.map((entry) =>
+      Suggestion.isSavedAsNewWithNoReviewer(entry.suggestion.reason)
+        ? PlanEntry.make(
+            entry.record,
+            Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+          )
+        : entry
+    ),
+  })
+
+/**
+ * The plan of `fileSetRecords` as `planImport` suggests it
+ * ({@link planAsSuggestedOf}), but for its same-person questions
+ * ({@link withNobodyAskedAbout}): for the tests of what a plan does with
+ * records, several of them one person's, however they come to be decided.
+ */
+const planOf = (...args: Parameters<typeof planAsSuggestedOf>): ImportPlan.Type =>
+  withNobodyAskedAbout(planAsSuggestedOf(...args))
 
 /** `plan` with the record of `fileSetRecord` given `choice`. */
 const withChoiceFor = (
@@ -75,4 +104,4 @@ const resolvedOf = (
     () => new Error(`No record of ${fileSetRecord.batchScopedKey} is resolved`)
   )
 
-export { NOW, planOf, planWith, resolutionOf, resolvedOf }
+export { NOW, planAsSuggestedOf, planOf, planWith, resolutionOf, resolvedOf }

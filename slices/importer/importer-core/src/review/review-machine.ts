@@ -14,7 +14,7 @@
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Either, HashSet, Option, pipe } from 'effect'
+import { Array as Arr, Data, HashSet, Option, pipe } from 'effect'
 
 import {
   ImportPlan,
@@ -24,10 +24,15 @@ import {
   type RecordKey,
   RecordReferences,
   RecordReviewed,
+  SamePersonQuestion,
 } from '../domain/index.ts'
+import {
+  answerSamePersonQuestion,
+  editsRemovedByAnswer,
+  withAnswersApplied,
+} from './answer-same-person-question.ts'
 import { carryChoicesOver } from './carry-choices-over.ts'
 import { chooseExisting } from './choose-existing.ts'
-import { combineIncomingRecords } from './combine-incoming-records.ts'
 import * as ReferenceTarget from './resolve/reference-target.ts'
 import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.ts'
 
@@ -38,10 +43,10 @@ import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf }
  * - `ChoicesReset`: the records under `keys` back to their suggestions.
  * - `ExistingRecordPicked`: `existing`, a server record, picked for the
  *   record under `key` to merge into.
- * - `IncomingRecordsCombined`: several incoming records said to be one. The
- *   records under `otherConstituents` go into the one under `terminal`, and
- *   `editOfTerminal` is that one's edit from then on, made in the same
- *   step: `None` is no edit, and clears one it had.
+ * - `SamePersonQuestionAnswered`: the same-person question that asks about
+ *   the record under `key` answered `answer`, confirmed or not as it was.
+ * - `SamePersonAnswerConfirmed`: that question's answer confirmed, which
+ *   the write waits for.
  * - `RecordEditSet`: the record under `key` edited to `edit`, which
  *   replaces its resource as decoded, or its edit removed by `None`.
  * - `WriteAsked`: Write asked.
@@ -50,11 +55,11 @@ type Event = Data.TaggedEnum<{
   ChoiceMade: { readonly keys: readonly RecordKey.Type[]; readonly choice: RecordChoice.Type }
   ChoicesReset: { readonly keys: readonly RecordKey.Type[] }
   ExistingRecordPicked: { readonly key: RecordKey.Type; readonly existing: FhirResourceWithId }
-  IncomingRecordsCombined: {
-    readonly terminal: RecordKey.Type
-    readonly otherConstituents: readonly RecordKey.Type[]
-    readonly editOfTerminal: Option.Option<FhirResource>
+  SamePersonQuestionAnswered: {
+    readonly key: RecordKey.Type
+    readonly answer: SamePersonQuestion.Answer
   }
+  SamePersonAnswerConfirmed: { readonly key: RecordKey.Type }
   RecordEditSet: { readonly key: RecordKey.Type; readonly edit: Option.Option<FhirResource> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   WriteAsked: Record<never, never>
@@ -83,7 +88,7 @@ type Outcome = Machine.Outcome<State, never, ReadyWrite, never>
 
 /** The Review machine started reviewing `plannedBatch`, as read: its review (`reviewOf`), with no choices or edits not carried over. */
 const startReviewing = (plannedBatch: PlannedBatch): State => ({
-  review: reviewOf(plannedBatch),
+  review: reviewOf({ ...plannedBatch, plan: withAnswersApplied(plannedBatch.plan) }),
   choicesNotCarriedOver: [],
   editsNotCarriedOver: [],
 })
@@ -145,7 +150,7 @@ const applyReadAgainFinished = ({
     onto: plannedBatch.plan,
   })
   return {
-    review: reviewOf({ ...plannedBatch, plan }),
+    review: reviewOf({ ...plannedBatch, plan: withAnswersApplied(plan) }),
     choicesNotCarriedOver: keysOfChoicesNotCarriedOver,
     editsNotCarriedOver: keysOfEditsNotCarriedOver,
   }
@@ -176,6 +181,37 @@ const applyPlanChanged = ({
     sideEffects: [],
   })
 
+/** Whether the record under `key` is one of several its question's answer says are one person. */
+const isCombinedByAnswer = (plan: ImportPlan.Type, key: RecordKey.Type): boolean =>
+  Option.exists(ImportPlan.samePersonQuestionAbout(plan, key), ({ answer }) =>
+    SamePersonQuestion.keysCombinedBy(answer).some((combined) => RecordKeyed.sameKey(combined, key))
+  )
+
+/** Those of `keys` whose choice is their own to make, none combined by a question's answer; `None` when no one is left. */
+const keysChosenAlone = (
+  plan: ImportPlan.Type,
+  keys: readonly RecordKey.Type[]
+): Option.Option<readonly RecordKey.Type[]> =>
+  Option.liftPredicate(
+    keys.filter((key) => !isCombinedByAnswer(plan, key)),
+    (alone) => Arr.isNonEmptyReadonlyArray(alone) || keys.length === 0
+  )
+
+/** `plan` with each record under one of `keys` back to what it was before the reviewer chose: its suggestion, or for one a question asks about, saved as new. */
+const withChoicesReset = (
+  plan: ImportPlan.Type,
+  keys: readonly RecordKey.Type[]
+): ImportPlan.Type => {
+  const [withSuggestion, askedAbout] = Arr.partition(keys, (key) =>
+    Option.isSome(ImportPlan.samePersonQuestionAbout(plan, key))
+  )
+  return ImportPlan.choose(
+    ImportPlan.reset(plan, withSuggestion),
+    askedAbout,
+    RecordChoice.SaveAsNewRecord()
+  )
+}
+
 /**
  * The plan `event` changes `state`'s plan to.
  *
@@ -183,18 +219,20 @@ const applyPlanChanged = ({
  * - `ChoicesReset`: the plan with the reset (`ImportPlan.reset`).
  * - `ExistingRecordPicked`: the plan with the record merged into the
  *   existing record picked (`chooseExisting`).
- * - `IncomingRecordsCombined`: the plan with the other constituents combined
- *   into the terminal one, and that one's edit set or cleared
- *   (`combineIncomingRecords`).
+ * - `SamePersonQuestionAnswered`: the plan with the question answered
+ *   (`answerSamePersonQuestion`).
  * - `RecordEditSet`: the plan with the record edited, or its edit removed
  *   (`ImportPlan.setEdit`).
  *
  * @returns `None` when `event` changes no plan: Write asked, an existing
  *   record picked or an edit for a record the plan holds no entry for, a
- *   pick `chooseExisting` refuses, and a combination `combineIncomingRecords`
+ *   pick `chooseExisting` refuses, and an answer `answerSamePersonQuestion`
  *   refuses. So does a choice that combines a record into an incoming
- *   record, which only `IncomingRecordsCombined` makes, and an edit of a
- *   record combined into one, which writes nothing of its own.
+ *   record, which only an answer makes, and an edit of a
+ *   record combined into one, which writes nothing of its own. Nothing but
+ *   `SamePersonQuestionAnswered` changes the choice or the edit of a record
+ *   an answer combines: a choice or a reset of several records leaves
+ *   those as they are.
  */
 const planChangedBy = ({
   state: {
@@ -209,15 +247,22 @@ const planChangedBy = ({
     ChoiceMade: ({ keys, choice }) =>
       RecordChoice.is('CombineIntoIncomingRecord')(choice)
         ? Option.none()
-        : Option.some(ImportPlan.choose(plan, keys, choice)),
-    ChoicesReset: ({ keys }) => Option.some(ImportPlan.reset(plan, keys)),
-    ExistingRecordPicked: ({ key, existing }) => chooseExisting(plan, key, existing),
-    IncomingRecordsCombined: (combination) =>
-      Either.getRight(combineIncomingRecords(plan, combination)),
+        : Option.map(keysChosenAlone(plan, keys), (alone) =>
+            ImportPlan.choose(plan, alone, choice)
+          ),
+    ChoicesReset: ({ keys }) =>
+      Option.map(keysChosenAlone(plan, keys), (alone) => withChoicesReset(plan, alone)),
+    ExistingRecordPicked: ({ key, existing }) =>
+      Option.flatMap(keysChosenAlone(plan, [key]), () => chooseExisting(plan, key, existing)),
+    SamePersonQuestionAnswered: ({ key, answer }) => answerSamePersonQuestion(plan, key, answer),
+    SamePersonAnswerConfirmed: ({ key }) =>
+      ImportPlan.isAwaitingSamePersonAnswer(plan, key)
+        ? Option.some(ImportPlan.withSamePersonAnswerConfirmed(plan, key))
+        : Option.none(),
     RecordEditSet: ({ key, edit }) =>
       Option.exists(
         ImportPlan.get(plan, key),
-        (entry) => !RecordReviewed.isCombinedIntoIncoming(entry)
+        (entry) => !RecordReviewed.isCombinedIntoIncoming(entry) && !isCombinedByAnswer(plan, key)
       )
         ? Option.some(ImportPlan.setEdit(plan, key, edit))
         : Option.none(),
@@ -267,7 +312,8 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
  *
  * @remarks
  * A choice removes an edit when it moves where the edit starts: its own
- * record's, or a later record's into the same existing record.
+ * record's, or a later record's into the same existing record. An answer to
+ * a same-person question removes those it says (`editsRemovedByAnswer`).
  */
 const editsRemovedBy = ({
   state,
@@ -280,7 +326,10 @@ const editsRemovedBy = ({
     planChangedBy({ state, event }),
     Option.match({
       onNone: () => [],
-      onSome: (after) => ImportPlan.keysWithEditRemoved({ before: state.review.plan, after }),
+      onSome: (after) =>
+        event._tag === 'SamePersonQuestionAnswered'
+          ? editsRemovedByAnswer({ before: state.review.plan, after, key: event.key })
+          : ImportPlan.keysWithEditRemoved({ before: state.review.plan, after }),
     })
   )
 

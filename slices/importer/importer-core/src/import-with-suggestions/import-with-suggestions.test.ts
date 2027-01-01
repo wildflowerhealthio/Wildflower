@@ -199,6 +199,7 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
     externalReferenceTargetMatches: LogicalReferenceMap.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
+    samePersonQuestions: [],
   })
   return entries.map((entry) => ({
     reason: entry.suggestion.reason._tag,
