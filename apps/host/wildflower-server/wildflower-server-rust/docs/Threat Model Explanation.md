@@ -23,7 +23,7 @@ here.
    served; one past that, a certificate validation included, is closed
    before its handshake. An upgraded connection (a WebSocket) leaves the
    count. 5 s handshake timeout, at most 32 handshakes in flight.
-4. **HTTP/1.1,** and no other version, whatever the connection's ALPN. A
+4. **HTTP/1,** never HTTP/2, whatever the connection's ALPN. A
    connection that sends no request head for 30 s, from its handshake or its
    last answer, is closed. A request in flight, its body or its answer, has
    no deadline and keeps its connection's place among the 64.

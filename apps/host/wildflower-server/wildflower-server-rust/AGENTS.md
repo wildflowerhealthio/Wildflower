@@ -41,7 +41,7 @@ only it composes. Rust-only, no `-core`.
     A malformed or late header, a failed or late handshake, or an SNI naming
     another host closes the connection; a TLS-ALPN-01 validation handshake
     (ALPN `acme-tls/1`) is answered and closed. `TunnelListener::serve`
-    serves HTTP/1.1 on the rest and closes a connection that sends no
+    serves HTTP/1 on the rest and closes a connection that sends no
     request head for 30 s (hyper's header read timeout); a request in flight
     has no deadline. The tunnel router adds the forwarded-request
     report, the tunnel front and, outermost so even a `421` is readable

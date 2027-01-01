@@ -186,7 +186,7 @@ impl TunnelListener {
         }
     }
 
-    /// Serve `router` over HTTP/1.1 on every connection the listener accepts,
+    /// Serve `router` over HTTP/1 on every connection the listener accepts,
     /// until `shutdown` is cancelled. Each request carries its [`TunnelVisitor`] as
     /// [`ConnectInfo`]. A connection is closed once it has gone
     /// [`Limits::idle_timeout`] without sending a request's head. Cancelling
@@ -283,6 +283,7 @@ mod tests {
     use super::proxy_header::tests::proxy_header;
     use super::tls::tests::{connect, tls_acceptor, DOMAIN};
     use super::*;
+    use axum::http::{header, StatusCode};
     use axum::routing::get;
     use rustls::pki_types::CertificateDer;
     use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
@@ -555,8 +556,8 @@ mod tests {
     }
 
     /// Serve, within `limits` and until `shutdown`, a router answering
-    /// `GET /` with `ok` at once and `GET /slow` with `slow` after
-    /// [`SLOW_ANSWER_DELAY`], and return a sender onto its listener, the
+    /// `GET /` with `ok` at once, `GET /slow` with `slow` after
+    /// [`SLOW_ANSWER_DELAY`] and `GET /echo` with [`echo_upgrade`], and return a sender onto its listener, the
     /// certificate a visitor trusts and the serving task.
     fn serve_until(
         shutdown: CancellationToken,
@@ -567,15 +568,32 @@ mod tests {
         JoinHandle<()>,
     ) {
         let (tunnel_stream_tx, listener, certificate) = listener_within(limits, 1);
-        let router = Router::new().route("/", get(|| async { "ok" })).route(
-            "/slow",
-            get(|| async {
-                tokio::time::sleep(SLOW_ANSWER_DELAY).await;
-                "slow"
-            }),
-        );
+        let router = Router::new()
+            .route("/", get(|| async { "ok" }))
+            .route(
+                "/slow",
+                get(|| async {
+                    tokio::time::sleep(SLOW_ANSWER_DELAY).await;
+                    "slow"
+                }),
+            )
+            .route("/echo", get(echo_upgrade));
         let serving = tokio::spawn(listener.serve(router, shutdown));
         (tunnel_stream_tx, certificate, serving)
+    }
+
+    /// Upgrade the request's connection, as a WebSocket route does, to one that
+    /// sends back what it is sent.
+    async fn echo_upgrade(request: axum::extract::Request) -> impl axum::response::IntoResponse {
+        tokio::spawn(async move {
+            let upgraded = hyper::upgrade::on(request).await.expect("upgrade");
+            let (mut reader, mut writer) = tokio::io::split(TokioIo::new(upgraded));
+            tokio::io::copy(&mut reader, &mut writer).await
+        });
+        (
+            StatusCode::SWITCHING_PROTOCOLS,
+            [(header::CONNECTION, "upgrade"), (header::UPGRADE, "echo")],
+        )
     }
 
     /// A visitor's TLS connection to a served listener.
@@ -744,5 +762,35 @@ mod tests {
             .expect("serve returns once the connections have closed")
             .expect("the serving task doesn't panic");
         read_until_closed(&mut idle).await;
+    }
+
+    /// An upgraded connection stays open past the idle timeout, and no longer
+    /// counts under [`Limits::max_connections`].
+    #[tokio::test(start_paused = true)]
+    async fn an_upgraded_connection_leaves_the_count_and_stays_open() {
+        let limits = Limits {
+            max_connections: 1,
+            ..serving_limits()
+        };
+        let (tunnel_stream_tx, certificate) = serve_within(limits);
+        let mut upgraded = connect_served(&tunnel_stream_tx, &certificate).await;
+        let request = format!(
+            "GET /echo HTTP/1.1\r\nHost: {DOMAIN}\r\nConnection: upgrade\r\nUpgrade: echo\r\n\r\n"
+        );
+        upgraded.write_all(request.as_bytes()).await.expect("write");
+        let mut answer_head = Vec::new();
+        while !answer_head.ends_with(b"\r\n\r\n") {
+            answer_head.push(upgraded.read_u8().await.expect("the answer arrives"));
+        }
+        assert!(answer_head.starts_with(b"HTTP/1.1 101 "));
+
+        tokio::time::sleep(limits.idle_timeout * 2).await;
+        let mut next = connect_served(&tunnel_stream_tx, &certificate).await;
+        assert_eq!(get_body(&mut next, "/").await, "ok");
+
+        upgraded.write_all(b"ping").await.expect("write");
+        let mut echoed = [0; 4];
+        upgraded.read_exact(&mut echoed).await.expect("read");
+        assert_eq!(&echoed, b"ping");
     }
 }
