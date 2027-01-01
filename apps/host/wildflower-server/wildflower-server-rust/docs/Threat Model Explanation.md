@@ -75,7 +75,7 @@ process on the same machine is a visitor like any other.
 | Forged `Host`, `Forwarded`, visitor address   | `421`, dropped, or ignored: the front compares against config and the address is a typed extension.                                                |
 | Token from another Wildflower server          | Refused: `iss` and `aud` name that server's origin.                                                                                                |
 | Cross-site write with the cookie              | `403` on `Origin`; `SameSite=Lax` alone is not enough because relay tunnels are same-site with each other.                                         |
-| Connection exhaustion through the tunnel      | 64 open, 16 for one address, the rest closed at once; 32 handshaking, 5 s each; 30 s idle. Four addresses keeping theirs busy still fill it.          |
+| Connection exhaustion through the tunnel      | 64 open, 16 for one address, the rest closed at once; 32 handshaking, 5 s each; 30 s idle. Four addresses keeping theirs busy still fill it.       |
 | Relay impersonating the device's TLS          | Needs a certificate for the hostname: see the [Relay Threat Model](../../../../relay/docs/Threat%20Model%20Explanation.md).                        |
 | `wildflower.sqlite` downloaded                | The signing key leaves with it: see the [Authorization Server Threat Model](../../authorization-server-rust/docs/Threat%20Model%20Explanation.md). |
 | Address-based rate limit behind stock rathole | No PROXY header, so every visitor shares one bucket and a visitor can write its own header: wildflower-relay only.                                 |
