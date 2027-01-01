@@ -98,6 +98,7 @@ const LaunchLink = ({
       params={{ id: entryKey }}
       className={tileStyles['tiles__face']}
       aria-label={setUpApp.name}
+      title={setUpApp.name}
       rel="nofollow noreferrer"
       onClick={takeOver}
       onAuxClick={takeOver}
@@ -157,7 +158,9 @@ const SortableHomeTile = ({
     isDragging,
   } = useSortable({ id: entryKey, disabled: !editing })
   const style: CSSProperties = {
-    transform: CSS.Transform.toString(transform),
+    // Translate only: the grid's rule gives a scale between rows of unlike
+    // height, which would squash the tiles it moves.
+    transform: CSS.Translate.toString(transform),
     transition: transition ?? undefined,
   }
   const viewFace = Match.value(homeTile).pipe(
@@ -166,6 +169,7 @@ const SortableHomeTile = ({
         href={bookmark.url}
         className={tileStyles['tiles__face']}
         aria-label={bookmarkLabelOf(bookmark)}
+        title={bookmarkLabelOf(bookmark)}
         rel="noreferrer"
       >
         <HomeTileFace homeTile={homeTile} />

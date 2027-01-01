@@ -52,10 +52,6 @@
   outline-offset: 2px;
 }
 
-.tiles__icon {
-  border-radius: var(--radius-4);
-}
-
 /* The name under the icon: centred, cut at two lines. The full name is the
  * face's accessible name and its tooltip. */
 .tiles__name {
@@ -126,6 +122,7 @@
 .tiles__face .tiles__icon {
   width: 3.5rem;
   height: 3.5rem;
+  border-radius: var(--radius-4);
 }
 
 /* A wide screen: fewer, larger icons across the page's column. */
