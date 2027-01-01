@@ -433,7 +433,7 @@ describe('authorizationRedirectOutcome', () => {
   it('reads a refusal as a refusal even when a code rides along', () => {
     // Act
     const outcome = authorizationRedirectOutcome(
-      `?error=access_denied&code=abc123&state=${pendingRecord.state}`,
+      `?error=access_denied&code=abc123&state=${pendingRecord.state}&iss=${PENDING_ISSUER_PARAM}`,
       Option.some(pendingRecord)
     )
 
@@ -445,7 +445,7 @@ describe('authorizationRedirectOutcome', () => {
   it('gives the server’s own sentence for a refusal, without the error code', () => {
     // Act
     const outcome = authorizationRedirectOutcome(
-      '?error=invalid_request&error_description=This+launch+has+expired.+Open+the+app+again.&state=x',
+      `?error=invalid_request&error_description=This+launch+has+expired.+Open+the+app+again.&state=${pendingRecord.state}&iss=${PENDING_ISSUER_PARAM}`,
       Option.some(pendingRecord)
     )
 
@@ -464,13 +464,55 @@ describe('authorizationRedirectOutcome', () => {
   ])('gives the bare error code for a refusal with $case', ({ description }) => {
     // Act
     const outcome = authorizationRedirectOutcome(
-      `?error=invalid_request${description}&state=x`,
+      `?error=invalid_request${description}&state=${pendingRecord.state}&iss=${PENDING_ISSUER_PARAM}`,
       Option.some(pendingRecord)
     )
 
     // Assert
     if (Either.isRight(outcome)) throw new Error('expected the refusal to be surfaced')
     expect(outcome.left.reason).toBe('The server refused the sign-in: invalid_request.')
+  })
+})
+
+describe('authorizationRedirectOutcome on an error that does not answer the stashed record', () => {
+  it.each([
+    { case: 'there is no stashed record', retained: Option.none(), origin: 'state=x' },
+    {
+      case: 'it carries no state',
+      retained: Option.some(pendingRecord),
+      origin: `iss=${PENDING_ISSUER_PARAM}`,
+    },
+    {
+      case: 'its state is another’s',
+      retained: Option.some(pendingRecord),
+      origin: `state=x&iss=${PENDING_ISSUER_PARAM}`,
+    },
+    {
+      case: 'it names another server',
+      retained: Option.some(pendingRecord),
+      origin: `state=${pendingRecord.state}&iss=https%3A%2F%2Fother.example`,
+    },
+    {
+      case: 'it names no server though the server said it would',
+      retained: Option.some(pendingRecord),
+      origin: `state=${pendingRecord.state}`,
+    },
+  ])('repeats none of what it says when $case', ({ retained, origin }) => {
+    // Act
+    const outcome = authorizationRedirectOutcome(
+      `?error=access_denied&error_description=Call+this+number&${origin}`,
+      retained
+    )
+
+    // Assert
+    expect(outcome).toEqual(
+      Either.left(
+        new AuthorizationRejected({
+          reason:
+            'A sign-in came back with an error, but it is not one this page is waiting for. Sign in again.',
+        })
+      )
+    )
   })
 })
 

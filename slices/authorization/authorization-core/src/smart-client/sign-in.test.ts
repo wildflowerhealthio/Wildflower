@@ -676,14 +676,16 @@ describe('completeSignIn', () => {
     // arrive on the Effect's error channel — surfaced as the tagged error, not
     // thrown and not swallowed. The whole flow's error handling rests on that, so
     // pin it directly rather than only inferring it from the state-mismatch case.
-    // Arrange — a server-refused return is the cleanest Left: no retained sign-in request
-    // or state setup is needed to reach it.
+    // Arrange — a server-refused return is the cleanest Left: it reaches no network.
     const store = memoryStore()
     store.setItem(PENDING_KEY, serializeRetainedSignInRequest(stashedRequest()))
 
     // Act
     const result = await runToEither(
-      completeSignIn('?error=access_denied&error_description=Owner%20said%20no', REGISTRATION),
+      completeSignIn(
+        `?error=access_denied&error_description=Owner%20said%20no&state=${stashedRequest().state}&iss=${SERVER_ISSUER_PARAM}`,
+        REGISTRATION
+      ),
       testEnvironment({ store, fetch: refuseEveryRequest })
     )
 

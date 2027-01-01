@@ -182,16 +182,25 @@ const authorizationRequestUrl = (
 }
 
 /**
- * A code the authorization server redirected back with (RFC 6749 §4.1.2), and
- * the `iss` that names the server, when it sends one (RFC 9207).
+ * What an authorization response says of where it belongs, whether it carries
+ * a code or an error: the `state` of the request it answers (RFC 6749 §4.1.2),
+ * and the `iss` that names the server, when it sends one (RFC 9207).
  */
-const ReturnedCode = Schema.Struct({
-  code: Schema.String,
+const ResponseOrigin = Schema.Struct({
   state: Schema.optional(Schema.String),
   iss: Schema.optionalWith(Schema.String, { as: 'Option', exact: true }),
 })
+type ResponseOrigin = Schema.Schema.Type<typeof ResponseOrigin>
+
+/** A code the authorization server redirected back with (RFC 6749 §4.1.2). */
+const ReturnedCode = Schema.Struct({ code: Schema.String, ...ResponseOrigin.fields })
 
 const decodeReturnedCode = Schema.decodeUnknownOption(ReturnedCode)
+
+/** An error the authorization server redirected back with (RFC 6749 §4.1.2.1). */
+const ReturnedError = Schema.Struct({ ...OAuthError.fields, ...ResponseOrigin.fields })
+
+const decodeReturnedError = Schema.decodeUnknownOption(ReturnedError)
 
 /**
  * Why a response naming `named` as its `iss` (`None` when it names none) cannot
@@ -238,6 +247,35 @@ const responseIssuerRejection = (
   )
 }
 
+/**
+ * Why a response from `origin` cannot be the answer to the `retained` request,
+ * or `None` when it can. The `state` check is the CSRF gate (RFC 6749 §10.12),
+ * and the issuer check ({@link responseIssuerRejection}) holds the response to
+ * the server the sign-in was sent to.
+ */
+const responseRejection = (
+  origin: ResponseOrigin,
+  retained: RetainedSignInRequest
+): Option.Option<AuthorizationRejected> =>
+  origin.state === retained.state
+    ? responseIssuerRejection(retained.responseIssuer, origin.iss)
+    : Option.some(
+        new AuthorizationRejected({
+          reason: 'The sign-in came back with the wrong state parameter, so it was discarded.',
+        })
+      )
+
+/**
+ * Whether a response from `origin` answers the `retained` request. An error
+ * response that doesn't could have been written by anyone who can make a link
+ * to the page, so what it says must not be shown as the server's words.
+ */
+const answersRetainedRequest = (
+  origin: ResponseOrigin,
+  retained: Option.Option<RetainedSignInRequest>
+): boolean =>
+  Option.exists(retained, (request) => Option.isNone(responseRejection(origin, request)))
+
 /** A code that passed the `state` and issuer checks, with the request it belongs to. */
 interface RedeemableCode {
   readonly code: string
@@ -250,24 +288,26 @@ interface RedeemableCode {
  * the request this tab made, and an {@link AuthorizationRejected} when it came
  * back but cannot be completed.
  *
- * The `state` check is the CSRF gate (RFC 6749 §10.12) and it is deliberately
- * strict: a `code` with no stashed record, or with one whose `state` differs, is
- * a failure, never something to redeem anyway. The issuer check
- * ({@link responseIssuerRejection}, RFC 9207) then holds the code to the server
- * the sign-in was sent to, before its verifier goes to that server's token
- * endpoint. An error response is reported without either check, since it carries
- * no code to redeem, so nothing shows that its reason came from that server.
+ * Both of {@link responseRejection}'s checks are deliberately strict: a `code`
+ * with no stashed record, or that does not answer the one there is, is a
+ * failure, never something to redeem anyway, and it is refused before its
+ * verifier goes to the server's token endpoint. An error response is a failure
+ * either way, and gives the server's reason only when it answers the record
+ * ({@link answersRetainedRequest}).
  */
 const authorizationRedirectOutcome = (
   search: string,
   retained: Option.Option<RetainedSignInRequest>
 ): Either.Either<Option.Option<RedeemableCode>, AuthorizationRejected> => {
   const params = Object.fromEntries(new URLSearchParams(search))
-  const refusal = decodeOAuthError(params)
+  const refusal = decodeReturnedError(params)
   if (Option.isSome(refusal)) {
     return Either.left(
       new AuthorizationRejected({
-        reason: signInRefusalReason(refusal.value),
+        reason: answersRetainedRequest(refusal.value, retained)
+          ? signInRefusalReason(refusal.value)
+          : 'A sign-in came back with an error, but it is not one this page is waiting for. ' +
+            'Sign in again.',
       })
     )
   }
@@ -282,15 +322,8 @@ const authorizationRedirectOutcome = (
       })
     )
   }
-  if (returned.value.state !== retained.value.state) {
-    return Either.left(
-      new AuthorizationRejected({
-        reason: 'The sign-in came back with the wrong state parameter, so it was discarded.',
-      })
-    )
-  }
-  const issuerRejection = responseIssuerRejection(retained.value.responseIssuer, returned.value.iss)
-  if (Option.isSome(issuerRejection)) return Either.left(issuerRejection.value)
+  const rejection = responseRejection(returned.value, retained.value)
+  if (Option.isSome(rejection)) return Either.left(rejection.value)
   return Either.right(Option.some({ code: returned.value.code, retained: retained.value }))
 }
 
@@ -429,7 +462,9 @@ const parseTokenResponse = (body: unknown): Either.Either<AccessGrant, TokenExch
 }
 
 export {
+  answersRetainedRequest,
   AuthorizationRejected,
+  ResponseOrigin,
   TokenExchangeFailed,
   serializeRetainedSignInRequest,
   parseRetainedSignInRequest,

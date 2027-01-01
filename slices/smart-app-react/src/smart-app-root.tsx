@@ -18,6 +18,7 @@ import {
   discardRefusedSignInAfterRedirectHere,
   isSmartHandshakeQuery,
   launchError,
+  refusalToShow,
   type RootArrival,
   rootArrivalFrom,
   smartSignInLayer,
@@ -61,12 +62,19 @@ const LAUNCH_TAGS = {
 
 /**
  * The launch failure `arrival` reports, for the connect menu's banner: the
- * authorization server's refusal, or our own `?launchError` a failed launch
- * came back with.
+ * authorization server's refusal (as far as `refusalToShow` lets it be shown,
+ * which reads the retained sign-in request, so this runs before an effect drops
+ * it), or our own `?launchError` a failed launch came back with.
  */
 const launchFailureOf = (arrival: RootArrival): Option.Option<Error> =>
   Match.value(arrival).pipe(
-    Match.tag('SignInRefused', ({ refusal }) => Option.some(launchError(Option.some(refusal)))),
+    Match.tag('SignInRefused', (refused) =>
+      refusalToShow(refused).pipe(
+        Effect.map((body) => Option.some(launchError(Option.some(body)))),
+        Effect.provide(smartSignInLayer(window)),
+        Effect.runSync
+      )
+    ),
     Match.tag('Visit', ({ launchError: failure }) =>
       Option.map(failure, (body) => launchError(Option.some(body)))
     ),
