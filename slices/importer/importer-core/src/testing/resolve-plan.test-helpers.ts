@@ -53,18 +53,19 @@ const planAsSuggestedOf = (
  * `plan` with no same-person question: each record one leaves undecided is
  * suggested to be saved as new, as one nobody else matches is.
  */
-const withNobodyAskedAbout = (plan: ImportPlan.Type): ImportPlan.Type => ({
-  ...plan,
-  samePersonQuestions: [],
-  entries: plan.entries.map((entry) =>
-    Suggestion.isSavedAsNewWithNoReviewer(entry.suggestion.reason)
-      ? PlanEntry.make(
-          entry.record,
-          Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
-        )
-      : entry
-  ),
-})
+const withNobodyAskedAbout = (plan: ImportPlan.Type): ImportPlan.Type =>
+  ImportPlan.make({
+    ...plan,
+    samePersonQuestions: [],
+    entries: plan.entries.map((entry) =>
+      Suggestion.isSavedAsNewWithNoReviewer(entry.suggestion.reason)
+        ? PlanEntry.make(
+            entry.record,
+            Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+          )
+        : entry
+    ),
+  })
 
 /**
  * The plan of `fileSetRecords` as `planImport` suggests it

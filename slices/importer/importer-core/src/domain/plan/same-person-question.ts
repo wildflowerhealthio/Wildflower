@@ -263,11 +263,15 @@ interface Answer {
   readonly editOfCombined: Option.Option<FhirResource>
 }
 
+/** The records `answer` combines into one: `onePerson`, and none when fewer than two are ticked. */
+const keysCombinedBy = ({ onePerson }: Answer): readonly RecordKey.Type[] =>
+  onePerson.length < 2 ? [] : onePerson
+
 /** A question beside its answer; `None` until it is answered, and everyone asked about is undecided until then. */
 interface QuestionInPlan {
   readonly question: Type
   readonly answer: Option.Option<Answer>
 }
 
-export { asksAbout, existingRecordsOfGroupByKey, groupsAmong, questionsAbout }
+export { asksAbout, existingRecordsOfGroupByKey, groupsAmong, keysCombinedBy, questionsAbout }
 export type { Answer, Group, QuestionInPlan, Type }

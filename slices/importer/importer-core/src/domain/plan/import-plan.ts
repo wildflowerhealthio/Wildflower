@@ -11,7 +11,7 @@ import {
   type FhirResourceWithId,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal, HashSet, Option, pipe } from 'effect'
+import { Array as Arr, Equal, HashMap, HashSet, Option, pipe } from 'effect'
 
 import type * as LogicalReferenceMap from '../candidates/logical-reference-map.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
@@ -57,6 +57,8 @@ interface Type {
    * from the answer (`answerSamePersonQuestion`), and by nothing else.
    */
   readonly samePersonQuestions: readonly SamePersonQuestion.QuestionInPlan[]
+  /** Where in `samePersonQuestions` the question that asks about each record is, under the record's key. */
+  readonly samePersonQuestionIndexByKey: HashMap.HashMap<RecordKey.Type, number>
 }
 
 /**
@@ -80,13 +82,18 @@ const make = ({
   contributionsMemo,
   externalReferenceTargetMatches,
   samePersonQuestions,
-}: Type): Type => ({
+}: Omit<Type, 'samePersonQuestionIndexByKey'>): Type => ({
   entries,
   recordReferences,
   differencesMemo,
   contributionsMemo,
   externalReferenceTargetMatches,
   samePersonQuestions,
+  samePersonQuestionIndexByKey: HashMap.fromIterable(
+    samePersonQuestions.flatMap(({ question }, index) =>
+      question.recordKeys.map((key) => [key, index] as const)
+    )
+  ),
 })
 
 /**
@@ -208,8 +215,8 @@ const samePersonQuestionAbout = (
   plan: Type,
   key: RecordKey.Type
 ): Option.Option<SamePersonQuestion.QuestionInPlan> =>
-  Arr.findFirst(plan.samePersonQuestions, ({ question }) =>
-    SamePersonQuestion.asksAbout(question, key)
+  Option.flatMap(HashMap.get(plan.samePersonQuestionIndexByKey, key), (index) =>
+    Arr.get(plan.samePersonQuestions, index)
   )
 
 /** `plan` with `answer` stored on the question that asks about the record under `key`. It writes no choice: `answerSamePersonQuestion` does both. */
@@ -380,6 +387,10 @@ const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type => {
 const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResource>): Type =>
   modifyEntries({ plan, keys: [key], modify: (entry) => PlanEntry.withEdit(entry, edit) })
 
+/** `plan` with the edit of every record under one of `keys` cleared. */
+const clearEdits = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
+  modifyEntries({ plan, keys, modify: (entry) => PlanEntry.withEdit(entry, Option.none()) })
+
 /**
  * The keys of the records edited in `before` whose edit `after`, the plan
  * after a change, no longer holds: the edits the change removes. A choice
@@ -404,6 +415,7 @@ const keysWithEditRemoved = ({
 
 export {
   choose,
+  clearEdits,
   get,
   has,
   idIfAdded,

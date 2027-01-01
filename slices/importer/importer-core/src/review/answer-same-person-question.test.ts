@@ -300,4 +300,26 @@ describe('A record with no match of its own, in a group the server may hold one 
       offered: [{ resource: storedTyra, knownBy: ExistingRecord.MatchedThroughAnother() }],
     })
   })
+
+  it('should not carry Save as new over, chosen before the server record was offered', () => {
+    // Arrange
+    const from = ImportPlan.choose(
+      planAsSuggestedOf([fromPharmacy]),
+      [keyOf(fromPharmacy)],
+      RecordChoice.SaveAsNewRecord()
+    )
+    const onto = planAsSuggestedOf(
+      [fromLab, fromPharmacy],
+      serverHolding([[keyOf(fromLab), exactMatches(storedTyra)]])
+    )
+
+    // Act
+    const { plan, keysOfChoicesNotCarriedOver } = carryChoicesOver({ from, onto })
+
+    // Assert
+    expect([ImportPlan.keysToDecide(plan), keysOfChoicesNotCarriedOver]).toEqual([
+      [keyOf(fromPharmacy)],
+      [keyOf(fromPharmacy)],
+    ])
+  })
 })

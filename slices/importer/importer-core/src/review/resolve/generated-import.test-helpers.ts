@@ -34,7 +34,8 @@ import {
   storedBrown,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import { planOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { planAsSuggestedOf, planOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { answerSamePersonQuestion } from '../answer-same-person-question.ts'
 import { otherRecordCollidingWith } from '../choose-existing.ts'
 import { combineIncomingRecords, recordsToCombineOf } from '../combine-incoming-records.ts'
 
@@ -373,6 +374,49 @@ const generatedImportArbitrary: fc.Arbitrary<GeneratedImport> = fc.record({
 const generatedPlanOf = ({ fileSetRecords, server }: GeneratedImport): ImportPlan.Type =>
   planOf(fileSetRecords, candidatesByGenerated(server), externalReferenceTargetsByGenerated(server))
 
+/** {@link generatedPlanOf} `generated`, with its same-person questions. */
+const generatedPlanAskingOf = ({ fileSetRecords, server }: GeneratedImport): ImportPlan.Type =>
+  planAsSuggestedOf(
+    fileSetRecords,
+    candidatesByGenerated(server),
+    externalReferenceTargetsByGenerated(server)
+  )
+
+/** An answer to one of a generated plan's questions: to the `question`th, counted round, ticking the records whose place in it is a bit of `ticks`, the combined record edited when `isEdited`. */
+interface AnswerStep {
+  readonly question: number
+  readonly ticks: number
+  readonly isEdited: boolean
+}
+
+const answerStepArbitrary: fc.Arbitrary<AnswerStep> = fc.record({
+  question: fc.nat({ max: 3 }),
+  ticks: fc.nat({ max: 63 }),
+  isEdited: fc.boolean(),
+})
+
+/** `plan` after `step`; `plan` itself when it asks nothing. */
+const afterAnswerStep = (
+  plan: ImportPlan.Type,
+  { question: at, ticks, isEdited }: AnswerStep
+): ImportPlan.Type =>
+  pipe(
+    pickOf(plan.samePersonQuestions, at),
+    Option.flatMap(({ question: { recordKeys } }) =>
+      Option.flatMap(Arr.head(recordKeys), (first) =>
+        answerSamePersonQuestion(plan, first, {
+          onePerson: recordKeys.filter((_, place) => Math.floor(ticks / 2 ** place) % 2 === 1),
+          editOfCombined: isEdited
+            ? Option.flatMap(ImportPlan.get(plan, first), (entry) =>
+                pickOf(EDITS[IncomingResource.resourceTypeOf(entry)] ?? [], ticks)
+              )
+            : Option.none(),
+        })
+      )
+    ),
+    Option.getOrElse(() => plan)
+  )
+
 /**
  * One reviewer's step over a generated plan, as the Review machine takes
  * it: a choice for the record at `index` (by `option` among the choices its
@@ -539,11 +583,14 @@ const afterPlanStep = (
       })
 
 export {
+  afterAnswerStep,
   afterPlanStep,
+  answerStepArbitrary,
   BINARY_URL,
   generatedImportArbitrary,
+  generatedPlanAskingOf,
   generatedPlanOf,
   combineHeavyPlanStepArbitrary,
   planStepArbitrary,
 }
-export type { GeneratedImport, PlanStep }
+export type { AnswerStep, GeneratedImport, PlanStep }

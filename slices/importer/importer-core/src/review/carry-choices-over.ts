@@ -159,11 +159,19 @@ const choiceCarriedOverOf = ({
     Match.exhaustive
   )
 
+/** The server records the plan itself offers `entry`'s record (`PlanEntry.existingRecordsToMergeInto`), as literals: every one but the reviewer's own pick. */
+const literalsOffered = (entry: PlanEntry.Type): ReadonlySet<string> =>
+  new Set(
+    PlanEntry.existingRecordsToMergeInto(entry)
+      .filter(({ knownBy }) => knownBy._tag !== 'ChosenByReviewer')
+      .map(({ resource }) => literalReferenceOf(resource))
+  )
+
 /**
- * Whether `toEntry`'s record has a match `fromEntry`'s lacked
- * (`PlanEntry.matchesOf`), whatever its grade: a server record the
- * reviewer was not offered when they chose. A write that got no answer but
- * landed leaves one, and so does a namesake stored since.
+ * Whether `toEntry`'s record is offered a server record `fromEntry`'s was
+ * not, whatever its grade, one matched only to another record it may be one
+ * person with included: the reviewer chose without seeing it. A write that
+ * got no answer but landed leaves one, and so does a namesake stored since.
  */
 const hasNewMatch = ({
   fromEntry,
@@ -172,12 +180,8 @@ const hasNewMatch = ({
   readonly fromEntry: PlanEntry.Type
   readonly toEntry: PlanEntry.Type
 }): boolean => {
-  const fromMatches = new Set(
-    PlanEntry.matchesOf(fromEntry).map(({ resource }) => literalReferenceOf(resource))
-  )
-  return PlanEntry.matchesOf(toEntry).some(
-    ({ resource }) => !fromMatches.has(literalReferenceOf(resource))
-  )
+  const offeredBefore = literalsOffered(fromEntry)
+  return [...literalsOffered(toEntry)].some((literal) => !offeredBefore.has(literal))
 }
 
 /**

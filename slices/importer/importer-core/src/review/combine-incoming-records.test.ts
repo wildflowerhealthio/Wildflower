@@ -59,9 +59,12 @@ import {
   CombineRefusal,
 } from './combine-incoming-records.ts'
 import {
+  afterAnswerStep,
   afterPlanStep,
+  answerStepArbitrary,
   type GeneratedImport,
   generatedImportArbitrary,
+  generatedPlanAskingOf,
   generatedPlanOf,
   combineHeavyPlanStepArbitrary,
   type PlanStep,
@@ -1254,6 +1257,40 @@ const STEP_ARBITRARIES = [
   },
 ]
 
+/** A plan whose every record is decided: after the steps of each of {@link STEP_ARBITRARIES}, and after answers to its same-person questions, each question answered at least once. */
+const DECIDED_PLAN_ARBITRARIES: readonly {
+  readonly steps: string
+  readonly decidedPlanArbitrary: fc.Arbitrary<ImportPlan.Type>
+}[] = [
+  ...STEP_ARBITRARIES.map(({ steps, stepArbitrary }) => ({
+    steps,
+    decidedPlanArbitrary: fc
+      .tuple(generatedImportArbitrary, fc.array(stepArbitrary, { maxLength: 12 }))
+      .map(([generated, planSteps]) => plansAfter(generated, planSteps).decided),
+  })),
+  {
+    steps: 'answers to who is one person',
+    decidedPlanArbitrary: fc
+      .tuple(
+        generatedImportArbitrary,
+        fc.array(answerStepArbitrary, { minLength: 1, maxLength: 6 })
+      )
+      .map(([generated, answerSteps]) => {
+        const asked = generatedPlanAskingOf(generated)
+        const everyQuestionAnswered = asked.samePersonQuestions.reduce(
+          (plan, _, question) => afterAnswerStep(plan, { question, ticks: 0, isEdited: false }),
+          asked
+        )
+        const answered = answerSteps.reduce(afterAnswerStep, everyQuestionAnswered)
+        return ImportPlan.choose(
+          answered,
+          ImportPlan.keysToDecide(answered),
+          RecordChoice.SaveAsNewRecord()
+        )
+      }),
+  },
+]
+
 describe('An import with combinations of incoming records, whatever the reviewer’s steps', () => {
   it.each(STEP_ARBITRARIES)(
     'should never hold an edit of a record combined into another, and block the write exactly on the records nothing is decided for, while a decision is waited on, over $steps',
@@ -1291,90 +1328,80 @@ describe('An import with combinations of incoming records, whatever the reviewer
     }
   )
 
-  it.each(STEP_ARBITRARIES)(
+  it.each(DECIDED_PLAN_ARBITRARIES)(
     'should write one resource per literal, every record due, naming no record of the import that is not written, each added record’s identifiers on what it is written or linked as, and an edit of a record saved as new as made, over $steps',
-    ({ stepArbitrary }) => {
+    ({ decidedPlanArbitrary }) => {
       fc.assert(
-        fc.property(
-          generatedImportArbitrary,
-          fc.array(stepArbitrary, { maxLength: 12 }),
-          (generated, steps) => {
-            // Arrange
-            const { decided } = plansAfter(generated, steps)
+        fc.property(decidedPlanArbitrary, (decided) => {
+          // Act
+          const resolution = resolutionOf(decided)
+          const written = writtenBy(decided)
 
-            // Act
-            const resolution = resolutionOf(decided)
-            const written = writtenBy(decided)
-
-            // Assert
-            const literals = written.map(literalReferenceOf)
-            const resolvedInPlanOrder = OnePerRecord.inOrder(resolution)
-            // The literals that name a record of the import. A capture can name one it did not bring, as `obs-ghost` can.
-            const ofTheImport = new Set(
-              decided.entries.flatMap((entry) => [
-                ...entry.record.provisionalLiterals,
-                IncomingResource.literalReferenceUnder(entry, PlanEntry.idIfSavedAsNew(entry)),
-              ])
+          // Assert
+          const literals = written.map(literalReferenceOf)
+          const resolvedInPlanOrder = OnePerRecord.inOrder(resolution)
+          // The literals that name a record of the import. A capture can name one it did not bring, as `obs-ghost` can.
+          const ofTheImport = new Set(
+            decided.entries.flatMap((entry) => [
+              ...entry.record.provisionalLiterals,
+              IncomingResource.literalReferenceUnder(entry, PlanEntry.idIfSavedAsNew(entry)),
+            ])
+          )
+          const named = written.flatMap((resource) =>
+            ResourceReferences.collect(resource).flatMap(({ reference }) =>
+              Option.toArray(Option.fromNullable(reference.reference))
             )
-            const named = written.flatMap((resource) =>
-              ResourceReferences.collect(resource).flatMap(({ reference }) =>
-                Option.toArray(Option.fromNullable(reference.reference))
+          )
+          const identifiersLost = resolvedInPlanOrder
+            .filter((resolved) => ADDED_LABELS.includes(PlanResolution.labelOf(resolved)))
+            .flatMap((resolved) => {
+              const carried = identifierTextsOf(
+                Option.toArray(resourceWrittenOrLinkedFor(decided, written, resolved))
               )
-            )
-            const identifiersLost = resolvedInPlanOrder
-              .filter((resolved) => ADDED_LABELS.includes(PlanResolution.labelOf(resolved)))
-              .flatMap((resolved) => {
-                const carried = identifierTextsOf(
-                  Option.toArray(resourceWrittenOrLinkedFor(decided, written, resolved))
-                )
-                return identifierTextsOf([RecordReviewed.reviewedResourceOf(resolved)])
-                  .filter((identifier) => !carried.includes(identifier))
-                  .map((identifier) => `${resolved.entry.record.designation}: ${identifier}`)
-              })
-            const editsNotWritten = resolvedInPlanOrder.flatMap((resolved) =>
-              Option.match(
-                Option.all([
-                  RecordReviewed.editIfAny(resolved),
-                  PlanResolution.createdOf(resolved),
-                ]),
-                {
-                  onNone: () => [],
-                  onSome: ([edit, created]) => {
-                    const asEdited = fieldsEditChanges(IncomingResource.resourceOf(resolved), edit)
-                    const writtenFields = new Map<string, unknown>(Object.entries(created))
-                    const asWritten = Object.fromEntries(
-                      Object.keys(asEdited).map((field) => [field, writtenFields.get(field)])
-                    )
-                    return isDeepStrictEqual(asEdited, asWritten)
-                      ? []
-                      : [resolved.entry.record.designation]
-                  },
-                }
-              )
-            )
-            expect({
-              isBlocked: blockedBy(decided).length > 0,
-              repeated: literals.filter((literal, index) => literals.indexOf(literal) !== index),
-              dueNotWritten: resolvedInPlanOrder.flatMap((resolved) =>
-                Option.toArray(PlanResolution.writtenOf(resolved))
-                  .map(literalReferenceOf)
-                  .filter((literal) => !literals.includes(literal))
-              ),
-              namedNotWritten: named.filter(
-                (literal) => ofTheImport.has(literal) && !literals.includes(literal)
-              ),
-              identifiersLost,
-              editsNotWritten,
-            }).toEqual({
-              isBlocked: false,
-              repeated: [],
-              dueNotWritten: [],
-              namedNotWritten: [],
-              identifiersLost: [],
-              editsNotWritten: [],
+              return identifierTextsOf([RecordReviewed.reviewedResourceOf(resolved)])
+                .filter((identifier) => !carried.includes(identifier))
+                .map((identifier) => `${resolved.entry.record.designation}: ${identifier}`)
             })
-          }
-        ),
+          const editsNotWritten = resolvedInPlanOrder.flatMap((resolved) =>
+            Option.match(
+              Option.all([RecordReviewed.editIfAny(resolved), PlanResolution.createdOf(resolved)]),
+              {
+                onNone: () => [],
+                onSome: ([edit, created]) => {
+                  const asEdited = fieldsEditChanges(IncomingResource.resourceOf(resolved), edit)
+                  const writtenFields = new Map<string, unknown>(Object.entries(created))
+                  const asWritten = Object.fromEntries(
+                    Object.keys(asEdited).map((field) => [field, writtenFields.get(field)])
+                  )
+                  return isDeepStrictEqual(asEdited, asWritten)
+                    ? []
+                    : [resolved.entry.record.designation]
+                },
+              }
+            )
+          )
+          expect({
+            isBlocked: blockedBy(decided).length > 0,
+            repeated: literals.filter((literal, index) => literals.indexOf(literal) !== index),
+            dueNotWritten: resolvedInPlanOrder.flatMap((resolved) =>
+              Option.toArray(PlanResolution.writtenOf(resolved))
+                .map(literalReferenceOf)
+                .filter((literal) => !literals.includes(literal))
+            ),
+            namedNotWritten: named.filter(
+              (literal) => ofTheImport.has(literal) && !literals.includes(literal)
+            ),
+            identifiersLost,
+            editsNotWritten,
+          }).toEqual({
+            isBlocked: false,
+            repeated: [],
+            dueNotWritten: [],
+            namedNotWritten: [],
+            identifiersLost: [],
+            editsNotWritten: [],
+          })
+        }),
         { numRuns: numRunsFor({ base: 40, minimum: 10 }) }
       )
     }

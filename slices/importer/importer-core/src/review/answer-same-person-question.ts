@@ -5,9 +5,15 @@
  * @packageDocumentation
  */
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Either, Option, pipe } from 'effect'
+import { Either, HashSet, Option, pipe } from 'effect'
 
-import { ImportPlan, RecordChoice, type RecordKey, SamePersonQuestion } from '../domain/index.ts'
+import {
+  ImportPlan,
+  RecordChoice,
+  type RecordKey,
+  RecordReviewed,
+  SamePersonQuestion,
+} from '../domain/index.ts'
 import {
   combineIncomingRecords,
   type RecordsToCombine,
@@ -25,30 +31,26 @@ interface OnePersonCombined {
   readonly combination: SynthesizedCombination
 }
 
-/** Those of `onePerson` an answer combines: all of them, or none for one ticked alone, who is saved on their own. */
-const combinedBy = (onePerson: readonly RecordKey.Type[]): readonly RecordKey.Type[] =>
-  onePerson.length > 1 ? onePerson : []
+/** The records the answer `questionInPlan` holds combines; none before it is answered. */
+const keysCombinedNow = ({
+  answer,
+}: SamePersonQuestion.QuestionInPlan): readonly RecordKey.Type[] =>
+  Option.match(answer, { onNone: () => [], onSome: SamePersonQuestion.keysCombinedBy })
 
 /**
- * `plan` with every record `question` asks about saved as new and unedited,
- * but for the edits of those neither `plan`'s answer nor `onePerson`
- * combines ({@link combinedBy}): each such edit is of a person saved on
- * their own, before and after.
+ * `plan` with every record the question asks about saved as new, and those
+ * combined by the answer it holds or by one that combines `keysToCombine`
+ * unedited. The edit of anyone else is of a person saved on their own
+ * before and after, and stays.
  */
 const withEachSavedAsNew = (
   plan: ImportPlan.Type,
-  { question, answer }: SamePersonQuestion.QuestionInPlan,
-  onePerson: readonly RecordKey.Type[]
+  questionInPlan: SamePersonQuestion.QuestionInPlan,
+  keysToCombine: readonly RecordKey.Type[]
 ): ImportPlan.Type =>
-  [
-    ...combinedBy(onePerson),
-    ...Option.match(answer, {
-      onNone: () => [],
-      onSome: (before) => combinedBy(before.onePerson),
-    }),
-  ].reduce(
-    (unedited, key) => ImportPlan.setEdit(unedited, key, Option.none()),
-    ImportPlan.choose(plan, question.recordKeys, RecordChoice.SaveAsNewRecord())
+  ImportPlan.clearEdits(
+    ImportPlan.choose(plan, questionInPlan.question.recordKeys, RecordChoice.SaveAsNewRecord()),
+    [...keysCombinedNow(questionInPlan), ...keysToCombine]
   )
 
 /** The records of `onePerson` combined, in `eachSavedAsNew`, a plan that saves each as new; `None` for fewer than two. */
@@ -104,12 +106,13 @@ const answerSamePersonQuestion = (
       ImportPlan.samePersonQuestionAbout(plan, key),
       ({ question }) => onePerson.every((ticked) => SamePersonQuestion.asksAbout(question, ticked))
     )
-    const eachSavedAsNew = withEachSavedAsNew(plan, questionInPlan, onePerson)
+    const keysToCombine = SamePersonQuestion.keysCombinedBy(answer)
+    const eachSavedAsNew = withEachSavedAsNew(plan, questionInPlan, keysToCombine)
     const answered =
-      onePerson.length < 2
+      keysToCombine.length === 0
         ? eachSavedAsNew
         : yield* pipe(
-            combinedIn(eachSavedAsNew, onePerson),
+            combinedIn(eachSavedAsNew, keysToCombine),
             Option.flatMap(({ recordsToCombine, combination }) => {
               const combinedRecord: FhirResource = Option.getOrElse(
                 editOfCombined,
@@ -126,5 +129,33 @@ const answerSamePersonQuestion = (
     return ImportPlan.withSamePersonAnswer(answered, key, answer)
   })
 
-export { answerSamePersonQuestion, combinedRecordOf }
+/**
+ * The keys of the records whose edit, made in their own sheet, answering
+ * `answer` removes: each edited one it combines that no answer before it
+ * did.
+ *
+ * @remarks
+ * The combined record is an edit of its first record, as built or as the
+ * reviewer edited it. That one is the answer's (`editOfCombined`), and is
+ * not among these: who changes the ticks says what becomes of it.
+ */
+const editsRemovedByAnswer = (
+  plan: ImportPlan.Type,
+  key: RecordKey.Type,
+  answer: SamePersonQuestion.Answer
+): readonly RecordKey.Type[] => {
+  const combinedBefore = HashSet.fromIterable(
+    ImportPlan.samePersonQuestionAbout(plan, key).pipe(
+      Option.map(keysCombinedNow),
+      Option.getOrElse(() => [])
+    )
+  )
+  return SamePersonQuestion.keysCombinedBy(answer).filter(
+    (ticked) =>
+      !HashSet.has(combinedBefore, ticked) &&
+      Option.exists(ImportPlan.get(plan, ticked), RecordReviewed.isEdited)
+  )
+}
+
+export { answerSamePersonQuestion, combinedRecordOf, editsRemovedByAnswer }
 export type { OnePersonCombined }
