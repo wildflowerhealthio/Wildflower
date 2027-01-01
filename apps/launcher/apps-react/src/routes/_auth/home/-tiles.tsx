@@ -98,7 +98,6 @@ const LaunchLink = ({
       params={{ id: entryKey }}
       className={tileStyles['tiles__face']}
       aria-label={setUpApp.name}
-      title={setUpApp.name}
       rel="nofollow noreferrer"
       onClick={takeOver}
       onAuxClick={takeOver}
@@ -167,7 +166,6 @@ const SortableHomeTile = ({
         href={bookmark.url}
         className={tileStyles['tiles__face']}
         aria-label={bookmarkLabelOf(bookmark)}
-        title={bookmarkLabelOf(bookmark)}
         rel="noreferrer"
       >
         <HomeTileFace homeTile={homeTile} />

@@ -490,6 +490,24 @@ describe('tiles', () => {
     ])
   })
 
+  test('draw a square with the name’s first letter where an app’s logo fails to load', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog])))
+    stubServer(server(store, () => [APP_CATALOG]))
+    renderWithQueryClient(<HomeUnderTest />)
+
+    await screen.findByRole('link', { name: 'Wildflower App Catalog' })
+    const logo = tileOf('Wildflower App Catalog').querySelector('img')
+    if (logo === null) throw new Error('no logo drawn')
+    fireEvent.error(logo)
+
+    expect([
+      tileOf('Wildflower App Catalog').querySelector('img'),
+      tileOf('Wildflower App Catalog')
+        .querySelector('[data-initial]')
+        ?.getAttribute('data-initial'),
+    ]).toEqual([null, 'W'])
+  })
+
   test('hide an app that isn’t set up on the server, and take it off the home screen over the version read', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic, gone])))
     stubServer(server(store))

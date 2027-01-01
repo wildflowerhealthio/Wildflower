@@ -43,7 +43,7 @@ const Bookmark = Schema.Struct(
     /** Minted by the launcher when the bookmark is made. */
     id: Schema.NonEmptyTrimmedString,
     name: Schema.NonEmptyTrimmedString,
-    /** A line shown under the name. */
+    /** A line about the page: shown under the name in Settings, read after it on Home. */
     subtitle: Schema.optionalWith(Schema.NonEmptyTrimmedString, { as: 'Option' }),
     url: AppCatalog.HttpsUrl,
   },

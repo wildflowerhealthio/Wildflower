@@ -45,7 +45,6 @@
   border-radius: var(--radius-3);
   color: inherit;
   text-decoration: none;
-  cursor: pointer;
 }
 
 .tiles__face:focus-visible {
@@ -54,8 +53,6 @@
 }
 
 .tiles__icon {
-  width: 3.5rem;
-  height: 3.5rem;
   border-radius: var(--radius-4);
 }
 
@@ -124,13 +121,20 @@
   cursor: pointer;
 }
 
+/* The grid's own size for the icon, over `AppIcon`'s: a descendant
+ * selector, so it wins whatever order the stylesheets load in. */
+.tiles__face .tiles__icon {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
 /* A wide screen: fewer, larger icons across the page's column. */
 @media (min-width: 40rem) {
   .tiles {
     grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
   }
 
-  .tiles__icon {
+  .tiles__face .tiles__icon {
     width: 4.5rem;
     height: 4.5rem;
   }
