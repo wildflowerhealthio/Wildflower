@@ -124,6 +124,24 @@ const RevocationRejectedSchema = Schema.Struct({
 })
 
 /**
+ * `CreateReset`'s body: how far to start the server's access over.
+ *
+ * - `approvals` forgets every approval and signs everything out: every
+ *   standing grant, token, refresh family, pending request, code and launch,
+ *   and every browser session but the caller's. Every app stays set up, and
+ *   asks the Owner again at its next sign-in.
+ * - `approvals_and_apps` does that, and removes every app the server doesn't
+ *   keep.
+ *
+ * Either ends the caller's own bearer, so its next request is a `401`; the
+ * browser session its token was minted under stays, to approve the sign-in
+ * again.
+ */
+const AccessResetSchema = Schema.Struct({
+  reset: Schema.Literal('approvals', 'approvals_and_apps'),
+})
+
+/**
  * What the caller's *current* access token carries: its `scope` claim, already
  * split into scopes, and, when the token was minted under a browser session
  * (its `sid`), when that session expires, which the server's own pages show
@@ -189,6 +207,8 @@ const BrowserSessionNotFoundSchema = Schema.Struct({
  * - `ListBrowserSessions` / `RevokeBrowserSession`: see every browser the
  *   server has signed in and end one, which ends everything minted under it.
  *   Revoking the caller's own session is allowed, and signs that browser out.
+ * - `CreateReset`: start the server's access over, ending the caller's own
+ *   bearer with everything else.
  * - `GetSession`: the caller reading back *their own* token's scopes. The
  *   odd one out — self-service rather than operator, and deliberately
  *   ungated by any scope on the server, since the sessions that need it
@@ -232,6 +252,7 @@ const httpApiGroup = HttpApiGroup.make('access-management', { topLevel: false })
       .setPath(Schema.Struct({ sid: Schema.String }))
       .addError(BrowserSessionNotFoundSchema, { status: 404 })
   )
+  .add(HttpApiEndpoint.post('CreateReset', '/resets').setPayload(AccessResetSchema))
   // Every *operator* endpoint here is scope-gated on the server (a `Scoped<…>`
   // capability per operation), so the shared `403 InsufficientScope` is declared
   // once at the group level rather than per endpoint — the generated client then
@@ -243,6 +264,7 @@ const httpApiGroup = HttpApiGroup.make('access-management', { topLevel: false })
 
 export {
   httpApiGroup,
+  AccessResetSchema,
   BrowserSessionNotFoundSchema,
   BrowserSessionSchema,
   BrowserSessionsSchema,
