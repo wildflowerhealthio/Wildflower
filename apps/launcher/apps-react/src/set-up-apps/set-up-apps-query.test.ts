@@ -39,10 +39,11 @@ describe('readSetUpAppsUnlessServerNeedsUpdate', () => {
 
     await readSetUpAppsUnlessServerNeedsUpdate(queryClient, testRunAuthed)
 
-    expect([
-      queryClient.getQueryData(SET_UP_APPS_QUERY_KEY),
-      requests.filter(({ path }) => path === '/authorization/clients').length,
-    ]).toEqual([serverCatalogSetUpApps, 1])
+    // Started, not waited on.
+    await vi.waitFor(() => {
+      expect(queryClient.getQueryData(SET_UP_APPS_QUERY_KEY)).toEqual(serverCatalogSetUpApps)
+    })
+    expect(requests.filter(({ path }) => path === '/authorization/clients').length).toBe(1)
   })
 
   test('reads nothing of the apps of a server that needs an update', async () => {

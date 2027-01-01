@@ -53,8 +53,13 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 })
 
 import { homeScreenQueryOptions } from '../../../home-screen/home-screen-query.ts'
-import { useSetUpAppsReading } from '../../../set-up-apps/set-up-apps-query.ts'
 import {
+  readSetUpAppsUnlessServerNeedsUpdate,
+  SET_UP_APPS_QUERY_KEY,
+  useSetUpAppsReading,
+} from '../../../set-up-apps/set-up-apps-query.ts'
+import {
+  advertisingEverything,
   APP_CATALOG,
   FIRST_HOME_SCREEN,
   type HomeScreenStore,
@@ -159,6 +164,12 @@ const HomeUnderTest = ({
     />
   )
 }
+
+/**
+ * How long the apps set up may take to be said unreadable: a failed read is
+ * tried once more, after TanStack's first backoff of a second.
+ */
+const GIVES_UP_WITHIN_MS = 3000
 
 /** The tile whose text starts with `name`. */
 const tileOf = (name: string): HTMLElement => {
@@ -432,7 +443,7 @@ describe('tiles', () => {
     )
     renderWithQueryClient(<HomeUnderTest />)
 
-    const notice = await screen.findByRole('alert')
+    const notice = await screen.findByRole('alert', {}, { timeout: GIVES_UP_WITHIN_MS })
     expect([
       notice.textContent,
       tileNames(),
@@ -443,7 +454,7 @@ describe('tiles', () => {
       '⚠Error: Couldn’t read the apps set up on your server. Try again in a moment.',
       ['My clinic'],
       null,
-      1,
+      2,
       [],
     ])
 
@@ -522,7 +533,7 @@ describe('tiles', () => {
     )
     renderWithQueryClient(<HomeUnderTest />)
 
-    const notice = await screen.findByRole('alert')
+    const notice = await screen.findByRole('alert', {}, { timeout: GIVES_UP_WITHIN_MS })
     expect([notice.textContent, notice.querySelector('details')]).toEqual([
       '⚠Error: Couldn’t read the apps set up on your server. Try again in a moment.',
       null,
@@ -573,6 +584,84 @@ describe('tiles', () => {
       Option.some(HomeScreen.make([appCatalog, serverDocs, clinic])),
       [{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }],
     ])
+  })
+})
+
+describe('reading the apps set up on the server', () => {
+  /** A query client that tries again as the launcher's does: three times. */
+  const launcherLikeQueryClient = (): QueryClient =>
+    new QueryClient({ defaultOptions: { queries: { retry: 3 } } })
+
+  test('reads the list once for a navigation: its loader’s read is the page’s', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog])))
+    const requests = stubServer((request) =>
+      advertisingEverything(request).pipe(Option.getOrElse(() => server(store)(request)))
+    )
+    const queryClient = launcherLikeQueryClient()
+
+    await readSetUpAppsUnlessServerNeedsUpdate(queryClient, testRunAuthed)
+    // The loader's read has answered by the time the page mounts.
+    await waitFor(() => {
+      expect(queryClient.getQueryData(SET_UP_APPS_QUERY_KEY)).toBeDefined()
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <HomeUnderTest />
+      </QueryClientProvider>
+    )
+
+    await screen.findByRole('link', { name: 'Wildflower App Catalog' })
+    expect(
+      sent(requests).filter((request) => request === 'GET /authorization/clients')
+    ).toHaveLength(1)
+  })
+
+  test('keeps the failure and Try again on the page, and focus on it, while it reads again', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
+    let answerTheList: (response: Response) => void = () => undefined
+    let listing: 'failing' | 'waiting' = 'failing'
+    stubServer((request) => {
+      if (request.path !== '/authorization/clients') return server(store)(request)
+      if (listing === 'failing') return new Response('Bad Gateway', { status: 502 })
+      return new Promise<Response>((resolve) => {
+        answerTheList = resolve
+      })
+    })
+    render(
+      <QueryClientProvider client={launcherLikeQueryClient()}>
+        <HomeUnderTest />
+      </QueryClientProvider>
+    )
+    const tryAgain = await screen.findByRole(
+      'button',
+      { name: 'Try again' },
+      { timeout: GIVES_UP_WITHIN_MS }
+    )
+
+    listing = 'waiting'
+    tryAgain.focus()
+    fireEvent.click(tryAgain)
+
+    await screen.findByRole('button', { name: 'Trying…' })
+    expect([
+      screen.getByRole('alert').textContent,
+      document.activeElement === tryAgain,
+      tryAgain.getAttribute('aria-disabled'),
+      tileNames(),
+    ]).toEqual([
+      '⚠Error: Couldn’t read the apps set up on your server. Try again in a moment.',
+      true,
+      'true',
+      ['My clinic'],
+    ])
+
+    answerTheList(
+      listingClients([APP_CATALOG])({ method: 'GET', path: '/authorization/clients' }).pipe(
+        Option.getOrThrow
+      )
+    )
+    await screen.findByRole('link', { name: 'Wildflower App Catalog' })
+    expect(screen.queryByRole('button', { name: /Try again|Trying…/ })).toBeNull()
   })
 })
 

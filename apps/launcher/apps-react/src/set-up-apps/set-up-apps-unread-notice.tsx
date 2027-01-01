@@ -24,16 +24,29 @@ const bannerErrorOf = (failure: unknown): unknown => {
 
 /**
  * Why the apps set up on the server aren't shown, above a way to read them
- * again; nothing while they are read or still being read.
+ * again, which stays, focus on it, while they are read again; nothing while
+ * they are read, or first being read.
  */
-function SetUpAppsUnreadNotice({ reading, readAgain }: SetUpAppsOnPage): JSX.Element | null {
+function SetUpAppsUnreadNotice({
+  reading,
+  isReading,
+  readAgain,
+}: SetUpAppsOnPage): JSX.Element | null {
   return SetUpAppsReading.$is('Unread')(reading)
     ? reading.failure.pipe(
         Option.map((failure) => (
           <div key="unread" className={styles['set-up-apps-unread-notice']}>
             <ErrorBanner error={bannerErrorOf(failure)} />
-            <button type="button" className="button-2 outline" onClick={readAgain}>
-              Try again
+            <button
+              type="button"
+              className="button-2 outline"
+              // `aria-disabled`, not `disabled`, so focus stays on it meanwhile.
+              aria-disabled={isReading}
+              onClick={() => {
+                if (!isReading) readAgain()
+              }}
+            >
+              {isReading ? 'Trying…' : 'Try again'}
             </button>
           </div>
         )),

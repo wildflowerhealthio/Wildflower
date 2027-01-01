@@ -14,6 +14,7 @@ import {
   useStoredHomeScreen,
 } from '../../../home-screen/home-screen-query.ts'
 import { useRunAuthed } from '../../../router-context.ts'
+import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.ts'
 import {
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
@@ -22,11 +23,11 @@ import {
   useSetUpAppsReading,
 } from '../../../set-up-apps/set-up-apps-query.ts'
 import {
-  APP_NOT_ON_HOME_SCREEN,
   APP_NOT_SET_UP,
   type LaunchProblem,
   NOT_ON_HOME_SCREEN,
   rememberLaunchProblem,
+  SERVER_NEEDS_UPDATE,
   SET_UP_APPS_UNREAD,
 } from './-launch-error.ts'
 import { launchApp, type LaunchContext } from './-launch.ts'
@@ -69,6 +70,8 @@ interface HomeScreenAsRead {
   readonly homeScreen: Option.Option<HomeScreen.Type>
   /** The apps set up on the server, once read. */
   readonly setUpApps: Option.Option<readonly SetUpApp[]>
+  /** Whether the server is known to need an update, so none of its apps is read. */
+  readonly serverNeedsUpdate: boolean
 }
 
 /** A launch that goes home with `problem`, opening nothing. */
@@ -80,12 +83,12 @@ const goHomeWith = (problem: LaunchProblem): Promise<Either.Either<void, LaunchP
  * server call, or an app set up on the server, through `$set-context`. Of
  * the apps the home screen doesn't show, only the App Catalog opens here
  * (Settings links it). Anything else goes home saying which case it is,
- * and, while the apps set up on the server are unread, any app key says
- * that they couldn't be read.
+ * and, on a server that needs an update, or while the apps set up on it
+ * are unread, any app key says so.
  */
 const openEntry = (
   context: LaunchContext,
-  { homeScreen, setUpApps }: HomeScreenAsRead,
+  { homeScreen, setUpApps, serverNeedsUpdate }: HomeScreenAsRead,
   entryKey: string
 ): Promise<Either.Either<void, LaunchProblem>> => {
   const launchOf = (setUpApp: SetUpApp): Promise<Either.Either<void, LaunchProblem>> =>
@@ -98,6 +101,7 @@ const openEntry = (
       return Either.void
     })
   }
+  if (serverNeedsUpdate) return goHomeWith(SERVER_NEEDS_UPDATE)
   if (Option.isNone(setUpApps)) return goHomeWith(SET_UP_APPS_UNREAD)
   const setUpApp = Array.findFirst(
     setUpApps.value,
@@ -116,7 +120,7 @@ const openEntry = (
           onSome: (app) =>
             app.softwareId === SERVER_CATALOG_SOFTWARE_IDS.appCatalog
               ? launchOf(app)
-              : goHomeWith(APP_NOT_ON_HOME_SCREEN),
+              : goHomeWith(NOT_ON_HOME_SCREEN),
         }),
     })
   )
@@ -129,6 +133,7 @@ const openEntry = (
 function LaunchRoute(): JSX.Element {
   const { id } = Route.useParams()
   const { reading } = useSetUpAppsReading()
+  const serverSupport = useServerHasWhatTheLauncherNeeds()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const runAuthed = useRunAuthed()
@@ -151,7 +156,15 @@ function LaunchRoute(): JSX.Element {
     <LaunchScreen
       id={id}
       launch={(entryKey) =>
-        openEntry(context, { homeScreen, setUpApps: setUpAppsOf(reading) }, entryKey)
+        openEntry(
+          context,
+          {
+            homeScreen,
+            setUpApps: setUpAppsOf(reading),
+            serverNeedsUpdate: serverSupport.data === false,
+          },
+          entryKey
+        )
       }
       goHome={(problem) => {
         rememberLaunchProblem(queryClient, id, problem)

@@ -5,7 +5,10 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query'
 import { readSetUpApps, type SetUpApp } from '@wildflowerhealthio/apps-core-js'
+import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
+import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Data, Option } from 'effect'
+import { useState } from 'react'
 
 import { type RunAuthed, useRunAuthed } from '../router-context.ts'
 import {
@@ -17,11 +20,21 @@ import {
 const SET_UP_APPS_QUERY_KEY = ['set-up-apps'] as const
 
 /**
+ * How long after a read of the apps set up a page mounting counts as the
+ * same navigation, whose loader started that read: it shows what that read
+ * gave rather than reading again.
+ */
+const ONE_NAVIGATION_MS = 1000
+
+/**
  * The apps set up on the signed-in server (`readSetUpApps`), shared by the
- * loaders that read them ahead and the pages that show them. Stale as soon
- * as read, so a page that shows them reads them again when it mounts and
- * whenever the window regains focus: apps are added and removed in the App
- * Catalog, in another tab.
+ * loaders that start reading them and the pages that show them. Stale as
+ * soon as read, so a page reads them again whenever the window regains
+ * focus, and on a later mount than its own navigation's: apps are added and
+ * removed in the App Catalog, in another tab. A failed read is tried once
+ * more, not three times, since a page people open to launch something says
+ * what it can't read rather than wait; a sign-in without the scope isn't
+ * tried again at all.
  */
 const setUpAppsQueryOptions = (
   runAuthed: RunAuthed
@@ -30,14 +43,18 @@ const setUpAppsQueryOptions = (
     queryKey: SET_UP_APPS_QUERY_KEY,
     queryFn: () => runAuthed(readSetUpApps),
     staleTime: 0,
+    refetchOnMount: ({ state }) => Date.now() - state.dataUpdatedAt > ONE_NAVIGATION_MS,
+    retry: (failureCount, failure) =>
+      failureCount < 1 && !isInsufficientScopeBody(unwrapFiberFailure(failure)),
   })
 
 /**
  * For a route's loader: whether the signed-in server has what the launcher
  * needs, then, unless it is known not to, the apps set up on it. A server
  * known to need an update is read nothing of its apps, so its page shows
- * that it needs one. A read that fails holds up nothing: the page shows
- * what it can without the apps, and says it couldn't read them.
+ * that it needs one. The apps' read is started, not waited on: the page
+ * shows the home screen at once, its apps once read, or says it couldn't
+ * read them.
  */
 const readSetUpAppsUnlessServerNeedsUpdate = async (
   queryClient: QueryClient,
@@ -50,10 +67,7 @@ const readSetUpAppsUnlessServerNeedsUpdate = async (
       () => undefined
     )
   if (serverHasWhatTheLauncherNeeds === false) return
-  await queryClient.query({ ...setUpAppsQueryOptions(runAuthed), staleTime: 'static' }).then(
-    () => undefined,
-    () => undefined
-  )
+  void queryClient.query(setUpAppsQueryOptions(runAuthed)).catch(() => undefined)
 }
 
 /** What a page has read of the apps set up on the server. */
@@ -95,6 +109,8 @@ const setUpAppsReadingOf = ({
 /** What {@link useSetUpAppsReading} gives a page. */
 interface SetUpAppsOnPage {
   readonly reading: SetUpAppsReading
+  /** Whether the apps are being read, again or for the first time. */
+  readonly isReading: boolean
   /** Reads the apps set up again, as Try again does. */
   readonly readAgain: () => void
 }
@@ -111,13 +127,19 @@ const useSetUpAppsReading = (): SetUpAppsOnPage => {
     ...setUpAppsQueryOptions(useRunAuthed()),
     enabled: !needsUpdate,
   })
+  // A read again after a failure clears the failure while it reads: the
+  // last one stays on the page until a read answers.
+  const [lastFailure, setLastFailure] = useState<unknown>(null)
+  if (query.error !== null && query.error !== lastFailure) setLastFailure(query.error)
+  if (query.data !== undefined && lastFailure !== null) setLastFailure(null)
   const reading = setUpAppsReadingOf({
     needsUpdate,
     setUpApps: Option.fromNullable(query.data),
-    failure: Option.fromNullable(query.error),
+    failure: Option.fromNullable(query.error ?? lastFailure),
   })
   return {
     reading,
+    isReading: query.isFetching,
     readAgain: () => {
       void query.refetch()
     },

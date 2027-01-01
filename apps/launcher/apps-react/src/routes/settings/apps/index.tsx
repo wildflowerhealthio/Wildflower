@@ -107,7 +107,9 @@ const HomeScreenEntries = ({
     if (focusesEntries) entriesHeadingRef.current?.focus()
   }, [focusesEntries])
   // An app added to the home screen leaves this list for the one above: focus
-  // follows it there, to that list's heading, on the render that moved it.
+  // follows it there, to that list's heading, after the next render, the
+  // one the click's change causes (the row shown in its new list at once,
+  // the save begun).
   const focusAfterAdding = useRef(false)
   useEffect(() => {
     if (!focusAfterAdding.current) return

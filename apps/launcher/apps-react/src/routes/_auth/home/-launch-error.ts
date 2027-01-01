@@ -7,6 +7,7 @@ import {
 } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Data, Match, Option } from 'effect'
 
+import { SERVER_NEEDS_UPDATE_MESSAGE } from '../../../home-screen/server-needs-update.tsx'
 import { SET_UP_APPS_UNREAD_MESSAGE } from '../../../set-up-apps/set-up-apps-unread-notice.tsx'
 
 /**
@@ -29,8 +30,11 @@ const LaunchProblem = Data.taggedEnum<LaunchProblem>()
 const refused = (message: string): LaunchProblem =>
   LaunchProblem.Refused({ message, serverSaid: Option.none() })
 
-/** What a launch of an entry no longer on the home screen shows. */
-const NOT_ON_HOME_SCREEN: LaunchProblem = refused('That app isn’t on your home screen any more.')
+/**
+ * What a launch of a key the home screen doesn't hold shows: one it held
+ * once, one it never did, or an app set up on the server but not on it.
+ */
+const NOT_ON_HOME_SCREEN: LaunchProblem = refused('That app isn’t on your home screen.')
 
 /** What a launch of an app on the home screen that isn't set up on the server shows. */
 const APP_NOT_SET_UP: LaunchProblem = refused('That app isn’t set up on your server any more.')
@@ -38,8 +42,8 @@ const APP_NOT_SET_UP: LaunchProblem = refused('That app isn’t set up on your s
 /** What a launch of an app shows while the apps set up on the server couldn't be read. */
 const SET_UP_APPS_UNREAD: LaunchProblem = refused(SET_UP_APPS_UNREAD_MESSAGE)
 
-/** What a launch of an app set up on the server but not on the home screen shows. */
-const APP_NOT_ON_HOME_SCREEN: LaunchProblem = refused('That app isn’t on your home screen.')
+/** What a launch of an app shows on a server that needs an update. */
+const SERVER_NEEDS_UPDATE: LaunchProblem = refused(SERVER_NEEDS_UPDATE_MESSAGE)
 
 /** Why launching the app named `appName` failed with `failure`, what `runAuthed` rejected with. */
 const makeLaunchProblem = (appName: string, failure: unknown): LaunchProblem =>
@@ -91,13 +95,13 @@ const useLaunchProblem = (entryKey: string | undefined): Option.Option<LaunchPro
 }
 
 export {
-  APP_NOT_ON_HOME_SCREEN,
   APP_NOT_SET_UP,
   forgetLaunchProblem,
   LaunchProblem,
   makeLaunchProblem,
   NOT_ON_HOME_SCREEN,
   rememberLaunchProblem,
+  SERVER_NEEDS_UPDATE,
   SET_UP_APPS_UNREAD,
   useLaunchProblem,
 }

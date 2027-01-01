@@ -66,6 +66,7 @@ import {
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
   type SetUpAppsOnPage,
+  SetUpAppsReading,
   setUpAppsOf,
   setUpAppsQueryOptions,
   useSetUpAppsReading,
@@ -573,7 +574,15 @@ const HomeTiles = ({
                 : 'Nothing is on your home screen, and no app is set up on your server yet. Apps are added to your server in the App Catalog.'}
             </p>
           )),
-          Option.getOrNull
+          // Still reading, with nothing yet to show: say so, never a blank page.
+          Option.getOrElse(() =>
+            SetUpAppsReading.$is('Unread')(setUpAppsOnPage.reading) &&
+            Option.isNone(setUpAppsOnPage.reading.failure) ? (
+              <p key="reading" className="text-body-2" role="status">
+                Reading the apps set up on your server…
+              </p>
+            ) : null
+          )
         )
       )}
       {editing ? <UnknownEntriesNote homeScreen={homeScreen} /> : null}

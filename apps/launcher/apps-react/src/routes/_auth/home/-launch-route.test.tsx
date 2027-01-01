@@ -10,10 +10,10 @@ import {
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
 import {
-  APP_NOT_ON_HOME_SCREEN,
   APP_NOT_SET_UP,
   type LaunchProblem,
   NOT_ON_HOME_SCREEN,
+  SERVER_NEEDS_UPDATE,
   SET_UP_APPS_UNREAD,
 } from './-launch-error.ts'
 import { LaunchScreen, openEntry } from './launch.$id.tsx'
@@ -74,7 +74,8 @@ describe('openEntry', () => {
   /** Opens `entryId` against a server minting `minted-launch`, giving the result, where it went and what was sent. */
   const open = async (
     entryId: string,
-    readSetUpApps: Option.Option<readonly SetUpApp[]> = setUpApps
+    readSetUpApps: Option.Option<readonly SetUpApp[]> = setUpApps,
+    serverNeedsUpdate = false
   ): Promise<{
     readonly result: Either.Either<void, LaunchProblem>
     readonly navigatedTo: readonly string[]
@@ -94,7 +95,7 @@ describe('openEntry', () => {
           navigatedTo.push(url)
         },
       },
-      { homeScreen, setUpApps: readSetUpApps },
+      { homeScreen, setUpApps: readSetUpApps, serverNeedsUpdate },
       entryId
     )
     return { result, navigatedTo, sent: requests.map(({ method, path }) => `${method} ${path}`) }
@@ -142,7 +143,7 @@ describe('openEntry', () => {
 
   it('goes home saying so for any other app set up on the server that the home screen doesn’t show', async () => {
     expect(await open(HomeScreen.appKeyOf(lister.softwareId))).toEqual({
-      result: Either.left(APP_NOT_ON_HOME_SCREEN),
+      result: Either.left(NOT_ON_HOME_SCREEN),
       navigatedTo: [],
       sent: [],
     })
@@ -155,6 +156,16 @@ describe('openEntry', () => {
     ]).toEqual([
       { result: Either.void, navigatedTo: ['https://clinic.example/book'], sent: [] },
       { result: Either.left(SET_UP_APPS_UNREAD), navigatedTo: [], sent: [] },
+    ])
+  })
+
+  it('on a server that needs an update, opens a bookmark, and says so of an app', async () => {
+    expect([
+      await open(HomeScreen.entryKeyOf(clinic), Option.some([]), true),
+      await open(HomeScreen.entryKeyOf(serverDocs), Option.some([]), true),
+    ]).toEqual([
+      { result: Either.void, navigatedTo: ['https://clinic.example/book'], sent: [] },
+      { result: Either.left(SERVER_NEEDS_UPDATE), navigatedTo: [], sent: [] },
     ])
   })
 

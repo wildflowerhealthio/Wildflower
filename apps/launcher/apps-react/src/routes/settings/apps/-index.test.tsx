@@ -123,6 +123,7 @@ const LISTER = {
 /** The apps set up on the server, read as `setUpApps`. */
 const readAs = (setUpApps: readonly SetUpApp[]): SetUpAppsOnPage => ({
   reading: SetUpAppsReading.Read({ setUpApps }),
+  isReading: false,
   readAgain: () => undefined,
 })
 
@@ -349,6 +350,7 @@ describe('<AppsListBody> while the apps set up on the server can’t be read', (
         storedHomeScreen={storedWith([HomeScreen.makeApp(APP_CATALOG.softwareId), clinic])}
         setUpAppsOnPage={{
           reading: SetUpAppsReading.Unread({ failure: Option.some(new Error('Bad Gateway')) }),
+          isReading: false,
           readAgain,
         }}
         homeScreenEdits={homeScreenEditsRecording()}
