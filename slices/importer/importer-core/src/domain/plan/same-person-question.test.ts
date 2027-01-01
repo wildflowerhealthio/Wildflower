@@ -489,6 +489,31 @@ describe('SamePersonQuestion.stillUndecidedOf and savedAsNewBesideTicked', () =>
     expect(savedAsNew).toEqual({ threeTicked: ['other-lab.pdf'], twoTicked: [] })
   })
 
+  it('should save as new a record left unticked whose only match left so is one with an uncertain server match, which is decided on its own card', () => {
+    // Arrange — the other lab's Tyra may be the server's p-1, and matches only the pharmacy's among those left unticked
+    const plan = planOf(
+      [pharmacyTyra, labTyra, clinicTyra, namesakeTyra],
+      serverHolding([[keyOf(namesakeTyra), fuzzyMatches([storedTyra, 'possible'])]])
+    )
+    const question = onlyQuestionOf(plan)
+
+    // Act
+    const savedAsNew = SamePersonQuestion.savedAsNewBesideTicked(
+      plan,
+      question,
+      [labTyra, clinicTyra].map(keyOf)
+    )
+
+    // Assert
+    expect({
+      listed: filesAskedAbout(plan, question).records,
+      savedAsNew: filesOf(plan, savedAsNew),
+    }).toEqual({
+      listed: ['pharmacy.har', 'lab.pdf', 'clinic.har', 'other-lab.pdf'],
+      savedAsNew: ['pharmacy.har'],
+    })
+  })
+
   it('should count neither a record with a choice nor one with an uncertain server match as waiting for the answer', () => {
     // Arrange
     const plan = planWith(
