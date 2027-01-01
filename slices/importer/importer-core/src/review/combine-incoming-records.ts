@@ -12,7 +12,7 @@ import {
   ImportPlan,
   IncomingRecord,
   IncomingResource,
-  PlanEntry,
+  type PlanEntry,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
@@ -28,10 +28,6 @@ import {
  *   another constituent, a record of another type than the terminal one, a
  *   key the plan holds no entry for, or the terminal one when no other
  *   constituent is named.
- * - `GoesToExistingRecord`: `record` has an identity match on the server
- *   that may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`),
- *   which is where it goes. It is in no combination, as the terminal constituent
- *   or as another.
  * - `RecordIsNotTerminal`: `record` is combined into an incoming record
  *   already, so it is another record's constituent and not terminal. Its
  *   terminal record stands for it in a combination, until an answer that
@@ -39,7 +35,6 @@ import {
  */
 type CombineRefusal = Data.TaggedEnum<{
   UndefinedForConstituents: { readonly record: RecordKey.Type }
-  GoesToExistingRecord: { readonly record: RecordKey.Type }
   RecordIsNotTerminal: { readonly record: RecordKey.Type }
 }>
 
@@ -50,15 +45,10 @@ const CombineRefusal = Data.taggedEnum<CombineRefusal>()
  * neither as the terminal constituent nor as another; `None` when it can.
  * It is the one statement of who can be combined.
  */
-const refusalIfInCombination = (entry: PlanEntry.Type): Option.Option<CombineRefusal> => {
-  const record = RecordKeyed.keyOf(entry)
-  if (RecordReviewed.isCombinedIntoIncoming(entry)) {
-    return Option.some(CombineRefusal.RecordIsNotTerminal({ record }))
-  }
-  return PlanEntry.hasIdentityMatchThatMayBeItsOwn(entry)
-    ? Option.some(CombineRefusal.GoesToExistingRecord({ record }))
+const refusalIfInCombination = (entry: PlanEntry.Type): Option.Option<CombineRefusal> =>
+  RecordReviewed.isCombinedIntoIncoming(entry)
+    ? Option.some(CombineRefusal.RecordIsNotTerminal({ record: RecordKeyed.keyOf(entry) }))
     : Option.none()
-}
 
 /** Several incoming records to combine: the terminal constituent, and the other constituents, combined into it in this order. */
 interface RecordsToCombine {
