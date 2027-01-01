@@ -4,7 +4,8 @@
  * launcher's transport sends them to the session's server, and so does the
  * read of its own catalog. {@link homeScreenStore} keeps a home screen as the
  * server's `Basic` endpoints do; {@link listingClients} answers its list of
- * clients and {@link servingServerCatalog} its catalog.
+ * clients, {@link listingPatients} its patients and
+ * {@link servingServerCatalog} its catalog.
  */
 
 import { FetchHttpClient, HttpClient, HttpClientRequest } from '@effect/platform'
@@ -180,6 +181,23 @@ const servingServerCatalog = ({
   method === 'GET' && path === '/apps'
     ? Option.some(Response.json(serverCatalogJson))
     : Option.none()
+
+/** A server whose `Patient` search answers `patients`, each a `Patient` resource. */
+const listingPatients =
+  (patients: readonly object[]) =>
+  ({ method, path }: Pick<ServerRequest, 'method' | 'path'>): Option.Option<Response> =>
+    method === 'GET' && path === '/Patient'
+      ? Option.some(
+          Response.json(
+            {
+              resourceType: 'Bundle',
+              type: 'searchset',
+              entry: patients.map((resource) => ({ resource, search: { mode: 'match' } })),
+            },
+            { headers: { 'content-type': 'application/fhir+json' } }
+          )
+        )
+      : Option.none()
 
 /** The resource that keeps `homeScreen`, stored as `home` at `versionId`. */
 const storedHomeScreenResource = (
@@ -385,6 +403,7 @@ export {
   FIRST_HOME_SCREEN,
   homeScreenStore,
   listingClients,
+  listingPatients,
   renderWithQueryClient,
   requestedUrlOf,
   SERVER_DOCS,

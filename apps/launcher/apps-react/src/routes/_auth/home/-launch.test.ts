@@ -9,6 +9,7 @@ import {
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
 import { LaunchProblem } from './-launch-error.ts'
+import { keepPickedLaunchPatient } from './-launch-patient.ts'
 import { launchApp } from './-launch.ts'
 
 /** `$set-context`'s answer: a `Parameters` holding `parameters`. */
@@ -55,10 +56,11 @@ const launchAgainst = async (
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  window.sessionStorage.clear()
 })
 
 describe('launchApp', () => {
-  test('asks $set-context for the app’s softwareId as appID, then goes to its launch page with iss and launch', async () => {
+  test('with no patient picked in the tab, asks $set-context for the app’s softwareId as appID alone, then goes to its launch page with iss and launch', async () => {
     const { result, navigatedTo, requests } = await launchAgainst(minted)
 
     expect(result).toEqual(Either.void)
@@ -80,6 +82,29 @@ describe('launchApp', () => {
         body: parametersOf({ name: 'appID', valueString: SERVER_DOCS.softwareId }),
       },
     ])
+  })
+
+  test('sends the patient picked in the tab to $set-context as patient, and keeps it out of the app’s launch URL', async () => {
+    await testRunAuthed(
+      keepPickedLaunchPatient(
+        Option.some({ id: 'lovelace', displayName: 'Ada Lovelace', birthDate: '1815-12-10' })
+      )
+    )
+
+    const { result, navigatedTo, requests } = await launchAgainst(minted)
+
+    expect({ result, navigatedTo, bodies: requests.map(({ body }) => body) }).toEqual({
+      result: Either.void,
+      navigatedTo: [
+        'https://server-docs.wildflowerhealth.io/?iss=https%3A%2F%2Fserver.example&launch=minted-launch',
+      ],
+      bodies: [
+        parametersOf(
+          { name: 'appID', valueString: SERVER_DOCS.softwareId },
+          { name: 'patient', valueReference: { reference: 'Patient/lovelace' } }
+        ),
+      ],
+    })
   })
 
   test('keeps a query the launch page already has', async () => {

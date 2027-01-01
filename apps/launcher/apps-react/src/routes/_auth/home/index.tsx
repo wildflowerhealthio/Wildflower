@@ -86,6 +86,7 @@ import {
   SET_UP_APPS_UNREAD,
   useLaunchProblem,
 } from './-launch-error.ts'
+import { LaunchPatientPicker } from './-launch-patient-picker.tsx'
 import { launchApp, type LaunchContext } from './-launch.ts'
 import { focusNextOffer, OfferedApps } from './-offered-apps.tsx'
 import { type LaunchPlace, SortableHomeTile, tileNameOf } from './-tiles.tsx'
@@ -425,7 +426,8 @@ const entryKeyOfHomeTile = (homeTile: HomeTile): string =>
 /**
  * The home screen's tiles, in its order: its bookmarks, and its apps that
  * are set up on the server (`makeHomeTiles`); an app that isn't any more is
- * taken off the home screen (`useAppsNotSetUpTakenOff`). Arranging moves
+ * taken off the home screen (`useAppsNotSetUpTakenOff`). Above them, unless
+ * arranging, who apps are opened for (`LaunchPatientPicker`). Arranging moves
  * and removes tiles, each change one write, queued. Entries this build
  * doesn't understand aren't shown; arranging says how many there are.
  */
@@ -603,6 +605,7 @@ const HomeTiles = ({
         addToHomeScreen={addToHomeScreen}
         keepOffHomeScreen={keepOffHomeScreen}
       />
+      {editing ? null : <LaunchPatientPicker />}
       {Array.isNonEmptyReadonlyArray(tiles) ? (
         <DndContext
           sensors={sensors}

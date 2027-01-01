@@ -104,6 +104,12 @@ An app's tile launches through HALO's `$set-context`: the launcher posts the
 app's `softwareId` as `appID`, the server mints a launch for the client
 registered for it, and the tab goes to the client's launch page with `iss` (the
 FHIR base) and that `launch` added, nothing else.
+Above its tiles, Home asks who apps are opened for: "No patient", which a tab
+starts with, or one of the server's patients. The pick is kept for the browser
+tab, and each launch sends it to `$set-context` as `patient`, a reference to
+`Patient/<id>`, which binds the patient to the launch; it is never in the
+app's launch URL. With "No patient" the launch names none, and the app
+chooses its own.
 The app's `/oauth/authorize` must present the `launch` within five minutes, as
 that client, and it works once (see the authorization server's
 [Jargon Explanation](../../slices/authorization/docs/Jargon%20Explanation.md)).

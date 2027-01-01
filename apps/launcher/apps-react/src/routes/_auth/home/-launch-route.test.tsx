@@ -16,6 +16,7 @@ import {
   SERVER_NEEDS_UPDATE,
   SET_UP_APPS_UNREAD,
 } from './-launch-error.ts'
+import { keepPickedLaunchPatient } from './-launch-patient.ts'
 import { LaunchScreen, openEntry } from './launch.$id.tsx'
 
 describe('LaunchScreen', () => {
@@ -103,6 +104,19 @@ describe('openEntry', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    window.sessionStorage.clear()
+  })
+
+  it('opens a bookmark’s page as it is, with no server call, whoever is picked in the tab', async () => {
+    await testRunAuthed(
+      keepPickedLaunchPatient(Option.some({ id: 'lovelace', displayName: 'Ada Lovelace' }))
+    )
+
+    expect(await open(HomeScreen.entryKeyOf(clinic))).toEqual({
+      result: Either.void,
+      navigatedTo: ['https://clinic.example/book'],
+      sent: [],
+    })
   })
 
   it('opens a bookmark’s page with no server call', async () => {

@@ -65,6 +65,7 @@ import {
   type HomeScreenStore,
   homeScreenStore,
   listingClients,
+  listingPatients,
   renderWithQueryClient,
   SERVER_DOCS,
   SERVER_ORIGIN,
@@ -96,17 +97,19 @@ const clinic: HomeScreen.Bookmark = {
 
 /**
  * A server holding the home screen `store` keeps, listing the clients of
- * `setUpApps` (what `setUpAppsNow` gives, read at each request), and
- * serving its own catalog.
+ * `setUpApps` (what `setUpAppsNow` gives, read at each request) and the
+ * `patients` it holds, and serving its own catalog.
  */
 const server =
   (
     store: HomeScreenStore,
-    setUpAppsNow: () => readonly SetUpApp[] = () => serverCatalogSetUpApps
+    setUpAppsNow: () => readonly SetUpApp[] = () => serverCatalogSetUpApps,
+    patients: readonly object[] = []
   ): ServerAnswer =>
   (request) =>
     store.answer(request).pipe(
       Option.orElse(() => listingClients(setUpAppsNow())(request)),
+      Option.orElse(() => listingPatients(patients)(request)),
       Option.orElse(() => servingServerCatalog(request)),
       Option.getOrElse(() => servingNothingElse(request))
     )
@@ -840,6 +843,64 @@ describe('tiles', () => {
       Option.some(HomeScreen.make([appCatalog, serverDocs, clinic])),
       [{ method: 'PUT', path: '/Basic/home', ifMatch: 'W/"1"' }],
     ])
+  })
+})
+
+describe('who apps are opened for', () => {
+  const lovelace = {
+    resourceType: 'Patient',
+    id: 'lovelace',
+    name: [{ given: ['Ada'], family: 'Lovelace' }],
+    birthDate: '1815-12-10',
+  }
+
+  test('is chosen on Home, from "No patient" and the server’s patients, and a tile then launches for the pick', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    const requests = stubServer((request) =>
+      request.path === '/$set-context'
+        ? new Response(null, { status: 500 })
+        : server(store, () => serverCatalogSetUpApps, [lovelace])(request)
+    )
+    renderWithQueryClient(<HomeUnderTest />)
+
+    const picked = await screen.findByRole('radio', { name: 'Ada Lovelace · born 1815-12-10' })
+    expect(
+      within(screen.getByRole('radiogroup', { name: 'Open apps for' }))
+        .getAllByRole<HTMLInputElement>('radio')
+        .map((radio) => [radio.closest('label')?.textContent, radio.checked])
+    ).toEqual([
+      ['No patient', true],
+      ['Ada Lovelace · born 1815-12-10', false],
+    ])
+
+    fireEvent.click(picked)
+    await waitFor(() => {
+      expect(picked).toHaveProperty('checked', true)
+    })
+    fireEvent.click(screen.getByRole('link', { name: 'Wildflower Server Docs' }))
+
+    await waitFor(() => {
+      expect(
+        requests.filter(({ path }) => path === '/$set-context').map(({ body }) => body)
+      ).toEqual([
+        {
+          resourceType: 'Parameters',
+          parameter: [
+            { name: 'appID', valueString: SERVER_DOCS.softwareId },
+            { name: 'patient', valueReference: { reference: 'Patient/lovelace' } },
+          ],
+        },
+      ])
+    })
+  })
+
+  test('is not offered while the home screen is being arranged', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([serverDocs])))
+    stubServer(server(store, () => serverCatalogSetUpApps, [lovelace]))
+    renderWithQueryClient(<HomeUnderTest editing />)
+
+    await screen.findByRole('button', { name: 'Remove Wildflower Server Docs from home screen' })
+    expect(screen.queryByRole('radiogroup')).toBeNull()
   })
 })
 
