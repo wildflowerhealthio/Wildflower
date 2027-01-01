@@ -250,13 +250,20 @@ const DecidableConsent = ({
   onAskOwner,
 }: DecidableConsentProps): JSX.Element => {
   const { launchBoundPatient } = consent
+  // The card shows a patient, searched for or named, only to a reader who can
+  // allow the request; for any other, no patient is read.
+  const showsPatient = consent.missingApprovalScopes.length === 0
   // A launch that names its patient leaves nobody to search for: the card
   // names them instead.
   const { patients, patientSearch } = usePatientSearch({
     runAuthed,
-    enabled: launchBoundPatient === null && consentAsksForPatient(consent),
+    enabled: showsPatient && launchBoundPatient === null && consentAsksForPatient(consent),
   })
-  const launchPatient = useLaunchPatientRead({ runAuthed, launchBoundPatient })
+  const launchPatient = useLaunchPatientRead({
+    runAuthed,
+    launchBoundPatient,
+    enabled: showsPatient,
+  })
   return (
     <OAuthConsentCard
       consent={consent}

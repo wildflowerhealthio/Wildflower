@@ -864,7 +864,8 @@ lacks some of the request's [approval scopes](#approval-scopes) (the read's
 `missingApprovalScopes`) sees "This browser can't allow this app." above the
 buttons, none of the patient search, registration warning or scopes, and "Ask
 the server's owner" in place of Allow, with no Deny either when what it lacks
-includes `wildflower/AuthorizationRequest.u`. Asking posts
+includes `wildflower/AuthorizationRequest.u`. For that browser the page reads
+no patient, neither the search nor the launch's. Asking posts
 `/authorization/oauth-consents/{id}/ask-owner`, which raises the request for
 the Owner so the host notifies them, then goes to the wait page; if the post
 fails, the page says to approve on the device running the server.
