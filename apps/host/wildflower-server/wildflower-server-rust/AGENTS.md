@@ -31,8 +31,9 @@ only it composes. Rust-only, no `-core`.
     development too. The tunnel has no route on the server and binds no
     port: its rathole client hands each visitor's stream over in process, on
     a channel `set_up` creates. At most 64 connections are open at once,
-    handshaking or served (`tunnel_listener::Limits`); a stream taken past
-    that is closed before its handshake. Each stream runs its opening
+    handshaking or served (`tunnel_listener::Limits`; an upgraded connection,
+    a WebSocket, leaves the count); a stream taken past that is closed before
+    its handshake. Each stream runs its opening
     handshake on a task of its own (`handshake_tunnel_connection`), at most
     32 at once, the rest waiting on the channel: its PROXY protocol v2
     header, when it opens with the whole signature, is read for the

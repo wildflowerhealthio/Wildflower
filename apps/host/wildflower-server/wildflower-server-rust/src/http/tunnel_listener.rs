@@ -10,20 +10,21 @@ mod proxy_header;
 pub(crate) mod tls;
 
 use std::net::SocketAddr;
+use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context;
 use axum::extract::ConnectInfo;
 use axum::Router;
-use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
-use hyper_util::server::conn::auto;
-use hyper_util::server::graceful::GracefulShutdown;
+use hyper::server::conn::http1;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::service::TowerToHyperService;
 use tokio::sync::{mpsc, OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 use tokio_rustls::server::TlsStream;
 use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
 use tower::ServiceExt;
 use wildflowerhealthio_tunnel::TunnelStream;
 
@@ -32,13 +33,13 @@ use self::tls::TunnelTlsAcceptor;
 /// Connection limits and timeouts for the tunnel listener.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Limits {
-    /// Tunnel connections open at once, handshaking or served. Past this, a
-    /// handed-over stream is closed as the listener takes it, before its
-    /// handshake. 64 is ten browsers' six connections each with room to
-    /// spare, and keeps the listener's sockets, with the tunnel's backlog,
-    /// well inside the 256 descriptors a macOS or iOS process has by default
-    /// (1024 on Linux), which the process's databases and its other servers
-    /// share.
+    /// One server's tunnel connections open at once, handshaking or served. Past
+    /// this, a handed-over stream is closed as the listener takes it, before
+    /// its handshake. An upgraded connection leaves the count. 64 is ten
+    /// browsers' six connections each with room to spare, a quarter of the
+    /// 256 descriptors a macOS or iOS process has by default (1024 on Linux).
+    /// The process's databases, its other servers and the streams still
+    /// queued in the tunnel share those.
     pub(crate) max_connections: usize,
     /// Of those, how many may be handshaking at once. Past this, the
     /// listener takes no more streams from the tunnel until one is ready or
@@ -117,6 +118,9 @@ pub(crate) struct TunnelListener {
     limits: Limits,
     /// One permit per connection open, handshaking or served.
     open_connections: Arc<Semaphore>,
+    /// Whether the last stream taken was closed for want of a permit, so that
+    /// reaching the cap is logged once rather than for every stream past it.
+    at_open_cap: bool,
     /// The handed-over streams whose opening handshake is running.
     handshaking: JoinSet<Handshake>,
 }
@@ -134,6 +138,7 @@ impl TunnelListener {
             tls_acceptor,
             limits,
             open_connections: Arc::new(Semaphore::new(limits.max_connections)),
+            at_open_cap: false,
             handshaking: JoinSet::new(),
         }
     }
@@ -150,12 +155,16 @@ impl TunnelListener {
                     if self.handshaking.len() < self.limits.max_handshaking =>
                 {
                     let Ok(open_permit) = self.open_connections.clone().try_acquire_owned() else {
-                        tracing::debug!(
-                            "closed a tunnel connection: {} are open",
-                            self.limits.max_connections
-                        );
+                        if !self.at_open_cap {
+                            tracing::warn!(
+                                "{} tunnel connections are open: closing new ones until one ends",
+                                self.limits.max_connections
+                            );
+                        }
+                        self.at_open_cap = true;
                         continue;
                     };
+                    self.at_open_cap = false;
                     self.handshaking.spawn(handshake_tunnel_connection(
                         tunnel_stream,
                         self.tls_acceptor.clone(),
@@ -177,21 +186,26 @@ impl TunnelListener {
         }
     }
 
-    /// Serve `router` over HTTP/1.1, the one protocol the listener's TLS
-    /// offers, on every connection the listener accepts, until `shutdown` is
-    /// cancelled. Each request carries its [`TunnelVisitor`] as
+    /// Serve `router` over HTTP/1.1 on every connection the listener accepts,
+    /// until `shutdown` is cancelled. Each request carries its [`TunnelVisitor`] as
     /// [`ConnectInfo`]. A connection is closed once it has gone
     /// [`Limits::idle_timeout`] without sending a request's head. Cancelling
     /// stops the listener accepting and asks each open connection to close
     /// once its request in flight is answered; the call returns when they
     /// have.
+    ///
+    /// # Remarks
+    ///
+    /// The connections are served with hyper's own HTTP/1 builder, not
+    /// hyper-util's `auto` one, which still speaks HTTP/2 to a connection that
+    /// opens with its preface when upgrades are on, `http1_only` or not.
+    /// [`Limits::idle_timeout`] bounds HTTP/1 connections only.
     pub(crate) async fn serve(mut self, router: Router, shutdown: CancellationToken) {
-        let mut connection_builder = auto::Builder::new(TokioExecutor::new()).http1_only();
+        let mut connection_builder = http1::Builder::new();
         connection_builder
-            .http1()
             .timer(TokioTimer::new())
             .header_read_timeout(self.limits.idle_timeout);
-        let graceful_shutdown = GracefulShutdown::new();
+        let connection_tasks = TaskTracker::new();
         loop {
             let TunnelConnection {
                 tls_stream,
@@ -207,23 +221,28 @@ impl TunnelListener {
                     request
                 },
             );
-            let connection = graceful_shutdown.watch(
-                connection_builder
-                    .serve_connection_with_upgrades(
-                        TokioIo::new(tls_stream),
-                        TowerToHyperService::new(router),
-                    )
-                    .into_owned(),
-            );
-            tokio::spawn(async move {
-                if let Err(error) = connection.await {
+            let connection = connection_builder
+                .serve_connection(TokioIo::new(tls_stream), TowerToHyperService::new(router))
+                .with_upgrades();
+            let shutdown = shutdown.clone();
+            connection_tasks.spawn(async move {
+                let mut connection = pin!(connection);
+                let served = tokio::select! {
+                    served = connection.as_mut() => served,
+                    () = shutdown.cancelled() => {
+                        connection.as_mut().graceful_shutdown();
+                        connection.await
+                    }
+                };
+                if let Err(error) = served {
                     tracing::debug!("a tunnel connection ended: {error}");
                 }
                 drop(open_permit);
             });
         }
         drop(self);
-        graceful_shutdown.shutdown().await;
+        connection_tasks.close();
+        connection_tasks.wait().await;
     }
 }
 
@@ -267,6 +286,7 @@ mod tests {
     use axum::routing::get;
     use rustls::pki_types::CertificateDer;
     use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
+    use tokio::task::JoinHandle;
     use tokio_rustls::client;
 
     /// The bytes an HTTP request starts with.
@@ -528,10 +548,24 @@ mod tests {
     /// [`serving_limits`]'s idle timeout.
     const SLOW_ANSWER_DELAY: Duration = Duration::from_secs(3);
 
-    /// Serve, within `limits`, a router answering `GET /` with `ok` at once
-    /// and `GET /slow` with `slow` after [`SLOW_ANSWER_DELAY`], and return a
-    /// sender onto its listener and the certificate a visitor trusts.
+    /// [`serve_until`] a shutdown that never comes.
     fn serve_within(limits: Limits) -> (mpsc::Sender<TunnelStream>, CertificateDer<'static>) {
+        let (tunnel_stream_tx, certificate, _) = serve_until(CancellationToken::new(), limits);
+        (tunnel_stream_tx, certificate)
+    }
+
+    /// Serve, within `limits` and until `shutdown`, a router answering
+    /// `GET /` with `ok` at once and `GET /slow` with `slow` after
+    /// [`SLOW_ANSWER_DELAY`], and return a sender onto its listener, the
+    /// certificate a visitor trusts and the serving task.
+    fn serve_until(
+        shutdown: CancellationToken,
+        limits: Limits,
+    ) -> (
+        mpsc::Sender<TunnelStream>,
+        CertificateDer<'static>,
+        JoinHandle<()>,
+    ) {
         let (tunnel_stream_tx, listener, certificate) = listener_within(limits, 1);
         let router = Router::new().route("/", get(|| async { "ok" })).route(
             "/slow",
@@ -540,8 +574,8 @@ mod tests {
                 "slow"
             }),
         );
-        tokio::spawn(listener.serve(router, CancellationToken::new()));
-        (tunnel_stream_tx, certificate)
+        let serving = tokio::spawn(listener.serve(router, shutdown));
+        (tunnel_stream_tx, certificate, serving)
     }
 
     /// A visitor's TLS connection to a served listener.
@@ -634,5 +668,81 @@ mod tests {
         let mut client = connect_served(&tunnel_stream_tx, &certificate).await;
 
         assert_eq!(get_body(&mut client, "/slow").await, "slow");
+    }
+
+    /// A served connection keeps its place under [`Limits::max_connections`]
+    /// until it is closed.
+    #[tokio::test(start_paused = true)]
+    async fn a_served_connection_counts_as_open_until_it_closes() {
+        let limits = Limits {
+            max_connections: 1,
+            ..serving_limits()
+        };
+        let (tunnel_stream_tx, certificate) = serve_within(limits);
+        let mut served = connect_served(&tunnel_stream_tx, &certificate).await;
+        assert_eq!(get_body(&mut served, "/").await, "ok");
+
+        let past_the_cap = hand_over(&tunnel_stream_tx, &[]).await;
+        assert!(
+            connect(past_the_cap, &certificate, DOMAIN).await.is_err(),
+            "the connection past the cap gets no handshake"
+        );
+
+        read_until_closed(&mut served).await;
+        // Paused time moves on only once every task is idle, so the closed
+        // connection's place is free after this.
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        let mut next = connect_served(&tunnel_stream_tx, &certificate).await;
+        assert_eq!(get_body(&mut next, "/").await, "ok");
+    }
+
+    /// A connection that opens with the HTTP/2 preface is closed: the idle
+    /// timeout bounds HTTP/1 connections only.
+    #[tokio::test(start_paused = true)]
+    async fn an_http_2_connection_is_closed() {
+        let limits = serving_limits();
+        let (tunnel_stream_tx, certificate) = serve_within(limits);
+        let mut client = connect_served(&tunnel_stream_tx, &certificate).await;
+        client
+            .write_all(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n")
+            .await
+            .expect("write the preface");
+        // An empty SETTINGS frame.
+        client
+            .write_all(&[0, 0, 0, 4, 0, 0, 0, 0, 0])
+            .await
+            .expect("write the settings");
+
+        let closed =
+            tokio::time::timeout(limits.idle_timeout * 2, read_until_closed(&mut client)).await;
+
+        assert!(closed.is_ok(), "the connection is closed");
+    }
+
+    /// Once `shutdown` is cancelled, a request in flight is still answered,
+    /// an idle connection is closed, and `serve` returns.
+    #[tokio::test(start_paused = true)]
+    async fn a_request_in_flight_at_shutdown_is_answered_before_serve_returns() {
+        // An idle timeout that can't be what closes the idle connection.
+        let limits = Limits {
+            idle_timeout: SLOW_ANSWER_DELAY * 10,
+            ..Limits::default()
+        };
+        let shutdown = CancellationToken::new();
+        let (tunnel_stream_tx, certificate, serving) = serve_until(shutdown.clone(), limits);
+        let mut idle = connect_served(&tunnel_stream_tx, &certificate).await;
+        let mut in_flight = connect_served(&tunnel_stream_tx, &certificate).await;
+
+        let (body, ()) = tokio::join!(get_body(&mut in_flight, "/slow"), async {
+            tokio::time::sleep(SLOW_ANSWER_DELAY / 2).await;
+            shutdown.cancel();
+        });
+
+        assert_eq!(body, "slow");
+        tokio::time::timeout(SLOW_ANSWER_DELAY, serving)
+            .await
+            .expect("serve returns once the connections have closed")
+            .expect("the serving task doesn't panic");
+        read_until_closed(&mut idle).await;
     }
 }

@@ -145,7 +145,8 @@ impl WildflowerServer {
     ///
     /// # Errors
     ///
-    /// Returns an error if serving fails.
+    /// Currently never; the `Result` is what the host's unit for a server
+    /// returns.
     pub async fn serve(self, shutdown: CancellationToken) -> anyhow::Result<()> {
         let Self {
             tunnel_listener,
