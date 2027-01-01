@@ -1,0 +1,21 @@
+/*
+ * The consent card's line naming the patient the app was opened for: sunken,
+ * like the patient bar it stands in for. The card gives it its edges.
+ */
+
+.launch-patient {
+  background: var(--color-sunken);
+}
+
+.launch-patient__eyebrow {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-1);
+  letter-spacing: var(--letter-spacing-4);
+  text-transform: uppercase;
+  color: var(--color-neutral-5);
+}
+
+.launch-patient__line {
+  margin: 0;
+}

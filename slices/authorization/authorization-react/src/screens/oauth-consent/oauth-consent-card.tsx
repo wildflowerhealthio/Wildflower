@@ -16,8 +16,10 @@ import type {
 } from '../../queries/index.ts'
 import {
   approvalTakesPatient,
+  LaunchPatient,
   PatientBar,
   useDraftPatient,
+  type LaunchPatientName,
   type PatientNameSearch,
   type PatientOptionsState,
 } from '../patient-bar/index.ts'
@@ -48,6 +50,12 @@ interface OAuthConsentCardProps {
   readonly patients: PatientOptionsState
   /** A name search beside the patient picker. Absent ⇒ the picker lists `patients` alone. */
   readonly patientSearch?: PatientNameSearch
+  /**
+   * The name of the patient the consent's launch names, in its
+   * `launchBoundPatient`, read by the composing surface. Absent ⇒ the card
+   * names them by id.
+   */
+  readonly launchPatientName?: LaunchPatientName
   readonly onDone: (result: OAuthConsentResult) => void
   /**
    * Hand the request to the server's Owner, for a reader whose token lacks
@@ -79,7 +87,8 @@ const DECIDING_SCOPE = 'wildflower/AuthorizationRequest.u'
 
 /**
  * The OAuth consent card: the app-identity header with where it sends the
- * browser back to, the launch-patient bar, the shared {@link ScopePicker}
+ * browser back to, the patient bar (or, when the launch names the patient,
+ * the line naming them), the shared {@link ScopePicker}
  * editing surface, and the approve/deny decision wiring. A reader lacking
  * some of the consent's `missingApprovalScopes` gets none of the patient bar,
  * registration warning or scope editing, and "Ask the server's owner" in place
@@ -95,6 +104,7 @@ const OAuthConsentCard = ({
   consentMutation,
   patients: patientOptions,
   patientSearch,
+  launchPatientName,
   onDone,
   onAskOwner,
 }: OAuthConsentCardProps): JSX.Element => {
@@ -111,7 +121,7 @@ const OAuthConsentCard = ({
   // Deliberate behavior change: seed every *requested* scope as granted (not just the
   // pre-approved subset) — the user prunes rather than builds.
   const [draft, setDraft] = useState<GrantDraftModel.GrantDraft>(() =>
-    GrantDraft.fromScopes(consent.scopes, consent.patient ?? null)
+    GrantDraft.fromScopes(consent.scopes, consent.launchBoundPatient ?? consent.patient ?? null)
   )
   const [resultError, setResultError] = useState<string | null>(null)
   // The trust-on-first-use acknowledgment: required before Approve is enabled
@@ -137,16 +147,24 @@ const OAuthConsentCard = ({
   // picker disappears and no patient is sent.
   const draftHasPatientScope =
     draftHasPatientContextScope || draft.known.some((known) => known.name === 'launch/patient')
-  // The patient the approval names: only while the draft still grants a
+  // The patient the approval names: the launch's, whatever the draft grants,
+  // since the server refuses an approval naming anybody else
+  // (`LaunchPatientMismatch`). Otherwise only while the draft still grants a
   // patient-context scope or `launch/patient`; a patient chosen before pruning
   // both is dropped.
-  const approvalPatient = draftHasPatientScope ? draft.patient : null
+  const approvalPatient =
+    consent.launchBoundPatient ?? (draftHasPatientScope ? draft.patient : null)
   const draftPatient = useDraftPatient({
     draft,
     setDraft,
     patientRequired: draftHasPatientContextScope,
     listedPatients: patientOptions.options,
   })
+  // What the card calls the patient the approval names.
+  const approvalPatientName =
+    (consent.launchBoundPatient === null
+      ? draftPatient.pickablePatients.find((patient) => patient.id === approvalPatient)?.displayName
+      : launchPatientName?.displayName) ?? 'this patient'
   // What approving gives a patient beyond what the card names. The Owner
   // acknowledges it first; the server refuses the approval otherwise. Their
   // tick is for exactly what the callout said, so a change of patient or of
@@ -264,7 +282,14 @@ const OAuthConsentCard = ({
 
       {/* A reader who can't allow gets none of the decision's controls: they
           only shape an approval it can't make. */}
-      {canAllow && draftHasPatientScope ? (
+      {canAllow && consent.launchBoundPatient !== null ? (
+        <LaunchPatient
+          className={styles['patient-bar']}
+          patientId={consent.launchBoundPatient}
+          name={launchPatientName}
+        />
+      ) : null}
+      {canAllow && consent.launchBoundPatient === null && draftHasPatientScope ? (
         <PatientBar
           ref={draftPatient.patientBarRef}
           className={styles['patient-bar']}
@@ -283,11 +308,7 @@ const OAuthConsentCard = ({
               <PatientAccessWideningWarning
                 key="patient-access-widening"
                 appName={appName}
-                patientName={
-                  draftPatient.pickablePatients.find(
-                    (patient) => patient.id === widening.approvalPatient
-                  )?.displayName ?? 'this patient'
-                }
+                patientName={approvalPatientName}
                 widening={widening}
                 acknowledged={wideningAcknowledged}
                 onAcknowledgeChange={(acknowledged) => {

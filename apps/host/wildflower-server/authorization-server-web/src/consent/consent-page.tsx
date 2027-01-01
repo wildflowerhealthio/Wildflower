@@ -1,5 +1,5 @@
 import { HttpApiError, HttpClientError } from '@effect/platform'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query'
 import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
 import { OAuthConsent } from '@wildflowerhealthio/authorization-core/http-api-definition'
 import {
@@ -18,6 +18,7 @@ import { useEffect, useState, type JSX } from 'react'
 
 import { followableClientCallback } from '../client-callback.ts'
 import { DecidedThenBack } from '../decided-then-back.tsx'
+import { readPatientById } from '../patient-search.ts'
 import { usePatientSearch } from '../use-patient-search.ts'
 import styles from './consent-page.module.css'
 
@@ -246,9 +247,19 @@ const DecidableConsent = ({
   onDone,
   onAskOwner,
 }: DecidableConsentProps): JSX.Element => {
+  const { launchBoundPatient } = consent
+  // A launch that names its patient leaves nobody to search for: the card
+  // names them instead.
   const { patients, patientSearch } = usePatientSearch({
     runAuthed,
-    enabled: consentAsksForPatient(consent),
+    enabled: launchBoundPatient === null && consentAsksForPatient(consent),
+  })
+  const launchPatientQuery = useQuery({
+    queryKey: ['authorization-pages', 'patient', launchBoundPatient],
+    queryFn:
+      launchBoundPatient === null
+        ? skipToken
+        : () => runAuthed(readPatientById(launchBoundPatient)),
   })
   return (
     <OAuthConsentCard
@@ -256,6 +267,10 @@ const DecidableConsent = ({
       consentMutation={consentMutation}
       patients={patients}
       patientSearch={patientSearch}
+      launchPatientName={{
+        displayName: launchPatientQuery.data?.displayName ?? null,
+        loading: launchPatientQuery.isLoading,
+      }}
       onDone={onDone}
       onAskOwner={onAskOwner}
     />

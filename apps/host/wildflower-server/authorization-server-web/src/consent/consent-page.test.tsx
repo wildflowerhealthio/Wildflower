@@ -88,7 +88,7 @@ const stubServer: Layer.Layer<HttpClient.HttpClient> = Layer.succeed(
 const consentFor = (
   scopes: readonly string[],
   missingApprovalScopes: readonly string[] = []
-): unknown => ({
+): Record<string, unknown> => ({
   id: 'req-1',
   clientId: 'fitbit-sync',
   clientName: 'Fitbit Sync',
@@ -524,5 +524,43 @@ describe('ConsentPage — patient search', () => {
       ])
     )
     expect(new Set(sessionsAskedFor())).toEqual(new Set([BROWSER_SESSION_HEADER.value]))
+  })
+
+  test('a launch that names its patient reads them by id, searches for nobody, and approves for them', async () => {
+    const holding = serverHolding(
+      { ...consentFor(['patient/Observation.rs']), launchBoundPatient: 'pat-1' },
+      { status: 'approved', redirect: 'https://app.example/cb?code=c&state=s' }
+    )
+    answer = (request) =>
+      request.path === '/Patient/pat-1'
+        ? {
+            status: 200,
+            body: {
+              resourceType: 'Patient',
+              id: 'pat-1',
+              name: [{ given: ['Jordan'], family: 'Lee' }],
+            },
+          }
+        : holding(request)
+    const { user } = renderPage()
+
+    expect((await screen.findByText('Jordan Lee')).closest('p')?.textContent).toBe(
+      'Opened for Jordan Lee'
+    )
+    expect(screen.queryByRole('searchbox', { name: 'Find a patient' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+
+    await waitFor(() => {
+      expect(approvals()).toEqual([
+        {
+          approvedScopes: ['patient/Observation.rs'],
+          patient: 'pat-1',
+          patientLimit: { kind: 'patients', ids: ['pat-1'] },
+          acknowledgedRegistrationChange: false,
+          acknowledgedPatientAccessWidening: false,
+        },
+      ])
+    })
+    expect(seen.some((request) => request.path === '/Patient')).toBe(false)
   })
 })
