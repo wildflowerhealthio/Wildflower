@@ -1010,7 +1010,12 @@ describe('Settings → Apps, resetting the home screen', () => {
 
     await resetAndConfirm()
 
-    await screen.findByText('Your home screen wasn’t reset. Try again in a moment.')
+    // The read of the apps set up is tried once more, after a second's wait.
+    await screen.findByText(
+      'Your home screen wasn’t reset. Try again in a moment.',
+      {},
+      { timeout: 3000 }
+    )
     expect([store.writes(), store.storedHomeScreen()]).toEqual([[], Option.some(arranged)])
   })
 })
