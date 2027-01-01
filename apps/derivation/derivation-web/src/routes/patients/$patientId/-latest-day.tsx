@@ -1,16 +1,19 @@
 import { Link } from '@tanstack/react-router'
-import type { DerivationRead } from '@wildflowerhealthio/derivation-react'
+import { type DerivationRead, unreadStoredAtCountOf } from '@wildflowerhealthio/derivation-react'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { Array as Arr, Option, pipe } from 'effect'
+import { Array as Arr, Match, Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
 import type { ShownRule } from '../../../rules.tsx'
+import { notSavedSentenceOf } from './-unread-saved.ts'
 import {
+  codeIndexOf,
+  idsOfValues,
+  madeOf,
   observationOfValue,
   type PlanDay,
-  PlanValue,
+  type PlanValue,
   planDaysOf,
-  stateOf,
 } from './rules/$rule/-plan-days.ts'
 import {
   dayTextOf,
@@ -20,34 +23,54 @@ import {
 } from './rules/$rule/-value-text.ts'
 import styles from './-latest-day.module.css'
 
-/** The newest day with a value the rule makes or keeps, and that day's first such value in the rule's order of codes. */
+/** A value the rule makes now: new, updated, or current and still made. */
+type MadeValue = Exclude<PlanValue, { readonly _tag: 'Withdrawn' }>
+
+/** The day a summary is of, and the value of that day it says. */
 interface LatestDay {
   readonly day: string
-  readonly value: PlanValue
+  readonly value: MadeValue
+}
+
+const isMadeNow = (value: PlanValue): value is MadeValue => Option.isSome(madeOf(value))
+
+/**
+ * The newest day on which the rule makes its leading value now (for Sleep
+ * each day, the night's sleep), with that value; else the newest day on
+ * which it makes any value, with the first in the rule's order of codes.
+ * A value withdrawn, or saved as withdrawn, is never one. None when the
+ * rule makes nothing on any day.
+ */
+const latestDayOf = (rule: ShownRule, read: DerivationRead): Option.Option<LatestDay> => {
+  const days = planDaysOf(rule.derivation, read).days
+  const madeOn = (
+    { day, values }: PlanDay,
+    isShown: (value: MadeValue) => boolean
+  ): Option.Option<LatestDay> =>
+    Arr.findFirst(values, (value): value is MadeValue => isMadeNow(value) && isShown(value)).pipe(
+      Option.map((value): LatestDay => ({ day, value }))
+    )
+  return Arr.findFirst(days, (planDay) =>
+    madeOn(planDay, (value) => codeIndexOf(rule.derivation, observationOfValue(value)) === 0)
+  ).pipe(Option.orElse(() => Arr.findFirst(days, (planDay) => madeOn(planDay, () => true))))
 }
 
 /**
- * The newest day of `read` with a value that isn't withdrawn, and its first
- * such value, the rule's leading code first ("Night's sleep" before "Naps");
- * none when the rule has found nothing on any day.
+ * Whether what the rule found is saved, in words: saved as the rule makes
+ * it; not saved yet, or, while saved entries that may be it could not be
+ * read, not found; or saved saying something else.
  */
-const latestDayOf = (rule: ShownRule, read: DerivationRead): Option.Option<LatestDay> =>
-  Arr.findFirst(planDaysOf(rule.derivation, read).days, ({ day, values }: PlanDay) =>
-    Arr.findFirst(values, (value) => stateOf(value) !== 'withdrawn').pipe(
-      Option.map((value): LatestDay => ({ day, value }))
-    )
+const savedLineOf = (value: MadeValue, unreadCount: number): string =>
+  Match.value(value).pipe(
+    Match.tag('Current', () => 'Saved in the record.'),
+    Match.tag('New', () =>
+      unreadCount === 0
+        ? 'Found, not saved yet. Generate saves it.'
+        : `Found. ${notSavedSentenceOf(unreadCount)}`
+    ),
+    Match.tag('Updated', () => 'Found; the saved value says something else. Generate updates it.'),
+    Match.exhaustive
   )
-
-/**
- * Whether what the rule found on that day is saved, in words: saved as the
- * rule makes it, not saved yet, or saved saying something else.
- */
-const savedLineOf: (value: PlanValue) => string = PlanValue.$match({
-  Current: () => 'Saved in the record.',
-  New: () => 'Found, not saved yet. Generate saves it.',
-  Updated: () => 'Found; the saved value says something else. Generate updates it.',
-  Withdrawn: () => 'Withdrawn: nothing supports it any more.',
-})
 
 /**
  * The rule's newest day in words, above its counts: which day, what it
@@ -92,20 +115,22 @@ function LatestDaySummary({
               {periodTextOf(observation.effectivePeriod ?? null)}
             </span>
           </p>
-          <p className={cn('text-body-3', styles['latest-day__saved'])}>{savedLineOf(value)}</p>
+          <p className={cn('text-body-3', styles['latest-day__saved'])}>
+            {savedLineOf(value, unreadStoredAtCountOf(read.stored, idsOfValues([value])))}
+          </p>
           <Link
             to="/patients/$patientId/rules/$rule/$day"
             params={{ patientId, rule: rule.slug, day }}
             className="text-body-3"
           >
-            See this day
+            See {dayTextOf(day)}
           </Link>
         </section>
       )
     }),
     Option.getOrElse(() => (
       <p key="none" className={cn('text-body-2', styles['latest-day__none'])}>
-        No {rule.derivation.sourceNoun.plural} found in this record yet, so there is no day to show.
+        Nothing is worked out for any day yet.
       </p>
     ))
   )

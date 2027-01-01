@@ -22,12 +22,14 @@ shows no plan.
 
 - **Rules** (`/patients/$patientId`): each rule in `src/rules.tsx`'s `RULES`
   (today `SleepPerDay`), its title linking to its page, its version, the
-  rule's newest day in words (`-latest-day.tsx`: the newest day with a value
-  not withdrawn, its first value in the rule's order of codes, "Night's
-  sleep: 7 h 12 min" over its period, then whether it is saved: "Found, not
-  saved yet. Generate saves it.", "Saved in the record.", or saved saying
-  something else, and a link to the day; with nothing found, "No … found in
-  this record yet", never a zero), and the patient's counts of values: new, updated, withdrawn, current, and of the
+  rule's newest day in words (`-latest-day.tsx`): the newest day on which
+  the rule makes its leading value now (the night's sleep), else its newest
+  day with any value it makes now, never one withdrawn; "Night's sleep:
+  7 h 12 min" over its period, then whether it is saved ("Saved in the
+  record.", "Found, not saved yet. Generate saves it.", not found while a
+  saved entry that may be it could not be read, or saved saying something
+  else), and a link to the day; with nothing made, "Nothing is worked out
+  for any day yet.", never a zero; and the patient's counts of values: new, updated, withdrawn, current, and of the
   rule's sources "left out or unreadable" (the patient's own that did not
   decode, and entries that did not decode at all). The counts are dimmed and
   busy while Generate saves or the record is read again. Under them,
