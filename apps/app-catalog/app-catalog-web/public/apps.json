@@ -452,9 +452,9 @@
       "launch",
       "openid",
       "fhirUser",
-      "system/Patient.rs",
-      "system/ImagingStudy.rs",
-      "system/DocumentReference.rs"
+      "patient/Patient.rs",
+      "patient/ImagingStudy.rs",
+      "patient/DocumentReference.rs"
     ]
   },
   {

@@ -21,10 +21,11 @@ pub(crate) enum DicomFileError {
     /// HFS refused the caller's token for this DocumentReference (or the
     /// request carried no bearer token to forward).
     Forbidden { id: String, detail: String },
-    /// The caller's token doesn't cover the scope(s) the DICOM file reader
-    /// requires — raised when the [`Scoped`](wildflowerhealthio_scope_capabilities::Scoped)
-    /// extractor rejects (via `From<MissingScopes>`). Rendered as the shared
-    /// `403 InsufficientScope` body naming the rendered `missing_scopes`.
+    /// The caller's token covers none of the scopes the DICOM file reader
+    /// accepts, any one of which is enough — raised by
+    /// [`DicomFileReader::get_file`](capabilities::DicomFileReader::get_file)
+    /// before the store is asked. Rendered as the shared
+    /// `403 InsufficientScope` body naming them all in `missing_scopes`.
     InsufficientScope { missing_scopes: Vec<String> },
     /// An infrastructure failure (HFS unreachable, JSON parse failure, base64
     /// decode failure, etc.).
@@ -44,10 +45,12 @@ pub(crate) trait DicomFileStore: Clone + Send + Sync + 'static {
     ) -> impl Future<Output = Result<DicomFile, DicomFileError>> + Send;
 }
 
-/// The [`Scoped`](wildflowerhealthio_scope_capabilities::Scoped) extractor's rejection — the
-/// caller's token doesn't cover the capability's required scopes — becomes
-/// [`InsufficientScope`](DicomFileError::InsufficientScope), so it reaches the wire
-/// through this error's rendering like any other failure.
+/// Scopes a caller's token doesn't cover become
+/// [`InsufficientScope`](DicomFileError::InsufficientScope), so they reach the
+/// wire through this error's rendering like any other failure. The DICOM file
+/// reader raises it this way when the grant covers none of its scopes; the
+/// [`Scoped`](wildflowerhealthio_scope_capabilities::Scoped) extractor, which
+/// needs the conversion, never does, since the reader's static gate is empty.
 impl From<MissingScopes> for DicomFileError {
     fn from(missing: MissingScopes) -> Self {
         DicomFileError::InsufficientScope {
