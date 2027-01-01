@@ -78,15 +78,16 @@ const renderCard = (
   { writeInFlight = false }: { readonly writeInFlight?: boolean } = {}
 ): {
   readonly planNow: () => ImportPlan.Type
-  readonly readAgain: () => void
+  /** Read the files again: the plan asks about `records` afresh, the four Tyras unless given. */
+  readonly readAgain: (records?: readonly IncomingRecord.Type[]) => void
 } => {
   let current = ReviewMachine.startReviewing({ ...batchOf(plan), readAt: READ_AT, plan })
-  let startAgain = (): void => {}
+  let startAgain = (_records: readonly IncomingRecord.Type[]): void => {}
   const Host = (): JSX.Element => {
     const [state, setState] = useState(current)
     current = state
-    startAgain = () => {
-      const again = askedPlanOf(Object.values(fourTyras))
+    startAgain = (records) => {
+      const again = askedPlanOf(records)
       setState(ReviewMachine.startReviewing({ ...batchOf(again), readAt: READ_AT, plan: again }))
     }
     const [questionInPlan] = state.review.plan.samePersonQuestions
@@ -123,9 +124,9 @@ const renderCard = (
   render(<Host />)
   return {
     planNow: () => current.review.plan,
-    readAgain: () => {
+    readAgain: (records = Object.values(fourTyras)) => {
       act(() => {
-        startAgain()
+        startAgain(records)
       })
     },
   }
@@ -534,6 +535,26 @@ describe('SamePersonQuestionCard', () => {
 
     // Assert
     expect([nothingTyped, typedLost, isSaid()]).toEqual([false, true, false])
+  })
+
+  it('does not say that what was typed is lost on a card a read again gives a question about other records', () => {
+    // Arrange
+    const { readAgain } = renderCard(planOfFour())
+    const isSaid = (): boolean => within(card()).queryByText(TYPED_JSON_LOST_LINE) !== null
+    typeJson('{')
+    readAgain()
+    const sameRecords = isSaid()
+    typeJson('{')
+
+    // Act
+    readAgain([tyraOf('scan.har'), tyraOf('referral.har')])
+
+    // Assert
+    expect({ sameRecords, otherRecords: isSaid(), ticks: tickedFiles() }).toEqual({
+      sameRecords: true,
+      otherRecords: false,
+      ticks: ['scan.har', 'referral.har'],
+    })
   })
 
   it('disables every control while the write is in flight', () => {

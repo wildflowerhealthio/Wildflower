@@ -51,7 +51,7 @@ const RecordChoiceSection = ({
           >
             <CombinedByAnswerLine
               combinedByAnswer={combinedByAnswer}
-              isBelowCard={false}
+              standsIn="Sheet"
               onGoToCard={onGoToCard}
             />
           </fieldset>

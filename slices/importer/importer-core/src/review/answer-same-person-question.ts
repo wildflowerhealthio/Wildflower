@@ -129,28 +129,33 @@ const answerSamePersonQuestion = (
     return ImportPlan.withSamePersonAnswer(answered, key, answer)
   })
 
-/**
- * `plan`, as suggested, with the choices each of its questions' answers
- * makes ({@link answerSamePersonQuestion}): how a review starts, each
- * question answered as presumed and waiting to be confirmed.
- */
-const withAnswersApplied = (plan: ImportPlan.Type): ImportPlan.Type =>
-  plan.samePersonQuestions.reduce(
-    (applied, { question, answer }) =>
-      Arr.head(question.recordKeys).pipe(
-        Option.flatMap((key) => answerSamePersonQuestion(applied, key, answer)),
-        Option.getOrElse(() => applied)
-      ),
-    plan
+/** `plan` with the choices the answer `questionInPlan` holds makes ({@link answerSamePersonQuestion}); `plan` as it is when that answer is refused. */
+const withAnswerApplied = (
+  plan: ImportPlan.Type,
+  { question, answer }: SamePersonQuestion.QuestionInPlan
+): ImportPlan.Type =>
+  Arr.head(question.recordKeys).pipe(
+    Option.flatMap((key) => answerSamePersonQuestion(plan, key, answer)),
+    Option.getOrElse(() => plan)
   )
 
 /**
- * The keys of the records whose edit, made in their own sheet, is gone from
- * `after`, `before` once the question about the record under `key` is
- * answered: each edited one it combines that the answer before it did not,
- * and each whose edit its choices move the start of
- * (`ImportPlan.keysWithEditRemoved`), as those of records that go into one
- * existing record after one it combines.
+ * `plan`, as suggested, with the choices each of its questions' answers
+ * makes ({@link withAnswerApplied}): how a review starts, each
+ * question answered as presumed and waiting to be confirmed.
+ */
+const withAnswersApplied = (plan: ImportPlan.Type): ImportPlan.Type =>
+  Arr.reduce(plan.samePersonQuestions, plan, withAnswerApplied)
+
+/**
+ * The keys of the records whose own edit, made in their sheet, is in
+ * `before` and not in `after`, the plan once the question about the record
+ * under `key` is answered:
+ *
+ * - each edited record the answer newly combines, which the answer in
+ *   `before` did not;
+ * - each record whose edit started from what a record the answer changes
+ *   brought to an existing record (`ImportPlan.keysWithEditRemoved`).
  *
  * @remarks
  * The combined record is an edit of its first record, as built or as the

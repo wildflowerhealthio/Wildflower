@@ -161,8 +161,14 @@ const blocksImportWithNoReviewer: (reason: Reason) => boolean = $match({
 })
 
 /** Whether a record suggested for `reason`, which leaves it undecided, is saved as new by an import with no reviewer: one that may be one person with another record of the import. */
-const isSavedAsNewWithNoReviewer = ({ _tag }: Reason): boolean =>
-  _tag === 'AskedWhetherSamePerson' || _tag === 'SamePersonMayBeExisting'
+const isSavedAsNewWithNoReviewer: (reason: Reason) => boolean = $match({
+  MatchCertain: () => false,
+  MatchNotCertain: () => false,
+  SamePersonMayBeExisting: () => true,
+  AskedWhetherSamePerson: () => true,
+  NamesNoPatient: () => false,
+  NoMatch: () => false,
+})
 
 export {
   AskedWhetherSamePerson,

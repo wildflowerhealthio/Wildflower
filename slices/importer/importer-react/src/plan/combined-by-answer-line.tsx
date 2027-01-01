@@ -9,11 +9,19 @@ import {
 } from './wording/same-person-question-text.ts'
 import styles from './combined-by-answer-line.module.css'
 
+/** Where the line stands: on a record's row, which the question's card is above on the page, or in its sheet, which the card is not above. */
+type StandsIn = 'Row' | 'Sheet'
+
+/** What the line says of the name the combined person is saved under, by where it stands. */
+const textIn: Record<StandsIn, (savedAs: string) => string> = {
+  Row: combinedAboveText,
+  Sheet: combinedText,
+}
+
 /** What {@link CombinedByAnswerLine} says and does. */
 interface CombinedByAnswerLineProps {
   readonly combinedByAnswer: CombinedByAnswer.Type
-  /** Whether the question's card is above it on the page, which the text then says. */
-  readonly isBelowCard: boolean
+  readonly standsIn: StandsIn
   /** Go to the card under the given DOM id: the question's. */
   readonly onGoToCard: (domId: string) => void
 }
@@ -25,11 +33,11 @@ interface CombinedByAnswerLineProps {
  */
 const CombinedByAnswerLine = ({
   combinedByAnswer,
-  isBelowCard,
+  standsIn,
   onGoToCard,
 }: CombinedByAnswerLineProps): JSX.Element => (
   <p className={styles['combined-by-answer-line']}>
-    {(isBelowCard ? combinedAboveText : combinedText)(combinedByAnswer.savedAs)}{' '}
+    {textIn[standsIn](combinedByAnswer.savedAs)}{' '}
     <LinkButton
       onClick={() => {
         onGoToCard(combinedByAnswer.questionCardDomId)

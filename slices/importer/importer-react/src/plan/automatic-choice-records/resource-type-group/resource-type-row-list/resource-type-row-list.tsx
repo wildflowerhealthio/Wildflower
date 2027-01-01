@@ -39,10 +39,10 @@ const ShowMoreItem = ({ moreCount, onShowMore }: ShowMoreItemProps): JSX.Element
     const list = itemRef.current?.parentElement
     const place = Array.from(list?.children ?? []).findIndex((item) => item === itemRef.current)
     flushSync(onShowMore)
+    if (itemRef.current !== null) return
     const firstShown = list?.children.item(place)
-    if (itemRef.current === null) {
-      ;(firstShown?.querySelector('select') ?? firstShown?.querySelector('button'))?.focus()
-    }
+    const choiceOrTitle = firstShown?.querySelector('select') ?? firstShown?.querySelector('button')
+    choiceOrTitle?.focus()
   }
   return (
     <li ref={itemRef} className={styles['resource-type-row-list__item']}>

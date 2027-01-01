@@ -127,13 +127,13 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
           {RESET_LABEL}
         </LinkButton>
       ) : null}
-      <span className={styles['automatic-choice-record-row__end']}>
+      <div className={styles['automatic-choice-record-row__end']}>
         {row.combinedByAnswer.pipe(
           Option.map((combinedByAnswer) => (
             <CombinedByAnswerLine
               key="combined"
               combinedByAnswer={combinedByAnswer}
-              isBelowCard
+              standsIn="Row"
               onGoToCard={goToCard}
             />
           )),
@@ -160,7 +160,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
             </>
           ))
         )}
-      </span>
+      </div>
     </div>
   )
 }

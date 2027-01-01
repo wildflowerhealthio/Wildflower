@@ -8,7 +8,7 @@ import {
   type ImportPlan,
   type RecordKey,
   RecordKeyed,
-  type SamePersonQuestion,
+  SamePersonQuestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { combinedRecordOf } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
@@ -27,16 +27,20 @@ interface DraftForTicks {
   readonly onePerson: readonly RecordKey.Type[]
   /** `None` while fewer than two are ticked. */
   readonly combinedRecord: Option.Option<CombinedRecordDraft.Type>
-  /** Whether a read again asked the question afresh while the JSON held something the plan did not, which is lost. */
+  /** Whether a read again asked about these records afresh while the JSON held something the plan did not, which is lost. */
   readonly isTypedJsonLost: boolean
 }
 
-/** The draft of the combined record of the answer `questionInPlan` holds. */
-const draftForTicksOf = (
-  plan: ImportPlan.Type,
-  questionInPlan: SamePersonQuestion.QuestionInPlan,
-  isTypedJsonLost = false
-): DraftForTicks => {
+/** The draft of the combined record of the answer `questionInPlan` holds in `plan`. */
+const draftForTicksOf = ({
+  plan,
+  questionInPlan,
+  isTypedJsonLost,
+}: {
+  readonly plan: ImportPlan.Type
+  readonly questionInPlan: SamePersonQuestion.QuestionInPlan
+  readonly isTypedJsonLost: boolean
+}): DraftForTicks => {
   const { question, answer } = questionInPlan
   return {
     question,
@@ -92,14 +96,25 @@ const useSamePersonAnswer = (
 ): SamePersonAnswerModel => {
   const { question, answer } = questionInPlan
   const { answerSamePersonQuestion, confirmSamePersonAnswer } = useImportActions()
-  const [draft, setDraft] = useState(() => draftForTicksOf(plan, questionInPlan))
+  const [draft, setDraft] = useState(() =>
+    draftForTicksOf({ plan, questionInPlan, isTypedJsonLost: false })
+  )
   const [ticksAwaitingRebuild, setTicksAwaitingRebuild] = useState<
     Option.Option<readonly RecordKey.Type[]>
   >(Option.none())
   const [hasUnsavedText, setHasUnsavedText] = useState(false)
   if (draft.question !== question || draft.onePerson !== answer.onePerson) {
-    const isAskedAfresh = draft.question !== question
-    setDraft(draftForTicksOf(plan, questionInPlan, isAskedAfresh && hasUnsavedText))
+    // A read again can put a question about other records in this card's place: nothing typed for those was lost.
+    const isAskedAboutSameRecordsAfresh =
+      draft.question !== question &&
+      question.recordKeys.some((key) => SamePersonQuestion.asksAbout(draft.question, key))
+    setDraft(
+      draftForTicksOf({
+        plan,
+        questionInPlan,
+        isTypedJsonLost: isAskedAboutSameRecordsAfresh && hasUnsavedText,
+      })
+    )
     setHasUnsavedText(false)
     setTicksAwaitingRebuild(Option.none())
   }
