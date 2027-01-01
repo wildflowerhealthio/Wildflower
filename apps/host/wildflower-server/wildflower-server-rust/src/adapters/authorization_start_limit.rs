@@ -114,9 +114,7 @@ impl AuthorizationStartGate for AuthorizationStartLimit {
 /// The key `tunnel_visitor`'s allowance is kept under: its address's
 /// [`ClientKey`], or `None` when its connection named no address.
 fn visitor_key(tunnel_visitor: TunnelVisitor) -> Option<ClientKey> {
-    tunnel_visitor
-        .client_address
-        .map(|client_address| ClientKey::from(client_address.ip()))
+    tunnel_visitor.client_key()
 }
 
 #[cfg(test)]

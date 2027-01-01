@@ -9,9 +9,10 @@
 mod proxy_header;
 pub(crate) mod tls;
 
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::pin::pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use anyhow::Context;
@@ -26,6 +27,7 @@ use tokio_rustls::server::TlsStream;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use tower::ServiceExt;
+use wildflowerhealthio_kitchen_sink::rate_limit::ClientKey;
 use wildflowerhealthio_tunnel::TunnelStream;
 
 use self::tls::TunnelTlsAcceptor;
@@ -41,6 +43,13 @@ pub(crate) struct Limits {
     /// The process's databases, its other servers and the streams still
     /// queued in the tunnel share those.
     pub(crate) max_connections: usize,
+    /// Of those, how many one visitor address may hold: an IPv4 address or
+    /// an IPv6 `/64` (see [`TunnelVisitor::client_key`]), the connections
+    /// that named no address sharing one. Past this, a connection is closed
+    /// once its PROXY header is read, before its TLS. 16 is two browsers'
+    /// six connections each with room to spare, and leaves it to four
+    /// addresses to fill [`max_connections`](Self::max_connections).
+    pub(crate) max_connections_per_address: usize,
     /// Of those, how many may be handshaking at once. Past this, the
     /// listener takes no more streams from the tunnel until one is ready or
     /// closed: a handshake ends within [`handshake_timeout`](Self::handshake_timeout),
@@ -59,10 +68,15 @@ pub(crate) struct Limits {
     pub(crate) idle_timeout: Duration,
 }
 
+/// How long the listener goes between warnings that it is closing streams at
+/// [`Limits::max_connections`].
+const OPEN_CAP_WARNING_INTERVAL: Duration = Duration::from_secs(60);
+
 impl Default for Limits {
     fn default() -> Self {
         Self {
             max_connections: 64,
+            max_connections_per_address: 16,
             max_handshaking: 32,
             handshake_timeout: Duration::from_secs(5),
             idle_timeout: Duration::from_secs(30),
@@ -83,6 +97,65 @@ pub(crate) struct TunnelVisitor {
     pub(crate) client_address: Option<SocketAddr>,
 }
 
+impl TunnelVisitor {
+    /// What the visitor's limits are kept under: its address's [`ClientKey`]
+    /// (its IPv4 address, or its IPv6 address's `/64`), or `None` when its
+    /// connection named no address.
+    pub(crate) fn client_key(self) -> Option<ClientKey> {
+        self.client_address
+            .map(|client_address| ClientKey::from(client_address.ip()))
+    }
+}
+
+/// How many tunnel connections each visitor address has open, handshaking
+/// or served.
+type OpenByAddress = Arc<Mutex<HashMap<Option<ClientKey>, usize>>>;
+
+/// One connection's place under [`Limits::max_connections_per_address`],
+/// given back when it is dropped.
+struct AddressPlace {
+    open_by_address: OpenByAddress,
+    client_key: Option<ClientKey>,
+}
+
+impl AddressPlace {
+    /// A place for one more connection from `client_key`, or `None` when it
+    /// already holds `max_connections_per_address`.
+    fn take(
+        open_by_address: &OpenByAddress,
+        max_connections_per_address: usize,
+        client_key: Option<ClientKey>,
+    ) -> Option<Self> {
+        let mut open = open_by_address
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let open_for_address = open.entry(client_key).or_default();
+        if *open_for_address >= max_connections_per_address {
+            return None;
+        }
+        *open_for_address += 1;
+        Some(Self {
+            open_by_address: Arc::clone(open_by_address),
+            client_key,
+        })
+    }
+}
+
+impl Drop for AddressPlace {
+    fn drop(&mut self) {
+        let mut open = self
+            .open_by_address
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(open_for_address) = open.get_mut(&self.client_key) {
+            *open_for_address -= 1;
+            if *open_for_address == 0 {
+                open.remove(&self.client_key);
+            }
+        }
+    }
+}
+
 /// A tunnel connection [`TunnelListener::accept`] returns, ready for HTTP.
 pub(crate) struct TunnelConnection {
     pub(crate) tls_stream: TunnelTlsStream,
@@ -90,6 +163,9 @@ pub(crate) struct TunnelConnection {
     /// The connection's place under [`Limits::max_connections`], given back
     /// when it is dropped with the connection.
     open_permit: OwnedSemaphorePermit,
+    /// Its place under [`Limits::max_connections_per_address`], given back
+    /// the same way.
+    address_place: AddressPlace,
 }
 
 /// What a handed-over stream's handshake task returns: the connection, or
@@ -107,7 +183,9 @@ type Handshake = anyhow::Result<Option<TunnelConnection>>;
 /// handshake fails, or that was a certificate validation and is done, is
 /// closed alone. At most [`Limits::max_handshaking`] handshake at once; the
 /// rest wait in the tunnel's backlog. A stream taken while
-/// [`Limits::max_connections`] are open is closed at once. Dropping the
+/// [`Limits::max_connections`] are open is closed at once, and one whose
+/// address already holds [`Limits::max_connections_per_address`] once its
+/// PROXY header is read. Dropping the
 /// listener, which [`serve`](Self::serve) does once its shutdown begins,
 /// aborts the handshakes still running.
 pub(crate) struct TunnelListener {
@@ -118,9 +196,12 @@ pub(crate) struct TunnelListener {
     limits: Limits,
     /// One permit per connection open, handshaking or served.
     open_connections: Arc<Semaphore>,
-    /// Whether the last stream taken was closed for want of a permit, so that
-    /// reaching the cap is logged once rather than for every stream past it.
-    at_open_cap: bool,
+    /// Each visitor address's count of those.
+    open_by_address: OpenByAddress,
+    /// When the listener last warned that it closed a stream for want of a
+    /// permit, so that it warns once an [`OPEN_CAP_WARNING_INTERVAL`] rather
+    /// than for every stream past the cap.
+    open_cap_warned_at: Option<tokio::time::Instant>,
     /// The handed-over streams whose opening handshake is running.
     handshaking: JoinSet<Handshake>,
 }
@@ -138,7 +219,8 @@ impl TunnelListener {
             tls_acceptor,
             limits,
             open_connections: Arc::new(Semaphore::new(limits.max_connections)),
-            at_open_cap: false,
+            open_by_address: OpenByAddress::default(),
+            open_cap_warned_at: None,
             handshaking: JoinSet::new(),
         }
     }
@@ -155,21 +237,24 @@ impl TunnelListener {
                     if self.handshaking.len() < self.limits.max_handshaking =>
                 {
                     let Ok(open_permit) = self.open_connections.clone().try_acquire_owned() else {
-                        if !self.at_open_cap {
+                        if self
+                            .open_cap_warned_at
+                            .is_none_or(|warned_at| warned_at.elapsed() >= OPEN_CAP_WARNING_INTERVAL)
+                        {
                             tracing::warn!(
                                 "{} tunnel connections are open: closing new ones until one ends",
                                 self.limits.max_connections
                             );
+                            self.open_cap_warned_at = Some(tokio::time::Instant::now());
                         }
-                        self.at_open_cap = true;
                         continue;
                     };
-                    self.at_open_cap = false;
                     self.handshaking.spawn(handshake_tunnel_connection(
                         tunnel_stream,
                         self.tls_acceptor.clone(),
-                        self.limits.handshake_timeout,
+                        self.limits,
                         open_permit,
+                        Arc::clone(&self.open_by_address),
                     ));
                 }
                 Some(handshake) = self.handshaking.join_next() => match handshake {
@@ -211,6 +296,7 @@ impl TunnelListener {
                 tls_stream,
                 tunnel_visitor,
                 open_permit,
+                address_place,
             } = tokio::select! {
                 connection = self.accept() => connection,
                 () = shutdown.cancelled() => break,
@@ -238,6 +324,7 @@ impl TunnelListener {
                     tracing::debug!("a tunnel connection ended: {error}");
                 }
                 drop(open_permit);
+                drop(address_place);
             });
         }
         drop(self);
@@ -247,31 +334,47 @@ impl TunnelListener {
 }
 
 /// Run a handed-over `tunnel_stream`'s opening handshake, returning the
-/// connection with the visitor behind it and its `open_permit`. Every step a
-/// tunnel connection takes before HTTP happens here, in order, all under one
-/// `handshake_timeout`: reading its PROXY header, then accepting its TLS with
-/// `tls_acceptor`. Returns `None` for a certificate validation handshake,
+/// connection with the visitor behind it, its `open_permit` and its place
+/// in `open_by_address`. Every step a tunnel connection takes before HTTP
+/// happens here, in order, all under one [`Limits::handshake_timeout`]:
+/// reading its PROXY header, taking its address's place, then accepting its
+/// TLS with `tls_acceptor`. Returns `None` for a certificate validation handshake,
 /// which is answered and closed.
 ///
 /// # Errors
 ///
 /// Returns an error, and the connection is closed, when the header is
 /// malformed (see [`read_client_address`](proxy_header::read_client_address)),
+/// its address already holds [`Limits::max_connections_per_address`],
 /// the TLS handshake fails (see [`TunnelTlsAcceptor::accept`]), or the two
 /// don't finish in time.
 async fn handshake_tunnel_connection(
     tunnel_stream: TunnelStream,
     tls_acceptor: TunnelTlsAcceptor,
-    handshake_timeout: Duration,
+    limits: Limits,
     open_permit: OwnedSemaphorePermit,
+    open_by_address: OpenByAddress,
 ) -> Handshake {
-    tokio::time::timeout(handshake_timeout, async {
+    tokio::time::timeout(limits.handshake_timeout, async {
         let (stream, client_address) = proxy_header::read_client_address(tunnel_stream).await?;
+        let tunnel_visitor = TunnelVisitor { client_address };
+        let address_place = AddressPlace::take(
+            &open_by_address,
+            limits.max_connections_per_address,
+            tunnel_visitor.client_key(),
+        )
+        .with_context(|| {
+            format!(
+                "its address already has {} connections open",
+                limits.max_connections_per_address
+            )
+        })?;
         let tls_stream = tls_acceptor.accept(stream).await?;
         anyhow::Ok(tls_stream.map(|tls_stream| TunnelConnection {
             tls_stream,
-            tunnel_visitor: TunnelVisitor { client_address },
+            tunnel_visitor,
             open_permit,
+            address_place,
         }))
     })
     .await
@@ -284,7 +387,7 @@ mod tests {
     use super::tls::tests::{connect, tls_acceptor, DOMAIN};
     use super::*;
     use axum::http::{header, StatusCode};
-    use axum::routing::get;
+    use axum::routing::{get, post};
     use rustls::pki_types::CertificateDer;
     use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
     use tokio::task::JoinHandle;
@@ -537,6 +640,50 @@ mod tests {
         assert_eq!(request_start, REQUEST_START);
     }
 
+    /// Past [`Limits::max_connections_per_address`] open from one address, a
+    /// connection from it is closed before its TLS while another address's
+    /// is accepted; once one of the address's connections closes, its next
+    /// is accepted.
+    #[tokio::test(start_paused = true)]
+    async fn connections_past_an_address_s_share_are_closed_before_their_tls() {
+        const CROWDED: &str = "192.0.2.1:4711";
+        let limits = Limits {
+            max_connections_per_address: 2,
+            ..Limits::default()
+        };
+        let (tunnel_stream_tx, mut listener, certificate) = listener_within(limits, 1);
+        let mut open_connections = Vec::new();
+        for _ in 0..limits.max_connections_per_address {
+            let visitor = hand_over(&tunnel_stream_tx, &proxy_header(CROWDED)).await;
+            let (client, connection) =
+                tokio::join!(connect(visitor, &certificate, DOMAIN), listener.accept());
+            open_connections.push((
+                client.expect("the visitor's handshake completes"),
+                connection,
+            ));
+        }
+
+        let past_the_share = hand_over(&tunnel_stream_tx, &proxy_header(CROWDED)).await;
+        let (refused, accepted) = tokio::join!(
+            connect(past_the_share, &certificate, DOMAIN),
+            tokio::time::timeout(limits.handshake_timeout * 2, listener.accept()),
+        );
+        assert!(
+            refused.is_err(),
+            "the connection past the share gets no TLS"
+        );
+        assert!(accepted.is_err(), "nothing is accepted past the share");
+
+        let other = hand_over(&tunnel_stream_tx, &proxy_header("198.51.100.9:4711")).await;
+        let (request_start, _) = accept_over_tls(&mut listener, other, &certificate).await;
+        assert_eq!(request_start, REQUEST_START, "another address is accepted");
+
+        drop(open_connections.pop());
+        let visitor = hand_over(&tunnel_stream_tx, &proxy_header(CROWDED)).await;
+        let (request_start, _) = accept_over_tls(&mut listener, visitor, &certificate).await;
+        assert_eq!(request_start, REQUEST_START);
+    }
+
     /// The limits the serving tests run with: a 1 s idle timeout.
     fn serving_limits() -> Limits {
         Limits {
@@ -557,7 +704,8 @@ mod tests {
 
     /// Serve, within `limits` and until `shutdown`, a router answering
     /// `GET /` with `ok` at once, `GET /slow` with `slow` after
-    /// [`SLOW_ANSWER_DELAY`] and `GET /echo` with [`echo_upgrade`], and return a sender onto its listener, the
+    /// [`SLOW_ANSWER_DELAY`], `POST /upload` with the request's body and
+    /// `GET /echo` with [`echo_upgrade`], and return a sender onto its listener, the
     /// certificate a visitor trusts and the serving task.
     fn serve_until(
         shutdown: CancellationToken,
@@ -577,6 +725,7 @@ mod tests {
                     "slow"
                 }),
             )
+            .route("/upload", post(|body: String| async move { body }))
             .route("/echo", get(echo_upgrade));
         let serving = tokio::spawn(listener.serve(router, shutdown));
         (tunnel_stream_tx, certificate, serving)
@@ -611,6 +760,11 @@ mod tests {
     async fn get_body(client: &mut client::TlsStream<DuplexStream>, path: &str) -> String {
         let request = format!("GET {path} HTTP/1.1\r\nHost: {DOMAIN}\r\n\r\n");
         client.write_all(request.as_bytes()).await.expect("write");
+        read_body(client).await
+    }
+
+    /// Read one answer from `client` and return its body.
+    async fn read_body(client: &mut client::TlsStream<DuplexStream>) -> String {
         let mut answer = Vec::new();
         loop {
             let mut chunk = [0; 1024];
@@ -686,6 +840,22 @@ mod tests {
         let mut client = connect_served(&tunnel_stream_tx, &certificate).await;
 
         assert_eq!(get_body(&mut client, "/slow").await, "slow");
+    }
+
+    /// Nor does it bound a request's body: one that arrives after the idle
+    /// timeout is still read and answered.
+    #[tokio::test(start_paused = true)]
+    async fn a_body_slower_than_the_idle_timeout_is_read() {
+        let limits = serving_limits();
+        let (tunnel_stream_tx, certificate) = serve_within(limits);
+        let mut client = connect_served(&tunnel_stream_tx, &certificate).await;
+        let head = format!("POST /upload HTTP/1.1\r\nHost: {DOMAIN}\r\nContent-Length: 4\r\n\r\n");
+        client.write_all(head.as_bytes()).await.expect("write");
+
+        tokio::time::sleep(limits.idle_timeout * 2).await;
+        client.write_all(b"body").await.expect("write");
+
+        assert_eq!(read_body(&mut client).await, "body");
     }
 
     /// A served connection keeps its place under [`Limits::max_connections`]
