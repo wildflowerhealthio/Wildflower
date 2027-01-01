@@ -5,10 +5,10 @@ import { makeLaunchTarget } from '../index.ts'
 const FHIR_BASE = 'https://ruth.wildflower.example'
 
 describe('makeLaunchTarget', () => {
-  it('adds iss and launch to a launch URL with no query', () => {
+  it('adds iss and launch to a launch page with no query', () => {
     expect(
       makeLaunchTarget({
-        launchUrl: 'https://medications.wildflowerhealth.io/',
+        launchPage: 'https://medications.wildflowerhealth.io/',
         fhirBaseUrl: FHIR_BASE,
         launchId: 'a1b2',
       })
@@ -17,10 +17,10 @@ describe('makeLaunchTarget', () => {
     )
   })
 
-  it('keeps the query a launch URL already has, as written, before its fragment', () => {
+  it('keeps the query a launch page already has, as written, before its fragment', () => {
     expect(
       makeLaunchTarget({
-        launchUrl: 'https://app.example/launch.html?mode=a%20b&x=1#start',
+        launchPage: 'https://app.example/launch.html?mode=a%20b&x=1#start',
         fhirBaseUrl: FHIR_BASE,
         launchId: 'l&1',
       })

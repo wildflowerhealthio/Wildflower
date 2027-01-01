@@ -1,4 +1,5 @@
-import { createContext, use } from 'react'
+import { useContextOrThrow } from '@wildflowerhealthio/react-kitchen-sink'
+import { createContext } from 'react'
 
 /**
  * Which control a connect started from: the chosen server's row at the top of
@@ -25,24 +26,17 @@ type ConnectState =
   | { readonly kind: 'error'; readonly message: string; readonly from: ConnectOrigin }
 
 /** What `ConnectProvider` gives the menu under it. */
-interface Connecting {
+interface ConnectFlow {
   readonly state: ConnectState
   /** Sign in to the server at `serverUrl`, for the control at `from`. */
   readonly connectTo: (serverUrl: string, from: ConnectOrigin) => void
 }
 
-const ConnectContext = createContext<Connecting | undefined>(undefined)
+const ConnectContext = createContext<ConnectFlow | null>(null)
+ConnectContext.displayName = 'ConnectContext'
 
-/**
- * The page's connect flow.
- *
- * @throws When no `ConnectProvider` is above
- */
-const useConnecting = (): Connecting => {
-  const connecting = use(ConnectContext)
-  if (connecting === undefined) throw new Error('ConnectMenu needs a ConnectProvider above it')
-  return connecting
-}
+/** The page's connect flow, from the `ConnectProvider` above. */
+const useConnectFlow = (): ConnectFlow => useContextOrThrow(ConnectContext)
 
-export { ConnectContext, useConnecting }
+export { ConnectContext, useConnectFlow }
 export type { ConnectOrigin, ConnectState }

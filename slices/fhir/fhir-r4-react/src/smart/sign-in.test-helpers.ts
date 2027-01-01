@@ -144,9 +144,12 @@ const thisPage: SignInWindow = {
 const onThisPage = <A, E>(effect: Effect.Effect<A, E, SmartSignInServices>): Effect.Effect<A, E> =>
   Effect.provide(effect, smartSignInLayer(thisPage))
 
-/** Start a sign-in out of the page, returning the `state` it sent. */
-const signInOut = async (): Promise<string> => {
-  stubServer()
+/**
+ * Start a sign-in out of the page, at a server whose SMART configuration adds
+ * `configuration` to {@link SMART_CONFIGURATION}, returning the `state` it sent.
+ */
+const signInOut = async (configuration: Record<string, unknown> = {}): Promise<string> => {
+  stubServer(configuration)
   await Effect.runPromise(onThisPage(redirectToSignIn(LAUNCH_CONFIG, 'launch-1')))
   return assignedUrl().searchParams.get('state') ?? ''
 }

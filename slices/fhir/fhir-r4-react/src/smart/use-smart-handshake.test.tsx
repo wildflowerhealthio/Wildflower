@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { AuthorizationRejected } from '@wildflowerhealthio/authorization-core/smart-client'
-import { Effect } from 'effect'
+import { Effect, Option } from 'effect'
 import { StrictMode, type JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -30,7 +30,7 @@ const connection = stubConnection()
 
 /** The sign-in the page landed on: a return to the app served from `/app/`. */
 const LANDING = {
-  arrival: RootArrival.SignInReturn({ code: 'code-1', state: 'state-1' }),
+  arrival: RootArrival.SignInReturn({ code: 'code-1', state: 'state-1', iss: Option.none() }),
   registration: { clientId: 'medication-app', scope: 'launch openid' },
   appRootRedirectUri: 'https://apps.example/app/',
 }

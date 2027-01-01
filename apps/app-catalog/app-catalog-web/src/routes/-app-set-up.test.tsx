@@ -123,6 +123,24 @@ describe('an app’s page, for the reader’s server', () => {
     expect((await onYourServer()).queryByRole('button')).toBeNull()
   })
 
+  it('should say an entry the server wouldn’t accept can’t be added, and offer no Add', async () => {
+    const withFragment = { ...medications, launchUrl: `${medications.launchUrl}#/start` }
+    renderSiteAt(`/app/${medications.id}`, {
+      signedIn: true,
+      catalogText: JSON.stringify(
+        catalogJson.map((entry) => (entry.id === medications.id ? withFragment : entry))
+      ),
+    })
+    expect(
+      await (
+        await onYourServer()
+      ).findByText(
+        'This app can’t be added: its catalog entry isn’t one your server accepts. Its publisher can fix it.'
+      )
+    ).toBeTruthy()
+    expect((await onYourServer()).queryByRole('button', { name: `Add to ${HOST}` })).toBeNull()
+  })
+
   it('should add the app with its registration, launch page and icon, and say it is set up', async () => {
     const { server } = renderSiteAt(`/app/${medications.id}`, { signedIn: true })
     await press(`Add to ${HOST}`)
@@ -222,7 +240,7 @@ describe('an app’s page, for the reader’s server', () => {
         { error: 'invalid_client_metadata', error_description: 'scope must be shorter' },
         { status: 400 }
       ),
-      'Your server wouldn’t add it: it didn’t accept this app’s catalog entry. It said: “scope must be shorter”',
+      'Your server wouldn’t add it: it didn’t accept this app’s catalog entry. Your server said: “scope must be shorter”',
     ],
     [
       'that the sign-in may not add apps',
@@ -230,7 +248,7 @@ describe('an app’s page, for the reader’s server', () => {
         { error: 'InsufficientScope', missingScopes: ['wildflower/Client.c'] },
         { status: 403 }
       ),
-      'Your sign-in isn’t allowed to add apps. Sign in again and allow it.',
+      'Your sign-in here isn’t allowed to add apps to your server. Sign in again and allow it.',
     ],
     [
       'to try again, for anything else',
@@ -245,6 +263,26 @@ describe('an app’s page, for the reader’s server', () => {
     await press(`Add to ${HOST}`)
     expect((await (await onYourServer()).findByRole('alert')).textContent).toBe(message)
     expect((await onYourServer()).getByRole('button', { name: `Add to ${HOST}` })).toBeTruthy()
+  })
+
+  it('should say why the server refused a remove, and offer it again', async () => {
+    renderSiteAt(`/app/${medications.id}`, {
+      signedIn: true,
+      clients: { [MEDICATIONS_CLIENT_ID]: medications.id },
+      answer: ({ method }) =>
+        method === 'DELETE'
+          ? Response.json(
+              { error: 'HostEnsuredClient', clientId: MEDICATIONS_CLIENT_ID },
+              { status: 403 }
+            )
+          : undefined,
+    })
+    await press('Remove')
+    fireEvent.click(inRemovalQuestion().getByRole('button', { name: 'Remove' }))
+    expect((await (await onYourServer()).findByRole('alert')).textContent).toBe(
+      'This app can’t be removed here: your server sets it up itself each time it starts.'
+    )
+    expect((await onYourServer()).getByRole('button', { name: 'Remove' })).toBeTruthy()
   })
 
   it.each(['GET', 'POST'])(

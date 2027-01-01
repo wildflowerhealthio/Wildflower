@@ -16,6 +16,10 @@ const CHANGED_ELSEWHERE_MESSAGE =
 const FROM_NEWER_LAUNCHER_MESSAGE =
   'Your home screen was saved by a newer version of the launcher. This version can’t show or change it.'
 
+/** What the Owner is told of a home screen an older launcher saved: this build shows none of it. */
+const FROM_OLDER_LAUNCHER_MESSAGE =
+  'Your home screen was saved by an older version of the launcher and can’t be shown.'
+
 /** What the Owner is told of a home screen whose text is damaged. */
 const DAMAGED_MESSAGE = 'Your saved home screen is damaged and can’t be shown.'
 
@@ -27,6 +31,7 @@ const bannerErrorOf: (saveFailure: HomeScreenSaveFailure) => unknown = HomeScree
   {
     ChangedElsewhere: () => CHANGED_ELSEWHERE_MESSAGE,
     FromNewerLauncher: () => FROM_NEWER_LAUNCHER_MESSAGE,
+    FromOlderLauncher: () => FROM_OLDER_LAUNCHER_MESSAGE,
     Damaged: () => DAMAGED_MESSAGE,
     Failed: ({ failure }) => {
       const cause = unwrapFiberFailure(failure)
@@ -59,9 +64,12 @@ function HomeScreenUnchangeableNotice({
     ? null
     : storedHomeScreen.pipe(
         Option.map(({ text }) =>
-          HomeScreenText.$is('FromNewerLauncher')(text)
-            ? FROM_NEWER_LAUNCHER_MESSAGE
-            : `${DAMAGED_MESSAGE} Open Home to start a new one.`
+          HomeScreenText.$match(text, {
+            Readable: () => DAMAGED_MESSAGE,
+            FromNewerLauncher: () => FROM_NEWER_LAUNCHER_MESSAGE,
+            FromOlderLauncher: () => `${FROM_OLDER_LAUNCHER_MESSAGE} Open Home to start a new one.`,
+            Damaged: () => `${DAMAGED_MESSAGE} Open Home to start a new one.`,
+          })
         ),
         Option.map((message) => (
           <p key="unchangeable" className="text-body-2" role="alert">
@@ -74,6 +82,7 @@ function HomeScreenUnchangeableNotice({
 
 export {
   DAMAGED_MESSAGE,
+  FROM_OLDER_LAUNCHER_MESSAGE,
   FROM_NEWER_LAUNCHER_MESSAGE,
   HomeScreenSaveNotice,
   HomeScreenUnchangeableNotice,

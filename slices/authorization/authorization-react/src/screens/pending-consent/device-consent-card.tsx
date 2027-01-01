@@ -125,10 +125,9 @@ const DeviceConsentCard = ({
         onDraftChange={setDraft}
         mode="expandable"
         phrasing="asking"
-        // The FHIR server's patient/ support is too weak to rely on, so a device grant targets
-        // all patients only — pin the subject and hide the one-patient / all-patients selector. With
-        // no patient to choose, the server refuses a `patient/` scope the device asked for, and the
-        // banner below says to turn it off.
+        // A device grant made here targets all patients only — pin the subject and hide the
+        // one-patient / all-patients selector. With no patient to choose, the server refuses a
+        // `patient/` scope the device asked for, and the banner below says to turn it off.
         forcedSubject="system"
       />
 

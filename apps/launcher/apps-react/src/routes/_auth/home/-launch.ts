@@ -1,19 +1,8 @@
-import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import { launchCatalogApp } from '@wildflowerhealthio/apps-core-js'
-import { Either, Option } from 'effect'
+import { launchSetUpApp, type SetUpApp } from '@wildflowerhealthio/apps-core-js'
+import { Either } from 'effect'
 
 import type { RunAuthed } from '../../../router-context.ts'
 import { type LaunchProblem, makeLaunchProblem } from './-launch-error.ts'
-
-/** A catalog app the launcher can open: its entry gives a launch URL. */
-interface LaunchableApp {
-  readonly app: AppCatalog.App
-  readonly launchUrl: string
-}
-
-/** `app` as one the launcher can open, if its entry gives a launch URL. */
-const launchableAppOf = (app: AppCatalog.App): Option.Option<LaunchableApp> =>
-  Option.fromNullable(app.launchUrl).pipe(Option.map((launchUrl) => ({ app, launchUrl })))
 
 /**
  * What {@link launchApp} needs to launch an app and follow the result.
@@ -28,21 +17,21 @@ interface LaunchContext {
 }
 
 /**
- * Launches `launchableApp` through `$set-context` and navigates to the URL
- * that opens it. A failure is not thrown: it is answered as the problem to
- * show, and nothing navigates. Answers `right` once the page is navigating.
+ * Launches `setUpApp` through `$set-context` and navigates to the URL that
+ * opens it. A failure is not thrown: it is answered as the problem to show,
+ * and nothing navigates. Answers `right` once the page is navigating.
  */
 const launchApp = async (
   { runAuthed, navigate }: LaunchContext,
-  { app, launchUrl }: LaunchableApp
+  setUpApp: SetUpApp
 ): Promise<Either.Either<void, LaunchProblem>> => {
   try {
-    navigate(await runAuthed(launchCatalogApp({ appId: app.id, launchUrl })))
+    navigate(await runAuthed(launchSetUpApp(setUpApp)))
     return Either.void
   } catch (failure: unknown) {
-    return Either.left(makeLaunchProblem(app.name, failure))
+    return Either.left(makeLaunchProblem(setUpApp.name, failure))
   }
 }
 
-export { launchableAppOf, launchApp }
-export type { LaunchableApp, LaunchContext }
+export { launchApp }
+export type { LaunchContext }

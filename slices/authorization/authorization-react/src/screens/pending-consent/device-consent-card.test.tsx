@@ -67,9 +67,8 @@ describe('DeviceConsentCard', () => {
   })
 
   test('withholds the whose-records selector and which-patient pill', () => {
-    // Device-auth is pinned to all-patients (the FHIR server's patient/ support is too weak
-    // to offer a one-patient subject), so neither the selector nor the pill appears — even
-    // though the allowed set covers system/.
+    // Device-auth is pinned to all-patients, so neither the selector nor the pill appears —
+    // even though the allowed set covers system/.
     renderCard(makeConsent({ allowedScopes: ['system/*.cruds'] }), vi.fn())
 
     expect(screen.queryByRole('radio', { name: /Just one patient/ })).toBeNull()

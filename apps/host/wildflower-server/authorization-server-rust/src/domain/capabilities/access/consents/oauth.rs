@@ -172,6 +172,7 @@ impl<S: GrantStore> ConsentDecider<S> {
             let pending_request = load_pending_code_request(tx, id, now)?;
             deny_pending_request(tx, &pending_request, now, id)?;
             Ok(denial_outcome(
+                &self.server_origin,
                 &pending_request,
                 REQUEST_DECLINED_DESCRIPTION,
             ))
@@ -203,6 +204,7 @@ impl<S: GrantStore> ConsentDecider<S> {
         if resolved.is_client_disabled() {
             deny_pending_request(tx, &pending_request, now, id)?;
             return Ok(denial_outcome(
+                &self.server_origin,
                 &pending_request,
                 AuthorizeRefusal::DisabledClient.description(),
             ));
@@ -232,6 +234,7 @@ impl<S: GrantStore> ConsentDecider<S> {
         let Some(delegated_scopes) = maybe_delegated_scopes else {
             deny_pending_request(tx, &pending_request, now, id)?;
             return Ok(denial_outcome(
+                &self.server_origin,
                 &pending_request,
                 REQUEST_DECLINED_DESCRIPTION,
             ));
@@ -270,6 +273,7 @@ impl<S: GrantStore> ConsentDecider<S> {
             // The approver denied the request instead: tell the client so.
             CodeApproval::BrowserSessionEnded => {
                 return Ok(denial_outcome(
+                    &self.server_origin,
                     &pending_request,
                     BROWSER_SIGNED_OUT_DESCRIPTION,
                 ));
@@ -284,6 +288,7 @@ impl<S: GrantStore> ConsentDecider<S> {
         )?;
         Ok(ConsentOutcome::Approved {
             redirect: Some(build_client_redirect_url(
+                &self.server_origin,
                 requested_redirect_uri,
                 &issued_code.code,
                 &pending_request.client_state,
@@ -349,11 +354,17 @@ fn consent_not_found(id: &str) -> AuthorizationServerError {
 }
 
 /// The outcome of denying `pending_request`: the client callback carrying
-/// `error=access_denied`, `description` as its `error_description`, and the
-/// client's `state` (RFC 6749 §4.1.2.1).
-fn denial_outcome(pending_request: &CodeRequest, description: &str) -> ConsentOutcome {
+/// `error=access_denied`, `description` as its `error_description`, the
+/// client's `state` (RFC 6749 §4.1.2.1) and the server's origin `issuer` as
+/// its `iss` (RFC 9207).
+fn denial_outcome(
+    issuer: &str,
+    pending_request: &CodeRequest,
+    description: &str,
+) -> ConsentOutcome {
     ConsentOutcome::Denied {
         redirect: Some(build_client_error_redirect_url(
+            issuer,
             &pending_request.redirect_uri,
             OAuthErrorCode::AccessDenied,
             description,

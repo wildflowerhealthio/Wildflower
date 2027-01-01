@@ -1,24 +1,30 @@
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  type CatalogReading,
-  findListedApp,
-  HomeScreen,
+  type HomeScreen,
   HomeScreenChangedElsewhere,
   HomeScreenText,
   saveHomeScreen,
   type StoredHomeScreen,
 } from '@wildflowerhealthio/apps-core-js'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
-import { Data, Effect, Option } from 'effect'
+import { Data, Effect, type Layer, Option } from 'effect'
 
-import { catalogReadingsQueryOptions } from '../catalog-apps/catalog-readings-query.ts'
-import { LAUNCHER_CATALOG_SOURCES } from '../catalog-apps/catalog-sources.ts'
-import { useRunAuthed } from '../router-context.ts'
+import { type RuntimeLayer, useRunAuthed } from '../router-context.ts'
 import { runFirstRun } from './first-run.ts'
 import { HOME_SCREEN_QUERY_KEY, homeScreenQueryOptions } from './home-screen-query.ts'
 
 /** A change to the home screen: the home screen it makes of the one there is. */
 type HomeScreenChange = (homeScreen: HomeScreen.Type) => HomeScreen.Type
+
+/**
+ * A change to the home screen that reads the server first, so what it reads
+ * is never older than the home screen it changes: the home screen it makes
+ * of the one there is, once read. It fails never: a read that fails makes
+ * no change.
+ */
+type HomeScreenReadingChange = (
+  homeScreen: HomeScreen.Type
+) => Effect.Effect<HomeScreen.Type, never, Layer.Layer.Success<RuntimeLayer>>
 
 /** Why a change to the home screen was not saved. */
 type HomeScreenSaveFailure = Data.TaggedEnum<{
@@ -28,6 +34,9 @@ type HomeScreenSaveFailure = Data.TaggedEnum<{
   /** A newer launcher wrote the home screen: this build changes nothing of it. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   FromNewerLauncher: Record<never, never>
+  /** An older launcher wrote the home screen: this build shows and changes nothing of it. */
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  FromOlderLauncher: Record<never, never>
   /** The stored home screen is damaged, so no change can be made to it. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Damaged: Record<never, never>
@@ -56,6 +65,11 @@ interface HomeScreenChanges {
    * something next either way.
    */
   readonly changeHomeScreenAsync: (change: HomeScreenChange) => Promise<StoredHomeScreen>
+  /**
+   * Makes `change`, which reads the server once the home screen it changes
+   * is read, as {@link changeHomeScreen} does.
+   */
+  readonly changeHomeScreenReading: (change: HomeScreenReadingChange) => void
   /** Whether any change to the home screen is being saved on this page. */
   readonly isSaving: boolean
   /** Why this hook's last change was not saved, until its next one. */
@@ -67,9 +81,12 @@ const saveFailureOf = (failure: unknown): HomeScreenSaveFailure => {
   const cause = unwrapFiberFailure(failure)
   if (cause instanceof HomeScreenChangedElsewhere) return HomeScreenSaveFailure.ChangedElsewhere()
   if (cause instanceof HomeScreenNotChangeable) {
-    return HomeScreenText.$is('FromNewerLauncher')(cause.text)
-      ? HomeScreenSaveFailure.FromNewerLauncher()
-      : HomeScreenSaveFailure.Damaged()
+    return HomeScreenText.$match(cause.text, {
+      Readable: () => HomeScreenSaveFailure.Damaged(),
+      FromNewerLauncher: () => HomeScreenSaveFailure.FromNewerLauncher(),
+      FromOlderLauncher: () => HomeScreenSaveFailure.FromOlderLauncher(),
+      Damaged: () => HomeScreenSaveFailure.Damaged(),
+    })
   }
   return HomeScreenSaveFailure.Failed({ failure })
 }
@@ -82,6 +99,12 @@ const changeableHomeScreenOf = (
     ? Effect.succeed(text.homeScreen)
     : Effect.fail(new HomeScreenNotChangeable({ text }))
 
+/** `change`, which reads nothing, as a change that may read the server. */
+const reading =
+  (change: HomeScreenChange): HomeScreenReadingChange =>
+  (homeScreen) =>
+    Effect.succeed(change(homeScreen))
+
 /** The one queue every change to the home screen on a page goes through, in order. */
 const HOME_SCREEN_CHANGES = 'home-screen-changes'
 
@@ -92,28 +115,18 @@ const HOME_SCREEN_CHANGES = 'home-screen-changes'
  * part of the page queue behind each other, each made to the home screen as
  * the one before left it, so two quick edits both land. A change shows at
  * once; one that isn't saved is taken back and the home screen read again,
- * since a write whose answer was lost may still have landed. Each catalog
- * app's last-known name is refreshed from the catalogs read as it is written.
+ * since a write whose answer was lost may still have landed.
  */
 const useHomeScreenChanges = (): HomeScreenChanges => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
-  const nameOf = (catalogApp: HomeScreen.CatalogApp): Option.Option<string> =>
-    Option.fromNullable(
-      queryClient.getQueryData<readonly CatalogReading[]>(
-        catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES).queryKey
-      )
-    ).pipe(
-      Option.flatMap((catalogReadings) => findListedApp(catalogReadings, catalogApp)),
-      Option.map(({ name }) => name)
-    )
   const showStored = (storedHomeScreen: StoredHomeScreen): void => {
     queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(storedHomeScreen))
   }
   const mutation = useMutation({
     mutationKey: [HOME_SCREEN_CHANGES],
     scope: { id: HOME_SCREEN_CHANGES },
-    mutationFn: async (change: HomeScreenChange): Promise<StoredHomeScreen> => {
+    mutationFn: async (change: HomeScreenReadingChange): Promise<StoredHomeScreen> => {
       await queryClient.cancelQueries({ queryKey: HOME_SCREEN_QUERY_KEY })
       const read = await queryClient.query({
         ...homeScreenQueryOptions(runAuthed),
@@ -124,11 +137,10 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
       return runAuthed(
         Effect.gen(function* () {
           const homeScreen = yield* changeableHomeScreenOf(current.text)
-          const changed = change(homeScreen)
+          const changed = yield* change(homeScreen)
           if (changed === homeScreen) return current
-          const named = HomeScreen.withCatalogAppNames(changed, nameOf)
-          showStored({ ...current, text: HomeScreenText.Readable({ homeScreen: named }) })
-          return yield* saveHomeScreen(Option.some(current), named).pipe(
+          showStored({ ...current, text: HomeScreenText.Readable({ homeScreen: changed }) })
+          return yield* saveHomeScreen(Option.some(current), changed).pipe(
             Effect.tapError(() => Effect.sync(() => showStored(current)))
           )
         })
@@ -145,16 +157,22 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
     // the change unmounts the part that made it (a bookmark's page, once the
     // bookmark is removed).
     changeHomeScreen: (change, onSaved) => {
-      void mutation.mutateAsync(change).then(
+      void mutation.mutateAsync(reading(change)).then(
         () => onSaved?.(),
         () => undefined
       )
     },
-    changeHomeScreenAsync: (change) => mutation.mutateAsync(change),
+    changeHomeScreenAsync: (change) => mutation.mutateAsync(reading(change)),
+    changeHomeScreenReading: (change) => {
+      void mutation.mutateAsync(change).then(
+        () => undefined,
+        () => undefined
+      )
+    },
     isSaving: changesInFlight > 0,
     saveFailure: Option.fromNullable(mutation.error).pipe(Option.map(saveFailureOf)),
   }
 }
 
 export { HomeScreenSaveFailure, saveFailureOf, useHomeScreenChanges }
-export type { HomeScreenChange, HomeScreenChanges }
+export type { HomeScreenChange, HomeScreenChanges, HomeScreenReadingChange }

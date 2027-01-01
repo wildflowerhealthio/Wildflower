@@ -37,11 +37,11 @@ The pages' locations come from [`consent_page_location`](<Authorization Pages Ex
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth/authorize.rs AuthorizeError}}
 
-#### `from`
+#### `from_start_error`
 
-The starter's failures map onto it. A redirectable one has its `Location` built here, with [`build_client_error_redirect_url`](<../../Domain/Authorization Code Explanation.md#item-build_client_error_redirect_url>). A request the fast path found no longer pending, and a store failure, are both logged `500`s.
+The starter's failures map onto it, each named with the server's `iss` for the redirectable case. A redirectable one has its `Location` built here, with [`build_client_error_redirect_url`](<../../Domain/Authorization Code Explanation.md#item-build_client_error_redirect_url>). A request the fast path found no longer pending, and a store failure, are both logged `500`s.
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth/authorize.rs AuthorizeError::from}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth/authorize.rs AuthorizeError::from_start_error}}
 
 #### `into_response`
 

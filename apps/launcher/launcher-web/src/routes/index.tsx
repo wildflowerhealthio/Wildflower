@@ -114,6 +114,7 @@ const browserSignIn: LandingSignIn = {
  * from this tab's last sign-in, as after a reload or an expiry), that server is
  * reachable from this page, and no sign-in has just failed — retrying one on
  * arrival would loop the reader through the authorization server.
+ * `ConnectProvider` still waits when the reader came Back to this page.
  */
 const shouldSignInOnArrival = (arrival: {
   readonly hasChosenServer: boolean

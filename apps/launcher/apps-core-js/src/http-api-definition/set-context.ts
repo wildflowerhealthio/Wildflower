@@ -1,9 +1,9 @@
 /**
  * HALO's `$set-context` as the Wildflower server serves it, at its FHIR
  * base, the origin's root: `POST /$set-context` with a `Parameters` naming
- * the catalog app by its catalog `id` (`appID`), answered with a
- * `Parameters` holding the launch it minted (`launchID`), or the `outcome`
- * saying why not. Gated on `wildflower/launch`.
+ * the app by the `softwareId` its client was registered for (`appID`),
+ * answered with a `Parameters` holding the launch it minted (`launchID`), or
+ * the `outcome` saying why not. Gated on `wildflower/launch`.
  *
  * Namespace module (`import { SetContext } from '@wildflowerhealthio/apps-core-js/http-api-definition'`).
  * The statuses are the server's: `400` for the request, `403` for a disabled
@@ -32,7 +32,7 @@ const ParametersJson = Schema.Struct({
   ),
 })
 
-/** The request: the app to launch, by its catalog `id`, sent as `appID`, HALO's spelling. */
+/** The request: the app to launch, by its `softwareId`, sent as `appID`, HALO's spelling. */
 const SetContextRequestSchema = Schema.transform(
   Schema.Struct({
     resourceType: Schema.Literal('Parameters'),
@@ -109,8 +109,8 @@ const SetContextRefusedSchema = Schema.transform(
 )
 
 /**
- * `404`: no client is registered for the app's catalog `id`, so the app isn't
- * added to the server; what the `outcome` said, if anything, is kept.
+ * `404`: no client is registered for the app's `softwareId`, so the app isn't
+ * set up on the server; what the `outcome` said, if anything, is kept.
  */
 class AppNotRegistered extends Schema.TaggedError<AppNotRegistered>()('AppNotRegistered', {
   outcomeText: Schema.OptionFromSelf(Schema.String),

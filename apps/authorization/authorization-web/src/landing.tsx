@@ -35,7 +35,8 @@ interface LandingProps {
 
 /**
  * Whether the landing signs in as soon as it opens: `?iss=` names a server
- * this page can reach, and no sign-in to it has just failed.
+ * this page can reach, and no sign-in to it has just failed. `ConnectProvider`
+ * still waits when the reader came Back to this page.
  */
 const shouldSignInOnArrival = (arrival: {
   readonly hasChosenServer: boolean

@@ -418,7 +418,7 @@ type Catalog = typeof Catalog.Type
 
 /**
  * The `publisher.id` of Wildflower Health, which publishes Wildflower's own
- * apps in the catalog: the launcher sets up only these on a first run.
+ * apps in the catalog.
  */
 const WILDFLOWER_HEALTH_PUBLISHER_ID = '5a3385ad-9a2b-4dc6-85a0-5b874da0b019'
 

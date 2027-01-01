@@ -2,7 +2,7 @@
  * How the home screen is written down: JSON text, kept in the home-screen
  * resource's one extension (`home-screen-resource.ts`).
  *
- * The JSON is versioned, `{ "version": 1, "entries": [...] }`, so a newer
+ * The JSON is versioned, `{ "version": 2, "entries": [...] }`, so a newer
  * launcher can change its shape. Reading it:
  *
  * - at this build's version, each entry is read on its own: one this build
@@ -10,6 +10,8 @@
  *   property it doesn't know, and every write puts them back in place;
  * - at a later version, the text is the newer launcher's: this build reads
  *   none of it and writes nothing over it;
+ * - at an earlier version, the text is an older launcher's: this build shows
+ *   none of it, and offers to start a new home screen, keeping its bookmarks;
  * - text that isn't this shape at all is damaged.
  */
 
@@ -18,7 +20,7 @@ import { Array, Data, Either, Option, ParseResult, Schema } from 'effect'
 import * as HomeScreen from './home-screen.ts'
 
 /** The version of the JSON this launcher writes, and the latest it reads. */
-const HOME_SCREEN_PAYLOAD_VERSION = 1
+const HOME_SCREEN_PAYLOAD_VERSION = 2
 
 const decodeKnownEntry = Schema.decodeUnknownEither(HomeScreen.KnownEntry)
 const encodeKnownEntry = Schema.encodeSync(HomeScreen.KnownEntry)
@@ -65,10 +67,35 @@ type HomeScreenText = Data.TaggedEnum<{
   Readable: { readonly homeScreen: HomeScreen.Type }
   /** Text a later version wrote: this build reads none of it and writes nothing over it. */
   FromNewerLauncher: { readonly version: number }
+  /**
+   * Text an earlier version wrote: this build shows none of it, and keeps
+   * only its bookmarks, whose shape is unchanged, for a new start.
+   */
+  FromOlderLauncher: {
+    readonly version: number
+    readonly bookmarks: readonly HomeScreen.Bookmark[]
+  }
   /** Text that isn't a home screen at all, and why. */
   Damaged: { readonly reason: string }
 }>
 const HomeScreenText = Data.taggedEnum<HomeScreenText>()
+
+/** The JSON at an earlier version, read only for its entries, each on its own. */
+const OlderPayloadJson = Schema.parseJson(Schema.Struct({ entries: Schema.Array(Schema.Unknown) }))
+const decodeOlderPayloadJson = Schema.decodeUnknownOption(OlderPayloadJson)
+const decodeBookmark = Schema.decodeUnknownOption(HomeScreen.Bookmark)
+
+/** The bookmarks of the earlier version's text `text`, each read on its own, the first of each id. */
+const bookmarksOfOlderText = (text: unknown): readonly HomeScreen.Bookmark[] =>
+  decodeOlderPayloadJson(text).pipe(
+    Option.map(({ entries }) =>
+      Array.dedupeWith(
+        Array.filterMap(entries, (entry) => decodeBookmark(entry)),
+        (left: HomeScreen.Bookmark, right: HomeScreen.Bookmark) => left.id === right.id
+      )
+    ),
+    Option.getOrElse(() => [])
+  )
 
 const decodeVersionJson = Schema.decodeUnknownEither(VersionJson)
 const decodePayloadJson = Schema.decodeUnknownEither(PayloadJson)
@@ -85,6 +112,9 @@ const readHomeScreenText = (text: unknown): HomeScreenText =>
     onRight: ({ version }) => {
       if (version > HOME_SCREEN_PAYLOAD_VERSION) {
         return HomeScreenText.FromNewerLauncher({ version })
+      }
+      if (Number.isInteger(version) && version >= 1 && version < HOME_SCREEN_PAYLOAD_VERSION) {
+        return HomeScreenText.FromOlderLauncher({ version, bookmarks: bookmarksOfOlderText(text) })
       }
       if (version !== HOME_SCREEN_PAYLOAD_VERSION) {
         return HomeScreenText.Damaged({ reason: `no home screen has version ${version}` })

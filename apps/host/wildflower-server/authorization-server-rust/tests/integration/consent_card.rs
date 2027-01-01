@@ -348,7 +348,8 @@ async fn denying_sends_access_denied_to_the_client_and_settles_the_wait_page() {
     assert_eq!(
         decision["redirect"],
         "https://app.example/cb?error=access_denied\
-         &error_description=The+request+was+declined.&state=xyz"
+         &error_description=The+request+was+declined.&state=xyz\
+         &iss=https%3A%2F%2Fhopper.relay.example"
     );
 
     let status = status_of(&g, &same_device_session_token, &request_id).await;
