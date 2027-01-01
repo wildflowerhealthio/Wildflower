@@ -1462,10 +1462,11 @@ each candidate graded once. Suggest gives each record its plan entry.
   several), and Resolve lands it where that record goes. A file means its
   own record by a number it writes on both: two labs' results naming their
   patient by one health card number are each on that lab's own Patient. A
-  file set that holds none of several held records leaves its reference as
-  it is, naming none. Every file-set record of a record is asked: a
-  reference they mean different records by is left as it is in them all,
-  so which file is newer or picked first never decides whose a record is.
+  file set that holds none of several held records, and names no one only
+  named, leaves its reference as it is, naming none. Every file-set record
+  of a record is asked, one that means none having no say: a reference
+  they mean different records by is left as it is in them all, so which
+  file is newer or picked first never decides whose a record is.
 - **`locateReferences(carriedIdentifiers, recordKeyIndex, records)`** (`locate-references.ts`) —
   the `RecordReferences` of an import, in one pass, from its records;
   only `groupFileSetRecords` calls it. **`carriedIdentifiersAmong(records)`** decides once per
@@ -3200,8 +3201,9 @@ Planning's and Review's steps and names no machine.
 ## Known gaps
 
 - **A logical reference by an identifier several held incoming records
-  share, from a file set that holds none of them or more than one, stays
-  logical.**
+  share stays logical when its file set holds none of them and only names
+  no one, or holds more than one, and when the file sets that bring its
+  record mean different ones.**
   It names none of them, links to nothing and asks the server for nothing.
   Combining those records into one
   (`RecordChoice.CombineIntoIncomingRecord`) does not land it yet (#1470).
