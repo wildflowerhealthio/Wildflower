@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { Option } from 'effect'
+import { Duration, Option } from 'effect'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import {
@@ -11,7 +11,7 @@ import {
   testRunAuthed,
 } from '../stub-server.test-helpers.tsx'
 import {
-  FIRST_READ_WAIT_MS,
+  FIRST_READ_WAIT,
   readSetUpAppsWaitingTheFirstTime,
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
@@ -105,7 +105,7 @@ describe('readSetUpAppsWaitingTheFirstTime', () => {
 
     void readSetUpAppsWaitingTheFirstTime(new QueryClient(), testRunAuthed).then(waited)
 
-    await vi.advanceTimersByTimeAsync(FIRST_READ_WAIT_MS - 1)
+    await vi.advanceTimersByTimeAsync(Duration.toMillis(FIRST_READ_WAIT) - 1)
     expect(waited).toHaveBeenCalledOnce()
   })
 
@@ -116,7 +116,7 @@ describe('readSetUpAppsWaitingTheFirstTime', () => {
 
     void readSetUpAppsWaitingTheFirstTime(new QueryClient(), testRunAuthed).then(waited)
 
-    await vi.advanceTimersByTimeAsync(FIRST_READ_WAIT_MS - 1)
+    await vi.advanceTimersByTimeAsync(Duration.toMillis(FIRST_READ_WAIT) - 1)
     expect(waited).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(waited).toHaveBeenCalledOnce()

@@ -892,6 +892,33 @@ describe('reading the apps set up on the server', () => {
     ).toHaveLength(1)
   })
 
+  test('does not send a read again when it fails after an earlier one succeeded', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog])))
+    const requests = stubServer((request) =>
+      request.path === '/authorization/clients'
+        ? Response.json({ error: 'Unauthorized' }, { status: 401 })
+        : advertisingEverything(request).pipe(Option.getOrElse(() => server(store)(request)))
+    )
+    const queryClient = launcherLikeQueryClient()
+    // Read on an earlier navigation, long enough ago for a mount to read again.
+    queryClient.setQueryData(SET_UP_APPS_QUERY_KEY, serverCatalogSetUpApps, {
+      updatedAt: Date.now() - 60_000,
+    })
+
+    // This navigation's loader read has failed by the time the page mounts.
+    await readSetUpAppsUnlessServerNeedsUpdate(queryClient, testRunAuthed)
+    render(
+      <QueryClientProvider client={queryClient}>
+        <HomeUnderTest />
+      </QueryClientProvider>
+    )
+
+    await screen.findByRole('link', { name: 'Wildflower App Catalog' })
+    expect(
+      sent(requests).filter((request) => request === 'GET /authorization/clients')
+    ).toHaveLength(1)
+  })
+
   test('keeps the apps already read when a later read, on the window’s focus, fails', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
     let listing: 'answering' | 'failing' = 'answering'

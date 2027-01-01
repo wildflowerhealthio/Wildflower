@@ -90,11 +90,11 @@ const readSetUpAppsUnlessServerNeedsUpdate = async (
  * waiting this long keeps the loading screen up until the tiles can be drawn.
  * A read slower than this gets that line after all, with Settings in reach.
  */
-const FIRST_READ_WAIT_MS = 1000
+const FIRST_READ_WAIT = Duration.seconds(1)
 
 /**
  * For Home's loader: {@link readSetUpAppsUnlessServerNeedsUpdate}, waited on
- * for at most {@link FIRST_READ_WAIT_MS} the first time, and not at all once
+ * for at most {@link FIRST_READ_WAIT} the first time, and not at all once
  * a read has answered or failed: a later visit shows the apps already read
  * while it reads them again, and after a failure says it is reading them.
  */
@@ -109,10 +109,7 @@ const readSetUpAppsWaitingTheFirstTime = async (
   )
   const read = readSetUpAppsUnlessServerNeedsUpdate(queryClient, runAuthed)
   if (!isFirstRead) return
-  await Effect.promise(() => read).pipe(
-    Effect.timeoutOption(Duration.millis(FIRST_READ_WAIT_MS)),
-    Effect.runPromise
-  )
+  await Effect.promise(() => read).pipe(Effect.timeoutOption(FIRST_READ_WAIT), Effect.runPromise)
 }
 
 /** What a page has read of the apps set up on the server. */
@@ -194,7 +191,7 @@ const useSetUpAppsReading = (): SetUpAppsOnPage => {
 }
 
 export {
-  FIRST_READ_WAIT_MS,
+  FIRST_READ_WAIT,
   readSetUpAppsWaitingTheFirstTime,
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
