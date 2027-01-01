@@ -12,9 +12,14 @@ import {
   matchingPairsAmong,
 } from '@wildflowerhealthio/fhir-r4/clients'
 import { HumanName } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResource,
+  type FhirResourceWithId,
+  type FhirResourceWithoutId,
+  sameStoredResource,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { dedupeInOrderBy, onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Graph, HashSet, Option, Order, pipe } from 'effect'
+import { Array as Arr, Graph, HashMap, Option, Order, pipe } from 'effect'
 
 import type * as RecordWithMatches from '../candidates/record-with-matches.ts'
 import * as FileSetMember from '../records/file-set-member.ts'
@@ -85,12 +90,25 @@ const isPresumedOnePerson = ({
   IncomingResource.resourceTypeOf(first) === 'Practitioner' ||
   MatchGrade.isPresumedMatch(MatchBasis.gradeOf(basis))
 
-/** A name written only as text, with the family name, given names and suffixes ("Jr") read from it (`HumanName.partsOf`); any other as it is. */
+/**
+ * `name` with what its text says and its parts leave out: the family name,
+ * given names and suffixes ("Jr") of a name written only as text
+ * (`HumanName.partsOf`), and the given names of one that states its family
+ * name alone, when its text gives that family name too. Any other as it is.
+ */
 const withPartsRead = (name: typeof HumanName.Schema.Type): typeof HumanName.Schema.Type =>
-  Option.match(HumanName.partsOf(name), {
+  Option.match(HumanName.partsOfText(name.text ?? ''), {
     onNone: () => name,
-    onSome: ({ family, given, suffix }) =>
-      name.family === null ? { ...name, family, given, suffix: [...name.suffix, ...suffix] } : name,
+    onSome: ({ family, given, suffix }) => {
+      const isOnlyText = name.family === null && name.given.length === 0
+      const isMissingGiven =
+        name.given.length === 0 &&
+        name.family !== null &&
+        HumanName.comparableWordOf(name.family) === HumanName.comparableWordOf(family)
+      return isOnlyText || isMissingGiven
+        ? { ...name, family, given, suffix: [...name.suffix, ...suffix] }
+        : name
+    },
   })
 
 /** `resource` with each name of a person in parts ({@link withPartsRead}). */
@@ -150,39 +168,28 @@ const recordsPresumedOnePerson = (
     Option.getOrElse(() => [])
   )
 
-/** The question about `records`, a group `matchingPairs` links, those of other groups among them. */
-const questionAbout = (
-  records: readonly IncomingRecord.Type[],
-  matchingPairs: readonly MatchingPair<IncomingRecord.Type>[]
-): Type => {
-  const recordsAskedAbout = new Set(records)
-  const pairsAskedAbout = matchingPairs.filter(({ pair: [first] }) => recordsAskedAbout.has(first))
-  return {
-    recordKeys: records.map(RecordKeyed.keyOf),
-    matchingPairs: pairsAskedAbout.map(({ pair: [first, second], basis }) => ({
-      pair: [RecordKeyed.keyOf(first), RecordKeyed.keyOf(second)],
-      basis,
-    })),
-    presumedOnePerson: recordsPresumedOnePerson(records, pairsAskedAbout).map(RecordKeyed.keyOf),
-  }
+/**
+ * Records of an import that match each other, straight or through others,
+ * two or more, in merge order, and what the server may hold of them.
+ */
+interface Group {
+  readonly records: readonly IncomingRecord.Type[]
+  /** Each two of `records` that match, and on what. */
+  readonly matchingPairs: readonly MatchingPair<IncomingRecord.Type>[]
+  /** Every server record matched to any of `records`, whatever the grade, each once (`sameStoredResource`). */
+  readonly existingRecords: readonly FhirResourceWithId[]
 }
 
 /**
- * The same-person questions of an import, in the merge order of their first
- * records: one for each group of its records that match each other
- * (`matchingPairsAmong`), straight or through others. A record is in one
- * question at most.
- *
- * - A group is asked about only when the server may hold none of it: no
- *   record of it has a match there, whatever its grade. Otherwise which
- *   server record each goes into is what is asked, one record at a time.
- * - An implied record nothing references is in no question: it is not
- *   written, so who it is does not matter.
+ * The groups of an import's Patients, and of its Practitioners, that match
+ * each other (`matchingPairsAmong`), in the merge order of their first
+ * records. A record is in one group at most. An implied record nothing
+ * references is in none: it is not written, so who it is does not matter.
  */
-const questionsAmong = (
+const groupsAmong = (
   recordsWithMatches: readonly RecordWithMatches.Type[],
   recordReferences: RecordReferences.Type
-): readonly Type[] => {
+): readonly Group[] => {
   const records = IncomingRecord.inMergeOrder(
     recordsWithMatches.map(({ record }) => record)
   ).filter(
@@ -190,20 +197,101 @@ const questionsAmong = (
       !FileSetMember.isImplied(record) ||
       RecordReferences.isReferenced(recordReferences, RecordKeyed.keyOf(record))
   )
-  const keysTheServerMayHold = HashSet.fromIterable(
-    recordsWithMatches
-      .filter(({ matches }) => Arr.isNonEmptyReadonlyArray(matches))
-      .map(RecordKeyed.keyOf)
+  const matchesByRecord = new Map(
+    recordsWithMatches.map(({ record, matches }) => [record, matches] as const)
   )
   const matchingPairs = matchingPairsAmong(records)
   return groupsLinkedBy(records, matchingPairs)
-    .filter(
-      (group) =>
-        group.length > 1 &&
-        !group.some((record) => HashSet.has(keysTheServerMayHold, RecordKeyed.keyOf(record)))
-    )
-    .map((group) => questionAbout(group, matchingPairs))
+    .filter((group) => group.length > 1)
+    .map((group) => {
+      const recordsOfGroup = new Set(group)
+      return {
+        records: group,
+        matchingPairs: matchingPairs.filter(({ pair: [first] }) => recordsOfGroup.has(first)),
+        existingRecords: Arr.dedupeWith(
+          group.flatMap((record) =>
+            (matchesByRecord.get(record) ?? []).map(({ resource }) => resource)
+          ),
+          sameStoredResource
+        ),
+      }
+    })
 }
 
-export { questionsAmong }
-export type { Type }
+/**
+ * The questions about `groups`: one for each the server may hold none of,
+ * no record of it having a match there. Of any other, which server record
+ * each goes into is what is asked, one record at a time
+ * ({@link existingRecordsOfGroupByKey}).
+ */
+const questionsAbout = (groups: readonly Group[]): readonly Type[] =>
+  groups
+    .filter(({ existingRecords }) => Arr.isEmptyReadonlyArray(existingRecords))
+    .map(({ records, matchingPairs }) => ({
+      recordKeys: records.map(RecordKeyed.keyOf),
+      matchingPairs: matchingPairs.map(({ pair: [first, second], basis }) => ({
+        pair: [RecordKeyed.keyOf(first), RecordKeyed.keyOf(second)],
+        basis,
+      })),
+      presumedOnePerson: recordsPresumedOnePerson(records, matchingPairs).map(RecordKeyed.keyOf),
+    }))
+
+/** Under the key of each record of a group the server may hold any record of, the server records matched to the group. */
+const existingRecordsOfGroupByKey = (
+  groups: readonly Group[]
+): HashMap.HashMap<RecordKey.Type, Arr.NonEmptyReadonlyArray<FhirResourceWithId>> =>
+  HashMap.fromIterable(
+    groups.flatMap(({ records, existingRecords }) =>
+      Arr.isNonEmptyReadonlyArray(existingRecords)
+        ? records.map((record) => [RecordKeyed.keyOf(record), existingRecords] as const)
+        : []
+    )
+  )
+
+/** Whether `question` asks about the record under `key`. */
+const asksAbout = ({ recordKeys }: Type, key: RecordKey.Type): boolean =>
+  recordKeys.some((recordKey) => RecordKeyed.sameKey(recordKey, key))
+
+/**
+ * The reviewer's answer: `onePerson`, the ticked records, are one person,
+ * and everyone else asked about is a person of their own. One ticked alone
+ * says the same as none.
+ */
+interface Answer {
+  readonly onePerson: readonly RecordKey.Type[]
+  /** The combined record as the reviewer edited it; `None` while it is as built from `onePerson`. */
+  readonly editOfCombined: Option.Option<FhirResource>
+}
+
+/** The records `answer` combines into one: `onePerson`, and none when fewer than two are ticked. */
+const keysCombinedBy = ({ onePerson }: Answer): readonly RecordKey.Type[] =>
+  onePerson.length < 2 ? [] : onePerson
+
+/**
+ * A question beside its answer as it stands: `presumedOnePerson` until the
+ * reviewer changes a tick. The plan shows what it makes of the records from
+ * the start, and nothing is written before the reviewer confirms it
+ * (`isConfirmed`). An answer changed after that stays confirmed.
+ */
+interface QuestionInPlan {
+  readonly question: Type
+  readonly answer: Answer
+  readonly isConfirmed: boolean
+}
+
+/** `question` as a plan first holds it: answered as presumed, not confirmed. */
+const answeredAsPresumed = (question: Type): QuestionInPlan => ({
+  question,
+  answer: { onePerson: question.presumedOnePerson, editOfCombined: Option.none() },
+  isConfirmed: false,
+})
+
+export {
+  answeredAsPresumed,
+  asksAbout,
+  existingRecordsOfGroupByKey,
+  groupsAmong,
+  keysCombinedBy,
+  questionsAbout,
+}
+export type { Answer, Group, QuestionInPlan, Type }

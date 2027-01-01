@@ -12,20 +12,10 @@ export * as ReferenceTarget from './resolve/reference-target.ts'
 export { resolvePlan } from './resolve/resolve-plan.ts'
 export { otherRecordCollidingWith } from './choose-existing.ts'
 export * as CombinedRecords from './combined-records.ts'
-export {
-  combineCandidatesOfType,
-  combineIncomingRecords,
-  CombineRefusal,
-  recordsToCombineOf,
-} from './combine-incoming-records.ts'
-export type { CombineCandidate, RecordsToCombine } from './combine-incoming-records.ts'
-export {
-  editOfTerminalFrom,
-  SetAsideReason,
-  synthesizedCombinationOf,
-  synthesizedResourceOf,
-} from './synthesize-combined-resource.ts'
-export type { SynthesizedCombination, ValueSetAside } from './synthesize-combined-resource.ts'
+export { answerSamePersonQuestion, combinedRecordOf } from './answer-same-person-question.ts'
+export type { OnePersonCombined } from './answer-same-person-question.ts'
+export { SetAsideReason } from './synthesize-combined-resource.ts'
+export type { ValueSetAside } from './synthesize-combined-resource.ts'
 export {
   possibleMergeIntoPicked,
   possibleMergesOf,

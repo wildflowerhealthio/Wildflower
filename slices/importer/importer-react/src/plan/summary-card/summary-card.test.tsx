@@ -1,6 +1,5 @@
 import { cleanup, screen } from '@testing-library/react'
 import { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
-import { Option } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
@@ -18,6 +17,7 @@ import {
 import {
   IMPORT_PLAN_KICKER,
   IMPORTING_PLAN_KICKER,
+  NEEDS_A_DECISION_HEADING,
   openLine,
   summaryTitle,
 } from '../wording/plan-text.ts'
@@ -55,22 +55,27 @@ describe('SummaryCard', () => {
     ])
   })
 
-  it('says one open for a record combined into a record that needs a decision, which the plan counts apart', () => {
-    const review = reviewedPlanOf(combinedPairOf(Option.none()).plan)
+  it('counts every record a same-person question asks about as needing a decision, and the question as one open until its answer is confirmed', () => {
+    const { asked, plan } = combinedPairOf()
 
-    renderInPlanContexts(
-      <SummaryCard
-        totals={review.totals}
-        batch={review}
-        recordsToDecide={ImportPlan.keysToDecide(review.plan).length}
-      />
-    )
+    const shown = [asked, plan].map((planShown) => {
+      const review = reviewedPlanOf(planShown)
+      renderInPlanContexts(
+        <SummaryCard
+          totals={review.totals}
+          batch={review}
+          recordsToDecide={ImportPlan.keysToDecide(review.plan).length}
+        />
+      )
+      const read = screen.getByText(NEEDS_A_DECISION_HEADING).parentElement?.textContent
+      cleanup()
+      return read
+    })
 
-    expect({
-      openRecords: review.totals.overall.byLabel.Open,
-      combinedWithUndecided: review.totals.overall.byLabel.CombinedIntoUndecidedRecord,
-      saysOneOpen: screen.queryByText(openLine(1)) !== null,
-    }).toEqual({ openRecords: 1, combinedWithUndecided: 1, saysOneOpen: true })
+    expect(shown).toEqual([
+      `${NEEDS_A_DECISION_HEADING}2${openLine(1)}`,
+      `${NEEDS_A_DECISION_HEADING}2`,
+    ])
   })
 
   it('says aloud that the plan is not imported yet, and importing while its write is in flight', () => {

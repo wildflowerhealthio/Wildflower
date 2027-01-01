@@ -1,7 +1,7 @@
 /**
- * Combining incoming records: which records of a type can be combined, which of
- * several constituents is terminal, and the plan once the reviewer says they
- * are one.
+ * Combining incoming records: which records can be combined, which of several
+ * constituents is terminal, and the plan once they are. A same-person
+ * question's answer (`answerSamePersonQuestion`) is what combines them.
  *
  * @packageDocumentation
  */
@@ -33,9 +33,9 @@ import {
  *   which is where it goes. It is in no combination, as the terminal constituent
  *   or as another.
  * - `RecordIsNotTerminal`: `record` is combined into an incoming record
- *   already, so it is another record's constituent and not terminal. It is
- *   taken out of that combination first, by any other choice; its terminal record
- *   stands for it in a combination meanwhile.
+ *   already, so it is another record's constituent and not terminal. Its
+ *   terminal record stands for it in a combination, until an answer that
+ *   does not combine it.
  */
 type CombineRefusal = Data.TaggedEnum<{
   UndefinedForConstituents: { readonly record: RecordKey.Type }
@@ -48,9 +48,7 @@ const CombineRefusal = Data.taggedEnum<CombineRefusal>()
 /**
  * Why `entry`'s record can be in no combination of several incoming records,
  * neither as the terminal constituent nor as another; `None` when it can.
- * It is the one statement of who can be combined: the list of candidates
- * ({@link combineCandidatesOfType}) and the combination
- * ({@link combineIncomingRecords}) both read it.
+ * It is the one statement of who can be combined.
  */
 const refusalIfInCombination = (entry: PlanEntry.Type): Option.Option<CombineRefusal> => {
   const record = RecordKeyed.keyOf(entry)
@@ -61,32 +59,6 @@ const refusalIfInCombination = (entry: PlanEntry.Type): Option.Option<CombineRef
     ? Option.some(CombineRefusal.GoesToExistingRecord({ record }))
     : Option.none()
 }
-
-/** An incoming record offered to be combined with others of its type, and `refusal`, why it cannot be when it cannot. */
-interface CombineCandidate {
-  readonly entry: PlanEntry.Type
-  readonly refusal: Option.Option<CombineRefusal>
-}
-
-/**
- * Every record of `plan` of `resourceType` that is combined into no incoming
- * record, in merge order (`IncomingRecord.inMergeOrder`), each with why it
- * cannot be combined with the others when it cannot
- * ({@link refusalIfInCombination}). So a person is offered once, as their
- * terminal record (`ImportPlan.terminalEntryOf`), and its other constituents
- * come along.
- */
-const combineCandidatesOfType = (
-  plan: ImportPlan.Type,
-  resourceType: string
-): readonly CombineCandidate[] =>
-  IncomingRecord.inMergeOrder(
-    plan.entries.filter(
-      (entry) =>
-        !RecordReviewed.isCombinedIntoIncoming(entry) &&
-        IncomingResource.resourceTypeOf(entry) === resourceType
-    )
-  ).map((entry) => ({ entry, refusal: refusalIfInCombination(entry) }))
 
 /** Several incoming records to combine: the terminal constituent, and the other constituents, combined into it in this order. */
 interface RecordsToCombine {
@@ -159,14 +131,13 @@ const entryInCombination = (entry: PlanEntry.Type): Either.Either<PlanEntry.Type
  *   are not: the first refusal met, naming its record. It is all or
  *   nothing, so one record refused leaves the plan as it is. Every record
  *   named, the terminal one too, is one that can be in a combination
- *   ({@link refusalIfInCombination}), so what is refused is what
- *   {@link combineCandidatesOfType} leaves out or marks.
+ *   ({@link refusalIfInCombination}).
  *
  * @remarks
  * Nothing is copied from the other constituents by this. What is wanted of
  * them is in the edit (`synthesizedCombinationOf` makes one to start from), and from
- * then on it is the terminal record's edit and nothing more: it stays
- * when a combination is undone, a choice it does not stand under removes it
+ * then on it is the terminal record's edit and nothing more: an
+ * answer given again clears it, a choice it does not stand under removes it
  * (`PlanEntry.keepsEdit`: a server record chosen for a record that had
  * none), and a read again drops it, as it drops every edit.
  */
@@ -200,5 +171,5 @@ const combineIncomingRecords = (
     )
   })
 
-export { combineCandidatesOfType, combineIncomingRecords, CombineRefusal, recordsToCombineOf }
-export type { CombineCandidate, RecordsToCombine }
+export { combineIncomingRecords, CombineRefusal, recordsToCombineOf }
+export type { RecordsToCombine }

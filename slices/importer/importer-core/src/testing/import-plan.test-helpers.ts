@@ -367,6 +367,7 @@ const planHolding = (
     externalReferenceTargetMatches: LogicalReferenceMap.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
+    samePersonQuestions: [],
   })
 }
 
@@ -418,6 +419,7 @@ const samplePlan = (): ImportPlan.Type => {
     externalReferenceTargetMatches: LogicalReferenceMap.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
+    samePersonQuestions: [],
   })
 }
 

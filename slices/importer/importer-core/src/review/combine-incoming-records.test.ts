@@ -10,7 +10,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, Either, FastCheck as fc, Option } from 'effect'
+import { Either, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -54,15 +54,17 @@ import {
 } from '../testing/import-plan.test-helpers.ts'
 import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
 import {
-  combineCandidatesOfType,
   recordsToCombineOf,
   combineIncomingRecords,
   CombineRefusal,
 } from './combine-incoming-records.ts'
 import {
+  afterAnswerStep,
   afterPlanStep,
+  answerStepArbitrary,
   type GeneratedImport,
   generatedImportArbitrary,
+  generatedPlanAskingOf,
   generatedPlanOf,
   combineHeavyPlanStepArbitrary,
   type PlanStep,
@@ -594,7 +596,7 @@ describe('combineIncomingRecords, the choice and the edit it makes', () => {
   })
 })
 
-describe('combineIncomingRecords and combineCandidatesOfType, who can be combined', () => {
+describe('combineIncomingRecords, who can be combined', () => {
   /** A fourth Tyra, from a hospital, keyed by `hospital-tyra` in a system of its own. */
   const fromHospital = fileSetRecordOf(
     detached(tyraWire('hospital-tyra', {}, 'https://hospital.example/id')),
@@ -612,19 +614,19 @@ describe('combineIncomingRecords and combineCandidatesOfType, who can be combine
       fromLab
     )
 
-  it('should refuse every pair of records the list does not let be ticked together, for the reason the list gives, and combine every other', () => {
+  it('should refuse every pair with a record the server holds or one combined already, naming it, and combine every other', () => {
     // Arrange
     const plan = planOfFour()
     const keys = [fromLab, fromPharmacy, fromClinic, fromHospital].map(keyOf)
-    const candidates = combineCandidatesOfType(plan, 'Patient')
-    /** Why the list does not let the record under `key` be ticked: its line's reason, or that it is combined and so not listed. */
-    const refusalByList = (key: RecordKey.Type): Option.Option<CombineRefusal> =>
-      Arr.findFirst(candidates, ({ entry }) => RecordKeyed.sameKey(entry, key)).pipe(
-        Option.match({
-          onNone: () => Option.some(CombineRefusal.RecordIsNotTerminal({ record: key })),
-          onSome: ({ refusal }) => refusal,
-        })
-      )
+    /** Why the record under `key` can be in no combination; `None` for the lab's and the clinic's. */
+    const refusalOf = (key: RecordKey.Type): Option.Option<CombineRefusal> => {
+      if (RecordKeyed.sameKey(key, keyOf(fromPharmacy))) {
+        return Option.some(CombineRefusal.GoesToExistingRecord({ record: key }))
+      }
+      return RecordKeyed.sameKey(key, keyOf(fromHospital))
+        ? Option.some(CombineRefusal.RecordIsNotTerminal({ record: key }))
+        : Option.none()
+    }
     const pairs = keys.flatMap((terminal) =>
       keys
         .filter((otherConstituent) => otherConstituent !== terminal)
@@ -645,7 +647,7 @@ describe('combineIncomingRecords and combineCandidatesOfType, who can be combine
     // Assert — the terminal record is looked at first
     expect(refusals).toEqual(
       pairs.map(({ terminal, otherConstituent }) =>
-        Option.orElse(refusalByList(terminal), () => refusalByList(otherConstituent))
+        Option.orElse(refusalOf(terminal), () => refusalOf(otherConstituent))
       )
     )
     expect(refusals.filter(Option.isNone)).toHaveLength(2)
@@ -841,45 +843,7 @@ describe('combineIncomingRecords, an implied record that is terminal or on a cha
   })
 })
 
-describe('combineCandidatesOfType', () => {
-  it('should offer every record of the type combined into no other, a person once, in merge order', () => {
-    // Arrange — the pharmacy's Tyra combined into the lab's
-    const plan = withCombination(
-      planOf([fromLab, fromPharmacy, fromClinic, labResult]),
-      fromPharmacy,
-      fromLab
-    )
-
-    // Act
-    const offered = combineCandidatesOfType(plan, 'Patient').map(({ entry }) => keyOf(entry))
-
-    // Assert
-    expect(offered).toEqual([keyOf(fromLab), keyOf(fromClinic)])
-  })
-
-  it('should offer a record with an identity match on the server that may be its own, but not to be combined', () => {
-    // Arrange — the server holds the pharmacy's Tyra
-    const plan = planOf(
-      [fromLab, fromPharmacy],
-      serverHolding([[keyOf(fromPharmacy), exactMatches(storedTyra)]])
-    )
-
-    // Act
-    const candidates = combineCandidatesOfType(plan, 'Patient').map(({ entry, refusal }) => [
-      keyOf(entry),
-      refusal,
-    ])
-
-    // Assert
-    expect(candidates).toEqual([
-      [keyOf(fromLab), Option.none()],
-      [
-        keyOf(fromPharmacy),
-        Option.some(CombineRefusal.GoesToExistingRecord({ record: keyOf(fromPharmacy) })),
-      ],
-    ])
-  })
-
+describe('combineIncomingRecords, a record whose identifier the server holds', () => {
   it('should let a record be combined whose identifier is evidently a stranger’s on the server', () => {
     // Arrange — the server holds the pharmacy's number for a Patient born another day
     const storedStranger = stored({
@@ -895,13 +859,9 @@ describe('combineCandidatesOfType', () => {
     const combined = withCombination(plan, fromPharmacy, fromLab)
 
     // Assert
-    expect({
-      refusals: combineCandidatesOfType(plan, 'Patient').map(({ refusal }) => refusal),
-      addedUnder: ImportPlan.idIfAdded(combined, entryIn(combined, fromPharmacy)),
-    }).toEqual({
-      refusals: [Option.none(), Option.none()],
-      addedUnder: Option.some(fromLab.provisionalId.id),
-    })
+    expect(ImportPlan.idIfAdded(combined, entryIn(combined, fromPharmacy))).toEqual(
+      Option.some(fromLab.provisionalId.id)
+    )
   })
 
   it('should not let a record be combined that has an identity match while which patient it names is only unknown', () => {
@@ -932,19 +892,16 @@ describe('combineCandidatesOfType', () => {
     )
 
     // Act
-    const candidates = combineCandidatesOfType(plan, 'Observation').map(({ entry, refusal }) => [
-      keyOf(entry),
-      refusal,
-    ])
+    const combinedPlan = combineIncomingRecords(plan, {
+      terminal: keyOf(secondResult),
+      otherConstituents: [keyOf(firstResult)],
+      editOfTerminal: Option.none(),
+    })
 
     // Assert
-    expect(candidates).toEqual([
-      [
-        keyOf(firstResult),
-        Option.some(CombineRefusal.GoesToExistingRecord({ record: keyOf(firstResult) })),
-      ],
-      [keyOf(secondResult), Option.none()],
-    ])
+    expect(combinedPlan).toEqual(
+      Either.left(CombineRefusal.GoesToExistingRecord({ record: keyOf(firstResult) }))
+    )
   })
 })
 
@@ -1300,6 +1257,40 @@ const STEP_ARBITRARIES = [
   },
 ]
 
+/** A plan whose every record is decided: after the steps of each of {@link STEP_ARBITRARIES}, and after answers to its same-person questions, each question answered at least once. */
+const DECIDED_PLAN_ARBITRARIES: readonly {
+  readonly steps: string
+  readonly decidedPlanArbitrary: fc.Arbitrary<ImportPlan.Type>
+}[] = [
+  ...STEP_ARBITRARIES.map(({ steps, stepArbitrary }) => ({
+    steps,
+    decidedPlanArbitrary: fc
+      .tuple(generatedImportArbitrary, fc.array(stepArbitrary, { maxLength: 12 }))
+      .map(([generated, planSteps]) => plansAfter(generated, planSteps).decided),
+  })),
+  {
+    steps: 'answers to who is one person',
+    decidedPlanArbitrary: fc
+      .tuple(
+        generatedImportArbitrary,
+        fc.array(answerStepArbitrary, { minLength: 1, maxLength: 6 })
+      )
+      .map(([generated, answerSteps]) => {
+        const asked = generatedPlanAskingOf(generated)
+        const everyQuestionAnswered = asked.samePersonQuestions.reduce(
+          (plan, _, question) => afterAnswerStep(plan, { question, ticks: 0, isEdited: false }),
+          asked
+        )
+        const answered = answerSteps.reduce(afterAnswerStep, everyQuestionAnswered)
+        return ImportPlan.choose(
+          answered,
+          ImportPlan.keysToDecide(answered),
+          RecordChoice.SaveAsNewRecord()
+        )
+      }),
+  },
+]
+
 describe('An import with combinations of incoming records, whatever the reviewer’s steps', () => {
   it.each(STEP_ARBITRARIES)(
     'should never hold an edit of a record combined into another, and block the write exactly on the records nothing is decided for, while a decision is waited on, over $steps',
@@ -1337,90 +1328,80 @@ describe('An import with combinations of incoming records, whatever the reviewer
     }
   )
 
-  it.each(STEP_ARBITRARIES)(
+  it.each(DECIDED_PLAN_ARBITRARIES)(
     'should write one resource per literal, every record due, naming no record of the import that is not written, each added record’s identifiers on what it is written or linked as, and an edit of a record saved as new as made, over $steps',
-    ({ stepArbitrary }) => {
+    ({ decidedPlanArbitrary }) => {
       fc.assert(
-        fc.property(
-          generatedImportArbitrary,
-          fc.array(stepArbitrary, { maxLength: 12 }),
-          (generated, steps) => {
-            // Arrange
-            const { decided } = plansAfter(generated, steps)
+        fc.property(decidedPlanArbitrary, (decided) => {
+          // Act
+          const resolution = resolutionOf(decided)
+          const written = writtenBy(decided)
 
-            // Act
-            const resolution = resolutionOf(decided)
-            const written = writtenBy(decided)
-
-            // Assert
-            const literals = written.map(literalReferenceOf)
-            const resolvedInPlanOrder = OnePerRecord.inOrder(resolution)
-            // The literals that name a record of the import. A capture can name one it did not bring, as `obs-ghost` can.
-            const ofTheImport = new Set(
-              decided.entries.flatMap((entry) => [
-                ...entry.record.provisionalLiterals,
-                IncomingResource.literalReferenceUnder(entry, PlanEntry.idIfSavedAsNew(entry)),
-              ])
+          // Assert
+          const literals = written.map(literalReferenceOf)
+          const resolvedInPlanOrder = OnePerRecord.inOrder(resolution)
+          // The literals that name a record of the import. A capture can name one it did not bring, as `obs-ghost` can.
+          const ofTheImport = new Set(
+            decided.entries.flatMap((entry) => [
+              ...entry.record.provisionalLiterals,
+              IncomingResource.literalReferenceUnder(entry, PlanEntry.idIfSavedAsNew(entry)),
+            ])
+          )
+          const named = written.flatMap((resource) =>
+            ResourceReferences.collect(resource).flatMap(({ reference }) =>
+              Option.toArray(Option.fromNullable(reference.reference))
             )
-            const named = written.flatMap((resource) =>
-              ResourceReferences.collect(resource).flatMap(({ reference }) =>
-                Option.toArray(Option.fromNullable(reference.reference))
+          )
+          const identifiersLost = resolvedInPlanOrder
+            .filter((resolved) => ADDED_LABELS.includes(PlanResolution.labelOf(resolved)))
+            .flatMap((resolved) => {
+              const carried = identifierTextsOf(
+                Option.toArray(resourceWrittenOrLinkedFor(decided, written, resolved))
               )
-            )
-            const identifiersLost = resolvedInPlanOrder
-              .filter((resolved) => ADDED_LABELS.includes(PlanResolution.labelOf(resolved)))
-              .flatMap((resolved) => {
-                const carried = identifierTextsOf(
-                  Option.toArray(resourceWrittenOrLinkedFor(decided, written, resolved))
-                )
-                return identifierTextsOf([RecordReviewed.reviewedResourceOf(resolved)])
-                  .filter((identifier) => !carried.includes(identifier))
-                  .map((identifier) => `${resolved.entry.record.designation}: ${identifier}`)
-              })
-            const editsNotWritten = resolvedInPlanOrder.flatMap((resolved) =>
-              Option.match(
-                Option.all([
-                  RecordReviewed.editIfAny(resolved),
-                  PlanResolution.createdOf(resolved),
-                ]),
-                {
-                  onNone: () => [],
-                  onSome: ([edit, created]) => {
-                    const asEdited = fieldsEditChanges(IncomingResource.resourceOf(resolved), edit)
-                    const writtenFields = new Map<string, unknown>(Object.entries(created))
-                    const asWritten = Object.fromEntries(
-                      Object.keys(asEdited).map((field) => [field, writtenFields.get(field)])
-                    )
-                    return isDeepStrictEqual(asEdited, asWritten)
-                      ? []
-                      : [resolved.entry.record.designation]
-                  },
-                }
-              )
-            )
-            expect({
-              isBlocked: blockedBy(decided).length > 0,
-              repeated: literals.filter((literal, index) => literals.indexOf(literal) !== index),
-              dueNotWritten: resolvedInPlanOrder.flatMap((resolved) =>
-                Option.toArray(PlanResolution.writtenOf(resolved))
-                  .map(literalReferenceOf)
-                  .filter((literal) => !literals.includes(literal))
-              ),
-              namedNotWritten: named.filter(
-                (literal) => ofTheImport.has(literal) && !literals.includes(literal)
-              ),
-              identifiersLost,
-              editsNotWritten,
-            }).toEqual({
-              isBlocked: false,
-              repeated: [],
-              dueNotWritten: [],
-              namedNotWritten: [],
-              identifiersLost: [],
-              editsNotWritten: [],
+              return identifierTextsOf([RecordReviewed.reviewedResourceOf(resolved)])
+                .filter((identifier) => !carried.includes(identifier))
+                .map((identifier) => `${resolved.entry.record.designation}: ${identifier}`)
             })
-          }
-        ),
+          const editsNotWritten = resolvedInPlanOrder.flatMap((resolved) =>
+            Option.match(
+              Option.all([RecordReviewed.editIfAny(resolved), PlanResolution.createdOf(resolved)]),
+              {
+                onNone: () => [],
+                onSome: ([edit, created]) => {
+                  const asEdited = fieldsEditChanges(IncomingResource.resourceOf(resolved), edit)
+                  const writtenFields = new Map<string, unknown>(Object.entries(created))
+                  const asWritten = Object.fromEntries(
+                    Object.keys(asEdited).map((field) => [field, writtenFields.get(field)])
+                  )
+                  return isDeepStrictEqual(asEdited, asWritten)
+                    ? []
+                    : [resolved.entry.record.designation]
+                },
+              }
+            )
+          )
+          expect({
+            isBlocked: blockedBy(decided).length > 0,
+            repeated: literals.filter((literal, index) => literals.indexOf(literal) !== index),
+            dueNotWritten: resolvedInPlanOrder.flatMap((resolved) =>
+              Option.toArray(PlanResolution.writtenOf(resolved))
+                .map(literalReferenceOf)
+                .filter((literal) => !literals.includes(literal))
+            ),
+            namedNotWritten: named.filter(
+              (literal) => ofTheImport.has(literal) && !literals.includes(literal)
+            ),
+            identifiersLost,
+            editsNotWritten,
+          }).toEqual({
+            isBlocked: false,
+            repeated: [],
+            dueNotWritten: [],
+            namedNotWritten: [],
+            identifiersLost: [],
+            editsNotWritten: [],
+          })
+        }),
         { numRuns: numRunsFor({ base: 40, minimum: 10 }) }
       )
     }

@@ -14,6 +14,7 @@ import {
   fileSetRecordsOf,
   ImportPlan,
   type FileSetRecord,
+  RecordChoice,
   RecordDesignation,
   type RecordKey,
   RecordKeyed,
@@ -83,7 +84,9 @@ const undecidedRecordsOf = (
  * given their candidates by `findCandidates`, their external references'
  * targets by `findExternalReferenceTargets`, and planned (`planImport`), resolved
  * (`resolvePlan`) at the clock's instant, read once, and written
- * (`ImportWrite.of`).
+ * (`ImportWrite.of`). Records that may be one person are each saved as
+ * their own, since nobody can say that they are
+ * (`Suggestion.isSavedAsNewWithNoReviewer`).
  *
  * @param fileSetRecords - Every file-set record of the import, in plan order (`fileSetRecordsOf`)
  * @param findCandidates - `FindCandidates.findCandidatesOnServer` to find
@@ -104,7 +107,18 @@ const importFileSetRecordsWithSuggestions = <E, R>(
   findExternalReferenceTargets: FindExternalReferenceTargets.Type<E, R>
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
   Effect.gen(function* () {
-    const plan = yield* planImport(fileSetRecords, findCandidates, findExternalReferenceTargets)
+    const planAsSuggested = yield* planImport(
+      fileSetRecords,
+      findCandidates,
+      findExternalReferenceTargets
+    )
+    const plan = ImportPlan.choose(
+      planAsSuggested,
+      planAsSuggested.entries
+        .filter(({ suggestion }) => Suggestion.isSavedAsNewWithNoReviewer(suggestion.reason))
+        .map(RecordKeyed.keyOf),
+      RecordChoice.SaveAsNewRecord()
+    )
     const keysOfRecordsOnlyAReviewerDecides = plan.entries
       .filter(({ suggestion }) => Suggestion.blocksImportWithNoReviewer(suggestion.reason))
       .map(RecordKeyed.keyOf)

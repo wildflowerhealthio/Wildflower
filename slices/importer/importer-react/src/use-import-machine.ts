@@ -11,7 +11,11 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { type RunAuthed, useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { type RecordChoice, type RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import type {
+  RecordChoice,
+  RecordKey,
+  SamePersonQuestion,
+} from '@wildflowerhealthio/importer-core/domain'
 import {
   type DecodeRequirements,
   type FormatKind,
@@ -46,20 +50,14 @@ import { formatRegistry } from './registry.ts'
  */
 type ChoiceChangeOutcome = 'Changed' | 'Cancelled'
 
-/** A Review machine event that changes choices: a choice made, choices reset, an existing record picked, or two incoming records combined. */
+/** A Review machine event that changes choices: a choice made, choices reset, an existing record picked, or a same-person question answered. */
 type ChoiceChangeEvent = Data.TaggedEnum.Value<
   ReviewMachine.Event,
-  'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked' | 'IncomingRecordsCombined'
->
-
-/** Two incoming records said to be one, as the Review machine's `IncomingRecordsCombined` holds it. */
-type IncomingRecordsCombination = Omit<
-  Data.TaggedEnum.Value<ReviewMachine.Event, 'IncomingRecordsCombined'>,
-  '_tag'
+  'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked' | 'SamePersonQuestionAnswered'
 >
 
 /**
- * The screen's actions. Each delivers one event to the import; the three
+ * The screen's actions. Each delivers one event to the import; the four
  * choice actions deliver theirs through `changeChoices`.
  */
 interface ImportActions {
@@ -89,17 +87,22 @@ interface ImportActions {
     existing: FhirResourceWithId
   ) => Promise<ChoiceChangeOutcome>
   /**
-   * Deliver the Review machine's `IncomingRecordsCombined`: combine the
-   * records under `otherConstituents` into the incoming record under
-   * `terminal`, the kept one, and make `editOfTerminal` that record's edit
-   * when the reviewer made one. It removes the other constituents' own
-   * edits without asking: the combine dialog (`CombineRecordsDialog`) has
-   * said so before it is called. Taken only at Reviewing, and only when the
-   * records can be combined.
+   * Deliver the Review machine's `SamePersonQuestionAnswered`: make `answer`
+   * the answer to the same-person question that asks about the record under
+   * `key`, confirmed or not as it was. It is a choice, as `makeChoice` makes
+   * one, for every record it combines or leaves. Taken only at Reviewing.
    */
-  readonly combineIncomingRecords: (
-    combination: IncomingRecordsCombination
+  readonly answerSamePersonQuestion: (
+    key: RecordKey.Type,
+    answer: SamePersonQuestion.Answer
   ) => Promise<ChoiceChangeOutcome>
+  /**
+   * Deliver the Review machine's `SamePersonAnswerConfirmed`: confirm the
+   * answer to the same-person question that asks about the record under
+   * `key`, which the write waits for. It changes no choice, so it asks
+   * nothing. Taken only at Reviewing.
+   */
+  readonly confirmSamePersonAnswer: (key: RecordKey.Type) => void
   /**
    * Deliver the Review machine's `RecordEditSet`: make `edit` the resource
    * of the record under `key`, in place of the one decoded, or take its
@@ -116,7 +119,8 @@ interface ImportActions {
   readonly resetChoices: (keys: Iterable<RecordKey.Type>) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver `change`, one of the Review machine's choice events:
-   * `makeChoice`, `pickExistingRecord` and `resetChoices` each build theirs
+   * `makeChoice`, `pickExistingRecord`, `answerSamePersonQuestion` and
+   * `resetChoices` each build theirs
    * ({@link choiceActionsOf}) and deliver it through this one. Taken only
    * at Reviewing.
    */
@@ -263,11 +267,16 @@ const handleSideEffectThroughAuthedRunner = (
  */
 const choiceActionsOf = (
   changeChoices: ImportActions['changeChoices']
-): Pick<ImportActions, 'makeChoice' | 'pickExistingRecord' | 'resetChoices'> => ({
+): Pick<
+  ImportActions,
+  'makeChoice' | 'pickExistingRecord' | 'answerSamePersonQuestion' | 'resetChoices'
+> => ({
   makeChoice: (keys, choice) =>
     changeChoices(ReviewMachine.Event.ChoiceMade({ keys: Arr.fromIterable(keys), choice })),
   pickExistingRecord: (key, existing) =>
     changeChoices(ReviewMachine.Event.ExistingRecordPicked({ key, existing })),
+  answerSamePersonQuestion: (key, answer) =>
+    changeChoices(ReviewMachine.Event.SamePersonQuestionAnswered({ key, answer })),
   resetChoices: (keys) =>
     changeChoices(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) })),
 })
@@ -317,8 +326,9 @@ const actionsOf = (
     },
     ...choiceActionsOf(changeChoices),
     changeChoices,
-    combineIncomingRecords: (combination) =>
-      changeChoices(ReviewMachine.Event.IncomingRecordsCombined(combination)),
+    confirmSamePersonAnswer: (key) => {
+      deliverToReview(ReviewMachine.Event.SamePersonAnswerConfirmed({ key }))
+    },
     setRecordEdit: (key, edit) => {
       deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
     },
@@ -429,4 +439,4 @@ const useImportMachine = (): {
 }
 
 export { choiceActionsOf, useImportMachine }
-export type { ChoiceChangeEvent, ChoiceChangeOutcome, ImportActions, IncomingRecordsCombination }
+export type { ChoiceChangeEvent, ChoiceChangeOutcome, ImportActions }

@@ -2,8 +2,8 @@ import { cleanup, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
-  Difference,
   ImportPlan,
+  Difference,
   PlanEntry,
   RecordChoice,
   type RecordKey,
@@ -23,13 +23,12 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { ImportActions } from '../../../use-import-machine.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import {
+  answeredPlanOf,
+  askedPlanOf,
   automaticChoiceRowsOf,
   incomingRecordOf,
-  KEPT_CHOICES,
   combinedPairOf,
   planOfEntries,
-  planWithRecordsCombined,
-  tyraFrom,
   tyraWire,
   reviewedPlanOf,
   storedOf,
@@ -84,7 +83,6 @@ const renderRow = (
   const props: AutomaticChoiceRecordRowProps = {
     row,
     openExistingRecordPicker: vi.fn(),
-    openCombineDialog: Option.none(),
     fallbackFocus: createRef(),
   }
   const { rerender } = renderInPlanContexts(<AutomaticChoiceRecordRow {...props} />, {
@@ -117,7 +115,6 @@ const renderRowIn = (
     <AutomaticChoiceRecordRow
       row={row}
       openExistingRecordPicker={vi.fn()}
-      openCombineDialog={Option.none()}
       fallbackFocus={createRef()}
     />,
     { actions: { makeChoice } }
@@ -252,80 +249,103 @@ describe('AutomaticChoiceRecordRow', () => {
     )
   })
 
-  describe('of a record merged into another imported record', () => {
-    it('says where it goes for each choice its kept record can have, shows that it is merged, and never asks to select', () => {
-      const rows = KEPT_CHOICES.map(([, keptChoice]) => {
-        const { merged, plan } = combinedPairOf(keptChoice)
-        renderRowIn(plan, merged)
-        const read = {
-          reason: screen.getByText(/Combined into/u).textContent,
-          selected: selectedLabel(),
-          options: optionLabels(),
-        }
-        cleanup()
-        return read
+  describe('of a record a same-person question asks about', () => {
+    /** What the row of `record` in `plan` shows: what it says with a link to the question, its select's choice, its chips and its other buttons. */
+    const rowIn = (plan: ImportPlan.Type, record: RecordKeyed.Type): object => {
+      renderRowIn(plan, record)
+      const link = screen.queryByRole('button', { name: 'Go to the question' })
+      const read = {
+        says: link?.parentElement?.textContent ?? null,
+        selected: screen.queryByRole('combobox') === null ? null : selectedLabel(),
+        chips: ['Changed', 'Edited', 'Combined'].filter(
+          (chip) => screen.queryByText(chip) !== null
+        ),
+        links: ['Reset', 'Use existing…'].filter(
+          (name) => screen.queryByRole('button', { name }) !== null
+        ),
+      }
+      cleanup()
+      return read
+    }
+
+    it('says of one the answer combines, in place of a choice, whom it is combined into as they are saved, and leaves one unticked or ticked alone its own choice', () => {
+      // Arrange — b.har states a gender, which the combined record takes
+      const [a, b, c] = [
+        incomingRecordOf(tyraWire(), 'Tyra Banks', 'a.har'),
+        incomingRecordOf(tyraWire({ gender: 'female' }), 'Tyra Banks', 'b.har'),
+        incomingRecordOf(tyraWire(), 'Tyra Banks', 'c.har'),
+      ]
+      const asked = askedPlanOf([a, b, c])
+      const two = answeredPlanOf(asked, [a, b])
+      const renamed = answeredPlanOf(
+        asked,
+        [a, b],
+        Option.some(storedOf({ ...tyraWire({ name: [{ text: 'Tyra L. Banks' }] }), id: 'x' }))
+      )
+      const unticked = {
+        says: null,
+        selected: 'Save as a new record',
+        chips: [],
+        links: ['Use existing…'],
+      }
+      const combined = (savedAs: string, chips: readonly string[]): object => ({
+        says: `This record is being combined above into ${savedAs}. Go to the question`,
+        selected: null,
+        chips,
+        links: [],
       })
 
-      const options = ['Combine into Tyra Banks from a.har', 'Save as a new record', "Don't add"]
-      expect(rows).toEqual(
-        [
-          'is saved as new',
-          'goes into the existing record Tyra Banks',
-          'is not added',
-          'needs a decision',
-        ].map((whereKeptGoes) => ({
-          reason: `b.har · Combined into Tyra Banks from a.har, which ${whereKeptGoes}`,
-          selected: 'Combine into Tyra Banks from a.har',
-          options,
-        }))
-      )
-    })
-
-    it('links to the record picker alone, and undoes the merge by another choice', async () => {
-      const { merged, plan } = combinedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
-      const { makeChoice } = renderRowIn(plan, merged)
-
-      await userEvent.selectOptions(choice(), 'Save as a new record')
-
+      // Act & Assert
       expect({
-        pickAnother:
-          screen.queryByRole('button', { name: 'Choose another existing record…' }) !== null,
-        chosen: makeChoice.mock.calls,
+        kept: rowIn(two, a),
+        other: rowIn(two, b),
+        otherOfEdited: rowIn(renamed, b),
+        unticked: rowIn(two, c),
+        tickedAlone: rowIn(answeredPlanOf(asked, [a]), a),
       }).toEqual({
-        pickAnother: true,
-        chosen: [[[RecordKeyed.keyOf(merged)], RecordChoice.SaveAsNewRecord()]],
+        kept: combined('Tyra Banks', ['Combined']),
+        other: combined('Tyra Banks', []),
+        otherOfEdited: combined('Tyra L. Banks', []),
+        unticked,
+        tickedAlone: unticked,
       })
     })
 
-    it('counts the records merged into a kept record on its row', () => {
-      const fromA = tyraFrom('a.har')
-      const fromB = tyraFrom('b.har')
-      const plan = planWithRecordsCombined(planOfEntries([fromA, fromB]), {
-        merged: fromB,
-        kept: fromA,
-      })
-
-      renderRowIn(plan, fromA)
-
-      expect(screen.getByText(/combined into it/u).textContent).toBe(
-        'a.har · New · no match · 1 record combined into it'
+    it('has a Changed chip and Reset for one unticked once its choice is not to save it as new', () => {
+      const [a, b] = ['a.har', 'b.har'].map((fileName) =>
+        incomingRecordOf(tyraWire(), 'Tyra Banks', fileName)
       )
-    })
+      if (a === undefined || b === undefined) throw new Error('Two records expected')
+      const apart = answeredPlanOf(askedPlanOf([a, b]), [])
 
-    it('tags a kept record whose edit is the merged record’s JSON Combined, not Edited', () => {
-      const fromA = tyraFrom('a.har')
-      const fromB = tyraFrom('b.har')
-      const plan = ImportPlan.setEdit(
-        planWithRecordsCombined(planOfEntries([fromA, fromB]), { merged: fromB, kept: fromA }),
-        RecordKeyed.keyOf(fromA),
-        Option.some(RecordReviewed.reviewedResourceOf(fromA))
+      const rows = [RecordChoice.SaveAsNewRecord(), RecordChoice.DontAdd()].map((choiceMade) =>
+        rowIn(ImportPlan.choose(apart, [RecordKeyed.keyOf(a)], choiceMade), a)
       )
 
-      renderRowIn(plan, fromA)
-
-      expect(['Edited', 'Combined'].filter((chip) => screen.queryByText(chip) !== null)).toEqual([
-        'Combined',
+      expect(rows).toEqual([
+        {
+          says: null,
+          selected: 'Save as a new record',
+          chips: [],
+          links: ['Use existing…'],
+        },
+        {
+          says: null,
+          selected: "Don't add",
+          chips: ['Changed'],
+          links: ['Reset', 'Use existing…'],
+        },
       ])
+    })
+
+    it('tags it as new and similar to others, not as decided with no match', () => {
+      const { merged, plan } = combinedPairOf()
+
+      renderRowIn(plan, merged)
+
+      expect(screen.getByText(/similar to others/u).textContent).toBe(
+        'b.har · New · similar to others in your files'
+      )
     })
   })
 })

@@ -749,7 +749,8 @@ gives candidates, grading turns them into matches
 - **`Suggestion`** (`suggestion.ts`) — **`Type`** `{ choice, reason }`, the choice `None`
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
-  (`MatchCertain`, `MatchNotCertain`, `NamesNoPatient`, `NoMatch`), with
+  (`MatchCertain`, `MatchNotCertain`, `SamePersonMayBeExisting`,
+  `AskedWhetherSamePerson`, `NamesNoPatient`, `NoMatch`), with
   its constructors. **`reasonForMatches(matches, changesOfMergeInto)`** is
   the one way a `MatchCertain` or a `MatchNotCertain` is made:
   `MatchCertain` when exactly one of `matches`
@@ -759,20 +760,26 @@ gives candidates, grading turns them into matches
   The reason holds the matches it was reached on, and nothing else of a
   plan entry does: `MatchCertain` and `MatchNotCertain` each hold
   `matches`, every server record matched to the record, at least one, each
-  once, best grade first, as Grade gave them; `NamesNoPatient` and
-  `NoMatch` hold none, so a record with no match cannot hold one.
-  **`matchesOf(reason)`** reads them, none for those two.
+  once, best grade first, as Grade gave them; the
+  others hold none, so a record with no match cannot hold one.
+  **`matchesOf(reason)`** reads them. `SamePersonMayBeExisting` holds the
+  server records matched to the records it may be one person with.
   `MatchCertain` also holds what the merge it suggests changes
   of the server record, found as the record is suggested, its
   `differences` and the `identifiersAdded` the server record lacks, each
   against the server record with what has accumulated into it applied. A
   choice or an edit the reviewer makes since changes neither.
   **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
-  whether the reviewer is asked about a record suggested for the reason,
-  which lists it under Needs a decision (an **`AskedOfReviewerReason`**);
+  whether the reviewer is asked about a record suggested for the reason on a
+  card of its own (an **`AskedOfReviewerReason`**);
+  **`isLeftToReviewer(reason)`**, those and one a same-person question asks
+  about (`AskedWhetherSamePerson`), which the totals count as needing a
+  decision;
   and **`blocksImportWithNoReviewer(reason)`**, whether such a record keeps
   an import with no reviewer from writing anything: `MatchNotCertain`
-  alone, since a record that names no patient is suggested Don't add.
+  alone, since a record that names no patient is suggested Don't add, and
+  one that may be one person with another is saved as new
+  (`isSavedAsNewWithNoReviewer`).
   Each matches on every reason, so a new reason must be placed in both.
 - **`RecordReviewed`** (`record-reviewed.ts`) — the trait of a value that
   holds one record as reviewed. Its **`Type`** extends
@@ -956,20 +963,29 @@ gives candidates, grading turns them into matches
   `planning/`, `merging/` and `review/`.
 - **`SamePersonQuestion`** (`same-person-question.ts`) — **`Type`**
   `{ recordKeys, matchingPairs, presumedOnePerson }`: one question, which of
-  these records are one person. `questionsAmong(recordsWithMatches,
-  recordReferences)` gives an import's: one for each group of its Patients,
-  or its Practitioners, that match each other (`fhir-r4/clients`'
-  `matchingPairsAmong`), straight or through others. A group any record
-  of which has a match on the server is asked about one record at a time instead,
-  and an implied record nothing references is in no question.
+  these records are one person. `groupsAmong(recordsWithMatches,
+  recordReferences)` gives an import's groups: its Patients, or its
+  Practitioners, that match each other (`fhir-r4/clients`'
+  `matchingPairsAmong`), straight or through others, each with every server
+  record matched to any of them. An implied record nothing references is in
+  none. `questionsAbout(groups)` is one question for each group the server
+  may hold none of. Any other is asked about one record at a time
+  (`existingRecordsOfGroupByKey`, which a record with no match of its own is
+  suggested `SamePersonMayBeExisting` with).
   `presumedOnePerson`, who start ticked, is the one group linked by certain
   or probable matches, or by any match of two Practitioners; it is empty
   when they link several, or when two of the group are at odds, a name
-  written only as text read into its parts first. Nothing reads
-  the questions yet.
+  written only as text read into its parts first. An **`Answer`**
+  `{ onePerson, editOfCombined }` is who the reviewer said are one person and
+  their edit of the combined record, and a **`QuestionInPlan`**
+  `{ question, answer, isConfirmed }` is a question as the plan holds it
+  (`ImportPlan`'s `samePersonQuestions`): answered as presumed from the
+  start (`answeredAsPresumed`), and waiting to be confirmed.
+  **`keysCombinedBy(answer)`** is who it combines, none for one ticked alone.
+  `asksAbout(question, key)` says whether it asks about a record.
 - **`ImportPlan`** (`import-plan.ts`) — **`Type`** `{ entries,
   recordReferences, differencesMemo, contributionsMemo,
-  externalReferenceTargetMatches }`.
+  externalReferenceTargetMatches, samePersonQuestions }`.
   `entries` are in plan order, one per incoming record. `recordReferences`
   are the references between their records, the `RecordReferences` they
   were suggested with. They
@@ -1566,7 +1582,11 @@ Suggest:
   suggested not to be added (`NamesNoPatient`), and the reviewer is asked.
   Two kinds of record that name no patient are not asked about: one whose
   type is never one patient's record (a `Binary`, an `Organization`), and a
-  source file. Any other record with no match is saved as new (`NoMatch`).
+  source file. A person with no match whom other records of the import match
+  is left undecided: asked about with them when the server may hold none of
+  them (`AskedWhetherSamePerson`), else alone, offered what matches them
+  (`SamePersonMayBeExisting`). Any other record with no match is saved as
+  new (`NoMatch`).
 - **`patientSubjectOfRecord(record)`** (`patient-subject-of-record.ts`) is
   what a record's resource says of whose record it is, as planning reads
   it: `fhir-r4`'s `PatientSubject.of`, but for a source file
@@ -1636,9 +1656,8 @@ and Resolve. It imports `domain/` and `merging/`.
 
 Exports `ReviewMachine`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `ReferenceTarget`, `PossibleMerge`, `possibleMergesOfRecord`,
-`possibleMergeIntoPicked`, `possibleMergesOf`, `otherRecordCollidingWith`, `combineCandidatesOfType`,
-`recordsToCombineOf`, `combineIncomingRecords`, `CombineRefusal`, `synthesizedCombinationOf`, `synthesizedResourceOf`,
-`SetAsideReason`, `ValueSetAside`, `editOfTerminalFrom`, `CombinedRecords`,
+`possibleMergeIntoPicked`, `possibleMergesOf`, `otherRecordCollidingWith`, `answerSamePersonQuestion`,
+`combinedRecordOf`, `OnePersonCombined`, `SetAsideReason`, `ValueSetAside`, `CombinedRecords`,
 `resourceEditStartsFrom`, `RecordReview` and `recordReviewOf`. A page reads its review off the Review machine's state.
 The page builds the reviewer's events with `ReviewMachine`, and asks it
 which edits one removes (`ReviewMachine.editsRemovedBy`) and how many
@@ -1646,6 +1665,7 @@ records' references it lands elsewhere (`ReviewMachine.referrersRetargetedBy`). 
 exported for `import-with-suggestions/`. `chooseExisting`,
 `carryChoicesOver`, `reviewOf`, `reviewWithPlan`,
 `writeToSendOf`, `possibleMergesOf`, `possibleMergeInto`, `PossibleMerges`,
+`combineIncomingRecords`, `recordsToCombineOf`, `synthesizedCombinationOf`, `editOfTerminalFrom`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`,
 `ReferenceTable`, `ExistingWrites`, `NewRecordWrites` and `landReferences`
 stay inside the folder.
@@ -1682,27 +1702,32 @@ Its events:
   edit takes the fields it was offered with, which were read off the
   record's own resource (`PlanEntry.reviewedResourceIfChosen`). A
   `ChoiceMade` whose choice combines into an incoming record changes
-  nothing: only `IncomingRecordsCombined` makes that combination.
+  nothing: only an answer makes that combination. Neither event changes
+  a record an answer combines: of several keys, the others take it. One a
+  question asks about and leaves on its own takes both, and a reset saves
+  it as new.
 - `ExistingRecordPicked { key, existing }`: the plan `chooseExisting`
   gives. Nothing changes when the plan holds no record under the key, and
   when the pick is refused: another record's id collides with `existing`'s
   (`otherRecordCollidingWith`).
-- `IncomingRecordsCombined { terminal, otherConstituents, editOfTerminal }`:
-  several incoming records said to be one. The plan `combineIncomingRecords`
-  gives: the records under `otherConstituents` combined into the one under
-  `terminal`, and
-  that one's edit made `editOfTerminal` in the same step: `Some` sets
-  it, `None` clears the one it had. Nothing changes when the combination is
-  refused.
+- `SamePersonQuestionAnswered { key, answer }`: the same-person question
+  that asks about the record under `key` answered: the
+  plan `answerSamePersonQuestion` gives, confirmed or not as it was. Nothing changes when no question asks about it, or when
+  `answer` names a record it does not ask about.
+- `SamePersonAnswerConfirmed { key }`: that question's answer confirmed
+  (`ImportPlan.withSamePersonAnswerConfirmed`). Until each is, the review's
+  write is `Blocked` and `ImportPlan.keysToDecide` names the question's
+  first record. Nothing changes when it is confirmed already.
 - `RecordEditSet { key, edit }`: the plan with the record under the key
   edited to `edit`, a resource that replaces the record's as decoded, or
   with its edit removed by `None` (`ImportPlan.setEdit`). Nothing changes
   when the plan holds no record under the key, and for a record combined
-  into an incoming record, which writes nothing of its own.
-- The plan each of the five changes to is the machine's own
+  into an incoming record, which writes nothing of its own, or kept by an
+  answer, whose edit is the answer's.
+- The plan each of the six changes to is the machine's own
   `planChangedBy({ state, event })`, private to the file, `None` for an
   event that changes no plan (Write asked, a pick or an edit for a record
-  the plan does not hold, a pick or a combination refused, a choice that
+  the plan does not hold, a pick or an answer refused, a choice that
   combines into an incoming record, and an edit of a record combined into
   one). `apply` takes
   that plan to `applyPlanChanged({ state, plan })`, private to the file:
@@ -1717,7 +1742,10 @@ Its events:
 **`editsRemovedBy({ state, event })`** is the keys of the records whose
 edit `event` removes: those edited in `state`'s plan whose edit the plan
 `planChangedBy` gives no longer holds (`ImportPlan.keysWithEditRemoved`),
-none when it gives `None`. It resolves nothing. The page asks it before
+none when it gives `None`. Of an answer it is those the reviewer edited,
+each on its own, that the answer combines: one of them is edited to the
+combined record then, and a combined record's own edit is the answer's. It
+resolves nothing. The page asks it before
 delivering a choice change, so what an event does to the plan is written
 once, in `planChangedBy`, for both `apply` and the page.
 
@@ -1765,9 +1793,23 @@ Beside it:
   `ExistingRecordPicked`, a pick under another record's derived id: refused
   for another record, the plan unchanged, and taken for the record the
   server record is of.
+- **`answerSamePersonQuestion(plan, key, answer)`**
+  (`answer-same-person-question.ts`) — the one way incoming records are
+  combined. Each record the answer before it or this one combines is first
+  saved as new and unedited, and one with no choice yet saved as new; anyone
+  else keeps what the reviewer chose for them. Then, with two or
+  more in `onePerson`, the first in merge order is edited to the combined
+  record (`editOfCombined`, else as built) and the others are combined into
+  it (`combineIncomingRecords`). The answer is stored on the question. So
+  answering again leaves no trace of the answer before. One in `onePerson`
+  alone says the same as none, and keeps an edit made of it.
+  **`combinedRecordOf(plan, questionInPlan, onePerson)`** is the record they
+  make as built, which the card shows before any edit, `None` for fewer than
+  two. **`withAnswersApplied(plan)`** is a plan as suggested with the choices
+  of each answer as presumed: what a review, and a read again, starts with.
 - **`combineIncomingRecords(plan, { terminal, otherConstituents,
   editOfTerminal })`** (`combine-incoming-records.ts`) — the rule for several
-  incoming records the reviewer says are one. It is `plan` with each record
+  incoming records said to be one. It is `plan` with each record
   under one of `otherConstituents` combined into the one under `terminal`,
   made as one choice for the other constituents and one edit, each as any
   other is. The records under `otherConstituents` get the choice
@@ -1778,7 +1820,7 @@ Beside it:
   `Some` sets it, and `None` clears the one it had.
   Nothing is copied from the other constituents by this: what is wanted of
   them is in the edit, and from then on it is that record's edit and
-  nothing more. It stays when a combination is undone, a server record chosen
+  nothing more. An answer given again clears it, a server record chosen
   for a record that had none removes it (`PlanEntry.keepsEdit`), and a
   read again drops it, as it drops every edit. It is all or nothing, and
   gives the first
@@ -1790,16 +1832,11 @@ Beside it:
   no other constituent named), `GoesToExistingRecord` (the record has an
   identity match on the server that may be its own) or
   `RecordIsNotTerminal` (the record is combined into an incoming record
-  already; it is taken out of that combination first, by any other choice). The last two
+  already, until an answer that does not combine it). The last two
   are one rule for who can be in a combination, stated once
   (`refusalIfInCombination`) and asked of the terminal constituent and of each
-  other constituent alike. The Review machine's apply calls it for
-  `IncomingRecordsCombined`, and a refusal changes nothing.
-  **`combineCandidatesOfType(plan, resourceType)`** is every record of the
-  type combined into no incoming record, in merge order, each with why it
-  can be in no combination when it cannot (that same rule). So the combination refuses
-  exactly what the list leaves out or marks, and a person is offered once,
-  as their terminal record. **`recordsToCombineOf(plan, keys)`** says which
+  other constituent alike.
+  **`recordsToCombineOf(plan, keys)`** says which
   of several records is terminal: the first in merge order (decoded before
   implied, then plan order), the rest its other constituents in that
   order.
@@ -1889,7 +1926,7 @@ Beside it:
   going into an existing record that merge's) and any the reviewer added,
   never the other constituents': the combination writes theirs whatever
   the edit says, and a record taken back out of the combination takes its
-  identifiers with it. The page passes it as
+  identifiers with it. The answer passes it as
   `editOfTerminal`. Its tests pin
   a gap filled in source order with the earlier value standing, list
   entries unioned by structure and once, the eight fields and another
@@ -1934,12 +1971,10 @@ Beside it:
   another type, a record or a record into one the plan does not hold, and
   a record with an identity match that may be its own. Over every pair of
   four records, two free, one with an identity match and one combined, they
-  pin that the combination refuses exactly the pairs the candidates do not let
-  be ticked, for the reason the candidates give. They pin the
-  candidates: every record of the type combined into no other, in merge
-  order; a record with an identity match that may be its own offered but
-  not to be combined, also while which patient it names is only unknown; and
-  one whose identifier is evidently a stranger's free to be combined; and
+  pin that the combination refuses exactly those with one of the last two,
+  naming it. They pin one with an identity match that may be its own refused
+  also while which patient it names is only unknown; one whose identifier is
+  evidently a stranger's combined; and
   that the first in merge order is terminal. Of implied records they pin one
   written once a decoded record is combined into it; one combined into a kept
   record kept with it, its identifiers added, whether or not anything
@@ -1969,12 +2004,10 @@ Beside it:
   choice for a record only `from` has has nowhere to go: its key is in `keysOfChoicesNotCarriedOver`, in
   `from`'s order. A setting that changes a record's key makes it another
   record, as a health card province changing a Patient's identifier does.
-  A combination into an incoming record is carried over as it is, unless `onto` holds no
-  record under its key, or its own record is read again with a match it
-  lacked, as for Save as new below, or with an identity match on the
-  server that may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`),
-  which is where it goes. Then the choice is not carried over, the entry has
-  `onto`'s suggestion, and its key is in `keysOfChoicesNotCarriedOver`.
+  No choice a same-person question's answer made is carried over, a
+  combination into an incoming record among them: a read again asks every
+  question afresh. A confirmed answer is named once in
+  `keysOfChoicesNotCarriedOver`, by the first record it asks about.
   Don't add is carried over as it is, and so is Save as new, but for a record read
   again with a match it lacked, whatever its grade (`PlanEntry.matchesOf`):
   the reviewer chose Save as new with that server record never offered, and
@@ -2010,12 +2043,7 @@ Beside it:
   not carried over once the server holds its record under its derived id, nor once
   the edit that named its record's patient is gone, and no
   edit carried over, each edited record's key named whether the plan read again
-  holds the record or not. They pin a combination into an incoming record carried
-  over for a batch read as it was or with the other record now on the server,
-  where the kept record follows it (`Update`), and not carried over, its key
-  named, without the other record, with its own record now on the server,
-  with a match by name it was never offered, and with an identity match
-  once evidently a stranger's that may now be its own.
+  holds the record or not.
 - **`reviewOf(plannedBatch)`** (`review.ts`) — the **`Review`** of
   a planned batch as read. It makes a resolution memo of the plan at
   `readAt` (`ResolutionMemo.of`), resolves the plan through it
@@ -2386,8 +2414,8 @@ read through the import's record key index (`RecordKeyIndex`,
   combined into it, in merge order. That is all a combination into an incoming record
   writes: identity, and no content, the way Group adds the identifiers of
   a record's other file-set records to it
-  (`IncomingRecord.withIdentifiersAdded`). The combine dialog's
-  synthesized resource shows the identifiers by it too
+  (`IncomingRecord.withIdentifiersAdded`). The
+  synthesized resource a same-person card shows has the identifiers it gives too
   (`synthesizedCombinationOf`).
   **`writeOf(newRecord, combinedIn)`** is that resource beside the
   references it holds, `None` when they add no identifier. **`empty`**,
@@ -2963,10 +2991,9 @@ none for a merge into the same existing record taking other fields, a
 pick of the record it merges into, a reset to the suggestion it holds, an
 edit, a choice of a record no one references and Write asked; and at
 scale, each referrer once across the records a choice names. It pins
-`IncomingRecordsCombined` combining one record into the other and making the
-edit, the choices and edits not carried over cleared, and the machine unchanged
-by a combination into an incoming record made as a choice, an edit of a
-combined record and a record combined into itself. It pins `referrersRetargetedBy`
+the machine unchanged
+by a combination into an incoming record made as a choice, and an edit of a
+combined record. It pins `referrersRetargetedBy`
 giving the referrers of a record and of its other constituents when its
 choice lands it elsewhere, none for its edit, and a combined record's own
 referrers once a choice takes it out of the combination.
@@ -3026,7 +3053,7 @@ literal.
 
 A property over reviewer steps
 (`review/resolve/generated-import.test-helpers.ts`: a choice, a
-combination into another incoming record as the Review machine makes it, a
+combination into another incoming record as an answer makes it, a
 reset or an edit, an edit of a combined record changing nothing) pins each plan
 resolved through one memo as a new memo resolves it, deeply and as JSON.
 It pins every record resolved from the same objects as before, as the

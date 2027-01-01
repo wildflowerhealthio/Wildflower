@@ -18,7 +18,6 @@ import {
   labResult,
   pharmacyIntoLab,
   pharmacyResult,
-  PHONE,
   withCombination,
 } from '../testing/combined-records.test-helpers.ts'
 import {
@@ -27,7 +26,6 @@ import {
   exactMatches,
   fileSetRecordOf,
   laterIntoSharedTyra,
-  OTHER_SOURCE,
   prescription,
   samplePlan,
   sampleServer,
@@ -325,57 +323,6 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
 })
 
 describe('ReviewMachine.apply: incoming records combined', () => {
-  it('should combine the one record into the other and make the edit, clearing the choices and edits not carried over', () => {
-    // Arrange
-    const plan = planOf([fromLab, fromPharmacy])
-    const before = {
-      ...ReviewMachine.startReviewing(plannedBatchOf(plan)),
-      choicesNotCarriedOver: [keyOf(fromLab)],
-    }
-    const edit = Option.some(detached(tyraWire('lab-tyra', { gender: 'female', telecom: PHONE })))
-
-    // Act
-    const combined = ReviewMachine.apply({
-      state: before,
-      event: Event.IncomingRecordsCombined({
-        otherConstituents: [keyOf(fromPharmacy)],
-        terminal: keyOf(fromLab),
-        editOfTerminal: edit,
-      }),
-    })
-
-    // Assert
-    expect(combined).toEqual(
-      continuesAt({
-        review: reviewOf({
-          ...before.review,
-          plan: withCombination(plan, fromPharmacy, fromLab, edit),
-        }),
-        choicesNotCarriedOver: [],
-        editsNotCarriedOver: [],
-      })
-    )
-  })
-
-  it('should be unchanged by a combination into a record that is itself combined into another', () => {
-    // Arrange — the pharmacy's Tyra combined into the lab's
-    const plan = withCombination(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
-    const before = ReviewMachine.startReviewing(plannedBatchOf(plan))
-
-    // Act
-    const applied = ReviewMachine.apply({
-      state: before,
-      event: Event.IncomingRecordsCombined({
-        otherConstituents: [keyOf(fromLab)],
-        terminal: keyOf(fromPharmacy),
-        editOfTerminal: Option.none(),
-      }),
-    })
-
-    // Assert
-    expect(applied).toEqual(Machine.Outcome.Unchanged())
-  })
-
   it.each([
     {
       event: 'a combination into an incoming record made as a choice',
@@ -389,15 +336,6 @@ describe('ReviewMachine.apply: incoming records combined', () => {
       event: 'an edit of a record combined into another',
       eventOf: () =>
         Event.RecordEditSet({ key: keyOf(fromPharmacy), edit: Option.some(fromLab.resource) }),
-    },
-    {
-      event: 'a record combined into itself',
-      eventOf: () =>
-        Event.IncomingRecordsCombined({
-          otherConstituents: [keyOf(fromClinic)],
-          terminal: keyOf(fromClinic),
-          editOfTerminal: Option.none(),
-        }),
     },
   ])('should be unchanged by $event', ({ eventOf }) => {
     // Arrange — the pharmacy's Tyra combined into the lab's
@@ -564,40 +502,6 @@ describe('ReviewMachine.editsRemovedBy', () => {
 
     // Assert
     expect(removed).toEqual([[later], [later], [later], []])
-  })
-
-  it('should give the key of the record combined in when two incoming records are combined, and that of the terminal record only when the combination gives it no edit', () => {
-    // Arrange — both Tyras edited
-    const lab = keyOf(fromLab)
-    const pharmacy = keyOf(fromPharmacy)
-    const bothEdited = ImportPlan.setEdit(
-      ImportPlan.setEdit(
-        planOf([fromLab, fromPharmacy]),
-        lab,
-        Option.some(detached(tyraWire('lab-tyra', { gender: 'other' })))
-      ),
-      pharmacy,
-      Option.some(detached(tyraWire('rx-tyra', { gender: 'other' }, OTHER_SOURCE)))
-    )
-    const state = ReviewMachine.startReviewing(plannedBatchOf(bothEdited))
-
-    // Act
-    const removed = [
-      Option.none(),
-      Option.some(detached(tyraWire('lab-tyra', { gender: 'male' }))),
-    ].map((editOfTerminal) =>
-      ReviewMachine.editsRemovedBy({
-        state,
-        event: Event.IncomingRecordsCombined({
-          otherConstituents: [pharmacy],
-          terminal: lab,
-          editOfTerminal,
-        }),
-      })
-    )
-
-    // Assert
-    expect(removed).toEqual([[lab, pharmacy], [pharmacy]])
   })
 
   it('should give none for an event the machine is unchanged by, or finishes on', () => {

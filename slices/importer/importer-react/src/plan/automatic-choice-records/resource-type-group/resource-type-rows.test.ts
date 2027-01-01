@@ -13,10 +13,9 @@ import { fileSetLine, recordGroupLine } from '../../wording/plan-text.ts'
 import * as ResourceTypeRows from './resource-type-rows.ts'
 
 describe('ResourceTypeRows.fromRows', () => {
-  it('counts a record combined into one nothing is decided for as combined, not open, as the plan’s totals do', () => {
-    // Arrange — b.har's Tyra decided automatically, combined into a.har's, which needs a decision
-    const { plan } = combinedPairOf(Option.none())
-    const review = reviewedPlanOf(plan)
+  it('counts a record combined into another as combined, as the plan’s totals do', () => {
+    // Arrange
+    const review = reviewedPlanOf(combinedPairOf().plan)
     const rows = automaticChoiceRowsOf(review)
 
     // Act
@@ -29,10 +28,10 @@ describe('ResourceTypeRows.fromRows', () => {
       addsUp: PlanTotals.recordsOf(counts) === rows.length,
       fileLines: review.totals.fileSets.map(({ counts: fileCounts }) => fileSetLine(fileCounts)),
     }).toEqual({
-      labels: ['CombinedIntoUndecidedRecord'],
-      line: '1 combined',
+      labels: ['Create', 'CombinedIntoNewRecord'],
+      line: '1 new · 1 combined',
       addsUp: true,
-      fileLines: ['1 record · 1 open', '1 record · 1 combined'],
+      fileLines: ['1 record · 1 new', '1 record · 1 combined'],
     })
   })
 })

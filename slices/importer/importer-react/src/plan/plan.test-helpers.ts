@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- builds records, plans, answers and reviews from importer-core's models and its test builders
 import type { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 /**
@@ -8,6 +9,7 @@ import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
  */
 import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
+  type FhirResource,
   FhirResourceSchema,
   type FhirResourceWithId,
   StoredResourceSchema,
@@ -22,6 +24,7 @@ import {
   PlanEntry,
   RecordChoice,
   RecordKeyed,
+  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -30,13 +33,14 @@ import {
   type FormatSettings,
 } from '@wildflowerhealthio/importer-core/formats'
 import {
-  combineIncomingRecords,
+  answerSamePersonQuestion,
   type Review,
   ReviewMachine,
 } from '@wildflowerhealthio/importer-core/review'
 import {
   incomingRecordOfFileSetRecords,
   reasonHoldingMatchesOf,
+  planAsSuggestedOf,
   planHolding,
   planOf,
   recordWithMatches,
@@ -48,11 +52,12 @@ import {
   sha256Base64,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, DateTime, Effect, Either, Option, Schema } from 'effect'
+import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
 
 import type * as AutomaticChoiceRecordRows from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as AutomaticChoiceSections from './automatic-choice-records/automatic-choice-sections.ts'
 import * as ResourceTypeRows from './automatic-choice-records/resource-type-group/resource-type-rows.ts'
+import { recordKeyText } from './manual-inspection-record-card-ids.ts'
 import * as PlanPageMemo from './plan-page-memo.ts'
 
 /**
@@ -61,7 +66,7 @@ import * as PlanPageMemo from './plan-page-memo.ts'
  *
  * @remarks
  * One of the two mutable values of the module, written only by
- * {@link recordOfFileSetRecords} and {@link suggestedPlanOf}.
+ * {@link recordOfFileSetRecords}, {@link suggestedPlanOf} and {@link askedPlanOf}.
  */
 const fileSetRecordsByRecord = new WeakMap<IncomingRecord.Type, readonly FileSetRecord.Type[]>()
 
@@ -256,78 +261,51 @@ const tyraMatchedByIdentifier = (fileName: string, stored: FhirResourceWithId): 
   )
 }
 
-/**
- * `plan` once the record of `merged` is combined into that of `kept`, with no
- * edit made (`combineIncomingRecords`).
- *
- * @throws When the one cannot be combined into the other.
- */
-const planWithRecordsCombined = (
-  plan: ImportPlan.Type,
-  { merged, kept }: { readonly merged: RecordKeyed.Type; readonly kept: RecordKeyed.Type }
-): ImportPlan.Type =>
-  Either.getOrThrow(
-    combineIncomingRecords(plan, {
-      otherConstituents: [RecordKeyed.keyOf(merged)],
-      terminal: RecordKeyed.keyOf(kept),
-      editOfTerminal: Option.none(),
-    })
-  )
-
-/** The stored Tyra the kept record of {@link combinedPairOf} matches by name. */
+/** Tyra as the server stores her. */
 const STORED_TYRA = storedOf({ ...tyraWire(), id: 's-1' })
 
 /**
- * Where a kept record goes, as the page says it of a record combined into it
- * (`combinedIntoText`), beside the choice of the kept record that sends it
- * there: `None` for one nothing is decided for.
+ * `plan` with its first same-person question answered and the answer
+ * confirmed: the records of `onePerson` are one person, their combined record edited to
+ * `editOfCombined` when given.
+ *
+ * @throws When it asks nothing, or not about `onePerson`.
  */
-const KEPT_CHOICES: readonly (readonly [string, Option.Option<RecordChoice.Type>])[] = [
-  ['is saved as new', Option.some(RecordChoice.SaveAsNewRecord())],
-  [
-    'goes into the existing record Tyra Banks',
-    Option.some(RecordChoice.mergeTakingNoField(STORED_TYRA)),
-  ],
-  ['is not added', Option.some(RecordChoice.DontAdd())],
-  ['needs a decision', Option.none()],
-]
-
-/** Two imported Tyras, one combined into the other, and the plan that holds them so. */
-interface CombinedPair {
-  /** The kept record's entry as `plan` holds it: `a.har`'s Tyra, which needs a decision. */
-  readonly kept: PlanEntry.Type
-  /** The merged record's entry as `plan` holds it: `b.har`'s Tyra. */
-  readonly merged: PlanEntry.Type
-  readonly plan: ImportPlan.Type
-}
+const answeredPlanOf = (
+  plan: ImportPlan.Type,
+  onePerson: readonly RecordKeyed.Type[],
+  editOfCombined: Option.Option<FhirResource> = Option.none()
+): ImportPlan.Type =>
+  Option.getOrThrow(
+    Arr.head(plan.samePersonQuestions).pipe(
+      Option.flatMap(({ question }) => Arr.head(question.recordKeys)),
+      Option.flatMap((key) =>
+        answerSamePersonQuestion(plan, key, {
+          onePerson: onePerson.map(RecordKeyed.keyOf),
+          editOfCombined,
+        }).pipe(Option.map((answered) => ImportPlan.withSamePersonAnswerConfirmed(answered, key)))
+      )
+    )
+  )
 
 /**
- * `a.har`'s Tyra, matched by name to {@link STORED_TYRA} so it needs a
- * decision, with `keptChoice` made, and `b.har`'s Tyra combined into it:
- * decided automatically, or needing a decision too when
- * `combinedNeedsDecision`, with `mergedFields` over its wire.
+ * Two imported Tyras said to be one: `b.har`'s, `merged`, combined into
+ * `a.har`'s, `kept`, each as `plan`, the answered plan, holds it. `asked` is
+ * the plan as suggested, its answer as presumed and not confirmed.
  */
-const combinedPairOf = (
-  keptChoice: Option.Option<RecordChoice.Type>,
-  {
-    combinedNeedsDecision = false,
-    mergedFields = {},
-  }: { readonly combinedNeedsDecision?: boolean; readonly mergedFields?: object } = {}
-): CombinedPair => {
-  const kept = needingDecision(incomingRecordOf(tyraWire(), 'Tyra Banks', 'a.har'), [
-    probableMatch(STORED_TYRA),
-  ])
-  const merged = combinedNeedsDecision
-    ? needingDecision(incomingRecordOf(tyraWire(mergedFields), 'Tyra Banks', 'b.har'), [
-        probableMatch(STORED_TYRA),
-      ])
-    : tyraFrom('b.har', mergedFields)
-  const combinedPlan = planWithRecordsCombined(planOfEntries([kept, merged]), { merged, kept })
-  const plan = Option.match(keptChoice, {
-    onNone: () => combinedPlan,
-    onSome: (choice) => ImportPlan.choose(combinedPlan, [RecordKeyed.keyOf(kept)], choice),
-  })
-  return { kept: entryIn(plan, kept), merged: entryIn(plan, merged), plan }
+const combinedPairOf = (): {
+  readonly kept: PlanEntry.Type
+  readonly merged: PlanEntry.Type
+  readonly plan: ImportPlan.Type
+  readonly asked: ImportPlan.Type
+} => {
+  const [fromA, fromB] = ['a.har', 'b.har'].map((fileName) =>
+    incomingRecordOf(tyraWire(), 'Tyra Banks', fileName)
+  )
+  if (fromA === undefined || fromB === undefined) throw new Error('Two records expected')
+  const asked = askedPlanOf([fromA, fromB])
+  const plan = answeredPlanOf(asked, [fromA, fromB])
+  return { kept: entryIn(plan, fromA), merged: entryIn(plan, fromB), plan, asked }
 }
 
 /** The entry `plan` holds for the record of `record`, as its choices stand. */
@@ -369,6 +347,22 @@ const suggestedPlanOf = (
       )
       fileSetRecordsByRecord.set(record, fileSetRecordsOf([asFound]))
       return { record, searchResult, serverRecordUnderDerivedId: Option.none() }
+    })
+  )
+}
+
+/** The plan of `records`, none of which the server holds, as planning suggests it with its same-person questions (`importer-core/testing`'s `planAsSuggestedOf`). */
+const askedPlanOf = (records: readonly IncomingRecord.Type[]): ImportPlan.Type => {
+  const recordByKey = new Map(
+    records.map((record) => [recordKeyText(RecordKeyed.keyOf(record)), record])
+  )
+  return planAsSuggestedOf(fileSetRecordsOf(records), (made) =>
+    made.map((record) => {
+      const asMade = Option.getOrThrow(
+        Option.fromNullable(recordByKey.get(recordKeyText(RecordKeyed.keyOf(record))))
+      )
+      fileSetRecordsByRecord.set(record, fileSetRecordsOf([asMade]))
+      return RecordWithCandidates.nothingFound(record)
     })
   )
 }
@@ -515,14 +509,14 @@ const automaticChoiceRowsOf = (
   )
 
 export {
+  answeredPlanOf,
+  askedPlanOf,
   automaticChoiceRowsOf,
   automaticChoiceSectionsOf,
   batchOf,
   emptyPickedFile,
   entryIn,
-  KEPT_CHOICES,
   combinedPairOf,
-  planWithRecordsCombined,
   STORED_TYRA,
   tyraFrom,
   tyraMatchedByIdentifier,

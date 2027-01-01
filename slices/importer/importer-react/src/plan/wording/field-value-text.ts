@@ -36,12 +36,24 @@ const MONOSPACED_FIELDS: ReadonlySet<string> = new Set(['identifier'])
 /** Whether `field`'s value is shown in mono. */
 const isMonospaced = (field: string): boolean => MONOSPACED_FIELDS.has(field)
 
+/** A resource's fields as `normalizedFieldsOf` gives them, by the resource, which nothing changes: the page shows many fields of one, and encoding it is most of the work. */
+const fieldsByResource = new WeakMap<FhirResource, ReturnType<typeof normalizedFieldsOf>>()
+
+/** `resource`'s fields (`normalizedFieldsOf`), encoded once for as long as it is held ({@link fieldsByResource}). */
+const fieldsOf = (resource: FhirResource): ReturnType<typeof normalizedFieldsOf> => {
+  const held = fieldsByResource.get(resource)
+  if (held !== undefined) return held
+  const fields = normalizedFieldsOf(resource)
+  fieldsByResource.set(resource, fields)
+  return fields
+}
+
 /**
  * `resource`'s wire value of `field`, as `normalizedEncode` writes it; `None`
  * when it has no value for it.
  */
 const valueOf = (resource: FhirResource, field: string): Option.Option<unknown> =>
-  normalizedFieldsOf(resource).pipe(
+  fieldsOf(resource).pipe(
     Option.flatMap((fields) => Record.get(fields, field)),
     Option.filter(hasValue)
   )

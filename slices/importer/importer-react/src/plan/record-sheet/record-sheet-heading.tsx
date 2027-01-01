@@ -3,6 +3,7 @@ import { Chip } from '@wildflowerhealthio/react-tundraish'
 import type { JSX, Ref } from 'react'
 
 import { CHANGED_CHIP, editChipOf } from '../wording/plan-text.ts'
+import * as ReasonTag from '../wording/reason-tag.ts'
 import styles from './record-sheet-heading.module.css'
 
 /** What {@link RecordSheetHeading} shows. */
@@ -37,7 +38,7 @@ const RecordSheetHeading = ({
       <h3 ref={ref} tabIndex={-1} className={styles['record-sheet-heading__title']}>
         {title}
       </h3>
-      {RecordReviewed.isChanged(record) ? <Chip>{CHANGED_CHIP}</Chip> : null}
+      {ReasonTag.isChoiceChanged(record) ? <Chip>{CHANGED_CHIP}</Chip> : null}
       {RecordReviewed.isEdited(record) ? <Chip>{editChipOf(recordsCombinedIntoIt)}</Chip> : null}
     </div>
     <span className={styles['record-sheet-heading__file']}>{fileTitle}</span>

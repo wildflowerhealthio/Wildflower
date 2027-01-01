@@ -1,6 +1,6 @@
 /*
  * The values the combined record's JSON sets aside: a label-sized heading
- * over short lines in the dialog's muted line style, each value whole in a
+ * over short lines in the card's muted line style, each value whole in a
  * disclosure when a line cannot show it, and the rest of a long list folded.
  */
 
@@ -43,7 +43,7 @@
   font-weight: var(--font-weight-2);
 }
 
-/* A value whole: wrapped in place, so a long one never widens the dialog. */
+/* A value whole: wrapped in place, so a long one never widens the card. */
 .values-set-aside-list__value {
   margin: var(--space-1) 0 var(--space-2);
   padding: var(--space-2) var(--space-4);

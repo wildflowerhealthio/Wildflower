@@ -54,8 +54,8 @@ interface RecordSheetModel {
   readonly resourceEditor: Option.Option<ResourceEditorProps>
   /** Show the record under `key` in the sheet, in place of this one, and focus its title. */
   readonly handleSwitchActiveRecord: (key: RecordKey.Type) => void
-  /** The entry of the kept record the record is combined into (`RecordReview`'s `terminalEntryIfCombined`). */
-  readonly keptEntryIfCombined: Option.Option<PlanEntry.Type>
+  /** Whether a same-person question's answer combines the record with others, which leaves it no edit of its own. */
+  readonly isInCombination: boolean
   /** The entries of the records combined into the record (`RecordReview`'s `otherConstituents`). */
   readonly otherConstituents: readonly PlanEntry.Type[]
 }
@@ -140,7 +140,7 @@ const useRecordSheetModel = (
     },
     resourceEditor,
     handleSwitchActiveRecord,
-    keptEntryIfCombined: terminalEntryIfCombined,
+    isInCombination: Option.isSome(terminalEntryIfCombined) || otherConstituents.length > 0,
     otherConstituents,
   }
 }

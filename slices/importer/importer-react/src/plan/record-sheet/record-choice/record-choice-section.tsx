@@ -1,4 +1,4 @@
-import type { RecordKey } from '@wildflowerhealthio/importer-core/domain'
+import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
   recordReviewOf,
@@ -7,10 +7,13 @@ import {
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import * as CombinedRecordText from '../../wording/combined-record-text.ts'
+import { CombinedByAnswerLine } from '../../combined-by-answer-line.tsx'
+import * as CombinedByAnswer from '../../combined-by-answer.ts'
 import { ON_IMPORT_HEADING } from '../../wording/plan-text.ts'
+import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import { RecordSheetSection } from '../record-sheet-section.tsx'
 import { RecordChoiceRadioGroup } from './record-choice-radio-group.tsx'
+import styles from './record-choice-section.module.css'
 
 /** What {@link RecordChoiceSection} shows and does. */
 interface RecordChoiceSectionProps {
@@ -20,31 +23,47 @@ interface RecordChoiceSectionProps {
   readonly resolved: PlanResolution.ResolvedRecord
   /** Called with the record's own key: opens the record picker the sheet shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
+  /** Close the sheet and go to the card under the given DOM id. */
+  readonly onGoToCard: (domId: string) => void
 }
 
 /**
  * The **On import** of a record's sheet: its choice
  * (`RecordChoiceRadioGroup`), from what the review says of the record
- * (`recordReviewOf`). For a record combined into another imported record, it
- * says where that record goes with its kept record
- * (`CombinedRecordText.combinedIntoTextWithWayOutOf`).
+ * (`recordReviewOf`); or, for a record a same-person question's answer combines,
+ * whom it is combined into and a link to the question's card (`CombinedByAnswerLine`).
  */
 const RecordChoiceSection = ({
   review,
   resolved,
   openExistingRecordPicker,
+  onGoToCard,
 }: RecordChoiceSectionProps): JSX.Element => {
-  const recordReview = recordReviewOf(review, resolved)
+  const writeInFlight = useWriteInFlight()
   return (
     <RecordSheetSection heading={ON_IMPORT_HEADING}>
-      <RecordChoiceRadioGroup
-        now={review.readAt}
-        recordReview={recordReview}
-        openExistingRecordPicker={openExistingRecordPicker}
-        combinedInto={Option.map(recordReview.terminalEntryIfCombined, (kept) =>
-          CombinedRecordText.combinedIntoTextWithWayOutOf(review.readAt, review, review.plan, kept)
-        )}
-      />
+      {CombinedByAnswer.ifCombined(review, RecordKeyed.keyOf(resolved)).pipe(
+        Option.map((combinedByAnswer) => (
+          <fieldset
+            key="combined"
+            disabled={writeInFlight}
+            className={styles['record-choice-section__combined']}
+          >
+            <CombinedByAnswerLine
+              combinedByAnswer={combinedByAnswer}
+              standsIn="Sheet"
+              onGoToCard={onGoToCard}
+            />
+          </fieldset>
+        )),
+        Option.getOrElse(() => (
+          <RecordChoiceRadioGroup
+            now={review.readAt}
+            recordReview={recordReviewOf(review, resolved)}
+            openExistingRecordPicker={openExistingRecordPicker}
+          />
+        ))
+      )}
     </RecordSheetSection>
   )
 }

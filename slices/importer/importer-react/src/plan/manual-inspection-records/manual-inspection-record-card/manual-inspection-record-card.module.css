@@ -68,7 +68,7 @@
   cursor: default;
 }
 
-/* The title, then the Edited or Combined chip, the chip under it when there is no room beside it. */
+/* The title, then the Edited chip, the chip under it when there is no room beside it. */
 .manual-inspection-record-card__title-text {
   display: flex;
   flex: 1;
@@ -97,33 +97,11 @@
   margin-top: var(--space-5);
 }
 
-/* The records combined into this one, under the options. */
-.manual-inspection-record-card__combined-records {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-6);
-}
-
-.manual-inspection-record-card__combined-title {
-  margin: 0;
-  color: var(--color-neutral-3);
-}
-
 .manual-inspection-record-card__meta {
   margin: 0;
   font-size: var(--font-size-2);
   font-weight: var(--font-weight-2);
   color: var(--color-neutral-3);
-}
-
-/* Where a combined record goes with its kept record. */
-.manual-inspection-record-card__combined-into {
-  margin: 0;
-  font-size: var(--font-size-3);
-  line-height: var(--line-height-4);
-  text-wrap: pretty;
-  overflow-wrap: anywhere;
 }
 
 .manual-inspection-record-card__meta--open {

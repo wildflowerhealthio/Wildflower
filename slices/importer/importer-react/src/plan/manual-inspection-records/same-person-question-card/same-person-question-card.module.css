@@ -1,0 +1,71 @@
+/* A same-person question's card, as a record's card under Needs a decision: its edge is the warning colour until it is answered. */
+.same-person-question-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  background: var(--card-color-background);
+  box-shadow: var(--card-box-shadow);
+  /* Clears the status bar and a sticky page header above the column. */
+  scroll-margin-top: calc(
+    var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--space-14)
+  );
+}
+
+.same-person-question-card--open {
+  border-color: var(--color-warning-border);
+}
+
+.same-person-question-card__title {
+  margin: 0;
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-3);
+  line-height: var(--line-height-4);
+  text-wrap: pretty;
+}
+
+/* Disables every control while the write is in flight. */
+.same-person-question-card__controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.same-person-question-card__line,
+.same-person-question-card__answered {
+  margin: 0;
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+  text-wrap: pretty;
+}
+
+.same-person-question-card__answered {
+  color: var(--color-success-foreground);
+  font-weight: var(--font-weight-2);
+}
+
+/* On the page before it says anything, so what it says is announced; it takes no room until then. */
+.same-person-question-card__answered:empty {
+  position: absolute;
+}
+
+.same-person-question-card__buttons {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.same-person-question-card__buttons > button {
+  min-height: var(--tap-target);
+}
+
+@media (min-width: 768px) {
+  .same-person-question-card {
+    padding: var(--space-7);
+  }
+}

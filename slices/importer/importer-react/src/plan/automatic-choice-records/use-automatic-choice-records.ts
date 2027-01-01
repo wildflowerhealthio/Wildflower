@@ -5,11 +5,13 @@
  * @packageDocumentation
  */
 import type { Review } from '@wildflowerhealthio/importer-core/review'
+import { Option } from 'effect'
 import { useMemo } from 'react'
 
 import type * as PlanPageMemo from '../plan-page-memo.ts'
 import type { ReferencedRecords } from '../wording/row-text.ts'
 import * as AutomaticChoiceSections from './automatic-choice-sections.ts'
+import * as ResourceTypeRows from './resource-type-group/resource-type-rows.ts'
 
 /** What {@link useAutomaticChoiceRecords} gives the automatic-choice records. */
 interface SectionsWithRecordCount {
@@ -17,6 +19,8 @@ interface SectionsWithRecordCount {
   readonly sections: AutomaticChoiceSections.Sections
   /** How many records the sections hold. */
   readonly recordCount: number
+  /** How many of those a same-person question's answer combines. */
+  readonly combinedByAnswer: number
 }
 
 /** The sections of `review`'s automatic-choice records, each record titled as `referencedRecords` titles it and its row as `planPageMemo` holds it, and how many records they hold. */
@@ -31,7 +35,13 @@ const useAutomaticChoiceRecords = (
       review,
       referencedRecords
     )
-    return { sections, recordCount: AutomaticChoiceSections.recordCountOf(sections) }
+    return {
+      sections,
+      recordCount: AutomaticChoiceSections.recordCountOf(sections),
+      combinedByAnswer: sections.people
+        .flatMap(ResourceTypeRows.everyRowOf)
+        .filter((row) => Option.isSome(row.combinedByAnswer)).length,
+    }
   }, [planPageMemo, review, referencedRecords])
 
 export { useAutomaticChoiceRecords }

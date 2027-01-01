@@ -15,8 +15,8 @@ import * as PlanTotals from './plan-totals.ts'
 
 /**
  * The counts of `records`: grouped by their resolution's label, a label no
- * record has counting zero, and those the reviewer is asked about
- * (`RecordReviewed.isAskedOfReviewer`).
+ * record has counting zero, and those that are the reviewer's to
+ * decide (`RecordReviewed.isLeftToReviewer`).
  */
 const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals.Counts => {
   const byLabel = Arr.groupBy(records, PlanResolution.labelOf)
@@ -25,7 +25,7 @@ const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals
       Record.get(byLabel, label).pipe(
         Option.match({ onNone: () => 0, onSome: (labelled) => labelled.length })
       ),
-    Arr.filter(records, RecordReviewed.isAskedOfReviewer).length
+    Arr.filter(records, RecordReviewed.isLeftToReviewer).length
   )
 }
 
