@@ -5,8 +5,13 @@
  * mounts the page is an empty canvas: a blank between the browser opening and
  * the launch page, and again when a sign-in comes back. This plugin writes
  * the launch page (`LaunchPage` in `slices/smart-app-react`: `BrandBar` over
- * `Loading…`) into `<div id="root">`, so the first paint is already it and
- * React's first commit replaces it with the same thing.
+ * `Loading…`) into `<div id="root">`, so the first paint is already it.
+ * React's first commit replaces it: with the same page for a launch or a
+ * boot, and with the app's own connecting screen when a sign-in comes back.
+ *
+ * It lives at the repo root because an app's Vite config loads it before any
+ * package is built, and it reads the icon from `branding-react`'s source for
+ * the same reason.
  */
 
 import type { Plugin } from 'vite-plus'
@@ -19,7 +24,9 @@ import iconSrc from './slices/branding/branding-react/src/assets/app-icon.ts'
  * - `every-arrival`: a page whose own first screen is always the launch page
  *   (the launcher, Authorization).
  * - `launch-arrivals`: a SMART app, which shows the launch page for a launch
- *   (`iss`) or a sign-in coming back (`code`), and its landing page otherwise.
+ *   (`iss`), goes on loading when a sign-in comes back (`code`), and shows its
+ *   landing page otherwise, a refused sign-in (`error`, which our server
+ *   sends with an `iss`) included.
  */
 type FirstPaintArrivals = 'every-arrival' | 'launch-arrivals'
 
@@ -40,7 +47,7 @@ const headScriptFor = (arrivals: FirstPaintArrivals): string =>
     "document.documentElement.dataset.colorScheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'",
     ...(arrivals === 'launch-arrivals'
       ? [
-          "if (!/[?&](iss|code)=/.test(location.search)) document.documentElement.dataset.firstPaint = 'none'",
+          "if (!/[?&](iss|code)=/.test(location.search) || /[?&]error=/.test(location.search)) document.documentElement.dataset.firstPaint = 'none'",
         ]
       : []),
   ].join('\n')
@@ -49,7 +56,7 @@ const headScriptFor = (arrivals: FirstPaintArrivals): string =>
  * The rules of `brand-bar.module.css`, `app-icon.module.css`,
  * `launch-page.module.css` and `read-status-lines.module.css` the launch page
  * uses, under names of their own: a CSS module's class names are not known to
- * the HTML. The tokens are the bundle's; `launch-page-first-paint.test.ts`
+ * the HTML. The tokens are the bundle's; `launch-page-first-paint.test.tsx`
  * in `smart-app-react` holds the two to the same declarations.
  */
 const FIRST_PAINT_STYLE = `

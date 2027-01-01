@@ -79,7 +79,9 @@ describe('the launch page drawn by the HTML', () => {
       const firstPaint = declarationsOf(FIRST_PAINT_STYLE, firstPaintSelector)
       const launchPage = declarationsOf(moduleCss, moduleSelector)
 
-      // Assert — React's first commit then moves nothing.
+      // Assert — React's first commit then moves nothing. One rule each: a
+      // second, in a media query say, would be one the HTML doesn't repeat.
+      expect(moduleCss.split(`${moduleSelector} {`)).toHaveLength(2)
       expect(launchPage).not.toHaveLength(0)
       expect(firstPaint).toEqual(
         launchPage.filter((declaration) => !linkOnly.includes(declaration))
@@ -97,6 +99,10 @@ describe('the launch page drawn by the HTML', () => {
 
     // Assert
     expect(firstPaint.textContent).toBe(container.textContent)
+    // The same elements, so the reset styles them alike; the bar's link is a `div`.
+    const elementsOf = (page: Element): readonly string[] =>
+      [...page.querySelectorAll('*')].map(({ tagName }) => (tagName === 'A' ? 'DIV' : tagName))
+    expect(elementsOf(firstPaint.firstElementChild ?? firstPaint)).toEqual(elementsOf(container))
     const iconOf = (page: Element): readonly (string | null | undefined)[] =>
       ['src', 'width', 'height'].map((name) => page.querySelector('img')?.getAttribute(name))
     expect(iconOf(firstPaint)).toEqual(iconOf(container))
