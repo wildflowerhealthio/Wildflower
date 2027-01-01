@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite-plus'
 
 import base, { devAppServer } from '../../../vite.config.base.ts'
+import { launchPageFirstPaint } from '../../../vite.launch-page-first-paint.ts'
 
 /**
  * Wildflower Authorization, built as a static bundle into this package's
@@ -30,6 +31,7 @@ export default defineConfig({
       routeFileIgnorePattern: '\\.(test|spec)\\.',
     }),
     react(),
+    launchPageFirstPaint({ arrivals: 'every-arrival' }),
   ],
   // Run with `vp run -F @wildflowerhealthio/authorization-web dev`. Its
   // address is no registered redirect, so a sign-in from it goes through the
