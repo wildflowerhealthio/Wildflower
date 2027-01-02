@@ -812,6 +812,22 @@ The helpers of [Access Resets](<Access Resets Explanation.md>).
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs authorization_app_signed_in}}
 
+### `post_reset_body`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs post_reset_body}}
+
+### `RESET_SCOPES`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs RESET_SCOPES}}
+
+### `paired_browser_still_signed_in`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs paired_browser_still_signed_in}}
+
+### `refresh`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs refresh}}
+
 ## `integration::cache_suppression`
 
 The helpers of [Cache Suppression](<Cache Suppression Explanation.md>).

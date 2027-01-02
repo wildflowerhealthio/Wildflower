@@ -2,7 +2,7 @@
 
 {{#covers apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs}}
 
-An [access reset](<../Domain/Access Reset Explanation.md>) is the Owner starting the server's access over from the Wildflower Authorization app. These tests call `POST /authorization/resets` as the app does: with the app's own token, minted under the browser session of the Owner signed in on the server's device, holding no more than the app asks for. So they also hold that the app's scopes are enough for a reset.
+An [access reset](<../Domain/Access Reset Explanation.md>) is the Owner starting the server's access over from the Wildflower Authorization app. These tests call `POST /authorization/resets` as the app does: with the app's own token, minted under the browser session of the Owner signed in on the server's device, holding no more than the app asks for. So they also hold that the app's scopes are enough for a reset. They hold what a reset keeps too: the caller's browser session, whose own token still works.
 
 This file's own helpers are on the [Test Fixtures](<Test Fixtures Explanation.md#integrationaccess_resets>) page, with the shared ones.
 
@@ -25,3 +25,15 @@ Relies on [`KeptClient`](<../Domain/Client Explanation.md#item-KeptClient>), whi
 ### `a_reset_needs_every_scope_its_parts_need`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs a_reset_needs_every_scope_its_parts_need}}
+
+### `a_reset_with_a_bad_body_is_refused_and_resets_nothing`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs a_reset_with_a_bad_body_is_refused_and_resets_nothing}}
+
+### `resetting_the_apps_refuses_a_removed_app_s_old_tokens`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs resetting_the_apps_refuses_a_removed_app_s_old_tokens}}
+
+### `a_reset_refuses_a_paired_device_s_old_tokens`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs a_reset_refuses_a_paired_device_s_old_tokens}}

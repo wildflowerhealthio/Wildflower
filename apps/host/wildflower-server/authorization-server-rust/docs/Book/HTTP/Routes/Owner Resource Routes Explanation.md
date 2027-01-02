@@ -180,4 +180,4 @@ The [Browser Sessions](<../../Integration Tests/Browser Sessions Explanation.md>
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/resets.rs handle_create_reset}}
 
-The [Access Resets](<../../Integration Tests/Access Resets Explanation.md>) tests hold this route to refusing every old token, asking the Owner again, leaving only the clients the server keeps, and its scopes.
+The [Access Resets](<../../Integration Tests/Access Resets Explanation.md>) tests hold this route to refusing every old token issued to a client, keeping the caller's browser session, asking the Owner again, leaving only the clients the server keeps, refusing a bad body, and its scopes.
