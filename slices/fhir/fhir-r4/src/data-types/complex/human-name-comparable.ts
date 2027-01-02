@@ -65,13 +65,18 @@ const hasCase = (word: string): boolean => word.toUpperCase() !== word.toLowerCa
 /**
  * Whether `word` can find the names it is part of: not a doctor's title, a
  * credential or a generational suffix ({@link isTitleCredentialOrSuffix}),
- * and more than one letter once its dots are dropped, so not an initial. One
- * letter of a script without case is a name ("李"), not an initial.
+ * and not an initial or several, letters with a dot after each but perhaps
+ * the last ("j", "j.", "m.h."). One letter of a script without case is a
+ * name ("李"), not an initial.
  */
 const isSearchableWord = (word: string): boolean =>
   /\p{L}/u.test(word) &&
-  (word.replaceAll('.', '').length > 1 || !hasCase(word)) &&
+  !(hasCase(word) && /^\p{L}(?:\.\p{L})*\.?$/u.test(word)) &&
   !isTitleCredentialOrSuffix(word)
+
+/** The words of `name`'s family name that can find a name ({@link isSearchableWord}): "chan" of "m.h. chan". */
+const familyWordsOf = ({ family }: Comparable): readonly string[] =>
+  family.split(' ').filter(isSearchableWord)
 
 /**
  * The words of the family names of `names`, as {@link comparablesOf} reads
@@ -80,9 +85,7 @@ const isSearchableWord = (word: string): boolean =>
  * the stored resources so named is sent with.
  */
 const familySearchWordsOf = (names: readonly Named[]): readonly string[] =>
-  Arr.dedupe(
-    comparablesOf(names).flatMap(({ family }) => family.split(' ').filter(isSearchableWord))
-  )
+  Arr.dedupe(comparablesOf(names).flatMap(familyWordsOf))
 
 /** Whether `queryName` has a given name and every one it has is among `storedName`'s. */
 const givenNamesCovered = (queryName: Comparable, storedName: Comparable): boolean =>
@@ -93,21 +96,17 @@ const givenNamesCovered = (queryName: Comparable, storedName: Comparable): boole
 const anyGivenNameShared = (queryName: Comparable, storedName: Comparable): boolean =>
   queryName.given.some((given) => storedName.given.includes(given))
 
-/** Whether both names have a first given name and the two start with the same letter. */
-const firstInitialsAgree = (queryName: Comparable, storedName: Comparable): boolean =>
-  Option.zipWith(
-    Arr.head(queryName.given),
-    Arr.head(storedName.given),
-    (queryGiven, storedGiven) => queryGiven[0] === storedGiven[0]
-  ).pipe(Option.getOrElse(() => false))
+/** Whether any word of `queryName`'s family name is a word of `storedName`'s ({@link familyWordsOf}), an initial or a title being no such word: "chan" of "m.h. chan" and of "chan". */
+const anyFamilyWordShared = (queryName: Comparable, storedName: Comparable): boolean =>
+  Arr.isNonEmptyArray(Arr.intersection(familyWordsOf(queryName), familyWordsOf(storedName)))
 
 export {
+  anyFamilyWordShared,
   anyGivenNameShared,
   comparableOf,
   comparableOfParts,
   comparablesOf,
   familySearchWordsOf,
-  firstInitialsAgree,
   givenNamesCovered,
   hasCase,
   hasComparable,
