@@ -30,7 +30,8 @@ ICONS = (
 )  # fmt: skip
 
 SIZES = {
-    512: 'catalog iconUrl, web manifest',
+    512: 'web manifest',
+    256: 'catalog iconUrl',
     192: 'web manifest, Android home screen',
     180: 'apple-touch-icon',
     128: 'page header, large favicon',
