@@ -106,10 +106,9 @@ describe('App', () => {
     // Act
     renderApp()
 
-    // Assert
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'FHIR Sync for Pebble' })
-    ).toBeDefined()
+    // Assert — the settings page, under the app's title, saying why
+    expect(await screen.findByText(/^Pick the patient/)).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'FHIR Sync for Pebble' })).toBeDefined()
     expect(screen.getByText(/did not grant an access token/)).toBeDefined()
   })
 })
