@@ -57,13 +57,15 @@ Security Policy (below).
   (`src/use-launch-patient-name-read.ts`). When the app's standing grant is
   limited to specific patients, it reads them by id in one search
   (`searchPatientsByIds` in `src/patient-reads.ts`, FHIR
-  `GET /Patient?_id=a,b&_count=2`), once for as long as the page is open, so
-  each has a named row on the checklist even beyond the first 20. One the
-  search answers without is marked "not found on this server" and no sign-in
-  is for them, nor for one the search hasn't answered for yet; when the
-  search fails the card says it couldn't read the names. The consent itself is read again on window focus: the card keeps
+  `GET /Patient?_id=a,b&_count=2`), once for as long as the page is open,
+  failed or not, so each has a named row on the checklist even beyond the
+  first 20. Until the search answers, the card offers the sign-in for
+  nobody. One it answers without is marked "not found on this server" and no
+  sign-in is for them; when it fails the card says it couldn't read the
+  names. The consent itself is read again on window focus: the card keeps
   only what was chosen on it, so a grant revoked meanwhile takes its patients
-  out of what Allow sends. Once decided, it leaves for the
+  out of what Allow sends.
+  Once decided, it leaves for the
   callback the decision's answer carries, only an http(s) one
   (`src/client-callback.ts`). With `then=back` it leaves for no callback (the
   wait page in the browser that made the request finishes the flow): it shows
