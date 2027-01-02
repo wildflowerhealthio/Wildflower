@@ -202,30 +202,18 @@ describe('App', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it.each([
-    {
-      screen: 'the loading line while it connects',
-      handshake: connectingHandshake,
-      shown: 'Loading…',
-    },
-    {
-      screen: 'the patient picker',
-      handshake: handshakeLaunchedWith(null),
-      shown: 'Choose a patient',
-    },
-  ])('should draw its one title over $screen', async ({ handshake, shown }) => {
+  it('should draw the loading line alone while it connects', () => {
     // Arrange
-    handshakeMock.mockReturnValue(handshake)
-    patientPageMock.mockResolvedValue(patientPage)
+    handshakeMock.mockReturnValue(connectingHandshake)
 
     // Act
     renderApp()
 
-    // Assert — the column's title, and none of the app's own beside it
-    expect(await screen.findByText(shown)).toBeDefined()
-    expect(screen.getAllByRole('heading', { level: 1 }).map((title) => title.textContent)).toEqual([
-      'Medication Viewer',
-    ])
+    // Assert — no title or wrapper of its own: those are the app root's
+    // titled column, where the launch page's line already was
+    const loadingLine = screen.getByText('Loading…')
+    expect(loadingLine.parentElement?.childElementCount).toBe(1)
+    expect(loadingLine.parentElement?.parentElement).toBe(document.body)
   })
 
   it('should not read MedicationRequests until the handshake resolves', () => {

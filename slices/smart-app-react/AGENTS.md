@@ -49,14 +49,15 @@ offers the same choices; this package re-exports its preset groups.
   plugin in the app's Vite config), so the page is never blank while its
   script loads; a SMART app keeps it hidden on a visit that is no launch.
   `launch-page-first-paint.test.tsx` fails when the two are styled apart.
-- `TitledColumn({ app })` — an app's `<main>`: its title (its
-  `APP_DESCRIPTIONS` name) over its children, in a centred column of the
-  app's width, both from `branding-core`'s `titledColumnOf`. An app with an
-  entry there wraps everything it draws in one; `SmartAppRoot` draws that
-  app's launch page in the same column (`TitledLaunchPage`), and so does its
-  `index.html`. From the first paint to the app's own page the title and the
-  column's edges keep their place, and the `Loading…` line under the title
-  gives way to the page. The steps for an app are in
+- The titled column — an app's `<main>`: its title (its `APP_DESCRIPTIONS`
+  name) over the app, in a centred column of the app's width, both from
+  `branding-core`'s `titledColumnOf`. For an app with an entry there
+  `SmartAppRoot` draws the launch page in the column (`TitledLaunchPage`),
+  and the app itself once a sign-in comes back (`TitledColumn`; its
+  `columnClassName` lands on the `<main>`), and the app's `index.html` holds
+  the same page. From the first paint to the app's own page the title and
+  the column's edges keep their place, and the `Loading…` line under the
+  title gives way to the page. The steps for an app are in
   [apps/AGENTS.md](../../apps/AGENTS.md#the-first-paint).
 - `openSmartAppPage(import.meta.url)`, its `SmartAppPage` (`history`,
   `basepath`), `SmartHandshakeGate({ connecting, children })`,

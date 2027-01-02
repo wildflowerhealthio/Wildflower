@@ -15,18 +15,11 @@ interface TitledColumnProps extends Omit<ComponentProps<'main'>, 'style'> {
 
 /**
  * An app's `<main>`: its title over `children`, in the app's column
- * (`branding-core`'s `titledColumnOf`). An app wraps everything it draws in
- * one, its `SmartHandshakeGate` included, and the launch page is drawn in the
- * same one, by the page's HTML and by `SmartAppRoot`. So from the first paint
- * to the app's own page the title and the column's edges keep their place,
- * and only what is under the title changes.
- *
- * @example
- * ```tsx
- * <TitledColumn app="medications">
- *   <SmartHandshakeGate connecting={<LoadingLine />}>{(runtime) => <Pages runtime={runtime} />}</SmartHandshakeGate>
- * </TitledColumn>
- * ```
+ * (`branding-core`'s `titledColumnOf`). `SmartAppRoot` draws the app in one
+ * when a sign-in comes back, and the launch page is drawn in the same one, by
+ * the page's HTML and by `SmartAppRoot`. So from the first paint to the app's
+ * own page the title and the column's edges keep their place, and only what
+ * is under the title changes.
  */
 function TitledColumn({ app, className, children, ...rootProps }: TitledColumnProps): JSX.Element {
   const { title, maxWidth } = titledColumnOf(app)

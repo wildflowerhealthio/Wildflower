@@ -36,6 +36,7 @@ import { LaunchPage, TitledLaunchPage } from './launch-page.tsx'
 import { redirectForLaunchRequest } from './redirect-for-launch-request.ts'
 import { clearReturnRoute } from './return-route.ts'
 import { SignInLandingContext } from './sign-in-landing.ts'
+import { TitledColumn } from './titled-column.tsx'
 
 /**
  * Where a SMART app's telemetry goes, once the visitor consents to it: the
@@ -89,10 +90,15 @@ const launchFailureOf = (arrival: RootArrival): Option.Option<Error> =>
 interface SmartAppRootProps {
   /**
    * Which app this is: picks the `AppLanding` introduction on the standalone
-   * page and, for an app with a titled column, the column its launch page is
-   * drawn in.
+   * page and, for an app with a titled column, the column its launch page and
+   * `children` are drawn in.
    */
   readonly app: AppSectionId
+  /**
+   * A class for the app's titled column, its `<main>`, for an app that lays
+   * its page out against the column.
+   */
+  readonly columnClassName?: string
   /**
    * The app's SMART registration: what a launch the page arrives with, the
    * standalone `ConnectMenu` and the sign-in's return all sign in as. The
@@ -123,7 +129,10 @@ interface SmartAppRootProps {
    * a spy, since jsdom's `location` cannot be spied on.
    */
   readonly replaceLocation?: (url: string) => void
-  /** The app itself, rendered under `BrandBar` on the launched branch. */
+  /**
+   * The app itself, rendered under `BrandBar` on the launched branch: in its
+   * titled column, when it has one, so it draws no title or `<main>` itself.
+   */
   readonly children: ReactNode
 }
 
@@ -205,18 +214,28 @@ function SignInLandingProvider({
  * The app a sign-in came back to: `BrandBar`, with the telemetry status
  * control at its end, over `children` in an error boundary that reports what
  * it catches, under the {@link SignInLanding} their `SmartHandshakeGate`
- * completes.
+ * completes. For an app with a titled column `children` are drawn in it, as
+ * its launch page's line was.
  */
 function LaunchedApp({
+  app,
+  columnClassName,
   telemetry,
   children,
   ...landing
-}: SignInLanding & Pick<SmartAppRootProps, 'telemetry' | 'children'>): JSX.Element {
+}: SignInLanding &
+  Pick<SmartAppRootProps, 'app' | 'columnClassName' | 'telemetry' | 'children'>): JSX.Element {
   return (
     <SignInLandingProvider {...landing}>
       <BrandBar trailing={<ConsentStatusControl />} />
       <CrashReportingBoundary extraContext={{ app: telemetry.app }}>
-        {children}
+        {isTitledApp(app) ? (
+          <TitledColumn app={app} className={columnClassName}>
+            {children}
+          </TitledColumn>
+        ) : (
+          children
+        )}
       </CrashReportingBoundary>
     </SignInLandingProvider>
   )
@@ -292,7 +311,8 @@ const replaceWindowLocation = (url: string): void => {
  *   `?launchError`.
  * - **SignInReturn** or **SelfAddressedSignInReturn** (a sign-in came back):
  *   {@link LaunchedApp}, whose `SmartHandshakeGate` completes the sign-in as a
- *   query on the shared client.
+ *   query on the shared client. An app with a titled column is drawn in it,
+ *   where its launch page's line was.
  * - **SignInRefused** or **Visit** (the authorization server's refusal, or a
  *   bare visit): {@link ConnectMenuPage}, showing the refusal, or a launch
  *   that failed and landed back here.
@@ -325,6 +345,7 @@ const replaceWindowLocation = (url: string): void => {
  */
 function SmartAppRoot({
   app,
+  columnClassName,
   registration,
   telemetry,
   basepath,
@@ -428,6 +449,8 @@ function SmartAppRoot({
         Match.tag('SignInReturn', 'SelfAddressedSignInReturn', (signInArrival) => (
           <QueryClientProvider client={queryClient}>
             <LaunchedApp
+              app={app}
+              columnClassName={columnClassName}
               arrival={signInArrival}
               registration={registration}
               appRootRedirectUri={redirectUri}

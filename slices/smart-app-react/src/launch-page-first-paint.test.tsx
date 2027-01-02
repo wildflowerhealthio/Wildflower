@@ -2,25 +2,18 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { cleanup, render } from '@testing-library/react'
-import { type TitledAppSectionId } from '@wildflowerhealthio/branding-core'
+import {
+  APP_DESCRIPTIONS,
+  isTitledApp,
+  type TitledAppSectionId,
+} from '@wildflowerhealthio/branding-core'
 import { Record } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { rootArrivalFrom } from '@wildflowerhealthio/fhir-r4-react/smart'
 
-/* oxlint-disable import/default -- `?raw` gives a module's text as its default export */
-import medicationsAppRoot from '../../../apps/medications/medications-web/src/app-root.tsx?raw'
-import medicationsAppScreen from '../../../apps/medications/medications-web/src/app.tsx?raw'
-import medicationsViteConfig from '../../../apps/medications/medications-web/vite.config.ts?raw'
-/* oxlint-enable import/default */
-import {
-  FIRST_PAINT_MARKUP,
-  FIRST_PAINT_STYLE,
-  headScriptFor,
-  TITLED_FIRST_PAINT_STYLE,
-  titledFirstPaintMarkupOf,
-} from '../../../vite.launch-page-first-paint.ts'
+import { firstPaintInto, headScriptFor } from '../../../vite.launch-page-first-paint.ts'
 import { LaunchPage, TitledLaunchPage } from './launch-page.tsx'
 
 afterEach(cleanup)
@@ -28,10 +21,11 @@ afterEach(cleanup)
 // Read from disk: Vitest stubs CSS imports to an empty string.
 const read = (relative: string): string => readFileSync(join(import.meta.dirname, relative), 'utf8')
 
+const withoutComments = (css: string): string => css.replaceAll(/\/\*[\s\S]*?\*\//g, '')
+
 /** The declarations of `selector`'s rule in `css`, sorted, comments dropped. */
 const declarationsOf = (css: string, selector: string): readonly string[] => {
-  const withoutComments = css.replaceAll(/\/\*[\s\S]*?\*\//g, '')
-  const rule = new RegExp(`(?:^|\\n)\\${selector}\\s*\\{([^}]*)\\}`).exec(withoutComments)
+  const rule = new RegExp(`(?:^|\\n)\\${selector}\\s*\\{([^}]*)\\}`).exec(withoutComments(css))
   return (rule?.[1] ?? '')
     .split(';')
     .map((declaration) => declaration.trim().replaceAll(/\s+/g, ' '))
@@ -39,28 +33,15 @@ const declarationsOf = (css: string, selector: string): readonly string[] => {
     .toSorted()
 }
 
+/** The selector of every rule in `css`, at-rules' too, in order. */
+const selectorsOf = (css: string): readonly string[] =>
+  Array.from(withoutComments(css).matchAll(/([^{}]+)\{/g), ([, selector = '']) => selector.trim())
+
 const brandBar = read('../../branding/branding-react/src/brand-bar.module.css')
 const titledColumn = read('./titled-column.module.css')
 
-/** The three files of an app's web package that name the app. */
-interface TitledAppSources {
-  readonly viteConfig: string
-  readonly appRoot: string
-  readonly appScreen: string
-}
-
-/**
- * Each app with a titled column, by the source of those three files. They
- * are imported, so a change to one of them runs this test again.
- */
-const TITLED_APP_SOURCES: Record<TitledAppSectionId, TitledAppSources> = {
-  medications: {
-    viteConfig: medicationsViteConfig,
-    appRoot: medicationsAppRoot,
-    appScreen: medicationsAppScreen,
-  },
-}
-const TITLED_APPS = Record.toEntries(TITLED_APP_SOURCES)
+/** Every app with a titled column. */
+const TITLED_APPS = Record.keys(APP_DESCRIPTIONS).filter(isTitledApp)
 
 /** One rule of the HTML's own style, and the launch page's rule it repeats. */
 interface RepeatedRule {
@@ -71,7 +52,8 @@ interface RepeatedRule {
   readonly linkOnly: readonly string[]
 }
 
-const REPEATED_RULES: readonly RepeatedRule[] = [
+/** The bar and the line, which every launch page has. */
+const BAR_AND_LINE_RULES: readonly RepeatedRule[] = [
   {
     firstPaintSelector: '.first-paint__bar',
     moduleCss: brandBar,
@@ -97,17 +79,26 @@ const REPEATED_RULES: readonly RepeatedRule[] = [
     linkOnly: [],
   },
   {
-    firstPaintSelector: '.first-paint__page',
-    moduleCss: read('./launch-page.module.css'),
-    moduleSelector: '.launch-page',
-    linkOnly: [],
-  },
-  {
     firstPaintSelector: '.first-paint__status',
     moduleCss: read('./read-status-lines.module.css'),
     moduleSelector: '.status',
     linkOnly: [],
   },
+]
+
+/** The page of an app that lays out its own. */
+const LAUNCH_PAGE_RULES: readonly RepeatedRule[] = [
+  ...BAR_AND_LINE_RULES,
+  {
+    firstPaintSelector: '.first-paint__page',
+    moduleCss: read('./launch-page.module.css'),
+    moduleSelector: '.launch-page',
+    linkOnly: [],
+  },
+]
+
+/** The column and the title of an app with a titled column. */
+const TITLED_COLUMN_RULES: readonly RepeatedRule[] = [
   {
     firstPaintSelector: '.first-paint__column',
     moduleCss: titledColumn,
@@ -143,77 +134,131 @@ const drawnPageOf = (page: Element): DrawnPage => ({
   columnMaxWidth: page.querySelector('main')?.style.maxWidth,
 })
 
-/** The page the HTML draws with `markup`, beside the one React draws as `launchPage`. */
-const drawnByHtmlAndReact = (
-  markup: string,
-  launchPage: JSX.Element
-): { readonly html: DrawnPage; readonly react: DrawnPage } => {
-  const firstPaint = document.createElement('div')
-  firstPaint.innerHTML = markup
-  const { container } = render(launchPage)
+/** What the plugin makes of an `index.html`, as a browser would read it. */
+interface FirstPaint {
+  /** The page drawn in the root. */
+  readonly page: DrawnPage
+  /** The rules the plugin adds to the head. */
+  readonly style: string
+  /** The `<title>` the plugin adds, when it adds one. */
+  readonly title: string | undefined
+}
+
+/** The first paint the plugin builds for `app`, or for an app that lays out its own page. */
+const firstPaintOf = (app?: TitledAppSectionId): FirstPaint => {
+  const { html, tags } = firstPaintInto(
+    '<!doctype html><html><head></head><body><div id="root"></div></body></html>',
+    app === undefined ? { arrivals: 'launch-arrivals' } : { arrivals: 'launch-arrivals', app }
+  )
+  const root = new DOMParser().parseFromString(html, 'text/html').querySelector('#root')
+  const textOf = (tagName: string): readonly string[] =>
+    tags.flatMap(({ tag, children }) =>
+      tag === tagName && typeof children === 'string' ? [children] : []
+    )
   return {
-    html: drawnPageOf(firstPaint.firstElementChild ?? firstPaint),
-    react: drawnPageOf(container),
+    page: drawnPageOf(root?.firstElementChild ?? document.createElement('div')),
+    style: textOf('style').join('\n'),
+    title: textOf('title')[0],
   }
 }
 
-describe('the launch page drawn by the HTML', () => {
-  it.each(REPEATED_RULES)(
-    'should style $firstPaintSelector as the launch page styles its own',
-    ({ firstPaintSelector, moduleCss, moduleSelector, linkOnly }) => {
-      // Act
-      const firstPaint = declarationsOf(
-        FIRST_PAINT_STYLE + TITLED_FIRST_PAINT_STYLE,
-        firstPaintSelector
-      )
-      const launchPage = declarationsOf(moduleCss, moduleSelector)
+/** The page React draws as `launchPage`. */
+const drawnByReact = (launchPage: JSX.Element): DrawnPage =>
+  drawnPageOf(render(launchPage).container)
 
-      // Assert — React's first commit then moves nothing. One rule each: a
-      // second, in a media query say, would be one the HTML doesn't repeat.
-      expect(moduleCss.split(`${moduleSelector} {`)).toHaveLength(2)
-      expect(launchPage).not.toHaveLength(0)
-      expect(firstPaint).toEqual(
-        launchPage.filter((declaration) => !linkOnly.includes(declaration))
-      )
+/**
+ * Whether `style` repeats `rule`'s declarations. React's first commit then
+ * moves nothing. One rule each in the module: a second, in a media query say,
+ * would be one the HTML doesn't repeat.
+ */
+const expectRepeated = (
+  style: string,
+  { firstPaintSelector, moduleCss, moduleSelector, linkOnly }: RepeatedRule
+): void => {
+  const launchPage = declarationsOf(moduleCss, moduleSelector)
+  expect(moduleCss.split(`${moduleSelector} {`)).toHaveLength(2)
+  expect(launchPage).not.toHaveLength(0)
+  expect(declarationsOf(style, firstPaintSelector)).toEqual(
+    launchPage.filter((declaration) => !linkOnly.includes(declaration))
+  )
+}
+
+describe('the launch page drawn by the HTML', () => {
+  it.each(LAUNCH_PAGE_RULES)(
+    'should style $firstPaintSelector as the launch page styles its own',
+    (rule) => {
+      // Act
+      const { style } = firstPaintOf()
+
+      // Assert
+      expectRepeated(style, rule)
     }
   )
 
   it('should say what the launch page says, around the same icon', () => {
     // Act
-    const { html, react } = drawnByHtmlAndReact(FIRST_PAINT_MARKUP, <LaunchPage />)
+    const { page, title } = firstPaintOf()
+    const react = drawnByReact(<LaunchPage />)
 
-    // Assert
-    expect(html).toEqual(react)
+    // Assert — and the page's own `<title>` is left to its `index.html`
+    expect(page).toEqual(react)
     expect(react.text).toBe('WildflowerLoading…')
+    expect(title).toBeUndefined()
   })
 })
 
-describe.each(TITLED_APPS)("%s's launch page drawn by the HTML", (app, sources) => {
-  it("should draw the app's title and column as its launch page does", () => {
+describe('the titled column drawn by the HTML', () => {
+  it('should repeat every rule the column has', () => {
     // Act
-    const { html, react } = drawnByHtmlAndReact(
-      titledFirstPaintMarkupOf(app),
-      <TitledLaunchPage app={app} />
-    )
+    const rules = selectorsOf(titledColumn)
 
-    // Assert — a title in the heading's type, in a column of a width.
-    expect(html).toEqual(react)
-    expect(react.titleClass).toBe('text-heading-3')
-    expect(react.columnMaxWidth).toMatch(/^\d+rem$/)
+    // Assert — a rule added to the module is one the HTML must repeat too
+    expect(rules).toEqual(TITLED_COLUMN_RULES.map(({ moduleSelector }) => moduleSelector))
   })
 
-  it('should be the page the app builds and the column the app connects in', () => {
-    // Act
-    const { viteConfig, appRoot, appScreen } = sources
+  it('should be drawn for an app', () => {
+    // Assert — the cases below run once per app
+    expect(TITLED_APPS).not.toHaveLength(0)
+  })
+})
 
-    // Assert — the three name one app: the HTML's page, the launch page
-    // `SmartAppRoot` draws, and the column around the app's connecting line.
-    expect(viteConfig).toContain(
-      `launchPageFirstPaint({ arrivals: 'launch-arrivals', app: '${app}' })`
-    )
-    expect(appRoot).toContain(`app="${app}"`)
-    expect(appScreen).toContain(`<TitledColumn app="${app}">`)
-    expect(appScreen).toContain('<SmartHandshakeGate connecting={<LoadingLine />}>')
+describe.each(TITLED_APPS)("%s's launch page drawn by the HTML", (app) => {
+  it.each([...BAR_AND_LINE_RULES, ...TITLED_COLUMN_RULES])(
+    'should style $firstPaintSelector as the launch page styles its own',
+    (rule) => {
+      // Act
+      const { style } = firstPaintOf(app)
+
+      // Assert
+      expectRepeated(style, rule)
+    }
+  )
+
+  it("should draw the app's title and column as its launch page does", () => {
+    // Act
+    const { page, title } = firstPaintOf(app)
+    const react = drawnByReact(<TitledLaunchPage app={app} />)
+
+    // Assert — a title in the heading's type, in a column of a width, and the
+    // same title on the browser's tab
+    expect(page).toEqual(react)
+    expect(react.titleClass).toBe('text-heading-3')
+    expect(react.columnMaxWidth).toMatch(/^\d+rem$/)
+    expect(`Wildflower${title}Loading…`).toBe(react.text)
+  })
+})
+
+describe('the launch page an app with a titled column builds', () => {
+  it('should refuse an index.html with a <title> of its own', () => {
+    // Act
+    const build = (): unknown =>
+      firstPaintInto('<title>Medications</title><div id="root"></div>', {
+        arrivals: 'launch-arrivals',
+        app: 'medications',
+      })
+
+    // Assert
+    expect(build).toThrow('the plugin writes it')
   })
 })
 

@@ -24,6 +24,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 
 import type { ConnectMenuProps } from './connect-menu.tsx'
+import { TitledLaunchPage } from './launch-page.tsx'
 import type * as RedirectForLaunchRequest from './redirect-for-launch-request.ts'
 import { RETURN_ROUTE_STORAGE_KEY } from './return-route.ts'
 import { SmartAppRoot, type SmartAppTelemetry } from './smart-app-root.tsx'
@@ -175,7 +176,7 @@ describe('SmartAppRoot', () => {
     renderShell({ search: SIGN_IN_RETURN })
 
     // Assert — the brand bar is a single link back to the marketing site
-    const brandLink = within(screen.getByRole('banner')).getByRole('link', {
+    const brandLink = within(brandBar()).getByRole('link', {
       name: 'Wildflower, home',
     })
     expect(brandLink.getAttribute('href')).toBe(MARKETING_ORIGIN)
@@ -185,6 +186,44 @@ describe('SmartAppRoot', () => {
     expect(screen.queryByTestId('connect-menu-stub')).toBeNull()
     expect(screen.queryByRole('navigation', { name: 'Apps' })).toBeNull()
     expect(screen.queryByRole('contentinfo')).toBeNull()
+  })
+
+  it("should draw an app with a titled column where its launch page's line was", () => {
+    // Arrange — the column the launch page drew before the sign-in, with the
+    // app's element where its loading line was
+    const launchPage = render(<TitledLaunchPage app="medications" />)
+    const launchPageColumn = within(launchPage.container).getByRole('main')
+    const app = document.createElement('div')
+    app.dataset['testid'] = 'app'
+    within(launchPageColumn).getByText('Loading…').replaceWith(app)
+    const columnAroundApp = launchPageColumn.outerHTML
+    launchPage.unmount()
+
+    // Act
+    renderShell({ search: SIGN_IN_RETURN })
+
+    // Assert
+    expect(screen.getByRole('main').outerHTML).toBe(columnAroundApp)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Medication Viewer')
+  })
+
+  it("should put the app's class on its titled column", () => {
+    // Arrange / Act
+    renderShell({ search: SIGN_IN_RETURN, columnClassName: 'chat-page' })
+
+    // Assert
+    expect(screen.getByRole('main').classList.contains('chat-page')).toBe(true)
+    expect(within(screen.getByRole('main')).queryByTestId('app')).not.toBeNull()
+  })
+
+  it('should draw an app that lays out its own page with no column around it', () => {
+    // Arrange / Act
+    renderShell({ app: 'importer', search: SIGN_IN_RETURN })
+
+    // Assert
+    expect(screen.queryByTestId('app')).not.toBeNull()
+    expect(screen.queryByRole('main')).toBeNull()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
   })
 
   it('should render the site header, connect menu, and footer when not launched', () => {
@@ -786,7 +825,7 @@ describe('SmartAppRoot telemetry consent', () => {
     renderShell({ search: SIGN_IN_RETURN })
 
     // Assert — in the banner, outside the link home
-    const banner = screen.getByRole('banner')
+    const banner = brandBar()
     const control = within(banner).getByRole('button', { name: STATUS_CONTROL_NAME })
     expect(within(banner).getByRole('link', { name: 'Wildflower, home' }).contains(control)).toBe(
       false
@@ -1022,6 +1061,17 @@ function arrivalProblem(): string | null {
   return screen.getByTestId('connect-menu-stub').getAttribute('data-arrival-problem')
 }
 
+/**
+ * The brand bar of the launched page. The titled column's `<header>` comes
+ * after it: inside a `<main>` it is no banner to a browser, but the query
+ * finds it too.
+ */
+function brandBar(): HTMLElement {
+  const [bar] = screen.getAllByRole('banner')
+  if (bar === undefined) throw new Error('the page has no brand bar')
+  return bar
+}
+
 /** Points jsdom's location at `url` (a path plus optional query). */
 function setUrl(url: string): void {
   window.history.replaceState({}, '', url)
@@ -1050,12 +1100,14 @@ function Shell({
 /** Render the shell under StrictMode, as an app's `main.tsx` does. */
 function renderShell({
   app = 'medications',
+  columnClassName,
   basepath,
   search,
   replaceLocation,
   children = <div data-testid="app" />,
 }: {
   readonly app?: AppSectionId
+  readonly columnClassName?: string
   readonly basepath?: string
   readonly search?: string
   readonly replaceLocation?: (url: string) => void
@@ -1065,6 +1117,7 @@ function renderShell({
     <StrictMode>
       <SmartAppRoot
         app={app}
+        columnClassName={columnClassName}
         registration={REGISTRATION}
         telemetry={TELEMETRY}
         basepath={basepath}

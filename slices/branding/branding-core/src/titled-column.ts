@@ -8,7 +8,7 @@ const TITLED_COLUMN_MAX_WIDTHS = {
   medications: '48rem',
 } as const satisfies Partial<Record<AppSectionId, string>>
 
-/** An app whose every screen sits in a {@link TitledColumn}. */
+/** An app whose every screen sits in a titled column. */
 type TitledAppSectionId = keyof typeof TITLED_COLUMN_MAX_WIDTHS
 
 /**
@@ -17,22 +17,22 @@ type TitledAppSectionId = keyof typeof TITLED_COLUMN_MAX_WIDTHS
  * its own pages after. Each of them reads the two from here, so the title
  * and the column's edges stay where the first paint put them.
  */
-interface TitledColumn {
+interface TitledColumnSpec {
   /** The app's name, as its landing page says it: its `APP_DESCRIPTIONS` name. */
   readonly title: string
   /** The CSS `max-width` of the column. */
   readonly maxWidth: string
 }
 
-/** Whether `app`'s screens sit in a {@link TitledColumn}. */
+/** Whether `app`'s screens sit in a titled column. */
 const isTitledApp = (app: AppSectionId): app is TitledAppSectionId =>
   Object.hasOwn(TITLED_COLUMN_MAX_WIDTHS, app)
 
-/** The {@link TitledColumn} `app` draws every screen in. */
-const titledColumnOf = (app: TitledAppSectionId): TitledColumn => ({
+/** The title and width of the column `app` draws every screen in. */
+const titledColumnOf = (app: TitledAppSectionId): TitledColumnSpec => ({
   title: APP_DESCRIPTIONS[app].name,
   maxWidth: TITLED_COLUMN_MAX_WIDTHS[app],
 })
 
 export { isTitledApp, titledColumnOf }
-export type { TitledAppSectionId, TitledColumn }
+export type { TitledAppSectionId, TitledColumnSpec }

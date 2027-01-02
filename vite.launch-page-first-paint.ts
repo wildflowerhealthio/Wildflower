@@ -17,7 +17,7 @@
  * the titled columns from `branding-core`'s for the same reason.
  */
 
-import type { Plugin } from 'vite-plus'
+import type { HtmlTagDescriptor, Plugin } from 'vite-plus'
 
 import {
   type TitledAppSectionId,
@@ -43,7 +43,8 @@ interface LaunchPageFirstPaintOptions {
   readonly arrivals: FirstPaintArrivals
   /**
    * The app, when its screens sit in a titled column: the page drawn is its
-   * `TitledLaunchPage`. Left out, it is the plain `LaunchPage`.
+   * `TitledLaunchPage`, and the page's `<title>` is the column's title. Left
+   * out, the page drawn is the plain `LaunchPage`.
    */
   readonly app?: TitledAppSectionId
 }
@@ -120,6 +121,42 @@ const titledFirstPaintMarkupOf = (app: TitledAppSectionId): string => {
 const EMPTY_ROOT = '<div id="root"></div>'
 
 /**
+ * `html` with the launch page in its root, and the tags for its head: the
+ * script, the page's style and, for an app with a titled column, its
+ * `<title>`, which is the column's title.
+ */
+const firstPaintInto = (
+  html: string,
+  { arrivals, app }: LaunchPageFirstPaintOptions
+): { readonly html: string; readonly tags: HtmlTagDescriptor[] } => {
+  if (!html.includes(EMPTY_ROOT)) {
+    throw new Error(`launchPageFirstPaint: index.html has no ${EMPTY_ROOT} to draw into`)
+  }
+  const headScript: HtmlTagDescriptor = {
+    tag: 'script',
+    children: headScriptFor(arrivals),
+    injectTo: 'head-prepend',
+  }
+  if (app === undefined) {
+    return {
+      html: html.replace(EMPTY_ROOT, `<div id="root">${FIRST_PAINT_MARKUP}</div>`),
+      tags: [headScript, { tag: 'style', children: FIRST_PAINT_STYLE, injectTo: 'head' }],
+    }
+  }
+  if (html.includes('<title>')) {
+    throw new Error(`launchPageFirstPaint: ${app}'s index.html has a <title>; the plugin writes it`)
+  }
+  return {
+    html: html.replace(EMPTY_ROOT, `<div id="root">${titledFirstPaintMarkupOf(app)}</div>`),
+    tags: [
+      headScript,
+      { tag: 'title', children: titledColumnOf(app).title, injectTo: 'head' },
+      { tag: 'style', children: FIRST_PAINT_STYLE + TITLED_FIRST_PAINT_STYLE, injectTo: 'head' },
+    ],
+  }
+}
+
+/**
  * Draws the launch page from the page's own HTML, before its script runs.
  *
  * @example
@@ -130,31 +167,10 @@ const EMPTY_ROOT = '<div id="root"></div>'
  * })
  * ```
  */
-const launchPageFirstPaint = ({ arrivals, app }: LaunchPageFirstPaintOptions): Plugin => ({
+const launchPageFirstPaint = (options: LaunchPageFirstPaintOptions): Plugin => ({
   name: 'wildflower:launch-page-first-paint',
-  transformIndexHtml: (html) => {
-    if (!html.includes(EMPTY_ROOT)) {
-      throw new Error(`launchPageFirstPaint: index.html has no ${EMPTY_ROOT} to draw into`)
-    }
-    const markup = app === undefined ? FIRST_PAINT_MARKUP : titledFirstPaintMarkupOf(app)
-    const style =
-      app === undefined ? FIRST_PAINT_STYLE : FIRST_PAINT_STYLE + TITLED_FIRST_PAINT_STYLE
-    return {
-      html: html.replace(EMPTY_ROOT, `<div id="root">${markup}</div>`),
-      tags: [
-        { tag: 'script', children: headScriptFor(arrivals), injectTo: 'head-prepend' },
-        { tag: 'style', children: style, injectTo: 'head' },
-      ],
-    }
-  },
+  transformIndexHtml: (html) => firstPaintInto(html, options),
 })
 
-export {
-  FIRST_PAINT_MARKUP,
-  FIRST_PAINT_STYLE,
-  headScriptFor,
-  launchPageFirstPaint,
-  TITLED_FIRST_PAINT_STYLE,
-  titledFirstPaintMarkupOf,
-}
+export { firstPaintInto, headScriptFor, launchPageFirstPaint }
 export type { FirstPaintArrivals, LaunchPageFirstPaintOptions }

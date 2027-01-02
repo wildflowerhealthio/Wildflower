@@ -1,8 +1,7 @@
 /*
- * The padding a SMART app's own page has (`titled-column.module.css` holds
- * the same for an app with a titled column), so on a phone the loading line
- * stays in its column. A wide window centres the app's page at a width of
- * its own.
+ * The page padding of an app that lays out its own page, so on a phone the
+ * loading line stays where that page will put it. An app with a titled
+ * column has `TitledLaunchPage`, padded by `titled-column.module.css`.
  */
 .launch-page {
   padding: var(--space-9) var(--space-7) var(--space-13);
