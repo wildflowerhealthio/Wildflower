@@ -29,6 +29,45 @@ import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as RecordReferences from '../records/record-references.ts'
 
+/*
+ * SKETCH (#2254): a question the reviewer starts, and several people in one answer.
+ *
+ * New names:
+ * - `StartedBy`: who put a question in the plan. It is not a grade and says
+ *   nothing of how alike the records are.
+ * - `people` (on `Answer`): the groups the reviewer made, each two or more
+ *   records that are one person. It is not `onePerson` renamed: several
+ *   groups can stand in one answer.
+ *
+ *   type StartedBy = 'Importer' | 'Reviewer'
+ *
+ *   interface Type {
+ *     readonly recordKeys: readonly RecordKey.Type[]
+ *     readonly matchingPairs: readonly MatchingPair<RecordKey.Type>[] // none for a reviewer's question
+ *     readonly presumedOnePerson: readonly RecordKey.Type[]          // none for a reviewer's question
+ *     readonly startedBy: StartedBy
+ *   }
+ *
+ *   interface Answer {
+ *     readonly people: readonly Arr.NonEmptyReadonlyArray<RecordKey.Type>[] // disjoint; a record in none is its own person
+ *     readonly editsOfCombined: HashMap.HashMap<RecordKey.Type, FhirResource> // by the first key of a group
+ *   }
+ *
+ *   // The question the reviewer starts about `recordKeys`; `None` when they are not
+ *   // two or more Patients, or two or more Practitioners, of the plan with no
+ *   // server match, or when any is already asked about (then it joins that question).
+ *   const startedByReviewer: (plan: ImportPlan.Type, recordKeys: readonly RecordKey.Type[]) => Option.Option<Type>
+ *
+ * Invariants: a record is in one question at most, whoever started it. A
+ * reviewer's question is answered, stored, confirmed and carried over as an
+ * asked one is. It is dropped on a read again, as every answer is. Records
+ * at odds (names, birth dates) are never refused, only said on the card.
+ *
+ * What could change independently: who may start a question (this file),
+ * how many people an answer holds (`Answer`), where the page offers it
+ * (importer-react, one control on a Patient or Practitioner row).
+ */
+
 /**
  * One question: which of these records are one person?
  *
