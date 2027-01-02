@@ -1,7 +1,7 @@
 import type { BatchAsRead } from '@wildflowerhealthio/importer-core/domain'
 import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { Array as Arr, Struct } from 'effect'
+import { Array as Arr, Option, Struct } from 'effect'
 import type { JSX } from 'react'
 
 import {
@@ -11,6 +11,7 @@ import {
   LABEL_WORDING,
   NEEDS_A_DECISION_HEADING,
   openLine,
+  outsideSummaryCountsLine,
   summaryHeadingOf,
   SUMMARY_LABEL,
   summaryTitle,
@@ -56,7 +57,9 @@ const FileLine = ({ title, line, failed }: Omit<SummaryFiles.FileLine, 'key'>): 
  * (live, so a screen reader hears that the write started; the step focus
  * at Writing says only "Import"),
  * how many records from how many files, what becomes of them
- * (New, Updated, Linked, Needs a decision), and one line per
+ * (New, Updated, Linked, Needs a decision, each record in one of the four
+ * or in the line under them, a record that needs a decision counted there
+ * alone), and one line per
  * file set, then one per picked file nothing was read from or skipped.
  */
 const SummaryCard = ({ totals, batch, recordsToDecide }: SummaryCardProps): JSX.Element => {
@@ -76,7 +79,11 @@ const SummaryCard = ({ totals, batch, recordsToDecide }: SummaryCardProps): JSX.
       </div>
       <dl className={styles['summary-card__counts']}>
         {Arr.filter(Struct.keys(LABEL_WORDING), isCountedOnSummaryCard).map((label) => (
-          <Count key={label} label={summaryHeadingOf(label)} count={overall.byLabel[label]} />
+          <Count
+            key={label}
+            label={summaryHeadingOf(label)}
+            count={overall.byLabelOutsideNeedsDecision[label]}
+          />
         ))}
         <div
           className={cn(
@@ -93,6 +100,14 @@ const SummaryCard = ({ totals, batch, recordsToDecide }: SummaryCardProps): JSX.
           ) : null}
         </div>
       </dl>
+      {outsideSummaryCountsLine(overall).pipe(
+        Option.map((line) => (
+          <p key="outside-counts" className={styles['summary-card__outside-counts']}>
+            {line}
+          </p>
+        )),
+        Option.getOrNull
+      )}
       <ul className={styles['summary-card__files']}>
         {SummaryFiles.fileLinesFromBatch(totals, batch).map(({ key, ...file }) => (
           <FileLine key={key} {...file} />

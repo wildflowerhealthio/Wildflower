@@ -10,11 +10,19 @@ import * as PlanTotals from './plan-totals.ts'
 
 /** A count for each label, as a test draws them. */
 const countsByLabelArbitrary = fc.record(
-  Record.fromIterableWith(PlanResolution.labels, (label) => [label, fc.nat({ max: 50 })] as const)
+  Record.map(PlanTotals.ZERO_BY_LABEL, () => fc.nat({ max: 50 }))
 )
 
+describe('PlanTotals.ZERO_BY_LABEL', () => {
+  it('should count zero under every label, in label order', () => {
+    expect(Object.entries(PlanTotals.ZERO_BY_LABEL)).toEqual(
+      PlanResolution.labels.map((label) => [label, 0])
+    )
+  })
+})
+
 describe('PlanTotals.makeCounts', () => {
-  it('should hold every label’s count, in label order, beside how many need a decision', () => {
+  it('should hold every label’s count beside how many need a decision, and how many under each label do not', () => {
     // Arrange
     const created = {
       Create: 3,
@@ -27,11 +35,18 @@ describe('PlanTotals.makeCounts', () => {
     }
 
     // Act
-    const counts = PlanTotals.makeCounts((label) => created[label], 5)
+    const counts = PlanTotals.makeCounts(created, {
+      ...PlanTotals.ZERO_BY_LABEL,
+      Open: 4,
+      Update: 1,
+    })
 
     // Assert
-    expect(counts).toEqual({ byLabel: created, needsDecision: 5 })
-    expect(Object.keys(counts.byLabel)).toEqual([...PlanResolution.labels])
+    expect(counts).toEqual({
+      byLabel: created,
+      needsDecision: 5,
+      byLabelOutsideNeedsDecision: { ...created, Open: 0, Update: 1 },
+    })
   })
 })
 
@@ -40,7 +55,7 @@ describe('PlanTotals.recordsOf', () => {
     fc.assert(
       fc.property(countsByLabelArbitrary, (byLabel) => {
         // Arrange
-        const counts = PlanTotals.makeCounts((label) => byLabel[label], 0)
+        const counts = PlanTotals.makeCounts(byLabel, PlanTotals.ZERO_BY_LABEL)
 
         // Act
         const records = PlanTotals.recordsOf(counts)
@@ -56,8 +71,14 @@ describe('PlanTotals.recordsOf', () => {
 describe('PlanTotals.make and makeFileSetCounts', () => {
   it('should hold the overall counts beside each file set’s line, its file set’s id and its counts', () => {
     // Arrange
-    const overall = PlanTotals.makeCounts((label) => (label === 'Create' ? 2 : 0), 0)
-    const fileSet = PlanTotals.makeCounts((label) => (label === 'Create' ? 1 : 0), 0)
+    const overall = PlanTotals.makeCounts(
+      { ...PlanTotals.ZERO_BY_LABEL, Create: 2 },
+      PlanTotals.ZERO_BY_LABEL
+    )
+    const fileSet = PlanTotals.makeCounts(
+      { ...PlanTotals.ZERO_BY_LABEL, Create: 1 },
+      PlanTotals.ZERO_BY_LABEL
+    )
 
     // Act
     const totals = PlanTotals.make(overall, [
