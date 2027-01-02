@@ -42,6 +42,7 @@ import {
   completeSignIn,
   peekRetainedSignInRequest,
   redirectUriForRoute,
+  searchWithServerUrl,
   SERVER_QUERY_PARAM,
   type ClientRegistration,
   type Session,
@@ -50,12 +51,15 @@ import {
   type SignInServices,
   type SignInWindow,
 } from '@wildflowerhealthio/authorization-core/smart-client'
+import type { BearerSession } from '@wildflowerhealthio/authorization-react'
+import { decodeFhirBaseUrl, isInProcessBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   AuthedUntil,
   type AuthState,
   AuthedExpiryUnknown,
   Unauthed,
 } from '@wildflowerhealthio/react-kitchen-sink'
+import type { InProcessServer } from '@wildflowerhealthio/smart-app-react'
 import { Effect, type Layer, Option } from 'effect'
 
 import { ServerKind } from './session/server-kind.ts'
@@ -212,7 +216,9 @@ const stepOf = <A, R>(
  * back, so a caller cannot leave on a flow whose verifier was never saved.
  *
  * It discovers at `serverUrl`, the FHIR base for a Wildflower server and a
- * plain SMART server alike (`beginSignIn`).
+ * plain SMART server alike (`beginSignIn`). A server inside the page has no
+ * sign-in: it yields this page's own URL, naming that server, and the boot
+ * opens it.
  */
 const startSignIn = (
   serverUrl: string,
@@ -220,10 +226,11 @@ const startSignIn = (
   basePath: string,
   options: SignInOptions = {}
 ): Promise<SignInStep<string>> =>
-  stepOf(beginSignIn(serverUrl, signInRegistration(page.location.href, basePath), options)).pipe(
-    Effect.provide(signInLayer(page)),
-    Effect.runPromise
-  )
+  isInProcessBaseUrl(decodeFhirBaseUrl(serverUrl))
+    ? Promise.resolve({ tag: 'Ok', value: `${basePath}${searchWithServerUrl('', serverUrl)}` })
+    : stepOf(
+        beginSignIn(serverUrl, signInRegistration(page.location.href, basePath), options)
+      ).pipe(Effect.provide(signInLayer(page)), Effect.runPromise)
 
 /**
  * The SMART EHR launch this page load was opened with — by the base opening a
@@ -318,6 +325,37 @@ const finishSignIn = (
   }).pipe(Effect.provide(signInLayer(page)), Effect.runPromise)
 
 /**
+ * The session a page load opens the app with: what `main-web`'s boot sets the
+ * app up from. A server inside the page has one too, though nobody signs in to
+ * it.
+ */
+interface ServerSession extends BearerSession {
+  /** The bearer's lifetime; `undefined` when the server reported none, or issued no bearer. */
+  readonly expiresInSeconds: number | undefined
+  /** The in-app path to open, unsanitised; `undefined` when none was named. */
+  readonly returnTo: string | undefined
+  readonly serverKind: ServerKind
+}
+
+/** The {@link ServerSession} a redeemed sign-in opens the app with. */
+const serverSessionFor = (session: Session): ServerSession => ({
+  serverUrl: session.smartServer.fhirBaseUrl,
+  bearer: session.accessToken,
+  expiresInSeconds: session.expiresInSeconds,
+  returnTo: session.returnTo,
+  serverKind: serverKindForSession(session),
+})
+
+/** The {@link ServerSession} on `server`, which is open: it issues no bearer, and nothing ends it. */
+const inProcessServerSession = (server: InProcessServer): ServerSession => ({
+  serverUrl: server.fhirBaseUrl,
+  bearer: undefined,
+  expiresInSeconds: undefined,
+  returnTo: undefined,
+  serverKind: ServerKind.InProcess(server),
+})
+
+/**
  * The auth signal a redeemed `session` publishes, given the current time in unix
  * seconds.
  *
@@ -327,7 +365,10 @@ const finishSignIn = (
  * `AuthedExpiryUnknown` rather than an `AuthedUntil` carrying an invented
  * `exp`, which would claim a freshness nothing established.
  */
-const authStateForSession = (session: Session, nowSeconds: number): AuthState =>
+const authStateForSession = (
+  session: Pick<ServerSession, 'expiresInSeconds'>,
+  nowSeconds: number
+): AuthState =>
   session.expiresInSeconds === undefined
     ? AuthedExpiryUnknown()
     : AuthedUntil({ exp: nowSeconds + session.expiresInSeconds })
@@ -420,6 +461,7 @@ export {
   authStateForSession,
   CLIENT_ID,
   finishSignIn,
+  inProcessServerSession,
   LAUNCHER_SCOPE,
   RETAINED_SIGN_IN_REQUEST_KEY,
   postSignInUrl,
@@ -431,8 +473,9 @@ export {
   returnToOnPage,
   scheduleExpiry,
   serverKindForSession,
+  serverSessionFor,
   signInRegistration,
   startSignIn,
   unsentEhrLaunch,
 }
-export type { EhrLaunch, FinishedSignIn, SignInProblem, SignInStep, UnsentEhrLaunch }
+export type { EhrLaunch, FinishedSignIn, ServerSession, SignInProblem, SignInStep, UnsentEhrLaunch }

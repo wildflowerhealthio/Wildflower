@@ -1,4 +1,4 @@
-import { Option, Schema } from 'effect'
+import { Array as Arr, Match, Option, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -17,6 +17,7 @@ import {
   ContactPoint,
   DomainResource,
   HumanName,
+  HumanNameAgreement,
   IdentifierAndReference,
 } from '../../data-types/index.ts'
 import * as PractitionerQualification from './practitioner-qualification.ts'
@@ -154,7 +155,8 @@ type Type = typeof PractitionerSchema.Type
  * for a blank name, which identifies nobody.
  *
  * @param system - The source's practitioner-name system, an absolute URI
- *   (`<source system>/practitioner-name`)
+ *   (`<source system>/practitioner-name`): its last path segment is what
+ *   tells a name apart from an id ({@link isNameIdentifier})
  *
  * @remarks
  * A source with no id for a provider, only a name on a label or a report,
@@ -170,17 +172,20 @@ const nameIdentifier = (
   const value = name.trim().replaceAll(/\s+/g, ' ')
   return value.length === 0
     ? Option.none()
-    : Option.some({
-        id: null,
-        extension: [],
-        assigner: null,
-        period: null,
-        system: new URL(system),
-        type: null,
-        use: null,
-        value,
-      })
+    : Option.some(IdentifierAndReference.makeIdentifier(new URL(system), value))
 }
+
+/** The last path segment of every practitioner-name system ({@link nameIdentifier}). */
+const NAME_SYSTEM_SEGMENT = '/practitioner-name'
+
+/**
+ * Whether `identifier` is a provider's printed name ({@link nameIdentifier}),
+ * by its system's last path segment, and not an id a source keeps a
+ * provider under: a name says who a provider may be, and two records of one
+ * name can be two people.
+ */
+const isNameIdentifier = ({ system }: IdentifierAndReference.QualifiedIdentifierType): boolean =>
+  system.pathname.endsWith(NAME_SYSTEM_SEGMENT)
 
 /**
  * The logical reference to a provider a source knows only by its printed
@@ -194,9 +199,9 @@ const nameIdentifier = (
  * A reference that names its target by identifier alone must say what type
  * it names, or an importer reading it cannot tell a provider's name from a
  * patient's account number. With a `display` beside the identifier, the
- * import stage implies the Practitioner it names when no record of the
- * import holds one, named by the `display`; one name spelt two ways is one
- * key, so it shows as one name too.
+ * importer's Place step adds an implied record for the Practitioner it names when
+ * no record of the import holds one, named by the `display`; one name spelt two
+ * ways is one key, so it shows as one name too.
  */
 const tryReferenceFromName = (
   system: string,
@@ -218,10 +223,43 @@ const encodeReference = Schema.encodeSync(IdentifierAndReference.ReferenceSchema
 const tryReferenceWireFromName = (system: string, name: string): Option.Option<FhirR4.Reference> =>
   Option.map(tryReferenceFromName(system, name), encodeReference)
 
-/** A `Practitioner` on, or bound for, the device: one with an `id`. */
+/** A `Practitioner` on, or bound for, the server: one with an `id`. */
 type WithId = Type & { readonly id: string }
 
+/**
+ * What a practitioner's name agrees with a stored one on: `FamilyAndGiven`
+ * when the family names are equal and the stored name has every given name
+ * the query's has (at least one); `FamilyOnly` when the family names are
+ * equal and the query has no given name ("Dr. Smith"), or the first given
+ * names share their initial (`J` and `Jonathan`); `None` when they agree on
+ * nothing.
+ */
+const agreementOfNames: HumanNameAgreement.AgreementOfNames = (queryName, storedName) =>
+  Match.value({
+    familyNamesEqual: queryName.family === storedName.family,
+    givenNamesCovered: HumanName.givenNamesCovered(queryName, storedName),
+    queryHasNoGivenName: Arr.isEmptyReadonlyArray(queryName.given),
+    firstInitialsAgree: HumanName.firstInitialsAgree(queryName, storedName),
+  }).pipe(
+    Match.when({ familyNamesEqual: false }, () => Option.none()),
+    Match.when({ givenNamesCovered: true }, () => Option.some(HumanNameAgreement.FamilyAndGiven())),
+    Match.when({ queryHasNoGivenName: true }, () => Option.some(HumanNameAgreement.FamilyOnly())),
+    Match.when({ firstInitialsAgree: true }, () => Option.some(HumanNameAgreement.FamilyOnly())),
+    Match.orElse(() => Option.none())
+  )
+
+/**
+ * What the names of the stored Practitioner `stored` agree with `query`'s
+ * on ({@link agreementOfNames}); `None` when they agree on nothing. Any
+ * name of the query is compared with any name of the stored Practitioner,
+ * the most agreement winning (`HumanNameAgreement.mostBetween`).
+ */
+const nameAgreementBetween = (query: Type, stored: Type): Option.Option<HumanNameAgreement.Type> =>
+  HumanNameAgreement.mostBetween(query.name, stored.name, agreementOfNames)
+
 export {
+  isNameIdentifier,
+  nameAgreementBetween,
   nameIdentifier,
   PractitionerSchema as Schema,
   tryReferenceFromName,

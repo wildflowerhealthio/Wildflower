@@ -24,16 +24,21 @@ its authed runner from route context. Like the Importer, **this app writes.**
   launch the URL carries then starts under a loading line. `smartAppTelemetry` names the app's own Sentry project through the
   `VITE_SENTRY_DSN_SYNTHETIC_DATA_WEB` build variable (see `.env.example`), with
   `synthetic-data-web` as its `app` tag. A bare visit shows
-  `APP_DESCRIPTIONS.syntheticData`'s landing beside the `ConnectMenu`.
+  `APP_DESCRIPTIONS.syntheticData`'s landing beside the `ConnectMenu`, whose
+  "Demo in this browser" (`openDemo`) opens the app with no sign-in on a FHIR
+  server in the page holding the published people
+  (`synthetic-data-published-snapshot/open-demo`, loaded only then), so loading
+  them again updates them. "Empty server in this browser", which `SmartAppRoot`
+  opens, holds nobody until they are loaded.
 - `src/app.tsx` — `App` completes the handshake under `smart-app-react`'s
   `SmartHandshakeGate` (a failure goes back to the app root) and
   builds the router context with `buildSmartRouterContext` over the plain
   `FetchHttpClient.layer` and the shell's `QueryClient`. `SyntheticDataApp`
   renders the title and the server it loads into, and mounts
   `synthetic-data-react`'s `SyntheticDataScreen` at
-  `PUBLISHED_SNAPSHOT_ADDRESS` under a memory router.
-- `src/config.ts` — the scope string, the client id, the published snapshot's
-  address and the telemetry target.
+  `synthetic-data-published-snapshot`'s `PUBLISHED_SNAPSHOT_ADDRESS` under a memory router.
+- `src/config.ts` — the scope string, the client id and the telemetry
+  target.
 
 ## Rules
 
@@ -80,6 +85,10 @@ locally in the data repo, serve its `site/` folder and enter that address.
   one the scope string may create and update.
 - `app-root.test.tsx` — `AppRoot` mounts the shell as the loader and starts
   telemetry with this app's DSN and name.
+- `app-root-demo.test.tsx` — the connect menu's demo (`openDemo`) and its empty
+  server each open the real app, which loads the published people: over the
+  demo's own records, and as new ones on the empty server, with no request but
+  the snapshot's.
 - `main.test.tsx` — the Pages 404 redirect is completed before anything reads
   the URL.
 
@@ -87,7 +96,7 @@ locally in the data repo, serve its `site/` folder and enter that address.
 
 - [synthetic-data-react AGENTS.md](../synthetic-data-react/AGENTS.md)
   — the screen this app mounts.
-- [synthetic-data-core-js AGENTS.md](../synthetic-data-core-js/AGENTS.md)
+- [synthetic-data-core-js AGENTS.md](../../../slices/synthetic-data/synthetic-data-core-js/AGENTS.md)
   — the snapshot's files, and reading them back.
 - [slices/smart-app-react/AGENTS.md](../../../slices/smart-app-react/AGENTS.md) — the shell
   and the consent gate.

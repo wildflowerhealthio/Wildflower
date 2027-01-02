@@ -1,17 +1,13 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { DocumentReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { type HttpResponseKind, UrlMatch } from '@wildflowerhealthio/http-extraction-fundamentals'
+import type { HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Schema } from 'effect'
 
+import { fieldsNotReadInEach } from '../fhir-server-decode-diagnostics.ts'
 import * as FhirServerResponseKind from '../fhir-server-response-kind.ts'
+import * as FhirServerUrlMatches from '../fhir-server-url-matches.ts'
 
 const decode = Schema.decode(Schema.parseJson(DocumentReference.Schema))
-
-/** `…://host/DocumentReference/<id>` with optional query string, no further path. */
-const documentReferenceUrl = UrlMatch.make({
-  verb: ['GET'],
-  segments: [UrlMatch.literal('DocumentReference'), UrlMatch.id],
-})
 
 /**
  * A FHIR R4 `DocumentReference` read, `…/DocumentReference/<id>`: the one
@@ -19,11 +15,12 @@ const documentReferenceUrl = UrlMatch.make({
  * server's absolute URLs for them.
  */
 const DocumentReferenceResponseKind: HttpResponseKind.HttpResponseKind<
-  DetachedResource.Detached<typeof DocumentReference.Schema.Type>
+  WithoutId<typeof DocumentReference.Schema.Type>
 > = FhirServerResponseKind.make({
   name: 'DocumentReferenceResponseKind',
-  url: documentReferenceUrl,
+  url: FhirServerUrlMatches.documentReference,
   readRecords: (body) => Effect.map(decode(body), (document) => [document]),
+  bodyQuestions: [fieldsNotReadInEach('DocumentReference', DocumentReference.Schema)],
 })
 
 export { DocumentReferenceResponseKind }

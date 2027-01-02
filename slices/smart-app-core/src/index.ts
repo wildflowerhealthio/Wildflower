@@ -1,4 +1,7 @@
 export {
+  DEMO_COPY,
+  EMPTY_SERVER_COPY,
+  type InProcessServerCopy,
   MENU_COPY,
   RELAY_GROUP_NAME,
   RELAY_NAME_DESCRIPTION,

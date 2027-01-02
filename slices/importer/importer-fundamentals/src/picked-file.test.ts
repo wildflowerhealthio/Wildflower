@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Encoding, FastCheck as fc, Schema } from 'effect'
+import { DateTime, Effect, Encoding, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it, test } from 'vite-plus/test'
 
 import * as PickedFile from './picked-file.ts'
@@ -42,13 +42,17 @@ const pickedArbitrary: fc.Arbitrary<PickedFile.Type> = fc
     slot: fc.integer({ min: 0, max: 20 }),
     fileName: nameArbitrary,
     bytes: fc.uint8Array({ maxLength: 512 }),
+    lastModified: fc
+      .option(fc.date({ noInvalidDate: true }).map((date) => DateTime.unsafeMake(date)))
+      .map(Option.fromNullable),
   })
-  .map(({ slot, fileName, bytes }) => ({ id: `${slot}:${fileName}`, fileName, bytes }))
+  .map(({ slot, ...namedBytes }) => ({ id: `${slot}:${namedBytes.fileName}`, ...namedBytes }))
 
 const example = (overrides: Partial<PickedFile.Type> = {}): PickedFile.Type => ({
   id: '0:upload.bin',
   fileName: 'upload.bin',
   bytes: new TextEncoder().encode('example bytes'),
+  lastModified: Option.none(),
   ...overrides,
 })
 
@@ -82,8 +86,8 @@ describe('the mint — what encoding a pick decides', () => {
 
   it("ignores the value's own batch id, which the mint does not decide", async () => {
     const bytes = new TextEncoder().encode('same bytes')
-    const first = await run(encode({ id: '0:same.bin', fileName: 'same.bin', bytes }))
-    const second = await run(encode({ id: '7:same.bin', fileName: 'same.bin', bytes }))
+    const first = await run(encode(example({ id: '0:same.bin', fileName: 'same.bin', bytes })))
+    const second = await run(encode(example({ id: '7:same.bin', fileName: 'same.bin', bytes })))
     expect(first.id).toBe(second.id)
   })
 
@@ -95,12 +99,17 @@ describe('the mint — what encoding a pick decides', () => {
 })
 
 describe('the codec as a schema', () => {
-  test('property: a source file round-trips — the stored id, filename and bytes recovered exactly', async () => {
+  test('property: a source file round-trips — the stored id, filename and bytes recovered exactly, the modified time not kept', async () => {
     await fc.assert(
       fc.asyncProperty(pickedArbitrary, async (picked) => {
         const resource = await run(encode(picked))
         const back = await run(readBack(resource))
-        expect(back).toEqual({ id: resource.id, fileName: picked.fileName, bytes: picked.bytes })
+        expect(back).toEqual({
+          id: resource.id,
+          fileName: picked.fileName,
+          bytes: picked.bytes,
+          lastModified: Option.none(),
+        })
       }),
       { numRuns: numRunsFor({ base: 100 }) }
     )

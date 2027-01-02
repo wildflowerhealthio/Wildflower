@@ -1,0 +1,7 @@
+.nothing-to-write-sentence {
+  margin: 0;
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+  color: var(--color-neutral-2);
+  text-wrap: pretty;
+}

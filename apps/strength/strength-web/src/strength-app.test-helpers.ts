@@ -39,7 +39,7 @@ import {
 } from './fake-fhir-server.test-helpers.ts'
 
 /**
- * The app's own wiring, end to end, over an in-memory FHIR server
+ * The app's own wiring, end to end, over an in-process FHIR server
  * (`fake-fhir-server.test-helpers.ts`): reads go through the real
  * `fhir-r4-react/smart` page readers and writes through the real
  * `persistTransactionBundle`, both on the real `smartRuntimeFor`, and every decision
@@ -84,15 +84,6 @@ const BASEPATH = '/strength/'
 /** Put back the browser APIs the running test stubbed. */
 let restoreBrowserApis: () => void = () => undefined
 
-/**
- * jsdom has no native `<dialog>`: `showModal` and `close` are modelled as the
- * `open` attribute, and the original descriptors are put back after each test.
- */
-const dialogMethodDescriptors = (['showModal', 'close'] as const).map(
-  (method) =>
-    [method, Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, method)] as const
-)
-
 /** `HTMLDialogElement.showModal` as jsdom lacks it: the dialog gains `open`. */
 function showModalAsOpen(this: HTMLDialogElement): void {
   this.setAttribute('open', '')
@@ -102,6 +93,25 @@ function showModalAsOpen(this: HTMLDialogElement): void {
 function closeAsNotOpen(this: HTMLDialogElement): void {
   this.removeAttribute('open')
   this.dispatchEvent(new Event('close'))
+}
+
+/**
+ * jsdom has no native `<dialog>`: `showModal` and `close` are modelled as the
+ * `open` attribute until the returned function puts the originals back.
+ */
+const stubDialogBrowserApis = (): (() => void) => {
+  const descriptors = (['showModal', 'close'] as const).map(
+    (method) =>
+      [method, Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, method)] as const
+  )
+  HTMLDialogElement.prototype.showModal = showModalAsOpen
+  HTMLDialogElement.prototype.close = closeAsNotOpen
+  return () => {
+    for (const [method, descriptor] of descriptors) {
+      if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, method)
+      else Object.defineProperty(HTMLDialogElement.prototype, method, descriptor)
+    }
+  }
 }
 
 /**
@@ -115,9 +125,12 @@ const startStrengthTest = (): FakeFhirServer => {
   window.localStorage.clear()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(SUBMITTED_AT))
-  restoreBrowserApis = stubRouteTabsBrowserApis()
-  HTMLDialogElement.prototype.showModal = showModalAsOpen
-  HTMLDialogElement.prototype.close = closeAsNotOpen
+  const restoreRouteTabs = stubRouteTabsBrowserApis()
+  const restoreDialogs = stubDialogBrowserApis()
+  restoreBrowserApis = () => {
+    restoreRouteTabs()
+    restoreDialogs()
+  }
   const server = fakeFhirServer()
   server.seedWire(PATIENT_WIRE)
   return server
@@ -128,10 +141,6 @@ const endStrengthTest = (): void => {
   cleanup()
   vi.useRealTimers()
   restoreBrowserApis()
-  for (const [method, descriptor] of dialogMethodDescriptors) {
-    if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, method)
-    else Object.defineProperty(HTMLDialogElement.prototype, method, descriptor)
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -369,6 +378,7 @@ export {
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
+  stubDialogBrowserApis,
   submittedNextWorkout,
   submitWorkoutWithSetsNotEntered,
   SUBJECT,

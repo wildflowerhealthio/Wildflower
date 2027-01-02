@@ -4,10 +4,10 @@ import { render } from '@testing-library/react'
 import { createElement, type JSX, StrictMode } from 'react'
 import { onTestFinished } from 'vite-plus/test'
 
-import { SignInLandingContext } from '@wildflowerhealthio/smart-app-react'
+import { PendingConnectionContext } from '@wildflowerhealthio/smart-app-react'
 
 import { App } from '../app.tsx'
-import { BASEPATH, signInLanding } from './app-fakes.ts'
+import { BASEPATH, PENDING_SIGN_IN } from './app-fakes.ts'
 
 /** What {@link renderApp} hands the test. */
 interface RenderedApp {
@@ -19,7 +19,7 @@ interface RenderedApp {
 
 /**
  * Render `App` under StrictMode over a retry-free client (fast failures), on
- * the sign-in landing the app root would hand it, at
+ * the pending sign-in the app root would hand it, at
  * `route` under {@link BASEPATH} (the app root by default), over a browser
  * history the test destroys as it finishes, as a page would never need to.
  */
@@ -38,8 +38,8 @@ const renderApp = ({ route = '' }: { readonly route?: string } = {}): RenderedAp
         QueryClientProvider,
         { client: queryClient },
         createElement(
-          SignInLandingContext,
-          { value: signInLanding },
+          PendingConnectionContext,
+          { value: PENDING_SIGN_IN },
           createElement(App, { page: { basepath: BASEPATH, history } })
         )
       )

@@ -94,6 +94,9 @@ jobs:
               - 'scripts/ci/*.sh'
               - '.github/workflows/claude-review.yml'
               - 'dev-app-ports.json'
+              # What HFS answers, which fhir-r4-in-process-server's tests
+              # compare its own answers with.
+              - 'slices/in-process-fhir/fhir-r4-in-process-server/src/test/snapshots/hfs/*.json'
               # The App Catalog and the server's own catalog, which tests
               # decode and hold to the apps they register.
               - 'apps/app-catalog/app-catalog-web/public/apps.json'
@@ -144,6 +147,9 @@ jobs:
               # The server's own app catalog, which
               # wildflowerhealthio-wildflower-server embeds and serves.
               - 'apps/host/wildflower-server/wildflower-server-rust/catalog/apps.json'
+              # wildflowerhealthio-fhir-r4 checks that HFS still answers as
+              # recorded here.
+              - 'slices/in-process-fhir/fhir-r4-in-process-server/src/test/snapshots/hfs/*.json'
               # What the jobs run, how the test shards are planned, and the
               # stub placeholders they compile against.
               - 'scripts/checks/rust.sh'

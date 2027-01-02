@@ -15,6 +15,7 @@ const format = 'lifelabs-pdf'
 
 const display = {
   title: 'LifeLabs report',
+  pluralTitle: 'LifeLabs reports',
   description: 'Import lab results from a LifeLabs report PDF.',
 }
 const sourceFileFormat = {

@@ -1,5 +1,5 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
-import { Array, Effect, Layer, Record, Schema } from 'effect'
+import { Array, Effect, Layer, Option, Record, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { IdentifierAndReference } from '../data-types/index.ts'
@@ -8,6 +8,7 @@ import {
   searchAllOfType,
   type SearchableResourceType,
   searchByIdentifiers,
+  searchPageOfType,
   searchPagesOfType,
 } from './index.ts'
 import { OR_VALUES_PER_SEARCH } from './search-by-type.ts'
@@ -191,6 +192,20 @@ describe('searchPagesOfType', () => {
     ])
   })
 
+  it('should send the type’s own search parameters with every page', async () => {
+    // Act
+    const { requests } = await runWith(
+      searchPagesOfType('Practitioner', { pageSize: 2, pageLimit: 2, where: { name: 'brown' } }),
+      (form) => searchset([storedPractitioner('r-1')], form['_cursor'] === undefined ? 'p-2' : null)
+    )
+
+    // Assert
+    expect(requests.map(({ form }) => form)).toEqual([
+      { name: 'brown', _count: '2' },
+      { name: 'brown', _count: '2', _cursor: 'p-2' },
+    ])
+  })
+
   it('should not call a list cut off when its last page continues nowhere', async () => {
     // Act
     const { result } = await runWith(
@@ -200,6 +215,76 @@ describe('searchPagesOfType', () => {
 
     // Assert
     expect(result).toEqual({ matches: [expect.objectContaining({ id: 'p-1' })], truncated: false })
+  })
+})
+
+describe('searchPageOfType', () => {
+  it('should ask for the first page of the given size and give the token its next link carries', async () => {
+    // Act
+    const { requests, result } = await runWith(
+      searchPageOfType('Patient', { pageSize: 2, pageToken: Option.none() }),
+      () => searchset([storedPatient('p-1')], 'page-2')
+    )
+
+    // Assert
+    expect(result).toEqual({
+      matches: [expect.objectContaining({ id: 'p-1' })],
+      nextPageToken: Option.some('page-2'),
+      truncated: true,
+    })
+    expect(requests.map(({ url, form }) => ({ url, form }))).toEqual([
+      { url: `${TEST_ORIGIN}/Patient/_search`, form: { _count: '2' } },
+    ])
+  })
+
+  it('should say there are more matches when the next link names its page some other way than _cursor', async () => {
+    // Act — SmartHealthIT's next link
+    const { result } = await runWith(
+      searchPageOfType('Patient', { pageSize: 1, pageToken: Option.none() }),
+      () =>
+        searchsetLinkingTo(
+          [storedPatient('p-1')],
+          `${TEST_ORIGIN}?_getpages=1&_getpagesoffset=1&_count=1`
+        )
+    )
+
+    // Assert
+    expect(result).toEqual({
+      matches: [expect.objectContaining({ id: 'p-1' })],
+      nextPageToken: Option.none(),
+      truncated: true,
+    })
+  })
+
+  it('should send the type’s own search parameters with the page', async () => {
+    // Act
+    const { requests } = await runWith(
+      searchPageOfType('Patient', {
+        pageSize: 2,
+        pageToken: Option.some('page-2'),
+        where: { name: 'tyra', identifier: 'tb-42' },
+      }),
+      () => searchset([], null)
+    )
+
+    // Assert
+    expect(requests.map(({ form }) => form)).toEqual([
+      { name: 'tyra', identifier: 'tb-42', _count: '2', _cursor: 'page-2' },
+    ])
+  })
+
+  it('should ask for the page a token continues to, and give no token on the last page', async () => {
+    // Act
+    const { requests, result } = await runWith(
+      searchPageOfType('Observation', { pageSize: 2, pageToken: Option.some('page-2') }),
+      () => searchset([], null)
+    )
+
+    // Assert
+    expect(result).toEqual({ matches: [], nextPageToken: Option.none(), truncated: false })
+    expect(requests.map(({ url, form }) => ({ url, form }))).toEqual([
+      { url: `${TEST_ORIGIN}/Observation/_search`, form: { _count: '2', _cursor: 'page-2' } },
+    ])
   })
 })
 

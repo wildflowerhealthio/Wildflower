@@ -1,7 +1,7 @@
 import type { Document, Page, Run } from '@wildflowerhealthio/positioned-text'
 
-import type * as Report from './entities/report.ts'
-import type * as TestTableRow from './entities/test-table-row.ts'
+import type * as Report from './models/report.ts'
+import type * as TestTableRow from './models/test-table-row.ts'
 
 /**
  * Lay a {@link Report.Type} out as the positioned text a LifeLabs PDF
@@ -115,7 +115,7 @@ const headerRuns = (report: Report.Type): Run.Type[] => {
     label('Sex:', 113, 45),
     run(patient.sex, 137, 43),
     label('Patient ID:', X.reportLabel, 45),
-    run(patient.patientId, 261, 43),
+    run(report.labNo.replaceAll('-', ''), 261, 43),
     label('Date of Birth:', 0, 57),
     run(patient.dateOfBirth, 59, 55),
     label('Referring Site ID:', X.reportLabel, 57),
@@ -138,7 +138,7 @@ const headerRuns = (report: Report.Type): Run.Type[] => {
     label('Fax:', X.labLabel, 117),
     run(lab.fax, 556, 117),
     label('Copy To:', 0, 126),
-    run(report.copyTo.join(' '), 60, 126),
+    run(report.copyTo.join(', '), 60, 126),
     label('Test', 110, GRID_HEADING_Y),
     label('Flag', 251, GRID_HEADING_Y),
     label('Result', 283, GRID_HEADING_Y),
@@ -223,4 +223,3 @@ const layoutDocument = (
 }
 
 export { layoutDocument, layoutReport }
-export type { LayoutOptions }

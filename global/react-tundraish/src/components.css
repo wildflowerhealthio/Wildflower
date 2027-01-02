@@ -1,22 +1,16 @@
 /*
- * Component skin rules for primitives whose React component renders bare
- * class names tundra-css does not ship a definition for.
+ * Global utility and skin classes that primitives and apps use as plain
+ * class names: `.sr-only`, plus the `.checkbox-row` / `.radio-row` /
+ * `.radio-group` wrappers that `Checkbox` and `RadioGroup` render and
+ * tundra-css leaves unstyled, and the `[data-widest-labels]` rules behind
+ * `widestLabel`.
  *
- * `Checkbox` and `RadioGroup` (in `global/react-tundraish/src/`) emit
- * `.checkbox-row` / `.radio-row` wrappers and a `.radio-group` fieldset
- * that tundra-css leaves unstyled — the components expected the host to
- * supply the layout. The StatusBadge primitive emits `.sr-only` for the
- * visually-hidden tone prefix. The Wildflower refresh authors them here
- * so the primitives are self-sufficient: the screen-reader prefix stays
- * hidden, and checkbox/radio rows get their gap.
- *
- * The StatusBadge skin itself (`.status-badge`, its tone variants, and
- * the `tundra-pulse-dot` keyframes) lives in its own file — see
+ * The StatusBadge skin (`.status-badge`, its tone variants, and the
+ * `tundra-pulse-dot` keyframes) lives in its own file — see
  * `status-badge.css`.
  */
 
-/* Visually-hidden text kept available to assistive tech (the StatusBadge
- * tone prefix: "Success: ", "Warning: ", "Error: "). */
+/* Visually hidden, still read by assistive tech. */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -54,4 +48,31 @@
   flex-direction: column;
   gap: var(--space-4);
   min-inline-size: 0;
+}
+
+/*
+ * A control with `widestLabel(...)`'s props, held at the width of the widest
+ * label it can show. Its `::before` is a block of no height holding every
+ * label on a line of its own, the busy label first, so the control is at
+ * least as wide as the widest of them; it is unseen, clipped, and has empty
+ * alternative text, so nothing reads it and the control's name is its shown
+ * label. Clipped rather than hidden overflow, which would move the control's
+ * baseline to the block's foot.
+ *
+ * The control is an inline block, not tundra's inline flexbox, where the
+ * block would sit beside the label: its label is a line of text, placed by
+ * `text-align`. Digits are tabular, so counts of as many digits are as wide.
+ */
+[data-widest-labels] {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-widest-labels]::before {
+  display: block;
+  height: 0;
+  overflow: clip;
+  visibility: hidden;
+  white-space: pre;
+  content: attr(data-widest-busy-label) '\A' attr(data-widest-labels) / '';
 }

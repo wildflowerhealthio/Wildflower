@@ -28,8 +28,8 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@wildflowerhealthio/decode-diagnostics": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
-    "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
     "@wildflowerhealthio/http-extraction-fundamentals": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "effect": "catalog:",
@@ -39,8 +39,8 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
+    "@wildflowerhealthio/decode-diagnostics": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
-    "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
     "@wildflowerhealthio/http-extraction-fundamentals": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "effect": "catalog:"

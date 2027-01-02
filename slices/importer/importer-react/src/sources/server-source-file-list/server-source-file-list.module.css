@@ -1,0 +1,21 @@
+.server-source-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.server-source-file-list__use {
+  align-self: flex-start;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-neutral-11);
+  border-radius: var(--radius-2);
+  background: var(--color-neutral-11, transparent);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.server-source-file-list__use:hover,
+.server-source-file-list__use:focus-visible {
+  border-color: var(--color-neutral-9);
+}

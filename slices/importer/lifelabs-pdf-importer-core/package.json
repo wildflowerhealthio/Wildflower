@@ -39,11 +39,10 @@
     "test": "vp test"
   },
   "devDependencies": {
-    "@effect/platform": "catalog:",
     "@types/node": "catalog:",
+    "@wildflowerhealthio/decode-diagnostics": "workspace:*",
     "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
-    "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/positioned-text": "workspace:*",
@@ -54,11 +53,10 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
+    "@wildflowerhealthio/decode-diagnostics": "workspace:*",
     "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
-    "@wildflowerhealthio/fhir-r4-adoption": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
-    "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/positioned-text": "workspace:*",
     "effect": "catalog:"
   }

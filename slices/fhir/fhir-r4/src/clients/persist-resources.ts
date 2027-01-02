@@ -6,7 +6,7 @@ import type { FhirR4ResourcesHttpApiClient } from './fhir-r4-resources-http-api-
 import { UnsupportedFhirResourceTypeError, upsertResource } from './upsert-resource.ts'
 
 /**
- * Writing a whole decoded batch back to the on-device FHIR R4 store: the batch
+ * Writing a whole decoded batch back to the FHIR R4 server: the batch
  * counterpart of {@link upsertResource}, which writes one resource.
  *
  * @remarks

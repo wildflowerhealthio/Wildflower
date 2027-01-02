@@ -3,4 +3,3 @@ export { ObservationResponseKind } from './response-kinds/observation-response-k
 export { ObservationListResponseKind } from './response-kinds/observation-list-response-kind.ts'
 export { DocumentReferenceResponseKind } from './response-kinds/document-reference-response-kind.ts'
 export { BinaryResponseKind } from './response-kinds/binary-response-kind.ts'
-export { extractJson } from './extract-json.ts'

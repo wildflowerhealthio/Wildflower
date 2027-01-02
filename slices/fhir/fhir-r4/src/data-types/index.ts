@@ -5,6 +5,7 @@
 
 export { narrowFields } from './narrow-fields.ts'
 export { withMandatoryId, type WithMandatoryId } from './with-mandatory-id.ts'
+export { withForbiddenId, type WithoutId } from './without-id.ts'
 
 // Base
 export * as BackboneElement from './base/backbone-element.ts'
@@ -35,6 +36,7 @@ export * as DaysOfWeek from './complex/days-of-week.ts'
 export * as Dosage from './complex/dosage.ts'
 export * as Duration from './complex/duration.ts'
 export * as HumanName from './complex/human-name.ts'
+export * as HumanNameAgreement from './complex/human-name-agreement.ts'
 export * as IdentifierAndReference from './complex/identifier-and-reference.ts'
 export * as Period from './complex/period.ts'
 export * as Quantity from './complex/quantity.ts'
@@ -54,6 +56,7 @@ export * as Bundle from './resources/bundle.ts'
 // Terminology — canonical coding-system and extension URLs
 export {
   CanadianCodingSystem,
+  IdentifierTypeCoding,
   WILDFLOWER_CANONICAL_BASE,
   WILDFLOWER_CODE_SYSTEM_BASE,
   WILDFLOWER_EXTENSION_BASE,

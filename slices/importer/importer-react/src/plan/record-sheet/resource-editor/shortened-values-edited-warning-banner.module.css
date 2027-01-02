@@ -1,0 +1,12 @@
+/* The actions of the editor's warning that an edit changed values too long to show. */
+
+.shortened-values-edited-warning-banner__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: flex-end;
+}
+
+.shortened-values-edited-warning-banner__buttons > button {
+  min-height: var(--tap-target);
+}

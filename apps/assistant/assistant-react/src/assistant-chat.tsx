@@ -6,7 +6,7 @@ import type { Scope } from '@wildflowerhealthio/scopes-core'
 import { Match } from 'effect'
 import { type ComponentProps, type JSX, useMemo } from 'react'
 
-import { type AssistantEnvironment, BROWSER_ENVIRONMENT } from './assistant-environment.ts'
+import { type AssistantEnvironment, browserEnvironmentFor } from './assistant-environment.ts'
 import { ChatView } from './chat-view.tsx'
 import { claudeFailureText } from './failure-text.ts'
 import { fhirRecordsLayerFor } from './fhir-records-layer.ts'
@@ -38,15 +38,15 @@ interface AssistantChatProps extends Omit<ComponentProps<'div'>, 'children'> {
  *
  * @remarks
  * The key and the chosen model are kept in `localStorage`; the chat in
- * `sessionStorage`, one per server and patient, so a change of patient
- * starts a new chat. The page logic is `useClaudeAccess` and `useChat`.
+ * `sessionStorage`, or in memory on a server inside the page, one per server
+ * and patient, so a change of patient starts a new chat. The page logic is `useClaudeAccess` and `useChat`.
  */
 const AssistantChat = ({
   fhirBaseUrl,
   patient,
   grantedScopes,
   runSmart,
-  environment = BROWSER_ENVIRONMENT,
+  environment = browserEnvironmentFor(fhirBaseUrl),
   className,
   ...rootProps
 }: AssistantChatProps): JSX.Element => {

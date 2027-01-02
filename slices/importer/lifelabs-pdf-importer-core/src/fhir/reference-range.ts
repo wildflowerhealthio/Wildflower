@@ -51,4 +51,3 @@ const parseReferenceRange = (text: string): ReferenceRange => {
 }
 
 export { parseReferenceRange }
-export type { ReferenceRange }

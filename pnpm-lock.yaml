@@ -162,6 +162,9 @@ catalogs:
     pdfjs-dist:
       specifier: 6.5.438
       version: 6.5.438
+    playwright-core:
+      specifier: 1.56.1
+      version: 1.56.1
     protobufjs:
       specifier: 8.8.1
       version: 8.8.1
@@ -532,6 +535,9 @@ importers:
       '@wildflowerhealthio/smart-app-react':
         specifier: workspace:*
         version: link:../../../slices/smart-app-react
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../../slices/telemetry/telemetry-core
@@ -560,6 +566,9 @@ importers:
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@testing-library/user-event':
+        specifier: 'catalog:'
+        version: 14.6.15(@testing-library/dom@10.4.2)
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -729,6 +738,9 @@ importers:
       '@wildflowerhealthio/smart-app-react':
         specifier: workspace:*
         version: link:../../../slices/smart-app-react
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../../slices/telemetry/telemetry-core
@@ -876,6 +888,9 @@ importers:
       '@wildflowerhealthio/smart-app-react':
         specifier: workspace:*
         version: link:../../../slices/smart-app-react
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../../slices/telemetry/telemetry-core
@@ -1425,6 +1440,9 @@ importers:
       '@wildflowerhealthio/smart-app-react':
         specifier: workspace:*
         version: link:../../slices/smart-app-react
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../slices/telemetry/telemetry-core
@@ -2219,6 +2237,9 @@ importers:
       '@wildflowerhealthio/smart-app-react':
         specifier: workspace:*
         version: link:../../../slices/smart-app-react
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../../slices/telemetry/telemetry-core
@@ -2256,6 +2277,9 @@ importers:
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@testing-library/user-event':
+        specifier: 'catalog:'
+        version: 14.6.15(@testing-library/dom@10.4.2)
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -2527,6 +2551,9 @@ importers:
       '@wildflowerhealthio/smart-app-react':
         specifier: workspace:*
         version: link:../../../slices/smart-app-react
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../../slices/telemetry/telemetry-core
@@ -2561,6 +2588,9 @@ importers:
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@testing-library/user-event':
+        specifier: 'catalog:'
+        version: 14.6.15(@testing-library/dom@10.4.2)
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -2903,6 +2933,9 @@ importers:
       '@wildflowerhealthio/strength-record':
         specifier: workspace:*
         version: link:../../../slices/strength/strength-record
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../../slices/telemetry/telemetry-core
@@ -2946,246 +2979,15 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 6.4.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1))(babel-plugin-react-compiler@1.0.0)
+      '@wildflowerhealthio/fhir-r4-in-process-server':
+        specifier: workspace:*
+        version: link:../../../slices/in-process-fhir/fhir-r4-in-process-server
+      '@wildflowerhealthio/fhir-r4-in-process-server-test-helpers':
+        specifier: workspace:*
+        version: link:../../../slices/in-process-fhir/fhir-r4-in-process-server-test-helpers
       jsdom:
         specifier: 'catalog:'
         version: 31.3.0(@napi-rs/canvas@1.1.0)
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-      typescript-7:
-        specifier: 'catalog:'
-        version: typescript@7.1.2
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
-
-  apps/synthetic-data/synthetic-data-core-js:
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      '@wildflowerhealthio/dicom':
-        specifier: workspace:*
-        version: link:../../../slices/file-formats/dicom
-      '@wildflowerhealthio/dicom-importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/dicom-importer-core
-      '@wildflowerhealthio/fhir-ca-infoway':
-        specifier: workspace:*
-        version: link:../../../slices/fhir/fhir-ca-infoway
-      '@wildflowerhealthio/fhir-r4':
-        specifier: workspace:*
-        version: link:../../../slices/fhir/fhir-r4
-      '@wildflowerhealthio/har-importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/har-importer-core
-      '@wildflowerhealthio/http-archive':
-        specifier: workspace:*
-        version: link:../../../slices/file-formats/http-archive
-      '@wildflowerhealthio/importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/importer-core
-      '@wildflowerhealthio/importer-fundamentals':
-        specifier: workspace:*
-        version: link:../../../slices/importer/importer-fundamentals
-      '@wildflowerhealthio/kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/kitchen-sink
-      '@wildflowerhealthio/lifelabs-pdf-importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/lifelabs-pdf-importer-core
-      '@wildflowerhealthio/positioned-text':
-        specifier: workspace:*
-        version: link:../../../slices/file-formats/positioned-text
-      '@wildflowerhealthio/rexall-be-well-source':
-        specifier: workspace:*
-        version: link:../../../slices/http-extraction/rexall-be-well-source
-      '@wildflowerhealthio/synthetic-data-dicom':
-        specifier: workspace:*
-        version: link:../synthetic-data-dicom
-      '@wildflowerhealthio/synthetic-data-fundamentals':
-        specifier: workspace:*
-        version: link:../synthetic-data-fundamentals
-      '@wildflowerhealthio/synthetic-data-lifelabs':
-        specifier: workspace:*
-        version: link:../synthetic-data-lifelabs
-      '@wildflowerhealthio/synthetic-data-rexall-be-well':
-        specifier: workspace:*
-        version: link:../synthetic-data-rexall-be-well
-      '@wildflowerhealthio/synthetic-data-shoppers-drugmart':
-        specifier: workspace:*
-        version: link:../synthetic-data-shoppers-drugmart
-      effect:
-        specifier: 'catalog:'
-        version: 3.22.6
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-      typescript-7:
-        specifier: 'catalog:'
-        version: typescript@7.1.2
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
-
-  apps/synthetic-data/synthetic-data-dicom:
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      '@wildflowerhealthio/dicom':
-        specifier: workspace:*
-        version: link:../../../slices/file-formats/dicom
-      '@wildflowerhealthio/dicom-importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/dicom-importer-core
-      '@wildflowerhealthio/fhir-r4':
-        specifier: workspace:*
-        version: link:../../../slices/fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../../../slices/http-extraction/fhir-r4-adoption
-      '@wildflowerhealthio/importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/importer-core
-      '@wildflowerhealthio/importer-fundamentals':
-        specifier: workspace:*
-        version: link:../../../slices/importer/importer-fundamentals
-      '@wildflowerhealthio/kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/kitchen-sink
-      '@wildflowerhealthio/synthetic-data-fundamentals':
-        specifier: workspace:*
-        version: link:../synthetic-data-fundamentals
-      dicom-parser:
-        specifier: 'catalog:'
-        version: 1.8.21
-      effect:
-        specifier: 'catalog:'
-        version: 3.22.6
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-      typescript-7:
-        specifier: 'catalog:'
-        version: typescript@7.1.2
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
-
-  apps/synthetic-data/synthetic-data-fhir-sync-pebble:
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      '@wildflowerhealthio/fhir-r4':
-        specifier: workspace:*
-        version: link:../../../slices/fhir/fhir-r4
-      '@wildflowerhealthio/fhir-sync-pebble-core':
-        specifier: workspace:*
-        version: link:../../../slices/fhir-sync-pebble-core
-      '@wildflowerhealthio/kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/kitchen-sink
-      '@wildflowerhealthio/synthetic-data-fundamentals':
-        specifier: workspace:*
-        version: link:../synthetic-data-fundamentals
-      effect:
-        specifier: 'catalog:'
-        version: 3.22.6
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-      typescript-7:
-        specifier: 'catalog:'
-        version: typescript@7.1.2
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
-
-  apps/synthetic-data/synthetic-data-fundamentals:
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      '@wildflowerhealthio/fhir-r4':
-        specifier: workspace:*
-        version: link:../../../slices/fhir/fhir-r4
-      '@wildflowerhealthio/http-archive':
-        specifier: workspace:*
-        version: link:../../../slices/file-formats/http-archive
-      '@wildflowerhealthio/kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/kitchen-sink
-      effect:
-        specifier: 'catalog:'
-        version: 3.22.6
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-      typescript-7:
-        specifier: 'catalog:'
-        version: typescript@7.1.2
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
-
-  apps/synthetic-data/synthetic-data-lifelabs:
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      '@wildflowerhealthio/fhir-ca-infoway':
-        specifier: workspace:*
-        version: link:../../../slices/fhir/fhir-ca-infoway
-      '@wildflowerhealthio/fhir-r4':
-        specifier: workspace:*
-        version: link:../../../slices/fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../../../slices/http-extraction/fhir-r4-adoption
-      '@wildflowerhealthio/har-importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/har-importer-core
-      '@wildflowerhealthio/importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/importer-core
-      '@wildflowerhealthio/importer-fundamentals':
-        specifier: workspace:*
-        version: link:../../../slices/importer/importer-fundamentals
-      '@wildflowerhealthio/kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/kitchen-sink
-      '@wildflowerhealthio/lifelabs-pdf-importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/lifelabs-pdf-importer-core
-      '@wildflowerhealthio/synthetic-data-fundamentals':
-        specifier: workspace:*
-        version: link:../synthetic-data-fundamentals
-      '@wildflowerhealthio/synthetic-data-rexall-be-well':
-        specifier: workspace:*
-        version: link:../synthetic-data-rexall-be-well
-      '@wildflowerhealthio/synthetic-data-shoppers-drugmart':
-        specifier: workspace:*
-        version: link:../synthetic-data-shoppers-drugmart
-      effect:
-        specifier: 'catalog:'
-        version: 3.22.6
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
@@ -3251,7 +3053,10 @@ importers:
         version: link:../../../slices/smart-app-react
       '@wildflowerhealthio/synthetic-data-core-js':
         specifier: workspace:*
-        version: link:../synthetic-data-core-js
+        version: link:../../../slices/synthetic-data/synthetic-data-core-js
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       effect:
         specifier: 'catalog:'
         version: 3.22.6
@@ -3267,114 +3072,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
-
-  apps/synthetic-data/synthetic-data-rexall-be-well:
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      '@wildflowerhealthio/fhir-r4':
-        specifier: workspace:*
-        version: link:../../../slices/fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../../../slices/http-extraction/fhir-r4-adoption
-      '@wildflowerhealthio/fhir-stu3-as-r4':
-        specifier: workspace:*
-        version: link:../../../slices/fhir/fhir-stu3-as-r4
-      '@wildflowerhealthio/har-importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/har-importer-core
-      '@wildflowerhealthio/http-archive':
-        specifier: workspace:*
-        version: link:../../../slices/file-formats/http-archive
-      '@wildflowerhealthio/http-extraction-fundamentals':
-        specifier: workspace:*
-        version: link:../../../slices/http-extraction/http-extraction-fundamentals
-      '@wildflowerhealthio/importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/importer-core
-      '@wildflowerhealthio/importer-fundamentals':
-        specifier: workspace:*
-        version: link:../../../slices/importer/importer-fundamentals
-      '@wildflowerhealthio/kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/kitchen-sink
-      '@wildflowerhealthio/medication-core':
-        specifier: workspace:*
-        version: link:../../../slices/medication/medication-core
-      '@wildflowerhealthio/rexall-be-well-source':
-        specifier: workspace:*
-        version: link:../../../slices/http-extraction/rexall-be-well-source
-      '@wildflowerhealthio/synthetic-data-fundamentals':
-        specifier: workspace:*
-        version: link:../synthetic-data-fundamentals
-      effect:
-        specifier: 'catalog:'
-        version: 3.22.6
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-      typescript-7:
-        specifier: 'catalog:'
-        version: typescript@7.1.2
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
-
-  apps/synthetic-data/synthetic-data-shoppers-drugmart:
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      '@wildflowerhealthio/fhir-r4':
-        specifier: workspace:*
-        version: link:../../../slices/fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../../../slices/http-extraction/fhir-r4-adoption
-      '@wildflowerhealthio/har-importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/har-importer-core
-      '@wildflowerhealthio/http-archive':
-        specifier: workspace:*
-        version: link:../../../slices/file-formats/http-archive
-      '@wildflowerhealthio/importer-core':
-        specifier: workspace:*
-        version: link:../../../slices/importer/importer-core
-      '@wildflowerhealthio/importer-fundamentals':
-        specifier: workspace:*
-        version: link:../../../slices/importer/importer-fundamentals
-      '@wildflowerhealthio/kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/kitchen-sink
-      '@wildflowerhealthio/medication-core':
-        specifier: workspace:*
-        version: link:../../../slices/medication/medication-core
-      '@wildflowerhealthio/shoppers-drugmart-source':
-        specifier: workspace:*
-        version: link:../../../slices/http-extraction/shoppers-drugmart-source
-      '@wildflowerhealthio/synthetic-data-fundamentals':
-        specifier: workspace:*
-        version: link:../synthetic-data-fundamentals
-      effect:
-        specifier: 'catalog:'
-        version: 3.22.6
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-      typescript-7:
-        specifier: 'catalog:'
-        version: typescript@7.1.2
       vite:
         specifier: 'catalog:'
         version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
@@ -3434,7 +3131,10 @@ importers:
         version: link:../../../slices/smart-app-react
       '@wildflowerhealthio/synthetic-data-core-js':
         specifier: workspace:*
-        version: link:../synthetic-data-core-js
+        version: link:../../../slices/synthetic-data/synthetic-data-core-js
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/synthetic-data-react':
         specifier: workspace:*
         version: link:../synthetic-data-react
@@ -3600,6 +3300,9 @@ importers:
       '@wildflowerhealthio/strength-record':
         specifier: workspace:*
         version: link:../../../slices/strength/strength-record
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/watch-lifts-core-js':
         specifier: workspace:*
         version: link:../watch-lifts-core-js
@@ -3979,10 +3682,6 @@ importers:
         version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
 
   global/react-kitchen-sink:
-    dependencies:
-      '@wildflowerhealthio/react-kitchen-sink':
-        specifier: workspace:*
-        version: 'link:'
     devDependencies:
       '@testing-library/dom':
         specifier: 'catalog:'
@@ -4059,9 +3758,9 @@ importers:
       '@wildflowerhealthio/react-kitchen-sink':
         specifier: workspace:*
         version: link:../react-kitchen-sink
-      fast-check:
+      effect:
         specifier: 'catalog:'
-        version: 3.23.2
+        version: 3.22.6
       jsdom:
         specifier: 'catalog:'
         version: 31.3.0(@napi-rs/canvas@1.1.0)
@@ -4864,6 +4563,9 @@ importers:
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../fhir-r4
+      '@wildflowerhealthio/fhir-r4-in-process-server':
+        specifier: workspace:*
+        version: link:../../in-process-fhir/fhir-r4-in-process-server
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
@@ -4929,6 +4631,30 @@ importers:
         version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
 
   slices/fhir/fhir-utility:
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/file-formats/decode-diagnostics:
     devDependencies:
       '@types/node':
         specifier: ^26
@@ -5119,44 +4845,17 @@ importers:
         specifier: 'catalog:'
         version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
 
-  slices/http-extraction/fhir-r4-adoption:
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      '@wildflowerhealthio/fhir-r4':
-        specifier: workspace:*
-        version: link:../../fhir/fhir-r4
-      '@wildflowerhealthio/kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/kitchen-sink
-      effect:
-        specifier: 'catalog:'
-        version: 3.22.6
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-      typescript-7:
-        specifier: 'catalog:'
-        version: typescript@7.1.2
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
-
   slices/http-extraction/fhir-r4-source:
     devDependencies:
       '@types/node':
         specifier: ^26
         version: 26.6.12
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../fhir-r4-adoption
       '@wildflowerhealthio/http-extraction-fundamentals':
         specifier: workspace:*
         version: link:../http-extraction-fundamentals
@@ -5184,6 +4883,9 @@ importers:
       '@types/node':
         specifier: ^26
         version: 26.6.12
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
@@ -5208,12 +4910,15 @@ importers:
       '@types/node':
         specifier: ^26
         version: 26.6.12
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
+      '@wildflowerhealthio/fhir-r4-source':
         specifier: workspace:*
-        version: link:../fhir-r4-adoption
+        version: link:../fhir-r4-source
       '@wildflowerhealthio/fhir-stu3-as-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-stu3-as-r4
@@ -5244,12 +4949,12 @@ importers:
       '@types/node':
         specifier: ^26
         version: 26.6.12
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../fhir-r4-adoption
       '@wildflowerhealthio/http-extraction-fundamentals':
         specifier: workspace:*
         version: link:../http-extraction-fundamentals
@@ -5277,15 +4982,15 @@ importers:
       '@types/node':
         specifier: ^26
         version: 26.6.12
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/dicom':
         specifier: workspace:*
         version: link:../../file-formats/dicom
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../../http-extraction/fhir-r4-adoption
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals
@@ -5316,9 +5021,6 @@ importers:
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@testing-library/user-event':
-        specifier: 'catalog:'
-        version: 14.6.15(@testing-library/dom@10.4.2)
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -5334,9 +5036,9 @@ importers:
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals
-      '@wildflowerhealthio/react-kitchen-sink':
+      '@wildflowerhealthio/react-tundraish':
         specifier: workspace:*
-        version: link:../../../global/react-kitchen-sink
+        version: link:../../../global/react-tundraish
       effect:
         specifier: 'catalog:'
         version: 3.22.6
@@ -5361,18 +5063,15 @@ importers:
 
   slices/importer/har-importer-core:
     devDependencies:
-      '@effect/platform':
-        specifier: 'catalog:'
-        version: 0.97.4(effect@3.22.6)
       '@types/node':
         specifier: ^26
         version: 26.6.12
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../../http-extraction/fhir-r4-adoption
       '@wildflowerhealthio/fhir-r4-source':
         specifier: workspace:*
         version: link:../../http-extraction/fhir-r4-source
@@ -5421,21 +5120,18 @@ importers:
       '@types/node':
         specifier: ^26
         version: 26.6.12
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/dicom':
         specifier: workspace:*
         version: link:../../file-formats/dicom
       '@wildflowerhealthio/dicom-importer-core':
         specifier: workspace:*
         version: link:../dicom-importer-core
-      '@wildflowerhealthio/fhir-ca-infoway':
-        specifier: workspace:*
-        version: link:../../fhir/fhir-ca-infoway
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../../http-extraction/fhir-r4-adoption
       '@wildflowerhealthio/har-importer-core':
         specifier: workspace:*
         version: link:../har-importer-core
@@ -5469,21 +5165,18 @@ importers:
 
   slices/importer/importer-fundamentals:
     devDependencies:
-      '@effect/platform':
-        specifier: 'catalog:'
-        version: 0.97.4(effect@3.22.6)
       '@types/fhir':
         specifier: 'catalog:'
         version: 0.0.44
       '@types/node':
         specifier: ^26
         version: 26.6.12
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../../http-extraction/fhir-r4-adoption
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
@@ -5511,9 +5204,6 @@ importers:
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.108.10(@types/react@19.3.4)(react@19.3.1)
-      '@tanstack/react-router':
-        specifier: 'catalog:'
-        version: 1.172.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -5529,6 +5219,12 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.4)
+      '@vitejs/plugin-react':
+        specifier: 'catalog:'
+        version: 6.4.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1))(babel-plugin-react-compiler@1.0.0)
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/dicom':
         specifier: workspace:*
         version: link:../../file-formats/dicom
@@ -5544,6 +5240,12 @@ importers:
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/fhir-r4-in-process-server':
+        specifier: workspace:*
+        version: link:../../in-process-fhir/fhir-r4-in-process-server
+      '@wildflowerhealthio/fhir-r4-in-process-server-test-helpers':
+        specifier: workspace:*
+        version: link:../../in-process-fhir/fhir-r4-in-process-server-test-helpers
       '@wildflowerhealthio/fhir-r4-react':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4-react
@@ -5553,30 +5255,42 @@ importers:
       '@wildflowerhealthio/http-archive':
         specifier: workspace:*
         version: link:../../file-formats/http-archive
-      '@wildflowerhealthio/http-extraction-fundamentals':
-        specifier: workspace:*
-        version: link:../../http-extraction/http-extraction-fundamentals
       '@wildflowerhealthio/importer-core':
         specifier: workspace:*
         version: link:../importer-core
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
       '@wildflowerhealthio/lifelabs-pdf-importer-core':
         specifier: workspace:*
         version: link:../lifelabs-pdf-importer-core
       '@wildflowerhealthio/lifelabs-pdf-importer-react':
         specifier: workspace:*
         version: link:../lifelabs-pdf-importer-react
+      '@wildflowerhealthio/positioned-text':
+        specifier: workspace:*
+        version: link:../../file-formats/positioned-text
       '@wildflowerhealthio/positioned-text-web':
         specifier: workspace:*
         version: link:../../file-formats/positioned-text-web
+      '@wildflowerhealthio/react-kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/react-kitchen-sink
       '@wildflowerhealthio/react-tundraish':
         specifier: workspace:*
         version: link:../../../global/react-tundraish
-      '@wildflowerhealthio/scopes-core':
+      '@wildflowerhealthio/rexall-be-well-source':
         specifier: workspace:*
-        version: link:../../scopes/scopes-core
+        version: link:../../http-extraction/rexall-be-well-source
+      '@wildflowerhealthio/shoppers-drugmart-source':
+        specifier: workspace:*
+        version: link:../../http-extraction/shoppers-drugmart-source
+      '@wildflowerhealthio/synthetic-data-core-js':
+        specifier: workspace:*
+        version: link:../../synthetic-data/synthetic-data-core-js
       '@wildflowerhealthio/walkthrough-core':
         specifier: workspace:*
         version: link:../../walkthrough/walkthrough-core
@@ -5589,6 +5303,9 @@ importers:
       jsdom:
         specifier: 'catalog:'
         version: 31.3.0(@napi-rs/canvas@1.1.0)
+      playwright-core:
+        specifier: 'catalog:'
+        version: 1.56.1
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -5607,21 +5324,18 @@ importers:
 
   slices/importer/lifelabs-pdf-importer-core:
     devDependencies:
-      '@effect/platform':
-        specifier: 'catalog:'
-        version: 0.97.4(effect@3.22.6)
       '@types/node':
         specifier: ^26
         version: 26.6.12
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/fhir-ca-infoway':
         specifier: workspace:*
         version: link:../../fhir/fhir-ca-infoway
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
-      '@wildflowerhealthio/fhir-r4-adoption':
-        specifier: workspace:*
-        version: link:../../http-extraction/fhir-r4-adoption
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals
@@ -5655,9 +5369,6 @@ importers:
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@testing-library/user-event':
-        specifier: 'catalog:'
-        version: 14.6.15(@testing-library/dom@10.4.2)
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
@@ -5670,12 +5381,15 @@ importers:
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals
-      '@wildflowerhealthio/kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/kitchen-sink
       '@wildflowerhealthio/lifelabs-pdf-importer-core':
         specifier: workspace:*
         version: link:../lifelabs-pdf-importer-core
+      '@wildflowerhealthio/react-kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/react-kitchen-sink
+      '@wildflowerhealthio/react-tundraish':
+        specifier: workspace:*
+        version: link:../../../global/react-tundraish
       effect:
         specifier: 'catalog:'
         version: 3.22.6
@@ -5691,6 +5405,60 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/in-process-fhir/fhir-r4-in-process-server:
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/in-process-fhir/fhir-r4-in-process-server-test-helpers:
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/fhir-r4-in-process-server':
+        specifier: workspace:*
+        version: link:../fhir-r4-in-process-server
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.1.2
       vite:
         specifier: 'catalog:'
         version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
@@ -6197,6 +5965,366 @@ importers:
       '@wildflowerhealthio/strength-core':
         specifier: workspace:*
         version: link:../strength-core
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/synthetic-data/synthetic-data-core-js:
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      '@wildflowerhealthio/dicom':
+        specifier: workspace:*
+        version: link:../../file-formats/dicom
+      '@wildflowerhealthio/dicom-importer-core':
+        specifier: workspace:*
+        version: link:../../importer/dicom-importer-core
+      '@wildflowerhealthio/fhir-ca-infoway':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-ca-infoway
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/har-importer-core':
+        specifier: workspace:*
+        version: link:../../importer/har-importer-core
+      '@wildflowerhealthio/http-archive':
+        specifier: workspace:*
+        version: link:../../file-formats/http-archive
+      '@wildflowerhealthio/importer-core':
+        specifier: workspace:*
+        version: link:../../importer/importer-core
+      '@wildflowerhealthio/importer-fundamentals':
+        specifier: workspace:*
+        version: link:../../importer/importer-fundamentals
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
+      '@wildflowerhealthio/lifelabs-pdf-importer-core':
+        specifier: workspace:*
+        version: link:../../importer/lifelabs-pdf-importer-core
+      '@wildflowerhealthio/positioned-text':
+        specifier: workspace:*
+        version: link:../../file-formats/positioned-text
+      '@wildflowerhealthio/rexall-be-well-source':
+        specifier: workspace:*
+        version: link:../../http-extraction/rexall-be-well-source
+      '@wildflowerhealthio/synthetic-data-dicom':
+        specifier: workspace:*
+        version: link:../synthetic-data-dicom
+      '@wildflowerhealthio/synthetic-data-fundamentals':
+        specifier: workspace:*
+        version: link:../synthetic-data-fundamentals
+      '@wildflowerhealthio/synthetic-data-lifelabs':
+        specifier: workspace:*
+        version: link:../synthetic-data-lifelabs
+      '@wildflowerhealthio/synthetic-data-rexall-be-well':
+        specifier: workspace:*
+        version: link:../synthetic-data-rexall-be-well
+      '@wildflowerhealthio/synthetic-data-shoppers-drugmart':
+        specifier: workspace:*
+        version: link:../synthetic-data-shoppers-drugmart
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/synthetic-data/synthetic-data-dicom:
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      '@wildflowerhealthio/dicom':
+        specifier: workspace:*
+        version: link:../../file-formats/dicom
+      '@wildflowerhealthio/dicom-importer-core':
+        specifier: workspace:*
+        version: link:../../importer/dicom-importer-core
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/importer-core':
+        specifier: workspace:*
+        version: link:../../importer/importer-core
+      '@wildflowerhealthio/importer-fundamentals':
+        specifier: workspace:*
+        version: link:../../importer/importer-fundamentals
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
+      '@wildflowerhealthio/synthetic-data-fundamentals':
+        specifier: workspace:*
+        version: link:../synthetic-data-fundamentals
+      dicom-parser:
+        specifier: 'catalog:'
+        version: 1.8.21
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/synthetic-data/synthetic-data-fhir-sync-pebble:
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/fhir-sync-pebble-core':
+        specifier: workspace:*
+        version: link:../../fhir-sync-pebble-core
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
+      '@wildflowerhealthio/synthetic-data-fundamentals':
+        specifier: workspace:*
+        version: link:../synthetic-data-fundamentals
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/synthetic-data/synthetic-data-fundamentals:
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/http-archive':
+        specifier: workspace:*
+        version: link:../../file-formats/http-archive
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/synthetic-data/synthetic-data-lifelabs:
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/importer-fundamentals':
+        specifier: workspace:*
+        version: link:../../importer/importer-fundamentals
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
+      '@wildflowerhealthio/lifelabs-pdf-importer-core':
+        specifier: workspace:*
+        version: link:../../importer/lifelabs-pdf-importer-core
+      '@wildflowerhealthio/synthetic-data-fundamentals':
+        specifier: workspace:*
+        version: link:../synthetic-data-fundamentals
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/synthetic-data/synthetic-data-published-snapshot:
+    devDependencies:
+      '@effect/platform':
+        specifier: 'catalog:'
+        version: 0.97.4(effect@3.22.6)
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.108.10(@types/react@19.3.4)(react@19.3.1)
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/fhir-r4-in-process-server':
+        specifier: workspace:*
+        version: link:../../in-process-fhir/fhir-r4-in-process-server
+      '@wildflowerhealthio/fhir-r4-react':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-r4-react
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
+      '@wildflowerhealthio/synthetic-data-core-js':
+        specifier: workspace:*
+        version: link:../synthetic-data-core-js
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      jsdom:
+        specifier: 'catalog:'
+        version: 31.3.0(@napi-rs/canvas@1.1.0)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/synthetic-data/synthetic-data-rexall-be-well:
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/fhir-stu3-as-r4':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-stu3-as-r4
+      '@wildflowerhealthio/har-importer-core':
+        specifier: workspace:*
+        version: link:../../importer/har-importer-core
+      '@wildflowerhealthio/http-archive':
+        specifier: workspace:*
+        version: link:../../file-formats/http-archive
+      '@wildflowerhealthio/importer-core':
+        specifier: workspace:*
+        version: link:../../importer/importer-core
+      '@wildflowerhealthio/importer-fundamentals':
+        specifier: workspace:*
+        version: link:../../importer/importer-fundamentals
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
+      '@wildflowerhealthio/medication-core':
+        specifier: workspace:*
+        version: link:../../medication/medication-core
+      '@wildflowerhealthio/rexall-be-well-source':
+        specifier: workspace:*
+        version: link:../../http-extraction/rexall-be-well-source
+      '@wildflowerhealthio/synthetic-data-fundamentals':
+        specifier: workspace:*
+        version: link:../synthetic-data-fundamentals
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/synthetic-data/synthetic-data-shoppers-drugmart:
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/har-importer-core':
+        specifier: workspace:*
+        version: link:../../importer/har-importer-core
+      '@wildflowerhealthio/http-archive':
+        specifier: workspace:*
+        version: link:../../file-formats/http-archive
+      '@wildflowerhealthio/importer-core':
+        specifier: workspace:*
+        version: link:../../importer/importer-core
+      '@wildflowerhealthio/importer-fundamentals':
+        specifier: workspace:*
+        version: link:../../importer/importer-fundamentals
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
+      '@wildflowerhealthio/medication-core':
+        specifier: workspace:*
+        version: link:../../medication/medication-core
+      '@wildflowerhealthio/shoppers-drugmart-source':
+        specifier: workspace:*
+        version: link:../../http-extraction/shoppers-drugmart-source
+      '@wildflowerhealthio/synthetic-data-fundamentals':
+        specifier: workspace:*
+        version: link:../synthetic-data-fundamentals
       effect:
         specifier: 'catalog:'
         version: 3.22.6
@@ -10979,6 +11107,11 @@ packages:
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
+
+  playwright-core@1.56.1:
+    resolution: {integrity: sha512-hutraynyn31F+Bifme+Ps9Vq59hKuUCz7H1kDOcBs+2oGguKkWTU50bBWrtz34OUWmIwpBTWDxaRPXrIXkgvmQ==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   pngjs@7.0.0:
     resolution: {integrity: sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==}
@@ -16529,6 +16662,8 @@ snapshots:
 
   picomatch@4.0.7: {}
 
+  playwright-core@1.56.1: {}
+
   pngjs@7.0.0: {}
 
   postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1):
@@ -16774,7 +16909,7 @@ snapshots:
   rolldown@1.6.0:
     dependencies:
       '@oxc-project/types': 0.164.0
-      '@rolldown/pluginutils': 1.1.1
+      '@rolldown/pluginutils': 1.1.2
     optionalDependencies:
       '@rolldown/binding-android-arm-eabi': 1.6.0
       '@rolldown/binding-android-arm64': 1.6.0

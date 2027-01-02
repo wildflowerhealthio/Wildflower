@@ -2,32 +2,23 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import type * as SmartModule from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { SmartHandshake } from '@wildflowerhealthio/fhir-r4-react/smart'
-import {
-  stubConnection,
-  stubFhirServer,
-} from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
-import { Option } from 'effect'
+import { stubConnection } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
+import { Effect, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import {
-  ADA,
-  liftersServer,
-  type LiftersServer,
-  seedStartedLifter,
-} from './lifters-server.test-helpers.ts'
+import { ADA, liftersServer, seedStartedLifter } from './lifters-server.test-helpers.ts'
 import { openedPageWith } from './opened-page.test-helpers.ts'
 import { chosenLiftersStarting } from './session-page.test-helpers.ts'
 
 /**
- * The sign-in's return. `App` is driven through a stubbed handshake; the
- * runtime the gate builds goes out over the test's stub server, so the page
- * past the handshake reads exactly as in production. The page's own cases are
+ * The sign-in's return. `App` is driven through a stubbed handshake whose
+ * runtime goes out over the test's stub server, so the page past the
+ * handshake reads exactly as in production. The page's own cases are
  * in `session-page.test.tsx`.
  */
 
-const { handshakeMock, signedInTo } = vi.hoisted(() => ({
+const { handshakeMock } = vi.hoisted(() => ({
   handshakeMock: vi.fn<() => SmartHandshake>(),
-  signedInTo: { liftersOn: undefined as LiftersServer | undefined },
 }))
 vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
   const actual = await importOriginal<typeof SmartModule>()
@@ -35,21 +26,16 @@ vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
     ...actual,
     useSmartHandshake: () => handshakeMock(),
     useRedirectToRootOnFailure: (): void => undefined,
-    smartRuntimeFor: (
-      connection: SmartModule.SmartConnection,
-      transport = (signedInTo.liftersOn?.server ?? stubFhirServer({})).transport
-    ) => actual.smartRuntimeFor(connection, transport),
   }
 })
 
-const { RootArrival, SmartHandshake: SmartHandshakeOf } =
+const { SmartHandshake: SmartHandshakeOf, smartRuntimeFor } =
   await import('@wildflowerhealthio/fhir-r4-react/smart')
-const { SignInLandingContext } = await import('@wildflowerhealthio/smart-app-react')
+const { PendingConnectionContext } = await import('@wildflowerhealthio/smart-app-react')
 const { App } = await import('./app.tsx')
 
 beforeEach(() => {
   handshakeMock.mockReset()
-  signedInTo.liftersOn = undefined
 })
 
 afterEach(() => {
@@ -62,12 +48,11 @@ const renderApp = (): void => {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <SignInLandingContext
+      <PendingConnectionContext
         value={{
-          arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz', iss: Option.none() }),
-          registration: { clientId: 'watch-lifts', scope: 'openid' },
+          completing: Effect.never,
           appRootRedirectUri: `${window.location.origin}/`,
-          onSignedIn: () => undefined,
+          onConnected: () => undefined,
         }}
       >
         <App
@@ -78,7 +63,7 @@ const renderApp = (): void => {
           }}
           onSaveUnderWayChange={(): void => undefined}
         />
-      </SignInLandingContext>
+      </PendingConnectionContext>
     </QueryClientProvider>
   )
 }
@@ -100,10 +85,12 @@ describe('App', { timeout: 30_000 }, () => {
     // Arrange
     const liftersOn = liftersServer()
     seedStartedLifter(liftersOn, ADA)
-    signedInTo.liftersOn = liftersOn
     handshakeMock.mockReturnValue(
       SmartHandshakeOf.Ready({
-        connection: stubConnection({ accessToken: Option.some('lifters-token') }),
+        runtime: smartRuntimeFor(
+          stubConnection({ accessToken: Option.some('lifters-token') }),
+          liftersOn.server.transport
+        ),
       })
     )
 

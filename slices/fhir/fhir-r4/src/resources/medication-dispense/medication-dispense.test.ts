@@ -247,3 +247,33 @@ describe('FhirR4MedicationDispense', () => {
     )
   })
 })
+
+describe('MedicationDispense invariants', () => {
+  const dispenseOf = (fields: Record<string, unknown>): MedicationDispense.Type =>
+    Schema.decodeUnknownSync(MedicationDispense.Schema)({
+      resourceType: 'MedicationDispense',
+      status: 'completed',
+      ...fields,
+    })
+
+  test('isPreparedBeforeHandedOver: prepared on or before hand-over, on the day alone it was handed over, or either time unknown', () => {
+    expect(
+      [
+        { whenPrepared: '2026-03-01T09:00:00Z', whenHandedOver: '2026-03-01T10:00:00Z' },
+        { whenPrepared: '2026-03-01T09:00:00Z', whenHandedOver: '2026-03-01' },
+        { whenPrepared: '2026-03-01T09:00:00Z' },
+        { whenPrepared: '2026-03-02T09:00:00Z', whenHandedOver: '2026-03-01T10:00:00Z' },
+      ].map((fields) => MedicationDispense.isPreparedBeforeHandedOver(dispenseOf(fields)))
+    ).toEqual([true, true, true, false])
+  })
+
+  test('namesMedication: by a concept or a reference', () => {
+    expect(
+      [
+        { medicationCodeableConcept: { text: 'Amoxicillin' } },
+        { medicationReference: { reference: '#med-1' } },
+        {},
+      ].map((fields) => MedicationDispense.namesMedication(dispenseOf(fields)))
+    ).toEqual([true, true, false])
+  })
+})

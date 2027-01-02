@@ -1,5 +1,8 @@
-import type { DecodedFileSet, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
-import { checkTimeZone } from '@wildflowerhealthio/kitchen-sink'
+import {
+  type DecodedFileSet,
+  FileSetNote,
+  type PickedFile,
+} from '@wildflowerhealthio/importer-fundamentals'
 import {
   type Document,
   PositionedTextExtractor,
@@ -7,7 +10,8 @@ import {
 } from '@wildflowerhealthio/positioned-text'
 import { Effect, ParseResult, Schema } from 'effect'
 
-import * as Report from './entities/report.ts'
+import * as LifeLabsDecodeDiagnostics from './lifelabs-decode-diagnostics.ts'
+import * as Report from './models/report.ts'
 import type { LifeLabsPdfSettings } from './settings.ts'
 import { decodedReportsOf } from './synthesis.ts'
 
@@ -27,8 +31,8 @@ const asParseError = (
   })
 
 /** The note a page that prints no `Lab No` earns: it belongs to no report. */
-const pageWithoutLabNoNote = (pageNumber: number): string =>
-  `Page ${pageNumber} prints no Lab No, so it was skipped.`
+const pageWithoutLabNoNote = (pageNumber: number): FileSetNote.Type =>
+  FileSetNote.attentionNeeded(`Page ${pageNumber} prints no Lab No, so it was skipped.`)
 
 /**
  * Decode a positioned-text document into per-report sections of labeled,
@@ -42,7 +46,8 @@ const pageWithoutLabNoNote = (pageNumber: number): string =>
  * @returns The document's reports as {@link decodedReportsOf} yields them:
  *   one section per report, titled by its `Lab No` and date of service, its
  *   records detached and keyed by what the report prints, with a note for
- *   each page skipped for printing no `Lab No`; fails only with a
+ *   each page skipped for printing no `Lab No`, and the format's decode diagnostic
+ *   questions answered from its pages and reports; fails only with a
  *   `ParseError` when the document is not a recognized LifeLabs report or
  *   an `HC #` it prints is not the chosen province's shape; requires nothing
  *
@@ -51,20 +56,31 @@ const pageWithoutLabNoNote = (pageNumber: number): string =>
  * printed inverse instead of going through an extractor.
  * `decodeLifeLabsPdf` is `decodeLifeLabsPdfDocument ∘ PositionedTextExtractor`.
  * A `Patient` shared across reports appears in the section of the first
- * report naming it — the synthesis deduplicates by key; the import stage
- * implies each provider's Practitioner the same way.
+ * report naming it — the synthesis deduplicates by key; Place adds
+ * each provider's implied Practitioner the same way.
  */
 const decodeLifeLabsPdfDocument = (
   document: Document.Type,
   settings: LifeLabsPdfSettings
 ): Effect.Effect<Omit<DecodedFileSet.Type, 'pickedFiles'>, ParseResult.ParseError> =>
   Effect.gen(function* () {
-    const timeZone = yield* checkTimeZone(settings.timeZone)
-    const { reports, pagesWithoutLabNo } = yield* Report.tryFromDocument(document).pipe(
+    const pages = Report.pagePartsOf(document)
+    const { reports, pagesWithoutLabNo } = yield* Report.tryFromPageParts(pages).pipe(
       Effect.mapError(asParseError)
     )
-    const decoded = yield* decodedReportsOf(reports, { ...settings, timeZone })
-    return { ...decoded, notes: [...pagesWithoutLabNo.map(pageWithoutLabNoNote), ...decoded.notes] }
+    const decoded = yield* decodedReportsOf(reports, settings)
+    return {
+      ...decoded,
+      notes: [...pagesWithoutLabNo.map(pageWithoutLabNoNote), ...decoded.notes],
+      answeredDecodeDiagnosticQuestions: [
+        ...LifeLabsDecodeDiagnostics.ask({
+          pages,
+          reports,
+          healthCardProvince: settings.healthCardProvince,
+        }),
+        ...decoded.answeredDecodeDiagnosticQuestions,
+      ],
+    }
   })
 
 /**

@@ -1,7 +1,7 @@
-import { cn } from '@wildflowerhealthio/react-kitchen-sink'
+import { cn, useCopyToClipboard, type CopyOutcome } from '@wildflowerhealthio/react-kitchen-sink'
 import { StatusBadge } from '@wildflowerhealthio/react-tundraish'
 import type { ListedServer } from '@wildflowerhealthio/servers-core-js'
-import { type JSX, useEffect, useRef, useState } from 'react'
+import { type JSX, useRef } from 'react'
 
 import { formatInstant, statusSummary } from '../../../server-status-text.ts'
 import { useHiddenEnds } from './-hidden-ends.ts'
@@ -10,57 +10,11 @@ import styles from './-status-hero.module.css'
 /** How long the check mark shows once the domain is copied, in milliseconds. */
 const COPIED_MARK_MS = 1500
 
-/** Where copying the domain to the clipboard stands. */
-type CopyOutcome = 'idle' | 'copied' | 'refused'
-
 /** What the hero's live region announces for each copy outcome. */
 const COPY_ANNOUNCEMENT: Readonly<Record<CopyOutcome, string>> = {
   idle: '',
   copied: 'Copied',
   refused: 'The clipboard refused. Select the domain to copy it by hand.',
-}
-
-/** Where copying the domain stands, and how many times it has been copied. */
-interface CopyState {
-  readonly outcome: CopyOutcome
-  /** Counts each copy, so a copy made while the mark still shows starts it again. */
-  readonly copies: number
-}
-
-/** Copying `domain` to the clipboard: where it stands, and how to copy it. */
-interface DomainCopy extends CopyState {
-  readonly copy: () => Promise<void>
-}
-
-/**
- * Copies `domain` to the clipboard on request, `copied` for
- * {@link COPIED_MARK_MS} and then `idle` again, or `refused` until the next
- * try when the clipboard refuses.
- *
- * @remarks
- * The clipboard needs a focused, secure page and may still refuse; the domain
- * is on screen to copy by hand either way.
- */
-const useDomainCopy = (domain: string): DomainCopy => {
-  const [state, setState] = useState<CopyState>({ outcome: 'idle', copies: 0 })
-  useEffect(() => {
-    if (state.outcome !== 'copied') return undefined
-    const timer = setTimeout(() => {
-      setState(({ copies }) => ({ outcome: 'idle', copies }))
-    }, COPIED_MARK_MS)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [state])
-  const copy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(domain)
-      setState(({ copies }) => ({ outcome: 'copied', copies: copies + 1 }))
-    } catch {
-      setState(({ copies }) => ({ outcome: 'refused', copies }))
-    }
-  }
-  return { ...state, copy }
 }
 
 /** A check mark, drawn in the text's colour. */
@@ -88,7 +42,9 @@ const StatusHero = ({ server }: { readonly server: ListedServer.Type }): JSX.Ele
   const status = statusSummary(server.status)
   const domainRef = useRef<HTMLHeadingElement>(null)
   const hiddenEnds = useHiddenEnds(domainRef)
-  const { outcome, copies, copy } = useDomainCopy(server.domain)
+  const { outcome, copies, copy } = useCopyToClipboard(server.domain, {
+    copiedForMs: COPIED_MARK_MS,
+  })
   return (
     <section className={styles['status-hero']} aria-label="Status">
       <div className={styles['status-hero__title-row']}>

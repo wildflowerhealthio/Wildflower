@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { AuthedUntil } from '@wildflowerhealthio/react-kitchen-sink'
+import { AuthedExpiryUnknown, AuthedUntil } from '@wildflowerhealthio/react-kitchen-sink'
 import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 import { makeBearerAuthStateStore } from './client/bearer-auth-state-store.ts'
@@ -100,6 +100,28 @@ describe('logOutBearerSession', () => {
 
     // Assert
     expect(requests.seen).toEqual([])
+  })
+
+  it('should leave without calling a server that issued no bearer', async () => {
+    // Arrange
+    const store = makeBearerAuthStateStore(memoryStorage(), SERVER_URL_KEY)
+    store.writeSession({ serverUrl: 'https://open.example.org/fhir', bearer: undefined })
+    store.setAuthState(AuthedExpiryUnknown())
+    const requests = recordingFetch()
+    let left = false
+
+    // Act
+    await logOutBearerSession({
+      bearerStore: store,
+      fetch: requests.fetch,
+      leave: () => {
+        left = true
+      },
+    })
+
+    // Assert
+    expect(requests.seen).toEqual([])
+    expect(left).toBe(true)
   })
 
   it('should always address the logout endpoint directly under the server origin', async () => {

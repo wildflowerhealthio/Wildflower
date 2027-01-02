@@ -1,4 +1,14 @@
-import { Array as Arr, flow, Option, pipe, Predicate, Schema, String as Str, Struct } from 'effect'
+import {
+  Array as Arr,
+  flow,
+  Option,
+  pipe,
+  Predicate,
+  Record,
+  Schema,
+  String as Str,
+  Struct,
+} from 'effect'
 
 import {
   CodeableConcept,
@@ -242,8 +252,30 @@ const liftStrength = promoteExtension(
     }))
 )
 
+/**
+ * The Medication with no `versionId` or `lastUpdated` in its `meta`, and with
+ * no `meta` when it held nothing else.
+ *
+ * @remarks
+ * Carebook restamps `lastUpdated` on every read of the list, and a record's
+ * `contained` is compared whole on a later import, so a stamp kept here would
+ * make every prescription read as changed. R4 allows neither field on a
+ * contained resource (`dom-4`): it has no version of its own.
+ */
+const withoutVersionStamps = (medication: ContainedMedication): ContainedMedication => {
+  const { meta, ...withoutMeta } = medication
+  if (!Predicate.isRecord(meta)) return medication
+  const { versionId: _versionId, lastUpdated: _lastUpdated, ...unstamped } = meta
+  return Record.isEmptyRecord(unstamped) ? withoutMeta : { ...withoutMeta, meta: unstamped }
+}
+
 /** Every promotion on one contained Medication. */
-const promoteContainedMedication = flow(withContainedCanonicalDin, liftDescription, liftStrength)
+const promoteContainedMedication = flow(
+  withoutVersionStamps,
+  withContainedCanonicalDin,
+  liftDescription,
+  liftStrength
+)
 
 /**
  * Promote every `contained` Medication. Any other entry — another resource
@@ -254,8 +286,54 @@ const promoteContained = (contained: readonly unknown[]): readonly unknown[] =>
   Arr.map(contained, modifyIfDecodes(ContainedMedication, promoteContainedMedication))
 
 // ---------------------------------------------------------------------------
+// Reading a record's contained Medications, for the decode diagnostic questions
+// ---------------------------------------------------------------------------
+
+/** Each of `contained` that decodes as a Medication with a `code`, beside that code. */
+const containedMedicationsWithCodeOf = (
+  contained: readonly unknown[]
+): readonly { readonly medication: ContainedMedication; readonly code: WireCodeableConcept }[] =>
+  Arr.filterMap(contained, (entry) =>
+    Option.flatMap(decodeContainedMedication(entry), (medication) =>
+      Option.map(medication.code, (code) => ({ medication, code }))
+    )
+  )
+
+/** The `code` of each Medication of a record's `contained`, a Medication with none left out. */
+const containedMedicationCodesOf = (
+  contained: readonly unknown[]
+): readonly WireCodeableConcept[] =>
+  containedMedicationsWithCodeOf(contained).map(({ code }) => code)
+
+/** Whether a raw extension is at the `strength` url, whether or not its value reads. */
+const isAtStrengthUrl = Schema.is(
+  Schema.Struct({ url: Schema.Literal(CarebookExtension.MedicationStrength) })
+)
+
+/**
+ * Whether the strength of each contained Medication of a record that has a
+ * strength and a `code` was read: `true` where an ingredient holds a
+ * strength, a second copy of the extension left beside it or not; `false`
+ * where only its `strength` extension is there, as {@link liftStrength}
+ * leaves one that does not parse. A Medication with no `code` is left out,
+ * since the promotion stands down for want of one, whatever its strength.
+ */
+const strengthsReadOf = (contained: readonly unknown[]): readonly boolean[] =>
+  Arr.filterMap(containedMedicationsWithCodeOf(contained), ({ medication }) =>
+    (medication.ingredient ?? []).some(({ strength }) => Predicate.isNotNullable(strength))
+      ? Option.some(true)
+      : Option.liftPredicate(false, () => medication.extension?.some(isAtStrengthUrl) === true)
+  )
+
+// ---------------------------------------------------------------------------
 // Linking medication[x] to the contained Medication
 // ---------------------------------------------------------------------------
+
+/** A contained Medication `medication[x]` can be linked to: its `id` to point at, and its `code`. */
+interface LinkableMedication {
+  readonly id: string
+  readonly code: WireCodeableConcept
+}
 
 /** Where a contained Medication can be linked from: its `id`, and the label its `code` offers. */
 interface ContainedMedicationLink {
@@ -263,13 +341,19 @@ interface ContainedMedicationLink {
   readonly label: Option.Option<string>
 }
 
-/** The link to a contained Medication, when it has both an `id` to point at and a `code`. */
-const containedMedicationLink = (entry: unknown): Option.Option<ContainedMedicationLink> =>
+/** `entry` as a Medication that can be linked to, when it has both an `id` to point at and a `code`. */
+const linkableMedicationOf = (entry: unknown): Option.Option<LinkableMedication> =>
   pipe(
     decodeContainedMedication(entry),
-    Option.flatMap(({ id, code }) => Option.all({ id: Option.filter(id, Str.isNonEmpty), code })),
-    Option.map(({ id, code }) => ({ id, label: wireConceptLabel(code) }))
+    Option.flatMap(({ id, code }) => Option.all({ id: Option.filter(id, Str.isNonEmpty), code }))
   )
+
+/**
+ * The contained Medication `medication[x]` is linked to: the first of
+ * `contained` that can be.
+ */
+const linkedMedicationOf = (contained: readonly unknown[]): Option.Option<LinkableMedication> =>
+  Arr.findFirst(contained, linkableMedicationOf)
 
 /** Where `medicationReference` points today, when that is outside this resource. */
 const externalMedicationTarget = (request: MedicationRequest.Type): Option.Option<string> =>
@@ -345,7 +429,8 @@ const linkContainedMedication = (request: MedicationRequest.Type): MedicationReq
   pipe(
     request,
     Option.liftPredicate(medicationReferenceIsRetargetable),
-    Option.flatMap(({ contained }) => Arr.findFirst(contained, containedMedicationLink)),
+    Option.flatMap(({ contained }) => linkedMedicationOf(contained)),
+    Option.map(({ id, code }): ContainedMedicationLink => ({ id, label: wireConceptLabel(code) })),
     Option.map((link) => ({
       ...request,
       medicationReference: referenceToContained(request, link),
@@ -354,4 +439,10 @@ const linkContainedMedication = (request: MedicationRequest.Type): MedicationReq
     Option.getOrElse(() => request)
   )
 
-export { linkContainedMedication, promoteContained }
+export {
+  containedMedicationCodesOf,
+  linkContainedMedication,
+  linkedMedicationOf,
+  promoteContained,
+  strengthsReadOf,
+}

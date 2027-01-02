@@ -108,7 +108,7 @@ const expectedRequest = decodeRequest({
   resourceType: 'MedicationRequest',
   identifier: [
     { system: ShoppersIdentifierSystem.PrescriptionId, value: 'rx-uuid-1' },
-    { system: ShoppersIdentifierSystem.PrescriptionNumber, value: '998877' },
+    { type: { text: 'Prescription number' }, value: '998877' },
   ],
   status: 'active',
   intent: 'order',
@@ -131,7 +131,7 @@ const expectedRequest = decodeRequest({
   },
   note: [{ text: 'Contact your Pharmacy Team for more details' }],
   priorPrescription: {
-    identifier: { system: ShoppersIdentifierSystem.PrescriptionNumber, value: '5994285' },
+    identifier: { type: { text: 'Prescription number' }, value: '5994285' },
   },
   authoredOn: '2026-01-10T00:00:00Z',
   dosageInstruction: [{ text: 'Take one tablet daily' }],

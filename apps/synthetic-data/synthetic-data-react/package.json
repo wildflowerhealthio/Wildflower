@@ -44,6 +44,7 @@
     "@wildflowerhealthio/smart-app-core": "workspace:*",
     "@wildflowerhealthio/smart-app-react": "workspace:*",
     "@wildflowerhealthio/synthetic-data-core-js": "workspace:*",
+    "@wildflowerhealthio/synthetic-data-published-snapshot": "workspace:*",
     "effect": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
@@ -63,6 +64,7 @@
     "@wildflowerhealthio/smart-app-core": "workspace:*",
     "@wildflowerhealthio/smart-app-react": "workspace:*",
     "@wildflowerhealthio/synthetic-data-core-js": "workspace:*",
+    "@wildflowerhealthio/synthetic-data-published-snapshot": "workspace:*",
     "effect": "catalog:",
     "react": "catalog:"
   }

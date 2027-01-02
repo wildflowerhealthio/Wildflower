@@ -1,0 +1,44 @@
+/*
+ * A ring 14px across inside its 2px line, about a line of a button's label,
+ * open on its right, turning in the current colour. Inline-block, so it
+ * takes its size and turns in any line; it does not shrink in a flex row
+ * beside the label.
+ */
+.inline-spinner {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: inline-spinner-turn 0.7s linear infinite;
+}
+
+/*
+ * In a control with `widestLabel(...)`'s props, whose label is a line of
+ * text: the ring sits `--space-4` before the words with its middle at the
+ * middle of their capitals, and the line that holds the busy label's width
+ * starts after as much room as the ring (its 14px and its line on each
+ * side) and that space take.
+ */
+:global([data-widest-labels]) > .inline-spinner {
+  margin-inline-end: var(--space-4);
+  vertical-align: -4px;
+}
+
+:global([data-widest-busy-label])::before {
+  text-indent: calc(14px + 2 * 2px + var(--space-4));
+}
+
+@keyframes inline-spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inline-spinner {
+    animation: none;
+  }
+}

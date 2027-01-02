@@ -1,0 +1,6502 @@
+{
+  "about": "What order a search answers in, and how it pages.",
+  "exchanges": [
+    {
+      "name": "store Patient/ana",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ana",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/ana/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "ana",
+          "name": [
+            {
+              "family": "Björnsson",
+              "given": [
+                "Ana",
+                "Lu"
+              ]
+            }
+          ],
+          "birthDate": "1980-02-03",
+          "identifier": [
+            {
+              "system": "urn:example:mrn",
+              "value": "V1"
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Patient/ben",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/ben",
+        "json": {
+          "resourceType": "Patient",
+          "id": "ben",
+          "name": [
+            {
+              "family": "Smith",
+              "given": [
+                "Ben"
+              ]
+            }
+          ],
+          "birthDate": "1980"
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/ben/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "ben",
+          "name": [
+            {
+              "family": "Smith",
+              "given": [
+                "Ben"
+              ]
+            }
+          ],
+          "birthDate": "1980",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Patient/cal",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/cal",
+        "json": {
+          "resourceType": "Patient",
+          "id": "cal",
+          "name": [
+            {
+              "family": "Smithson"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/cal/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "cal",
+          "name": [
+            {
+              "family": "Smithson"
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Patient/dee",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/dee",
+        "json": {
+          "resourceType": "Patient",
+          "id": "dee",
+          "name": [
+            {
+              "family": "de Vries"
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/dee/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "dee",
+          "name": [
+            {
+              "family": "de Vries"
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Patient/eli",
+      "request": {
+        "method": "PUT",
+        "target": "Patient/eli",
+        "json": {
+          "resourceType": "Patient",
+          "id": "eli",
+          "name": [
+            {
+              "family": "Émond",
+              "given": [
+                "Ann"
+              ]
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Patient/eli/_history/1",
+        "body": {
+          "resourceType": "Patient",
+          "id": "eli",
+          "name": [
+            {
+              "family": "Émond",
+              "given": [
+                "Ann"
+              ]
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Observation/m-jan-2",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/m-jan-2",
+        "json": {
+          "resourceType": "Observation",
+          "id": "m-jan-2",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2024-01-02"
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/m-jan-2/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "m-jan-2",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2024-01-02",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Observation/c-jan-1-morning",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/c-jan-1-morning",
+        "json": {
+          "resourceType": "Observation",
+          "id": "c-jan-1-morning",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "height"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2024-01-01T10:00:00Z"
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/c-jan-1-morning/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "c-jan-1-morning",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "height"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2024-01-01T10:00:00Z",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Observation/x-undated",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/x-undated",
+        "json": {
+          "resourceType": "Observation",
+          "id": "x-undated",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          }
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/x-undated/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "x-undated",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Observation/a-jan-2",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/a-jan-2",
+        "json": {
+          "resourceType": "Observation",
+          "id": "a-jan-2",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2024-01-02"
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/a-jan-2/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "a-jan-2",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2024-01-02",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Observation/t-year-2023",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/t-year-2023",
+        "json": {
+          "resourceType": "Observation",
+          "id": "t-year-2023",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2023"
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/t-year-2023/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "t-year-2023",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2023",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Observation/b-jan-2-late-offset",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/b-jan-2-late-offset",
+        "json": {
+          "resourceType": "Observation",
+          "id": "b-jan-2-late-offset",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+          "category": [
+            {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                  "code": "laboratory"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/b-jan-2-late-offset/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "b-jan-2-late-offset",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+          "category": [
+            {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                  "code": "laboratory"
+                }
+              ]
+            }
+          ],
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Observation/k-january-period",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/k-january-period",
+        "json": {
+          "resourceType": "Observation",
+          "id": "k-january-period",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectivePeriod": {
+            "start": "2024-01-01",
+            "end": "2024-02-01"
+          }
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/k-january-period/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "k-january-period",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectivePeriod": {
+            "start": "2024-01-01",
+            "end": "2024-02-01"
+          },
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Observation/e-open-end",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/e-open-end",
+        "json": {
+          "resourceType": "Observation",
+          "id": "e-open-end",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectivePeriod": {
+            "start": "2023-06-01"
+          }
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/e-open-end/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "e-open-end",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectivePeriod": {
+            "start": "2023-06-01"
+          },
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Observation/f-open-start",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/f-open-start",
+        "json": {
+          "resourceType": "Observation",
+          "id": "f-open-start",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectivePeriod": {
+            "end": "2023-07-01"
+          }
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/f-open-start/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "f-open-start",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectivePeriod": {
+            "end": "2023-07-01"
+          },
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "store Observation/other-patient",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/other-patient",
+        "json": {
+          "resourceType": "Observation",
+          "id": "other-patient",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ben"
+          },
+          "effectiveDateTime": "2024-01-02"
+        }
+      },
+      "answer": {
+        "status": 201,
+        "eTag": "W/\"1\"",
+        "lastModified": "<time>",
+        "location": "https://fhir.example/Observation/other-patient/_history/1",
+        "body": {
+          "resourceType": "Observation",
+          "id": "other-patient",
+          "status": "final",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "weight"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ben"
+          },
+          "effectiveDateTime": "2024-01-02",
+          "meta": {
+            "versionId": "1",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "unsorted",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an older record is updated",
+      "request": {
+        "method": "PUT",
+        "target": "Observation/c-jan-1-morning",
+        "json": {
+          "resourceType": "Observation",
+          "id": "c-jan-1-morning",
+          "status": "amended",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "height"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2024-01-01T10:00:00Z"
+        }
+      },
+      "answer": {
+        "status": 200,
+        "eTag": "W/\"2\"",
+        "lastModified": "<time>",
+        "location": null,
+        "body": {
+          "resourceType": "Observation",
+          "id": "c-jan-1-morning",
+          "status": "amended",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "height"
+              }
+            ]
+          },
+          "subject": {
+            "reference": "Patient/ana"
+          },
+          "effectiveDateTime": "2024-01-01T10:00:00Z",
+          "meta": {
+            "versionId": "2",
+            "lastUpdated": "<time>"
+          }
+        }
+      }
+    },
+    {
+      "name": "unsorted, after an update",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "oldest first",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_sort=date"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "newest first",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_sort=-date"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-date"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by id",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_sort=_id"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=_id"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by id, descending",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_sort=-_id"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-_id"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "last updated first",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_sort=-_lastUpdated"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-_lastUpdated"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by code, then newest first",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_sort=code,-date"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=code%2C-date"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by code, then newest first, four a page",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_sort=code,-date&_count=4"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=code%2C-date&_count=4"
+            },
+            {
+              "relation": "next",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=code%2C-date&_count=4&_offset=4"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=code%2C-date&_count=4"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the second page by two keys",
+      "request": {
+        "method": "GET",
+        "target": "<next page>"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=code%2C-date&_count=4&_offset=4"
+            },
+            {
+              "relation": "next",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=code%2C-date&_count=4&_offset=8"
+            },
+            {
+              "relation": "previous",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=code%2C-date&_count=4&_offset=0"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=code%2C-date&_count=4"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the last page by two keys",
+      "request": {
+        "method": "GET",
+        "target": "<next page>"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=code%2C-date&_count=4&_offset=8"
+            },
+            {
+              "relation": "previous",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=code%2C-date&_count=4&_offset=4"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=code%2C-date&_count=4"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by a parameter the type lacks",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_sort=colour"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=colour"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "search": {
+                "mode": "outcome"
+              },
+              "resource": {
+                "resourceType": "OperationOutcome",
+                "issue": [
+                  {
+                    "severity": "warning",
+                    "code": "not-supported",
+                    "details": {
+                      "text": "_sort parameter 'colour' is not a search parameter of Observation; results are ordered by id instead"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by a name, families and given names alike",
+      "request": {
+        "method": "GET",
+        "target": "Patient?_sort=name"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Patient?_sort=name"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Patient/ana",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ana",
+                "name": [
+                  {
+                    "family": "Björnsson",
+                    "given": [
+                      "Ana",
+                      "Lu"
+                    ]
+                  }
+                ],
+                "birthDate": "1980-02-03",
+                "identifier": [
+                  {
+                    "system": "urn:example:mrn",
+                    "value": "V1"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/eli",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "eli",
+                "name": [
+                  {
+                    "family": "Émond",
+                    "given": [
+                      "Ann"
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/ben",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ben",
+                "name": [
+                  {
+                    "family": "Smith",
+                    "given": [
+                      "Ben"
+                    ]
+                  }
+                ],
+                "birthDate": "1980",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/cal",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "cal",
+                "name": [
+                  {
+                    "family": "Smithson"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/dee",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "dee",
+                "name": [
+                  {
+                    "family": "de Vries"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by a name, descending",
+      "request": {
+        "method": "GET",
+        "target": "Patient?_sort=-name"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Patient?_sort=-name"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Patient/eli",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "eli",
+                "name": [
+                  {
+                    "family": "Émond",
+                    "given": [
+                      "Ann"
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/dee",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "dee",
+                "name": [
+                  {
+                    "family": "de Vries"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/cal",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "cal",
+                "name": [
+                  {
+                    "family": "Smithson"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/ben",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ben",
+                "name": [
+                  {
+                    "family": "Smith",
+                    "given": [
+                      "Ben"
+                    ]
+                  }
+                ],
+                "birthDate": "1980",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/ana",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ana",
+                "name": [
+                  {
+                    "family": "Björnsson",
+                    "given": [
+                      "Ana",
+                      "Lu"
+                    ]
+                  }
+                ],
+                "birthDate": "1980-02-03",
+                "identifier": [
+                  {
+                    "system": "urn:example:mrn",
+                    "value": "V1"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by family name, descending",
+      "request": {
+        "method": "GET",
+        "target": "Patient?_sort=-family"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Patient?_sort=-family"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Patient/eli",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "eli",
+                "name": [
+                  {
+                    "family": "Émond",
+                    "given": [
+                      "Ann"
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/dee",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "dee",
+                "name": [
+                  {
+                    "family": "de Vries"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/cal",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "cal",
+                "name": [
+                  {
+                    "family": "Smithson"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/ben",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ben",
+                "name": [
+                  {
+                    "family": "Smith",
+                    "given": [
+                      "Ben"
+                    ]
+                  }
+                ],
+                "birthDate": "1980",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/ana",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ana",
+                "name": [
+                  {
+                    "family": "Björnsson",
+                    "given": [
+                      "Ana",
+                      "Lu"
+                    ]
+                  }
+                ],
+                "birthDate": "1980-02-03",
+                "identifier": [
+                  {
+                    "system": "urn:example:mrn",
+                    "value": "V1"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by family name",
+      "request": {
+        "method": "GET",
+        "target": "Patient?_sort=family"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Patient?_sort=family"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Patient/ana",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ana",
+                "name": [
+                  {
+                    "family": "Björnsson",
+                    "given": [
+                      "Ana",
+                      "Lu"
+                    ]
+                  }
+                ],
+                "birthDate": "1980-02-03",
+                "identifier": [
+                  {
+                    "system": "urn:example:mrn",
+                    "value": "V1"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/ben",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ben",
+                "name": [
+                  {
+                    "family": "Smith",
+                    "given": [
+                      "Ben"
+                    ]
+                  }
+                ],
+                "birthDate": "1980",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/cal",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "cal",
+                "name": [
+                  {
+                    "family": "Smithson"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/dee",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "dee",
+                "name": [
+                  {
+                    "family": "de Vries"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/eli",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "eli",
+                "name": [
+                  {
+                    "family": "Émond",
+                    "given": [
+                      "Ann"
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by birthdate",
+      "request": {
+        "method": "GET",
+        "target": "Patient?_sort=birthdate"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Patient?_sort=birthdate"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Patient/ben",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ben",
+                "name": [
+                  {
+                    "family": "Smith",
+                    "given": [
+                      "Ben"
+                    ]
+                  }
+                ],
+                "birthDate": "1980",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/ana",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ana",
+                "name": [
+                  {
+                    "family": "Björnsson",
+                    "given": [
+                      "Ana",
+                      "Lu"
+                    ]
+                  }
+                ],
+                "birthDate": "1980-02-03",
+                "identifier": [
+                  {
+                    "system": "urn:example:mrn",
+                    "value": "V1"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/cal",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "cal",
+                "name": [
+                  {
+                    "family": "Smithson"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/dee",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "dee",
+                "name": [
+                  {
+                    "family": "de Vries"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/eli",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "eli",
+                "name": [
+                  {
+                    "family": "Émond",
+                    "given": [
+                      "Ann"
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by birthdate, descending",
+      "request": {
+        "method": "GET",
+        "target": "Patient?_sort=-birthdate"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Patient?_sort=-birthdate"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Patient/ben",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ben",
+                "name": [
+                  {
+                    "family": "Smith",
+                    "given": [
+                      "Ben"
+                    ]
+                  }
+                ],
+                "birthDate": "1980",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/ana",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "ana",
+                "name": [
+                  {
+                    "family": "Björnsson",
+                    "given": [
+                      "Ana",
+                      "Lu"
+                    ]
+                  }
+                ],
+                "birthDate": "1980-02-03",
+                "identifier": [
+                  {
+                    "system": "urn:example:mrn",
+                    "value": "V1"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/cal",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "cal",
+                "name": [
+                  {
+                    "family": "Smithson"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/dee",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "dee",
+                "name": [
+                  {
+                    "family": "de Vries"
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Patient/eli",
+              "resource": {
+                "resourceType": "Patient",
+                "id": "eli",
+                "name": [
+                  {
+                    "family": "Émond",
+                    "given": [
+                      "Ann"
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "newest first, three a page",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_sort=-date&_count=3"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-date&_count=3"
+            },
+            {
+              "relation": "next",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-date&_count=3&_cursor=<cursor>"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-date&_count=3"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the second page, newest first",
+      "request": {
+        "method": "GET",
+        "target": "<next page>"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-date&_count=3&_cursor=<cursor>"
+            },
+            {
+              "relation": "next",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-date&_count=3&_cursor=<cursor>"
+            },
+            {
+              "relation": "previous",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-date&_count=3&_cursor=<cursor>"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-date&_count=3"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the last page, newest first",
+      "request": {
+        "method": "GET",
+        "target": "<next page>"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-date&_count=3&_cursor=<cursor>"
+            },
+            {
+              "relation": "previous",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-date&_count=3&_cursor=<cursor>"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=-date&_count=3"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "oldest first, five a page",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_sort=date&_count=5"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=5"
+            },
+            {
+              "relation": "next",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=5&_cursor=<cursor>"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=5"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the last page, oldest first",
+      "request": {
+        "method": "GET",
+        "target": "<next page>"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=5&_cursor=<cursor>"
+            },
+            {
+              "relation": "previous",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=5&_cursor=<cursor>"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=5"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "unsorted, five a page",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_count=5"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_count=5"
+            },
+            {
+              "relation": "next",
+              "url": "https://fhir.example/Observation?patient=ana&_count=5&_cursor=<cursor>"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Observation?patient=ana&_count=5"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the last page, unsorted",
+      "request": {
+        "method": "GET",
+        "target": "<next page>"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_count=5&_cursor=<cursor>"
+            },
+            {
+              "relation": "previous",
+              "url": "https://fhir.example/Observation?patient=ana&_count=5&_cursor=<cursor>"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Observation?patient=ana&_count=5"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a page that holds every match",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_sort=date&_count=9"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=9"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a page of none",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_count=0"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_count=0"
+            }
+          ],
+          "entry": []
+        }
+      }
+    },
+    {
+      "name": "a count that is no number",
+      "request": {
+        "method": "GET",
+        "target": "Observation?patient=ana&_count=many"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_count=many"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "by form, five a page",
+      "request": {
+        "method": "POST",
+        "target": "Observation/_search",
+        "form": "patient=ana&_sort=date&_count=5"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=5"
+            },
+            {
+              "relation": "next",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=5&_cursor=<cursor>"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=5"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/f-open-start",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "f-open-start",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "end": "2023-07-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/t-year-2023",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "t-year-2023",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2023",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/e-open-end",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "e-open-end",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2023-06-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/k-january-period",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "k-january-period",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectivePeriod": {
+                  "start": "2024-01-01",
+                  "end": "2024-02-01"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/c-jan-1-morning",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "c-jan-1-morning",
+                "status": "amended",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "height"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-01T10:00:00Z",
+                "meta": {
+                  "versionId": "2",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the last page of a search by form",
+      "request": {
+        "method": "GET",
+        "target": "<next page>"
+      },
+      "answer": {
+        "status": 200,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
+        "body": {
+          "resourceType": "Bundle",
+          "type": "searchset",
+          "link": [
+            {
+              "relation": "self",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=5&_cursor=<cursor>"
+            },
+            {
+              "relation": "previous",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=5&_cursor=<cursor>"
+            },
+            {
+              "relation": "first",
+              "url": "https://fhir.example/Observation?patient=ana&_sort=date&_count=5"
+            }
+          ],
+          "entry": [
+            {
+              "fullUrl": "https://fhir.example/Observation/a-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "a-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/m-jan-2",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "m-jan-2",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02",
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/b-jan-2-late-offset",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "b-jan-2-late-offset",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "effectiveDateTime": "2024-01-02T23:30:00-05:00",
+                "category": [
+                  {
+                    "coding": [
+                      {
+                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                        "code": "laboratory"
+                      }
+                    ]
+                  }
+                ],
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            },
+            {
+              "fullUrl": "https://fhir.example/Observation/x-undated",
+              "resource": {
+                "resourceType": "Observation",
+                "id": "x-undated",
+                "status": "final",
+                "code": {
+                  "coding": [
+                    {
+                      "system": "http://loinc.org",
+                      "code": "weight"
+                    }
+                  ]
+                },
+                "subject": {
+                  "reference": "Patient/ana"
+                },
+                "meta": {
+                  "versionId": "1",
+                  "lastUpdated": "<time>"
+                }
+              },
+              "search": {
+                "mode": "match"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

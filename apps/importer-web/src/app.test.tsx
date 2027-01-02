@@ -5,20 +5,16 @@ import {
   HAR_ARCHIVE_CODE,
   WEB_TRACE_CODE_SYSTEM,
 } from '@wildflowerhealthio/har-importer-core/source-file'
-import { emitHar, HarFromJson } from '@wildflowerhealthio/http-archive'
-import { COMPLETE_HEADING, PREVIEW_HEADING } from '@wildflowerhealthio/importer-react'
-import type { TraceBody } from '@wildflowerhealthio/web-trace-core'
-import {
-  CAPTURE_FLOOR,
-  jsonBody,
-  traceExchange,
-} from '@wildflowerhealthio/web-trace-core/test-helpers'
+import { COMPLETE_HEADING, IMPORT_PLAN_KICKER } from '@wildflowerhealthio/importer-react'
 import { DateTime, Effect, Layer, Schema } from 'effect'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
 import {
   currentRoute,
+  harFile,
   pageAt,
+  searchsetOf,
+  RECOGNIZED_HAR,
   renderImporterApp,
   stubPageBrowserApis,
 } from './importer-app.test-helpers.ts'
@@ -43,7 +39,7 @@ import {
  *   the recorded write log names exactly the resource types that string (and the
  *   authorization server seed beside it) allows.
  *
- * The opt-in seam itself — zero writes to reach a preview, source file before
+ * The opt-in seam itself — zero writes to reach the import plan, source file before
  * resources, `meta.source` on each write — is `importer-react`'s
  * `importer-screen.test.tsx`. What is re-asserted here is only the ordering that
  * the app's own transport makes observable.
@@ -55,24 +51,8 @@ const ACCESS_TOKEN = 'tok-abc'
 /** Every request the stub transport saw, in order. */
 let recorded: RecordedRequest[] = []
 
-/**
- * jsdom's `TextEncoder` hands back a `Uint8Array` from a realm the source file codec's
- * `Uint8ArrayFromSelf` schema rejects on `instanceof` — a purely jsdom artifact,
- * since a browser has one realm and a real capture's bytes always satisfy the
- * check. Re-wrapping the encoder's output through the ambient `Uint8Array`
- * reproduces the single-realm behaviour the confirm step's local-upload encode
- * has in a browser (the same workaround `importer-screen.test.tsx` carries).
- */
-const AmbientTextEncoder = globalThis.TextEncoder
-class RealmSafeTextEncoder extends AmbientTextEncoder {
-  override encode(input?: string): Uint8Array<ArrayBuffer> {
-    return new Uint8Array(super.encode(input))
-  }
-}
-
 beforeEach(() => {
   recorded = []
-  vi.stubGlobal('TextEncoder', RealmSafeTextEncoder)
   return stubPageBrowserApis()
 })
 
@@ -81,24 +61,25 @@ afterEach(() => {
 })
 
 describe('ImporterApp', () => {
-  it('should import a picked source file end to end, writing nothing before the confirm', async () => {
+  it('should import a picked source file end to end, writing nothing before Import', async () => {
     // Arrange — nothing on the server yet; the HAR comes off the local disk
     mount({})
 
-    // Act — pick a recognized HAR through the OS picker
+    // Act — choose a recognized HAR through the OS picker, and continue
     await userEvent.upload(
       await screen.findByLabelText('Import file'),
       harFile('portal-session.har')
     )
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue with 1 file' }))
 
-    // Assert — the preview is up and NOT ONE write went out to reach it
+    // Assert — the import plan is up and NOT ONE write went out to reach it
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: PREVIEW_HEADING })).toBeDefined()
+      expect(screen.getByText(IMPORT_PLAN_KICKER)).toBeDefined()
     })
     expect(writes()).toHaveLength(0)
 
-    // Act — confirm (one Patient + two Observations + the source-file source file)
-    await userEvent.click(screen.getByRole('button', { name: /Import 4 resources/ }))
+    // Act — import (the source file, one Patient and two Observations)
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }))
 
     // Assert — the import completes, and the source file create lands before the
     // first resource write, so every written resource can name it
@@ -149,16 +130,16 @@ describe('ImporterApp', () => {
     // Arrange — one source file already on the server, carrying the recognized HAR
     mount({ sourceFiles: [{ id: 'archive-1', fileName: 'server-session.har' }] })
 
-    // Act — select it in the server list, pick it as the batch's source,
-    // then confirm
+    // Act — tick it in the server list, continue with it as the batch,
+    // then import
     await userEvent.click(
       await screen.findByRole('checkbox', { name: 'Select server-session.har' })
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Use selected as source' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continue with 1 file' }))
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: PREVIEW_HEADING })).toBeDefined()
+      expect(screen.getByText(IMPORT_PLAN_KICKER)).toBeDefined()
     })
-    await userEvent.click(screen.getByRole('button', { name: /Import 4 resources/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }))
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: COMPLETE_HEADING })).toBeDefined()
     })
@@ -340,78 +321,6 @@ const resourceTypeOf = (url: string): string => {
   return segments[segments.length - 2] ?? ''
 }
 
-/** A stored FHIR-JSON body, as the capture side would hold it. */
-const storedJson = (value: unknown): TraceBody => ({
-  _tag: 'StoredBody',
-  contentType: 'application/fhir+json',
-  data: jsonBody(value),
-  size: JSON.stringify(value).length,
-  hash: 'RBNvo1WzZ4oRRq0W9+hknpT7T8If536DEMBg9hyq/4o=',
-})
-
-/** A minimal FHIR searchset wrapping the given resources. */
-const searchsetOf = (...resources: readonly unknown[]): Record<string, unknown> => ({
-  resourceType: 'Bundle',
-  type: 'searchset',
-  total: resources.length,
-  entry: resources.map((resource) => ({ resource })),
-})
-
-/**
- * A HAR the `fhir-r4` source recognizes: a Patient read and an Observation
- * searchset off one server, built through `web-trace-core`'s own `emitHar` so it
- * is shaped exactly like a real capture. Previews to 1 Patient + 2 Observations
- * about that Patient, so none is left out as naming no patient.
- */
-const RECOGNIZED_HAR: string = Effect.runSync(
-  Schema.encode(HarFromJson)(
-    emitHar(
-      [
-        traceExchange({
-          requestId: 'req-0',
-          url: 'https://r4.example.org/baseR4/Patient/pat-7?_format=json',
-          headers: [['content-type', 'application/fhir+json']],
-          body: storedJson({ resourceType: 'Patient', id: 'pat-7' }),
-          startedAtMillis: CAPTURE_FLOOR,
-        }),
-        traceExchange({
-          requestId: 'req-1',
-          url: 'https://r4.example.org/baseR4/Observation?subject%3APatient=pat-7&_count=250',
-          headers: [['content-type', 'application/fhir+json']],
-          body: storedJson(
-            searchsetOf(
-              {
-                resourceType: 'Observation',
-                id: 'obs-1',
-                status: 'final',
-                code: { text: 'Weight' },
-                subject: { reference: 'Patient/pat-7' },
-              },
-              {
-                resourceType: 'Observation',
-                id: 'obs-2',
-                status: 'final',
-                code: { text: 'Height' },
-                subject: { reference: 'Patient/pat-7' },
-              }
-            )
-          ),
-          startedAtMillis: CAPTURE_FLOOR + 1000,
-        }),
-      ],
-      { sessionId: 'test-session' }
-    )
-  )
-  // `emitHar` writes `request.method: 'UNKNOWN'` (the capture side never
-  // observed a verb); rewrite the wire so the FHIR pool's `verb: ['GET']`
-  // matchers claim these entries, mirroring what a real capture that
-  // observed the method would carry through.
-).replaceAll('"method":"UNKNOWN"', '"method":"GET"')
-
-/** A recognized-HAR `File`, for the OS-picker (`upload`) path. */
-const harFile = (name: string): File =>
-  new File([RECOGNIZED_HAR], name, { type: 'application/json' })
-
 /** Text as base64, the way the source file codec stores the file's bytes. */
 const base64 = Schema.encodeSync(Schema.StringFromBase64)
 
@@ -465,11 +374,11 @@ const recordingServer = (
       const authorization = request.headers['authorization']
 
       // A `POST /` at the FHIR base with a Bundle body is `fhir-r4`'s
-      // bundle-submit (a batch of PUT entries from persistBatchBundle, or a
-      // batch of GET entries from classifyAgainstServer). Unwrap: record each
-      // entry as its own request, mirror the batch-response. This keeps
-      // `writes()` / `isResourceWrite` seeing one recorded request per
-      // resource operation.
+      // bundle-submit (the import's transaction of PUT entries, or the batch
+      // of GET entries reading what is stored under the ids it would write).
+      // Unwrap: record each entry as its own request, mirror the
+      // batch-response. This keeps `writes()` / `isResourceWrite` seeing one
+      // recorded request per resource operation.
       if (
         request.method === 'POST' &&
         (request.url === `${SERVER_URL}/` || request.url === SERVER_URL)
@@ -621,13 +530,12 @@ const mount = (config: {
 const importOneSourceFile = async (): Promise<void> => {
   mount({})
   await userEvent.upload(await screen.findByLabelText('Import file'), harFile('portal-session.har'))
+  await userEvent.click(await screen.findByRole('button', { name: 'Continue with 1 file' }))
   await waitFor(() => {
-    expect(screen.getByRole('heading', { name: PREVIEW_HEADING })).toBeDefined()
+    expect(screen.getByText(IMPORT_PLAN_KICKER)).toBeDefined()
   })
-  // One Patient + two Observations + the source-file source file (a local pick
-  // creates its own DocumentReference; a server-sourced HAR reuses the existing
-  // one and previews only the three extracted resources).
-  await userEvent.click(screen.getByRole('button', { name: /Import 4 resources/ }))
+  // The source file, one Patient and two Observations, all new.
+  await userEvent.click(screen.getByRole('button', { name: 'Import' }))
   await waitFor(() => {
     expect(screen.getByRole('heading', { name: COMPLETE_HEADING })).toBeDefined()
   })

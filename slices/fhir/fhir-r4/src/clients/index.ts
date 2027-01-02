@@ -1,13 +1,11 @@
 export {
-  classifyAgainstServer,
-  compareWithStoredCopy,
-  type DiffStatus,
+  encodedFieldsOf,
+  hasValue,
   normalizedEncode,
-  resetFieldToServer,
+  normalizedFieldsOf,
   SERVER_MANAGED_META_FIELDS,
-  type ServerComparison,
   withoutServerManagedMeta,
-} from './classify-against-server.ts'
+} from './normalized-encode.ts'
 export {
   diffJson,
   formatPath,
@@ -22,7 +20,7 @@ export * as ResourceWrite from './resource-write.ts'
 export {
   matchesIn,
   MatchWithoutResource,
-  NEXT_RELATION,
+  NextLinkWithoutCursor,
   nextPageToken,
   CURSOR_PARAM,
   type PageLink,
@@ -35,37 +33,34 @@ export {
 } from './search-pages.ts'
 export {
   distinctByReference,
+  type ListedWhere,
   searchAllOfType,
   type SearchableResource,
   type SearchableResourceType,
   searchByIdentifiers,
   type SearchFailure,
+  type SearchPage,
+  searchPageOfType,
   searchPagesOfType,
-  type SearchParamsByType,
 } from './search-by-type.ts'
 export {
-  type BatchSearch,
-  type BatchSearchFailure,
-  BatchSearchRejected,
+  BatchReadAnsweredAnotherResource,
+  type BatchReadFailure,
+  BatchReadRejected,
   type BatchSubmitFailure,
-  searchInBatch,
-} from './search-in-batch.ts'
+  readInBatch,
+} from './read-in-batch.ts'
 export {
   FhirR4ResourcesHttpApiClient,
   type FhirR4ResourcesHttpApiClientShape,
 } from './fhir-r4-resources-http-api-client.ts'
+export * as EntryOutcome from './persist-bundle/entry-outcome.ts'
 export {
   BatchEntriesRejected,
-  type BatchEntryOutcome,
-  groupByStatus,
-  NO_RESPONSE_STATUS,
   persistBatchBundle,
   persistBatchBundleOrFail,
   persistTransactionBundle,
-  statusOk,
-  type StatusGroup,
-  type WriteIssue,
-} from './persist-batch-bundle.ts'
+} from './persist-bundle/persist-bundle.ts'
 export {
   describeResource,
   persistResources,
@@ -74,6 +69,12 @@ export {
   WRITE_CONCURRENCY,
 } from './persist-resources.ts'
 export { upsertResource, UnsupportedFhirResourceTypeError } from './upsert-resource.ts'
+export { gradeCandidatesByIdentifier, gradeCandidates } from './grade-candidates.ts'
+export { matchingPairsAmong, type MatchingPair } from './matching-pairs-among.ts'
+export * as EvidenceOfDifferentEntities from './evidence-of-different-entities.ts'
+export * as MatchBasis from './match-basis.ts'
+export * as PatientOfQuery from './patient-of-query.ts'
 export * as MatchGrade from './match-grade.ts'
+export * as IdentifierUnion from './identifier-union.ts'
 export * as MatchQuery from './match-query.ts'
 export * as ResourceMatch from './resource-match.ts'

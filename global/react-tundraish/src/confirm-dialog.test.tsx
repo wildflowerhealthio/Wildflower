@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import * as fc from 'fast-check'
+import { FastCheck as fc } from 'effect'
 import { useState, type JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -44,6 +44,14 @@ describe('ConfirmDialog', () => {
     expect(screen.getByText('Revoke access for "SMART Growth Chart"?')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Revoke' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDefined()
+  })
+
+  it('should label the button that says no as the caller words it', () => {
+    renderConfirm({ cancelLabel: 'Go back' })
+
+    expect(
+      ['Cancel', 'Go back'].map((name) => screen.queryAllByRole('button', { name }).length)
+    ).toEqual([0, 1])
   })
 
   it('should call onConfirm when the confirm button is clicked', () => {
@@ -219,6 +227,7 @@ const restoreOrDelete = (
 interface ConfirmOverrides {
   readonly confirmLabel?: string
   readonly confirmText?: string
+  readonly cancelLabel?: string
   readonly destructive?: boolean
   readonly pending?: boolean
   readonly onConfirm?: () => void
@@ -229,6 +238,7 @@ interface ConfirmOverrides {
 const renderConfirm = ({
   confirmLabel = 'Revoke',
   confirmText,
+  cancelLabel,
   destructive = true,
   pending = false,
   onConfirm = vi.fn(),
@@ -242,6 +252,7 @@ const renderConfirm = ({
       destructive={destructive}
       pending={pending}
       confirmText={confirmText}
+      cancelLabel={cancelLabel}
       onConfirm={onConfirm}
       onCancel={onCancel}
     >

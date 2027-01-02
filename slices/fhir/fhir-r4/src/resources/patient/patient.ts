@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option, Schema } from 'effect'
+import { DateTime, Effect, Match, Option, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -20,6 +20,7 @@ import {
   ContactPoint,
   DomainResource,
   HumanName,
+  HumanNameAgreement,
   IdentifierAndReference,
 } from '../../data-types/index.ts'
 import * as PatientCommunication from './patient-communication.ts'
@@ -265,5 +266,55 @@ const demographics = (patient: Type): Effect.Effect<Demographics> =>
     }
   })
 
-export { demographics, PatientSchema as Schema }
+/**
+ * Whether `first` and `second` are born on different days: both state a
+ * birth date, and the two differ. One that states none is born on no day
+ * known to differ.
+ */
+const areBornOnDifferentDays = (first: Type, second: Type): boolean =>
+  first.birthDate !== null && second.birthDate !== null && first.birthDate !== second.birthDate
+
+/** Whether `first` and `second` are born on the same day: both state a birth date, and the two are equal. */
+const areBornOnSameDay = (first: Type, second: Type): boolean =>
+  first.birthDate !== null && first.birthDate === second.birthDate
+
+/**
+ * What a patient's name agrees with a stored one on: `FamilyAndGiven` when
+ * the family names are equal and the stored name has every given name the
+ * query's has (at least one); `FamilyOnly` when the family names are equal
+ * and the given names are not so covered; `GivenOnly` when the family names
+ * differ and any given name is shared; `None` when they agree on nothing.
+ */
+const agreementOfNames: HumanNameAgreement.AgreementOfNames = (queryName, storedName) =>
+  Match.value({
+    familyNamesEqual: queryName.family === storedName.family,
+    givenNamesCovered: HumanName.givenNamesCovered(queryName, storedName),
+    anyGivenNameShared: HumanName.anyGivenNameShared(queryName, storedName),
+  }).pipe(
+    Match.when({ familyNamesEqual: true, givenNamesCovered: true }, () =>
+      Option.some(HumanNameAgreement.FamilyAndGiven())
+    ),
+    Match.when({ familyNamesEqual: true }, () => Option.some(HumanNameAgreement.FamilyOnly())),
+    Match.when({ anyGivenNameShared: true }, () => Option.some(HumanNameAgreement.GivenOnly())),
+    Match.orElse(() => Option.none())
+  )
+
+/**
+ * What the names of the Patient `stored` agree with `query`'s on
+ * ({@link agreementOfNames}); `None` when they agree on nothing. Any name
+ * of the query is compared with any name of the stored Patient, the most
+ * agreement winning (`HumanNameAgreement.mostBetween`). Nothing but the
+ * names is read: when two Patients' names are worth comparing is a
+ * caller's to say.
+ */
+const nameAgreementBetween = (query: Type, stored: Type): Option.Option<HumanNameAgreement.Type> =>
+  HumanNameAgreement.mostBetween(query.name, stored.name, agreementOfNames)
+
+export {
+  areBornOnDifferentDays,
+  areBornOnSameDay,
+  demographics,
+  nameAgreementBetween,
+  PatientSchema as Schema,
+}
 export type { Demographics, Type }

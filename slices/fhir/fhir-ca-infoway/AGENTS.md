@@ -25,9 +25,10 @@ R4, so they live here rather than in `fhir-r4`.
     (`https://wildflowerhealth.io/fhir/sid/health-card-number`): the registry
     has a system per jurisdiction and none for a number whose jurisdiction is
     not known.
-  - `ONTARIO_HEALTH_CARD_VERSION_CODE_URL`, Ontario Health's `HCNVersionCode`
-    extension (`http://ontariohealth.ca/fhir/StructureDefinition/ca-on-setp-ext-health-card-version-code`,
-    package `ca.on.oh-setp`, a `valueString` on `Patient.identifier`).
+  - `ONTARIO_HEALTH_CARD_VERSION_CODE_URL`, CA Baseline's identifier version
+    extension (`http://hl7.org/fhir/ca/baseline/StructureDefinition/ext-identifierversion`,
+    package `hl7.fhir.ca.baseline`, a `valueString` on `Patient.identifier`),
+    which its Patient profile gives a health card's version code.
   - `JURISDICTIONAL_HEALTH_NUMBER_TYPE`, HL7 v2-0203 `JHN`, the `type` of an
     `Other` identifier, whose system alone does not say what it is.
   - `Schema` / `Type`: `fhir-r4`'s encoded `Identifier` with `system` and a
@@ -59,7 +60,7 @@ it.
   (LifeLabs fails the import), so a wrong province choice is visible rather
   than keying a record some other way.
 - **The systems are persisted wire format.** A record keyed by a health card
-  number (a LifeLabs Patient whose report prints no `Patient ID`) is stored
+  number (a LifeLabs Patient whose report prints one) is stored
   under an id derived from its system and value, so changing a system or what
   a rule writes as `value` re-keys every such record already stored.
 - **No importer declares a health card system URL itself.** A source that
@@ -69,5 +70,5 @@ it.
 ## References
 
 - [slices/fhir AGENTS.md](../AGENTS.md) — the fhir slice and its packages.
-- [Source Identity Explanation](../../http-extraction/fhir-r4-adoption/docs/Source%20Identity%20Explanation.md)
-  — how a record's key identifier becomes the id it is stored under.
+- [Source Identity Explanation](../fhir-r4/docs/Source%20Identity%20Explanation.md)
+  — how a record's source record id becomes the id it is stored under.

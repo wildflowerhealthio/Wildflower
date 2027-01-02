@@ -18,12 +18,17 @@
  * a Shoppers import stores under. In particular:
  *
  * - `PatientId` names a person the account manages (a
- *   `customer.patients[].id`, the id a prescription's `patientId` references).
+ *   `patients[].id` of the customers response, the id a prescription's `patientId` references).
  *   No Patient stands for the account itself, and no record names it.
  * - There is deliberately **no** Shoppers DIN system: the portal does not
  *   namespace DINs, so a DIN is coded under `fhir-r4`'s canonical
  *   `CanadianCodingSystem.Din` only.
+ * - There is deliberately **no** system for a prescription's number
+ *   ({@link prescriptionNumberIdentifier}).
  */
+
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { Option } from 'effect'
 
 /** Base URL every Shoppers identifier/coding system is built from. */
 const SYSTEM_BASE = 'https://mypharmacy.shoppersdrugmart.ca/fhir'
@@ -39,7 +44,7 @@ const SYSTEM_BASE = 'https://mypharmacy.shoppersdrugmart.ca/fhir'
  */
 const ShoppersIdentifierSystem = {
   /**
-   * A managed person's `patientId` (a `customer.patients[].id`, the id a
+   * A managed person's `patientId` (a `patients[].id` of the customers response, the id a
    * prescription's `patientId` references). A person, not the account — see
    * the module remarks.
    */
@@ -50,8 +55,6 @@ const ShoppersIdentifierSystem = {
    * `prescriptionId`.
    */
   PrescriptionId: `${SYSTEM_BASE}/identifier/prescription-id`,
-  /** A prescription's human-facing `prescriptionNumber`. */
-  PrescriptionNumber: `${SYSTEM_BASE}/identifier/prescription-number`,
   /** A dispense's `dispenseId`. */
   DispenseId: `${SYSTEM_BASE}/identifier/dispense-id`,
   /**
@@ -61,10 +64,49 @@ const ShoppersIdentifierSystem = {
   PractitionerName: `${SYSTEM_BASE}/identifier/practitioner-name`,
 } as const
 
+/** The label a prescription number's identifier carries in place of a `system`. */
+const PRESCRIPTION_NUMBER_LABEL = 'Prescription number'
+
+/**
+ * A prescription's human-facing number as an `Identifier` wire: labelled for
+ * a reader, with no `system`.
+ *
+ * @remarks
+ * Two people's prescriptions can carry one number: the portal does not say
+ * what a number is unique within, so there is no `system` to give it. An
+ * identifier with no `system` is never matched on
+ * (`IdentifierAndReference.isQualifiedIdentifier`).
+ */
+const prescriptionNumberIdentifier = (
+  prescriptionNumber: number
+): typeof IdentifierAndReference.IdentifierSchema.Encoded => ({
+  type: { text: PRESCRIPTION_NUMBER_LABEL },
+  value: String(prescriptionNumber),
+})
+
+/** The prescription number `identifier` holds, if it is one ({@link prescriptionNumberIdentifier}). */
+const prescriptionNumberOf = (
+  identifier: IdentifierAndReference.IdentifierType
+): Option.Option<string> =>
+  identifier.system === null && identifier.type?.text === PRESCRIPTION_NUMBER_LABEL
+    ? Option.fromNullable(identifier.value)
+    : Option.none()
+
+/**
+ * The prescription-status `type` words the portal is known to send: what its
+ * dashboard offers next for a prescription. Nothing maps them; the set is
+ * open, and a decode diagnostic answer shows only these.
+ */
+const PRESCRIPTION_STATUS_TYPES: readonly string[] = [
+  'READY_FOR_REFILL',
+  'READY_FOR_REFILL_NO_DISPENSE',
+  'READY_FOR_RENEW',
+  'UNABLE_TO_RENEW_ONLINE',
+]
+
 /**
  * Coding system for the portal's machine-readable prescription-status `type`
- * enum (`READY_FOR_RENEW`, `UNABLE_TO_RENEW_ONLINE`,
- * `READY_FOR_REFILL_NO_DISPENSE`, …), stamped onto the synthesized
+ * enum ({@link PRESCRIPTION_STATUS_TYPES}, …), stamped onto the synthesized
  * `MedicationRequest.statusReason.coding`. The set is **open** — new codes may
  * appear — so the schema decodes it as a free string rather than a literal
  * union, and this system just namespaces whatever code the portal sends so the
@@ -98,7 +140,10 @@ const shoppersStoreDisplay = (storeId: string | number): string =>
 export {
   ShoppersIdentifierSystem,
   PRESCRIPTION_STATUS_TYPE_SYSTEM,
+  PRESCRIPTION_STATUS_TYPES,
   SYSTEM_BASE,
+  prescriptionNumberIdentifier,
+  prescriptionNumberOf,
   shoppersStoreDisplay,
   shoppersStoreLocatorUrl,
 }

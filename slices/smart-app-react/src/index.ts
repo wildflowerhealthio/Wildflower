@@ -7,6 +7,13 @@ export {
   type ServerPreset,
   type ServerPresetGroup,
 } from '@wildflowerhealthio/smart-app-core'
+export { InProcessServerLine, type InProcessServerLineProps } from './in-process-server-line.tsx'
+export {
+  EMPTY_SERVER,
+  IN_PROCESS_SERVER_PRESET_GROUPS,
+  type InProcessServer,
+  inProcessServerAt,
+} from './in-process-servers.ts'
 export {
   LoadingLine,
   LoadingMoreLine,
@@ -26,4 +33,4 @@ export { appRootRedirect } from './return-route.ts'
 export { SmartAppRoot, type SmartAppRootProps, type SmartAppTelemetry } from './smart-app-root.tsx'
 export { openSmartAppPage, basepathOf, type SmartAppPage } from './smart-app-page.ts'
 export { SmartHandshakeGate, type SmartHandshakeGateProps } from './smart-handshake-gate.tsx'
-export { SignInLandingContext } from './sign-in-landing.ts'
+export { PendingConnectionContext, type PendingConnection } from './pending-connection.ts'

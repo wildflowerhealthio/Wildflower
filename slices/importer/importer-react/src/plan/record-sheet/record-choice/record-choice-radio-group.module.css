@@ -1,0 +1,19 @@
+/*
+ * A record's choice in its sheet: one card of stacked options
+ * (`choice-option.tsx`).
+ */
+.record-choice-radio-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.record-choice-radio-group__options {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  background: var(--card-color-background);
+}

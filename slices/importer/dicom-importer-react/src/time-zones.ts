@@ -50,7 +50,7 @@ const NORTH_AMERICAN_TIME_ZONES: readonly string[] = [
  * @returns The zones to offer, most likely first
  */
 const suggestedTimeZones = (): readonly string[] => [
-  ...new Set([runtimeTimeZone(), ...NORTH_AMERICAN_TIME_ZONES]),
+  ...new Set([runtimeTimeZone().id, ...NORTH_AMERICAN_TIME_ZONES]),
 ]
 
 export { NORTH_AMERICAN_TIME_ZONES, suggestedTimeZones }

@@ -34,7 +34,46 @@ const RELAY_NAME_PLACEHOLDER = 'my-server'
 const RELAY_NAME_PROBLEM =
   "Enter your server's relay name: letters, digits and hyphens, e.g. my-server."
 
+/** What the connect menu, and the page once it is open, say of a server inside the page. */
+interface InProcessServerCopy {
+  /** Its name: its group's heading on the menu. */
+  readonly groupName: string
+  /** What it is, under the group's heading and address. */
+  readonly groupNotice: string
+  /** The label of the group's one pick. */
+  readonly presetLabel: string
+  /** What it is, once it is picked. */
+  readonly description: string
+  /** The label of the line's way back to the menu. */
+  readonly leaveLabel: string
+  /** The start of the sentence that says why it did not open. */
+  readonly didNotOpen: string
+}
+
+/** The server an app's in-browser demo runs on. */
+const DEMO_COPY: InProcessServerCopy = {
+  groupName: 'Demo in this browser',
+  groupNotice: 'Starts with made-up records, with no server to sign in to.',
+  presetLabel: 'Open the demo',
+  description: 'This is a demo with made-up records.',
+  leaveLabel: 'Leave the demo',
+  didNotOpen: 'The demo did not open',
+}
+
+/** The server that starts with no records. Once it is open it may hold some, so nothing said then calls it empty. */
+const EMPTY_SERVER_COPY: InProcessServerCopy = {
+  groupName: 'Empty server in this browser',
+  groupNotice: 'Starts with no records, with no server to sign in to.',
+  presetLabel: 'Start on an empty server',
+  description: 'This server started with no records.',
+  leaveLabel: 'Leave this server',
+  didNotOpen: 'The empty server did not open',
+}
+
 export {
+  DEMO_COPY,
+  EMPTY_SERVER_COPY,
+  type InProcessServerCopy,
   MENU_COPY,
   RELAY_GROUP_NAME,
   RELAY_NAME_DESCRIPTION,

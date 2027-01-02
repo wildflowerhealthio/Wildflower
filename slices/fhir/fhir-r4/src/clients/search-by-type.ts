@@ -1,38 +1,18 @@
-// oxlint-disable import/max-dependencies -- the table names each searchable type's search parameters schema, each its own module
-import { Array, Effect, Option, type Schema } from 'effect'
+import { Array, Effect, Either, Option } from 'effect'
 
 import type { IdentifierAndReference } from '../data-types/index.ts'
-import { SearchParams as AllergyIntoleranceSearchParams } from '../resources/allergy-intolerance/search-params.ts'
-import { SearchParams as CarePlanSearchParams } from '../resources/care-plan/search-params.ts'
-import { SearchParams as ConditionSearchParams } from '../resources/condition/search-params.ts'
-import { SearchParams as ConsentSearchParams } from '../resources/consent/search-params.ts'
-import { SearchParams as DiagnosticReportSearchParams } from '../resources/diagnostic-report/search-params.ts'
-import { SearchParams as DocumentReferenceSearchParams } from '../resources/document-reference/search-params.ts'
-import { SearchParams as EndpointSearchParams } from '../resources/endpoint/search-params.ts'
-import { SearchParams as GoalSearchParams } from '../resources/goal/search-params.ts'
-import { SearchParams as ImagingStudySearchParams } from '../resources/imaging-study/search-params.ts'
-import { SearchParams as ImmunizationSearchParams } from '../resources/immunization/search-params.ts'
 import { type FhirResourceWithId, literalReferenceOf } from '../resources/index.ts'
-import { SearchParams as ListSearchParams } from '../resources/list/search-params.ts'
-import { SearchParams as LocationSearchParams } from '../resources/location/search-params.ts'
-import { SearchParams as MedicationAdministrationSearchParams } from '../resources/medication-administration/search-params.ts'
-import { SearchParams as MedicationDispenseSearchParams } from '../resources/medication-dispense/search-params.ts'
-import { SearchParams as MedicationRequestSearchParams } from '../resources/medication-request/search-params.ts'
-import { SearchParams as MedicationStatementSearchParams } from '../resources/medication-statement/search-params.ts'
-import { SearchParams as ObservationSearchParams } from '../resources/observation/search-params.ts'
-import { SearchParams as OrganizationSearchParams } from '../resources/organization/search-params.ts'
-import { SearchParams as PatientSearchParams } from '../resources/patient/search-params.ts'
-import { SearchParams as PlanDefinitionSearchParams } from '../resources/plan-definition/search-params.ts'
-import { SearchParams as PractitionerSearchParams } from '../resources/practitioner/search-params.ts'
-import { SearchParams as ProcedureSearchParams } from '../resources/procedure/search-params.ts'
 import * as TokenSearchParam from '../resources/search/token-search-param.ts'
-import { SearchParams as ServiceRequestSearchParams } from '../resources/service-request/search-params.ts'
 import {
   FhirR4ResourcesHttpApiClient,
   type FhirR4ResourcesClientShape,
 } from './fhir-r4-resources-http-api-client.ts'
 import {
+  hasMoreMatches,
+  matchesIn,
   type MatchWithoutResource,
+  type NextLinkWithoutCursor,
+  nextPageToken,
   type PageTokenRepeated,
   searchAllPages,
   searchEveryPage,
@@ -42,9 +22,8 @@ import {
 
 /**
  * Searching any resource type the typed client can search by identifier,
- * indexed by the type: one table holds each type's search parameters schema
- * and its `POST <Type>/_search`, so a caller names a type rather than matching
- * over them.
+ * indexed by the type: one table holds each type's `POST <Type>/_search`, so a
+ * caller names a type rather than matching over them.
  *
  * @packageDocumentation
  */
@@ -100,116 +79,43 @@ interface SharedSearchParams {
   readonly identifier?: string
 }
 
-/** What the table holds for one resource type: its search parameters schema and its search. */
-interface TypeSearch<ResourceType extends SearchableResourceType> {
-  /** The schema the typed client encodes this type's search parameters with. */
-  readonly searchParams: Schema.Schema<
-    SearchParamsByType[ResourceType],
-    Record<string, string | undefined>
-  >
-  /** One page of `POST <Type>/_search` through `client`, by the parameters every type shares. */
-  readonly search: (
-    client: FhirR4ResourcesClientShape,
-    params: SharedSearchParams
-  ) => Effect.Effect<SearchsetPage<SearchableResource<ResourceType>>, SearchFailure>
-}
+/**
+ * One page of `POST <Type>/_search` through `client`, by the parameters every
+ * type shares or by any of `ResourceType`'s own.
+ */
+type TypeSearch<ResourceType extends SearchableResourceType> = (
+  client: FhirR4ResourcesClientShape,
+  params: SharedSearchParams | SearchParamsByType[ResourceType]
+) => Effect.Effect<SearchsetPage<SearchableResource<ResourceType>>, SearchFailure>
 
 /** Every {@link SearchableResourceType}'s {@link TypeSearch}. */
 const searchesByType: {
   readonly [ResourceType in SearchableResourceType]: TypeSearch<ResourceType>
 } = {
-  AllergyIntolerance: {
-    searchParams: AllergyIntoleranceSearchParams,
-    search: (client, payload) => client.AllergyIntolerance.Search({ payload }),
-  },
-  CarePlan: {
-    searchParams: CarePlanSearchParams,
-    search: (client, payload) => client.CarePlan.Search({ payload }),
-  },
-  Condition: {
-    searchParams: ConditionSearchParams,
-    search: (client, payload) => client.Condition.Search({ payload }),
-  },
-  Consent: {
-    searchParams: ConsentSearchParams,
-    search: (client, payload) => client.Consent.Search({ payload }),
-  },
-  DiagnosticReport: {
-    searchParams: DiagnosticReportSearchParams,
-    search: (client, payload) => client.DiagnosticReport.Search({ payload }),
-  },
-  DocumentReference: {
-    searchParams: DocumentReferenceSearchParams,
-    search: (client, payload) => client.DocumentReference.Search({ payload }),
-  },
-  Endpoint: {
-    searchParams: EndpointSearchParams,
-    search: (client, payload) => client.Endpoint.Search({ payload }),
-  },
-  Goal: {
-    searchParams: GoalSearchParams,
-    search: (client, payload) => client.Goal.Search({ payload }),
-  },
-  ImagingStudy: {
-    searchParams: ImagingStudySearchParams,
-    search: (client, payload) => client.ImagingStudy.Search({ payload }),
-  },
-  Immunization: {
-    searchParams: ImmunizationSearchParams,
-    search: (client, payload) => client.Immunization.Search({ payload }),
-  },
-  List: {
-    searchParams: ListSearchParams,
-    search: (client, payload) => client.List.Search({ payload }),
-  },
-  Location: {
-    searchParams: LocationSearchParams,
-    search: (client, payload) => client.Location.Search({ payload }),
-  },
-  MedicationAdministration: {
-    searchParams: MedicationAdministrationSearchParams,
-    search: (client, payload) => client.MedicationAdministration.Search({ payload }),
-  },
-  MedicationDispense: {
-    searchParams: MedicationDispenseSearchParams,
-    search: (client, payload) => client.MedicationDispense.Search({ payload }),
-  },
-  MedicationRequest: {
-    searchParams: MedicationRequestSearchParams,
-    search: (client, payload) => client.MedicationRequest.Search({ payload }),
-  },
-  MedicationStatement: {
-    searchParams: MedicationStatementSearchParams,
-    search: (client, payload) => client.MedicationStatement.Search({ payload }),
-  },
-  Observation: {
-    searchParams: ObservationSearchParams,
-    search: (client, payload) => client.Observation.Search({ payload }),
-  },
-  Organization: {
-    searchParams: OrganizationSearchParams,
-    search: (client, payload) => client.Organization.Search({ payload }),
-  },
-  Patient: {
-    searchParams: PatientSearchParams,
-    search: (client, payload) => client.Patient.Search({ payload }),
-  },
-  PlanDefinition: {
-    searchParams: PlanDefinitionSearchParams,
-    search: (client, payload) => client.PlanDefinition.Search({ payload }),
-  },
-  Practitioner: {
-    searchParams: PractitionerSearchParams,
-    search: (client, payload) => client.Practitioner.Search({ payload }),
-  },
-  Procedure: {
-    searchParams: ProcedureSearchParams,
-    search: (client, payload) => client.Procedure.Search({ payload }),
-  },
-  ServiceRequest: {
-    searchParams: ServiceRequestSearchParams,
-    search: (client, payload) => client.ServiceRequest.Search({ payload }),
-  },
+  AllergyIntolerance: (client, payload) => client.AllergyIntolerance.Search({ payload }),
+  CarePlan: (client, payload) => client.CarePlan.Search({ payload }),
+  Condition: (client, payload) => client.Condition.Search({ payload }),
+  Consent: (client, payload) => client.Consent.Search({ payload }),
+  DiagnosticReport: (client, payload) => client.DiagnosticReport.Search({ payload }),
+  DocumentReference: (client, payload) => client.DocumentReference.Search({ payload }),
+  Endpoint: (client, payload) => client.Endpoint.Search({ payload }),
+  Goal: (client, payload) => client.Goal.Search({ payload }),
+  ImagingStudy: (client, payload) => client.ImagingStudy.Search({ payload }),
+  Immunization: (client, payload) => client.Immunization.Search({ payload }),
+  List: (client, payload) => client.List.Search({ payload }),
+  Location: (client, payload) => client.Location.Search({ payload }),
+  MedicationAdministration: (client, payload) =>
+    client.MedicationAdministration.Search({ payload }),
+  MedicationDispense: (client, payload) => client.MedicationDispense.Search({ payload }),
+  MedicationRequest: (client, payload) => client.MedicationRequest.Search({ payload }),
+  MedicationStatement: (client, payload) => client.MedicationStatement.Search({ payload }),
+  Observation: (client, payload) => client.Observation.Search({ payload }),
+  Organization: (client, payload) => client.Organization.Search({ payload }),
+  Patient: (client, payload) => client.Patient.Search({ payload }),
+  PlanDefinition: (client, payload) => client.PlanDefinition.Search({ payload }),
+  Practitioner: (client, payload) => client.Practitioner.Search({ payload }),
+  Procedure: (client, payload) => client.Procedure.Search({ payload }),
+  ServiceRequest: (client, payload) => client.ServiceRequest.Search({ payload }),
 }
 
 /** Whether `resourceType` is a {@link SearchableResourceType}: one with a row in the table. */
@@ -271,7 +177,8 @@ const distinctByReference = <TResource extends FhirResourceWithId>(
  * @remarks
  * The chunks are searched one after another, and a resource two chunks find
  * is given once, by its `Type/id`. A match without its resource fails the
- * search (`MatchWithoutResource`), as does any failed page: a failed search
+ * search (`MatchWithoutResource`), as do any failed page and a `next` link
+ * that can't be followed (`NextLinkWithoutCursor`): a failed search
  * is not "no match".
  *
  * @param resourceType - The type of the resources searched
@@ -289,7 +196,7 @@ const searchAnyOf = <ResourceType extends SearchableResourceType, Value>(
   ) => Effect.Effect<SearchsetPage<SearchableResource<ResourceType>>, SearchFailure>
 ): Effect.Effect<
   readonly SearchableResource<ResourceType>[],
-  SearchFailure | MatchWithoutResource | PageTokenRepeated,
+  SearchFailure | MatchWithoutResource | PageTokenRepeated | NextLinkWithoutCursor,
   FhirR4ResourcesHttpApiClient
 > =>
   Effect.flatMap(FhirR4ResourcesHttpApiClient, (client) =>
@@ -319,11 +226,11 @@ const searchByIdentifiers = <ResourceType extends SearchableResourceType>(
   identifiers: Array.NonEmptyReadonlyArray<IdentifierAndReference.QualifiedIdentifierType>
 ): Effect.Effect<
   readonly SearchableResource<ResourceType>[],
-  SearchFailure | MatchWithoutResource | PageTokenRepeated,
+  SearchFailure | MatchWithoutResource | PageTokenRepeated | NextLinkWithoutCursor,
   FhirR4ResourcesHttpApiClient
 > =>
   searchAnyOf(resourceType, identifiers, (client, chunk, paging) =>
-    searchesByType[resourceType].search(client, {
+    searchesByType[resourceType](client, {
       identifier: TokenSearchParam.anyOf(
         Array.map(chunk, TokenSearchParam.fromQualifiedIdentifier)
       ),
@@ -344,12 +251,12 @@ const searchAllOfType = <ResourceType extends SearchableResourceType>(
   options: { readonly pageSize: number }
 ): Effect.Effect<
   readonly SearchableResource<ResourceType>[],
-  SearchFailure | MatchWithoutResource | PageTokenRepeated,
+  SearchFailure | MatchWithoutResource | PageTokenRepeated | NextLinkWithoutCursor,
   FhirR4ResourcesHttpApiClient
 > =>
   Effect.flatMap(FhirR4ResourcesHttpApiClient, (client) =>
     searchEveryPage(resourceType, (pageToken) =>
-      searchesByType[resourceType].search(client, {
+      searchesByType[resourceType](client, {
         _count: options.pageSize,
         ...cursorParam(pageToken),
       })
@@ -357,19 +264,36 @@ const searchAllOfType = <ResourceType extends SearchableResourceType>(
   )
 
 /**
- * The stored resources of `resourceType`, `pageSize` to a page, read page
- * after page up to `pageLimit` pages (`searchAllPages`), and whether the
- * limit left pages unread: a list offered as it is, said to be cut off.
+ * The search parameters a list of a type's stored resources is read under:
+ * any of the type's own (`name`, `birthdate`, `identifier`, …), paging
+ * aside, which the list sets itself.
+ */
+type ListedWhere<ResourceType extends SearchableResourceType> = Omit<
+  SearchParamsByType[ResourceType],
+  '_count' | '_cursor'
+>
+
+/**
+ * The stored resources of `resourceType` that `where` finds (every one
+ * without it), `pageSize` to a page, read page after page up to `pageLimit`
+ * pages (`searchAllPages`) or a `next` link that can't be followed, and
+ * whether there are more matches than were read: a list offered as it is,
+ * said to be cut off.
  *
  * @param resourceType - The type of the resources listed
  * @param options - `pageSize`: how many resources one page asks for;
- *   `pageLimit`: how many pages are read at most
+ *   `pageLimit`: how many pages are read at most; `where`: the type's own
+ *   search parameters, the same on every page
  * @returns The resources of the pages read, in page order, and whether the
- *   limit cut the list off
+ *   list was cut off (`truncated`)
  */
 const searchPagesOfType = <ResourceType extends SearchableResourceType>(
   resourceType: ResourceType,
-  options: { readonly pageSize: number; readonly pageLimit: number }
+  options: {
+    readonly pageSize: number
+    readonly pageLimit: number
+    readonly where?: ListedWhere<ResourceType>
+  }
 ): Effect.Effect<
   SearchPages<SearchableResource<ResourceType>>,
   SearchFailure | MatchWithoutResource | PageTokenRepeated,
@@ -379,11 +303,67 @@ const searchPagesOfType = <ResourceType extends SearchableResourceType>(
     searchAllPages(
       resourceType,
       (pageToken) =>
-        searchesByType[resourceType].search(client, {
+        searchesByType[resourceType](client, {
+          ...options.where,
           _count: options.pageSize,
           ...cursorParam(pageToken),
         }),
       { pageLimit: options.pageLimit }
+    )
+  )
+
+/** One page of a list: its matches, and what follows it. */
+interface SearchPage<TResource> {
+  readonly matches: readonly TResource[]
+  /** The token of the page after it: `None` on the last page, and when the `next` link can't be followed. */
+  readonly nextPageToken: Option.Option<string>
+  /** Whether there are more matches than these, with a token to read them by or without one. */
+  readonly truncated: boolean
+}
+
+/**
+ * One page of the stored resources of `resourceType` that `where` finds
+ * (every one without it), `pageSize` to a page: the first for no
+ * `pageToken`, else the page it continues to. For a list a reader pages
+ * through as it scrolls, where {@link searchPagesOfType} reads every page up
+ * front.
+ *
+ * @param resourceType - The type of the resources listed
+ * @param options - `pageSize`: how many resources the page asks for;
+ *   `pageToken`: the token a previous page's {@link SearchPage.nextPageToken}
+ *   gave, `None` for the first page; `where`: the type's own search
+ *   parameters
+ * @returns The page's matches, the token of the page after it, and whether
+ *   there are more matches than the page's (`truncated`)
+ */
+const searchPageOfType = <ResourceType extends SearchableResourceType>(
+  resourceType: ResourceType,
+  options: {
+    readonly pageSize: number
+    readonly pageToken: Option.Option<string>
+    readonly where?: ListedWhere<ResourceType>
+  }
+): Effect.Effect<
+  SearchPage<SearchableResource<ResourceType>>,
+  SearchFailure | MatchWithoutResource,
+  FhirR4ResourcesHttpApiClient
+> =>
+  Effect.flatMap(FhirR4ResourcesHttpApiClient, (client) =>
+    searchesByType[resourceType](client, {
+      ...options.where,
+      _count: options.pageSize,
+      ...cursorParam(options.pageToken),
+    })
+  ).pipe(
+    Effect.flatMap((page) =>
+      Effect.map(matchesIn(resourceType, page), (matches) => {
+        const nextToken = nextPageToken(page.link)
+        return {
+          matches,
+          nextPageToken: Option.flatten(Either.getRight(nextToken)),
+          truncated: hasMoreMatches(nextToken),
+        }
+      })
     )
   )
 
@@ -393,14 +373,15 @@ export {
   OR_VALUES_PER_SEARCH,
   searchAllOfType,
   searchAnyOf,
+  searchPageOfType,
   searchPagesOfType,
   searchByIdentifiers,
-  searchesByType,
 }
 export type {
+  ListedWhere,
   Paging,
   SearchableResource,
   SearchableResourceType,
   SearchFailure,
-  SearchParamsByType,
+  SearchPage,
 }

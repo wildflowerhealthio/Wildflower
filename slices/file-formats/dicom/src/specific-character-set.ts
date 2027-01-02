@@ -34,7 +34,7 @@ class UndecodableText extends Data.TaggedError('UndecodableText')<{
   readonly reason: string
 }> {}
 
-/** The term an absent or empty (0008,0005) stands for: the default repertoire. */
+/** The term an absent or empty (0008,0005) stands for: the default repertoire, decoded as Latin-1. */
 const DEFAULT_REPERTOIRE_TERM = 'ISO_IR 6'
 
 // The single-byte sets PS3.3 C.12.1.1.2 defines, by their number: Table C.12-2
@@ -138,6 +138,12 @@ const fromValue = (value: string | undefined): Either.Either<Type, UndecodableTe
     : Either.right(supportedSet(value, term, label))
 }
 
+/** The first byte outside ASCII. */
+const FIRST_NON_ASCII_BYTE = 0x80
+
+/** Whether every byte of `bytes` is ASCII (0x00–0x7F), which every supported set reads alike. */
+const isAscii = (bytes: Uint8Array): boolean => bytes.every((byte) => byte < FIRST_NON_ASCII_BYTE)
+
 /** ESC, which opens every ISO 2022 escape sequence. */
 const ESCAPE = 0x1b
 
@@ -177,7 +183,7 @@ const decode = (
       undecodable('the value contains ISO 2022 escape sequences, which are not supported')
     )
   }
-  if (bytes.every((byte) => byte < 0x80)) return Either.right(asciiDecoder.decode(bytes))
+  if (isAscii(bytes)) return Either.right(asciiDecoder.decode(bytes))
   try {
     return Either.right(characterSet.decoder.decode(bytes))
   } catch (error) {
@@ -188,4 +194,4 @@ const decode = (
   }
 }
 
-export { decode, fromValue, type Type, UndecodableText }
+export { decode, DEFAULT_REPERTOIRE_TERM, fromValue, isAscii, type Type, UndecodableText }

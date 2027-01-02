@@ -5,11 +5,11 @@
  *
  * @remarks
  * {@link make} groups a format's picks into file sets, decodes each set, and
- * folds a set that fails into `unreadableFiles` rows. It returns each set's
- * decode apart, with its picked files and its records under their local keys,
- * because `importer-core`'s import stage (`importDecoded`) mints each set's
- * source files, builds its review keys and makes its records the device's
- * own.
+ * keeps a set that fails apart, as an `unreadableFileSets` entry. It returns
+ * each set's decode apart, with its picked files and its records under their
+ * file-set-scoped keys, because `importer-core`'s Place step (`fileSetsOf`) mints each set's
+ * source files, builds its batch-scoped keys and places its records under the ids
+ * they are written under.
  *
  * What differs between formats is {@link Config.groupBy} — which files are
  * decoded together. Left out, every file is its own set; a format whose files
@@ -22,12 +22,16 @@
  * @packageDocumentation
  */
 
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
+import { withPatientReferenceTyped } from '@wildflowerhealthio/fhir-r4/resources'
 import type { ParseResult } from 'effect'
 import { Array as Arr, Effect, Either } from 'effect'
 
+import * as ContentDecodeDiagnostics from './content-decode-diagnostics.ts'
 import type * as DecodedFileSet from './decoded-file-set.ts'
 import * as FormatDecode from './format-decode.ts'
 import type * as PickedFile from './picked-file.ts'
+import * as SectionedList from './sectioned-list.ts'
 
 /**
  * The format's decode the shell runs: every file of one format, under that
@@ -37,11 +41,16 @@ import type * as PickedFile from './picked-file.ts'
  *   for a format that reads its bytes itself, a service such as
  *   `positioned-text`'s `PositionedTextExtractor` for one that needs a
  *   platform library to read them
+ *
+ * @remarks
+ * Generic in the picked files it is given, `P`, so its file sets hold
+ * those picked files as they were given: a `PickedFile.WithContentHash` comes back
+ * with its hash.
  */
-type Type<in TSettings, TFormat extends string, out R = never> = (
-  files: readonly PickedFile.Type[],
+type Type<in TSettings, TFormat extends string, out R = never> = <P extends PickedFile.Type>(
+  files: readonly P[],
   settings: TSettings
-) => Effect.Effect<FormatDecode.Decoded<TFormat>, never, R>
+) => Effect.Effect<FormatDecode.Decoded<TFormat, P>, never, R>
 
 /** What {@link make} needs of a format, `R` being what its `decodeFileSet` requires. */
 interface Config<TFormat extends string, TSettings, R = never> {
@@ -59,24 +68,24 @@ interface Config<TFormat extends string, TSettings, R = never> {
     | ((file: PickedFile.Type) => Either.Either<string, ParseResult.ParseError>)
     | undefined
   /**
-   * One set's decode, as the import stage receives it: its picked files, each
+   * One set's decode, as Place receives it: its picked files, each
    * beside what its own content identifies it as
    * (`DecodedFileSet.PickedFileIdentity`; `DecodedFileSet.unidentified` for a
    * format whose files do not name themselves, DICOM pairing each file with
-   * its SOP Instance UID), its records in sections under their local keys,
+   * its SOP Instance UID), its records in sections under their file-set-scoped keys,
    * and its notes.
    */
-  readonly decodeFileSet: (
-    pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.Type>,
+  readonly decodeFileSet: <P extends PickedFile.Type>(
+    pickedFiles: Arr.NonEmptyReadonlyArray<P>,
     settings: TSettings
-  ) => Effect.Effect<DecodedFileSet.Type, ParseResult.ParseError, R>
+  ) => Effect.Effect<DecodedFileSet.Type<P>, ParseResult.ParseError, R>
 }
 
 /** What the sets a format's picks group into, and the picked files that reached none of them. */
-interface Grouped {
-  readonly fileSets: readonly Arr.NonEmptyReadonlyArray<PickedFile.Type>[]
+interface Grouped<P extends PickedFile.Type> {
+  readonly fileSets: readonly Arr.NonEmptyReadonlyArray<P>[]
   readonly unreadable: readonly {
-    readonly file: PickedFile.Type
+    readonly file: P
     readonly error: ParseResult.ParseError
   }[]
 }
@@ -91,23 +100,50 @@ interface Grouped {
  * within a set. A `Map` rather than `Array.groupBy`'s record, which hoists
  * integer-like keys ahead of the rest in numeric order.
  */
-const groupFiles = (
-  files: readonly PickedFile.Type[],
+const groupFiles = <P extends PickedFile.Type>(
+  files: readonly P[],
   groupBy: (file: PickedFile.Type) => Either.Either<string, ParseResult.ParseError>
-): Grouped => {
+): Grouped<P> => {
   const [unreadable, keyed] = Arr.partitionMap(files, (file) =>
     Either.mapBoth(groupBy(file), {
       onLeft: (error) => ({ file, error }),
       onRight: (key) => ({ file, key }),
     })
   )
-  const byKey = new Map<string, Arr.NonEmptyArray<PickedFile.Type>>()
+  const byKey = new Map<string, Arr.NonEmptyArray<P>>()
   for (const { file, key } of keyed) {
     const fileSet = byKey.get(key)
     if (fileSet === undefined) byKey.set(key, [file])
     else fileSet.push(file)
   }
   return { fileSets: [...byKey.values()], unreadable }
+}
+
+/**
+ * `fileSet` with the content questions answered from its records
+ * and appended to its answered questions.
+ *
+ * @remarks
+ * Each resource is read as Place holds it, naming a Patient where it names
+ * its patient by an identifier with no `type` (`withPatientReferenceTyped`),
+ * so an answer counts the references the import plan links.
+ */
+const withContentAnswers = <P extends PickedFile.Type>(
+  fileSet: DecodedFileSet.Type<P>
+): DecodedFileSet.Type<P> => {
+  const records = SectionedList.rows(fileSet.sectionedList).map((record) => ({
+    ...record,
+    resource: withPatientReferenceTyped(record.resource),
+  }))
+  return {
+    ...fileSet,
+    answeredDecodeDiagnosticQuestions: [
+      ...fileSet.answeredDecodeDiagnosticQuestions,
+      ...ContentDecodeDiagnostics.questions.map((question) =>
+        DecodeDiagnosticQuestion.ask(question, records)
+      ),
+    ],
+  }
 }
 
 /**
@@ -121,38 +157,37 @@ const groupFiles = (
  *
  * @remarks
  * Sets are decoded concurrently and each is independent: one that rejects
- * yields an `unreadableFiles` row per picked file in it while the rest stay
- * reviewable.
+ * is an `unreadableFileSets` entry, its picked files and why, while the rest
+ * stay reviewable. Each set it reads has the content questions answered
+ * after its format's own (`ContentDecodeDiagnostics.questions`), so no format
+ * writes or forgets them.
  */
 const make = <TFormat extends string, TSettings, R = never>(
   config: Config<TFormat, TSettings, R>
 ): Type<TSettings, TFormat, R> => {
   const groupBy = config.groupBy ?? ((file: PickedFile.Type) => Either.right(file.id))
-  return (files, settings): Effect.Effect<FormatDecode.Decoded<TFormat>, never, R> => {
+  return <P extends PickedFile.Type>(
+    files: readonly P[],
+    settings: TSettings
+  ): Effect.Effect<FormatDecode.Decoded<TFormat, P>, never, R> => {
     const grouped = groupFiles(files, groupBy)
     return Effect.partition(
       grouped.fileSets,
       (pickedFiles) =>
-        Effect.mapError(config.decodeFileSet(pickedFiles, settings), (error) =>
-          // A set is read as a whole, so a set that rejects rejects every
-          // picked file in it — each with its own row, naming the file the
-          // reviewer picked.
-          pickedFiles.map((file) => FormatDecode.makeUnreadableFile(config.format, file, error))
+        config.decodeFileSet(pickedFiles, settings).pipe(
+          Effect.map(withContentAnswers),
+          Effect.mapError((error): FormatDecode.UnreadableFileSet<P> => ({ pickedFiles, error }))
         ),
       { concurrency: 'unbounded' }
     ).pipe(
-      Effect.map(([rejected, fileSets]): FormatDecode.Decoded<TFormat> => ({
+      Effect.map(([rejected, fileSets]): FormatDecode.Decoded<TFormat, P> => ({
         format: config.format,
         files,
         fileSets,
-        // The picked files no set claimed come first, in the order they were
-        // picked, ahead of the sets that rejected.
-        unreadableFiles: [
-          ...grouped.unreadable.map((one) =>
-            FormatDecode.makeUnreadableFile(config.format, one.file, one.error)
-          ),
-          ...rejected.flat(),
-        ],
+        unreadableFiles: grouped.unreadable.map((one) =>
+          FormatDecode.makeUnreadableFile(config.format, one.file, one.error)
+        ),
+        unreadableFileSets: rejected,
       }))
     )
   }

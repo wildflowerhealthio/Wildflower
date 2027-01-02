@@ -7,7 +7,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { useState } from 'react'
-import { ItemList, RouteTabs } from '@wildflowerhealthio/react-tundraish'
+import { ItemList, RouteTabs, type RouteTabsNarrowShape } from '@wildflowerhealthio/react-tundraish'
 
 type ServerTab = 'status' | 'access' | 'default-apps' | 'relay' | 'certificate'
 
@@ -47,7 +47,15 @@ const panels: Record<ServerTab, readonly { id: string; title: string; subtitle: 
  * `initialTab`. The shape follows the cell's width (`wideFromOwnWidth`), so
  * a cell shows the same shape at any preview viewport.
  */
-const ServerPage = ({ initialTab, width }: { initialTab: ServerTab; width: number }) => {
+const ServerPage = ({
+  initialTab,
+  width,
+  whenNarrow = 'card',
+}: {
+  initialTab: ServerTab
+  width: number
+  whenNarrow?: RouteTabsNarrowShape
+}) => {
   const [router] = useState(() => {
     const rootRoute = createRootRoute({
       component: () => (
@@ -55,6 +63,7 @@ const ServerPage = ({ initialTab, width }: { initialTab: ServerTab; width: numbe
           tabs={serverTabs.map((tab) => ({ to: `/${tab.segment}`, label: tab.label }))}
           aria-label="Server details"
           wideFromOwnWidth={480}
+          whenNarrow={whenNarrow}
         />
       ),
     })
@@ -89,6 +98,9 @@ export const Wide = () => <ServerPage initialTab="status" width={640} />
 
 /** Narrow: the strip is the top edge of a card holding the panel. */
 export const Narrow = () => <ServerPage initialTab="access" width={360} />
+
+/** Narrow with `whenNarrow="pill"`: the pill track over an unframed panel, as when wide. */
+export const NarrowPill = () => <ServerPage initialTab="access" width={360} whenNarrow="pill" />
 
 /**
  * A strip too narrow for its tabs scrolls sideways, keeps the current tab

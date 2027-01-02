@@ -1,0 +1,58 @@
+/* The records a same-person question asks about: one bordered list, a row each, tinted while ticked. */
+.records-to-tick {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+}
+
+.records-to-tick__record {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  cursor: pointer;
+}
+
+.records-to-tick__record + .records-to-tick__record {
+  border-top: 1px solid var(--color-divider);
+}
+
+.records-to-tick__record:has(input:checked) {
+  background: var(--color-accent-9);
+}
+
+.records-to-tick__record:has(input:disabled) {
+  cursor: default;
+}
+
+.records-to-tick__record > input {
+  flex: none;
+  margin-top: var(--space-1);
+}
+
+.records-to-tick__text,
+.records-to-tick__detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.records-to-tick__title {
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-2);
+  line-height: var(--line-height-3);
+}
+
+.records-to-tick__detail {
+  font-size: var(--font-size-3);
+  color: var(--color-neutral-3);
+}
+
+/* A file's title keeps the line's size. */
+.records-to-tick__detail code {
+  font-size: var(--font-size-3);
+}

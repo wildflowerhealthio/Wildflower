@@ -8,6 +8,13 @@ its URL carries (an EHR's `iss` and `launch`, or a lone `iss`), completes the
 handshake and renders the app when a callback is in the URL, and shows the
 standalone connect menu, where the user picks a FHIR server, on a bare visit.
 
+A bare visit's connect menu also offers "Demo in this browser" (`openDemo`):
+the app with no sign-in, on a FHIR server in the page holding the published synthetic
+patients
+(`synthetic-data-published-snapshot/open-demo`, loaded only then). "Empty server in this
+browser", `SmartAppRoot`'s own, opens the app the same way on a server with
+no records.
+
 The chart, the table, the scatter, the series panel, the range presets, the
 view switch and the page layout are
 [`plots-react`](../plots-react/AGENTS.md)'s;
@@ -58,7 +65,7 @@ their record, lay it out.
   patients) — `fetchObservationPage` and `fetchMedicationRequestPage`
   (MedicationRequests decode with a required `id`) — each drained to its last
   page by `react-kitchen-sink`'s `useFetchEveryPage`, so the sources page
-  concurrently and the chart re-renders as pages arrive. There is no scroll sentinel. Each read's
+  concurrently and the chart re-renders as pages arrive, with no scrolling to load them. Each read's
   `pagedQueryStatusOf` is folded into one `RecordRead` — `loading`, `failed`
   (a first page failed) or `read` — with `readRecord` over what has landed,
   whether the record is complete, whether more is loading, which reads a later

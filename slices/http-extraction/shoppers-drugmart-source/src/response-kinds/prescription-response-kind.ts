@@ -1,32 +1,51 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { CopiedName, DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { FhirString } from '@wildflowerhealthio/fhir-r4/data-types'
+import { FhirString, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   MedicationDispense,
   MedicationRequest,
   Practitioner,
+  type FhirResourceWithoutId,
+  LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
-  extractJson,
+  JsonFromResponse,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
   Array as Arr,
-  DateTime,
-  Duration,
   Effect,
+  Match,
   Option,
   pipe,
+  Predicate,
   RegExp as EffectRegExp,
   Schema,
 } from 'effect'
 
-import { dateTimeOf, decodesAsDateTime, firstDateTime } from '../dates.ts'
-import { DecodableEntries } from '../lenient-schemas.ts'
+import {
+  answerableFromPayload,
+  type BodyQuestion,
+  fieldsNotReadIn,
+  fillEntriesAnswerOf,
+  fillEntriesDecode,
+  howDatesAreWritten,
+} from '../body-questions.ts'
+import {
+  dateSpellingOf,
+  statedDatesOf,
+  dateTimeOf,
+  decodesAsDateTime,
+  firstDateTime,
+  wholeDaysBetween,
+} from '../dates.ts'
+import { DecodableEntries, noEntries } from '../lenient-schemas.ts'
 import { portalGetMatcher, SHOPPERS_API_BASE_URL } from '../portal-url.ts'
 import {
   PRESCRIPTION_STATUS_TYPE_SYSTEM,
+  PRESCRIPTION_STATUS_TYPES,
+  prescriptionNumberIdentifier,
   ShoppersIdentifierSystem,
   shoppersStoreDisplay,
   shoppersStoreLocatorUrl,
@@ -120,29 +139,29 @@ const SourcePrescription = Schema.Struct({
 type SourcePrescription = typeof SourcePrescription.Type
 
 const decodePrescription = Schema.decode(Schema.parseJson(SourcePrescription))
-const decodeRequest = DetachedResource.decodeUnknown(MedicationRequest.Schema)
-const decodeDispense = DetachedResource.decodeUnknown(MedicationDispense.Schema)
+const decodeRequest = Schema.decodeUnknown(withForbiddenId(MedicationRequest.Schema))
+const decodeDispense = Schema.decodeUnknown(withForbiddenId(MedicationDispense.Schema))
+
+/**
+ * The status-feed fill `status` words the decode knows, upper-cased as it
+ * reads them, each with the R4 `MedicationDispense.status` it maps to.
+ */
+const DISPENSE_STATUS_BY_WORD: ReadonlyMap<string, string> = new Map([
+  ['COMPLETE', 'completed'],
+  ['COMPLETED', 'completed'],
+  ['IN_PROGRESS', 'in-progress'],
+  ['IN-PROGRESS', 'in-progress'],
+  ['CANCELLED', 'cancelled'],
+  ['CANCELED', 'cancelled'],
+])
 
 /** Map the portal dispense status onto the FHIR R4 `MedicationDispense.status` value set. */
-const dispenseStatus = (status: string | undefined): string => {
-  switch ((status ?? '').toUpperCase()) {
-    case 'COMPLETE':
-    case 'COMPLETED':
-      return 'completed'
-    case 'IN_PROGRESS':
-    case 'IN-PROGRESS':
-      return 'in-progress'
-    case 'CANCELLED':
-    case 'CANCELED':
-      return 'cancelled'
-    default:
-      return 'unknown'
-  }
-}
+const dispenseStatus = (status: string | undefined): string =>
+  DISPENSE_STATUS_BY_WORD.get((status ?? '').toUpperCase()) ?? 'unknown'
 
 /** The logical reference wire to the managed person keyed by `patientId`. */
 const patientReference = (patientId: string): Record<string, unknown> => ({
-  ...DetachedResource.logicalReferenceWire('Patient', {
+  ...LogicalReference.makeEncodedReference('Patient', {
     system: ShoppersIdentifierSystem.PatientId,
     value: patientId,
   }),
@@ -152,20 +171,21 @@ const patientReference = (patientId: string): Record<string, unknown> => ({
 const UCUM_SYSTEM = 'http://unitsofmeasure.org'
 
 /**
- * The days one fill's supply lasts: from `lastFillDate` to `nextFillDate`,
- * rounded to whole days; `undefined` unless both decode as date-times and the
- * span comes to at least one day.
+ * The whole days from `lastFillDate` to `nextFillDate`, negative when the next
+ * is before the last; `None` unless both decode as date-times.
+ */
+const daysToNextFillOf = (rx: SourcePrescription): Option.Option<number> =>
+  Option.map(
+    Option.all({ lastFill: dateTimeOf(rx.lastFillDate), nextFill: dateTimeOf(rx.nextFillDate) }),
+    ({ lastFill, nextFill }) => wholeDaysBetween(lastFill, nextFill)
+  )
+
+/**
+ * The days one fill's supply lasts ({@link daysToNextFillOf}); `undefined`
+ * unless they come to at least one.
  */
 const supplyDaysPerFillOf = (rx: SourcePrescription): number | undefined =>
-  pipe(
-    Option.all({ lastFill: dateTimeOf(rx.lastFillDate), nextFill: dateTimeOf(rx.nextFillDate) }),
-    Option.map(({ lastFill, nextFill }) =>
-      // `distance` is signed, so a `nextFillDate` before `lastFillDate` stays negative.
-      Math.round(DateTime.distance(lastFill, nextFill) / Duration.toMillis(Duration.days(1)))
-    ),
-    Option.filter((supplyDays) => supplyDays > 0),
-    Option.getOrUndefined
-  )
+  Option.getOrUndefined(Option.filter(daysToNextFillOf(rx), (supplyDays) => supplyDays > 0))
 
 /** Build the R4 `MedicationRequest.dispenseRequest` wire, or `undefined` if it would be empty. */
 const dispenseRequestWire = (rx: SourcePrescription): Record<string, unknown> | undefined => {
@@ -241,7 +261,7 @@ const statusReasonWire = (rx: SourcePrescription): Record<string, unknown> | und
  * `fhir-r4`'s `Practitioner.tryReferenceWireFromName` in
  * `ShoppersIdentifierSystem.PractitionerName`, a logical reference that
  * states its type, names the provider by the name identifier and shows the
- * name as printed, so the import stage implies the Practitioner it names.
+ * name as printed, so Place adds an implied record for the Practitioner it names.
  * `undefined` for a blank name.
  */
 const requesterWireOfName = (
@@ -271,18 +291,13 @@ const requestWire = (
   const wire: Record<string, unknown> = {
     resourceType: 'MedicationRequest',
     identifier: [
-      DetachedResource.keyIdentifierWire({
+      {
         system: ShoppersIdentifierSystem.PrescriptionId,
         value: rx.id,
-      }),
+      },
       ...(rx.prescriptionNumber == null
         ? []
-        : [
-            {
-              system: ShoppersIdentifierSystem.PrescriptionNumber,
-              value: String(rx.prescriptionNumber),
-            },
-          ]),
+        : [prescriptionNumberIdentifier(rx.prescriptionNumber)]),
     ],
     status: requestStatus(rx),
     intent: 'order',
@@ -301,14 +316,11 @@ const requestWire = (
     wire['note'] = [{ text: labelDescription }]
   }
 
-  // The prior rx's number as an identifier-only reference (its uuid is unknown;
-  // it stays as written through import).
+  // The prior rx's number, for a reader: its uuid is unknown, so the reference
+  // links to nothing and stays as written through import.
   if (rx.previousPrescription != null) {
     wire['priorPrescription'] = {
-      identifier: {
-        system: ShoppersIdentifierSystem.PrescriptionNumber,
-        value: String(rx.previousPrescription),
-      },
+      identifier: prescriptionNumberIdentifier(rx.previousPrescription),
     }
   }
 
@@ -338,15 +350,15 @@ const dispenseWire = (
   const wire: Record<string, unknown> = {
     resourceType: 'MedicationDispense',
     identifier: [
-      DetachedResource.keyIdentifierWire({
+      {
         system: ShoppersIdentifierSystem.DispenseId,
         value: dispense.dispenseId,
-      }),
+      },
     ],
     status: dispenseStatus(dispense.status),
     subject: patientReference(rx.patientId),
     authorizingPrescription: [
-      DetachedResource.logicalReferenceWire('MedicationRequest', {
+      LogicalReference.makeEncodedReference('MedicationRequest', {
         system: ShoppersIdentifierSystem.PrescriptionId,
         value: rx.id,
       }),
@@ -361,6 +373,164 @@ const dispenseWire = (
   if (location != null) wire['location'] = location
   return wire
 }
+
+/** The word a fill with no `status` is counted under. */
+const NO_STATUS = 'none'
+
+/**
+ * The word a status-feed fill's `status` is counted under: a word the
+ * decode knows ({@link DISPENSE_STATUS_BY_WORD}), upper-cased as it reads it;
+ * `none`; or `CopiedName.OTHER` for any other word, which is never copied.
+ */
+const fillStatusWordOf = ({ status }: SourceDispense): string =>
+  pipe(
+    Option.fromNullable(status),
+    Option.map((word) => word.toUpperCase()),
+    Option.map((upperCased) =>
+      DISPENSE_STATUS_BY_WORD.has(upperCased) ? upperCased : CopiedName.OTHER
+    ),
+    Option.getOrElse(() => NO_STATUS)
+  )
+
+/**
+ * The word a prescription's `status.type` is counted under: one of
+ * {@link PRESCRIPTION_STATUS_TYPES}, `none`, or `CopiedName.OTHER` for any
+ * other word, which is never copied.
+ */
+const statusTypeWordOf = (rx: SourcePrescription): string =>
+  pipe(
+    Option.fromNullable(rx.status?.type),
+    Option.map((type) => (PRESCRIPTION_STATUS_TYPES.includes(type) ? type : CopiedName.OTHER)),
+    Option.getOrElse(() => NO_STATUS)
+  )
+
+/** Which of `expired` and `archived` a prescription sets, in words: `neither`, one, or `expired and archived`. */
+const flagsWordOf = (rx: SourcePrescription): string =>
+  Match.value({ expired: rx.expired === true, archived: rx.archived === true }).pipe(
+    Match.when({ expired: false, archived: false }, () => 'neither'),
+    Match.when({ expired: true, archived: false }, () => 'expired'),
+    Match.when({ expired: false, archived: true }, () => 'archived'),
+    Match.when({ expired: true, archived: true }, () => 'expired and archived'),
+    Match.exhaustive
+  )
+
+/** The dispense entries that become fills: decoded, with a `dispenseId`. */
+const fillEntriesOf = (rx: SourcePrescription): readonly SourceDispense[] =>
+  (rx.dispenses ?? noEntries).decoded.filter(({ dispenseId }) => dispenseId !== undefined)
+
+/** Every date the kind reads and `rx` states: the prescription's three, then each fill's. */
+const datesOf = (rx: SourcePrescription): readonly string[] =>
+  statedDatesOf([
+    rx.expiryDate,
+    rx.lastFillDate,
+    rx.nextFillDate,
+    ...fillEntriesOf(rx).map(({ dispenseDate }) => dispenseDate),
+  ])
+
+/**
+ * `json` with its `dispenses` flattened as the decode flattens them
+ * ({@link flattenDispenses}), so the fields-not-read walk meets each dispense
+ * and never names a key of a wrapper: an entry with no
+ * `dispenseId`, which may be a wrapper left whole, is left out. Any other
+ * body is as it is.
+ */
+const withFlattenedDispenses = (json: unknown): unknown =>
+  Predicate.isRecord(json) && Array.isArray(json['dispenses'])
+    ? {
+        ...json,
+        dispenses: flattenDispenses(json['dispenses']).filter((entry) =>
+          Predicate.hasProperty(entry, 'dispenseId')
+        ),
+      }
+    : json
+
+// `dispenseStatus` maps six words; any other, or none, becomes `unknown`.
+const fillStatusWords: BodyQuestion = answerableFromPayload(
+  DecodeDiagnosticQuestion.make({
+    id: 'shoppers/fill-status-words',
+    asks: 'Which status words do status-feed fills carry?',
+    tells:
+      'A fill with any other word, or none, has the status `unknown`. Another word counts under `other`, never shown: an `other` count says the portal writes a word the importer does not know, which the files’ owner can look up in their own capture.',
+    // No note: `unknown` is a status R4 has, so such a fill imports as it is.
+    expecting: { only: [...DISPENSE_STATUS_BY_WORD.keys()] },
+  }),
+  SourcePrescription,
+  (rx) => DecodeDiagnosticQuestion.countByWord(fillEntriesOf(rx), fillStatusWordOf)
+)
+
+// `requestStatus` reads the two flags alone; `status.type` rides `statusReason`.
+const prescriptionStatusWords: BodyQuestion = answerableFromPayload(
+  DecodeDiagnosticQuestion.make({
+    id: 'shoppers/prescription-status-words',
+    asks: 'Which `status.type` words do prescriptions carry, beside which of `expired` and `archived`?',
+    tells:
+      'Whether a cancelled or transferred prescription can be told from a current one. The source calls a prescription current unless one of the two flags is set. A word the source does not know counts under `other`, never shown, for the files’ owner to look up in their own capture.',
+  }),
+  SourcePrescription,
+  (rx) =>
+    DecodeDiagnosticQuestion.countByWord(
+      [rx],
+      (prescription) => `${statusTypeWordOf(prescription)} beside ${flagsWordOf(prescription)}`
+    )
+)
+
+/** The word the days from a prescription's last fill to its next are counted under. */
+const daysToNextFillWordOf = (days: number): string =>
+  Match.value(days).pipe(
+    Match.when(
+      (count) => count < 0,
+      () => 'next before last'
+    ),
+    Match.when(0, () => 'the same day'),
+    Match.when(
+      (count) => count <= 7,
+      () => 'up to 7 days'
+    ),
+    Match.when(
+      (count) => count <= 35,
+      () => '8 to 35 days'
+    ),
+    Match.when(
+      (count) => count <= 100,
+      () => '36 to 100 days'
+    ),
+    Match.when(
+      (count) => count <= 366,
+      () => '101 days to a year'
+    ),
+    Match.orElse(() => 'more than a year')
+  )
+
+// Asked of the body: `supplyDaysPerFillOf` drops a span under a day, so no record shows one.
+const supplyLengths: BodyQuestion = answerableFromPayload(
+  DecodeDiagnosticQuestion.make({
+    id: 'shoppers/supply-lengths',
+    asks: 'How long is it from each prescription’s last fill to its next: up to 7 days, 8 to 35, 36 to 100, 101 to a year, or more, or is the next the same day or before the last?',
+    tells:
+      'Whether the supply worked out from the two dates is a believable one. A next fill before the last, or more than a year after it, suggests a date that stands for none, such as `0001-01-01`: the first gives no supply, the second one of years.',
+  }),
+  SourcePrescription,
+  (rx) =>
+    DecodeDiagnosticQuestion.countByWord(Option.toArray(daysToNextFillOf(rx)), daysToNextFillWordOf)
+)
+
+/** The prescription-status kind's questions about each body it claims. */
+const prescriptionBodyQuestions: readonly BodyQuestion[] = [
+  answerableFromPayload(howDatesAreWritten, SourcePrescription, (rx) =>
+    DecodeDiagnosticQuestion.countByWord(datesOf(rx), dateSpellingOf)
+  ),
+  answerableFromPayload(fillEntriesDecode, SourcePrescription, (rx) =>
+    fillEntriesAnswerOf(rx.dispenses ?? noEntries)
+  ),
+  fillStatusWords,
+  prescriptionStatusWords,
+  supplyLengths,
+  fieldsNotReadIn({
+    feed: 'prescription-status',
+    payloadSchema: SourcePrescription,
+    asRead: withFlattenedDispenses,
+  }),
+]
 
 /**
  * The exact prescription-status XHR URL (`prescriptionStatusUrlOf`), anchored
@@ -385,18 +555,19 @@ const prescriptionStatusUrl = new RegExp(
  * run where that XHR fails leaves these `subject` references dangling (tolerated;
  * not FK-enforced).
  */
-const PrescriptionResponseKind: HttpResponseKind.HttpResponseKind<DetachedResource.Type> =
+const PrescriptionResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithoutId> =
   HttpResponseKind.make({
     name: 'PrescriptionResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(prescriptionStatusUrl)),
+    bodyQuestions: prescriptionBodyQuestions,
     parse: (response) =>
       Effect.gen(function* () {
-        const rx = yield* decodePrescription(extractJson(response.text()))
+        const rx = yield* decodePrescription(JsonFromResponse.asText(response))
         // The drug is named once on the prescription — build the concept once and share it.
         const medication = medicationWire(rx)
         const request = yield* decodeRequest(requestWire(rx, medication))
 
-        const { decoded, undecodable } = rx.dispenses ?? { decoded: [], undecodable: 0 }
+        const { decoded, undecodable } = rx.dispenses ?? noEntries
         const dispenseWires = Arr.filterMap(decoded, (dispense) =>
           Option.fromNullable(dispenseWire(dispense, rx, medication))
         )

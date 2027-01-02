@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
 import { Effect, type Either, FastCheck as fc, Option, type ParseResult } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -29,7 +29,7 @@ const makeResponse = (body: string): HttpResponse.HttpResponse =>
  * Build the WebView JSON-viewer wrapper around a raw FHIR JSON
  * payload (see the sibling `patient-response-kind.test.ts` for the full
  * rationale): mobile WebViews render `application/json` inside an
- * HTML-escaped `<pre>`, which `extractJson` strips before decoding.
+ * HTML-escaped `<pre>`, which `JsonFromResponse.asText` strips before decoding.
  */
 const wrappedHtml = (rawJson: string): string => {
   const escaped = rawJson.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -53,7 +53,7 @@ const bundle = (...resources: readonly unknown[]): Record<string, unknown> => ({
 
 const runParse = (
   r: HttpResponse.HttpResponse
-): Either.Either<readonly DetachedResource.Type[], ParseResult.ParseError> =>
+): Either.Either<readonly FhirResourceWithoutId[], ParseResult.ParseError> =>
   Effect.runSync(Effect.either(ObservationListResponseKind.parse(r)))
 
 describe('ObservationListResponseKind', () => {

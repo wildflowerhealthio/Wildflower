@@ -1,0 +1,1296 @@
+// oxlint-disable import/max-dependencies -- the page's sentences are tested over each kind of value they are made from, from as many modules
+import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
+import {
+  type EntryOutcome,
+  MatchBasis,
+  EvidenceOfDifferentEntities,
+} from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
+import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
+import {
+  ExistingRecord,
+  type IncomingRecord,
+  RecordChoice,
+} from '@wildflowerhealthio/importer-core/domain'
+import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
+import {
+  type PlanResolution,
+  PlanTotals,
+  ReferenceTarget,
+  SetAsideReason,
+} from '@wildflowerhealthio/importer-core/review'
+import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
+import { Array as Arr, DateTime, FastCheck as fc, Option, Record as Rec, Struct } from 'effect'
+import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
+
+import { ChoiceChangeConfirmScope } from '../choice-change-confirm-scope.ts'
+import type { FileSetTitle } from '../file-set-title.ts'
+import { incomingRecordOf, READ_AT, storedOf, tyraWire } from '../plan.test-helpers.ts'
+import {
+  CHOOSE_ANOTHER_EXISTING_LABEL,
+  editConsequenceOf,
+  chooseExistingForLine,
+  chooseExistingHeading,
+  EXISTING_RECORDS_CUT_OFF_LINE,
+  GRADE_LABELS,
+  GRADED_ON_LINES,
+  isCountedOnSummaryCard,
+  LABEL_WORDING,
+  NO_FIELDS_DIFFER,
+  noExistingRecords,
+  noRecordsMatch,
+  SEARCH_PLACEHOLDERS,
+  updatedOnText,
+  USE_EXISTING_LINK_LABEL,
+  applySettingsToAllLabel,
+  dicomSettingsLine,
+  lifeLabsSettingsLine,
+  choicesNotCarriedOverLine,
+  editsNotCarriedOverLine,
+  editNotJsonMessage,
+  editNotValidMessage,
+  editChipOf,
+  valuesSetAsideLine,
+  identifiersNotAddedLine,
+  NOT_USED_HEADING,
+  SHOW_VALUES_LABEL,
+  USED_VALUE_LABEL,
+  fromRecordLabel,
+  showAllLabel,
+  fieldCannotBeChangedMessage,
+  shortenedValuePlaceholder,
+  shortenedValuesEditedMessage,
+  choiceChangeConfirmWording,
+  settingsNotAppliedMessage,
+  TRY_AGAIN_LABEL,
+  READING_AGAIN_MESSAGE,
+  ALL_SAME_AS_EXISTING_SENTENCE,
+  HIDE_LABEL,
+  IMPORT_PLAN_KICKER,
+  IMPORTING_PLAN_KICKER,
+  decisionsToMakeLabel,
+  NO_RECORDS_READ_SENTENCE,
+  NONE_NEW_OR_UPDATED_SENTENCE,
+  NOT_RECOGNISED_LINE,
+  SHOW_LABEL,
+  UNREADABLE_LINE,
+  SETTINGS_LABEL,
+  createAllLabel,
+  decidedAutomaticallyLine,
+  identityMatchTag,
+  patientDetail,
+  personReasonLine,
+  recordGroupHeading,
+  recordGroupLine,
+  recordReasonLine,
+  referencePart,
+  referencesDetail,
+  sameAsExistingLine,
+  setEveryLabel,
+  showMoreLabel,
+  useRecordLabel,
+  onImportLabel,
+  completeLine,
+  DecisionReason,
+  decisionMetaLine,
+  dontAddConsequence,
+  dontAddOutcome,
+  existingKicker,
+  existingRecordConsequence,
+  existingRecordLabel,
+  existingRecordOutcome,
+  fileSetLine,
+  IMPORT_THESE_RECORDS_HEADING,
+  IMPORT_THESE_RECORDS_LINE,
+  outsideSummaryCountsLine,
+  WRITE_BUTTON_LABEL,
+  refusalMessagesOf,
+  saveAsNewConsequence,
+  saveAsNewOutcome,
+  selectRecordLead,
+  selectRecordTitle,
+  summaryHeadingOf,
+  summaryTitle,
+  updateWithImportLabel,
+  writeFailureMessage,
+  andMoreLine,
+  changedFieldsHeadline,
+  DISPLAY_ONLY_STATE,
+  noLinkedPatientWarning,
+  referencedByField,
+  referenceFieldLabel,
+  referencingRecordLine,
+  takeFieldLabel,
+} from './plan-text.ts'
+
+/** Counts with `byLabel` as given, every label left out counting zero. */
+const countsOf = (
+  byLabel: Partial<Record<PlanResolution.Label, number>>,
+  needingDecision: Partial<Record<PlanResolution.Label, number>> = {}
+): PlanTotals.Counts =>
+  PlanTotals.makeCounts(
+    { ...PlanTotals.ZERO_BY_LABEL, ...byLabel },
+    { ...PlanTotals.ZERO_BY_LABEL, ...needingDecision }
+  )
+
+/** What the file line says of each label, in the order it says them. */
+const WORDS: readonly (readonly [PlanResolution.Label, string])[] = [
+  ['Create', 'new'],
+  ['Update', 'updated'],
+  ['LinkToExisting', 'linked'],
+  ['DontAdd', 'not added'],
+  ['Unneeded', 'not needed'],
+  ['CombinedIntoNewRecord', 'combined'],
+  ['Open', 'open'],
+]
+
+/** Counts of up to 200 records under each label. */
+const arbitraryCounts = fc
+  .record(Rec.map(PlanTotals.ZERO_BY_LABEL, () => fc.nat({ max: 200 })))
+  .map((byLabel) => PlanTotals.makeCounts(byLabel, PlanTotals.ZERO_BY_LABEL))
+
+/** Counts of up to 200 records under each label, some of them listed under Needs a decision, every `Open` one among them. */
+const arbitraryCountsSomeNeedingDecision = fc
+  .record(
+    Rec.map(PlanTotals.ZERO_BY_LABEL, () =>
+      fc
+        .nat({ max: 200 })
+        .chain((labelled) =>
+          fc.record({ labelled: fc.constant(labelled), needing: fc.nat({ max: labelled }) })
+        )
+    )
+  )
+  .map((counted) =>
+    PlanTotals.makeCounts(
+      Rec.map(counted, ({ labelled }) => labelled),
+      Rec.map(counted, ({ labelled, needing }, label) => (label === 'Open' ? labelled : needing))
+    )
+  )
+
+/** An outcome of a refused write, with the issue `texts` and `status` given. */
+const refusedOutcome = (status: string, texts: readonly string[]): EntryOutcome.Type => ({
+  target: { label: 'Patient/p-1', id: 'p-1' },
+  status,
+  ok: false,
+  issues: texts.map((text) => ({ severity: 'error', code: 'processing', text })),
+})
+
+/** What the only stored record that answers to an incoming record's identifier is a match of it on, with `evidenceOfDifferentEntities`, their names and patients not compared. */
+const onlyRecordWithIdentifier = ({
+  evidenceOfDifferentEntities,
+}: {
+  readonly evidenceOfDifferentEntities: Option.Option<EvidenceOfDifferentEntities.Type>
+}): MatchBasis.Type =>
+  MatchBasis.ByIdentifier({
+    recordsWithIdentifier: 1,
+    nameAgreement: Option.none(),
+    evidenceOfDifferentEntities,
+    gradeOfPatientMatch: Option.none(),
+  })
+
+/** A DICOM study's title, as its section is headed. */
+const STUDY_TITLE: FileSetTitle = { formatTitle: 'DICOM image', fileNames: 'chest.dcm' }
+
+/** A LifeLabs report's title, as its section is headed. */
+const REPORT_TITLE: FileSetTitle = { formatTitle: 'LifeLabs report', fileNames: 'report.pdf' }
+
+describe('summaryTitle', () => {
+  it('counts records and files, singular for one', () => {
+    expect([summaryTitle(1, 1), summaryTitle(47, 3), summaryTitle(0, 2)]).toEqual([
+      '1 record from 1 file',
+      '47 records from 3 files',
+      '0 records from 2 files',
+    ])
+  })
+})
+
+describe('summaryHeadingOf', () => {
+  it('heads the summary card’s counts of new, updated and linked records, and of no other label', () => {
+    expectTypeOf(summaryHeadingOf)
+      .parameter(0)
+      .toEqualTypeOf<'Create' | 'Update' | 'LinkToExisting'>()
+    expect(
+      Arr.filter(Struct.keys(LABEL_WORDING), isCountedOnSummaryCard).map(summaryHeadingOf)
+    ).toEqual(['New', 'Updated', 'Linked'])
+  })
+})
+
+describe('outsideSummaryCountsLine', () => {
+  it('says the records outside the summary card’s counts, only the parts that count a record, a record needing a decision left out', () => {
+    expect([
+      outsideSummaryCountsLine(
+        countsOf(
+          { Create: 4, DontAdd: 2, CombinedIntoNewRecord: 3, Unneeded: 0, Open: 1 },
+          { DontAdd: 1, Open: 1 }
+        )
+      ),
+      outsideSummaryCountsLine(countsOf({ Create: 4, Update: 1, Open: 1 }, { Open: 1 })),
+    ]).toEqual([Option.some('1 not added, 3 combined'), Option.none()])
+  })
+
+  it('with the summary card’s counts, counts every record once', () => {
+    fc.assert(
+      fc.property(arbitraryCountsSomeNeedingDecision, (counts) => {
+        const onTiles =
+          Arr.filter(Struct.keys(LABEL_WORDING), isCountedOnSummaryCard).reduce(
+            (sum, label) => sum + counts.byLabelOutsideNeedsDecision[label],
+            0
+          ) + counts.needsDecision
+        const inLine = outsideSummaryCountsLine(counts).pipe(
+          Option.map((line) =>
+            line.split(', ').reduce((sum, part) => sum + Number.parseInt(part, 10), 0)
+          ),
+          Option.getOrElse(() => 0)
+        )
+        expect(onTiles + inLine).toBe(PlanTotals.recordsOf(counts))
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+})
+
+describe('fileSetLine', () => {
+  it('says every part that counts a record, in order', () => {
+    expect(
+      fileSetLine(
+        countsOf({
+          Create: 12,
+          Update: 2,
+          LinkToExisting: 55,
+          DontAdd: 3,
+          Unneeded: 4,
+          CombinedIntoNewRecord: 2,
+          Open: 1,
+        })
+      )
+    ).toBe(
+      '79 records · 12 new · 2 updated · 55 linked · 3 not added · 4 not needed · 2 combined · 1 open'
+    )
+  })
+
+  it('leaves out exactly the zero parts, and its parts sum to the records it counts', () => {
+    fc.assert(
+      fc.property(arbitraryCounts, (counts) => {
+        const [records, ...parts] = fileSetLine(counts).split(' · ')
+        const total = PlanTotals.recordsOf(counts)
+        expect(records).toBe(`${total} ${total === 1 ? 'record' : 'records'}`)
+        expect(parts).toEqual(
+          WORDS.flatMap(([label, word]) =>
+            counts.byLabel[label] === 0 ? [] : [`${counts.byLabel[label]} ${word}`]
+          )
+        )
+        expect(parts.reduce((sum, part) => sum + Number.parseInt(part, 10), 0)).toBe(total)
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+})
+
+describe('the Import these records section', () => {
+  it('says its heading, that the records are written together or not at all, and a plain Import', () => {
+    expect([IMPORT_THESE_RECORDS_HEADING, IMPORT_THESE_RECORDS_LINE, WRITE_BUTTON_LABEL]).toEqual([
+      'Import these records',
+      'The records are written to the server together. If the server refuses any one of them, none are written.',
+      'Import',
+    ])
+  })
+})
+
+describe('the texts said in place of each other', () => {
+  it('unfolds with Show and folds with Hide', () => {
+    expect([SHOW_LABEL, HIDE_LABEL]).toEqual(['Show', 'Hide'])
+  })
+
+  it('kicks the summary card as not imported before the write, and as importing during it', () => {
+    expect([IMPORT_PLAN_KICKER, IMPORTING_PLAN_KICKER]).toEqual([
+      'Import plan · not imported yet',
+      'Import plan · importing…',
+    ])
+  })
+
+  it('says a picked file no format recognised apart from one its format could not read', () => {
+    expect([NOT_RECOGNISED_LINE, UNREADABLE_LINE]).toEqual([
+      'Not a recognised format',
+      'Could not be read',
+    ])
+  })
+
+  it('says there is no Import because every record is the same as an existing one, because none is new or updated, or because none was read', () => {
+    expect([
+      ALL_SAME_AS_EXISTING_SENTENCE,
+      NONE_NEW_OR_UPDATED_SENTENCE,
+      NO_RECORDS_READ_SENTENCE,
+    ]).toEqual([
+      'Nothing to import. Every record is the same as an existing record.',
+      'Nothing to import. No record is new or updated.',
+      'No records could be read from these files.',
+    ])
+  })
+
+  it('counts the decisions to make, singular for one', () => {
+    expect([decisionsToMakeLabel(1), decisionsToMakeLabel(2)]).toEqual([
+      '1 decision to make',
+      '2 decisions to make',
+    ])
+  })
+})
+
+describe('selectRecordTitle', () => {
+  it("is the card's lead, then the file's title", () => {
+    const record = { resourceType: 'Practitioner', title: 'Dr. Brown', fileTitle: 'b.har' }
+
+    expect([selectRecordLead(record), selectRecordTitle(record)]).toEqual([
+      'Select a Practitioner record for Dr. Brown from',
+      'Select a Practitioner record for Dr. Brown from b.har',
+    ])
+  })
+})
+
+describe('decisionMetaLine', () => {
+  it('says a record names no Patient record, and how many records reference it', () => {
+    expect(
+      [0, 2].map((referrers) =>
+        decisionMetaLine({ isOpen: false, reason: DecisionReason.NoPatientNamed(), referrers })
+      )
+    ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
+  })
+
+  it('says an identity match is about another patient, or has another birth date or name, by the evidence that it is another entity’s', () => {
+    expect(
+      [
+        EvidenceOfDifferentEntities.PatientsAtOdds(),
+        EvidenceOfDifferentEntities.BirthDatesAtOdds(),
+        EvidenceOfDifferentEntities.NamesAtOdds(),
+      ].map((evidence) =>
+        decisionMetaLine({
+          isOpen: true,
+          reason: DecisionReason.IdentityMatchOfDifferentEntity({ evidence, matchesByNameOnly: 0 }),
+          referrers: 1,
+        })
+      )
+    ).toEqual([
+      'Not selected · identifier match, but another patient · referenced by 1 record',
+      'Not selected · identifier match, but another birth date · referenced by 1 record',
+      'Not selected · identifier match, but another name · referenced by 1 record',
+    ])
+  })
+
+  it('says how many existing records also match by name only, after what it says of the identity matches', () => {
+    expect([
+      decisionMetaLine({
+        isOpen: true,
+        reason: DecisionReason.IdentityMatchOfDifferentEntity({
+          evidence: EvidenceOfDifferentEntities.BirthDatesAtOdds(),
+          matchesByNameOnly: 1,
+        }),
+        referrers: 3,
+      }),
+      decisionMetaLine({
+        isOpen: false,
+        reason: DecisionReason.IdentityMatches({ count: 2, matchesByNameOnly: 2 }),
+        referrers: 0,
+      }),
+    ]).toEqual([
+      'Not selected · identifier match, but another birth date · 1 name match · referenced by 3 records',
+      '2 identifier matches · 2 name matches',
+    ])
+  })
+
+  it('says an identity match is of a patient who is not a certain match', () => {
+    expect(
+      decisionMetaLine({
+        isOpen: false,
+        reason: DecisionReason.IdentityMatchOfPatientNotCertain(),
+        referrers: 0,
+      })
+    ).toBe('identifier match, but its patient is not a certain match')
+  })
+
+  it('says a name match is not selected, its matches, its referrers and the fields they agree on', () => {
+    expect(
+      decisionMetaLine({
+        isOpen: true,
+        reason: DecisionReason.NameMatches({ count: 2, sameFields: ['name', 'birthDate'] }),
+        referrers: 22,
+      })
+    ).toBe('Not selected · 2 name matches · referenced by 22 records · same name, birthDate')
+  })
+
+  it('counts identity matches, with no fields agreed on', () => {
+    expect([
+      decisionMetaLine({
+        isOpen: true,
+        reason: DecisionReason.IdentityMatches({ count: 2, matchesByNameOnly: 0 }),
+        referrers: 0,
+      }),
+      decisionMetaLine({
+        isOpen: false,
+        reason: DecisionReason.IdentityMatches({ count: 3, matchesByNameOnly: 0 }),
+        referrers: 1,
+      }),
+    ]).toEqual([
+      'Not selected · 2 identifier matches',
+      '3 identifier matches · referenced by 1 record',
+    ])
+  })
+
+  it('leaves out what does not apply, singular for one', () => {
+    expect([
+      decisionMetaLine({
+        isOpen: false,
+        reason: DecisionReason.NameMatches({ count: 1, sameFields: [] }),
+        referrers: 1,
+      }),
+      decisionMetaLine({
+        isOpen: false,
+        reason: DecisionReason.NameMatches({ count: 3, sameFields: ['name'] }),
+        referrers: 0,
+      }),
+    ]).toEqual(['1 name match · referenced by 1 record', '3 name matches · same name'])
+  })
+})
+
+describe('existingKicker', () => {
+  it('says a Patient born on another day is a possible match, however it was found', () => {
+    expect(
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.Matched({
+          basis: onlyRecordWithIdentifier({
+            evidenceOfDifferentEntities: Option.some(
+              EvidenceOfDifferentEntities.BirthDatesAtOdds()
+            ),
+          }),
+        }),
+      })
+    ).toEqual(['Existing', 'possible match'])
+  })
+
+  it('gives the parts that say when the record was updated and how well it matches, each when known, or that it is another patient’s', () => {
+    expect([
+      existingKicker({
+        updatedOn: Option.some('2026-06-02'),
+        knownBy: ExistingRecord.Matched({
+          basis: MatchBasis.ByNameOnly({
+            nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+          }),
+        }),
+      }),
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.Matched({
+          basis: MatchBasis.ByNameOnly({
+            nameAgreement: HumanNameAgreement.FamilyOnly(),
+          }),
+        }),
+      }),
+      existingKicker({
+        updatedOn: Option.some('2025-02-11'),
+        knownBy: ExistingRecord.Matched({
+          basis: onlyRecordWithIdentifier({ evidenceOfDifferentEntities: Option.none() }),
+        }),
+      }),
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.Matched({
+          basis: onlyRecordWithIdentifier({
+            evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
+          }),
+        }),
+      }),
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.ChosenByReviewer(),
+      }),
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.Matched({
+          basis: onlyRecordWithIdentifier({
+            evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
+          }),
+        }),
+      }),
+    ]).toEqual([
+      ['Existing', 'updated 2026-06-02', 'probable match'],
+      ['Existing', 'possible match'],
+      ['Existing', 'updated 2025-02-11', 'certain match'],
+      ['Existing', 'another patient'],
+      ['Existing'],
+      ['Existing', 'another patient'],
+    ])
+  })
+})
+
+describe('saveAsNewOutcome', () => {
+  it('says how many records will reference the new record, and nothing when none will', () => {
+    expect([saveAsNewOutcome(22), saveAsNewOutcome(1), saveAsNewOutcome(0)]).toEqual([
+      Option.some('22 records will reference the new record.'),
+      Option.some('1 record will reference the new record.'),
+      Option.none(),
+    ])
+  })
+})
+
+describe('existingRecordOutcome', () => {
+  it('says how many records will reference the existing record, and how many fields it takes', () => {
+    expect([
+      existingRecordOutcome({ referrers: 22, fieldsUpdated: 1 }),
+      existingRecordOutcome({ referrers: 1, fieldsUpdated: 2 }),
+      existingRecordOutcome({ referrers: 2, fieldsUpdated: 0 }),
+    ]).toEqual([
+      Option.some('22 records will reference this record instead, with 1 field updated.'),
+      Option.some('1 record will reference this record instead, with 2 fields updated.'),
+      Option.some('2 records will reference this record instead.'),
+    ])
+  })
+
+  it('says only the fields taken when no record references it, and nothing when none is taken', () => {
+    expect([
+      existingRecordOutcome({ referrers: 0, fieldsUpdated: 2 }),
+      existingRecordOutcome({ referrers: 0, fieldsUpdated: 0 }),
+    ]).toEqual([Option.some('This record will have 2 fields updated.'), Option.none()])
+  })
+})
+
+/** The stub a reference to `record` lands on once it is not added, as the tests read it. */
+const stubOfRecord = (record: IncomingRecord.Type): ReferenceTarget.StubTarget =>
+  ReferenceTarget.stubOf(READ_AT, record)
+
+/** A Patient with an identifier, whose stub shows her name. */
+const keyedTyra = stubOfRecord(
+  incomingRecordOf(
+    tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
+    'Tyra'
+  )
+)
+
+/** A prescription with an identifier, whose stub shows nothing. */
+const keyedPrescription = stubOfRecord(
+  incomingRecordOf(
+    {
+      resourceType: 'MedicationRequest',
+      status: 'active',
+      intent: 'order',
+      subject: { display: 'Tyra Banks' },
+      medicationCodeableConcept: { text: 'Amoxicillin 500 mg' },
+      identifier: [{ system: 'https://a.example/rx', value: 'rx-1' }],
+    },
+    'Rx 1'
+  )
+)
+
+/** An Observation with no first identifier, whose stub shows its designation. */
+const weightWithNoIdentifier = stubOfRecord(
+  incomingRecordOf(
+    { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
+    'Weight'
+  )
+)
+
+describe('dontAddOutcome', () => {
+  it('says how many records keep a reference by identifier, or the display with no reference, and nothing when none does', () => {
+    expect([
+      dontAddOutcome({ referrers: 22, stub: keyedTyra }),
+      dontAddOutcome({ referrers: 1, stub: keyedTyra }),
+      dontAddOutcome({ referrers: 2, stub: keyedPrescription }),
+      dontAddOutcome({ referrers: 1, stub: weightWithNoIdentifier }),
+      dontAddOutcome({
+        referrers: 1,
+        stub: ReferenceTarget.Stub({ ...weightWithNoIdentifier, display: Option.none() }),
+      }),
+      dontAddOutcome({ referrers: 0, stub: keyedTyra }),
+    ]).toEqual([
+      Option.some('22 records keep a reference to “Tyra Banks” by identifier only'),
+      Option.some('1 record keeps a reference to “Tyra Banks” by identifier only'),
+      Option.some('2 records keep a reference by identifier only'),
+      Option.some('1 record keeps the display “Weight” with no reference'),
+      Option.some('1 record keeps no reference to it'),
+      Option.none(),
+    ])
+  })
+})
+
+describe('existingRecordConsequence', () => {
+  it('says how many records will reference the existing record, that the record is linked to it when none does, that it is not written when it is not needed, and to select one while there is none', () => {
+    expect([
+      existingRecordConsequence({ hasExisting: true, referrers: 22, isUnneeded: false }),
+      existingRecordConsequence({ hasExisting: true, referrers: 1, isUnneeded: false }),
+      existingRecordConsequence({ hasExisting: true, referrers: 0, isUnneeded: false }),
+      existingRecordConsequence({ hasExisting: true, referrers: 1, isUnneeded: true }),
+      existingRecordConsequence({ hasExisting: false, referrers: 22, isUnneeded: false }),
+      existingRecordConsequence({ hasExisting: false, referrers: 0, isUnneeded: false }),
+      existingRecordConsequence({ hasExisting: false, referrers: 1, isUnneeded: true }),
+    ]).toEqual([
+      '22 records will reference it instead.',
+      '1 record will reference it instead.',
+      'Linked to it.',
+      'Not written: no record written references it.',
+      'Select an existing record.',
+      'Select an existing record.',
+      'Select an existing record.',
+    ])
+  })
+})
+
+describe('saveAsNewConsequence', () => {
+  it('says how many records will reference the new record, that it is written as one when none will, and that it is not written when it is not needed', () => {
+    expect([
+      saveAsNewConsequence({ referrers: 22, isUnneeded: false }),
+      saveAsNewConsequence({ referrers: 0, isUnneeded: false }),
+      saveAsNewConsequence({ referrers: 1, isUnneeded: true }),
+    ]).toEqual([
+      '22 records will reference the new record.',
+      'Written as a new record.',
+      'Not written: no record written references it.',
+    ])
+  })
+})
+
+describe('dontAddConsequence', () => {
+  it('says the record is not written, and what the written records that reference it keep', () => {
+    expect([
+      dontAddConsequence({ referrers: 22, stub: keyedTyra, isUnneeded: false }),
+      dontAddConsequence({ referrers: 1, stub: weightWithNoIdentifier, isUnneeded: false }),
+      dontAddConsequence({ referrers: 0, stub: keyedTyra, isUnneeded: false }),
+      dontAddConsequence({ referrers: 1, stub: weightWithNoIdentifier, isUnneeded: true }),
+    ]).toEqual([
+      'Not written. 22 records keep a reference to “Tyra Banks” by identifier only.',
+      'Not written. 1 record keeps the display “Weight” with no reference.',
+      'Not written.',
+      'Not written.',
+    ])
+  })
+})
+
+describe('editConsequenceOf', () => {
+  it('says what an edit is written over, for each choice and for none', () => {
+    expect([
+      editConsequenceOf(
+        Option.liftPredicate(
+          RecordChoice.mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' })),
+          RecordChoice.isTerminal
+        )
+      ),
+      editConsequenceOf(Option.some(RecordChoice.SaveAsNewRecord())),
+      editConsequenceOf(Option.some(RecordChoice.DontAdd())),
+      editConsequenceOf(Option.none()),
+    ]).toEqual([
+      "Written as is over the existing record. Its resourceType, id and identifiers can't be changed.",
+      "Saved as is, in place of the record read from the file. Its resourceType and identifiers can't be changed.",
+      "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed.",
+      "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed.",
+    ])
+  })
+})
+
+describe('existingRecordLabel', () => {
+  it('names the existing record a choice uses', () => {
+    expect(existingRecordLabel('Tyra Banks')).toBe('Tyra Banks · existing record')
+  })
+})
+
+describe('updateWithImportLabel', () => {
+  it('counts the fields taken of those that differ, when more than one differs', () => {
+    expect([
+      updateWithImportLabel({ taken: 1, differing: 2 }),
+      updateWithImportLabel({ taken: 0, differing: 3 }),
+      updateWithImportLabel({ taken: 1, differing: 1 }),
+    ]).toEqual([
+      'Update with import details · 1 of 2',
+      'Update with import details · 0 of 3',
+      'Update with import details',
+    ])
+  })
+})
+
+describe('completeLine', () => {
+  it('names what was created, updated and linked', () => {
+    expect(completeLine(countsOf({ Create: 47, Update: 2, LinkToExisting: 65 }))).toBe(
+      '47 new, 2 updated, 65 linked.'
+    )
+  })
+})
+
+describe('refusalMessagesOf', () => {
+  it('says each distinct issue once, and an outcome with none by its status', () => {
+    expect(
+      refusalMessagesOf([
+        refusedOutcome('400 Bad Request', ['Transaction failed at entry 0']),
+        refusedOutcome('400 Bad Request', ['Transaction failed at entry 0', '']),
+        refusedOutcome(HttpStatus.NO_RESPONSE_STATUS, []),
+      ])
+    ).toEqual(['Transaction failed at entry 0', 'No response'])
+  })
+})
+
+describe('writeFailureMessage', () => {
+  it('says the server now holds a record where one would be saved as new, and that nothing was written, when the write would replace stored records', () => {
+    expect(
+      writeFailureMessage(
+        WriteFailure.WouldReplaceStoredRecords({ literalReferences: ['Observation/o-1'] })
+      )
+    ).toBe(
+      'The server now holds a record where one would be saved as new. No records were written. The import plan is kept.'
+    )
+  })
+
+  it('says the records could not be sent when the transaction was never sent, nothing was written when it was refused, and that it is not known when no answer came back', () => {
+    const notSent = WriteFailure.fromOutcomes([refusedOutcome(HttpStatus.NOT_SENT_STATUS, [])])
+    const refused = WriteFailure.fromOutcomes([refusedOutcome('400 Bad Request', ['Refused'])])
+    const unanswered = WriteFailure.fromOutcomes([
+      refusedOutcome('400 Bad Request', ['Refused']),
+      refusedOutcome(HttpStatus.NO_RESPONSE_STATUS, []),
+    ])
+
+    expect(
+      [notSent, refused, unanswered].map((failure) => failure.pipe(Option.map(writeFailureMessage)))
+    ).toEqual([
+      Option.some(
+        'The records could not be sent to the server. No records were written. The import plan is kept.'
+      ),
+      Option.some('No records were written. The import plan is kept.'),
+      Option.some(
+        'No answer came back, so it is not known whether the records were written. The import plan is kept.'
+      ),
+    ])
+  })
+})
+
+describe('decidedAutomaticallyLine', () => {
+  it('counts the records, singular for one, before what decided them, and apart those an answer decides', () => {
+    expect(
+      [
+        { records: 1, combinedByAnswer: 0 },
+        { records: 47, combinedByAnswer: 0 },
+        { records: 47, combinedByAnswer: 3 },
+        { records: 0, combinedByAnswer: 1 },
+      ].map(decidedAutomaticallyLine)
+    ).toEqual([
+      '1 record. Matched by identifier, or with no similar existing record. Change any; changes are listed first.',
+      '47 records. Matched by identifier, or with no similar existing record. Change any; changes are listed first.',
+      '47 records. Matched by identifier, or with no similar existing record. Change any; changes are listed first. 3 more are listed here but not decided automatically: your answer above combines them.',
+      '1 record is listed here but not decided automatically: your answer above combines it.',
+    ])
+  })
+})
+
+describe('a group’s text', () => {
+  it('heads, says its labels, names its menu and its items, and pages and folds its rows', () => {
+    expect([
+      recordGroupHeading('MedicationRequest', 9),
+      recordGroupLine(countsOf({ Create: 2, LinkToExisting: 7 })),
+      setEveryLabel('MedicationRequest'),
+      createAllLabel(9),
+      showMoreLabel(20),
+      sameAsExistingLine(12),
+    ]).toEqual([
+      'MedicationRequest · 9',
+      '2 new · 7 linked',
+      'Set every MedicationRequest',
+      'Create all 9',
+      'Show 20 more',
+      '12 same as existing',
+    ])
+  })
+})
+
+describe('a row’s text', () => {
+  it('names a merge into an existing record, updated when it writes to it, and the row’s choice', () => {
+    expect([
+      useRecordLabel({ title: 'Tyra Banks', updates: false }),
+      useRecordLabel({ title: 'Tyra Banks', updates: true }),
+      onImportLabel('Tyra Banks'),
+    ]).toEqual(['Use Tyra Banks', 'Use Tyra Banks, updated', 'On import: Tyra Banks'])
+  })
+
+  it('tags an identity match the same as existing, or how many fields differ', () => {
+    expect([0, 1, 3].map(identityMatchTag)).toEqual([
+      'Identifier match · same as existing',
+      'Identifier match · 1 field differs',
+      'Identifier match · 3 fields differ',
+    ])
+  })
+
+  it('says a record’s tag, a person’s file and referrers, and when either is not needed, a person then counting no referrer', () => {
+    expect([
+      recordReasonLine({ tag: 'New · no match', isUnneeded: false }),
+      recordReasonLine({ tag: 'New · no match', isUnneeded: true }),
+      personReasonLine({
+        fileTitle: 'a.har',
+        tag: 'New · no match',
+        referrers: 22,
+        isUnneeded: false,
+      }),
+      personReasonLine({
+        fileTitle: 'a.har',
+        tag: 'New · no match',
+        referrers: 0,
+        isUnneeded: true,
+      }),
+      personReasonLine({
+        fileTitle: 'a.har',
+        tag: 'New · no match',
+        referrers: 1,
+        isUnneeded: true,
+      }),
+    ]).toEqual([
+      'New · no match',
+      'New · no match · Not written: no record written references it',
+      'a.har · New · no match · referenced by 22 records',
+      'a.har · New · no match · Not written: no record written references it',
+      'a.har · New · no match · Not written: no record written references it',
+    ])
+  })
+
+  it('says a Patient’s birthDate and gender, and when it states no birthDate', () => {
+    expect([
+      patientDetail({ birthDate: Option.some('1990-01-02'), gender: Option.some('female') }),
+      patientDetail({ birthDate: Option.some('1990-01-02'), gender: Option.none() }),
+      patientDetail({ birthDate: Option.none(), gender: Option.some('female') }),
+    ]).toEqual(['1990-01-02 · female', '1990-01-02', 'No birthDate · female'])
+  })
+
+  it('says each reference by its field, display only when it names nothing, then how many are held in extensions, and when there is none', () => {
+    const parts = [
+      referencePart({ field: 'subject', display: 'Tyra Banks', isDisplayOnly: false }),
+      referencePart({ field: 'requester', display: 'Dr. Brown', isDisplayOnly: true }),
+    ]
+    expect([
+      referencesDetail({ parts, extensionReferences: 0 }),
+      referencesDetail({ parts, extensionReferences: 3 }),
+      referencesDetail({ parts: [], extensionReferences: 1 }),
+      referencesDetail({ parts: [], extensionReferences: 0 }),
+    ]).toEqual([
+      'subject: Tyra Banks · requester: Dr. Brown (display only)',
+      'subject: Tyra Banks · requester: Dr. Brown (display only) · 3 extension references',
+      '1 extension reference',
+      'No references to these records',
+    ])
+  })
+})
+
+describe('a file’s settings’ text', () => {
+  it('says a DICOM image’s time zone, and a LifeLabs report’s time zone and health card province', () => {
+    expect([
+      dicomSettingsLine(
+        makeDicomSettings({ timeZone: DateTime.zoneUnsafeMakeNamed('Pacific/Chatham') })
+      ),
+      lifeLabsSettingsLine(
+        makeLifeLabsPdfSettings({
+          timeZone: DateTime.zoneUnsafeMakeNamed('America/Toronto'),
+          healthCardProvince: 'ON',
+        })
+      ),
+      lifeLabsSettingsLine(
+        makeLifeLabsPdfSettings({
+          timeZone: DateTime.zoneUnsafeMakeNamed('America/Vancouver'),
+          healthCardProvince: 'Other',
+        })
+      ),
+    ]).toEqual([
+      'Pacific/Chatham',
+      'America/Toronto · Ontario health card',
+      'America/Vancouver · Other province health card',
+    ])
+  })
+
+  it('offers to apply a file set’s settings to every group of files of its format, counted, by the format’s title in the plural', () => {
+    expect([
+      applySettingsToAllLabel(3, 'DICOM images'),
+      applySettingsToAllLabel(2, 'LifeLabs reports'),
+      applySettingsToAllLabel(2, 'HAR archives'),
+    ]).toEqual([
+      'Apply to all 3 groups of DICOM images',
+      'Apply to all 2 groups of LifeLabs reports',
+      'Apply to all 2 groups of HAR archives',
+    ])
+  })
+
+  it('says why Import waits while the files are read again', () => {
+    expect([SETTINGS_LABEL, READING_AGAIN_MESSAGE]).toEqual([
+      'Settings',
+      'Reading the files again under the new settings…',
+    ])
+  })
+
+  it('says whose settings were not applied, one file set by its files and several by their number, and what Import writes, with its action', () => {
+    expect([
+      settingsNotAppliedMessage([STUDY_TITLE], Option.none()),
+      settingsNotAppliedMessage([REPORT_TITLE, STUDY_TITLE], Option.none()),
+      TRY_AGAIN_LABEL,
+    ]).toEqual([
+      'The new settings for chest.dcm were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The new settings for 2 groups of files were not applied. The import plan shown was read under the settings before, and Import writes that plan.',
+      'Try again',
+    ])
+  })
+
+  it('says why the settings were not applied when the last read again failed: the files not read again, not read again in time on this device, their records not matched, the server not answering in time, or more matches than this app can read', () => {
+    expect(
+      [
+        PlanningFailure.FilesNotRead(),
+        PlanningFailure.ReadingTimedOut(),
+        PlanningFailure.MatchingFailed(),
+        PlanningFailure.StoredRecordUnreadable({ storedLiteral: 'Patient/ann' }),
+        PlanningFailure.MatchingTimedOut(),
+        PlanningFailure.MatchesOutOfReach(),
+      ].map((failure) => settingsNotAppliedMessage([STUDY_TITLE], Option.some(failure)))
+    ).toEqual([
+      'The files could not be read again under the new settings for chest.dcm. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files took too long to read again on this device under the new settings for chest.dcm. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files were read again under the new settings for chest.dcm, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files were read again under the new settings for chest.dcm, but their records could not be matched against the server. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files were read again under the new settings for chest.dcm, but the server did not answer in time, so their records could not be matched against it. The import plan shown was read under the settings before, and Import writes that plan.',
+      'The files were read again under the new settings for chest.dcm, but the server found more records than this app can read from it, so their records could not be matched against it. The import plan shown was read under the settings before, and Import writes that plan.',
+    ])
+  })
+
+  it('says how many choices a read again could not carry over, singular for one', () => {
+    expect([choicesNotCarriedOverLine(1), choicesNotCarriedOverLine(2)]).toEqual([
+      '1 choice was not kept when the files were read again under the new settings.',
+      '2 choices were not kept when the files were read again under the new settings.',
+    ])
+  })
+})
+
+describe('the record editor’s text', () => {
+  it('says how many edits a read again did not carry over, singular for one', () => {
+    expect([editsNotCarriedOverLine(1), editsNotCarriedOverLine(2)]).toEqual([
+      '1 edit was not kept: the files were read again under the new settings.',
+      '2 edits were not kept: the files were read again under the new settings.',
+    ])
+  })
+
+  it('stands in for a value too long to show by its length, numbered after the first of that length', () => {
+    expect([shortenedValuePlaceholder(10_000, 1), shortenedValuePlaceholder(10_000, 2)]).toEqual([
+      '[10,000 bytes]',
+      '[10,000 bytes #2]',
+    ])
+  })
+
+  it('says which field an edit cannot change, what it is and what the edit has, and to take out an id given to a record with none', () => {
+    expect([
+      fieldCannotBeChangedMessage('id', 'pat-1', 'pat-2'),
+      fieldCannotBeChangedMessage('id', null, 'pat-2'),
+      fieldCannotBeChangedMessage('id', 'pat-1', null),
+      fieldCannotBeChangedMessage('resourceType', 'Patient', 'Observation'),
+    ]).toEqual([
+      "The id can't be changed from pat-1. The edit has pat-2.",
+      "This record has no id until it's written. Take the id out of the edit.",
+      "The id can't be changed from pat-1. The edit has none.",
+      "The resourceType can't be changed from Patient. The edit has Observation.",
+    ])
+  })
+
+  it('says an edit is not JSON, near the line it stops being JSON at when that is known', () => {
+    expect([editNotJsonMessage(Option.some(3)), editNotJsonMessage(Option.none())]).toEqual([
+      'The edit is not valid JSON near line 3: look for a missing comma, quote or bracket.',
+      'The edit is not valid JSON: look for a missing comma, quote or bracket.',
+    ])
+  })
+
+  it('says where an edit is not a valid record', () => {
+    expect([editNotValidMessage('name.0.family'), editNotValidMessage('')]).toEqual([
+      'The edit is not a valid record: check name.0.family.',
+      'The edit is not a valid record.',
+    ])
+  })
+
+  it('says which shortened values an edit changed, singular for one', () => {
+    expect([
+      shortenedValuesEditedMessage(['content.0.attachment.data']),
+      shortenedValuesEditedMessage(['text.div', 'note.0.text']),
+    ]).toEqual([
+      'You edited 1 shortened value (content.0.attachment.data). What you typed replaces the whole original value, not just what was shown.',
+      'You edited 2 shortened values (text.div, note.0.text). What you typed replaces the whole original value, not just what was shown.',
+    ])
+  })
+})
+
+describe('the confirm before a choice change removes edits', () => {
+  it('says one record’s edit is lost, how many edits a change of several removes, singular for one, and when later records into the same existing record lose theirs', () => {
+    expect([
+      choiceChangeConfirmWording(ChoiceChangeConfirmScope.Record()),
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.Records({
+          editsRemoved: 1,
+        })
+      ),
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.Records({
+          editsRemoved: 2,
+        })
+      ),
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.RecordsAndLaterRecords({
+          editsRemoved: 1,
+        })
+      ),
+    ]).toEqual([
+      {
+        title: 'Remove your edits to this record?',
+        line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
+        confirmLabel: 'Change and remove edits',
+      },
+      {
+        title: 'Remove your edits to 1 record?',
+        line: '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.',
+        confirmLabel: 'Change and remove edits',
+      },
+      {
+        title: 'Remove your edits to 2 records?',
+        line: '2 of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost.',
+        confirmLabel: 'Change and remove edits',
+      },
+      {
+        title: 'Remove your edits to 1 record?',
+        line: 'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.',
+        confirmLabel: 'Change and remove edits',
+      },
+    ])
+  })
+})
+
+describe('the existing-record picker’s text', () => {
+  it('heads the picker with the type and the record it picks for', () => {
+    expect([
+      chooseExistingHeading('Patient'),
+      chooseExistingForLine({ title: 'Tyra Banks', fileTitle: 'lifelabs-2026-09-14.pdf' }),
+    ]).toEqual(['Choose an existing Patient record', 'For Tyra Banks from lifelabs-2026-09-14.pdf'])
+  })
+
+  it('says what a search looks at and what a grade is read off, by type', () => {
+    expect([SEARCH_PLACEHOLDERS, GRADED_ON_LINES]).toEqual([
+      { Patient: 'Name, birthDate or identifier', Practitioner: 'Name or identifier' },
+      {
+        Patient: 'Graded on name, birthDate and identifier.',
+        Practitioner: 'Graded on name and identifier.',
+      },
+    ])
+    expect(GRADE_LABELS).toEqual({
+      certain: 'Certain',
+      probable: 'Probable',
+      possible: 'Possible',
+      'certainly-not': 'Certainly not',
+    })
+  })
+
+  it('says when nothing matches, nothing is stored, the list is cut off, when a record was updated, and when a merge changes no field', () => {
+    expect([
+      noRecordsMatch(' Tyra '),
+      noExistingRecords('Practitioner'),
+      EXISTING_RECORDS_CUT_OFF_LINE,
+      updatedOnText('2026-06-02'),
+      NO_FIELDS_DIFFER,
+    ]).toEqual([
+      'No records match “Tyra”.',
+      'There are no existing Practitioner records.',
+      'The server found more records than are listed here.',
+      'updated 2026-06-02',
+      'No fields differ',
+    ])
+  })
+
+  it('names the links into the picker by whether the record has an existing record', () => {
+    expect([USE_EXISTING_LINK_LABEL, CHOOSE_ANOTHER_EXISTING_LABEL]).toEqual([
+      'Use existing…',
+      'Choose another existing record…',
+    ])
+  })
+})
+
+describe('changedFieldsHeadline', () => {
+  it('says how many of the differing fields are taken, the one field when one differs, and that none is', () => {
+    expect([
+      changedFieldsHeadline({ taken: 1, differing: 2 }),
+      changedFieldsHeadline({ taken: 2, differing: 2 }),
+      changedFieldsHeadline({ taken: 1, differing: 1 }),
+      changedFieldsHeadline({ taken: 0, differing: 1 }),
+      changedFieldsHeadline({ taken: 0, differing: 2 }),
+    ]).toEqual([
+      'Takes 1 of 2 fields from the import.',
+      'Takes 2 of 2 fields from the import.',
+      'Takes 1 field from the import.',
+      'No fields taken from the import.',
+      'No fields taken from the import.',
+    ])
+  })
+})
+
+describe('takeFieldLabel', () => {
+  it('names a changed field’s checkbox by its field', () => {
+    expect(takeFieldLabel('birthDate')).toBe('Take birthDate')
+  })
+})
+
+describe('a record’s sheet on the records that reference it', () => {
+  it('warns how many records are left with a subject that is no linked Patient record', () => {
+    expect([noLinkedPatientWarning(22), noLinkedPatientWarning(1)]).toEqual([
+      '22 records will have a subject with no linked Patient record.',
+      '1 record will have a subject with no linked Patient record.',
+    ])
+  })
+
+  it('says what a referencing record keeps of a record not added, how many more there are, and the field that references a record', () => {
+    expect([
+      referencingRecordLine({ field: 'subject', display: Option.some('Tyra Banks') }),
+      referencingRecordLine({ field: 'subject', display: Option.none() }),
+      andMoreLine(19),
+      referencedByField({ resourceType: 'MedicationRequest', field: 'subject' }),
+    ]).toEqual([
+      'subject.display “Tyra Banks”, no reference value',
+      'subject: no display or reference value',
+      'And 19 more.',
+      'MedicationRequest.subject',
+    ])
+  })
+})
+
+describe('a record’s sheet on the references it makes', () => {
+  it('names a reference by its field and the type it names, the field alone when it says no type', () => {
+    expect([
+      referenceFieldLabel({ field: 'subject', referencedType: Option.some('Patient') }),
+      referenceFieldLabel({ field: 'subject', referencedType: Option.none() }),
+    ]).toEqual(['subject → Patient', 'subject'])
+  })
+
+  it('says what became of the record a reference names, by how the plan counts it, and when a reference keeps its display alone', () => {
+    expect({
+      ...Rec.map(LABEL_WORDING, ({ referencedState }) => referencedState),
+      displayOnly: DISPLAY_ONLY_STATE,
+    }).toEqual({
+      Create: 'New',
+      Update: 'Updated',
+      LinkToExisting: 'Linked',
+      DontAdd: 'Not added',
+      Unneeded: 'Not needed',
+      CombinedIntoNewRecord: 'Combined',
+      Open: 'Select…',
+      displayOnly: 'Display only',
+    })
+  })
+})
+
+describe('values the combined record’s JSON does not use', () => {
+  const b = 'Tyra Banks from b.har'
+  const c = 'Tyra Banks from c.har'
+
+  it('says, for each reason, what is used and what is not, from which record, singular for one', () => {
+    expect([
+      valuesSetAsideLine({
+        field: 'gender',
+        reason: SetAsideReason.AnotherValueStands({ standing: 'female' }),
+        standing: 'female',
+        setAside: [{ value: 'male', record: b }],
+      }),
+      valuesSetAsideLine({
+        field: 'gender',
+        reason: SetAsideReason.AnotherValueStands({ standing: 'female' }),
+        standing: 'female',
+        setAside: [
+          { value: 'male', record: b },
+          { value: 'other', record: c },
+        ],
+      }),
+      valuesSetAsideLine({
+        field: 'deceasedDateTime',
+        reason: SetAsideReason.AnotherVariantStands({
+          standingVariant: 'deceasedBoolean',
+          standing: true,
+        }),
+        standing: 'true',
+        setAside: [{ value: '2020-01-01', record: b }],
+      }),
+      valuesSetAsideLine({
+        field: 'extension',
+        reason: SetAsideReason.ExtensionOfSameUrlStands({ standing: {} }),
+        standing: '{"url":"u","valueString":"a"}',
+        setAside: [{ value: '{"url":"u","valueString":"b"}', record: b }],
+      }),
+      valuesSetAsideLine({
+        field: 'name',
+        reason: SetAsideReason.CoveredByAnotherEntry({ standing: {} }),
+        standing: 'Dr. Tyra Banks',
+        setAside: [
+          { value: 'Tyra Banks', record: b },
+          { value: 'T. Banks', record: c },
+        ],
+      }),
+      valuesSetAsideLine({
+        field: 'contained',
+        reason: SetAsideReason.MeaningfulInItsOwnRecordOnly(),
+        standing: '',
+        setAside: [{ value: '{"resourceType":"Medication"}', record: b }],
+      }),
+      valuesSetAsideLine({
+        field: 'link',
+        reason: SetAsideReason.MeaningfulInItsOwnRecordOnly(),
+        standing: '',
+        setAside: [
+          { value: 'Patient/1', record: b },
+          { value: 'Patient/2', record: c },
+        ],
+      }),
+    ]).toEqual([
+      'gender: female is used; male from Tyra Banks from b.har is not.',
+      'gender: female is used; male from Tyra Banks from b.har and other from Tyra Banks from c.har are not.',
+      'deceasedBoolean: true is used; deceasedDateTime 2020-01-01 from Tyra Banks from b.har is not.',
+      'extension: {"url":"u","valueString":"a"} is used; {"url":"u","valueString":"b"} from Tyra Banks from b.har is not.',
+      'name: Dr. Tyra Banks is used, and covers Tyra Banks from b.har and T. Banks from Tyra Banks from c.har.',
+      'contained: {"resourceType":"Medication"} from Tyra Banks from b.har is not carried over: it only means something inside its own record.',
+      'link: Patient/1 from Tyra Banks from b.har and Patient/2 from Tyra Banks from c.har are not carried over: they only mean something inside their own records.',
+    ])
+  })
+
+  it('says identifiers that lack a system, a value or both are not added, singular for one', () => {
+    expect([
+      identifiersNotAddedLine({ lacking: 'system', setAside: [{ value: '12345', record: b }] }),
+      identifiersNotAddedLine({
+        lacking: 'value',
+        setAside: [
+          { value: '{"system":"https://x.example"}', record: b },
+          { value: '{"system":"https://y.example"}', record: c },
+        ],
+      }),
+      identifiersNotAddedLine({
+        lacking: 'system or value',
+        setAside: [{ value: '{"use":"usual"}', record: b }],
+      }),
+    ]).toEqual([
+      'identifier: 12345 from Tyra Banks from b.har is not added: it has no system.',
+      'identifier: {"system":"https://x.example"} from Tyra Banks from b.har and {"system":"https://y.example"} from Tyra Banks from c.har are not added: they have no value.',
+      'identifier: {"use":"usual"} from Tyra Banks from b.har is not added: it has no system or value.',
+    ])
+  })
+
+  it('heads the list, labels the values shown whole, and offers the rest of a long list', () => {
+    expect([
+      NOT_USED_HEADING,
+      SHOW_VALUES_LABEL,
+      USED_VALUE_LABEL,
+      fromRecordLabel(b),
+      showAllLabel(7),
+    ]).toEqual(['Not used', 'Show values', 'Used', 'From Tyra Banks from b.har', 'Show all 7'])
+  })
+})
+
+describe('combined records', () => {
+  it('tags an edited record Combined when records are combined into it, else Edited', () => {
+    expect([editChipOf(0), editChipOf(1)]).toEqual(['Edited', 'Combined'])
+  })
+
+  it('counts combined records among a line of counts, and not on the summary card or in what a write writes', () => {
+    const counts = countsOf({ Create: 1, CombinedIntoNewRecord: 2 })
+    expect({
+      groupLine: recordGroupLine(counts),
+      onSummaryCard: isCountedOnSummaryCard('CombinedIntoNewRecord'),
+      written: completeLine(counts),
+    }).toEqual({
+      groupLine: '1 new · 2 combined',
+      onSummaryCard: false,
+      written: '1 new, 0 updated, 0 linked.',
+    })
+  })
+})

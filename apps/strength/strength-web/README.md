@@ -7,6 +7,13 @@ carries (an EHR's `iss` and `launch`, or a lone `iss`), completes the handshake
 and renders the app when a callback is in the URL, and shows the standalone
 connect menu, where the user picks a FHIR server, on a bare visit.
 
+A bare visit's connect menu also offers "Demo in this browser" (`openDemo`):
+the app with no sign-in, on a FHIR server in the page holding the published synthetic
+patients
+(`synthetic-data-published-snapshot/open-demo`, loaded only then). "Empty server in this
+browser", `SmartAppRoot`'s own, opens the app the same way on a server with
+no records.
+
 The screens are [`strength-react`](../AGENTS.md)'s; every
 lifting decision — the day due, whether an attempt met its request, where a
 load goes next, what a submitted workout and a program start write — is
@@ -41,7 +48,7 @@ beside `ConnectMenu` for a refusal or a bare visit.
 ## The page
 
 `src/app.tsx`'s `App` completes the handshake under `SmartHandshakeGate`, and
-builds the page's router once, over the runtime the gate builds
+builds the page's router once, over the runtime the gate hands it
 (`buildSmartRouterContext`), which every read and write runs on. Whose record the
 page shows is the path:
 
@@ -266,7 +273,9 @@ record never holds a workout with some of its sets, one withdrawn with its
 loads still moved, or two active requests at one lift. It needs a server that accepts a FHIR
 transaction of `PUT` entries; one that refuses it writes nothing, and the
 page says so above the actions ("The server refused this (…), so
-this attempt saved nothing…"). When no readable answer came back, or only a
+this attempt saved nothing…"). One the app could not send at all (a resource
+that would not encode) says it could not be sent, so it saved nothing.
+When no readable answer came back, or only a
 gateway's `502` or `504`, the server may have applied it, and the page says
 it may or may not have been saved (`TransactionNotAccepted`). The
 Wildflower server authorizes a transaction entry by entry, a `PUT` as an

@@ -1,10 +1,11 @@
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import {
   HttpResponseKind,
   type RecognizedUrlData,
   Specificity,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeExtractionInput } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
-import { Effect, Option } from 'effect'
+import { Effect, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { preview } from './review.ts'
@@ -24,6 +25,7 @@ const kindRecognizing = (
     name,
     tryRecognize: () => Option.some(recognized),
     parse: (response) => Effect.succeed([response.text()]),
+    bodyQuestions: [],
   })
 
 const response = makeExtractionInput({ id: 'req-0', url: 'https://example.org/a', body: 'body' })
@@ -52,9 +54,41 @@ describe('preview', () => {
     const [previewed] = Effect.runSync(preview([], [response]))
 
     expect(previewed).toEqual({
-      ref: { id: 'req-0', url: 'https://example.org/a' },
+      response,
       pickKindName: Option.none(),
       outcome: { _tag: 'noPick' },
+      bodyDecodeDiagnosticAnswers: [],
     })
+  })
+
+  it('answers the kind’s body questions from the body, even where the parse fails', () => {
+    const isObject = DecodeDiagnosticQuestion.answerable(
+      DecodeDiagnosticQuestion.make({
+        id: 'sample/objects',
+        asks: 'Is it an object?',
+        tells: 'Objects.',
+      }),
+      (json: unknown) =>
+        DecodeDiagnosticQuestion.countYesOrNo([json], (body) => typeof body === 'object')
+    )
+    const failing = HttpResponseKind.make({
+      name: 'Failing',
+      tryRecognize: () => Option.some({ specificity: Specificity.PORTAL }),
+      parse: (claimed) =>
+        Effect.fail(
+          new ParseResult.ParseError({
+            issue: new ParseResult.Type(Schema.String.ast, claimed.url, 'refused'),
+          })
+        ),
+      bodyQuestions: [isObject],
+    })
+    const [previewed] = Effect.runSync(
+      preview([failing], [makeExtractionInput({ id: 'req-0', body: '{"alpha":1}' })])
+    )
+
+    expect([
+      previewed?.outcome._tag,
+      previewed?.bodyDecodeDiagnosticAnswers.map(({ id, answer }) => [id, [...answer]]),
+    ]).toEqual(['parseError', [['sample/objects', [['yes', 1]]]]])
   })
 })

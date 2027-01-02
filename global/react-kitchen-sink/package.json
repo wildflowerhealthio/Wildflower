@@ -45,7 +45,6 @@
   },
   "peerDependencies": {
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
-    "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "effect": "catalog:",
     "react": "catalog:"
   }

@@ -1,4 +1,4 @@
-import type { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
 import { Effect, type Either, FastCheck as fc, Option, type ParseResult } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -30,7 +30,7 @@ const makeResponse = (body: string): HttpResponse.HttpResponse =>
  * payload. Mobile WebViews render `application/json` responses by
  * dropping the bytes inside a `<pre>` element with HTML entities
  * escaped (`<` → `&lt;`, `&` → `&amp;`); `PatientResponseKind.parse`
- * (via `extractJson`) strips this wrapper before decoding.
+ * (via `JsonFromResponse.asText`) strips this wrapper before decoding.
  */
 const wrappedHtml = (rawJson: string): string => {
   const escaped = rawJson.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -40,7 +40,7 @@ const wrappedHtml = (rawJson: string): string => {
 /** Run `parse` (now Effect-returning) and convert to an Either for the `expectRight/LeftToEqual` helpers. */
 const runParse = (
   r: HttpResponse.HttpResponse
-): Either.Either<readonly DetachedResource.Type[], ParseResult.ParseError> =>
+): Either.Either<readonly FhirResourceWithoutId[], ParseResult.ParseError> =>
   Effect.runSync(Effect.either(PatientResponseKind.parse(r)))
 
 describe('PatientResponseKind', () => {

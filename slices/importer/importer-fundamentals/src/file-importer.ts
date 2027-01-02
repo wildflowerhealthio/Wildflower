@@ -4,14 +4,18 @@
  * @packageDocumentation
  */
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import type {
+  FhirResourceWithId,
+  FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, type Effect } from 'effect'
 
-import type * as AdoptedFileSet from './adopted-file-set.ts'
 import type * as DecodeFunction from './decode-function.ts'
+import type * as FileSetNote from './file-set-note.ts'
 import type * as PickedFile from './picked-file.ts'
+import type * as SectionedList from './sectioned-list.ts'
 
-/** One picked file of a set, beside the source file the import stage stores it as. */
+/** One picked file of a set, beside the source file Place stores it as. */
 interface PickedSourceFile {
   readonly pickedFile: PickedFile.Type
   readonly sourceFile: PickedFile.SourceFile
@@ -22,8 +26,8 @@ interface PickedSourceFile {
  * identifies as, so `linkToSourceFiles` has no source file to point it at.
  *
  * @remarks
- * The import stage reports the set's picked files as unreadable rather than
- * store a record pointing at a file that is not there.
+ * Place reports the set's picked files as unreadable rather than
+ * write a record pointing at a file that is not there.
  */
 class SourceFileNotFound extends Data.TaggedError('SourceFileNotFound')<{
   readonly identifier: IdentifierAndReference.IdentifierType
@@ -50,16 +54,21 @@ class SourceFileNotFound extends Data.TaggedError('SourceFileNotFound')<{
  * There is no constructor: every field is either a constant the binding states
  * or a function it already has. `decode` comes from `DecodeFunction.make`;
  * the source-file constants and the two hooks below are what `importer-core`'s
- * import stage reads when it builds and stores a set's source files.
+ * Place step reads when it builds and stores a set's source files.
  *
  * `R` is what `decode` requires of whoever runs it: `never` for a format that
  * reads its bytes itself, a platform service (LifeLabs' PDF extraction) for
  * one that cannot. The registry's union of them is what `importer-core`'s
- * `readBatch` requires, and the host provides it.
+ * `readPickedFiles` requires, and the host provides it.
  */
 interface Type<TSettings, TFormat extends string, R = never> {
   readonly format: TFormat
-  readonly display: { readonly title: string; readonly description: string }
+  /** How the page names the format: `title` for one file ("DICOM image"), `pluralTitle` for several ("DICOM images"). */
+  readonly display: {
+    readonly title: string
+    readonly pluralTitle: string
+    readonly description: string
+  }
   /** Claims a picked file — `format` and this together satisfy `FormatDetector.Type`. */
   readonly detect: (fileBytes: Uint8Array, fileName: string) => boolean
   readonly defaultSettings: TSettings
@@ -77,35 +86,39 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * files it was decoded with.
    *
    * @remarks
-   * The import stage calls it once for each picked file, after it has decoded
+   * Place calls it once for each picked file, after it has decoded
    * the file's set and built the file's source-file `DocumentReference`. It is
-   * given that `DocumentReference` and every record of the set, adopted, and
-   * returns the `DocumentReference` to store. DICOM's sets `subject` to the
-   * study's `Patient` and `context.related` to its `ImagingStudy`, so the
-   * stored file sits in the patient's record beside the study it holds.
+   * given that `DocumentReference` and the resource of every record of the
+   * set, under its provisional id, in the set's sections, and returns the
+   * `DocumentReference` to write. DICOM's sets `subject` to the study's
+   * `Patient` and `context.related` to its `ImagingStudy`, so the stored file
+   * sits in the patient's record beside the study it holds.
    *
    * **It must return the `id` it was given.** That id is a hash of the file's
    * bytes and name, which is what makes importing the same file again update
-   * the one stored copy instead of adding a second; the review row and every
-   * record's `meta.source` use whatever id comes back.
+   * the one server record instead of adding a second; its file-set record and
+   * every record's `meta.source` use whatever id comes back.
    *
    * Left out, the source file is stored as built, with no `subject` and no
    * `related`, which keeps a file that is not about a patient out of
    * `Patient/$everything`.
    */
   readonly linkSourceFile?:
-    | ((sourceFile: PickedFile.SourceFile, adopted: AdoptedFileSet.Type) => PickedFile.SourceFile)
+    | ((
+        sourceFile: PickedFile.SourceFile,
+        fileSetResources: SectionedList.Type<FhirResourceWithId>
+      ) => PickedFile.SourceFile)
     | undefined
   /**
    * Points a record at the source files it was read from, for a format whose
    * records name their own file.
    *
    * @remarks
-   * The import stage calls it once for each record of a set, after
+   * Place calls it once for each record of a set, after
    * `linkSourceFile` has run on every source file of the set. It is given the
    * record and, for each picked file of the set, the picked file and its
    * source-file `DocumentReference` ({@link PickedSourceFile}), and returns the
-   * record to store. The decode never sees a source file's id, so the hook
+   * record to write. The decode never sees a source file's id, so the hook
    * finds a record's file by `masterIdentifier`: each `DocumentReference`
    * carries there what the decode said its picked file identifies as
    * (`DecodedFileSet.PickedFileIdentity`).
@@ -115,9 +128,8 @@ interface Type<TSettings, TFormat extends string, R = never> {
    * Instance UID, so the OHIF viewer can fetch that instance's image.
    *
    * A record naming a file that no source file of the set identifies as fails
-   * with {@link SourceFileNotFound}; the import stage then reports every
-   * picked file of that set as unreadable and the rest of the batch stays
-   * reviewable.
+   * with {@link SourceFileNotFound}; Place then reads that set as
+   * unreadable and the rest of the batch stays reviewable.
    *
    * Left out, every record is stored as it is.
    */
@@ -126,6 +138,24 @@ interface Type<TSettings, TFormat extends string, R = never> {
         resource: FhirResourceWithId,
         sourceFiles: readonly PickedSourceFile[]
       ) => Effect.Effect<FhirResourceWithId, SourceFileNotFound>)
+    | undefined
+  /**
+   * The notes `fileSet` earns from the batch's other file sets of the
+   * format, `otherFileSets`, each given by its records' resources: a note
+   * about several file sets, which no file set's decode sees alone. DICOM:
+   * another file set states its study.
+   *
+   * @remarks
+   * `importer-core` asks it each time a file set's notes are asked for,
+   * with the file sets as they stand, so a file set read again under other
+   * settings changes the notes of the others with it. Left out, a file set
+   * has only the notes its own decode left.
+   */
+  readonly notesAcrossFileSets?:
+    | ((
+        fileSet: readonly FhirResourceWithoutId[],
+        otherFileSets: readonly (readonly FhirResourceWithoutId[])[]
+      ) => readonly FileSetNote.Type[])
     | undefined
 }
 

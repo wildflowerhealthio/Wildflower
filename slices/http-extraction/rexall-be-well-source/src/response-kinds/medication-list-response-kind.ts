@@ -1,4 +1,5 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { ServerRecord } from '@wildflowerhealthio/fhir-r4-source'
+import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Bundle,
   MedicationDispense,
@@ -6,12 +7,13 @@ import {
 } from '@wildflowerhealthio/fhir-stu3-as-r4/schemas'
 import {
   HttpResponseKind,
-  extractJson,
+  JsonFromResponse,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Predicate, RegExp as EffectRegExp, Schema } from 'effect'
 import { promoteMedicationDispense } from '../promote/medication-dispense.ts'
 import { promoteMedicationRequest } from '../promote/medication-request.ts'
+import { ofMedicationListBodies } from '../rexall-decode-diagnostics.ts'
 import {
   REXALL_PHARMACY_LOCATION_URL,
   REXALL_STU3_BASE_URL,
@@ -92,22 +94,24 @@ const medicationListUrl = new RegExp(`^${EffectRegExp.escape(REXALL_PHARMACY_LOC
  * Carebook is a FHIR server rooted at {@link REXALL_STU3_BASE_URL}, so each
  * medication is detached from it: a `MedicationRequest` keyed in
  * `<base>/MedicationRequest`, its `Patient/<uid>` subject naming the key in
- * `<base>/Patient`. Carebook's non-R4 `PrescriptionOrder/<id>` literals pass
- * through as carebook wrote them.
+ * `<base>/Patient`. A dispense's carebook `PrescriptionOrder/<id>` link is
+ * promoted to a reference to its request first, so it is detached the same
+ * way.
  */
-const MedicationListResponseKind: HttpResponseKind.HttpResponseKind<DetachedResource.Type> =
+const MedicationListResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithoutId> =
   HttpResponseKind.make({
     name: 'MedicationListResponseKind',
     tryRecognize: recognizePortal(tunnelGetMatcher(medicationListUrl)),
+    bodyQuestions: ofMedicationListBodies,
     parse: (response) =>
       Effect.gen(function* () {
-        const bundle = yield* decode(extractJson(response.text()))
+        const bundle = yield* decode(JsonFromResponse.asText(response))
         const allEntries = bundle.entry ?? []
         const resources = allEntries
           .map(({ resource }) => resource)
           .filter((resource) => isMedication(resource))
           .map(promote)
-          .map(DetachedResource.fromServerRecord(REXALL_STU3_BASE_URL))
+          .map(ServerRecord.withServerIdsAsKeys(REXALL_STU3_BASE_URL))
         const droppedCount = allEntries.length - resources.length
         if (droppedCount > 0) {
           yield* Effect.logInfo(

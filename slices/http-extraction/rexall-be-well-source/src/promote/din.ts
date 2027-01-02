@@ -9,7 +9,7 @@ import {
 import { modifyIfDecodes } from '@wildflowerhealthio/kitchen-sink/schema'
 
 import { CarebookCodingSystem } from '../carebook.ts'
-import { DecodedCodeableConcept } from './decoded-r4.ts'
+import { DecodedCodeableConcept, decodeCodeableConcept } from './decoded-r4.ts'
 import type { WireCodeableConcept, WireCoding } from './wire.ts'
 
 /**
@@ -139,4 +139,40 @@ const withCanonicalDinOnMedicationConcept = modifyIfDecodes(
   decodedConceptWithCanonicalDin
 )
 
-export { withCanonicalDinOnMedicationConcept, wireConceptWithCanonicalDin }
+/** The canonical DINs of a decoded `medication[x]` concept. */
+const canonicalDinsOfConcept = (medicationConcept: unknown): readonly Din[] =>
+  pipe(
+    decodeCodeableConcept(medicationConcept),
+    Option.map(({ coding }) => Arr.filterMap(coding, decodedDinUnder(CanadianCodingSystem.Din))),
+    Option.getOrElse(() => [])
+  )
+
+/** The canonical DINs of a raw concept: a contained Medication's `code`. */
+const canonicalDinsOfWireConcept = (concept: WireCodeableConcept): readonly Din[] =>
+  Arr.filterMap(
+    Option.getOrElse(concept.coding, () => []),
+    wireDinUnder(CanadianCodingSystem.Din)
+  )
+
+/**
+ * The DINs a prescription or fill records under {@link CanadianCodingSystem.Din},
+ * each once: on its `medicationCodeableConcept`, and on each contained
+ * Medication's `code` (`containedMedicationCodesOf`, which decodes them),
+ * which is where a linked request records its drug.
+ */
+const canonicalDinsOf = ({
+  medicationCodeableConcept,
+  containedMedicationCodes,
+}: {
+  readonly medicationCodeableConcept: unknown
+  readonly containedMedicationCodes: readonly WireCodeableConcept[]
+}): readonly string[] =>
+  Arr.dedupeWith(
+    [
+      ...canonicalDinsOfConcept(medicationCodeableConcept),
+      ...containedMedicationCodes.flatMap(canonicalDinsOfWireConcept),
+    ],
+    sameDinCode
+  ).map(({ code }) => code)
+
+export { canonicalDinsOf, withCanonicalDinOnMedicationConcept, wireConceptWithCanonicalDin }

@@ -101,7 +101,7 @@ const PermissionGrid = <K extends Scope.MultiScope.Kind>({
           <thead>
             <tr>
               <th className={styles['corner']} scope="col">
-                <span className={styles['sr-only']}>Resource</span>
+                <span className="sr-only">Resource</span>
               </th>
               {columns.map((column) => (
                 <th key={column.id} scope="col" className={styles['col']}>

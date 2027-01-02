@@ -1,16 +1,15 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { LogicalReference, ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
 import { Either, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as DecodedResource from './decoded-resource.ts'
 import * as ImpliedRecord from './implied-record.ts'
-import * as ResourcePlan from './resource-plan.ts'
 
 /**
- * Covers the implied record: what a logical reference and its display imply
- * for each type, that each is keyed by the reference's identifier, and the
- * local key its row is reviewed under.
+ * Covers the implied record a logical reference and its display call for
+ * for each type, that each carries the reference's identifier, its source
+ * record id, and the file-set-scoped key its row is reviewed under.
  */
 
 const SYSTEM = 'https://pharmacy.example/practitioner-name'
@@ -67,7 +66,7 @@ describe('ImpliedRecord.tryFromLogicalReference', () => {
       name: { text: 'Dr.', family: null, given: [], prefix: [], suffix: [] },
     },
   ] as const)(
-    'implies a $resourceType keyed by the identifier, named $name.text with family $name.family',
+    'calls for an implied $resourceType keyed by the identifier, named $name.text with family $name.family',
     ({ resourceType, display, name }) => {
       const implied = ImpliedRecord.tryFromLogicalReference(
         LogicalReference.make(resourceType, SMITH),
@@ -109,14 +108,14 @@ describe('ImpliedRecord.tryFromLogicalReference', () => {
       resourceType: 'Location',
     },
     { name: 'a type fhir-r4 does not model', resourceType: 'ResearchStudy' },
-  ] as const)('implies nothing for $name', ({ resourceType }) => {
+  ] as const)('calls for no implied record for $name', ({ resourceType }) => {
     expect(
       ImpliedRecord.tryFromLogicalReference(LogicalReference.make(resourceType, SMITH), 'Anyone')
     ).toEqual(Option.none())
   })
 })
 
-describe('ImpliedRecord.tryFromLogicalReference, over every type a reference implies a record of', () => {
+describe('ImpliedRecord.tryFromLogicalReference, over every type a reference calls for an implied record of', () => {
   // Every R4 type, so every type the registry gives a maker is among them.
   const implied = ResourceType.VALUES.flatMap((resourceType) =>
     Option.toArray(
@@ -130,38 +129,46 @@ describe('ImpliedRecord.tryFromLogicalReference, over every type a reference imp
     )
   )
 
-  it('finds some type a reference implies a record of', () => {
+  it('finds some type a reference calls for an implied record of', () => {
     expect(implied.length).toBeGreaterThan(0)
   })
 
-  // The import stage plans an implied record from the reference that implies
-  // it (`ResourcePlan.derived`), so the record has to be keyed by exactly
-  // that reference's identifier.
+  // Matching and the references of its file set find an implied record by
+  // the identifier of the reference that calls for it, so it has to carry
+  // exactly that identifier.
   it.each(implied.map(({ resourceType, record }) => [resourceType, record] as const))(
-    'keys the %s it implies by the identifier of the reference that implies it',
+    'identifies the implied %s by the identifier of the reference that calls for it',
     (resourceType, record) => {
-      const key = DetachedResource.keyIdentifierOf(record)
+      const identifier = DecodedResource.firstIdentifierOf(record)
       expect(record.resourceType).toBe(resourceType)
-      expect(Option.map(key, ({ system, value }) => [system.href, value])).toEqual(
+      expect(Option.map(identifier, ({ system, value }) => [system.href, value])).toEqual(
         Option.some([SMITH.system.href, SMITH.value])
-      )
-      expect(ResourcePlan.make(record, () => 'unused')).toEqual(
-        ResourcePlan.derived(record.resourceType, SMITH)
       )
     }
   )
 })
 
-describe('ImpliedRecord.localKeyOf', () => {
-  it('keys the record by the referencing local key and the logical reference, one per target', () => {
+describe('ImpliedRecord.sourceRecordIdOf', () => {
+  it('is none for a provider named by a printed name, and the identifier of one named by a source id', () => {
+    const byId = qualified('https://pharmacy.example/prescriber-id', 'dr-9')
     expect([
-      ImpliedRecord.localKeyOf('rx:0', LogicalReference.make('Practitioner', SMITH)),
-      ImpliedRecord.localKeyOf('rx:0', LogicalReference.make('Patient', SMITH)),
-      ImpliedRecord.localKeyOf('rx:1', LogicalReference.make('Practitioner', SMITH)),
+      ImpliedRecord.sourceRecordIdOf(LogicalReference.make('Practitioner', SMITH)),
+      ImpliedRecord.sourceRecordIdOf(LogicalReference.make('Practitioner', byId)),
+      ImpliedRecord.sourceRecordIdOf(LogicalReference.make('Patient', byId)),
+    ]).toEqual([Option.none(), Option.some(byId), Option.some(byId)])
+  })
+})
+
+describe('ImpliedRecord.fileSetScopedKeyOf', () => {
+  it('keys the record by the referencing file-set-scoped key and the logical reference, one per target', () => {
+    expect([
+      ImpliedRecord.fileSetScopedKeyOf('rx:0', LogicalReference.make('Practitioner', SMITH)),
+      ImpliedRecord.fileSetScopedKeyOf('rx:0', LogicalReference.make('Patient', SMITH)),
+      ImpliedRecord.fileSetScopedKeyOf('rx:1', LogicalReference.make('Practitioner', SMITH)),
     ]).toEqual([
-      `rx:0#implied:Practitioner|${SYSTEM}|Dr. A Smith`,
-      `rx:0#implied:Patient|${SYSTEM}|Dr. A Smith`,
-      `rx:1#implied:Practitioner|${SYSTEM}|Dr. A Smith`,
+      `rx:0#placeholder:Practitioner|${SYSTEM}|Dr. A Smith`,
+      `rx:0#placeholder:Patient|${SYSTEM}|Dr. A Smith`,
+      `rx:1#placeholder:Practitioner|${SYSTEM}|Dr. A Smith`,
     ])
   })
 })

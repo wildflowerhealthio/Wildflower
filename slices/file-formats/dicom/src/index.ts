@@ -6,7 +6,8 @@
  * {@link TransferSyntax} / {@link SopClass} / {@link PlanarConfiguration} /
  * {@link PixelRepresentation} namespaces put a human-readable name to the
  * enumerated values it carries; {@link HierarchicDesignator} is an issuer
- * sequence item as the file writes it; and {@link SpecificCharacterSet}
+ * sequence item as the file writes it; {@link Modality} the modality terms
+ * the standard defines; and {@link SpecificCharacterSet}
  * decodes its text values under the character set the file declares.
  *
  * @packageDocumentation
@@ -14,6 +15,7 @@
 export * as DataElement from './data-element.ts'
 export * as DicomHeader from './dicom-header.ts'
 export * as HierarchicDesignator from './hierarchic-designator.ts'
+export * as Modality from './modality.ts'
 export * as Part10 from './part10.ts'
 export * as PersonName from './person-name.ts'
 export * as PixelDataDescription from './pixel-data-description.ts'

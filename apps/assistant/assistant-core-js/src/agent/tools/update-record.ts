@@ -2,7 +2,7 @@ import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/message
 import { diffJson, withoutServerManagedMeta } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdSchema } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
-import { Effect, Option, Predicate, Record as EffectRecord, Schema } from 'effect'
+import { Effect, Option, Schema } from 'effect'
 
 import type * as ChatPatient from '../../chat-patient.ts'
 import { type FhirReadFailed, FhirRecords } from '../../fhir-records.ts'
@@ -51,20 +51,6 @@ const updateRecordDefinition = (
 })
 
 /**
- * `record` as an update's diff reads it: its server-managed `meta` fields
- * dropped, and `meta` itself when nothing else is in it, so a change given
- * without `meta` doesn't read as removing one.
- */
-const contentOf = (record: unknown): unknown => {
-  const content = withoutServerManagedMeta(record)
-  return Predicate.isRecord(content) &&
-    Predicate.isRecord(content['meta']) &&
-    EffectRecord.isEmptyRecord(content['meta'])
-    ? EffectRecord.remove(content, 'meta')
-    : content
-}
-
-/**
  * The proposal for the `update_record` call `call`, or why it is refused:
  * the record must have been read in this chat (`versionsRead`), and is read
  * again now, so the change is shown against the record as it is and
@@ -109,7 +95,7 @@ const proposeUpdate = (
     if (!Option.contains(versionIdOf(current), versionRead)) {
       return yield* refuse(STALE_RECORD_TEXT)
     }
-    const fields = diffJson(contentOf(current), contentOf(proposed))
+    const fields = diffJson(withoutServerManagedMeta(current), withoutServerManagedMeta(proposed))
     if (fields.length === 0) {
       return yield* refuse('The record already says this, so there is nothing to change.')
     }

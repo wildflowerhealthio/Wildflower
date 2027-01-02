@@ -35,7 +35,7 @@ interface ParseFailure extends Extraction.ResponseRef {
 
 /**
  * A matched response the archive carried no body for — see
- * {@link Extraction.Input.bodyAbsent}. `parse` was never called.
+ * {@link Extraction.HttpResponseDataInput.bodyAbsent}. `parse` was never called.
  */
 interface BodyAbsent extends Extraction.ResponseRef {
   readonly responseKindName: string
@@ -91,7 +91,7 @@ type RunOutcome<TParsed> =
 const outcomeOf = <TParsed>(
   responseKinds: readonly HttpResponseKind.HttpResponseKind<TParsed>[],
   duplicates: ReadonlyMap<string, Extraction.ResponseRef>,
-  response: Extraction.Input
+  response: Extraction.HttpResponseDataInput
 ): Effect.Effect<RunOutcome<TParsed>> => {
   const ref: Extraction.ResponseRef = { id: response.id, url: response.url }
   const duplicateOf = duplicates.get(response.id)
@@ -146,7 +146,7 @@ const outcomeOf = <TParsed>(
  */
 const runExtraction = <TParsed>(
   responseKinds: readonly HttpResponseKind.HttpResponseKind<TParsed>[],
-  responses: readonly Extraction.Input[]
+  responses: readonly Extraction.HttpResponseDataInput[]
 ): Effect.Effect<ExtractionResult<TParsed>> => {
   const duplicates = Extraction.findDuplicates(responses)
   return pipe(

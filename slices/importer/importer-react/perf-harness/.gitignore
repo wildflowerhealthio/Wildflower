@@ -1,0 +1,5 @@
+dist-timing/
+dist-count/
+results/
+results-*.json
+*.log

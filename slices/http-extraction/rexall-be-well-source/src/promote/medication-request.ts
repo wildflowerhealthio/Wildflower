@@ -7,6 +7,7 @@ import { linkContainedMedication, promoteContained } from './contained-medicatio
 import { DecodedCodeableConcept } from './decoded-r4.ts'
 import { withCanonicalDinOnMedicationConcept } from './din.ts'
 import { atUrl, promoteExtension } from './extension-lift.ts'
+import { labelExternalIds } from './external-ids.ts'
 import { promoteRequestPharmacy } from './pharmacy-location.ts'
 import { namePrescriber } from './prescriber.ts'
 import { promoteRepeatsAvailable } from './repeats-available.ts'
@@ -59,7 +60,8 @@ const promoteDispenseRequest = (request: MedicationRequest.Type): MedicationRequ
  * remaining-repeats `modifierExtension` pair → one `RepeatsAvailable`, a
  * canonical DIN coding beside the vendor one, the UCUM day unit onto
  * `expectedSupplyDuration`, the orphaned contained Medication linked as
- * `medication[x]`, and the prescriber's printed name as their identifier.
+ * `medication[x]`, the prescriber's printed name as their identifier, and the
+ * external ids labelled and in no system.
  *
  * @remarks
  * A **dialect post-step, deliberately outside `fhir-stu3-as-r4`**, run on the
@@ -81,7 +83,8 @@ const promoteMedicationRequest = (request: MedicationRequest.Type): MedicationRe
     linkContainedMedication,
     Struct.evolve({ medicationCodeableConcept: withCanonicalDinOnMedicationConcept }),
     promoteDispenseRequest,
-    namePrescriber
+    namePrescriber,
+    labelExternalIds
   )
 
 export { promoteMedicationRequest }

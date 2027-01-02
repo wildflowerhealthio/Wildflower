@@ -1,12 +1,18 @@
-import { Array as Arr, Effect, Either, Option } from 'effect'
+import { Array as Arr, Effect, Either, Match, Option } from 'effect'
 
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { ServerRecord } from '@wildflowerhealthio/fhir-r4-source'
+import {
+  type FhirResourceWithoutId,
+  resourceTypeCannotHoldIdentifiers,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { type Extraction, SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
   DecodedFileSet,
   DecodeFunction,
   type FileImporter,
-  type FileSetRecord,
+  FileSetNote,
+  type DecodedRecord,
+  DecodedResource,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 
@@ -17,29 +23,32 @@ import {
   WEB_TRACE_REDACTION_SYSTEM,
 } from '@wildflowerhealthio/web-trace-core/codec'
 
+import { askAboutArchive } from './archive-decode-diagnostics.ts'
 import { decodeHar } from './decode-har.ts'
 import { detectHar } from './detect-har.ts'
 import { fhirSources } from './fhir-pool.ts'
 import { mergeSharedResources } from './merge-shared-resources.ts'
 import { preview, type PreviewedResponse } from './review.ts'
 
-type FhirPreview = PreviewedResponse<DetachedResource.Type>
+type FhirPreview = PreviewedResponse<FhirResourceWithoutId>
 
 const fhirPool = SourceDescriptor.poolOf(fhirSources)
 
 /**
  * The URL a record a response at `responseUrl` held was served at, when
- * nothing else names it: for a `Binary` a read served, the server's URL for
- * it (`DetachedResource.serverBinaryUrlIfRead`); `None` for any other record.
+ * nothing else names it: for a record of a type that cannot hold identifiers
+ * (a `Binary`, a `Provenance`) that a read served, the server's URL for it
+ * (`ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers`); `None` for any other
+ * record.
  *
  * @remarks
- * A Binary has no identifier, so this URL is what names it: a reference or an
- * `Attachment.url` naming it is detached to the same URL, and the import
- * stage resolves one to the other.
+ * Such a record has no identifier, so this URL is what names it: a reference
+ * or an `Attachment.url` naming it is detached to the same URL, and Place
+ * resolves one to the other.
  */
-const sourceUrlOf = (responseUrl: string, resource: DetachedResource.Type): Option.Option<URL> =>
-  resource.resourceType === 'Binary'
-    ? DetachedResource.serverBinaryUrlIfRead(responseUrl)
+const sourceUrlOf = (responseUrl: string, resource: FhirResourceWithoutId): Option.Option<URL> =>
+  resourceTypeCannotHoldIdentifiers(resource.resourceType)
+    ? ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers(responseUrl)
     : Option.none()
 
 /**
@@ -50,32 +59,35 @@ const sourceUrlOf = (responseUrl: string, resource: DetachedResource.Type): Opti
  * @remarks
  * So a Binary served by two reads (one with a query string, one without) is
  * one record, and the second read is noted as a duplicate, as a response
- * repeated byte for byte is. Only a Binary has a source URL, so only a
- * Binary repeats.
+ * repeated byte for byte is. Only a record that cannot hold identifiers has
+ * a source URL, so only such a record repeats.
  */
 const withRepeatedRecordsAsDuplicates = (
   previews: readonly FhirPreview[]
 ): readonly FhirPreview[] => {
   const firstHolders = new Map<string, Extraction.ResponseRef>()
-  return previews.map((response): FhirPreview => {
-    const { outcome, ref } = response
-    if (outcome._tag !== 'resources') return response
+  return previews.map((previewed): FhirPreview => {
+    const {
+      outcome,
+      response: { id, url },
+    } = previewed
+    if (outcome._tag !== 'resources') return previewed
     // Each record kept, or the response that first held its source URL.
     const [kept, holdersOfRepeats] = Arr.partitionMap(outcome.resources, (record) =>
-      Option.match(sourceUrlOf(ref.url, record.resource), {
+      Option.match(sourceUrlOf(url, record.resource), {
         onNone: () => Either.left(record),
         onSome: ({ href }) => {
           const holder = firstHolders.get(href)
           if (holder !== undefined) return Either.right(holder)
-          firstHolders.set(href, ref)
+          firstHolders.set(href, { id, url })
           return Either.left(record)
         },
       })
     )
     return Arr.match(holdersOfRepeats, {
-      onEmpty: () => response,
+      onEmpty: () => previewed,
       onNonEmpty: ([firstHolder]) => ({
-        ...response,
+        ...previewed,
         outcome:
           kept.length === 0
             ? { _tag: 'duplicate', of: firstHolder }
@@ -87,17 +99,30 @@ const withRepeatedRecordsAsDuplicates = (
 
 /**
  * The previews' records as one section per response URL, in the order each
- * URL first appears in the archive, each record's local key its preview key
- * (`<response id>:<index>`) and its source URL from {@link sourceUrlOf}.
+ * URL first appears in the archive, each record's file-set-scoped key its preview key
+ * (`<response id>:<index>`), its source URL from {@link sourceUrlOf} and its
+ * source record id its first identifier (`DecodedResource.firstIdentifierOf`).
+ *
+ * @remarks
+ * Every source the archive is read through lists the id it keeps a record
+ * under first: a FHIR server's id (`fhir-r4-source`'s `ServerRecord`), a
+ * Rexall profile's `uid`, a Shoppers `patientId` or prescription id. A
+ * provider they know only by a printed name is never a record here, only a
+ * reference, so its implied record has none (`ImpliedRecord.sourceRecordIdOf`).
  */
-const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<FileSetRecord.Type> =>
+const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<DecodedRecord.Type> =>
   SectionedList.map(
     SectionedList.groupBy(
-      previews.flatMap(({ ref, outcome }) =>
+      previews.flatMap(({ response: { url }, outcome }) =>
         outcome._tag === 'resources'
           ? outcome.resources.map(({ key, resource }) => ({
-              url: ref.url,
-              record: { localKey: key, resource, sourceUrl: sourceUrlOf(ref.url, resource) },
+              url,
+              record: {
+                fileSetScopedKey: key,
+                resource,
+                sourceUrl: sourceUrlOf(url, resource),
+                sourceRecordId: DecodedResource.firstIdentifierOf(resource),
+              },
             }))
           : []
       ),
@@ -106,26 +131,48 @@ const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<Fil
     ({ record }) => record
   )
 
-const notesFor = (previews: readonly FhirPreview[]): readonly string[] =>
-  previews.flatMap((entry) => {
-    const url = entry.ref.url
-    const tag = entry.outcome._tag
-    if (tag === 'resources') {
-      // A Binary read that parsed to nothing was served as its raw content.
-      return entry.outcome.resources.length === 0 &&
-        Option.isSome(DetachedResource.serverBinaryUrlIfRead(url))
-        ? [`A Binary served as its raw content, not as FHIR JSON — not imported: ${url}`]
-        : []
-    }
-    if (tag === 'duplicate') return [`Duplicate of an earlier response — not imported: ${url}`]
-    if (tag === 'parseError') return [`Could not be parsed and will not import: ${url}`]
-    if (tag === 'bodyAbsent') return [`The archive captured no response body: ${url}`]
-    return [`Matched no importer: ${url}`]
-  })
+/**
+ * What the archive's decode notes, response by response, each by its job
+ * for the reviewer: a response it could not read, or a Binary it would not
+ * import, is a record they may have expected and will not see; a page of the
+ * session no importer reads, or a response it already read, is how the
+ * decode ran.
+ */
+const notesFor = (previews: readonly FhirPreview[]): readonly FileSetNote.Type[] =>
+  previews.flatMap(({ response: { url }, outcome }) =>
+    Match.value(outcome).pipe(
+      // A read of a type that cannot hold identifiers that parsed to nothing is a
+      // Binary served as its raw content: the Binary kind alone reads a body it
+      // cannot parse as no records.
+      Match.tag('resources', ({ resources }) =>
+        resources.length === 0 &&
+        Option.isSome(ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers(url))
+          ? [
+              FileSetNote.attentionNeeded(
+                `A Binary served as its raw content, not as FHIR JSON — not imported: ${url}`
+              ),
+            ]
+          : []
+      ),
+      Match.tag('duplicate', () => [
+        FileSetNote.routine(`Duplicate of an earlier response — not imported: ${url}`),
+      ]),
+      Match.tag('parseError', () => [
+        FileSetNote.attentionNeeded(`Could not be parsed and will not import: ${url}`),
+      ]),
+      Match.tag('bodyAbsent', () => [
+        FileSetNote.attentionNeeded(`The archive captured no response body: ${url}`),
+      ]),
+      Match.tag('noPick', () => [FileSetNote.routine(`Matched no importer: ${url}`)]),
+      Match.exhaustive
+    )
+  )
+
 const format = 'har'
 
 const display = {
   title: 'HAR archive',
+  pluralTitle: 'HAR archives',
   description: 'Import FHIR records from a captured browsing session.',
 }
 
@@ -157,16 +204,20 @@ const harImporter: FileImporter.Type<null, typeof format> = {
   decode: DecodeFunction.make({
     format,
     decodeFileSet: (pickedFiles) =>
-      decodeHar(pickedFiles[0].bytes).pipe(
-        Effect.flatMap((responses) => preview(fhirPool, responses)),
-        Effect.map((previews) => mergeSharedResources(fhirSources, previews)),
-        Effect.map(withRepeatedRecordsAsDuplicates),
-        Effect.map((previews) => ({
+      Effect.gen(function* () {
+        const responses = yield* decodeHar(pickedFiles[0].bytes)
+        const previews = yield* preview(fhirPool, responses)
+        const heldPreviews = withRepeatedRecordsAsDuplicates(
+          mergeSharedResources(fhirSources, previews)
+        )
+        return {
           pickedFiles: Arr.map(pickedFiles, DecodedFileSet.unidentified),
-          sectionedList: sectionsByUrl(previews),
-          notes: notesFor(previews),
-        }))
-      ),
+          sectionedList: sectionsByUrl(heldPreviews),
+          notes: notesFor(heldPreviews),
+          asOfTimes: responses.map(({ startedAt }) => startedAt),
+          answeredDecodeDiagnosticQuestions: askAboutArchive(fhirSources, previews),
+        }
+      }),
   }),
 }
 

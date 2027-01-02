@@ -11,8 +11,8 @@ the generic [`PageHeader`](../../global/react-tundraish/src/page-header.tsx) in
   single `<h1>`, so a child screen must not render its own `<h1>` on top of a
   layout that already renders one. The brand bar above it belongs to the app's
   shell (`RootShell`), not to a page, and holds no heading.
-- **Only a top-level page omits the back link.** The apps home (`/home`) and a
-  plain SMART server's home (`/fhir-home`) render a `PageHeader` with **no**
+- **Only a top-level page omits the back link.** The apps home (`/home`) and
+  every other server's home (`/fhir-home`) render a `PageHeader` with **no**
   `backHref`, because there is nowhere to go
   back to. **Every other screen sets `backHref`**, `/settings` included: it
   leads back to `/home`, whose header links to it with a gear

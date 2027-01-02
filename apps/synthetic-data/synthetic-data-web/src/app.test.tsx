@@ -10,11 +10,12 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import { Snapshot, type SnapshotFile } from '@wildflowerhealthio/synthetic-data-core-js'
+import { PUBLISHED_SNAPSHOT_ADDRESS } from '@wildflowerhealthio/synthetic-data-published-snapshot'
 import { DateTime, Effect, Either, Layer, Option, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { SyntheticDataApp } from './app.tsx'
-import { PUBLISHED_SNAPSHOT_ADDRESS, SYNTHETIC_DATA_SCOPE } from './config.ts'
+import { SYNTHETIC_DATA_SCOPE } from './config.ts'
 
 /**
  * The app's own wiring, end to end: the real SMART runtime and router context over a
@@ -119,9 +120,8 @@ describe('SyntheticDataApp', () => {
 
     // The snapshot's files, from its own host, with nothing of the session on them.
     expect(fetched.map(({ url }) => url).toSorted()).toEqual([
-      `${PUBLISHED_SNAPSHOT_ADDRESS}fhir/Observation/o-1.json`,
-      `${PUBLISHED_SNAPSHOT_ADDRESS}fhir/Patient/p-1.json`,
       `${PUBLISHED_SNAPSHOT_ADDRESS}index.json`,
+      `${PUBLISHED_SNAPSHOT_ADDRESS}people/person-1.json`,
     ])
     for (const { init } of fetched) {
       expect(init?.credentials).toBe('omit')

@@ -1,0 +1,33 @@
+/*
+ * A modal dialog (`applying-choice-status-overlay`) shown while a choice is applied:
+ * a card at the top of the window, centred, with a spinner before its text
+ * (`applying-choice-status-overlay__line`). Its backdrop dims nothing and shows a
+ * progress cursor over the page it holds.
+ */
+.applying-choice-status-overlay {
+  box-sizing: border-box;
+  max-width: calc(100vw - 2 * var(--space-6));
+  margin: calc(var(--space-9) + env(safe-area-inset-top, 0px)) auto auto;
+  padding: var(--space-5) var(--space-7);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  outline: none;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  box-shadow: var(--card-box-shadow);
+}
+
+.applying-choice-status-overlay::backdrop {
+  background: transparent;
+  cursor: progress;
+}
+
+.applying-choice-status-overlay__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+  text-wrap: pretty;
+}

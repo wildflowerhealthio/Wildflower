@@ -20,7 +20,7 @@
  *
  * @packageDocumentation
  */
-import { DateTime, Option } from 'effect'
+import { DateTime, Duration, Option } from 'effect'
 
 /** `YYYYMMDD` — DICOM's `DA` value representation. */
 const DA = /^(\d{4})(\d{2})(\d{2})$/
@@ -92,6 +92,12 @@ const timeParts = (tm: string | undefined): Option.Option<TimeParts> => {
 }
 
 /**
+ * Whether `tm` is a `TM` this importer reads as a clock time: `HHMM[SS[.F]]`
+ * naming a real one. Any other, beside a date, reads as the date alone.
+ */
+const readsAsClockTime = (tm: string): boolean => Option.isSome(timeParts(tm))
+
+/**
  * Whether a built date still names the day the header wrote — `DateTime.make`
  * rolls an impossible `20240230` forward to `Mar 1` rather than rejecting it,
  * and a header never means that.
@@ -127,7 +133,7 @@ const dicomCalendarDate = (da: string | undefined): Option.Option<string> =>
  * @param timeZone - The IANA zone the acquiring equipment's clock was set to
  *   (`America/Toronto`)
  * @returns The UTC instant, or `None` when either value is absent or
- *   malformed, the date or time is impossible, or `timeZone` is not a zone
+ *   malformed, or the date or time is impossible
  *
  * @remarks
  * `None` rather than a failure: a header that omits `StudyTime` is ordinary,
@@ -136,7 +142,7 @@ const dicomCalendarDate = (da: string | undefined): Option.Option<string> =>
 const dicomInstant = (
   da: string | undefined,
   tm: string | undefined,
-  timeZone: string
+  timeZone: DateTime.TimeZone.Named
 ): Option.Option<DateTime.Utc> =>
   Option.flatMap(dateParts(da), (date) =>
     Option.flatMap(timeParts(tm), (time) =>
@@ -150,4 +156,75 @@ const dicomInstant = (
     )
   )
 
-export { dicomCalendarDate, dicomInstant }
+/**
+ * {@link dicomInstant}, or the start of `da`'s day in `timeZone` when `tm` is
+ * absent or malformed. For telling which study is newer, never for a record:
+ * the file states no such time of day.
+ */
+const dicomInstantOrStartOfDay = (
+  da: string | undefined,
+  tm: string | undefined,
+  timeZone: DateTime.TimeZone.Named
+): Option.Option<DateTime.Utc> =>
+  Option.orElse(dicomInstant(da, tm, timeZone), () => dicomInstant(da, '0000', timeZone))
+
+/**
+ * `&ZZXX` — DICOM's Timezone Offset From UTC (PS3.3 C.12.1.1.8): a sign, then
+ * the offset's hours and minutes.
+ */
+const UTC_OFFSET = /^([+-])(\d{2})(\d{2})$/
+
+/** The offset a Timezone Offset From UTC states, in milliseconds east of UTC; `None` for one not `&ZZXX`. */
+const statedOffsetMillisOf = (offset: string): Option.Option<number> =>
+  Option.map(
+    Option.fromNullable(UTC_OFFSET.exec(offset.trim())),
+    ([, sign, hours, minutes]) =>
+      Duration.toMillis(
+        Duration.sum(Duration.hours(Number(hours)), Duration.minutes(Number(minutes)))
+      ) * (sign === '-' ? -1 : 1)
+  )
+
+/** The clock time a study is placed at on its date when its `TM` does not read: midday, clear of any change of offset. */
+const MIDDAY = '1200'
+
+/**
+ * Whether the offset a file states is the one `timeZone` has at the file's
+ * study date and time, or at midday on that date when the time does not
+ * read.
+ *
+ * @returns `None` when the file states no offset, states one not `&ZZXX`, or
+ *   its date does not read
+ */
+const statedOffsetMatchesZone = (
+  {
+    da,
+    tm,
+    statedOffset,
+  }: {
+    /** The study's `DA`. */
+    readonly da: string | undefined
+    /** The study's `TM`. */
+    readonly tm: string | undefined
+    /** The file's Timezone Offset From UTC, as it states it. */
+    readonly statedOffset: string | undefined
+  },
+  timeZone: DateTime.TimeZone.Named
+): Option.Option<boolean> =>
+  Option.flatMap(
+    Option.flatMap(Option.fromNullable(statedOffset), statedOffsetMillisOf),
+    (statedMillis) =>
+      dicomInstant(da, tm, timeZone).pipe(
+        Option.orElse(() => dicomInstant(da, MIDDAY, timeZone)),
+        Option.map(
+          (instant) => DateTime.zonedOffset(DateTime.setZone(instant, timeZone)) === statedMillis
+        )
+      )
+  )
+
+export {
+  dicomCalendarDate,
+  dicomInstant,
+  dicomInstantOrStartOfDay,
+  readsAsClockTime,
+  statedOffsetMatchesZone,
+}

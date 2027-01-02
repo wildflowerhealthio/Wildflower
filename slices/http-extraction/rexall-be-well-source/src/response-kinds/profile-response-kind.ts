@@ -1,12 +1,14 @@
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
+import { DecodeDiagnosticQuestion, unreadFieldsOf } from '@wildflowerhealthio/decode-diagnostics'
+import { type WithoutId, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
-  extractJson,
+  JsonFromResponse,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Option, RegExp as EffectRegExp, pipe, Schema, String as Str } from 'effect'
 import { CarebookProfile } from '../carebook-profile.ts'
+import { fieldsNotRead } from '../rexall-decode-diagnostics.ts'
 import { REXALL_PROFILE_URL, REXALL_STU3_PATIENT_SYSTEM, tunnelGetMatcher } from '../tunnel-url.ts'
 
 /**
@@ -25,7 +27,7 @@ const PatientProfile = Schema.Struct({
 type Profile = typeof PatientProfile.Type
 
 const decodeProfile = Schema.decode(Schema.parseJson(PatientProfile))
-const decodePatient = DetachedResource.decodeUnknown(Patient.Schema)
+const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
 
 /** A profile name's part, when the profile carries a non-blank one. */
 const namePartOf = (
@@ -48,10 +50,10 @@ const patientWire = (profile: Profile): Record<string, unknown> => {
   const wire: Record<string, unknown> = {
     resourceType: 'Patient',
     identifier: [
-      DetachedResource.keyIdentifierWire({
+      {
         system: REXALL_STU3_PATIENT_SYSTEM,
         value: profile.data.identifiers.uid,
-      }),
+      },
     ],
   }
   const family = namePartOf(profile.data.names, 'lastName')
@@ -74,6 +76,15 @@ const patientWire = (profile: Profile): Record<string, unknown> => {
 }
 
 /**
+ * `rexall/fields-not-read`, asked of a profile body: the fields
+ * {@link PatientProfile} does not read, each path under `profile`
+ * (`profile.data.accountState`).
+ */
+const fieldsNotReadInProfile = DecodeDiagnosticQuestion.answerable(fieldsNotRead, (json) =>
+  unreadFieldsOf(PatientProfile, json, ['profile'])
+)
+
+/**
  * {@link REXALL_PROFILE_URL} exactly, anchored and pinned to host + full
  * `/enduser/profile/v2/me` path with an optional query. Only the query varies.
  */
@@ -85,13 +96,14 @@ const profileUrl = new RegExp(`^${EffectRegExp.escape(REXALL_PROFILE_URL)}(?:\\?
  * name/DOB/address/email when present).
  */
 const ProfileResponseKind: HttpResponseKind.HttpResponseKind<
-  DetachedResource.Detached<typeof Patient.Schema.Type>
+  WithoutId<typeof Patient.Schema.Type>
 > = HttpResponseKind.make({
   name: 'ProfileResponseKind',
   tryRecognize: recognizePortal(tunnelGetMatcher(profileUrl)),
+  bodyQuestions: [fieldsNotReadInProfile],
   parse: (response) =>
     Effect.gen(function* () {
-      const profile = yield* decodeProfile(extractJson(response.text()))
+      const profile = yield* decodeProfile(JsonFromResponse.asText(response))
       const patient = yield* decodePatient(patientWire(profile))
       return [patient]
     }),

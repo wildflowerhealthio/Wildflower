@@ -24,8 +24,16 @@ const FOOTER_Y = 715
 /** One page split into the three regions the dialect reads. */
 interface Type {
   readonly pageNumber: number
+  /** The page's width, in page points. */
+  readonly width: number
+  /** The page's height, in page points. */
+  readonly height: number
+  /** The lines above the grid heading, or above the footer on a page with none. */
+  readonly headerLines: readonly Table.Line[]
   readonly header: PageHeader.Type
   readonly body: readonly Table.Line[]
+  /** The lines at or below {@link FOOTER_Y}. */
+  readonly footerLines: readonly Table.Line[]
   readonly status: string
   /** Whether the page carried a results-grid heading (`Test | Flag | Result | …`). */
   readonly hasGrid: boolean
@@ -45,12 +53,16 @@ const split = (page: Page.Type): Type => {
     headingIndex === -1 ? lines.filter((line) => line.y < FOOTER_Y) : lines.slice(0, headingIndex)
   const afterHeading = headingIndex === -1 ? [] : lines.slice(headingIndex + 1)
   const body = afterHeading.filter((line) => line.y < FOOTER_Y && !PageFooter.isNote(line))
-  const footer = lines.filter((line) => line.y >= FOOTER_Y)
+  const footerLines = lines.filter((line) => line.y >= FOOTER_Y)
   return {
     pageNumber: page.pageNumber,
+    width: page.width,
+    height: page.height,
+    headerLines,
     header: PageHeader.fromLines(headerLines),
     body,
-    status: PageFooter.statusFromLines(footer),
+    footerLines,
+    status: PageFooter.statusFromLines(footerLines),
     hasGrid: headingIndex !== -1,
   }
 }

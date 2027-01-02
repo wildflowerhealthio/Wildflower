@@ -497,7 +497,7 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Assert — said plainly above the actions, and nothing of it landed
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain(
-      'The server refused this (400 Bad Request: transaction refused), so this attempt saved nothing. It is written as one FHIR transaction, which this server may not accept.'
+      'The server refused this (400 Bad Request: Transaction failed at entry 0), so this attempt saved nothing. It is written as one FHIR transaction, which this server may not accept.'
     )
     expect(
       alert.compareDocumentPosition(screen.getByRole('button', { name: 'Remove' })) &

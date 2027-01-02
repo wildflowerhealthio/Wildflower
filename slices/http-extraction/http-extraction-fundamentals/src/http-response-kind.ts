@@ -1,5 +1,7 @@
+import type { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { deepFreeze } from '@wildflowerhealthio/kitchen-sink'
 import type { Effect, Option, ParseResult } from 'effect'
+
 import type { HttpMethod } from './http-method.ts'
 import type { HttpResponse } from './http-response.ts'
 
@@ -49,6 +51,13 @@ interface HttpResponseKind<out TParsed> {
   readonly parse: (
     response: HttpResponse
   ) => Effect.Effect<readonly TParsed[], ParseResult.ParseError>
+  /**
+   * The decode diagnostic questions answered from one response's body, read as
+   * JSON the way `parse` reads it (`JsonFromResponse.parsed`), before `parse`'s schema
+   * drops what it does not read. `Extraction.answerDecodeDiagnosticQuestions` asks them of
+   * each response the kind claims, whether `parse` reads it or fails.
+   */
+  readonly bodyQuestions: readonly DecodeDiagnosticQuestion.Answerable<unknown>[]
 }
 
 /**
@@ -56,12 +65,19 @@ interface HttpResponseKind<out TParsed> {
  * an entity after construction — a routing loop pins the matched entity per
  * response and assumes it stays put. Cloning only the known fields drops any
  * extra property on the caller's object.
+ *
+ * @remarks
+ * `bodyQuestions` is kept as given, outside `deepFreeze`: a question holds
+ * `Option`s, which `deepFreeze` must not reach.
  */
 const make = <TParsed>(definition: HttpResponseKind<TParsed>): HttpResponseKind<TParsed> =>
-  deepFreeze({
-    name: definition.name,
-    tryRecognize: definition.tryRecognize,
-    parse: definition.parse,
+  Object.freeze({
+    ...deepFreeze({
+      name: definition.name,
+      tryRecognize: definition.tryRecognize,
+      parse: definition.parse,
+    }),
+    bodyQuestions: definition.bodyQuestions,
   })
 
 export { make }

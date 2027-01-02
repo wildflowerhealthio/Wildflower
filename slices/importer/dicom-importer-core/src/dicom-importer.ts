@@ -14,9 +14,9 @@ import {
 import {
   decodeStudy,
   linkToPatientAndStudy,
+  sharedStudyNotesOf,
   sopInstanceIdentifier,
   studyGroupKey,
-  withSharedStudyNotes,
 } from './decode.ts'
 import { detectDicom } from './detect.ts'
 import { defaultDicomSettings, type DicomSettings } from './settings.ts'
@@ -26,6 +26,7 @@ const format = 'dicom'
 
 const display = {
   title: 'DICOM image',
+  pluralTitle: 'DICOM images',
   description: 'Import a DICOM (.dcm) study — pick every file of it, or its folder.',
 }
 const sourceFileFormat = {
@@ -85,7 +86,7 @@ const sourceFileIdsByIdentity = (
  * source file storing its file; any other resource as it is. The DICOM
  * importer's `linkToSourceFiles`.
  *
- * @param resource - One adopted resource of the study
+ * @param resource - One resource of the study, under its provisional id
  * @param sourceFiles - Each picked file of the study and its source file, its
  *   `masterIdentifier` the file's SOP Instance UID
  * @returns The resource, or a `SourceFileNotFound` for the first instance whose
@@ -95,7 +96,7 @@ const sourceFileIdsByIdentity = (
  * Reads only FHIR: an instance's `uid` is its file's SOP Instance UID, which is
  * what that file's source file carries as its `masterIdentifier`. The decode
  * built every instance from one of these files, so an instance no source file
- * matches fails the study, which the import stage reports as unreadable. A
+ * matches fails the study, which Place reports as unreadable. A
  * `gridfsFileId` already on an instance is replaced; any other extension is
  * kept.
  */
@@ -159,7 +160,8 @@ const dicomImporter: FileImporter.Type<DicomSettings, typeof format> = {
   sourceFileFormat,
   linkSourceFile: linkToPatientAndStudy,
   linkToSourceFiles: addGridfsFileIds,
-  decode: (files, settings) => Effect.map(decodeStudies(files, settings), withSharedStudyNotes),
+  decode: decodeStudies,
+  notesAcrossFileSets: sharedStudyNotesOf,
 }
 
 export { addGridfsFileIds, dicomImporter, GRIDFS_FILE_ID_EXTENSION_URL }

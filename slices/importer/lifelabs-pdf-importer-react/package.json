@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/lifelabs-pdf-importer-react",
   "version": "0.0.0",
   "private": true,
-  "description": "The LifeLabs PDF format's UI for the importer slice: the LifeLabsPdfSettingsPicker (the report's time zone and health card province); the shell's generalized sectioned review covers the format's review. Presentation and interaction only.",
+  "description": "The LifeLabs PDF format's UI for the importer slice: the LifeLabsPdfSettingsPicker (the report's time zone and health card province); the format has no review UI of its own: the shell's import plan reviews its records. Presentation and interaction only.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -29,13 +29,13 @@
   "devDependencies": {
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
-    "@testing-library/user-event": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
-    "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/lifelabs-pdf-importer-core": "workspace:*",
+    "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
+    "@wildflowerhealthio/react-tundraish": "workspace:*",
     "effect": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
@@ -48,7 +48,8 @@
     "@wildflowerhealthio/fhir-ca-infoway": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
     "@wildflowerhealthio/lifelabs-pdf-importer-core": "workspace:*",
-    "effect": "catalog:",
+    "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
+    "@wildflowerhealthio/react-tundraish": "workspace:*",
     "react": "catalog:"
   }
 }

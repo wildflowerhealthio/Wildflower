@@ -1,0 +1,5 @@
+/* What the write failure lists under its message: its refusals, or the records it names. */
+.write-failure-notice__details {
+  margin: 0;
+  padding-left: var(--space-7);
+}

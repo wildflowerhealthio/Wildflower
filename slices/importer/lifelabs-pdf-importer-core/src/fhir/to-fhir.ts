@@ -1,20 +1,25 @@
 import type { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
-import { DiagnosticReport, Observation, Patient } from '@wildflowerhealthio/fhir-r4/resources'
-import type { FileSetRecord } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, DateTime, Effect, Option, Order, type ParseResult } from 'effect'
+import { withForbiddenId, IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  DiagnosticReport,
+  LogicalReference,
+  Observation,
+  Patient,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
+import { Array as Arr, DateTime, Effect, Option, Order, type ParseResult, Schema } from 'effect'
 
-import type * as Report from '../entities/report.ts'
+import type * as Report from '../models/report.ts'
 import { parsePrintedDateTime } from './dates.ts'
 import { diagnosticReportWire, reportKeyOf } from './wire/diagnostic-report.ts'
 import { observationKeyOf, observationWire } from './wire/observation.ts'
 import { patientKeyOf, patientWire } from './wire/patient.ts'
-import type { Wire } from './wire/shared.ts'
 
 /** The per-import inputs the synthesis needs beyond the reports themselves. */
 interface SynthesisOptions {
   /** The IANA zone the report's printed clock is in (`America/Toronto`). */
-  readonly timeZone: string
+  readonly timeZone: DateTime.TimeZone.Named
   /** The province that issued the health card the report prints as `HC #`. */
   readonly healthCardProvince: HealthCardProvince.Type
 }
@@ -25,55 +30,180 @@ interface SynthesisOptions {
  * built from.
  *
  * @remarks
- * Each resource is a record whose local key is its type and its key's value,
- * `<Type>/<value>`, which a settings re-decode keeps. A `Patient` several
- * reports share appears once, in the group of the first report that names it
- * (deduplicated by key across the whole document). A provider is no record:
- * each report names its providers by printed name, and the import stage
- * implies their Practitioners.
+ * Each resource is a record whose file-set-scoped key is its type and its
+ * key's value, `<Type>/<value>`, which a settings re-decode keeps; a
+ * `Patient` whose identifier names another patient of the document too adds
+ * the name and birth date it prints (`Patient/<value> (<name>, <birth date>)`).
+ * A `Patient` several reports share appears once, in the group of the first
+ * report that names it. A provider is no record: each report names its
+ * providers by printed name, and Place adds their implied Practitioners.
  */
 interface ReportResources {
   readonly report: Report.Type
-  readonly records: readonly FileSetRecord.Type[]
+  readonly records: readonly DecodedRecord.Type[]
 }
 
-const decodePatient = DetachedResource.decodeUnknown(Patient.Schema)
-const decodeDiagnosticReport = DetachedResource.decodeUnknown(DiagnosticReport.Schema)
-const decodeObservation = DetachedResource.decodeUnknown(Observation.Schema)
+const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
+const decodeDiagnosticReport = Schema.decodeUnknown(withForbiddenId(DiagnosticReport.Schema))
+const decodeObservation = Schema.decodeUnknown(withForbiddenId(Observation.Schema))
 
 /** A key as one string, for telling keys apart: its system and value. */
-const keyText = ({ system, value }: DetachedResource.Key): string => `${system}|${value}`
+const keyText = ({ system, value }: IdentifierAndReference.QualifiedIdentifierEncoded): string =>
+  `${system}|${value}`
 
-/** `resource`, minted keyed by `key`, as its record: local key `<Type>/<key value>`. */
-const recordOf = (
-  key: DetachedResource.Key,
-  resource: DetachedResource.Type
-): FileSetRecord.Type => ({
-  localKey: `${resource.resourceType}/${key.value}`,
-  resource,
-  sourceUrl: Option.none(),
+/**
+ * `resource`, a report's or a result's, as its record: file-set-scoped key
+ * `<Type>/<key value>`, and its key, the `Lab No` it is read under, its
+ * source record id.
+ */
+const recordKeyedBy = (
+  key: IdentifierAndReference.QualifiedIdentifierEncoded,
+  resource: FhirResourceWithoutId
+): Effect.Effect<DecodedRecord.Type, ParseResult.ParseError> =>
+  Effect.map(
+    Schema.decode(IdentifierAndReference.QualifiedIdentifierSchema)(key),
+    (sourceRecordId): DecodedRecord.Type => ({
+      fileSetScopedKey: `${resource.resourceType}/${key.value}`,
+      resource,
+      sourceUrl: Option.none(),
+      sourceRecordId: Option.some(sourceRecordId),
+    })
+  )
+
+/**
+ * One patient of the document: the identifier the reports print for them
+ * (`patientKeyOf`), and what tells them from another patient printed under
+ * the same identifier (`distinguishingText`: the name and birth date they
+ * print, whitespace collapsed, `<name>, <date of birth>`). Reports that
+ * print all three alike are of one patient.
+ */
+interface DocumentPatient {
+  readonly patientKey: IdentifierAndReference.QualifiedIdentifierEncoded
+  readonly distinguishingText: string
+}
+
+/** What tells two patients of the document apart: their identifier, then their distinguishing text. */
+const documentPatientText = ({ patientKey, distinguishingText }: DocumentPatient): string =>
+  `${keyText(patientKey)}|${distinguishingText}`
+
+/** The patient of the document `report` is of, keyed by `patientKey`. */
+const documentPatientOf = (
+  report: Report.Type,
+  patientKey: IdentifierAndReference.QualifiedIdentifierEncoded
+): DocumentPatient => ({
+  patientKey,
+  distinguishingText: `${report.patient.name.trim().replaceAll(/\s+/g, ' ')}, ${report.patient.dateOfBirth}`,
 })
 
 /**
- * Each Patient's latest report, by its key: the one whose patient block the
- * Patient is written from, so a card reissued between reports carries its
- * current version code. Reports are ordered by when they were reported, one
- * printing no readable time first, and of two reported at once the earlier in
- * the document wins.
+ * Each patient's latest report, by {@link documentPatientText}: the one whose
+ * patient block the Patient is written from, so a card reissued between
+ * reports carries its current version code. Reports are ordered by when they
+ * were reported, one printing no readable time first, and of two reported at
+ * once the earlier in the document wins.
  */
-const latestReportByPatientKey = (
-  reportsWithPatientKeys: readonly (readonly [Report.Type, DetachedResource.Key])[],
-  timeZone: string
+const latestReportByPatient = (
+  reportsWithPatients: readonly (readonly [Report.Type, DocumentPatient])[],
+  timeZone: DateTime.TimeZone.Named
 ): Readonly<Record<string, Report.Type>> => {
   const byReportedOn = Order.mapInput(
     Option.getOrder(DateTime.Order),
-    ([report]: readonly [Report.Type, DetachedResource.Key]): Option.Option<DateTime.Utc> =>
+    ([report]: readonly [Report.Type, DocumentPatient]): Option.Option<DateTime.Utc> =>
       parsePrintedDateTime(report.reportedOn, timeZone)
   )
-  const naming = Arr.groupBy(reportsWithPatientKeys, ([, patientKey]) => keyText(patientKey))
-  return Object.fromEntries(
-    Object.entries(naming).map(([key, group]) => [key, Arr.max(group, byReportedOn)[0]])
+  const reportsByPatient = Arr.groupBy(reportsWithPatients, ([, patient]) =>
+    documentPatientText(patient)
   )
+  return Object.fromEntries(
+    Object.entries(reportsByPatient).map(([patientText, reportsOfPatient]) => [
+      patientText,
+      Arr.max(reportsOfPatient, byReportedOn)[0],
+    ])
+  )
+}
+
+/**
+ * The text of each identifier two or more patients of the document are
+ * printed under (same health card, another name or birth date), by
+ * {@link keyText}: a reference by it would name them all.
+ */
+const identifiersOfSeveralPatients = (patients: readonly DocumentPatient[]): ReadonlySet<string> =>
+  new Set(
+    Object.entries(
+      Arr.groupBy(
+        Arr.dedupeWith(
+          patients,
+          (left, right) => documentPatientText(left) === documentPatientText(right)
+        ),
+        ({ patientKey }) => keyText(patientKey)
+      )
+    )
+      .filter(([, samePatientKey]) => samePatientKey.length > 1)
+      .map(([text]) => text)
+  )
+
+/**
+ * How the records of one patient's reports name their Patient: its
+ * file-set-scoped key, and the reference its reports and results hold.
+ */
+interface PatientNaming {
+  readonly fileSetScopedKey: string
+  readonly reference: typeof IdentifierAndReference.ReferenceSchema.Encoded
+}
+
+/**
+ * How the records of `patient`'s reports name their Patient: by its
+ * identifier, its file-set-scoped key `Patient/<value>`; and when that
+ * identifier is one of `identifiersOfSeveral`, printed for another patient
+ * of the document too, under `Patient/<value> (<name>, <birth date>)`, by
+ * that key as well (`DecodedRecord.literalTo`), so each report's records are
+ * on the right one.
+ */
+const patientNamingOf = (
+  patient: DocumentPatient,
+  identifiersOfSeveral: ReadonlySet<string>
+): PatientNaming => {
+  const byIdentifier = LogicalReference.makeEncodedReference('Patient', patient.patientKey)
+  if (!identifiersOfSeveral.has(keyText(patient.patientKey))) {
+    return { fileSetScopedKey: `Patient/${patient.patientKey.value}`, reference: byIdentifier }
+  }
+  const fileSetScopedKey = `Patient/${patient.patientKey.value} (${patient.distinguishingText})`
+  return {
+    fileSetScopedKey,
+    reference: { ...byIdentifier, reference: DecodedRecord.literalTo(fileSetScopedKey) },
+  }
+}
+
+/** One printed result of a report: the key its `Observation` is read under, and its record. */
+interface ResultRecord {
+  readonly key: IdentifierAndReference.QualifiedIdentifierEncoded
+  readonly record: DecodedRecord.Type
+}
+
+/**
+ * `report`'s results, in the order it prints them, each an `Observation`
+ * keyed by its ordinal among the report's rows (`observationKeyOf`), naming
+ * its Patient by `patientReference`.
+ */
+const resultRecordsOf = (
+  report: Report.Type,
+  patientReference: PatientNaming['reference'],
+  timeZone: DateTime.TimeZone.Named
+): Effect.Effect<readonly ResultRecord[], ParseResult.ParseError> => {
+  const printedRows = report.sections.flatMap((section) =>
+    section.groups.flatMap((group) =>
+      group.rows.map((row) => ({ section: section.name, group: group.name, row }))
+    )
+  )
+  return Effect.forEach(printedRows, ({ section, group, row }, ordinal) => {
+    const key = observationKeyOf(report, section, row, ordinal)
+    return decodeObservation(
+      observationWire({ report, row, section, group, key, patientReference, timeZone })
+    ).pipe(
+      Effect.flatMap((observation) => recordKeyedBy(key, observation)),
+      Effect.map((record): ResultRecord => ({ key, record }))
+    )
+  })
 }
 
 /**
@@ -92,9 +222,18 @@ const latestReportByPatientKey = (
  *
  * @remarks
  * Every report is its own `DiagnosticReport`, keyed by the `Lab No` it
- * prints, and each of its rows an `Observation` keyed under that `Lab No`.
+ * prints, and each of its rows an `Observation` keyed under that `Lab No`;
+ * that key is each one's source record id.
  * The reports handed in print distinct `Lab No`s — the parse reads one report
- * per `Lab No` — so every record has its own key, and so its own local key.
+ * per `Lab No` — so every record has its own key, and so its own file-set-scoped key.
+ *
+ * A `Patient` has no source record id, whether keyed by a health card number
+ * or by a printed name and birth date: those say who a person is, not which
+ * record, so two documents' Patients are two records, and the import plan
+ * asks whether they are one person. Within one document, reports that print
+ * one identifier, name and birth date are of one `Patient`; one identifier
+ * under another name or birth date is another `Patient`, and its reports and
+ * results name their own by its file-set-scoped key ({@link patientNamingOf}).
  */
 const toFhirResources = (
   reports: readonly Report.Type[],
@@ -105,57 +244,51 @@ const toFhirResources = (
     const patientKeys = yield* Effect.forEach(reports, (report) =>
       patientKeyOf(report.patient, healthCardProvince)
     )
-    const reportsWithPatientKeys = Arr.zip(reports, patientKeys)
-    const latestReportNaming = latestReportByPatientKey(reportsWithPatientKeys, timeZone)
-    const seenPatients = new Set<string>()
-    const groups: ReportResources[] = []
-    for (const [report, patientKey] of reportsWithPatientKeys) {
-      const records: FileSetRecord.Type[] = []
-      if (!seenPatients.has(keyText(patientKey))) {
-        seenPatients.add(keyText(patientKey))
-        const latest = latestReportNaming[keyText(patientKey)] ?? report
-        records.push(
-          recordOf(patientKey, yield* decodePatient(yield* patientWire(latest, healthCardProvince)))
-        )
-      }
-
-      const observations: Wire[] = []
-      const observationKeys: DetachedResource.Key[] = []
-      let ordinal = 0
-      for (const section of report.sections) {
-        for (const group of section.groups) {
-          for (const row of group.rows) {
-            const key = observationKeyOf(report, section.name, row, ordinal)
-            ordinal += 1
-            observationKeys.push(key)
-            observations.push(
-              observationWire({
-                report,
-                row,
-                section: section.name,
-                group: group.name,
-                key,
-                patientKey,
-                timeZone,
-              })
-            )
-          }
-        }
-      }
-      for (const [key, wire] of Arr.zip(observationKeys, observations)) {
-        records.push(recordOf(key, yield* decodeObservation(wire)))
-      }
-      records.push(
-        recordOf(
+    const patients = Arr.zipWith(reports, patientKeys, documentPatientOf)
+    const reportsWithPatients = Arr.zip(reports, patients)
+    const latestReports = latestReportByPatient(reportsWithPatients, timeZone)
+    const identifiersOfSeveral = identifiersOfSeveralPatients(patients)
+    const isFirstToName = (patient: DocumentPatient, index: number): boolean =>
+      Arr.findFirstIndex(
+        patients,
+        (other) => documentPatientText(other) === documentPatientText(patient)
+      ).pipe(Option.contains(index))
+    return yield* Effect.forEach(reportsWithPatients, ([report, patient], index) =>
+      Effect.gen(function* () {
+        const { fileSetScopedKey, reference } = patientNamingOf(patient, identifiersOfSeveral)
+        const patientRecords = isFirstToName(patient, index)
+          ? [
+              {
+                fileSetScopedKey,
+                resource: yield* decodePatient(
+                  yield* patientWire(
+                    latestReports[documentPatientText(patient)] ?? report,
+                    healthCardProvince
+                  )
+                ),
+                sourceUrl: Option.none(),
+                sourceRecordId: Option.none(),
+              },
+            ]
+          : []
+        const results = yield* resultRecordsOf(report, reference, timeZone)
+        const reportRecord = yield* recordKeyedBy(
           reportKeyOf(report),
           yield* decodeDiagnosticReport(
-            diagnosticReportWire(report, patientKey, observationKeys, timeZone)
+            diagnosticReportWire(
+              report,
+              reference,
+              results.map(({ key }) => key),
+              timeZone
+            )
           )
         )
-      )
-      groups.push({ report, records })
-    }
-    return groups
+        return {
+          report,
+          records: [...patientRecords, ...results.map(({ record }) => record), reportRecord],
+        }
+      })
+    )
   })
 
 export { observationKeyOf, patientKeyOf, reportKeyOf, toFhirResources }

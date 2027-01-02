@@ -17,7 +17,6 @@
  * @packageDocumentation
  */
 import type { HierarchicDesignator } from '@wildflowerhealthio/dicom'
-import { DetachedResource } from '@wildflowerhealthio/fhir-r4-adoption'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Match, Option, Schema } from 'effect'
 
@@ -89,7 +88,7 @@ const unresolvedUniversalIssuerOf = (
  * ({@link unresolvedUniversalIssuerOf}).
  */
 interface IssuedIdentifier {
-  readonly key: DetachedResource.Key
+  readonly key: IdentifierAndReference.QualifiedIdentifierEncoded
   readonly assignerDisplay: Option.Option<string>
   readonly unresolvedIssuer: Option.Option<string>
 }
@@ -133,7 +132,7 @@ const issuedIdentifierWire = ({
   key,
   assignerDisplay,
 }: IssuedIdentifier): typeof IdentifierAndReference.IdentifierSchema.Encoded => ({
-  ...DetachedResource.keyIdentifierWire(key),
+  ...key,
   ...Option.match(assignerDisplay, {
     onNone: () => ({}),
     onSome: (display) => ({ assigner: { display } }),

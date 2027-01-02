@@ -29,6 +29,7 @@
     "@wildflowerhealthio/smart-app-react": "workspace:*",
     "@wildflowerhealthio/strength-core": "workspace:*",
     "@wildflowerhealthio/strength-record": "workspace:*",
+    "@wildflowerhealthio/synthetic-data-published-snapshot": "workspace:*",
     "@wildflowerhealthio/watch-lifts-core-js": "workspace:*",
     "effect": "catalog:",
     "react": "catalog:",

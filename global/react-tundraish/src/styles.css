@@ -14,7 +14,8 @@
  *
  *   1. tokens.css            — design-token scales (--radius-N, --space-N,
  *                              --font-size-N, --font-weight-N,
- *                              --line-height-N, --letter-spacing-N) and
+ *                              --line-height-N, --letter-spacing-N),
+ *                              --tap-target, and
  *                              the font-family role assignments on
  *                              tundra's text-helper classes
  *   2. reset.css             — `@layer reset` + html/body/code/hr globals
@@ -31,7 +32,8 @@
  *                              these but a future surface might
  *   6. status-badge.css      — `.status-badge` skin + tones + pulse keyframes
  *   7. components.css        — `.sr-only` / `.checkbox-row` / `.radio-row` /
- *                              `.radio-group` skins
+ *                              `.radio-group` skins, and the
+ *                              `[data-widest-labels]` rules
  *
  * `@import` rules must be the first declarations in the file, so any
  * future top-level rule must go in one of the topic files (not here).

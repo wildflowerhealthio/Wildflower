@@ -14,7 +14,8 @@
  */
 
 import { sectionUrl } from '@wildflowerhealthio/branding-core'
-import { ResourceWrite } from '@wildflowerhealthio/fhir-r4/clients'
+import type { ResourceWrite } from '@wildflowerhealthio/fhir-r4/clients'
+import { ETag } from '@wildflowerhealthio/fhir-r4/http'
 import { Array, Either, Option, type ParseResult, Schema } from 'effect'
 
 import { HomeScreenText, homeScreenTextOf, readHomeScreenText } from './home-screen-payload.ts'
@@ -119,7 +120,7 @@ const storedHomeScreenOf = (
 
 /** The `If-Match` that names `storedHomeScreen`'s version: `W/"<versionId>"`, built from the body because a page on another origin can't read the `ETag` header. */
 const versionTagOf = ({ versionId }: Pick<StoredHomeScreen, 'versionId'>): string =>
-  ResourceWrite.weakETagOf(versionId)
+  ETag.fromVersionId(versionId)
 
 /** The extension that holds `homeScreen`'s text. */
 const homeScreenExtensionOf = (homeScreen: HomeScreen.Type): ResourceJson => ({
