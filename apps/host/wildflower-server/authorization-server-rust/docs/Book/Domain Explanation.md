@@ -17,6 +17,7 @@ The entities in `src/domain/` are the rules of the server, with no HTTP and no S
 - [Authorization Code](<Domain/Authorization Code Explanation.md>): the one-minute, single-use code that carries an approval to the app's back end, and the callback that delivers it.
 - [Refresh Token](<Domain/Refresh Token Explanation.md>): the chain of refresh tokens one authorization starts.
 - [Owner Prompt](<Domain/Owner Prompt Explanation.md>): which waiting request the host asks the Owner about, and the key that names one.
+- [Access Reset](<Domain/Access Reset Explanation.md>): the Owner starting the server's access over, and what each of the two resets deletes, ends and keeps.
 - [Retention](<Domain/Retention Explanation.md>): how long each accumulating table keeps a row past its expiry, and the sweep that applies it.
 - [Same-Device Sign-In Codes](<Domain/Same Device Sign In Codes Explanation.md>): the codes the base signs the Owner's browser in with, and where a sign-in may go next.
 - [Session Housekeeping](<Domain/Session Housekeeping Explanation.md>): logout's denylisting and the throttle on a session's `last_seen_at`.

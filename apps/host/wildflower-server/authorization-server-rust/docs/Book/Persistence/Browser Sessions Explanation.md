@@ -72,6 +72,10 @@ Continue records it, in the same write as the request's acknowledgement; Cancel 
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/browser_sessions.rs SqliteGrantTx::forget_session_shortfall_acknowledgements tests="tests::forgetting_a_session_s_acknowledgements_takes_only_that_session_s"}}
 
+A reset of the server's access forgets every acknowledgement at once, live sessions' and ended ones' alike.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/browser_sessions.rs SqliteGrantTx::forget_every_session_shortfall_acknowledgement tests="tests::forgetting_every_acknowledgement_takes_every_session_s"}}
+
 #### `delete_browser_sessions_ended_before`
 
 The prune test keeps sessions alive with refresh families built by [`family`](<Test Fixtures Explanation.md#item-browser_sessions--tests--family>).

@@ -4,9 +4,10 @@ import appRoots from '../../../host/wildflower-server/authorization-server-rust/
 import { signInRegistration } from './sign-in.ts'
 
 // The authorization server registers, at every boot, the redirect the launcher
-// the host opens will present (`app_root_of` in its `seeding.rs`). Rust can't
-// run this derivation, so both sides read one table: the Rust test holds
-// `app_root_of` to it, and this holds the launcher's own sign-in to it.
+// the host opens will present (`app_root_of` in its
+// `domain/host_ensured_client.rs`). Rust can't run this derivation, so both
+// sides read one table: the Rust test holds `app_root_of` to it, and this
+// holds the launcher's own sign-in to it.
 describe('the launcher served at a page', () => {
   it.each(appRoots)(
     'should return from its sign-in to $root when opened at $page',

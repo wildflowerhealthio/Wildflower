@@ -32,37 +32,15 @@ The host app's and the browser-session [clients](<Setup Explanation.md#the-serve
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs ensure_fhir_ui_client tests="tests::seeds_the_fhir_ui_client_for_this_servers_origin tests::the_clients_seeding_rewrites_are_server_defined"}}
 
-#### `ensure_launcher_client`
+#### The Launcher's and the Authorization app's clients
 
-**The Owner's way in from a browser is registered for the launcher the host opens.** The client id and scopes are the launcher's own, which a test reads out of its `src/sign-in.ts`.
+**The Owner's way in from a browser is registered for the launcher and the Authorization app the host opens.** Seeding defines both with [`HostEnsuredApps::define_clients`](<../Domain/Client Explanation.md#item-HostEnsuredApps--define_clients>), the same definition a [reset of the server's apps](<../Domain/Access Reset Explanation.md>) sets them back to. These tests hold what boot does with it: inserting both where no row holds them, putting a stored row back to exactly the definition, and tightening a row's refresh policy when it gains its first `wildflower/` scope.
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs ensure_launcher_client tests="tests::ensures_the_launcher_s_and_the_authorization_app_s_clients_where_no_row_holds_them tests::the_ensured_clients_are_the_ones_the_apps_sign_in_as"}}
+{{#code apps/host/wildflower-server/authorization-server-rust/src/seeding.rs tests::ensures_the_launcher_s_and_the_authorization_app_s_clients_where_no_row_holds_them}}
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs LAUNCHER_SCOPES}}
+{{#code apps/host/wildflower-server/authorization-server-rust/src/seeding.rs tests::every_boot_defines_the_launcher_s_registration}}
 
-#### `ensure_authorization_app_client`
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs ensure_authorization_app_client}}
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs AUTHORIZATION_APP_SCOPES}}
-
-#### `HostEnsuredRegistration`
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs HostEnsuredRegistration}}
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs HostEnsuredRegistration::client}}
-
-#### `app_root_of`
-
-**The redirect is the one the app will present.** Each app returns from its sign-in to the folder of the page it was opened at, so the redirect is the configured page's path up to its last `/`, without query or fragment. A page named without a trailing slash (`https://apps.example/launcher`) is in the origin's root folder, so its redirect is `https://apps.example/`; a page naming a file (`…/launcher/index.html`) is in `…/launcher/`. A web server that answers the slash-less address by redirecting the browser to `…/launcher/` leaves the app presenting `…/launcher/` instead, which reaches the Owner with the warning: configure the address the browser ends up at. The table both this and the launcher's own sign-in are tested against is `tests/fixtures/app-roots.json`.
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs app_root_of tests="tests::an_app_s_root_is_the_redirect_it_presents"}}
-
-#### `define_host_ensured_client`
-
-**Every boot puts each registration back to exactly what the host defines.** A redirect the Owner approved for a copy of the app served elsewhere, a scope an approval added, and a launcher the host was configured with before are dropped, so a mistaken approval under the app's trusted name lasts only until the server next starts. A disable is cleared. A standing grant for a dropped redirect stays, but it can't bring the redirect back: a request to an unregistered redirect never takes the fast path ([`GrantCoverage::resolve`](<../Authority/Standing Grant Explanation.md>)), so it goes to the Owner with the warning again. A build whose constants ask for more scopes widens the row at its first boot, with no approval: the app is the server's own.
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs define_host_ensured_client tests="tests::every_boot_defines_the_launcher_s_registration tests::ensuring_a_first_wildflower_scope_tightens_the_refresh_policy"}}
+{{#code apps/host/wildflower-server/authorization-server-rust/src/seeding.rs tests::ensuring_a_first_wildflower_scope_tightens_the_refresh_policy}}
 
 #### The refresh policies seeding inserts
 
@@ -74,6 +52,4 @@ Migration `0050` seeds the same policies for these clients where their rows alre
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs FHIR_UI_REFRESH_POLICY}}
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs LAUNCHER_REFRESH_POLICY}}
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs AUTHORIZATION_APP_REFRESH_POLICY}}
+The Launcher's and the Authorization app's policies are kept with their definitions: [`LAUNCHER_REFRESH_POLICY`](<../Domain/Client Explanation.md#item-LAUNCHER_REFRESH_POLICY>) and [`AUTHORIZATION_APP_REFRESH_POLICY`](<../Domain/Client Explanation.md#item-AUTHORIZATION_APP_REFRESH_POLICY>).

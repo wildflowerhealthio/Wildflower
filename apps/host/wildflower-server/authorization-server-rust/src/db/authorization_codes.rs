@@ -120,6 +120,17 @@ impl AuthorizationCodesTx for SqliteGrantTx<'_> {
             )
         })
     }
+
+    fn delete_every_authorization_code(&mut self) -> Result<usize, AuthorizationServerError> {
+        diesel::delete(authorization_codes::table)
+            .execute(&mut *self.conn)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure(
+                    "delete_every_authorization_code failed",
+                    e,
+                )
+            })
+    }
 }
 
 #[cfg(test)]
@@ -185,6 +196,46 @@ mod tests {
                 .expect("query")
                 .expect("row present");
             prop_assert_eq!(fetched, code);
+        }
+    }
+
+    proptest! {
+        /// Deleting every code takes every code, whichever client it was
+        /// issued to, and counts what went.
+        #[test]
+        fn delete_every_authorization_code_leaves_none(
+            codes in prop::collection::vec(arb_authorization_code(), 0..5)
+        ) {
+            let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
+            // A code and a request each hold one code at most, so the drawn
+            // codes are numbered apart.
+            let issued: std::collections::HashMap<String, AuthorizationCode> = codes
+                .into_iter()
+                .enumerate()
+                .map(|(index, code)| {
+                    let numbered = AuthorizationCode {
+                        code: format!("code-{index}"),
+                        request_id: format!("request-{index}"),
+                        ..code
+                    };
+                    (numbered.code.clone(), numbered)
+                })
+                .collect();
+            for code in issued.values() {
+                store.write(|tx| tx.issue_authorization_code(code)).expect("issue");
+            }
+
+            let deleted = store
+                .write(|tx| tx.delete_every_authorization_code())
+                .expect("delete");
+
+            prop_assert_eq!(deleted, issued.len());
+            for code in issued.keys() {
+                prop_assert!(store
+                    .write(|tx| tx.redeem_authorization_code(code))
+                    .expect("redeem")
+                    .is_none());
+            }
         }
     }
 

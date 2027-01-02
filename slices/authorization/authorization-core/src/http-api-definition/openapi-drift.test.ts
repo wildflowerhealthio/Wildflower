@@ -51,6 +51,7 @@ defineSpecDriftTest({
     ['/authorization/oauth-consents/{id}/approve', 'post'],
     ['/authorization/oauth-consents/{id}/ask-owner', 'post'],
     ['/authorization/oauth-consents/{id}/deny', 'post'],
+    ['/authorization/resets', 'post'],
     ['/authorization/revocations', 'post'],
     ['/authorization/session', 'get'],
     ['/authorization/session-widenings/{id}', 'get'],

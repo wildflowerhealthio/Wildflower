@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { browserBoot, deepRouteOf, type BootPage } from './boot.ts'
+import { browserBoot, deepRouteOf, signInAgainToAllowMore, type BootPage } from './boot.ts'
 
 describe('browserBoot', () => {
   it('lands signed out on the server ?iss= names', async () => {
@@ -34,6 +34,43 @@ describe('browserBoot', () => {
     expect(returned.tag).toBe('SignedIn')
     expect(returned.tag === 'SignedIn' ? returned.session.accessToken : undefined).toBe('tok_owner')
     expect(page.url()).toBe(`/authorization/approved/grant-1?iss=${encodeURIComponent(SERVER_URL)}`)
+  })
+
+  it('signs in again to be allowed more once: ?prompt=consent rides one sign-in and leaves the address', async () => {
+    // Arrange — the signed-in page leaves for its own address, asking for more.
+    const page = stubPage(`/authorization/?iss=${encodeURIComponent(SERVER_URL)}`)
+    signInAgainToAllowMore(page)
+    expect(page.url()).toBe(`/authorization/?iss=${encodeURIComponent(SERVER_URL)}&prompt=consent`)
+    const arrival = await browserBoot(page, '/authorization/')
+    if (arrival.tag !== 'SignedOut') throw new Error('expected the landing')
+
+    // Act — the landing's sign-in, then the return leg.
+    const started = await arrival.landing.signIn.start(SERVER_URL)
+    const authorizationUrl = new URL(started.tag === 'Ok' ? started.value : '')
+    page.navigate(
+      `/authorization/?code=code-1&state=${authorizationUrl.searchParams.get('state') ?? ''}&iss=${encodeURIComponent(SERVER_URL)}`
+    )
+    const returned = await browserBoot(page, '/authorization/')
+
+    // Assert — the sign-in asked; the address a reload would load does not.
+    expect(authorizationUrl.searchParams.get('prompt')).toBe('consent')
+    expect(returned.tag).toBe('SignedIn')
+    expect(page.url()).toBe(`/authorization/?iss=${encodeURIComponent(SERVER_URL)}`)
+  })
+
+  it('asks for no limited page on an ordinary sign-in', async () => {
+    // Arrange
+    const page = stubPage(`/authorization/?iss=${encodeURIComponent(SERVER_URL)}`)
+    const arrival = await browserBoot(page, '/authorization/')
+    if (arrival.tag !== 'SignedOut') throw new Error('expected the landing')
+
+    // Act
+    const started = await arrival.landing.signIn.start(SERVER_URL)
+
+    // Assert
+    expect(new URL(started.tag === 'Ok' ? started.value : '').searchParams.has('prompt')).toBe(
+      false
+    )
   })
 
   it('points ?iss= back at the server a failed sign-in was to', async () => {
@@ -86,8 +123,8 @@ const wildflowerConfiguration = {
 }
 
 /**
- * The published page at `path`, whose `history.replaceState` and `navigate`
- * move its location, over a `fetch` that answers as a Wildflower server.
+ * The published page at `path`, whose `history.replaceState`, `location.assign`
+ * and `navigate` move its location, over a `fetch` that answers as a Wildflower server.
  */
 const stubPage = (
   path: string
@@ -131,7 +168,9 @@ const stubPage = (
       get search() {
         return current.search
       },
-      assign: () => {},
+      assign: (next) => {
+        current = new URL(String(next), current)
+      },
     },
     history: {
       replaceState: (_data, _unused, url) => {

@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { Effect, Layer } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { signInAgainToAllowMore } from './boot.ts'
 import { AUTHORIZATION_CLIENT_ID } from './config.ts'
 import { buildRouterContext } from './router-context.ts'
 import { buildRouter } from './router.ts'
@@ -345,6 +346,168 @@ describe('the access page', () => {
     await waitFor(() => {
       expect(onSessionExpired).toHaveBeenCalled()
     })
+  })
+
+  it.each([
+    {
+      button: 'Reset approvals',
+      title: 'Reset Approvals',
+      lost: [/Every approval is forgotten/, /Apps stay set up/, /This page signs in again/],
+    },
+    {
+      button: 'Reset approvals and apps',
+      title: 'Reset Approvals and Apps',
+      lost: [
+        /every app set up on the server is removed, whether you added it or it came with the server/,
+        /App Catalog and Server Docs can be restored from the launcher’s settings/,
+        /An app that signs in through a browser can instead ask you as a new app the next time it signs in; one that signs in with a code shown on a device has to be added again first/,
+      ],
+    },
+  ])('asks before “$button”, saying what is lost', async ({ button, title, lost }) => {
+    // Arrange
+    const server = stubServer()
+    mountAccessPages(server)
+    const startOver = await sectionTitled('Start over')
+
+    // Act
+    fireEvent.click(within(startOver).getByRole('button', { name: button }))
+
+    // Assert
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(title)).toBeTruthy()
+    for (const sentence of lost) expect(within(dialog).getByText(sentence)).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(server.writes()).toEqual([])
+  })
+
+  it('holds the confirm and both resets while one is in flight', async () => {
+    // Arrange — the reset never answers.
+    const server = stubServer(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => new Promise<Response>(() => {})
+    )
+    mountAccessPages(server)
+    const startOver = await sectionTitled('Start over')
+    fireEvent.click(within(startOver).getByRole('button', { name: 'Reset approvals' }))
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset' })
+
+    // Act
+    fireEvent.click(confirm)
+
+    // Assert
+    await waitFor(() => {
+      expect(confirm).toHaveProperty('disabled', true)
+    })
+    for (const name of ['Reset approvals', 'Reset approvals and apps']) {
+      expect(within(startOver).getByRole('button', { name })).toHaveProperty('disabled', true)
+    }
+    fireEvent.click(confirm)
+    expect(server.writes()).toHaveLength(1)
+  })
+
+  it('offers a sign-in again that asks to be allowed more when the page’s token is short of the reset’s scopes', async () => {
+    // Arrange — a token without `wildflower/Client.d`.
+    const server = stubServer(undefined, undefined, undefined, undefined, () =>
+      Response.json(
+        { error: 'InsufficientScope', missingScopes: ['wildflower/Client.d'] },
+        { status: 403 }
+      )
+    )
+    const leftFor: string[] = []
+    const page = {
+      location: {
+        pathname: '/',
+        search: `?iss=${encodeURIComponent(SERVER_URL)}`,
+        assign: (address: string | URL) => {
+          leftFor.push(String(address))
+        },
+      },
+    }
+    mountAccessPages(server, undefined, () => {
+      signInAgainToAllowMore(page)
+    })
+    const startOver = await sectionTitled('Start over')
+    fireEvent.click(within(startOver).getByRole('button', { name: 'Reset approvals and apps' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset' }))
+
+    // Act
+    fireEvent.click(await within(startOver).findByRole('button', { name: 'Sign in again' }))
+
+    // Assert
+    // The page leaves for its own address, asking its sign-in to show the
+    // server's limited page again.
+    expect(leftFor).toEqual([`/?iss=${encodeURIComponent(SERVER_URL)}&prompt=consent`])
+    const notice = within(startOver).getByRole('alert')
+    expect(within(notice).getByText(/needs to sign in again/)).toBeTruthy()
+    expect(
+      notice.compareDocumentPosition(
+        within(startOver).getByRole('button', { name: 'Reset approvals' })
+      ) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it('resets the approvals, then signs in again', async () => {
+    // Arrange — once the reset lands, the page's bearer is refused.
+    const resetLanded = (): boolean =>
+      server.requests.some((request) => request.url.endsWith('/authorization/resets'))
+    const refusedOnceReset = (answer: () => Response) => (): Response =>
+      resetLanded() ? new Response(null, { status: 401 }) : answer()
+    const server: StubServer = stubServer(
+      refusedOnceReset(() => Response.json([medicationsGrant, hostGrant, ownGrant, pebbleGrant])),
+      refusedOnceReset(() =>
+        Response.json([thisBrowserSession, otherBrowserSession, pairedBrowserSession])
+      ),
+      undefined,
+      refusedOnceReset(() => Response.json([hostClient, medicationsClient]))
+    )
+    const onSessionExpired = vi.fn()
+    mountAccessPages(server, buildSessionQueryClient(onSessionExpired))
+    const startOver = await sectionTitled('Start over')
+    fireEvent.click(within(startOver).getByRole('button', { name: 'Reset approvals' }))
+
+    // Act
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset' }))
+
+    // Assert
+    await waitFor(() => {
+      expect(onSessionExpired).toHaveBeenCalled()
+    })
+    expect(server.writes()).toEqual([
+      {
+        method: 'POST',
+        url: 'https://pavlov.wildflowerhealth.io/authorization/resets',
+        authorization: 'Bearer tok_owner',
+        body: { reset: 'approvals' },
+      },
+    ])
+  })
+
+  it('shows a failed reset above the buttons', async () => {
+    // Arrange
+    const server = stubServer(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => new Response(null, { status: 500 })
+    )
+    mountAccessPages(server)
+    const startOver = await sectionTitled('Start over')
+    fireEvent.click(within(startOver).getByRole('button', { name: 'Reset approvals' }))
+
+    // Act
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset' }))
+
+    // Assert
+    const banner = await within(startOver).findByRole('alert')
+    const resetButton = within(startOver).getByRole('button', { name: 'Reset approvals' })
+    expect(
+      banner.compareDocumentPosition(resetButton) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('opens a grant’s detail from its row', async () => {
@@ -709,10 +872,11 @@ const stubServer = (
   answerBrowserSessions: () => Response = () =>
     Response.json([thisBrowserSession, otherBrowserSession, pairedBrowserSession]),
   answerRevokeBrowserSession: () => Response = () => new Response(null, { status: 204 }),
-  answerClients: () => Response = () => Response.json([hostClient, medicationsClient])
+  answerClients: () => Response = () => Response.json([hostClient, medicationsClient]),
+  answerReset: () => Response | Promise<Response> = () => new Response(null, { status: 204 })
 ): StubServer => {
   const requests: RecordedRequest[] = []
-  const answer = (method: string, url: string): Response => {
+  const answer = (method: string, url: string): Response | Promise<Response> => {
     const path = new URL(url).pathname
     if (method === 'GET' && path === '/authorization/grants') {
       return answerGrants()
@@ -732,6 +896,9 @@ const stubServer = (
     if (method === 'DELETE' && path.startsWith('/authorization/browser-sessions/')) {
       return answerRevokeBrowserSession()
     }
+    if (method === 'POST' && path === '/authorization/resets') {
+      return answerReset()
+    }
     if (method === 'PATCH') {
       return Response.json({ ...medicationsClient, disabledAt: '2026-10-13T12:00:00.000Z' })
     }
@@ -749,9 +916,12 @@ const stubServer = (
             ? JSON.parse(new TextDecoder().decode(request.body.body))
             : undefined,
       })
-      return Effect.succeed(
-        HttpClientResponse.fromWeb(request, answer(request.method, request.url))
-      )
+      const answered = answer(request.method, request.url)
+      return answered instanceof Response
+        ? Effect.succeed(HttpClientResponse.fromWeb(request, answered))
+        : Effect.promise(() => answered).pipe(
+            Effect.map((response) => HttpClientResponse.fromWeb(request, response))
+          )
     })
   )
   return {
@@ -772,14 +942,15 @@ const sectionTitled = async (title: string): Promise<HTMLElement> => {
 /** Mount the signed-in router at the app root, `?iss=` naming the server. */
 const mountAccessPages = (
   server: StubServer,
-  queryClient: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  queryClient: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  signInAgain: () => void = vi.fn()
 ): { readonly router: ReturnType<typeof buildRouter> } => {
   const router = buildRouter({
     history: createMemoryHistory({
       initialEntries: [`/?iss=${encodeURIComponent(SERVER_URL)}`],
     }),
     basepath: '/',
-    context: buildRouterContext(session, server.transport, queryClient),
+    context: buildRouterContext(session, server.transport, signInAgain, queryClient),
   })
   render(
     <QueryClientProvider client={queryClient}>

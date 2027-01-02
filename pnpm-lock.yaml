@@ -4477,6 +4477,9 @@ importers:
       '@wildflowerhealthio/scopes-react':
         specifier: workspace:*
         version: link:../../scopes/scopes-react
+      '@wildflowerhealthio/shared-structures-core':
+        specifier: workspace:*
+        version: link:../../shared-structures/shared-structures-core
       '@wildflowerhealthio/shared-structures-react':
         specifier: workspace:*
         version: link:../../shared-structures/shared-structures-react
@@ -7548,6 +7551,7 @@ packages:
   '@opentelemetry/sdk-trace-node@2.11.0':
     resolution: {integrity: sha512-CuvCMJmZxswhNLlM2LfuLOW3h3fZujA4hsG4B+Sz4dX2zvaXO8Ng74cnDHWD64gLszTlhiG3c0iNUjj4g+0/sA==}
     engines: {node: ^18.19.0 || >=20.6.0}
+    deprecated: Use @opentelemetry/sdk-trace package
     peerDependencies:
       '@opentelemetry/api': '>=1.0.0 <1.10.0'
 

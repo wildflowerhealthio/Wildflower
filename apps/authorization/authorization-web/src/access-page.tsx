@@ -27,6 +27,7 @@ import { useState } from 'react'
 import { BrowsersSection } from './browsers-section.tsx'
 import { AUTHORIZATION_CLIENT_ID } from './config.ts'
 import type { RouterContext } from './router-context.ts'
+import { StartOverSection } from './start-over-section.tsx'
 import styles from './access-page.module.css'
 
 interface AccessPageBodyProps {
@@ -35,7 +36,7 @@ interface AccessPageBodyProps {
 }
 
 /**
- * The server's access, in four lists:
+ * The server's access, in four lists and a last section:
  *
  * - **Approved Apps**: the authorization-code grants, each with a Revoke
  *   (confirmed), which deletes the grant and then revokes every token its
@@ -44,7 +45,9 @@ interface AccessPageBodyProps {
  *   disables or enables one ({@link TrustedAppsSection});
  * - **Authorized Devices**: the device-code grants, read only;
  * - **Browsers**: every browser the server has signed in, with the Revoke
- *   that ends its session ({@link BrowsersSection}).
+ *   that ends its session ({@link BrowsersSection});
+ * - **Start over**: the two resets of the server's access, which sign this
+ *   page in again ({@link StartOverSection}).
  *
  * No Revoke is offered for this app's own grant, which would revoke the
  * bearer the page is signed in with.
@@ -152,6 +155,8 @@ const AccessPageBody = ({ serverUrl, grants }: AccessPageBodyProps): JSX.Element
           Revoke that signs it out. Loads and fails on its own, like the
           trusted apps. */}
       <BrowsersSection />
+
+      <StartOverSection />
 
       <ConfirmDialog
         open={grantToRevoke !== null}

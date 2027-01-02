@@ -79,10 +79,13 @@ mod tests {
     ];
 
     /// Where a [`CLIENT_REGISTRATION_CALLS`] call may appear: the client
-    /// capabilities, and the `SQLite` adapter, port and in-memory fake that
-    /// implement and declare the methods.
+    /// capabilities, the reset capability (which removes every app the server
+    /// doesn't keep under the same `wildflower/Client.d`), and the `SQLite`
+    /// adapter, port and in-memory fake that implement and declare the
+    /// methods.
     const CLIENT_REGISTRATION_ALLOWED_PREFIXES: &[&str] = &[
         "domain/capabilities/access/clients.rs",
+        "domain/capabilities/access/resets.rs",
         "db/",
         "domain/grant_store/",
         "domain/test_fake/",
@@ -90,15 +93,17 @@ mod tests {
 
     /// Where a privileged call may legitimately appear: the writers themselves,
     /// the `SQLite` adapter and port definition that implement and declare the
-    /// methods, the in-memory fake, and the boot-time seeding (the signing-key
+    /// methods, the in-memory fake, the boot-time seeding (the signing-key
     /// seed and the essential client rows come from configuration, not from a
-    /// delegation).
+    /// delegation), and the definition of the host-ensured clients, which
+    /// come from configuration too.
     const ALLOWED_PREFIXES: &[&str] = &[
         "domain/capabilities/writers/",
         "db/",
         "domain/grant_store/",
         "domain/test_fake/",
         "seeding.rs",
+        "domain/host_ensured_client.rs",
     ];
 
     /// The authorization-request entity, whose transitions build the states.

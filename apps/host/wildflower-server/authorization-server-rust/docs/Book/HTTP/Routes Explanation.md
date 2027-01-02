@@ -38,28 +38,29 @@ The HTTP layer's [`router`](<../HTTP Explanation.md#item-http--router>) mounts t
 
 Every path here is under `/authorization`.
 
-| Method | Path                             | Handler                                                                                                             | Scope                               |
-| ------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| GET    | `/oauth-consents/{id}`           | [`handle_get_oauth_consent`](<Routes/Consent Routes Explanation.md#item-handle_get_oauth_consent>)                  | `wildflower/AuthorizationRequest.r` |
-| POST   | `/oauth-consents/{id}/approve`   | [`handle_approve_oauth_consent`](<Routes/Consent Routes Explanation.md#item-handle_approve_oauth_consent>)          | `wildflower/AuthorizationRequest.u` |
-| POST   | `/oauth-consents/{id}/deny`      | [`handle_deny_oauth_consent`](<Routes/Consent Routes Explanation.md#item-handle_deny_oauth_consent>)                | `wildflower/AuthorizationRequest.u` |
-| POST   | `/oauth-consents/{id}/ask-owner` | [`handle_ask_owner`](<Routes/Consent Routes Explanation.md#item-handle_ask_owner>)                                  | `wildflower/AuthorizationRequest.r` |
-| GET    | `/devices/{userCode}`            | [`handle_get_device_consent`](<Routes/Consent Routes Explanation.md#item-handle_get_device_consent>)                | `wildflower/AuthorizationRequest.r` |
-| POST   | `/devices/{userCode}/approve`    | [`handle_approve_device_consent`](<Routes/Consent Routes Explanation.md#item-handle_approve_device_consent>)        | `wildflower/AuthorizationRequest.u` |
-| POST   | `/devices/{userCode}/deny`       | [`handle_deny_device_consent`](<Routes/Consent Routes Explanation.md#item-handle_deny_device_consent>)              | `wildflower/AuthorizationRequest.u` |
-| GET    | `/grants`                        | [`handle_list_grants`](<Routes/Owner Resource Routes Explanation.md#item-handle_list_grants>)                       | `wildflower/Grant.r`                |
-| GET    | `/grants/{id}`                   | [`handle_get_grant`](<Routes/Owner Resource Routes Explanation.md#item-handle_get_grant>)                           | `wildflower/Grant.r`                |
-| DELETE | `/grants/{id}`                   | [`handle_revoke_grant`](<Routes/Owner Resource Routes Explanation.md#item-handle_revoke_grant>)                     | `wildflower/Grant.d`                |
-| GET    | `/clients`                       | [`handle_list_clients`](<Routes/Owner Resource Routes Explanation.md#item-handle_list_clients>)                     | `wildflower/Client.r`               |
-| PATCH  | `/clients/{clientId}`            | [`handle_update_client`](<Routes/Owner Resource Routes Explanation.md#item-handle_update_client>)                   | `wildflower/Client.u`               |
-| POST   | `/register`                      | [`handle_register_client`](<Routes/Owner Resource Routes Explanation.md#item-handle_register_client>)               | `wildflower/Client.c`               |
-| GET    | `/register/{clientId}`           | [`handle_get_client`](<Routes/Owner Resource Routes Explanation.md#item-handle_get_client>)                         | `wildflower/Client.r`               |
-| DELETE | `/register/{clientId}`           | [`handle_delete_client`](<Routes/Owner Resource Routes Explanation.md#item-handle_delete_client>)                   | `wildflower/Client.d`               |
-| GET    | `/browser-sessions`              | [`handle_list_browser_sessions`](<Routes/Owner Resource Routes Explanation.md#item-handle_list_browser_sessions>)   | `wildflower/BrowserSession.r`       |
-| DELETE | `/browser-sessions/{sid}`        | [`handle_revoke_browser_session`](<Routes/Owner Resource Routes Explanation.md#item-handle_revoke_browser_session>) | `wildflower/BrowserSession.d`       |
-| POST   | `/revocations`                   | [`handle_create_revocation`](<Routes/Session Routes Explanation.md#item-handle_create_revocation>)                  | `wildflower/Token.d`                |
-| POST   | `/logout`                        | [`handle_logout`](<Routes/Session Routes Explanation.md#item-handle_logout>)                                        | none: self-service                  |
-| GET    | `/session`                       | [`handle_get_session`](<Routes/Session Routes Explanation.md#item-handle_get_session>)                              | none: self-service                  |
+| Method | Path                             | Handler                                                                                                             | Scope                                                              |
+| ------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| GET    | `/oauth-consents/{id}`           | [`handle_get_oauth_consent`](<Routes/Consent Routes Explanation.md#item-handle_get_oauth_consent>)                  | `wildflower/AuthorizationRequest.r`                                |
+| POST   | `/oauth-consents/{id}/approve`   | [`handle_approve_oauth_consent`](<Routes/Consent Routes Explanation.md#item-handle_approve_oauth_consent>)          | `wildflower/AuthorizationRequest.u`                                |
+| POST   | `/oauth-consents/{id}/deny`      | [`handle_deny_oauth_consent`](<Routes/Consent Routes Explanation.md#item-handle_deny_oauth_consent>)                | `wildflower/AuthorizationRequest.u`                                |
+| POST   | `/oauth-consents/{id}/ask-owner` | [`handle_ask_owner`](<Routes/Consent Routes Explanation.md#item-handle_ask_owner>)                                  | `wildflower/AuthorizationRequest.r`                                |
+| GET    | `/devices/{userCode}`            | [`handle_get_device_consent`](<Routes/Consent Routes Explanation.md#item-handle_get_device_consent>)                | `wildflower/AuthorizationRequest.r`                                |
+| POST   | `/devices/{userCode}/approve`    | [`handle_approve_device_consent`](<Routes/Consent Routes Explanation.md#item-handle_approve_device_consent>)        | `wildflower/AuthorizationRequest.u`                                |
+| POST   | `/devices/{userCode}/deny`       | [`handle_deny_device_consent`](<Routes/Consent Routes Explanation.md#item-handle_deny_device_consent>)              | `wildflower/AuthorizationRequest.u`                                |
+| GET    | `/grants`                        | [`handle_list_grants`](<Routes/Owner Resource Routes Explanation.md#item-handle_list_grants>)                       | `wildflower/Grant.r`                                               |
+| GET    | `/grants/{id}`                   | [`handle_get_grant`](<Routes/Owner Resource Routes Explanation.md#item-handle_get_grant>)                           | `wildflower/Grant.r`                                               |
+| DELETE | `/grants/{id}`                   | [`handle_revoke_grant`](<Routes/Owner Resource Routes Explanation.md#item-handle_revoke_grant>)                     | `wildflower/Grant.d`                                               |
+| GET    | `/clients`                       | [`handle_list_clients`](<Routes/Owner Resource Routes Explanation.md#item-handle_list_clients>)                     | `wildflower/Client.r`                                              |
+| PATCH  | `/clients/{clientId}`            | [`handle_update_client`](<Routes/Owner Resource Routes Explanation.md#item-handle_update_client>)                   | `wildflower/Client.u`                                              |
+| POST   | `/register`                      | [`handle_register_client`](<Routes/Owner Resource Routes Explanation.md#item-handle_register_client>)               | `wildflower/Client.c`                                              |
+| GET    | `/register/{clientId}`           | [`handle_get_client`](<Routes/Owner Resource Routes Explanation.md#item-handle_get_client>)                         | `wildflower/Client.r`                                              |
+| DELETE | `/register/{clientId}`           | [`handle_delete_client`](<Routes/Owner Resource Routes Explanation.md#item-handle_delete_client>)                   | `wildflower/Client.d`                                              |
+| GET    | `/browser-sessions`              | [`handle_list_browser_sessions`](<Routes/Owner Resource Routes Explanation.md#item-handle_list_browser_sessions>)   | `wildflower/BrowserSession.r`                                      |
+| DELETE | `/browser-sessions/{sid}`        | [`handle_revoke_browser_session`](<Routes/Owner Resource Routes Explanation.md#item-handle_revoke_browser_session>) | `wildflower/BrowserSession.d`                                      |
+| POST   | `/resets`                        | [`handle_create_reset`](<Routes/Owner Resource Routes Explanation.md#item-handle_create_reset>)                     | `wildflower/Grant.d`, `Token.d`, `BrowserSession.d` and `Client.d` |
+| POST   | `/revocations`                   | [`handle_create_revocation`](<Routes/Session Routes Explanation.md#item-handle_create_revocation>)                  | `wildflower/Token.d`                                               |
+| POST   | `/logout`                        | [`handle_logout`](<Routes/Session Routes Explanation.md#item-handle_logout>)                                        | none: self-service                                                 |
+| GET    | `/session`                       | [`handle_get_session`](<Routes/Session Routes Explanation.md#item-handle_get_session>)                              | none: self-service                                                 |
 
 ## Pages
 
@@ -70,5 +71,5 @@ Every path here is under `/authorization`.
 - [Device Authorization](<Routes/Device Authorization Explanation.md>): a device asking for its codes.
 - [Pairing and Sign-In](<Routes/Pairing and Sign In Explanation.md>): how a browser gets a browser session, and gives it up.
 - [Consent Routes](<Routes/Consent Routes Explanation.md>): reading and deciding a code request or a device request.
-- [Owner Resource Routes](<Routes/Owner Resource Routes Explanation.md>): the Owner's grants, apps and browsers, and registering an app's client.
+- [Owner Resource Routes](<Routes/Owner Resource Routes Explanation.md>): the Owner's grants, apps and browsers, registering an app's client, and starting the server's access over.
 - [Session Routes](<Routes/Session Routes Explanation.md>): the caller's own session, logout, token revocation and the public keys.

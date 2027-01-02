@@ -30,6 +30,7 @@ import {
   type DiscoveryFailed,
   type Session,
   type SignInError,
+  type SignInOptions,
   type PageSecurity,
   type SignInServices,
   type SignInWindow,
@@ -159,13 +160,14 @@ const stepOf = <A, R>(
  * yielding the authorization URL to leave for, or why it can't start: a server
  * that isn't a Wildflower server is refused here, before the reader is sent
  * anywhere. `options.returnTo` rides the retained sign-in request and comes back on the
- * {@link ServerSession}.
+ * {@link ServerSession}. `options.prompt` (from `server-param.ts`'s
+ * `promptFromSearch`) asks the server to show its limited page again.
  */
 const startSignIn = (
   serverUrl: string,
   page: SignInWindow,
   basePath: string,
-  options: { readonly returnTo?: string | undefined } = {}
+  options: Pick<SignInOptions, 'returnTo' | 'prompt'> = {}
 ): Promise<SignInStep<string>> =>
   stepOf(
     discoverAuthorizationApi(serverUrl).pipe(

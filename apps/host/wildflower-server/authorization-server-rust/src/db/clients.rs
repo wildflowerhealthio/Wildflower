@@ -310,7 +310,7 @@ mod tests {
     use crate::db::SqliteGrantStore;
     use crate::domain::client::{AllowedGrantType, ClientKind};
     use crate::domain::grant_store::*;
-    use crate::seeding::{AUTHORIZATION_APP_SCOPES, LAUNCHER_SCOPES};
+    use crate::domain::host_ensured_client::{AUTHORIZATION_APP_SCOPES, LAUNCHER_SCOPES};
     use proptest::prelude::*;
 
     /// A client with every field drawn independently: public or confidential,
@@ -843,9 +843,10 @@ mod tests {
     /// Wildflower Authorization's client (`0031`) is a public PKCE client
     /// returning to the app's published root (its own origin, added by `0037`,
     /// and its path on `wildflowerhealth.io`), allowed exactly the scopes the
-    /// app asks for (widened by `0041`): the boot path's
-    /// `AUTHORIZATION_APP_SCOPES`, which `seeding`'s tests hold to the app's
-    /// `src/config.ts`, so the row can't drift from it unnoticed.
+    /// app asks for (widened by `0041` and `0062`): the boot path's
+    /// `AUTHORIZATION_APP_SCOPES`, which `domain::host_ensured_client`'s
+    /// tests hold to the app's `src/config.ts`, so the row can't drift from
+    /// it unnoticed.
     #[test]
     fn migrations_seed_the_authorization_web_client_with_the_apps_own_scopes() {
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
@@ -879,7 +880,8 @@ mod tests {
 
     /// The launcher's client (`0012`, narrowed by `0032`) allows exactly the
     /// scopes the launcher asks for: the boot path's `LAUNCHER_SCOPES`, which
-    /// `seeding`'s tests hold to the app's `src/sign-in.ts`. The client is
+    /// `domain::host_ensured_client`'s tests hold to the app's
+    /// `src/sign-in.ts`. The client is
     /// trusted on first use, so the request is what bounds it, and a row wider
     /// than the request would be a ceiling nothing uses.
     #[test]

@@ -123,6 +123,14 @@ impl LaunchContextsTx for SqliteGrantTx<'_> {
                 )
             })
     }
+
+    fn delete_every_launch_context(&mut self) -> Result<usize, AuthorizationServerError> {
+        diesel::delete(launch_contexts::table)
+            .execute(&mut *self.conn)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure("delete_every_launch_context failed", e)
+            })
+    }
 }
 
 #[cfg(test)]
@@ -159,6 +167,37 @@ mod tests {
         let mut expected = context;
         expected.consumed_at = Some(consumed_at);
         assert_eq!(consumed, expected);
+    }
+
+    /// Deleting every launch context takes one bound to a client and one bound
+    /// to none alike, and counts what went.
+    #[test]
+    fn delete_every_launch_context_takes_bound_and_unbound_alike() {
+        let store = store();
+        let now = chrono::Utc::now();
+        for context in [
+            LaunchContext::for_client("bound".to_owned(), "app", None, now),
+            LaunchContext::for_server_launcher("unbound".to_owned(), now),
+        ] {
+            store
+                .write(|tx| tx.insert_launch_context(&context))
+                .expect("insert");
+        }
+
+        let deleted = store
+            .write(|tx| tx.delete_every_launch_context())
+            .expect("delete");
+
+        assert_eq!(deleted, 2);
+        for nonce in ["bound", "unbound"] {
+            assert_eq!(
+                store
+                    .read(|tx| tx.launch_context_by_nonce(nonce))
+                    .expect("read"),
+                None,
+                "{nonce}"
+            );
+        }
     }
 
     /// A context for any client is stored with no client and consumed once, by

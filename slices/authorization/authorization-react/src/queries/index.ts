@@ -5,6 +5,7 @@
  *   - {@link file://./grants.ts}          — access-management grants (list + detail + revoke)
  *   - {@link file://./clients.ts}         — access-management clients (list, disable, refresh policy)
  *   - {@link file://./browser-sessions.ts} — access-management browser sessions (list + revoke)
+ *   - {@link file://./resets.ts}          — access-management resets (start the server's access over)
  *   - {@link file://./device-consent.ts}  — RFC 8628 device-authorization consent decisions
  *   - {@link file://./oauth-consent.ts}   — OAuth authorization-code consent decisions
  *
@@ -46,6 +47,9 @@ export {
   useRevokeBrowserSessionMutation,
 } from './browser-sessions.ts'
 export type { BrowserSession, RevokeBrowserSessionVariables } from './browser-sessions.ts'
+
+export { ResetNeedsWiderSignIn, useResetAccessMutation } from './resets.ts'
+export type { ResetAccessVariables } from './resets.ts'
 
 export { ExpiredDeviceConsent, deviceConsentMutationOptions } from './device-consent.ts'
 export type { DeviceConsent, DeviceConsentDecision, DeviceConsentResult } from './device-consent.ts'

@@ -124,6 +124,29 @@ const RevocationRejectedSchema = Schema.Struct({
 })
 
 /**
+ * `CreateReset`'s body: how far to start the server's access over.
+ *
+ * - `approvals` forgets every approval and signs everything out: every
+ *   standing grant, token and refresh family issued to a client, pending
+ *   request, code and launch, and every browser session but the caller's. Every app stays set up, and
+ *   asks the Owner again at its next sign-in.
+ * - `approvals_and_apps` does that, and removes every app the server doesn't
+ *   keep, whether the Owner added it or it came with the server.
+ *
+ * Either ends every bearer issued to a client, the caller's included, so such
+ * a caller's next request is a `401`. The browser session the caller's token
+ * was minted under is kept with what it holds, to approve the sign-in again.
+ * A caller whose token lacks one of the four delete scopes a reset takes gets
+ * the group's `403 InsufficientScope`. A `500` can come after the server's
+ * write committed; for an app `approvals_and_apps` removed, an access token
+ * issued to it just before the write can then work until it expires, at most
+ * 15 minutes.
+ */
+const AccessResetSchema = Schema.Struct({
+  reset: Schema.Literal('approvals', 'approvals_and_apps'),
+})
+
+/**
  * What the caller's *current* access token carries: its `scope` claim, already
  * split into scopes, and, when the token was minted under a browser session
  * (its `sid`), when that session expires, which the server's own pages show
@@ -189,6 +212,8 @@ const BrowserSessionNotFoundSchema = Schema.Struct({
  * - `ListBrowserSessions` / `RevokeBrowserSession`: see every browser the
  *   server has signed in and end one, which ends everything minted under it.
  *   Revoking the caller's own session is allowed, and signs that browser out.
+ * - `CreateReset`: start the server's access over, ending every bearer issued
+ *   to a client, the caller's own included.
  * - `GetSession`: the caller reading back *their own* token's scopes. The
  *   odd one out — self-service rather than operator, and deliberately
  *   ungated by any scope on the server, since the sessions that need it
@@ -232,6 +257,7 @@ const httpApiGroup = HttpApiGroup.make('access-management', { topLevel: false })
       .setPath(Schema.Struct({ sid: Schema.String }))
       .addError(BrowserSessionNotFoundSchema, { status: 404 })
   )
+  .add(HttpApiEndpoint.post('CreateReset', '/resets').setPayload(AccessResetSchema))
   // Every *operator* endpoint here is scope-gated on the server (a `Scoped<…>`
   // capability per operation), so the shared `403 InsufficientScope` is declared
   // once at the group level rather than per endpoint — the generated client then
@@ -243,6 +269,7 @@ const httpApiGroup = HttpApiGroup.make('access-management', { topLevel: false })
 
 export {
   httpApiGroup,
+  AccessResetSchema,
   BrowserSessionNotFoundSchema,
   BrowserSessionSchema,
   BrowserSessionsSchema,

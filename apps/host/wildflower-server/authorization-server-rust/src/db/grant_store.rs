@@ -1901,7 +1901,7 @@ mod tests {
         wildflowerhealthio_persistence::run_diesel_migrations(
             &mut conn,
             MIGRATION_NAMESPACE,
-            MIGRATIONS,
+            MigrationsThrough("0041"),
         )
         .expect("upgrade through 0041");
         assert_eq!(
@@ -1930,6 +1930,66 @@ mod tests {
             MIGRATIONS,
         )
         .expect("upgrade through 0041");
+        assert_eq!(
+            allowed_scopes_of(&mut changed, AUTHORIZATION_WEB),
+            r#"["openid"]"#
+        );
+    }
+
+    /// An install already at `0061` widens Wildflower Authorization's client
+    /// to `wildflower/Client.d`, which a reset of the server's apps takes,
+    /// when `0062` runs; one whose scopes the Owner changed keeps them.
+    /// Reverting `0062` restores `0041`'s set.
+    #[test]
+    fn an_install_already_at_0061_widens_the_authorization_web_client_to_client_delete() {
+        use diesel::connection::SimpleConnection as _;
+        const AUTHORIZATION_WEB: &str = "7277e898bee8ac81ea44788236e619a5";
+        const AT_0061: &str = r#"["openid","wildflower/Grant.rd","wildflower/Client.ru","wildflower/Token.d","wildflower/BrowserSession.rd"]"#;
+        let migrated_through_0061 = || {
+            let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+            wildflowerhealthio_persistence::run_diesel_migrations(
+                &mut conn,
+                MIGRATION_NAMESPACE,
+                MigrationsThrough("0061"),
+            )
+            .expect("migrate to 0061");
+            conn
+        };
+
+        let mut conn = migrated_through_0061();
+        assert_eq!(allowed_scopes_of(&mut conn, AUTHORIZATION_WEB), AT_0061);
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0062"),
+        )
+        .expect("upgrade through 0062");
+        assert_eq!(
+            allowed_scopes_of(&mut conn, AUTHORIZATION_WEB),
+            r#"["openid","wildflower/Grant.rd","wildflower/Client.rud","wildflower/Token.d","wildflower/BrowserSession.rd"]"#,
+        );
+        let migration_0062 = MIGRATIONS
+            .migrations()
+            .expect("embedded migrations")
+            .into_iter()
+            .find(|migration| migration.name().version() == MigrationVersion::from("0062"))
+            .expect("0062 is embedded");
+        migration_0062.revert(&mut conn).expect("revert 0062");
+        assert_eq!(allowed_scopes_of(&mut conn, AUTHORIZATION_WEB), AT_0061);
+
+        let mut changed = migrated_through_0061();
+        changed
+            .batch_execute(&format!(
+                "UPDATE clients SET allowed_scopes = '[\"openid\"]' \
+                 WHERE client_id = '{AUTHORIZATION_WEB}'"
+            ))
+            .expect("the Owner changed the scopes at 0061");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut changed,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0062"),
+        )
+        .expect("upgrade through 0062");
         assert_eq!(
             allowed_scopes_of(&mut changed, AUTHORIZATION_WEB),
             r#"["openid"]"#

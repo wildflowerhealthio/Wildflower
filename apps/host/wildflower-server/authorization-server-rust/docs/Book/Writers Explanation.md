@@ -51,7 +51,7 @@ The paths `APPROVAL_CONSTRUCTIONS` names.
 
 ### `CLIENT_REGISTRATION_CALLS`
 
-**The registration endpoint's writes are held to the client capabilities.** Creating, renaming or deleting a client outside trust on first use is gated by a `wildflower/Client.*` scope rather than an authority proof, so those calls get their own list and their own allowed files: the client capabilities and the store, not the writers.
+**The registration endpoint's writes are held to the client capabilities.** Creating, renaming or deleting a client outside trust on first use is gated by a `wildflower/Client.*` scope rather than an authority proof, so those calls get their own list and their own allowed files: the client capabilities, the reset capability (whose deeper reset deletes every app the server doesn't keep, under the same `wildflower/Client.d`) and the store, not the writers.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/writers/mod.rs tests::CLIENT_REGISTRATION_CALLS}}
 

@@ -71,4 +71,12 @@ pub trait LaunchContextsTx {
         &mut self,
         client_id: &str,
     ) -> Result<usize, AuthorizationServerError>;
+
+    /// Delete every launch context, bound to a client or to none, returning
+    /// how many went: part of resetting the server's access.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::Infrastructure`] if the delete fails.
+    fn delete_every_launch_context(&mut self) -> Result<usize, AuthorizationServerError>;
 }

@@ -128,6 +128,8 @@ The first-party apps' clients are written by SQL migrations, and every later cha
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/grant_store.rs tests::an_install_already_at_0060_turns_each_grant_s_patient_into_its_limit}}
 
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/grant_store.rs tests::an_install_already_at_0061_widens_the_authorization_web_client_to_client_delete}}
+
 #### Reshaping tables
 
 A table whose shape changes is rebuilt, and every row an install could hold is carried across. The last three of these shape what the [Authorization Requests](<Authorization Requests Explanation.md>) and [Browser Sessions](<Browser Sessions Explanation.md>) pages describe: the session kinds' names, the limited page's own status, and the split of one request table into one per flow.

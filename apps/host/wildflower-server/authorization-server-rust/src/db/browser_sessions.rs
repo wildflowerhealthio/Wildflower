@@ -258,6 +258,20 @@ impl BrowserSessionsTx for SqliteGrantTx<'_> {
         Ok(())
     }
 
+    fn forget_every_session_shortfall_acknowledgement(
+        &mut self,
+    ) -> Result<(), AuthorizationServerError> {
+        diesel::delete(session_shortfall_acknowledgements::table)
+            .execute(&mut *self.conn)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure(
+                    "forget_every_session_shortfall_acknowledgement failed",
+                    e,
+                )
+            })?;
+        Ok(())
+    }
+
     /// Delete every browser session that expired or was revoked before `cutoff`
     /// and that no refresh-token family alive at `cutoff` names, returning how
     /// many went, and with them every limited-page acknowledgement whose session
@@ -577,6 +591,30 @@ mod tests {
                     .read(|tx| tx.is_session_shortfall_acknowledged_for_client(sid, client_id))
                     .expect("read"),
                 acknowledged,
+                "{sid} {client_id}"
+            );
+        }
+    }
+
+    /// Forgetting every acknowledgement takes every session's, whether or not
+    /// a session row holds its `sid`.
+    #[test]
+    fn forgetting_every_acknowledgement_takes_every_session_s() {
+        let store = store();
+        let pairs = [("sid-1", "app"), ("sid-1", "other-app"), ("sid-2", "app")];
+        for (sid, client_id) in pairs {
+            store
+                .write(|tx| tx.record_session_shortfall_acknowledgement(sid, client_id))
+                .expect("record");
+        }
+        store
+            .write(|tx| tx.forget_every_session_shortfall_acknowledgement())
+            .expect("forget");
+        for (sid, client_id) in pairs {
+            assert!(
+                !store
+                    .read(|tx| tx.is_session_shortfall_acknowledged_for_client(sid, client_id))
+                    .expect("read"),
                 "{sid} {client_id}"
             );
         }

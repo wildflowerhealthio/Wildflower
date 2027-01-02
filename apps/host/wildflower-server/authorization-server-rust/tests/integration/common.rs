@@ -317,7 +317,7 @@ pub fn browser_session_cookie(session_token: &str) -> String {
 }
 
 /// [`mint_client_token`], minted under the browser session `sid` when given.
-fn mint_token_under_session(
+pub fn mint_token_under_session(
     db: &TestDb,
     client_id: &str,
     scopes: &[&str],

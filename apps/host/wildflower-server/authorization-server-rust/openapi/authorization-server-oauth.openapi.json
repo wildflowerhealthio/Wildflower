@@ -973,6 +973,49 @@
         }
       }
     },
+    "/authorization/resets": {
+      "post": {
+        "tags": [
+          "Access management"
+        ],
+        "summary": "`POST /authorization/resets`, through `Scoped<LiveAccessResetter>`: carry\nout the reset the body names, keeping the browser session the caller's\ntoken was minted under, which `Authenticated<LiveSessionReader>` reads from\nthe caller's own claims. `204 No Content`; every bearer issued to a client\nbefore it, the caller's included, is refused from then on, while the\ncaller's browser session keeps what it holds. A `500` can come after the\nwrite committed, from a failed epoch move in the second round (see\n[`AccessResetter::reset`](crate::domain::capabilities::access::resets::AccessResetter::reset)\nfor what a retry can't finish then).",
+        "operationId": "handle_create_reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The server's access is started over: a caller holding a bearer issued to a client signs in again, and the caller's browser session is kept"
+          },
+          "400": {
+            "description": "The body isn't JSON; nothing is reset"
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body names no reset, or one that doesn't exist; nothing is reset"
+          },
+          "500": {
+            "description": "A store failed; logged, with no body. After the write committed, a failed revocation-epoch move answers this too: the rows are already reset, and for an app the deeper reset removed, an access token issued to it between the first epoch move and the write works until it expires, at most 15 minutes, unless it sits under a browser session the reset revoked"
+          }
+        }
+      }
+    },
     "/authorization/revocations": {
       "post": {
         "tags": [
@@ -1899,6 +1942,14 @@
   },
   "components": {
     "schemas": {
+      "AccessReset": {
+        "type": "string",
+        "description": "How far a reset goes; on the wire `approvals` or `approvals_and_apps`.",
+        "enum": [
+          "approvals",
+          "approvals_and_apps"
+        ]
+      },
       "ApproveBody": {
         "type": "object",
         "description": "Body the device page's consent card posts to\n`POST /authorization/devices/{userCode}/approve` to approve a device-code\nprompt or a browser pairing: the scopes the Owner ticked, plus, optionally, the\npatient a device's token is for, who the device may have the `patient/`\nscopes for, and a new name for the device. The card sends a patient, and a\nlimit of that patient alone, only when a `patient/` scope is approved;\notherwise both deserialize to `None`.\n\nThe code flow posts its own\n`ApproveOAuthConsentBody` instead — only that surface can show a\nregistration warning, and only its body carries the acknowledgement.",
@@ -3520,6 +3571,19 @@
           "id": {
             "type": "string",
             "description": "The id of the request whose approval was refused; nothing was written."
+          }
+        }
+      },
+      "ResetRequest": {
+        "type": "object",
+        "description": "Wire body of `POST /authorization/resets`: which reset to carry out.",
+        "required": [
+          "reset"
+        ],
+        "properties": {
+          "reset": {
+            "$ref": "#/components/schemas/AccessReset",
+            "description": "How far the reset goes: `approvals`, or `approvals_and_apps`."
           }
         }
       },

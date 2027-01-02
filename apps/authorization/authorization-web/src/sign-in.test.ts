@@ -32,6 +32,21 @@ describe('startSignIn', () => {
     expect(page.store.has(RETAINED_SIGN_IN_REQUEST_KEY)).toBe(true)
   })
 
+  it('asks the server to show its limited page again only when told to', async () => {
+    // Arrange
+    const page = stubPage({ smartConfiguration: wildflowerConfiguration })
+
+    // Act
+    const plain = await startSignIn(SERVER_URL, page, '/')
+    const askingForMore = await startSignIn(SERVER_URL, page, '/', { prompt: 'consent' })
+
+    // Assert
+    const promptOf = (started: typeof plain): string | null =>
+      new URL(started.tag === 'Ok' ? started.value : '').searchParams.get('prompt')
+    expect(promptOf(plain)).toBeNull()
+    expect(promptOf(askingForMore)).toBe('consent')
+  })
+
   it('refuses a server that isn’t a Wildflower server before leaving', async () => {
     // Arrange — a plain SMART server: its configuration lists no
     // `wildflower-server` capability.

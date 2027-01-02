@@ -164,6 +164,16 @@ pub trait BrowserSessionsTx {
         sid: &str,
     ) -> Result<(), AuthorizationServerError>;
 
+    /// Forget every limited-page acknowledgement, whichever session made it:
+    /// part of resetting the server's access.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::Infrastructure`] if the delete fails.
+    fn forget_every_session_shortfall_acknowledgement(
+        &mut self,
+    ) -> Result<(), AuthorizationServerError>;
+
     /// Delete every browser session that expired or was revoked before
     /// `cutoff` and that no refresh-token family alive at `cutoff` names,
     /// returning how many went.

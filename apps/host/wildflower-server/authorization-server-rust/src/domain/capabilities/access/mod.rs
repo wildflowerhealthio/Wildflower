@@ -3,7 +3,8 @@
 //! the [`Capability`]/[`FixedScopeCapability`] traits) lives in
 //! [`wildflowerhealthio_scope_capabilities`]; this module supplies one capability per
 //! (resource, permission) the surface gates, split by resource: [`grants`],
-//! [`clients`], [`consents`], [`tokens`], [`browser_sessions`]. Their privileged writes go through the sibling
+//! [`clients`], [`consents`], [`tokens`], [`browser_sessions`], and
+//! [`resets`], which starts them all over at once. Their privileged writes go through the sibling
 //! [`writers`](crate::domain::capabilities::writers) under an authority proof.
 //!
 //! The (resource, permission) → required-scope mapping lives in one place — each
@@ -14,6 +15,7 @@ pub(crate) mod browser_sessions;
 pub(crate) mod clients;
 pub(crate) mod consents;
 pub(crate) mod grants;
+pub(crate) mod resets;
 pub(crate) mod tokens;
 
 pub(crate) use browser_sessions::{
@@ -29,6 +31,7 @@ pub use consents::{
 };
 pub(crate) use consents::{ConsentDecider, ConsentRaiser, ConsentReader, OwnerRaising};
 pub(crate) use grants::{GrantsReader, GrantsRevoker};
+pub(crate) use resets::AccessResetter;
 pub(crate) use tokens::TokenRevoker;
 
 pub(crate) use wildflowerhealthio_scope_capabilities::{Capability, FixedScopeCapability, Scoped};
@@ -58,6 +61,7 @@ pub fn grantable_admin_scopes() -> Vec<Scope> {
         tokens::token_revoker_scopes(),
         browser_sessions::browser_sessions_reader_scopes(),
         browser_sessions::browser_sessions_revoker_scopes(),
+        resets::access_resetter_scopes(),
     ];
     let mut seen = HashSet::new();
     declared
@@ -126,6 +130,7 @@ mod tests {
             include_str!("consents/mod.rs"),
             include_str!("tokens.rs"),
             include_str!("browser_sessions.rs"),
+            include_str!("resets.rs"),
         ];
         let scope_fns: usize = CAPABILITY_SOURCES
             .iter()
@@ -133,7 +138,7 @@ mod tests {
             .sum();
         // One `declared` entry per scope function. Update BOTH when adding a
         // checked scope: its `*_scopes()` fn and the `declared` array.
-        let declared_entries = 13;
+        let declared_entries = 14;
         assert_eq!(
             scope_fns, declared_entries,
             "found {scope_fns} capability scope functions but grantable_admin_scopes() declares \

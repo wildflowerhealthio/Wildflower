@@ -6,7 +6,12 @@ import {
 import { Option } from 'effect'
 
 import type { LandingProps, LandingSignIn } from './landing.tsx'
-import { searchWithServerUrl, serverUrlFromSearch } from './server-param.ts'
+import {
+  promptFromSearch,
+  searchAskingToAllowMore,
+  searchWithServerUrl,
+  serverUrlFromSearch,
+} from './server-param.ts'
 import { finishSignIn, inAppReturnPath, startSignIn, type ServerSession } from './sign-in.ts'
 
 /** The slice of `window` the boot reads and rewrites; a real `Window` satisfies it. */
@@ -42,14 +47,24 @@ const deepRouteOf = (pathname: string, basepath: string): string | undefined => 
 
 /**
  * The browser's {@link LandingSignIn}: a sign-in from the landing returns to
- * the app root under `basepath`, carrying `returnTo` in the retained sign-in request.
+ * the app root under `basepath`, carrying `returnTo` in the retained sign-in
+ * request, and asks the server to show its limited page again when the page's
+ * address carries `?prompt=consent`.
  */
 const browserLandingSignIn = (
   page: BootPage,
   basepath: string,
   returnTo: string | undefined
 ): LandingSignIn => ({
-  start: (serverUrl) => startSignIn(serverUrl, page, basepath, { returnTo }),
+  start: (serverUrl) => {
+    const prompt = promptFromSearch(page.location.search)
+    return startSignIn(
+      serverUrl,
+      page,
+      basepath,
+      prompt === undefined ? { returnTo } : { returnTo, prompt }
+    )
+  },
   rememberServer: (serverUrl) => {
     page.history.replaceState(
       null,
@@ -63,13 +78,29 @@ const browserLandingSignIn = (
 })
 
 /**
+ * Sign the signed-in page in again to be allowed more: load its own address
+ * with `?prompt=consent` added. The load drops the bearer, lands on the
+ * landing at the address's `?iss=`, and signs in on arrival, asking the server
+ * to show its limited page again ({@link browserLandingSignIn}). A `401`'s
+ * plain reload would be answered with the same token where the browser's
+ * session holds less than the page asks for and has gone on past that page
+ * before.
+ */
+const signInAgainToAllowMore = (page: {
+  readonly location: Pick<Location, 'pathname' | 'search' | 'assign'>
+}): void => {
+  page.location.assign(`${page.location.pathname}${searchAskingToAllowMore(page.location.search)}`)
+}
+
+/**
  * Boot the page: redeem the sign-in this load returned with, if any, and
  * settle the address bar.
  *
  * - **Signed in**: the URL becomes the route the sign-in was started from
  *   (the app root by default) with `?iss=` naming the server, so a reload or a
  *   bookmark signs back in to it. The authorization response leaves the URL
- *   with it: the code is single-use.
+ *   with it: the code is single-use. So does a `?prompt=consent` the sign-in
+ *   was started under, which rides that one sign-in.
  * - **Signed out**: a failed return leg takes the authorization response out
  *   of the URL and points `?iss=` back at the server it was to, so the landing
  *   offers it again beside the problem, and does not sign in on arrival. A
@@ -114,5 +145,5 @@ const browserBoot = async (page: BootPage, basepath: string): Promise<Boot> => {
   }
 }
 
-export { browserBoot, deepRouteOf, underBasepath }
+export { browserBoot, deepRouteOf, signInAgainToAllowMore, underBasepath }
 export type { Boot, BootPage }

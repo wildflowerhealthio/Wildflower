@@ -28,7 +28,12 @@ import {
   useUpdateRefreshPolicyMutation,
 } from './clients.ts'
 import { ExpiredDeviceConsent, foldExpiredDeviceConsent } from './device-consent.ts'
-import { useRevokeBrowserSessionMutation, useRevokeGrantMutation } from './index.ts'
+import {
+  ResetNeedsWiderSignIn,
+  useResetAccessMutation,
+  useRevokeBrowserSessionMutation,
+  useRevokeGrantMutation,
+} from './index.ts'
 import { foldExpiredConsent, oauthConsentMutationOptions } from './oauth-consent.ts'
 import { useRunAuthed } from './use-run-authed.ts'
 
@@ -206,6 +211,67 @@ describe('useRevokeBrowserSessionMutation', () => {
         queryKey: ['authorization', 'browser-sessions'],
       })
     })
+  })
+})
+
+describe('useResetAccessMutation', () => {
+  test.each(['approvals', 'approvals_and_apps'] as const)(
+    'posts the %s reset, then invalidates every query',
+    async (reset) => {
+      // Arrange
+      const requests = routeRunAuthedThroughRecordingHttpClient(
+        DateTime.unsafeMake(0),
+        () => new Response(null, { status: 204 })
+      )
+      const { result, queryClient } = renderWithClient(() => useResetAccessMutation())
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      // Act
+      await result.current.mutateAsync({ reset })
+
+      // Assert
+      expect(requests.map(({ method, url, body }) => ({ method, url, body }))).toEqual([
+        { method: 'POST', url: '/authorization/resets', body: { reset } },
+      ])
+      await waitFor(() => {
+        expect(invalidateSpy).toHaveBeenCalledWith()
+      })
+    }
+  )
+
+  test('a token short of the reset’s scopes fails with ResetNeedsWiderSignIn', async () => {
+    // Arrange
+    routeRunAuthedThroughRecordingHttpClient(DateTime.unsafeMake(0), () =>
+      Response.json(
+        { error: 'InsufficientScope', missingScopes: ['wildflower/Client.d'] },
+        { status: 403 }
+      )
+    )
+    const { result } = renderWithClient(() => useResetAccessMutation())
+
+    // Act
+    const reset = result.current.mutateAsync({ reset: 'approvals' })
+
+    // Assert
+    await expect(reset).rejects.toThrow(
+      new ResetNeedsWiderSignIn({ missingScopes: ['wildflower/Client.d'] }).message
+    )
+  })
+
+  test('a failed reset invalidates nothing', async () => {
+    // Arrange
+    routeRunAuthedThroughRecordingHttpClient(
+      DateTime.unsafeMake(0),
+      () => new Response(null, { status: 500 })
+    )
+    const { result, queryClient } = renderWithClient(() => useResetAccessMutation())
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+
+    // Act
+    await expect(result.current.mutateAsync({ reset: 'approvals' })).rejects.toBeDefined()
+
+    // Assert
+    expect(invalidateSpy).not.toHaveBeenCalled()
   })
 })
 

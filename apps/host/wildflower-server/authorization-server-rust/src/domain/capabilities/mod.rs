@@ -44,15 +44,15 @@ pub(crate) mod session;
 pub(crate) mod writers;
 
 pub use access::grantable_admin_scopes;
+pub(crate) use access::{
+    AccessResetter, BrowserSessionView, BrowserSessionsReader, BrowserSessionsRevoker, Capability,
+    ClientView, ClientsDeleter, ClientsReader, ClientsRegistrar, ClientsUpdater, ConsentDecider,
+    ConsentRaiser, ConsentReader, FixedScopeCapability, GrantsReader, GrantsRevoker, OwnerRaising,
+    RegistrationOutcome, Scoped, TokenRevoker,
+};
 pub use access::{
     ApproveDeviceConsentInput, ApproveOAuthConsentInput, ConsentOutcome, DeviceConsentView,
     OAuthConsentView, SessionWideningConsentView,
-};
-pub(crate) use access::{
-    BrowserSessionView, BrowserSessionsReader, BrowserSessionsRevoker, Capability, ClientView,
-    ClientsDeleter, ClientsReader, ClientsRegistrar, ClientsUpdater, ConsentDecider, ConsentRaiser,
-    ConsentReader, FixedScopeCapability, GrantsReader, GrantsRevoker, OwnerRaising,
-    RegistrationOutcome, Scoped, TokenRevoker,
 };
 
 /// The source guards that pin how the HTTP layer reaches the domain: a route

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 7a1bf0f78476c3e218e685ff4eb25249d7289c94d6dee110e05ebcfd72309b89 # shrinks to codes = [AuthorizationCode { code: "0", request_id: "-", client_id: "a", redirect_uri: Url { scheme: "https", cannot_be_a_base: false, username: "", password: None, host: Some(Domain("a.aa")), port: None, path: "/", query: None, fragment: None }, code_challenge: "AA0aa_a0A00A00aAa_A_AAAa_AaaaA00-a0a-0A00A0", granted_scopes: [], patient: None, issued_at: 2000-01-01T00:00:00Z, expires_at: 2000-01-01T00:00:00Z, sid: "0" }, AuthorizationCode { code: "a", request_id: "-", client_id: "0", redirect_uri: Url { scheme: "https", cannot_be_a_base: false, username: "", password: None, host: Some(Domain("a.aa")), port: None, path: "/", query: None, fragment: None }, code_challenge: "A0A0-A0_-aAAa0A-_A00aA00--__aaa_a--00AA-_-a", granted_scopes: [], patient: None, issued_at: 2000-01-01T00:00:00Z, expires_at: 2000-01-01T00:00:00Z, sid: "A" }]
