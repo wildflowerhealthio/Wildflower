@@ -13,7 +13,7 @@ import {
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Option, Order } from 'effect'
+import { Array as Arr, Option, Order, Record } from 'effect'
 
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as AutomaticChoiceRecordRows from '../automatic-choice-record-row/automatic-choice-record-rows.ts'
@@ -94,8 +94,10 @@ const fromRows = (resourceType: string, rows: readonly Row[]): Type => {
     listed: Arr.sort(listed, rowOrder),
     folded,
     counts: PlanTotals.makeCounts(
-      (label) => rows.filter((row) => row.label === label).length,
-      () => 0
+      Record.map(PlanTotals.ZERO_BY_LABEL, (_, label) =>
+        Arr.countBy(rows, (row) => row.label === label)
+      ),
+      PlanTotals.ZERO_BY_LABEL
     ),
   }
 }

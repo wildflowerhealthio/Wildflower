@@ -6,7 +6,7 @@
  */
 import type { FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Option, Record } from 'effect'
+import { Array as Arr, Record } from 'effect'
 
 import { FileSetMember, OnePerRecord, RecordReviewed } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
@@ -14,15 +14,12 @@ import * as PlanResolution from './plan-resolution.ts'
 import * as PlanTotals from './plan-totals.ts'
 
 /** How many of `records` carry each label, a label none carries counting zero. */
-const countLabelled = (
+const countByLabel = (
   records: readonly PlanResolution.ResolvedRecord[]
-): ((label: PlanResolution.Label) => number) => {
-  const byLabel = Arr.groupBy(records, PlanResolution.labelOf)
-  return (label) =>
-    Record.get(byLabel, label).pipe(
-      Option.match({ onNone: () => 0, onSome: (labelled) => labelled.length })
-    )
-}
+): Record.ReadonlyRecord<PlanResolution.Label, number> =>
+  Record.map(PlanTotals.ZERO_BY_LABEL, (_, label) =>
+    Arr.countBy(records, (record) => PlanResolution.labelOf(record) === label)
+  )
 
 /**
  * The counts of `records` by their resolution's label, and of those among
@@ -30,8 +27,8 @@ const countLabelled = (
  */
 const countsOf = (records: readonly PlanResolution.ResolvedRecord[]): PlanTotals.Counts =>
   PlanTotals.makeCounts(
-    countLabelled(records),
-    countLabelled(Arr.filter(records, RecordReviewed.isLeftToReviewer))
+    countByLabel(records),
+    countByLabel(Arr.filter(records, RecordReviewed.isLeftToReviewer))
   )
 
 /** A resolved record beside one file set it is in. */

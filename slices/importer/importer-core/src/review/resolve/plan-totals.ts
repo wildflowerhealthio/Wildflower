@@ -8,7 +8,7 @@ import type { FileSetId } from '@wildflowerhealthio/importer-fundamentals'
 import { Number as Num, Record } from 'effect'
 
 import type { FormatKind } from '../../formats/index.ts'
-import * as PlanResolution from './plan-resolution.ts'
+import type * as PlanResolution from './plan-resolution.ts'
 
 /**
  * Counts over some records of a plan.
@@ -42,31 +42,30 @@ interface Type {
   readonly fileSets: readonly FileSetCounts[]
 }
 
-/** `countOf(label)` under each label of `PlanResolution.labels`, every label present and in that order. */
-const underEachLabel = (
-  countOf: (label: PlanResolution.Label) => number
-): Record.ReadonlyRecord<PlanResolution.Label, number> => ({
-  Create: countOf('Create'),
-  Update: countOf('Update'),
-  CombinedIntoNewRecord: countOf('CombinedIntoNewRecord'),
-  LinkToExisting: countOf('LinkToExisting'),
-  DontAdd: countOf('DontAdd'),
-  Open: countOf('Open'),
-  Unneeded: countOf('Unneeded'),
-})
+/** A count of zero under each label of `PlanResolution.labels`, every label present and in that order: the counts of no records, which any counts by label are built over. */
+const ZERO_BY_LABEL: Record.ReadonlyRecord<PlanResolution.Label, number> = {
+  Create: 0,
+  Update: 0,
+  CombinedIntoNewRecord: 0,
+  LinkToExisting: 0,
+  DontAdd: 0,
+  Open: 0,
+  Unneeded: 0,
+}
 
 /**
- * The counts of some records: `recordsLabelled(label)` under each label, of
- * which `needingDecisionLabelled(label)` are listed under Needs a decision.
+ * The counts of some records: `byLabel` under each label, of which
+ * `needingDecisionByLabel` are listed under Needs a decision.
  */
 const makeCounts = (
-  recordsLabelled: (label: PlanResolution.Label) => number,
-  needingDecisionLabelled: (label: PlanResolution.Label) => number
+  byLabel: Record.ReadonlyRecord<PlanResolution.Label, number>,
+  needingDecisionByLabel: Record.ReadonlyRecord<PlanResolution.Label, number>
 ): Counts => ({
-  byLabel: underEachLabel(recordsLabelled),
-  needsDecision: Num.sumAll(PlanResolution.labels.map(needingDecisionLabelled)),
-  byLabelOutsideNeedsDecision: underEachLabel(
-    (label) => recordsLabelled(label) - needingDecisionLabelled(label)
+  byLabel,
+  needsDecision: Num.sumAll(Record.values(needingDecisionByLabel)),
+  byLabelOutsideNeedsDecision: Record.map(
+    byLabel,
+    (count, label) => count - needingDecisionByLabel[label]
   ),
 })
 
@@ -85,5 +84,5 @@ const make = (overall: Counts, fileSets: readonly FileSetCounts[]): Type => ({ o
 /** How many records `counts` counts, one per key: every record has one label. */
 const recordsOf = (counts: Counts): number => Num.sumAll(Record.values(counts.byLabel))
 
-export { make, makeCounts, makeFileSetCounts, recordsOf }
+export { make, makeCounts, makeFileSetCounts, recordsOf, ZERO_BY_LABEL }
 export type { Counts, Type }
