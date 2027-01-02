@@ -25,12 +25,6 @@ const LifeLabsIdentifierSystem = {
   /** The report's `Lab No` (`2024-JJ6330780`), in a Wildflower-minted system. */
   LabNumber: 'https://wildflowerhealth.io/fhir/sid/lifelabs/lab-number',
   /**
-   * A patient by the name and date of birth the report prints,
-   * `<name>, <date of birth>`: Wildflower-minted, for a report that prints
-   * no health card number.
-   */
-  PatientNameBirthDate: 'https://wildflowerhealth.io/fhir/sid/lifelabs/patient-name-birth-date',
-  /**
    * An Observation, one per printed result row,
    * `<Lab No>/<section>/<test name>/<ordinal>`: Wildflower-minted.
    */
