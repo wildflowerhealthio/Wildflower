@@ -82,7 +82,7 @@ const PatientLimitChoice = ({
       return `${appName} is being opened for them`
     }
     return unfoundPatientIds.includes(patientId)
-      ? `${appName} is already allowed for them. They weren't found on this server.`
+      ? `${appName} is already allowed for them. They couldn't be found or read on this server.`
       : `${appName} is already allowed for them`
   }
   return (
@@ -129,7 +129,9 @@ const PatientLimitChoice = ({
         />
       ) : null}
       {showsListState && patients.loading ? (
-        <p className={styles['patient-limit-choice__note']}>Loading patients…</p>
+        <p role="status" className={styles['patient-limit-choice__note']}>
+          Loading patients…
+        </p>
       ) : null}
       {showsListState ? <ErrorBanner error={patients.error} /> : null}
       {nobodyToChoose ? (

@@ -193,7 +193,7 @@ const useApprovalPatients = ({
         alreadyAllowedPatients.options.find((patient) => patient.id === patientId) ?? {
           id: patientId,
           displayName: unfoundPatientIds.includes(patientId)
-            ? `${patientId} (not found on this server)`
+            ? `${patientId} (couldn't be found or read)`
             : patientId,
         }
     ),

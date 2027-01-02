@@ -19,7 +19,11 @@ import { useEffect, useState, type JSX } from 'react'
 import { followableClientCallback } from '../client-callback.ts'
 import { DecidedThenBack } from '../decided-then-back.tsx'
 import { searchPatientsByIds } from '../patient-reads.ts'
-import { useLaunchPatientNameRead } from '../use-launch-patient-name-read.ts'
+import {
+  mightYetSucceed,
+  NAME_READ_RETRIES,
+  useLaunchPatientNameRead,
+} from '../use-launch-patient-name-read.ts'
 import { usePatientSearch } from '../use-patient-search.ts'
 import styles from './consent-page.module.css'
 
@@ -280,6 +284,9 @@ const DecidableConsent = ({
     queryKey: ['authorization-pages', 'patients-by-id', alreadyAllowedIds],
     queryFn: () => runAuthed(searchPatientsByIds(alreadyAllowedIds)),
     enabled: readsAlreadyAllowed,
+    // As for the launch patient's name: a refusal or a body that doesn't
+    // read would come back the same, and Allow waits on this read.
+    retry: (failureCount, error) => failureCount < NAME_READ_RETRIES && mightYetSucceed(error),
     staleTime: Infinity,
     gcTime: Infinity,
     refetchOnWindowFocus: false,
@@ -296,7 +303,7 @@ const DecidableConsent = ({
         options: alreadyAllowedPatientsQuery.data ?? [],
         // Pending, not loading: a read paused while the browser is offline
         // hasn't answered, and the card takes an answer without a patient
-        // to mean the server didn't find them.
+        // to mean the server has no record of them it could read.
         loading: readsAlreadyAllowed && alreadyAllowedPatientsQuery.isPending,
         error: alreadyAllowedPatientsQuery.error,
       }}
