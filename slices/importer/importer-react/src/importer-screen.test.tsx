@@ -53,6 +53,7 @@ import {
   IMPORT_THESE_RECORDS_HEADING,
   IMPORTING_LABEL,
   IMPORTING_PLAN_KICKER,
+  NEEDS_A_DECISION_HEADING,
   NO_MATCH_TAG,
   NO_RECORDS_READ_SENTENCE,
   NOT_RECOGNISED_LINE,
@@ -2758,7 +2759,9 @@ describe('ImporterScreen', () => {
         within(card).getByRole('checkbox', { name: /^Update with import details/u })
       )
 
-      // Assert — the study is listed under Needs a decision, so its file's line says it
+      // Assert — the study is listed under Needs a decision, so it counts there
+      // and not under Updated; its file's line says it is updated
+      expect(countsIn(summary)).toMatchObject({ Updated: ['0'], [NEEDS_A_DECISION_HEADING]: ['1'] })
       expect(isUpdatedInAFileLine(summary)).toBe(true)
 
       // Act — back on Chatham's clock, where the start is the stored one's
@@ -3385,9 +3388,11 @@ const fileLinesIn = (summary: HTMLElement): readonly (readonly string[])[] =>
     .getAllByRole('listitem')
     .map((item) => [...item.children].map((child) => child.textContent))
 
-/** Whether a file line of the summary card counts a record as updated. */
+/** Whether a file line of the summary card counts one record as updated. */
 const isUpdatedInAFileLine = (summary: HTMLElement): boolean =>
-  fileLinesIn(summary).some((texts) => texts.some((text) => text?.includes('1 updated') ?? false))
+  fileLinesIn(summary).some((texts) =>
+    texts.some((text) => (text ?? '').split(' · ').includes('1 updated'))
+  )
 
 /** The names of the files staged from this device, by their Remove buttons. */
 const stagedFileNames = (): readonly string[] =>
