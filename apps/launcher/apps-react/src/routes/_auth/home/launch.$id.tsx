@@ -13,6 +13,7 @@ import {
   homeScreenQueryOptions,
   useStoredHomeScreen,
 } from '../../../home-screen/home-screen-query.ts'
+import { usePickedLaunchPatient } from '../../../launch-patient/picked-launch-patient.ts'
 import { useRunAuthed } from '../../../router-context.ts'
 import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.ts'
 import {
@@ -137,9 +138,11 @@ function LaunchRoute(): JSX.Element {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const runAuthed = useRunAuthed()
+  const { pickedPatient } = usePickedLaunchPatient()
   const { data: storedHomeScreen } = useStoredHomeScreen()
   const context: LaunchContext = {
     runAuthed,
+    launchPatient: pickedPatient,
     // Replace, so Back from the app skips this transient page.
     navigate: (url) => {
       window.location.replace(url)

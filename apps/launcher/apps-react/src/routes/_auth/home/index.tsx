@@ -60,6 +60,7 @@ import {
 } from '../../../home-screen/home-screen-save-notice.tsx'
 import { ServerNeedsUpdate } from '../../../home-screen/server-needs-update.tsx'
 import { UnknownEntriesNote } from '../../../home-screen/unknown-entries-note.tsx'
+import { usePickedLaunchPatient } from '../../../launch-patient/picked-launch-patient.ts'
 import { useRunAuthed } from '../../../router-context.ts'
 import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.ts'
 import { AppCatalogPageLink } from '../../../set-up-apps/app-catalog-page-link.tsx'
@@ -353,13 +354,14 @@ const navigateToLaunch = (url: string): void => {
  * reach back into this page.
  */
 const launchInNewTab = (
-  runAuthed: LaunchContext['runAuthed'],
+  { runAuthed, launchPatient }: Omit<LaunchContext, 'navigate'>,
   setUpApp: SetUpApp
 ): ReturnType<typeof launchApp> => {
   const tab = window.open('', '_blank')
   return launchApp(
     {
       runAuthed,
+      launchPatient,
       navigate: (url) => {
         if (tab === null) {
           window.open(url, '_blank', 'noopener,noreferrer')
@@ -440,6 +442,7 @@ const HomeTiles = ({
 }: HomeTilesProps): JSX.Element => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
+  const { pickedPatient } = usePickedLaunchPatient()
   const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
   const setUpApps = setUpAppsOf(setUpAppsOnPage.reading)
   useAppsNotSetUpTakenOff(homeScreen, setUpApps)
@@ -470,14 +473,18 @@ const HomeTiles = ({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
 
-  // A launch the server refuses as not set up reads the server's list of
-  // clients again, which takes the app off the home screen.
+  // A launch goes out for the patient picked above the tiles. One the server
+  // refuses as not set up reads the server's list of clients again, which
+  // takes the app off the home screen.
   const launchTile = (setUpApp: SetUpApp, place: LaunchPlace): void => {
     const entryKey = HomeScreen.appKeyOf(setUpApp.softwareId)
     const launching =
       place === 'newTab'
-        ? launchInNewTab(runAuthed, setUpApp)
-        : launchApp({ runAuthed, navigate: navigateToLaunch }, setUpApp)
+        ? launchInNewTab({ runAuthed, launchPatient: pickedPatient }, setUpApp)
+        : launchApp(
+            { runAuthed, launchPatient: pickedPatient, navigate: navigateToLaunch },
+            setUpApp
+          )
     void launching.then(
       Either.match({
         onLeft: (problem) => {

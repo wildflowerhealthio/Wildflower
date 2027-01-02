@@ -1,40 +1,41 @@
 import { launchSetUpApp, type SetUpApp } from '@wildflowerhealthio/apps-core-js'
-import { Effect, Either, Option } from 'effect'
+import { Either, Option } from 'effect'
 
+import type { PickableLaunchPatient } from '../../../launch-patient/picked-launch-patient.ts'
 import type { RunAuthed } from '../../../router-context.ts'
 import { type LaunchProblem, makeLaunchProblem } from './-launch-error.ts'
-import { readPickedLaunchPatient } from './-launch-patient.ts'
 
 /**
  * What {@link launchApp} needs to launch an app and follow the result.
  *
- * - `runAuthed`: runs `$set-context` with the Owner's bearer attached, for
- *   the server the tab's pick of a patient is kept for.
+ * - `runAuthed`: runs `$set-context` with the Owner's bearer attached.
+ * - `launchPatient`: who the app is opened for, the tab's pick
+ *   (`usePickedLaunchPatient`), or none.
  * - `navigate`: moves the tab to the URL that opens the app. Injected so a
  *   test can observe it.
  */
 interface LaunchContext {
   readonly runAuthed: RunAuthed
+  readonly launchPatient: Option.Option<PickableLaunchPatient>
   readonly navigate: (url: string) => void
 }
 
 /**
- * Launches `setUpApp` through `$set-context`, for the patient picked in
- * this tab or for none, and navigates to the URL that opens it. The pick is
- * read as the launch starts, so every way in to a launch sends it. A
- * failure is not thrown: it is answered as the problem to show, and nothing
- * navigates. Answers `right` once the page is navigating.
+ * Launches `setUpApp` through `$set-context`, for `launchPatient` or for
+ * none, and navigates to the URL that opens it. A failure is not thrown: it
+ * is answered as the problem to show, and nothing navigates. Answers
+ * `right` once the page is navigating.
  */
 const launchApp = async (
-  { runAuthed, navigate }: LaunchContext,
+  { runAuthed, launchPatient, navigate }: LaunchContext,
   setUpApp: SetUpApp
 ): Promise<Either.Either<void, LaunchProblem>> => {
   try {
     navigate(
       await runAuthed(
-        readPickedLaunchPatient.pipe(
-          Effect.map(Option.map(({ id }) => id)),
-          Effect.flatMap((launchPatientId) => launchSetUpApp(launchPatientId, setUpApp))
+        launchSetUpApp(
+          Option.map(launchPatient, ({ id }) => id),
+          setUpApp
         )
       )
     )
