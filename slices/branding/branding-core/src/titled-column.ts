@@ -34,5 +34,5 @@ const titledColumnOf = (app: TitledAppSectionId): TitledColumn => ({
   maxWidth: TITLED_COLUMN_MAX_WIDTHS[app],
 })
 
-export { isTitledApp, TITLED_COLUMN_MAX_WIDTHS, titledColumnOf }
+export { isTitledApp, titledColumnOf }
 export type { TitledAppSectionId, TitledColumn }
