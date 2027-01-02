@@ -376,17 +376,21 @@
         }
       },
       "answer": {
-        "status": 201,
-        "eTag": "W/\"1\"",
-        "lastModified": "<time>",
-        "location": "https://fhir.example/Patient/no-id-in-body/_history/1",
+        "status": 400,
+        "eTag": null,
+        "lastModified": null,
+        "location": null,
         "body": {
-          "resourceType": "Patient",
-          "id": "no-id-in-body",
-          "meta": {
-            "versionId": "1",
-            "lastUpdated": "<time>"
-          }
+          "resourceType": "OperationOutcome",
+          "issue": [
+            {
+              "severity": "error",
+              "code": "required",
+              "details": {
+                "text": "PUT Patient/no-id-in-body requires the resource body to carry an id matching the URL; it has none"
+              }
+            }
+          ]
         }
       }
     },

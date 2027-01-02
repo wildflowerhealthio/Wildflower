@@ -77,7 +77,25 @@ const refusedEntryArbitrary: fc.Arbitrary<RefusedEntry> = fc.constantFrom(
   },
   { ...refusedAsApplied, request: getRequest('Patient/missing') },
   { ...refusedAsRead, status: 400, request: getRequest('Observation?nickname=x') },
-  { ...refusedAsRead, status: 405, request: { ...getRequest('Patient/a'), method: 'DELETE' } }
+  { ...refusedAsRead, status: 405, request: { ...getRequest('Patient/a'), method: 'DELETE' } },
+  {
+    ...refusedAsRead,
+    status: 400,
+    code: 'required',
+    request: {
+      ...putRequest(identified({ resourceType: 'Patient', id: 'a' })),
+      body: Option.some(RequestBody.Json({ json: { resourceType: 'Patient' } })),
+    },
+  },
+  {
+    ...refusedAsRead,
+    status: 400,
+    code: 'invalid',
+    request: {
+      ...putRequest(identified({ resourceType: 'Patient', id: 'b' })),
+      target: 'Patient/a',
+    },
+  }
 )
 
 /** Requests the server carries out, no two of them updates of one resource. */

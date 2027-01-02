@@ -1,5 +1,5 @@
 import { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Data, Either, Match, Option, pipe, Predicate, Schema, Struct } from 'effect'
+import { Array as Arr, Data, Either, Match, Option, pipe, Schema } from 'effect'
 
 import { type FhirRequest, pathSegmentsOf, RequestBody } from '../entities/fhir-exchange.ts'
 import * as Interaction from '../entities/interaction.ts'
@@ -118,8 +118,8 @@ const expectedVersionOf = (
       })
 
 /**
- * `PUT <resourceType>/<id>`: its body, that resource, which may leave its id
- * to the address; `If-Match`, the version it replaces.
+ * `PUT <resourceType>/<id>`: its body, that resource, carrying the id its
+ * address names; `If-Match`, the version it replaces.
  */
 const updateInteraction = (
   resourceType: ResourceType.Type,
@@ -131,14 +131,16 @@ const updateInteraction = (
       decodedBody(StoredResource.SubmittedResource, json)
     ).pipe(
       Either.flatMap((resource): Either.Either<StoredResource.IdentifiedResource, Refusal.Type> => {
-        const { id: bodyId = id } = resource
-        return resource.resourceType === resourceType && bodyId === id
+        const literalReference: StoredResource.LiteralReference = `${resourceType}/${id}`
+        if (resource.id === undefined)
+          return Either.left(Refusal.UnidentifiedUpdate({ literalReference }))
+        return resource.resourceType === resourceType && resource.id === id
           ? Either.right({ ...resource, id })
           : Either.left(
               Refusal.AddressMismatch({
-                literalReference: `${resourceType}/${id}`,
+                literalReference,
                 resourceType: resource.resourceType,
-                id: bodyId,
+                id: resource.id,
               })
             )
       })
@@ -231,16 +233,6 @@ const interactionOfRequest = (
   })
 }
 
-/**
- * `body`, an update's, with no id of its own: HFS writes a Bundle's `PUT` at
- * its url whatever id its resource has, where it refuses one sent alone.
- */
-const withoutId: (body: RequestBody) => RequestBody = RequestBody.$match({
-  Form: (form): RequestBody => form,
-  Json: ({ json }) =>
-    RequestBody.Json({ json: Predicate.isRecord(json) ? Struct.omit(json, 'id') : json }),
-})
-
 /** The interaction a Bundle's entry makes with `request`, or why it makes none. */
 const interactionOfBundleEntry = (
   request: FhirRequest
@@ -248,9 +240,7 @@ const interactionOfBundleEntry = (
   if (Arr.isEmptyReadonlyArray(pathSegmentsOf(request.target))) {
     return Either.left(Refusal.UnaddressedEntry())
   }
-  return interactionOfRequest(
-    request.method === 'PUT' ? { ...request, body: Option.map(request.body, withoutId) } : request
-  )
+  return interactionOfRequest(request)
 }
 
 export { interactionOfBundleEntry, interactionOfRequest }

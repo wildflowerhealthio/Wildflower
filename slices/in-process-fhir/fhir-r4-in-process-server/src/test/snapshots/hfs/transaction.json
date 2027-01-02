@@ -614,29 +614,18 @@
         }
       },
       "answer": {
-        "status": 200,
+        "status": 400,
         "eTag": null,
         "lastModified": null,
         "location": null,
         "body": {
-          "resourceType": "Bundle",
-          "type": "transaction-response",
-          "entry": [
+          "resourceType": "OperationOutcome",
+          "issue": [
             {
-              "resource": {
-                "resourceType": "Patient",
-                "id": "addressed",
-                "meta": {
-                  "versionId": "1",
-                  "lastUpdated": "<time>"
-                }
-              },
-              "fullUrl": "https://fhir.example/Patient/addressed",
-              "response": {
-                "status": "201 Created",
-                "location": "Patient/addressed/_history/1",
-                "etag": "W/\"1\"",
-                "lastModified": "<time>"
+              "severity": "error",
+              "code": "invalid",
+              "details": {
+                "text": "Entry 0: Resource ID in body (another) does not match URL (Patient/addressed)"
               }
             }
           ]
