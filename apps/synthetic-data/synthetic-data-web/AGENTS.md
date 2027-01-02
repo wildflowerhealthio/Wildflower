@@ -78,7 +78,9 @@ locally in the data repo, serve its `site/` folder and enter that address.
   and a stubbed `fetch`: the page starts at the published snapshot, its files
   are fetched without credentials or a token, every write goes to the FHIR
   base with the bearer token, in reference order, and every type written is
-  one the scope string may create and update.
+  one the scope string may create and update. And `App` under a handshake
+  stubbed as connecting: it draws the loading line alone, the title and the
+  column being `SmartAppRoot`'s.
 - `app-root.test.tsx` — `AppRoot` mounts the shell as the loader and starts
   telemetry with this app's DSN and name.
 - `main.test.tsx` — the Pages 404 redirect is completed before anything reads
