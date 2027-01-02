@@ -29,19 +29,26 @@ import {
   type ScrollLayout,
   stubResizeObservers,
   type StubResizeObservers,
+  stubScrollIntoView,
 } from './assistant-chat.test-helpers.ts'
 
 let restoreDialogMethods: () => void = () => undefined
 let resizeObservers: StubResizeObservers = { resize: () => undefined }
+let scrollIntoView: ReturnType<typeof stubScrollIntoView> = {
+  scrolledIntoView: [],
+  restore: () => undefined,
+}
 
 beforeEach(() => {
   restoreDialogMethods = stubDialogMethods()
   resizeObservers = stubResizeObservers()
+  scrollIntoView = stubScrollIntoView()
 })
 
 afterEach(() => {
   cleanup()
   restoreDialogMethods()
+  scrollIntoView.restore()
   vi.unstubAllGlobals()
 })
 
@@ -629,6 +636,48 @@ describe('AssistantChat conversation', () => {
     resizeObservers.resize(transcriptIn(conversation))
 
     expect(conversation.scrollTop).toBe(600)
+  })
+
+  it("should bring a change's decline step into view as it opens", async () => {
+    const user = userEvent.setup()
+    renderChat({ keptKey, replies: [scriptedReply([], weightProposal)] })
+    await conversationRegion()
+    await ask(user, 'Record my weight')
+    const card = await screen.findByRole('region', { name: 'Create Observation' })
+
+    await user.click(within(card).getByRole('button', { name: 'Decline' }))
+
+    const declineChange = within(card).getByRole('button', { name: 'Decline change' })
+    expect(scrollIntoView.scrolledIntoView).toEqual([declineChange.parentElement])
+  })
+
+  it("should keep the reader's place when the browser refuses the message", async () => {
+    const user = userEvent.setup()
+    const { local } = memoryStorage()
+    const session = BrowserStorage.refusingStore('sessionStorage')
+    renderChat({
+      keptKey,
+      replies: [replyWith('Never sent')],
+      storage: {
+        layer: Layer.merge(
+          Layer.succeed(BrowserStorage.Local, local),
+          Layer.succeed(BrowserStorage.Session, session)
+        ),
+        local,
+        session,
+      },
+    })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    resizeObservers.resize(conversation)
+    layout.readerScrollsTo(200)
+
+    await ask(user, 'Hello')
+    await screen.findByText("This browser won't keep your message in this tab, so it wasn't sent.")
+    layout.growTo(1100)
+    resizeObservers.resize(conversation)
+
+    expect(conversation.scrollTop).toBe(200)
   })
 
   it('should return to the bottom on send, wherever the reader had scrolled to', async () => {

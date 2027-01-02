@@ -2,11 +2,21 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { WriteProposal } from '@wildflowerhealthio/assistant-core-js'
 import { Option } from 'effect'
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { stubScrollIntoView } from './assistant-chat.test-helpers.ts'
 import { WriteCard } from './write-card.tsx'
 
-afterEach(cleanup)
+let restoreScrollIntoView: () => void = () => undefined
+
+beforeEach(() => {
+  restoreScrollIntoView = stubScrollIntoView().restore
+})
+
+afterEach(() => {
+  cleanup()
+  restoreScrollIntoView()
+})
 
 const create: WriteProposal.Type = {
   kind: 'create',

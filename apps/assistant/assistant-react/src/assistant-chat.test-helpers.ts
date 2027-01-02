@@ -201,6 +201,28 @@ const stubResizeObservers = (): StubResizeObservers => {
   }
 }
 
+/**
+ * Stand in for the `Element.scrollIntoView` jsdom lacks, recording each
+ * element it is called on; `restore` puts the original back.
+ */
+const stubScrollIntoView = (): {
+  readonly scrolledIntoView: readonly Element[]
+  readonly restore: () => void
+} => {
+  const scrolledIntoView: Element[] = []
+  const saved = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+  Element.prototype.scrollIntoView = function (this: Element): void {
+    scrolledIntoView.push(this)
+  }
+  return {
+    scrolledIntoView,
+    restore: () => {
+      if (saved === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+      else Object.defineProperty(Element.prototype, 'scrollIntoView', saved)
+    },
+  }
+}
+
 /** A scrolling region's layout, as a test moves it. */
 interface ScrollLayout {
   /**
@@ -260,5 +282,6 @@ export {
   renderChat,
   stubDialogMethods,
   stubResizeObservers,
+  stubScrollIntoView,
 }
 export type { RenderedChat, ScrollLayout, StubResizeObservers }
