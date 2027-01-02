@@ -28,10 +28,12 @@ interface PatientLimitChoiceProps {
    * can't be unticked.
    */
   readonly alreadyAllowedFor: PatientLimit.Type
-  /** Whether the names of the patients already allowed couldn't be read, so they go by id. */
+  /** Whether a patient already allowed goes by id because their names couldn't be read. */
   readonly alreadyAllowedNamesUnreadable: boolean
   /** The patients whose ticks can't be taken off: the launch's and those already allowed. */
   readonly fixedPatientIds: readonly string[]
+  /** The patients already allowed whom the server didn't find. */
+  readonly unfoundPatientIds: readonly string[]
   readonly onChange: (limit: PatientLimit.Type) => void
   /** What else the card asks in the same frame, under the limit. */
   readonly children?: ReactNode
@@ -54,6 +56,7 @@ const PatientLimitChoice = ({
   alreadyAllowedFor,
   alreadyAllowedNamesUnreadable,
   fixedPatientIds,
+  unfoundPatientIds,
   onChange,
   children,
   className,
@@ -69,6 +72,16 @@ const PatientLimitChoice = ({
     alreadyAllowedFor,
     PatientLimit.nobody
   )
+  // Each fixed row says its own reason: the launch's patient may be the one
+  // this approval adds, beside others already allowed.
+  const fixedReasonOf = (patientId: string): string => {
+    if (!PatientLimit.admits(alreadyAllowedFor, patientId)) {
+      return `${appName} is being opened for them`
+    }
+    return unfoundPatientIds.includes(patientId)
+      ? `${appName} is already allowed for them. They weren't found on this server.`
+      : `${appName} is already allowed for them`
+  }
   return (
     <div className={cn(styles['patient-limit-choice'], className)}>
       <RadioGroup
@@ -91,7 +104,7 @@ const PatientLimitChoice = ({
         <p className={styles['patient-limit-choice__note']}>
           {alreadyAllowedForAnyone
             ? `${appName} is already allowed for anyone. Allowing this leaves that as it is.`
-            : `${appName} is already allowed for the patients whose ticks can't be taken off. Allowing this only adds patients.`}
+            : `${appName} is already allowed for some patients, whose ticks can't be taken off. Allowing this only adds patients.`}
         </p>
       ) : null}
       {alreadyAllowedNamesUnreadable ? (
@@ -106,11 +119,7 @@ const PatientLimitChoice = ({
           patients={patients.options}
           value={value.ids}
           fixedPatientIds={fixedPatientIds}
-          fixedReason={
-            alreadyAllowedForPatients
-              ? `${appName} is already allowed for them, or is being opened for them`
-              : `${appName} is being opened for them`
-          }
+          fixedReasonOf={fixedReasonOf}
           onChange={(patientIds) => {
             onChange(PatientLimit.onlyPatients(patientIds))
           }}

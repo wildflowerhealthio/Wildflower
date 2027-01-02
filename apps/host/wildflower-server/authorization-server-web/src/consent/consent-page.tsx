@@ -134,8 +134,9 @@ const askOwner = (
  * Everything goes through `runAuthed` on the browser session: the
  * consent read and the decision through the authorization API, and the
  * patients through FHIR: the search through `GET /Patient`, so it lists
- * exactly the patients the Owner's token may read, and the patient a launch
- * names through `GET /Patient/{id}`.
+ * exactly the patients the Owner's token may read; the patient a launch
+ * names through `GET /Patient/{id}`; and the patients the app's grant
+ * already admits through one `GET /Patient?_id=…`.
  */
 const ConsentPage = ({
   requestId,
@@ -241,8 +242,9 @@ interface DecidableConsentProps {
 /**
  * The card for a consent this browser can decide. When the launch names the
  * patient, the card is given their name, read by id; and, when it can list
- * them (`consentListsPatients`), the server's patients. A reader who can't
- * allow the request is shown no patient, so none is read.
+ * them (`consentListsPatients`), the server's patients, and those the app's
+ * grant already admits, read by id in one search. A reader who can't allow
+ * the request is shown no patient, so none is read.
  */
 const DecidableConsent = ({
   consent,
@@ -267,12 +269,16 @@ const DecidableConsent = ({
   // The patients the app's grant already admits have rows on the card's
   // checklist whether or not the list above reaches them, so they are read
   // by id. Until that read lands, and if it fails, the card names them by id.
+  // Like the list, it is read once for as long as the page is open, so a
+  // name on the card doesn't go back to an id under the Owner.
   const standingLimit = consent.standingPatientAccess?.patientLimit
   const alreadyAllowedIds = standingLimit?.kind === 'patients' ? standingLimit.ids : []
   const alreadyAllowedPatientsQuery = useQuery({
     queryKey: ['authorization-pages', 'patients-by-id', alreadyAllowedIds],
     queryFn: () => runAuthed(searchPatientsByIds(alreadyAllowedIds)),
     enabled: showsPatient && consentListsPatients(consent) && alreadyAllowedIds.length > 0,
+    staleTime: Infinity,
+    gcTime: Infinity,
   })
   return (
     <OAuthConsentCard

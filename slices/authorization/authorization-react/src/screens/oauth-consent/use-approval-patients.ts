@@ -11,6 +11,7 @@ import {
   launchPatientOptionOf,
   useDraftPatient,
   type LaunchPatientNameRead,
+  type PatientOptionsState,
 } from '../patient-bar/index.ts'
 
 /** Options for {@link useApprovalPatients}. */
@@ -24,8 +25,11 @@ interface UseApprovalPatientsOptions {
   readonly listedPatients: readonly PatientOption[]
   /** The limit the app's standing grant already holds, or `null` when it has none. */
   readonly standingPatientLimit: PatientLimit.Type | null
-  /** The patients `standingPatientLimit` admits, as far as they have been read by id. */
-  readonly alreadyAllowedPatients: readonly PatientOption[]
+  /**
+   * The patients `standingPatientLimit` admits, as the card's composer reads
+   * them by id: one the read found nobody for isn't among its options.
+   */
+  readonly alreadyAllowedPatients: PatientOptionsState
 }
 
 /** Whom a consent card's approval is for, and what the card shows to choose them. */
@@ -57,8 +61,19 @@ interface ApprovalPatients {
    */
   readonly checklistPatients: readonly PatientOption[]
   /**
+   * The patients already allowed whom the server has no record of that this
+   * session can read: the read by id answered without them. Their rows say
+   * so, and no sign-in can be for them.
+   */
+  readonly unfoundPatientIds: readonly string[]
+  /**
+   * Whether a patient already allowed is shown under their id because the
+   * read by id failed.
+   */
+  readonly alreadyAllowedNamesUnreadable: boolean
+  /**
    * The patients a sign-in no launch started can be for: the checklist's
-   * patients the chosen limit admits.
+   * patients the chosen limit admits, but for {@link unfoundPatientIds}.
    */
   readonly signInCandidates: readonly PatientOption[]
   /** The one of {@link signInCandidates} the sign-in is for: the only one, else the one picked. */
@@ -104,7 +119,8 @@ interface ApprovalPatients {
  * the draft grants, since the server refuses an approval naming anybody else
  * (`LaunchPatientMismatch`). A sign-in no launch started, granting a
  * `patient/` scope, is for the only listed patient its limit admits, or the
- * one picked among them. With `launch/patient` alone it is the optional
+ * one picked among them; never one already allowed whom the server didn't
+ * find. With `launch/patient` alone it is the optional
  * patient, if one is picked. A draft granting neither names nobody: a
  * patient picked before pruning both is dropped.
  *
@@ -146,10 +162,21 @@ const useApprovalPatients = ({
   ])
   const [addedOnCard, setAddedOnCard] = useState<PatientLimit.Type>(PatientLimit.nobody)
 
+  const unlistedFixedIds = fixedPatientIds.filter(
+    (patientId) =>
+      patientId !== launchPatientId && !listedPatients.some((patient) => patient.id === patientId)
+  )
+  const unnamedPatientIds = unlistedFixedIds.filter(
+    (patientId) => !alreadyAllowedPatients.options.some((patient) => patient.id === patientId)
+  )
+  const alreadyAllowedNamesUnreadable =
+    alreadyAllowedPatients.error !== null && unnamedPatientIds.length > 0
+  const unfoundPatientIds =
+    alreadyAllowedPatients.loading || alreadyAllowedPatients.error !== null ? [] : unnamedPatientIds
   // The launch's patient leads, as the server's list has them; where it
   // doesn't reach them, as their own read has them. A patient already
   // allowed whom the list doesn't reach goes last, as read by id, or under
-  // their id until they are.
+  // their id: until they are read, or saying the server didn't find them.
   const checklistPatients = [
     ...Array.fromNullable(launchPatientId).map(
       (patientId) =>
@@ -157,19 +184,15 @@ const useApprovalPatients = ({
         launchPatientOptionOf(patientId, launchPatientName)
     ),
     ...listedPatients.filter((patient) => patient.id !== launchPatientId),
-    ...fixedPatientIds
-      .filter(
-        (patientId) =>
-          patientId !== launchPatientId &&
-          !listedPatients.some((patient) => patient.id === patientId)
-      )
-      .map(
-        (patientId) =>
-          alreadyAllowedPatients.find((patient) => patient.id === patientId) ?? {
-            id: patientId,
-            displayName: patientId,
-          }
-      ),
+    ...unlistedFixedIds.map(
+      (patientId) =>
+        alreadyAllowedPatients.options.find((patient) => patient.id === patientId) ?? {
+          id: patientId,
+          displayName: unfoundPatientIds.includes(patientId)
+            ? `${patientId} (not found on this server)`
+            : patientId,
+        }
+    ),
   ]
   const chosenPatientLimit =
     alreadyAllowedFor.kind === 'anyone' || addedOnCard.kind === 'anyone'
@@ -182,8 +205,9 @@ const useApprovalPatients = ({
                 fixedPatientIds.includes(patientId) || addedOnCard.ids.includes(patientId)
             )
         )
-  const signInCandidates = checklistPatients.filter((patient) =>
-    PatientLimit.admits(chosenPatientLimit, patient.id)
+  const signInCandidates = checklistPatients.filter(
+    (patient) =>
+      PatientLimit.admits(chosenPatientLimit, patient.id) && !unfoundPatientIds.includes(patient.id)
   )
   const signInPatientId = pipe(
     signInCandidates.length === 1
@@ -234,6 +258,8 @@ const useApprovalPatients = ({
     alreadyAllowedFor,
     fixedPatientIds,
     checklistPatients,
+    unfoundPatientIds,
+    alreadyAllowedNamesUnreadable,
     signInCandidates,
     signInPatientId,
     offersOptionalPatient,
