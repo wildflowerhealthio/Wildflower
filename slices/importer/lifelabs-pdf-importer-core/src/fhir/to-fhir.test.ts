@@ -1,6 +1,7 @@
 import { HealthCardIdentifier } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -37,6 +38,10 @@ const patientKeyIn = (
 /** A group's resources, in order; none for no group. */
 const resourcesOf = (group: ReportResources | undefined): readonly FhirResource[] =>
   group?.records.map(({ resource }) => resource) ?? []
+
+/** The synthesized records, the groups flattened in order. */
+const synthesizedRecords = (reports: readonly Report.Type[]): readonly DecodedRecord.Type[] =>
+  Effect.runSync(toFhirResources(reports, OPTIONS)).flatMap(({ records }) => records)
 
 /** The synthesized groups flattened in order — most assertions read the whole set. */
 const synthesize = (
@@ -169,12 +174,13 @@ const reportsArbitrary = fc.uniqueArray(reportArbitrary, {
 })
 
 describe('toFhirResources', () => {
-  it('property: every row is one Observation the report lists, on the one Patient, and every key is unique', () => {
+  it('property: every row is one Observation the report lists, on a Patient of the document, and every file-set-scoped key is unique', () => {
     fc.assert(
       fc.property(reportsArbitrary, (reports) => {
-        const resources = synthesize(reports)
+        const records = synthesizedRecords(reports)
+        const resources = records.map(({ resource }) => resource)
 
-        const keys = resources.map((resource) => `${resource.resourceType}/${idOf(resource)}`)
+        const keys = records.map(({ fileSetScopedKey }) => fileSetScopedKey)
         expect(new Set(keys).size).toBe(keys.length)
 
         const observations = ofType(resources, 'Observation')
@@ -608,6 +614,71 @@ describe('toFhirResources', () => {
 
     expect(report?.performer.map((p) => p.display)).toEqual([
       'Lab Lic. #5687 · 100 International Blvd., Toronto, Ontario, Canada M9W 6J6',
+    ])
+  })
+
+  it('gives no Patient a source record id, and each report and result the Lab No key it is read under', () => {
+    const records = synthesizedRecords([sample])
+    expect(
+      records.map(({ resource, sourceRecordId }) => [
+        resource.resourceType,
+        Option.map(sourceRecordId, ({ system, value }) => `${system.href}|${value}`),
+      ])
+    ).toEqual(
+      records.map(({ resource }) => [
+        resource.resourceType,
+        resource.resourceType === 'Patient' ? Option.none() : Option.fromNullable(idOf(resource)),
+      ])
+    )
+  })
+
+  // Two people of one health card number, as a family's shared card or a
+  // misprint gives: two Patients, and each report's records name their own
+  // by its file-set-scoped key, since the number would name both.
+  it('makes a Patient of each name and birth date one health card is printed under, each report on its own', () => {
+    const sibling: Report.Type = {
+      ...sample,
+      labNo: LabNumber.make('2024-JJ0000001'),
+      patient: { ...sample.patient, name: 'OKAFOR, SAM', dateOfBirth: 'Jan 2 2010' },
+    }
+    const records = synthesizedRecords([
+      sample,
+      sibling,
+      { ...sample, labNo: LabNumber.make('2024-JJ0000002') },
+    ])
+
+    const patientKeys = records
+      .filter(({ resource }) => resource.resourceType === 'Patient')
+      .map(({ fileSetScopedKey }) => fileSetScopedKey)
+    expect(patientKeys).toEqual([
+      'Patient/1234567890 (OKAFOR, DANA MARIE, Aug 13 1981)',
+      'Patient/1234567890 (OKAFOR, SAM, Jan 2 2010)',
+    ])
+    const subjectsByReport = ofType(
+      records.map(({ resource }) => resource),
+      'DiagnosticReport'
+    ).map((report) => [report.subject?.reference, targetOf(report.subject)])
+    expect(subjectsByReport).toEqual(
+      [patientKeys[0], patientKeys[1], patientKeys[0]].map((key) => [
+        DecodedRecord.literalTo(key ?? ''),
+        `${ONTARIO_HEALTH_CARD}|1234567890`,
+      ])
+    )
+    const siblingResults = ofType(
+      records.map(({ resource }) => resource),
+      'Observation'
+    ).filter((observation) => observation.identifier[0]?.value?.startsWith('2024-JJ0000001'))
+    expect(siblingResults.length).toBeGreaterThan(0)
+    expect(new Set(siblingResults.map(({ subject }) => subject?.reference))).toEqual(
+      new Set([DecodedRecord.literalTo(patientKeys[1] ?? '')])
+    )
+  })
+
+  it('names a Patient by its health card number alone when no other patient of the document is printed under it', () => {
+    const [report] = ofType(synthesize([sample]), 'DiagnosticReport')
+    expect([report?.subject?.reference, targetOf(report?.subject)]).toEqual([
+      null,
+      `${ONTARIO_HEALTH_CARD}|1234567890`,
     ])
   })
 
