@@ -273,10 +273,12 @@ const DecidableConsent = ({
   // name on the card doesn't go back to an id under the Owner.
   const standingLimit = consent.standingPatientAccess?.patientLimit
   const alreadyAllowedIds = standingLimit?.kind === 'patients' ? standingLimit.ids : []
+  const readsAlreadyAllowed =
+    showsPatient && consentListsPatients(consent) && alreadyAllowedIds.length > 0
   const alreadyAllowedPatientsQuery = useQuery({
     queryKey: ['authorization-pages', 'patients-by-id', alreadyAllowedIds],
     queryFn: () => runAuthed(searchPatientsByIds(alreadyAllowedIds)),
-    enabled: showsPatient && consentListsPatients(consent) && alreadyAllowedIds.length > 0,
+    enabled: readsAlreadyAllowed,
     staleTime: Infinity,
     gcTime: Infinity,
   })
@@ -289,7 +291,10 @@ const DecidableConsent = ({
       launchPatientName={launchPatientName}
       alreadyAllowedPatients={{
         options: alreadyAllowedPatientsQuery.data ?? [],
-        loading: alreadyAllowedPatientsQuery.isLoading,
+        // Pending, not loading: a read paused while the browser is offline
+        // hasn't answered, and the card takes an answer without a patient
+        // to mean the server didn't find them.
+        loading: readsAlreadyAllowed && alreadyAllowedPatientsQuery.isPending,
         error: alreadyAllowedPatientsQuery.error,
       }}
       onDone={onDone}

@@ -65,8 +65,11 @@ const PatientLimitChoice = ({
   // Without a launch patient the approval's token is for a listed patient,
   // so the list matters under Anyone too.
   const showsListState = value.kind === 'patients' || launchPatientId === null
+  // A row for somebody the server didn't find is nobody to choose.
   const nobodyToChoose =
-    launchPatientId === null && !patients.loading && patients.options.length === 0
+    launchPatientId === null &&
+    !patients.loading &&
+    patients.options.every((patient) => unfoundPatientIds.includes(patient.id))
   const alreadyAllowedForAnyone = alreadyAllowedFor.kind === 'anyone'
   const alreadyAllowedForPatients = PatientLimit.admitsSomeoneOutside(
     alreadyAllowedFor,
