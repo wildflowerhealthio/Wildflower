@@ -318,10 +318,7 @@ describe('ImporterScreen', () => {
         .map((file) => file.textContent)
     ).toEqual([
       `${formatRegistry.har.display.title}portal-session.har${fileSetLine(
-        PlanTotals.makeCounts(
-          (label) => (label === 'Create' ? 4 : 0),
-          () => 0
-        )
+        PlanTotals.makeCounts({ ...PlanTotals.ZERO_BY_LABEL, Create: 4 }, PlanTotals.ZERO_BY_LABEL)
       )}`,
     ])
   })

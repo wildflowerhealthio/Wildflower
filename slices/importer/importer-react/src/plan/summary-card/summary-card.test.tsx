@@ -1,6 +1,6 @@
 import { cleanup, screen } from '@testing-library/react'
 import { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
-import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
@@ -83,22 +83,21 @@ describe('SummaryCard', () => {
 
   it('counts each record once: under Needs a decision alone when it is listed there, else under its label, and in the line under the counts when no count is its own', () => {
     const review = reviewedPlanOf(planOfEntries([newObservationOf(0)]))
-    const labelled: Partial<Record<PlanResolution.Label, number>> = {
+    const labelled = {
+      ...PlanTotals.ZERO_BY_LABEL,
       Create: 3,
       Update: 2,
       DontAdd: 2,
       CombinedIntoNewRecord: 1,
       Open: 1,
     }
-    const listedUnderNeedsDecision: Partial<Record<PlanResolution.Label, number>> = {
+    const listedUnderNeedsDecision = {
+      ...PlanTotals.ZERO_BY_LABEL,
       Update: 1,
       DontAdd: 1,
       Open: 1,
     }
-    const overall = PlanTotals.makeCounts(
-      (label) => labelled[label] ?? 0,
-      (label) => listedUnderNeedsDecision[label] ?? 0
-    )
+    const overall = PlanTotals.makeCounts(labelled, listedUnderNeedsDecision)
 
     renderInPlanContexts(
       <SummaryCard totals={PlanTotals.make(overall, [])} batch={review} recordsToDecide={0} />

@@ -14,7 +14,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import {
-  PlanResolution,
+  type PlanResolution,
   PlanTotals,
   ReferenceTarget,
   SetAsideReason,
@@ -131,8 +131,8 @@ const countsOf = (
   needingDecision: Partial<Record<PlanResolution.Label, number>> = {}
 ): PlanTotals.Counts =>
   PlanTotals.makeCounts(
-    (label) => byLabel[label] ?? 0,
-    (label) => needingDecision[label] ?? 0
+    { ...PlanTotals.ZERO_BY_LABEL, ...byLabel },
+    { ...PlanTotals.ZERO_BY_LABEL, ...needingDecision }
   )
 
 /** What the file line says of each label, in the order it says them. */
@@ -148,34 +148,24 @@ const WORDS: readonly (readonly [PlanResolution.Label, string])[] = [
 
 /** Counts of up to 200 records under each label. */
 const arbitraryCounts = fc
-  .array(fc.nat({ max: 200 }), {
-    minLength: PlanResolution.labels.length,
-    maxLength: PlanResolution.labels.length,
-  })
-  .map((counted) =>
-    PlanTotals.makeCounts(
-      (label) => counted[PlanResolution.labels.indexOf(label)] ?? 0,
-      () => 0
-    )
-  )
+  .record(Rec.map(PlanTotals.ZERO_BY_LABEL, () => fc.nat({ max: 200 })))
+  .map((byLabel) => PlanTotals.makeCounts(byLabel, PlanTotals.ZERO_BY_LABEL))
 
 /** Counts of up to 200 records under each label, some of them listed under Needs a decision, every `Open` one among them. */
 const arbitraryCountsSomeNeedingDecision = fc
-  .array(
-    fc
-      .nat({ max: 200 })
-      .chain((labelled) =>
-        fc.record({ labelled: fc.constant(labelled), needing: fc.nat({ max: labelled }) })
-      ),
-    { minLength: PlanResolution.labels.length, maxLength: PlanResolution.labels.length }
+  .record(
+    Rec.map(PlanTotals.ZERO_BY_LABEL, () =>
+      fc
+        .nat({ max: 200 })
+        .chain((labelled) =>
+          fc.record({ labelled: fc.constant(labelled), needing: fc.nat({ max: labelled }) })
+        )
+    )
   )
   .map((counted) =>
     PlanTotals.makeCounts(
-      (label) => counted[PlanResolution.labels.indexOf(label)]?.labelled ?? 0,
-      (label) =>
-        (label === 'Open'
-          ? counted[PlanResolution.labels.indexOf(label)]?.labelled
-          : counted[PlanResolution.labels.indexOf(label)]?.needing) ?? 0
+      Rec.map(counted, ({ labelled }) => labelled),
+      Rec.map(counted, ({ labelled, needing }, label) => (label === 'Open' ? labelled : needing))
     )
   )
 
