@@ -557,6 +557,7 @@ mod tests {
         let store = FakeGrantStore::default();
         let now = at(5_000);
         let sessions = seed_access(&store, now);
+        let clients_before = stored_clients(&store);
         let (resetter, calls_out) = resetter_over(&store);
 
         assert_eq!(
@@ -611,15 +612,15 @@ mod tests {
             },
         ];
         expected.sort_by(|a, b| a.client_id.cmp(&b.client_id));
-        let registered_at_of = |client_id: &str| {
-            clients
-                .iter()
-                .find(|client| client.client_id == client_id)
-                .map(|client| client.registered_at)
-                .expect("kept")
-        };
+        // A kept row keeps the registration time it had before the reset;
+        // only the Authorization app's, inserted by the reset, is new.
         for row in &mut expected {
-            row.registered_at = registered_at_of(&row.client_id);
+            if let Some(before) = clients_before
+                .iter()
+                .find(|client| client.client_id == row.client_id)
+            {
+                row.registered_at = before.registered_at;
+            }
         }
         assert_eq!(clients, expected);
         assert_eq!(calls_out.in_order(), expected_calls_out());

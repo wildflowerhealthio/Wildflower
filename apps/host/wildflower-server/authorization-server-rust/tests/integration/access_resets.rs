@@ -10,15 +10,6 @@ use wildflowerhealthio_authorization_server::domain::grant::DeviceGrant;
 
 use crate::common::*;
 
-/// What the Authorization app asks for (its `AUTHORIZATION_SCOPE`).
-const AUTHORIZATION_APP_SCOPES: &[&str] = &[
-    "openid",
-    "wildflower/Grant.rd",
-    "wildflower/Client.rud",
-    "wildflower/Token.d",
-    "wildflower/BrowserSession.rd",
-];
-
 /// The approval body the standing grant of `test-app` is made with.
 const APPROVE_READ: &str = r#"{"approvedScopes":["read"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":false,"acknowledgedPatientAccessWidening":false}"#;
 
@@ -54,9 +45,9 @@ async fn gate_status(g: &AuthorizationServer, token: &str) -> StatusCode {
 }
 
 /// A browser signed in as the Owner on the server's own device, and the
-/// Authorization app's token minted under its session: the caller of a
-/// reset, as the app is. Returns the session's token, its `sid` and the app's
-/// token.
+/// Authorization app's token minted under its session, holding the scopes
+/// the server's own row for the app allows: the caller of a reset, as the
+/// app is. Returns the session's token, its `sid` and the app's token.
 async fn authorization_app_signed_in(
     g: &AuthorizationServer,
     db: &TestDb,
@@ -66,12 +57,14 @@ async fn authorization_app_signed_in(
         .as_str()
         .expect("a browser session's token names its sid")
         .to_owned();
-    let app_token = mint_token_under_session(
-        db,
-        AUTHORIZATION_APP_CLIENT_ID,
-        AUTHORIZATION_APP_SCOPES,
-        Some(&sid),
-    );
+    let app_scopes = store_handle(db)
+        .read(|tx| tx.client_by_id(AUTHORIZATION_APP_CLIENT_ID))
+        .unwrap()
+        .expect("the host ensures the Authorization app's client")
+        .allowed_scopes;
+    let app_scopes: Vec<&str> = app_scopes.iter().map(String::as_str).collect();
+    let app_token =
+        mint_token_under_session(db, AUTHORIZATION_APP_CLIENT_ID, &app_scopes, Some(&sid));
     (session_token, sid, app_token)
 }
 
