@@ -1,3 +1,8 @@
+import {
+  displayName as displayNameOfNames,
+  type PatientMinimal,
+} from '@wildflowerhealthio/fhir-r4/patient-minimal'
+
 /**
  * One patient a page offers to choose, as every control here shows them. The
  * page that read the patients builds these; the controls read nothing.
@@ -16,6 +21,16 @@ interface PatientOption {
   readonly birthDate?: string
 }
 
+/**
+ * The option a page shows `patient` as: its display name, else its id, and
+ * its birth date when the record has one.
+ */
+const patientOptionOf = (patient: PatientMinimal.Type): PatientOption => ({
+  id: patient.id,
+  displayName: displayNameOfNames(patient.name) ?? patient.id,
+  ...(patient.birthDate === null ? {} : { birthDate: patient.birthDate }),
+})
+
 /** How a birth date is said beside a patient's name: `born YYYY-MM-DD`. */
 const bornLineOf = (birthDate: string): string => `born ${birthDate}`
 
@@ -26,5 +41,5 @@ const patientOptionLineOf = ({
 }: Pick<PatientOption, 'displayName' | 'birthDate'>): string =>
   birthDate === undefined ? displayName : `${displayName} · ${bornLineOf(birthDate)}`
 
-export { bornLineOf, patientOptionLineOf }
+export { bornLineOf, patientOptionLineOf, patientOptionOf }
 export type { PatientOption }

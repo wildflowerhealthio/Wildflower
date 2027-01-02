@@ -14,13 +14,17 @@ reads over a SMART connection.
   `Name · born YYYY-MM-DD` or the name alone, and `bornLineOf` its
   `born YYYY-MM-DD`. `smart-app-react`'s patient line and picker rows say
   both through them.
+  `patientOptionOf` makes the option of a patient a page has read
+  (`fhir-r4/patient-minimal`'s `PatientMinimal`): its display name, else
+  its id, and its birth date when the record has one.
 - `PatientRadioGroup({ legend, patients, value, onChange, onChooseNoPatient? })`
   — pick one patient. With `onChooseNoPatient` the radios lead with "No
   patient", chosen while `value` is `null`; without it nothing is chosen
   until a patient is.
-- `PatientChecklist({ label, patients, value, fixedPatientIds, fixedReason?, onChange })`
+- `PatientChecklist({ label, patients, value, fixedPatientIds, fixedReasonOf?, onChange })`
   — tick any number of patients. `fixedPatientIds` names those whose ticks
-  are on and can't be taken off, and `fixedReason` says why on each of them.
+  are on and can't be taken off, and `fixedReasonOf` says why on each one's
+  row, so two patients can be fixed for different reasons.
   `onChange` gets the ticked ids in `patients`' order, and only ids the
   checklist shows.
 

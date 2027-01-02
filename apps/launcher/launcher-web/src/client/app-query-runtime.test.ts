@@ -146,7 +146,10 @@ describe('apiTransport', () => {
     await runAuthed(Effect.either(saveHomeScreen(Option.some(storedHomeScreen), homeScreen)))
     await runAuthed(
       Effect.either(
-        launchSetUpApp({ softwareId: 'an-app', launchPage: 'https://app.example/launch' })
+        launchSetUpApp(Option.none(), {
+          softwareId: 'an-app',
+          launchPage: 'https://app.example/launch',
+        })
       )
     )
     await runAuthed(Effect.either(readServerSupport))

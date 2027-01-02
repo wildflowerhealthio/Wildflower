@@ -54,7 +54,20 @@ Security Policy (below).
   It gives the card the server's patients (`src/use-patient-search.ts`), read
   only when `consentListsPatients` says the card can list them. When the
   launch names the patient, it gives the card their name too
-  (`src/use-launch-patient-name-read.ts`). Once decided, it leaves for the
+  (`src/use-launch-patient-name-read.ts`). When the app's standing grant is
+  limited to specific patients, it reads them by id in one search
+  (`searchPatientsByIds` in `src/patient-reads.ts`, FHIR
+  `GET /Patient?_id=a,b&_count=2`), once for as long as the page is open,
+  so each has a named row on the checklist even beyond the first 20. A read
+  that got no answer, a `5xx`, a `408` or a `429` is tried three more times;
+  any other failure ends at once, and a failed read is not sent again on
+  focus. Until the search answers, the card offers the sign-in for nobody.
+  One it answers without is marked "couldn't be found or read" and no
+  sign-in is for them; when it fails the card says it couldn't read the
+  names. The consent itself is read again on window focus: the card keeps
+  only what was chosen on it, so a grant revoked meanwhile takes its patients
+  out of what Allow sends.
+  Once decided, it leaves for the
   callback the decision's answer carries, only an http(s) one
   (`src/client-callback.ts`). With `then=back` it leaves for no callback (the
   wait page in the browser that made the request finishes the flow): it shows
@@ -164,9 +177,10 @@ Security Policy (below).
   card and the device card offer, searched as the Owner types through
   `src/patient-reads.ts` (FHIR `GET /Patient?name=`, its answer read with
   `fhir-r4/patient-minimal`'s `LoosePatientSearchset.Schema`: each hit a
-  `PatientMinimal`, an entry that doesn't read left out). With no name typed it lists the server's first 20, which
-  is what the consent card's patient limit checklist shows. A card that asks
-  for no patient reads none.
+  `PatientMinimal`, an entry that doesn't read left out). With no name typed it lists the server's first 20
+  by family name (`_sort=family`), which is what the consent card's patient
+  limit checklist shows; that list is read once for as long as the page is
+  open. A card that asks for no patient reads none.
 - `src/use-launch-patient-name-read.ts` — `useLaunchPatientNameRead`: the
   name of the patient a consent's launch names, read by id through
   `src/patient-reads.ts` (FHIR `GET /Patient/{id}`) as the card's

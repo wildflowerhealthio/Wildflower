@@ -18,7 +18,12 @@ import { useEffect, useState, type JSX } from 'react'
 
 import { followableClientCallback } from '../client-callback.ts'
 import { DecidedThenBack } from '../decided-then-back.tsx'
-import { useLaunchPatientNameRead } from '../use-launch-patient-name-read.ts'
+import { searchPatientsByIds } from '../patient-reads.ts'
+import {
+  mightYetSucceed,
+  NAME_READ_RETRIES,
+  useLaunchPatientNameRead,
+} from '../use-launch-patient-name-read.ts'
 import { usePatientSearch } from '../use-patient-search.ts'
 import styles from './consent-page.module.css'
 
@@ -133,8 +138,9 @@ const askOwner = (
  * Everything goes through `runAuthed` on the browser session: the
  * consent read and the decision through the authorization API, and the
  * patients through FHIR: the search through `GET /Patient`, so it lists
- * exactly the patients the Owner's token may read, and the patient a launch
- * names through `GET /Patient/{id}`.
+ * exactly the patients the Owner's token may read; the patient a launch
+ * names through `GET /Patient/{id}`; and the patients the app's grant
+ * already admits through one `GET /Patient?_id=…`.
  */
 const ConsentPage = ({
   requestId,
@@ -240,8 +246,9 @@ interface DecidableConsentProps {
 /**
  * The card for a consent this browser can decide. When the launch names the
  * patient, the card is given their name, read by id; and, when it can list
- * them (`consentListsPatients`), the server's patients. A reader who can't
- * allow the request is shown no patient, so none is read.
+ * them (`consentListsPatients`), the server's patients, and those the app's
+ * grant already admits, read by id in one search. A reader who can't allow
+ * the request is shown no patient, so none is read.
  */
 const DecidableConsent = ({
   consent,
@@ -263,6 +270,28 @@ const DecidableConsent = ({
     launchBoundPatient,
     enabled: showsPatient,
   })
+  // The patients the app's grant already admits have rows on the card's
+  // checklist whether or not the list above reaches them, so they are read
+  // by id. Until that read lands, and if it fails, the card names them by id.
+  // Like the list, it is read once for as long as the page is open, failed
+  // or not: while it is out the card offers the sign-in for nobody, so a
+  // read started again behind the Owner would take their pick off the card.
+  const standingLimit = consent.standingPatientAccess?.patientLimit
+  const alreadyAllowedIds = standingLimit?.kind === 'patients' ? standingLimit.ids : []
+  const readsAlreadyAllowed =
+    showsPatient && consentListsPatients(consent) && alreadyAllowedIds.length > 0
+  const alreadyAllowedPatientsQuery = useQuery({
+    queryKey: ['authorization-pages', 'patients-by-id', alreadyAllowedIds],
+    queryFn: () => runAuthed(searchPatientsByIds(alreadyAllowedIds)),
+    enabled: readsAlreadyAllowed,
+    // As for the launch patient's name: a refusal or a body that doesn't
+    // read would come back the same, and Allow waits on this read.
+    retry: (failureCount, error) => failureCount < NAME_READ_RETRIES && mightYetSucceed(error),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
   return (
     <OAuthConsentCard
       consent={consent}
@@ -270,6 +299,14 @@ const DecidableConsent = ({
       patients={patients}
       patientSearch={patientSearch}
       launchPatientName={launchPatientName}
+      alreadyAllowedPatients={{
+        options: alreadyAllowedPatientsQuery.data ?? [],
+        // Pending, not loading: a read paused while the browser is offline
+        // hasn't answered, and the card takes an answer without a patient
+        // to mean the server has no record of them it could read.
+        loading: readsAlreadyAllowed && alreadyAllowedPatientsQuery.isPending,
+        error: alreadyAllowedPatientsQuery.error,
+      }}
       onDone={onDone}
       onAskOwner={onAskOwner}
     />

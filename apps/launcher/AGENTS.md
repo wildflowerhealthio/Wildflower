@@ -89,9 +89,22 @@ the host runs, in
     catalog and the set-up apps the page has read. Any app holding a
     wildcard scope can read and write this resource (#2039).
   - **Launching** (`launch/`): `launchSetUpApp` posts HALO's `$set-context`
-    with the app's `softwareId` as `appID` and answers its launch page with
-    `iss` (the signed-in FHIR base, `SignedInFhirBase`, which the composing
-    app provides) and the minted `launch` added, nothing else.
+    with the app's `softwareId` as `appID` and, when the launch is for a
+    patient, a `patient` reference to `Patient/<id>`, and answers its launch
+    page with `iss` (the signed-in FHIR base, `SignedInFhirBase`, which the
+    composing app provides) and the minted `launch` added, nothing else: the
+    patient is never in that URL. `readLaunchPatients` lists who a launch can
+    be for: the first page (`LAUNCH_PATIENTS_PAGE_SIZE`, 50) of the server's
+    `GET /Patient?_sort=family`, read with the session's bearer, so under
+    the launcher's `system/*.cruds`. The answer is read with `fhir-r4`'s
+    `LoosePatientSearchset`: each match decoded on its own as a
+    `PatientMinimal`, so one that doesn't read is left out and counted
+    (`droppedEntryCount`, which `readLaunchPatients` hands on beside the
+    patients) while the others are kept. The endpoint is the launcher's own
+    (`http-api-definition/patients.ts`), as every request of its goes through
+    an `HttpApi` client: `fhir-r4`'s typed `Patient` search declares no
+    `_sort`, and fails the whole searchset over one patient its strict
+    schema refuses.
   - **What the server serves** (`server-support.ts`): `readServerSupport`
     reads the SMART configuration's `registration_endpoint`, through which
     apps are set up on the server (by the App Catalog), so a server without
@@ -147,7 +160,38 @@ the host runs, in
     (`-launch.ts`, here or in a new tab, or through
     `/home/launch/$id` keyed by the entry's key, which opens an entry on the
     home screen, or the App Catalog for Settings' link, and says which case
-    any other key is). A bookmark is a plain link. Above the tiles, Home
+    any other key is). A bookmark is a plain link. Above the tiles, unless
+    arranging, Home asks who apps are opened for (`-launch-patient-picker.tsx`,
+    `patients-react`'s `PatientRadioGroup` under "Open apps for"): "No
+    patient", which a tab starts with, or one of the server's patients, by
+    name and birth date. The pick is React state in one
+    `PickedLaunchPatientProvider` (`launch-patient/`), which
+    `launcher-web`'s `/_auth/home` layout puts over Home and
+    `/home/launch/$id` for the signed-in server, whose FHIR base its loader
+    reads, keyed by that base. Pages read and change it with `usePickedLaunchPatient`, and a
+    launch is handed it (`LaunchContext`'s `launchPatient`) and sends its id.
+    Underneath, the provider keeps it in the tab's `sessionStorage` for that
+    FHIR base, as the option it was shown as, only so a reload or a sign-in
+    round trip keeps it (`picked-launch-patient.ts` alone reads and writes
+    it there); never in the stored home screen, so it lasts until the tab
+    closes or signs out. Kept text whose `id` is no FHIR id, or is dots
+    alone, reads as no pick. A tab that starts with storage of its own
+    (right-click → "Open in new tab") starts with "No patient". Only a
+    patient whose id a launch can send is offered (`PickableLaunchPatient`,
+    `fhir-r4`'s `IdSchema` and not dots alone). The patients read are cached by FHIR base, and a failed read
+    is tried once more, as far as the launcher's query client would try it
+    at all (never for a 401 or a 403 missing a scope). While
+    they are being read Home says so; when they can't be read it says
+    "Couldn’t read the patients on your server. Apps still open for …." (the
+    patient picked, or "with no patient") with Read the patients again,
+    unless an earlier read is still shown; either way the choice still offers "No patient" and the patient already
+    picked. A long list scrolls within itself, so the tiles stay in reach,
+    and a full page says "Only the first 50 patients on your server are
+    listed." Patients the server listed that don't read as a patient, or
+    whose id a launch can't send, are counted beneath the list ("1 patient
+    on your server can’t be listed here."), never left out unsaid. A server with no
+    patient gets a sentence in place of the choice. A bookmark gets no
+    patient: nothing is launched for it. Above the tiles, Home
     offers each app set up on the server that the home screen neither shows
     nor keeps off (`-offered-apps.tsx`): its icon, "… is set up on your
     server. Add it to your home screen?", then Add to home screen or No,

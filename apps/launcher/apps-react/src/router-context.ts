@@ -4,6 +4,7 @@ import { ClientRegistrationHttpApiClient } from '@wildflowerhealthio/app-catalog
 import type { SignedInFhirBase } from '@wildflowerhealthio/apps-core-js'
 import {
   HomeScreenHttpApiClient,
+  PatientsHttpApiClient,
   ServerSupportHttpApiClient,
   SetContextHttpApiClient,
 } from '@wildflowerhealthio/apps-core-js/clients'
@@ -21,6 +22,7 @@ type SliceServices =
   | ClientRegistrationHttpApiClient
   | CryptoRandom
   | HomeScreenHttpApiClient
+  | PatientsHttpApiClient
   | ServerSupportHttpApiClient
   | SetContextHttpApiClient
 
@@ -47,7 +49,8 @@ interface RouterContext {
 /**
  * The slice's clients, over the composing app's `HttpClient`, which sends
  * them to the session's server with its bearer: the server's list of
- * clients among them, which says what apps are set up. And the platform's
+ * clients among them, which says what apps are set up, and its patients,
+ * whom an app can be opened for. And the platform's
  * Web Crypto, which mints a bookmark's id.
  */
 const sliceRuntimeLayer: Layer.Layer<
@@ -58,6 +61,7 @@ const sliceRuntimeLayer: Layer.Layer<
   AuthorizationServerHttpApiClient.layer,
   ClientRegistrationHttpApiClient.layer,
   HomeScreenHttpApiClient.layer,
+  PatientsHttpApiClient.layer,
   ServerSupportHttpApiClient.layer,
   SetContextHttpApiClient.layer,
   cryptoRandomLayerFromWebCrypto(globalThis.crypto)

@@ -36,11 +36,12 @@ const minted = parametersOf(
   }
 )
 
+/** A launch of the Server Docs, at `launchPage`, for no patient. */
 const launchOf = (launchPage: string): ReturnType<typeof launchSetUpApp> =>
-  launchSetUpApp({ softwareId: SERVER_DOCS_ID, launchPage })
+  launchSetUpApp(Option.none(), { softwareId: SERVER_DOCS_ID, launchPage })
 
 describe('launchSetUpApp', () => {
-  it('posts the app’s softwareId as appID, in a Parameters, to $set-context at the FHIR base', async () => {
+  it('posts the app’s softwareId as appID alone, in a Parameters, to $set-context at the FHIR base', async () => {
     const { requests } = await runAgainstServer(
       launchOf('https://server-docs.wildflowerhealth.io/'),
       () => ({
@@ -61,6 +62,30 @@ describe('launchSetUpApp', () => {
         },
       },
     ])
+  })
+
+  it('sends the patient a launch is for as a patient reference, and keeps it out of the URL that opens the app', async () => {
+    const { outcome, requests } = await runAgainstServer(
+      launchSetUpApp(Option.some('lovelace'), {
+        softwareId: SERVER_DOCS_ID,
+        launchPage: 'https://server-docs.wildflowerhealth.io/',
+      }),
+      () => ({ status: 200, body: minted })
+    )
+    expect({ outcome, bodies: requests.map(({ body }) => body) }).toEqual({
+      outcome: Either.right(
+        'https://server-docs.wildflowerhealth.io/?iss=https%3A%2F%2Fruth.wildflower.example&launch=minted-launch'
+      ),
+      bodies: [
+        {
+          resourceType: 'Parameters',
+          parameter: [
+            { name: 'appID', valueString: SERVER_DOCS_ID },
+            { name: 'patient', valueReference: { reference: 'Patient/lovelace' } },
+          ],
+        },
+      ],
+    })
   })
 
   it('answers the launch page with iss and the minted launch, after any query it has', async () => {

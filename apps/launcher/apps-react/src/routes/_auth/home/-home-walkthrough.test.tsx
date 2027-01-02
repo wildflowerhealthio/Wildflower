@@ -15,10 +15,15 @@ import { DateTime, Layer, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { HOME_SCREEN_QUERY_KEY } from '../../../home-screen/home-screen-query.ts'
+import { PickedLaunchPatientProvider } from '../../../launch-patient/picked-launch-patient-provider.tsx'
 import type { RunAuthed } from '../../../router-context.ts'
 import { routeTree } from '../../../routeTree.gen.ts'
 import { SET_UP_APPS_QUERY_KEY } from '../../../set-up-apps/set-up-apps-query.ts'
-import { FIRST_HOME_SCREEN, serverCatalogSetUpApps } from '../../../stub-server.test-helpers.tsx'
+import {
+  FIRST_HOME_SCREEN,
+  SERVER_ORIGIN,
+  serverCatalogSetUpApps,
+} from '../../../stub-server.test-helpers.tsx'
 import {
   appTileAnchor,
   LAUNCHER_WALKTHROUGH_ID,
@@ -84,7 +89,10 @@ const renderHomeAt = (
   })
   render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      {/* As the launcher's home layout holds it over Home. */}
+      <PickedLaunchPatientProvider fhirBaseUrl={SERVER_ORIGIN}>
+        <RouterProvider router={router} />
+      </PickedLaunchPatientProvider>
     </QueryClientProvider>
   )
   return history

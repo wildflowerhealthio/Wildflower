@@ -1,11 +1,7 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
 import type { HttpClientError } from '@effect/platform'
-import {
-  LoosePatientSearchset,
-  PatientMinimal,
-  displayName,
-} from '@wildflowerhealthio/fhir-r4/patient-minimal'
-import type { PatientOption } from '@wildflowerhealthio/patients-react'
+import { LoosePatientSearchset, PatientMinimal } from '@wildflowerhealthio/fhir-r4/patient-minimal'
+import { patientOptionOf, type PatientOption } from '@wildflowerhealthio/patients-react'
 import { Effect } from 'effect'
 import type { ParseResult } from 'effect'
 
@@ -13,44 +9,48 @@ import type { ParseResult } from 'effect'
 const PATIENT_SEARCH_PAGE_SIZE = 20
 
 /**
- * The option a card shows `patient` as: its display name, else its id, and
- * its birth date when the record has one.
+ * The patients a FHIR `GET /Patient` search with `searchParams` finds, as
+ * patient-picker options, on whatever session the `HttpClient` carries.
  */
-const patientOptionOf = (patient: PatientMinimal.Type): PatientOption => ({
-  id: patient.id,
-  displayName: displayName(patient.name) ?? patient.id,
-  ...(patient.birthDate === null ? {} : { birthDate: patient.birthDate }),
-})
-
-/**
- * The server's patients whose name matches `name` (FHIR `GET /Patient?name=`),
- * as patient-picker options, on whatever session the `HttpClient` carries. An
- * empty `name` lists the server's first patients. The search reads every
- * patient the session's token may read, not only those the request names.
- */
-const searchPatientsByName = (
-  name: string
+const searchPatients = (
+  searchParams: Readonly<Record<string, string>>
 ): Effect.Effect<
   readonly PatientOption[],
   HttpClientError.HttpClientError | ParseResult.ParseError,
   HttpClient.HttpClient
-> => {
-  const trimmedName = name.trim()
-  const pageSize = { _count: String(PATIENT_SEARCH_PAGE_SIZE) }
-  const request = HttpClientRequest.get('/Patient').pipe(
-    HttpClientRequest.acceptJson,
-    HttpClientRequest.setUrlParams(
-      trimmedName === '' ? pageSize : { ...pageSize, name: trimmedName }
+> =>
+  Effect.flatMap(HttpClient.HttpClient, (client) =>
+    HttpClient.filterStatusOk(client).execute(
+      HttpClientRequest.get('/Patient').pipe(
+        HttpClientRequest.acceptJson,
+        HttpClientRequest.setUrlParams(searchParams)
+      )
     )
-  )
-  return Effect.flatMap(HttpClient.HttpClient, (client) =>
-    HttpClient.filterStatusOk(client).execute(request)
   ).pipe(
     Effect.flatMap(HttpClientResponse.schemaBodyJson(LoosePatientSearchset.Schema)),
     Effect.map(({ patients }) => patients.map(patientOptionOf)),
     Effect.scoped
   )
+
+/**
+ * The server's patients whose name matches `name` (FHIR `GET /Patient?name=`).
+ * An empty `name` lists the server's first patients, by family name. The
+ * search reads every patient the session's token may read, not only those
+ * the request names.
+ */
+const searchPatientsByName = (name: string): ReturnType<typeof searchPatients> => {
+  const trimmedName = name.trim()
+  // By family name, as the launcher's Home lists them, so the two lists agree.
+  const firstPage = { _count: String(PATIENT_SEARCH_PAGE_SIZE), _sort: 'family' }
+  return searchPatients(trimmedName === '' ? firstPage : { ...firstPage, name: trimmedName })
 }
+
+/**
+ * The patients with the ids `patientIds` (FHIR `GET /Patient?_id=a,b,c`), in
+ * one search: those of them the session's token may read.
+ */
+const searchPatientsByIds = (patientIds: readonly string[]): ReturnType<typeof searchPatients> =>
+  searchPatients({ _id: patientIds.join(','), _count: String(patientIds.length) })
 
 /**
  * The patient `patientId` (FHIR `GET /Patient/{id}`), as a patient-picker
@@ -75,4 +75,4 @@ const readPatientById = (
     Effect.scoped
   )
 
-export { readPatientById, searchPatientsByName }
+export { readPatientById, searchPatientsByIds, searchPatientsByName }
