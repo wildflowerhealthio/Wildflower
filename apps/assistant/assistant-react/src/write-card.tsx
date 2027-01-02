@@ -57,6 +57,15 @@ const ChangedFields = ({ fields }: { readonly fields: readonly FieldDiff[] }): J
 )
 
 /**
+ * Scroll `element` into view as it mounts, as little as will show it: the
+ * decline step's buttons, which replace a shorter row and would otherwise
+ * open below the conversation's edge. Stable, so it runs once per mount.
+ */
+const bringIntoView = (element: HTMLElement | null): void => {
+  element?.scrollIntoView({ block: 'nearest' })
+}
+
+/**
  * Approve and Decline; Decline opens an optional reason, above the buttons,
  * and asks again before declining.
  */
@@ -108,7 +117,7 @@ const WriteCardActions = ({
           }}
         />
       </div>
-      <div className={styles['write-card__actions']}>
+      <div ref={bringIntoView} className={styles['write-card__actions']}>
         <button
           type="button"
           className="button-2 outline"

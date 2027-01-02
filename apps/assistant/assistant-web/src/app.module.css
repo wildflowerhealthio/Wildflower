@@ -24,3 +24,43 @@
 .patient-line {
   margin-bottom: var(--space-9);
 }
+
+/*
+ * While the chat is mounted the page is the window's height: the brand bar
+ * and the title keep their place, the chat takes the rest, and its
+ * conversation scrolls inside it. A window shorter than the chat needs (its
+ * key setup, or a conversation at its least height) lets the page scroll as
+ * before. `dvh` follows the browser's toolbars and, with
+ * `interactive-widget=resizes-content`, the on-screen keyboard in Chromium and
+ * Firefox on Android (iOS Safari lays the keyboard over the page). The height is
+ * set on `#root` because the brand bar is `SmartAppRoot`'s, drawn beside
+ * `.app` rather than in it, and only their shared parent can divide the
+ * window between them. Printed, the page is as long as the chat.
+ */
+:global(#root):has(.chat) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.app:has(> .chat) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  /* As wide as outside a flex column: the window, less the inline padding. */
+  width: calc(100% - 2 * var(--space-7));
+  min-height: 0;
+  padding-bottom: var(--space-7);
+}
+
+.chat {
+  flex: 1;
+  min-height: 0;
+}
+
+@media print {
+  :global(#root):has(.chat) {
+    display: block;
+    height: auto;
+  }
+}

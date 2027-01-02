@@ -26,7 +26,10 @@ import { AssistantChat } from '@wildflowerhealthio/assistant-react'
 | `environment`   | `AssistantEnvironment`, optional         | The storage and Claude API the chat runs against. Defaults to `BROWSER_ENVIRONMENT` (`BrowserStorage.layer` over the page's storage, the real API); tests pass `memoryStorage()`'s layer and a stub. |
 
 Any other `<div>` prop (`className`, `id`, `aria-*`, `data-*`) goes to the
-root `<div>`.
+root `<div>`, a flex column. Give it a bounded height (a flex item with
+`min-height: 0`, say) and the chat keeps to it: the conversation is the one
+part that scrolls, and the composer stays at the bottom. Unbounded, the chat
+is as tall as its conversation.
 
 `patient`'s kinds are `smart-app-react`'s `PatientChoice`'s, holding the
 chosen patient's `Patient` record, whose name and birth date the system

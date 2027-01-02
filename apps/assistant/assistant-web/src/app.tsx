@@ -115,6 +115,7 @@ const PatientChat = ({
     )),
     Match.when({ kind: 'all-patients' }, () => (
       <AssistantChat
+        className={styles.chat}
         fhirBaseUrl={fhirBaseUrl}
         patient={{ kind: 'all-patients' }}
         grantedScopes={grantedScopes}
@@ -157,6 +158,7 @@ const OnePatientChat = ({
   }
   return (
     <AssistantChat
+      className={styles.chat}
       fhirBaseUrl={fhirBaseUrl}
       patient={{ kind: 'patient', patient }}
       grantedScopes={grantedScopes}

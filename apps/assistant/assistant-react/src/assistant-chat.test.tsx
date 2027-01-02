@@ -16,26 +16,40 @@ import {
 } from '@wildflowerhealthio/assistant-core-js/test-helpers'
 import { answerJson, bundleOf } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
 import { Deferred, Effect, Layer, Option } from 'effect'
-import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
   GOOD_KEY,
   keepChatIn,
   keptChatIn,
+  layOutScrolling,
   type RenderedChat,
   renderChat,
   stubDialogMethods,
+  type ScrollLayout,
+  stubResizeObservers,
+  type StubResizeObservers,
+  stubScrollIntoView,
 } from './assistant-chat.test-helpers.ts'
 
 let restoreDialogMethods: () => void = () => undefined
+let resizeObservers: StubResizeObservers = { resize: () => undefined }
+let scrollIntoView: ReturnType<typeof stubScrollIntoView> = {
+  scrolledIntoView: [],
+  restore: () => undefined,
+}
 
 beforeEach(() => {
   restoreDialogMethods = stubDialogMethods()
+  resizeObservers = stubResizeObservers()
+  scrollIntoView = stubScrollIntoView()
 })
 
 afterEach(() => {
   cleanup()
   restoreDialogMethods()
+  scrollIntoView.restore()
+  vi.unstubAllGlobals()
 })
 
 const keptKey = Option.some(GOOD_KEY)
@@ -290,6 +304,393 @@ describe('AssistantChat turns', () => {
     renderChat({ keptKey, storage })
 
     return screen.findByText('Kept question')
+  })
+})
+
+describe('AssistantChat conversation', () => {
+  /** The chat's scrolling conversation, once the chat has opened. */
+  const conversationRegion = async (): Promise<HTMLElement> => {
+    await screen.findByLabelText('Message')
+    return screen.getByRole('region', { name: 'Conversation' })
+  }
+
+  /** The transcript `conversation` scrolls: the first list in it, as a write card holds lists of its own. */
+  const transcriptIn = (conversation: HTMLElement): HTMLElement =>
+    within(conversation).getAllByRole('list')[0]
+
+  /** `conversation` laid out 400 tall over 1000, then a message sent: it is at the bottom, at 600. */
+  const sentInto = async (conversation: HTMLElement): Promise<ScrollLayout> => {
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    await ask(userEvent.setup(), 'How are my labs?')
+    return layout
+  }
+
+  /** A reply proposing a new weight, which holds the turn on its write card. */
+  const weightProposal = messageOf({
+    content: [
+      toolUseBlock('call-1', 'create_record', {
+        resource: {
+          resourceType: 'Observation',
+          status: 'final',
+          code: { text: 'Weight' },
+          subject: { reference: 'Patient/p1' },
+        },
+      }),
+    ],
+    stopReason: 'tool_use',
+  })
+
+  it('should hold the transcript in a labelled, focusable region, before the notices and the composer', async () => {
+    renderChat({ keptKey })
+
+    const conversation = await conversationRegion()
+
+    expect(within(conversation).getByRole('list')).toBeDefined()
+    expect(conversation.tabIndex).toBe(0)
+    expect(
+      conversation.compareDocumentPosition(screen.getByLabelText('Message')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it('should open at the bottom, and keep to it as the region resizes', async () => {
+    renderChat({ keptKey })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+
+    resizeObservers.resize(conversation)
+    const opened = conversation.scrollTop
+    layout.growTo(1500)
+    resizeObservers.resize(conversation)
+
+    expect({ opened, resized: conversation.scrollTop }).toEqual({ opened: 600, resized: 1100 })
+  })
+
+  it('should follow a reply as it streams in', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+
+    layout.growTo(1500)
+    reply.send(textDelta('Your labs '))
+    await screen.findByText('Your labs')
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should follow the last text when it arrives with the end of the reply', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+
+    layout.growTo(1500)
+    reply.send(textDelta('Steady.'))
+    reply.finish(messageOf({ content: [textBlock('Steady.')], stopReason: 'end_turn' }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Send' })).toBeDefined()
+    })
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should follow the note a reply cut off at its output limit ends with', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+    reply.send(textDelta('Your labs '))
+    await screen.findByText('Your labs')
+
+    layout.growTo(1500)
+    reply.finish(messageOf({ content: [textBlock('Your labs')], stopReason: 'max_tokens' }))
+    await screen.findByText('Claude reached its output limit and stopped partway.')
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should follow a proposed change as its card arrives', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+
+    layout.growTo(1500)
+    reply.finish(weightProposal)
+    await screen.findByRole('region', { name: 'Create Observation' })
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should keep following when its own scroll is reported after more content arrived', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+
+    layout.growTo(1500)
+    conversation.dispatchEvent(new Event('scroll'))
+    reply.send(textDelta('Your labs '))
+    await screen.findByText('Your labs')
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  /** Stream `text` as the reply's next delta, and let the transcript report its growth. */
+  const streamed = async (
+    reply: ReturnType<typeof heldReply>,
+    conversation: HTMLElement,
+    text: string
+  ): Promise<void> => {
+    reply.send(textDelta(text))
+    await screen.findByText(text, { exact: false })
+    resizeObservers.resize(transcriptIn(conversation))
+  }
+
+  it.each([
+    { scrolledTo: 200, by: 'far' },
+    { scrolledTo: 590, by: 'ten pixels' },
+  ])(
+    'should stay where the reader scrolled up to, $by, as a reply streams in',
+    async ({ scrolledTo }) => {
+      const reply = heldReply()
+      renderChat({ keptKey, replies: [reply] })
+      const conversation = await conversationRegion()
+      const layout = await sentInto(conversation)
+
+      layout.readerScrollsTo(scrolledTo)
+      layout.growTo(1500)
+      await streamed(reply, conversation, 'Your labs')
+
+      expect(conversation.scrollTop).toBe(scrolledTo)
+    }
+  )
+
+  it('should follow again once the reader scrolls back near the bottom', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+    layout.readerScrollsTo(200)
+
+    layout.readerScrollsTo(590)
+    layout.growTo(1500)
+    await streamed(reply, conversation, 'Your labs')
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should keep following through later deltas at the bottom', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+
+    layout.growTo(1500)
+    await streamed(reply, conversation, 'Your labs')
+    layout.growTo(2000)
+    await streamed(reply, conversation, 'look steady')
+
+    expect(conversation.scrollTop).toBe(1600)
+  })
+
+  it('should stay where a fold was opened mid-stream through later deltas', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+
+    layout.growTo(1500)
+    resizeObservers.resize(transcriptIn(conversation))
+    layout.growTo(1600)
+    await streamed(reply, conversation, 'Your labs')
+    resizeObservers.resize(conversation)
+
+    expect(conversation.scrollTop).toBe(600)
+  })
+
+  it('should follow again once the reader scrolls past an opened fold to the bottom', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+    layout.growTo(1500)
+    resizeObservers.resize(transcriptIn(conversation))
+
+    layout.readerScrollsTo(1100)
+    layout.growTo(1600)
+    await streamed(reply, conversation, 'Your labs')
+
+    expect(conversation.scrollTop).toBe(1200)
+  })
+
+  it('should stay put when the reader scrolls down into an opened fold but not to the bottom', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+    layout.growTo(1500)
+    resizeObservers.resize(transcriptIn(conversation))
+
+    layout.readerScrollsTo(800)
+    layout.growTo(1600)
+    await streamed(reply, conversation, 'Your labs')
+
+    expect(conversation.scrollTop).toBe(800)
+  })
+
+  it('should keep following when the content shrinks beneath the bottom, as a fold closes', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+
+    layout.growTo(800)
+    resizeObservers.resize(transcriptIn(conversation))
+    layout.growTo(1500)
+    await streamed(reply, conversation, 'Your labs')
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should stay put when the content shrinks while the reader is scrolled up', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+    layout.readerScrollsTo(200)
+
+    layout.growTo(800)
+    resizeObservers.resize(transcriptIn(conversation))
+    layout.growTo(1500)
+    await streamed(reply, conversation, 'Your labs')
+
+    expect(conversation.scrollTop).toBe(200)
+  })
+
+  it('should stay put when the region resizes while the reader is scrolled up', async () => {
+    renderChat({ keptKey })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    resizeObservers.resize(conversation)
+    layout.readerScrollsTo(200)
+
+    layout.growTo(1500)
+    resizeObservers.resize(conversation)
+
+    expect(conversation.scrollTop).toBe(200)
+  })
+
+  it('should stay put when the region resizes after a fold was opened at the bottom', async () => {
+    renderChat({ keptKey })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    resizeObservers.resize(conversation)
+
+    layout.growTo(1500)
+    resizeObservers.resize(transcriptIn(conversation))
+    resizeObservers.resize(conversation)
+
+    expect(conversation.scrollTop).toBe(600)
+  })
+
+  it('should stay put when the reader opens a fold at the bottom between turns', async () => {
+    const user = userEvent.setup()
+    renderChat({
+      keptKey,
+      replies: [
+        scriptedReply(
+          [thinkingDelta('Checking.'), textDelta('Steady.')],
+          messageOf({
+            content: [thinkingBlock('Checking.'), textBlock('Steady.')],
+            stopReason: 'end_turn',
+          })
+        ),
+      ],
+    })
+    const conversation = await conversationRegion()
+    await sentInto(conversation)
+    await screen.findByText('Steady.')
+
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    resizeObservers.resize(conversation)
+    layout.growTo(1500)
+    await user.click(screen.getByText('Thinking'))
+    resizeObservers.resize(transcriptIn(conversation))
+
+    expect(conversation.scrollTop).toBe(600)
+  })
+
+  it('should stay put when the reader opens a fold on a change waiting for their decision', async () => {
+    const user = userEvent.setup()
+    renderChat({ keptKey, replies: [scriptedReply([], weightProposal)] })
+    const conversation = await conversationRegion()
+    await ask(user, 'Record my weight')
+    const card = await screen.findByRole('region', { name: 'Create Observation' })
+
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    resizeObservers.resize(conversation)
+    layout.growTo(1500)
+    await user.click(within(card).getByText('JSON'))
+    resizeObservers.resize(transcriptIn(conversation))
+
+    expect(conversation.scrollTop).toBe(600)
+  })
+
+  it("should bring a change's decline step into view as it opens", async () => {
+    const user = userEvent.setup()
+    renderChat({ keptKey, replies: [scriptedReply([], weightProposal)] })
+    await conversationRegion()
+    await ask(user, 'Record my weight')
+    const card = await screen.findByRole('region', { name: 'Create Observation' })
+
+    await user.click(within(card).getByRole('button', { name: 'Decline' }))
+
+    const declineChange = within(card).getByRole('button', { name: 'Decline change' })
+    expect(scrollIntoView.scrolledIntoView).toEqual([declineChange.parentElement])
+  })
+
+  it("should keep the reader's place when the browser refuses the message", async () => {
+    const user = userEvent.setup()
+    const { local } = memoryStorage()
+    const session = BrowserStorage.refusingStore('sessionStorage')
+    renderChat({
+      keptKey,
+      replies: [replyWith('Never sent')],
+      storage: {
+        layer: Layer.merge(
+          Layer.succeed(BrowserStorage.Local, local),
+          Layer.succeed(BrowserStorage.Session, session)
+        ),
+        local,
+        session,
+      },
+    })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    resizeObservers.resize(conversation)
+    layout.readerScrollsTo(200)
+
+    await ask(user, 'Hello')
+    await screen.findByText("This browser won't keep your message in this tab, so it wasn't sent.")
+    layout.growTo(1100)
+    resizeObservers.resize(conversation)
+
+    expect(conversation.scrollTop).toBe(200)
+  })
+
+  it('should return to the bottom on send, wherever the reader had scrolled to', async () => {
+    const user = userEvent.setup()
+    renderChat({ keptKey, replies: [replyWith('Steady.')] })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    layout.readerScrollsTo(200)
+    layout.growTo(1500)
+
+    await ask(user, 'How are my labs?')
+
+    expect(conversation.scrollTop).toBe(1100)
   })
 })
 

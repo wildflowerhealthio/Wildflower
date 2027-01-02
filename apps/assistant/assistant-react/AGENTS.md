@@ -38,9 +38,20 @@ it under `PatientChoiceLine`; its props are in the
   `writesAwaitingDecision` while any is undecided), stoppable, and New
   chat.
 - `src/chat-view.tsx` — `ChatView`: the toolbar (`ModelPicker`,
-  `StyleChoice`, Settings), the `Transcript`, the one `aria-live="polite"`
-  line announcing a finished reply, `ChatNotices`, the `Composer`, and the
-  academic `ConfirmDialog` and `SettingsDialog`.
+  `StyleChoice`, Settings), the conversation (a focusable region labelled
+  "Conversation" holding the `Transcript`, the one part that scrolls), the
+  one `aria-live="polite"` line announcing a finished reply, `ChatNotices`,
+  the `Composer`, and the academic `ConfirmDialog` and `SettingsDialog`.
+- `src/use-follow-bottom.ts` — `useFollowBottom`, the conversation's
+  scrolling. Following means the view was at the bottom as the reader last
+  saw it. While it follows, the view keeps to the bottom whenever what the
+  transcript shows is new (the entries, the reply streaming in, the changes
+  waiting on the person) and whenever the region resizes. A fold opened or
+  closed shows nothing new: nothing scrolls, and following is read again
+  from where the view is, so a fold opened at the bottom stays put through
+  later replies. A scroll up that leaves the bottom stops it, scrolling back
+  to the bottom starts it again, and `followNext` (on every send the
+  browser keeps) brings it back.
 - `src/key-setup.tsx` — `KeySetup`: the password field, the line saying the
   key stays in this browser and only goes to Anthropic, "This key wasn't
   accepted", then "Save key".
@@ -67,7 +78,7 @@ it under `PatientChoiceLine`; its props are in the
   record's fields or the change field by field (Added / Changed / Removed,
   was → will be), the JSON in a closed `<details>`, then Decline and
   Approve; Decline opens an optional reason, above "Back" and "Decline
-  change". Once decided, the buttons give way to "Approved. Saving…" or
+  change", scrolled into view as they open. Once decided, the buttons give way to "Approved. Saving…" or
   "Declined.".
 - `src/reply-markdown.tsx` — `ReplyMarkdown`: `react-markdown` with
   `remark-gfm`.
@@ -109,6 +120,11 @@ it under `PatientChoiceLine`; its props are in the
   waiting-change line and turn failures sit above the composer; a write
   card's reason field above its buttons; the key setup's rejection sits above
   "Save key"; Forget key's failure above its button.
+- **The composer stays at the bottom.** Given a bounded height, the chat
+  keeps to it and only the conversation scrolls, down to a floor of a few
+  lines, below which the page scrolls instead; the notices and the
+  composer sit below it. The conversation never pulls a reader who has
+  scrolled up back down, except when they send.
 - **The style is fixed for the chat.** It can change only while the chat is
   empty; academic needs the confirmation each chat, and an empty chat is not
   kept, so a reload asks again.

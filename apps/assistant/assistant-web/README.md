@@ -49,7 +49,13 @@ aggregator-shell composition.
   one patient it waits for the `Patient` read the choice line makes
   (`patientQuery`, one cache entry for both) and passes the `Patient`
   record, whose name and birth date the system prompt states; for All
-  patients it mounts at once.
+  patients it mounts at once. While it is mounted the page is the window's
+  height (`100dvh`, with `interactive-widget=resizes-content` in
+  `index.html` so the on-screen keyboard shrinks it too, in Chromium and
+  Firefox on Android; iOS Safari lays the keyboard over the page) and does not
+  scroll: the brand bar, the title and the patient line stay put, and the
+  chat takes the rest. A window too short for the chat's floor, or for its
+  key setup, scrolls the page as before.
 
 ## Where the bundle is served
 

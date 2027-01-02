@@ -19,6 +19,7 @@ import {
 import { Scope } from '@wildflowerhealthio/scopes-core'
 import { Effect, Layer, Option, Redacted } from 'effect'
 import { createElement } from 'react'
+import { vi } from 'vite-plus/test'
 
 import { AssistantChat } from './assistant-chat.tsx'
 import type { AssistantEnvironment } from './assistant-environment.ts'
@@ -139,5 +140,148 @@ const stubDialogMethods = (): (() => void) => {
   }
 }
 
-export { GOOD_KEY, keepChatIn, keptChatIn, PLACE, renderChat, stubDialogMethods }
-export type { RenderedChat }
+/** Stand-ins for the `ResizeObserver` jsdom lacks, and the way to fire them. */
+interface StubResizeObservers {
+  /** `resized` changed size: every stand-in observing it is told, as a browser would tell it. */
+  readonly resize: (resized: Element) => void
+}
+
+/**
+ * Stand in for `ResizeObserver` as a global, until `vi.unstubAllGlobals()`;
+ * nothing changes size in jsdom, so a test calls `resize` where a browser
+ * would.
+ */
+const stubResizeObservers = (): StubResizeObservers => {
+  const observers = new Set<{
+    readonly observed: Set<Element>
+    readonly tell: (resized: Element) => void
+  }>()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class implements ResizeObserver {
+      readonly #observed = new Set<Element>()
+      readonly #self = {
+        observed: this.#observed,
+        tell: (resized: Element): void => {
+          this.#callback(
+            [
+              {
+                target: resized,
+                contentRect: new DOMRectReadOnly(),
+                borderBoxSize: [],
+                contentBoxSize: [],
+                devicePixelContentBoxSize: [],
+              },
+            ],
+            this
+          )
+        },
+      }
+      readonly #callback: ResizeObserverCallback
+      constructor(callback: ResizeObserverCallback) {
+        this.#callback = callback
+        observers.add(this.#self)
+      }
+      observe(target: Element): void {
+        this.#observed.add(target)
+      }
+      unobserve(target: Element): void {
+        this.#observed.delete(target)
+      }
+      disconnect(): void {
+        this.#observed.clear()
+        observers.delete(this.#self)
+      }
+    }
+  )
+  return {
+    resize: (resized) => {
+      for (const { observed, tell } of observers) if (observed.has(resized)) tell(resized)
+    },
+  }
+}
+
+/**
+ * Stand in for the `Element.scrollIntoView` jsdom lacks, recording each
+ * element it is called on; `restore` puts the original back.
+ */
+const stubScrollIntoView = (): {
+  readonly scrolledIntoView: readonly Element[]
+  readonly restore: () => void
+} => {
+  const scrolledIntoView: Element[] = []
+  const saved = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+  Element.prototype.scrollIntoView = function (this: Element): void {
+    scrolledIntoView.push(this)
+  }
+  return {
+    scrolledIntoView,
+    restore: () => {
+      if (saved === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+      else Object.defineProperty(Element.prototype, 'scrollIntoView', saved)
+    },
+  }
+}
+
+/** A scrolling region's layout, as a test moves it. */
+interface ScrollLayout {
+  /**
+   * The content becomes `scrollHeight` tall, as a streamed reply or an opened
+   * fold makes it; nothing scrolls, unless the content shrinks past the
+   * view, which the browser then brings to the new bottom.
+   */
+  readonly growTo: (scrollHeight: number) => void
+  /** The reader scrolls to `scrollTop`. */
+  readonly readerScrollsTo: (scrollTop: number) => void
+}
+
+/**
+ * Give `region` the layout jsdom leaves at zero: `clientHeight` tall showing
+ * content `scrollHeight` tall, scrolled to the top, with a `scrollTop` kept
+ * within the content as a browser keeps it. Every change of `scrollTop`,
+ * the page's or the reader's, is reported by a `scroll` event at once, where
+ * a browser reports it by the next frame.
+ */
+const layOutScrolling = (
+  region: HTMLElement,
+  { clientHeight, scrollHeight }: { readonly clientHeight: number; readonly scrollHeight: number }
+): ScrollLayout => {
+  let contentHeight = scrollHeight
+  let scrollTop = 0
+  Object.defineProperties(region, {
+    clientHeight: { configurable: true, get: () => clientHeight },
+    scrollHeight: { configurable: true, get: () => contentHeight },
+    scrollTop: {
+      configurable: true,
+      get: () => scrollTop,
+      set: (requested: number) => {
+        const scrolled = Math.min(Math.max(0, requested), Math.max(0, contentHeight - clientHeight))
+        if (scrolled === scrollTop) return
+        scrollTop = scrolled
+        region.dispatchEvent(new Event('scroll'))
+      },
+    },
+  })
+  return {
+    growTo: (grown) => {
+      contentHeight = grown
+      region.scrollTop = scrollTop
+    },
+    readerScrollsTo: (requested) => {
+      region.scrollTop = requested
+    },
+  }
+}
+
+export {
+  GOOD_KEY,
+  keepChatIn,
+  keptChatIn,
+  layOutScrolling,
+  PLACE,
+  renderChat,
+  stubDialogMethods,
+  stubResizeObservers,
+  stubScrollIntoView,
+}
+export type { RenderedChat, ScrollLayout, StubResizeObservers }
