@@ -1,6 +1,7 @@
 /*
  * The chat, top to bottom: the toolbar (model, style, settings), the
- * transcript, the lines about the chat, then the composer.
+ * conversation, the lines about the chat, then the composer. Given a height,
+ * the chat keeps to it and the conversation scrolls inside.
  */
 .assistant-chat {
   display: flex;

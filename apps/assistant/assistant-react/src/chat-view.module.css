@@ -8,3 +8,15 @@
 .chat-view__settings {
   margin-left: auto;
 }
+
+/*
+ * The one part of the chat that scrolls. It takes the height the toolbar,
+ * the notices and the composer leave, so in a bounded chat the composer
+ * stays at the bottom; unbounded, it is as tall as the transcript.
+ */
+.chat-view__conversation {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
