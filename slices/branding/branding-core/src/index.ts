@@ -39,6 +39,8 @@ export {
   TELEMETRY_CONSENT_COPY,
   WILDFLOWER_HOST_TELEMETRY_CONSENT_COPY,
 } from './telemetry-consent-copy.ts'
+export { isTitledApp, titledColumnOf } from './titled-column.ts'
+export type { TitledAppSectionId, TitledColumnSpec } from './titled-column.ts'
 export type {
   AcceptanceCopy,
   PolicyLinkCopy,

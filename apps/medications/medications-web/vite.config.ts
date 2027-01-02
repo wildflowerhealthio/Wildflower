@@ -33,7 +33,7 @@ export default defineConfig({
       routeFileIgnorePattern: '\\.(test|spec)\\.',
     }),
     react(),
-    launchPageFirstPaint({ arrivals: 'launch-arrivals' }),
+    launchPageFirstPaint({ arrivals: 'launch-arrivals', app: 'medications' }),
   ],
   // A dev build signs in with this port's root as its redirect, so the dev
   // server must hold exactly it. Run with

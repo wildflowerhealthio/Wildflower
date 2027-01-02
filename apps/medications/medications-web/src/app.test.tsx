@@ -202,6 +202,20 @@ describe('App', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  it('should draw the loading line alone while it connects', () => {
+    // Arrange
+    handshakeMock.mockReturnValue(connectingHandshake)
+
+    // Act
+    renderApp()
+
+    // Assert — no title or wrapper of its own: those are the app root's
+    // titled column, where the launch page's line already was
+    const loadingLine = screen.getByText('Loading…')
+    expect(loadingLine.parentElement?.childElementCount).toBe(1)
+    expect(loadingLine.parentElement?.parentElement).toBe(document.body)
+  })
+
   it('should not read MedicationRequests until the handshake resolves', () => {
     // Arrange
     handshakeMock.mockReturnValue(connectingHandshake)

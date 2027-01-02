@@ -49,6 +49,16 @@ offers the same choices; this package re-exports its preset groups.
   plugin in the app's Vite config), so the page is never blank while its
   script loads; a SMART app keeps it hidden on a visit that is no launch.
   `launch-page-first-paint.test.tsx` fails when the two are styled apart.
+- The titled column — an app's `<main>`: its title (its `APP_DESCRIPTIONS`
+  name) over the app, in a centred column of the app's width, both from
+  `branding-core`'s `titledColumnOf`. For an app with an entry there
+  `SmartAppRoot` draws the launch page in the column (`TitledLaunchPage`),
+  and the app itself once a sign-in comes back (`TitledColumn`; its
+  `columnClassName` lands on the `<main>`), and the app's `index.html` holds
+  the same page. From the first paint to the app's own page the title and
+  the column's edges keep their place, and the `Loading…` line under the
+  title gives way to the page. The steps for an app are in
+  [apps/AGENTS.md](../../apps/AGENTS.md#the-first-paint).
 - `openSmartAppPage(import.meta.url)`, its `SmartAppPage` (`history`,
   `basepath`), `SmartHandshakeGate({ connecting, children })`,
   `SignInLandingContext` (what the root provides the gate, for a test that
@@ -225,8 +235,10 @@ package, in an order that is load-bearing:
 - **A launch waits for the consent answer, then starts once.** On a
   `LaunchRequest` (`iss`, with or without an EHR's `launch`), `SmartAppRoot`
   renders `LaunchPage` (`BrandBar` over the `Loading…` line an app shows while
-  it connects; the line still moves where the app puts its title above it or a
-  wide window centres the app's page) inside the consent gate and a
+  it connects), or `TitledLaunchPage` for an app with a titled column (the
+  same line under the app's title, in its column, where the app's connecting
+  line will be; for any other app the line moves where the app puts a title
+  above it or a wide window centres its page), inside the consent gate and a
   `CrashReportingBoundary`, like the other branches, and signs in with
   `redirectForLaunchRequest` once it mounts, handing it the arrival it
   already parsed, so the URL is read for a launch once. A returning visitor's stored answer skips the dialog, so their

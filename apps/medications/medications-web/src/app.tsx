@@ -8,10 +8,8 @@ import {
 } from '@wildflowerhealthio/smart-app-react'
 import { type JSX, useState } from 'react'
 
-import { AppTitle } from './app-title.tsx'
 import { makePageStore } from './page-state.ts'
 import { buildRouter } from './router.ts'
-import styles from './app.module.css'
 
 /** Props for {@link App}. */
 interface AppProps {
@@ -51,12 +49,13 @@ function MedicationsRouter({ page, runtime }: MedicationsRouterProps): JSX.Eleme
 }
 
 /**
- * The redirect-target app: completes the SMART handshake and then hands the
- * page to its router: the patient picker at `/patients`, every patient's
- * tabs at the top level (`/medications`, `/calendar`, `/savings`), and one
- * patient's, Interactions among them, under `/patients/$patientId`. The
- * callback lands on `/`, which opens the route the launch started on, else
- * its patient's page, else the picker.
+ * The redirect-target app, which `SmartAppRoot` draws in its titled column:
+ * completes the SMART handshake and then hands the page to its router: the
+ * patient picker at `/patients`, every patient's tabs at the top level
+ * (`/medications`, `/calendar`, `/savings`), and one patient's, Interactions
+ * among them, under `/patients/$patientId`. The callback lands on `/`, which
+ * opens the route the launch started on, else its patient's page, else the
+ * picker.
  *
  * @remarks
  * The token exchange (`useSmartHandshake`) is a TanStack Query on the page's
@@ -65,18 +64,9 @@ function MedicationsRouter({ page, runtime }: MedicationsRouterProps): JSX.Eleme
  * client.
  */
 const App = ({ page }: AppProps): JSX.Element => (
-  <main className={styles['app']}>
-    <SmartHandshakeGate
-      connecting={
-        <>
-          <AppTitle />
-          <LoadingLine />
-        </>
-      }
-    >
-      {(runtime) => <MedicationsRouter page={page} runtime={runtime} />}
-    </SmartHandshakeGate>
-  </main>
+  <SmartHandshakeGate connecting={<LoadingLine />}>
+    {(runtime) => <MedicationsRouter page={page} runtime={runtime} />}
+  </SmartHandshakeGate>
 )
 
 export { App, type AppProps }

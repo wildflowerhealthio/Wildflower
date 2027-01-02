@@ -1,0 +1,13 @@
+/*
+ * TitledColumn: the padding of an app's page, in a column centred in the
+ * window. The column's `max-width` is the app's own, set inline. The title is
+ * tundra's `text-heading-3`; whatever the app draws starts close under it.
+ */
+.titled-column {
+  margin: 0 auto;
+  padding: var(--space-9) var(--space-7) var(--space-13);
+}
+
+.titled-column__header {
+  margin-bottom: var(--space-3);
+}

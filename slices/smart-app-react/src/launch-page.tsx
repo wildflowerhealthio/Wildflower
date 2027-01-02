@@ -1,7 +1,9 @@
+import type { TitledAppSectionId } from '@wildflowerhealthio/branding-core'
 import { BrandBar } from '@wildflowerhealthio/branding-react'
 import type { JSX } from 'react'
 
 import { LoadingLine } from './read-status-lines.tsx'
+import { TitledColumn } from './titled-column.tsx'
 import styles from './launch-page.module.css'
 
 /**
@@ -21,4 +23,21 @@ function LaunchPage(): JSX.Element {
   )
 }
 
-export { LaunchPage }
+/**
+ * The launch page of an app with a titled column: the slim `BrandBar` over
+ * the app's {@link TitledColumn}, holding the loading line where the app's
+ * own connecting line will be. The sign-in comes back to the app, which
+ * draws the same column, so the page it arrives on moves nothing.
+ */
+function TitledLaunchPage({ app }: { readonly app: TitledAppSectionId }): JSX.Element {
+  return (
+    <>
+      <BrandBar />
+      <TitledColumn app={app}>
+        <LoadingLine />
+      </TitledColumn>
+    </>
+  )
+}
+
+export { LaunchPage, TitledLaunchPage }

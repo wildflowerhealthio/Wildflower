@@ -19,9 +19,13 @@ go to their published origins from everywhere.
   resolvers, and `APP_DESCRIPTIONS` — the per-app introduction copy
   (name, tagline, status, first-person "why" paragraphs, homepage anchor, and
   launch link text) that the homepage's app rows and each app's landing page
-  both render. An entry's `launchesFromUrl` says the app's root starts its
-  SMART launch from `?iss=` (and `&launch=`); `SMART_APP_LAUNCH_PAGES` lists
-  the entries that set it, each at its published origin (`sectionUrl`). The
+  both render. `titledColumnOf` (`titled-column.ts`) pairs that name, as a
+  title, with the width of the column the app draws every screen in, for the
+  apps listed in `TITLED_COLUMN_MAX_WIDTHS`; `smart-app-react`'s
+  `TitledColumn` and the first-paint plugin read it. An entry's
+  `launchesFromUrl` says the app's root starts its SMART launch from `?iss=`
+  (and `&launch=`); `SMART_APP_LAUNCH_PAGES` lists the entries that set it,
+  each at its published origin (`sectionUrl`). The
   launcher's Home on a plain SMART server lists its apps from these. Beside it, `TELEMETRY_CONSENT_COPY` is the telemetry consent
   dialog's words and the copy version a visitor's answer is stored with
   (`telemetry-react` renders it; raising the version asks everyone again), and
