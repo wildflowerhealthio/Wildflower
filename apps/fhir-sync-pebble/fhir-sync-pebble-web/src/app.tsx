@@ -11,13 +11,12 @@ import type { FhirR4ResourcesRouterContext } from '@wildflowerhealthio/fhir-r4-r
 import { buildSmartRouterContext, type SmartRuntime } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { PebbleSettings } from '@wildflowerhealthio/fhir-sync-pebble-core'
 import { ReturnTargetStore } from '@wildflowerhealthio/pebble-configuration'
-import { LoadingLine, SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
+import { LoadingLine, SmartHandshakeGate, TitledColumn } from '@wildflowerhealthio/smart-app-react'
 import { Option } from 'effect'
 import { useMemo, useState, type JSX } from 'react'
 
 import { RETURN_TO_STORAGE_KEY } from './config.ts'
 import { SettingsPage, type SettingsPageProps } from './settings-page.tsx'
-import styles from './app.module.css'
 
 /**
  * The router context: what the patient search reads its authed runner from
@@ -90,8 +89,9 @@ const SettingsApp = ({
 }
 
 /**
- * The redirect-target app: completes the SMART handshake, then mounts the
- * settings page against the FHIR server it was granted a token for.
+ * The redirect-target app, in its titled column: completes the SMART
+ * handshake, then mounts the settings page against the FHIR server it was
+ * granted a token for.
  *
  * @remarks
  * Only `ConnectedSettingsApp` sees the SMART runtime: it turns the handshake
@@ -107,11 +107,11 @@ const SettingsApp = ({
  * once the visitor consents in `SmartAppRoot`'s dialog, Sentry.
  */
 const App = (): JSX.Element => (
-  <main className={styles['app']}>
+  <TitledColumn app="fhirSyncPebble">
     <SmartHandshakeGate connecting={<LoadingLine />}>
       {(runtime) => <ConnectedSettingsApp runtime={runtime} />}
     </SmartHandshakeGate>
-  </main>
+  </TitledColumn>
 )
 
 /** {@link SettingsApp} over a completed handshake's `runtime`, on the page's one `QueryClient`. */

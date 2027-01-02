@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { type FhirR4ResourcesRouterContext } from '@wildflowerhealthio/fhir-r4-react'
 import { buildSmartRouterContext, type SmartRuntime } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { LoadingLine, SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
+import { LoadingLine, SmartHandshakeGate, TitledColumn } from '@wildflowerhealthio/smart-app-react'
 import { SyntheticDataScreen } from '@wildflowerhealthio/synthetic-data-react'
 import { type JSX, useMemo } from 'react'
 
@@ -30,14 +30,14 @@ const LoaderRoute = (): JSX.Element => (
 interface SyntheticDataAppProps {
   /** The router context built from a completed SMART handshake. */
   readonly context: RouterContext
-  /** The FHIR server the handshake connected to, named under the title. */
+  /** The FHIR server the handshake connected to, named under the app's title. */
   readonly serverUrl: string
 }
 
 /**
  * The loader, mounted against an already-authenticated router context: the
- * title, the server it loads into, and `synthetic-data-react`'s screen, which
- * owns everything below.
+ * server it loads into, close under the app's title, and
+ * `synthetic-data-react`'s screen, which owns everything below.
  *
  * @remarks
  * A router exists because the screen reads its authed runner out of route
@@ -66,12 +66,9 @@ const SyntheticDataApp = ({ context, serverUrl }: SyntheticDataAppProps): JSX.El
 
   return (
     <>
-      <header className={styles.header}>
-        <h1 className="text-heading-3">Synthetic Data Loader</h1>
-        <p className={styles.server}>
-          Loads into <code>{serverUrl}</code>
-        </p>
-      </header>
+      <p className={styles['app__server']}>
+        Loads into <code>{serverUrl}</code>
+      </p>
       <QueryClientProvider client={context.queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
@@ -80,8 +77,9 @@ const SyntheticDataApp = ({ context, serverUrl }: SyntheticDataAppProps): JSX.El
 }
 
 /**
- * The redirect-target app: completes the SMART handshake, then mounts the
- * loader against the FHIR server it was granted a token for.
+ * The redirect-target app, in its titled column: completes the SMART
+ * handshake, then mounts the loader against the FHIR server it was granted a
+ * token for.
  *
  * @remarks
  * The handshake finishes before the router is built, because the router
@@ -96,11 +94,11 @@ const SyntheticDataApp = ({ context, serverUrl }: SyntheticDataAppProps): JSX.El
  * env without asking.
  */
 const App = (): JSX.Element => (
-  <main className={styles.app}>
+  <TitledColumn app="syntheticData">
     <SmartHandshakeGate connecting={<LoadingLine />}>
       {(runtime) => <ConnectedSyntheticDataApp runtime={runtime} />}
     </SmartHandshakeGate>
-  </main>
+  </TitledColumn>
 )
 
 /** {@link SyntheticDataApp} over a completed handshake's `runtime`, on the page's one `QueryClient`. */

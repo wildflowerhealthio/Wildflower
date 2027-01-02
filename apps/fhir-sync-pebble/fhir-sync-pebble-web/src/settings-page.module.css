@@ -1,8 +1,5 @@
-.header {
-  margin-bottom: var(--space-9);
-}
-
+/* What the page is for, close under the app's title. */
 .subtitle {
-  margin-top: var(--space-3);
+  margin-bottom: var(--space-9);
   color: var(--color-neutral-5);
 }

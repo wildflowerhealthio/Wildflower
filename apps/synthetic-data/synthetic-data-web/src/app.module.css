@@ -1,25 +1,14 @@
 /*
- * App shell. Colours and spacing read from the Tundra design tokens that
- * `tundra-css` + `react-tundraish` define globally, and the title uses
- * tundra's `text-heading-3`, so this file only lays out the shell; the
+ * The loader's page, under the app's title. Colours and spacing read from the
+ * Tundra design tokens that `tundra-css` + `react-tundraish` define globally;
+ * the column and the title are `smart-app-react`'s `TitledColumn`, and the
  * loader's own layout is `synthetic-data-react`'s. Dark mode needs no rule
  * here — every token flips with `:root[data-color-scheme='dark']`.
  */
-.app {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: var(--space-9) var(--space-7) var(--space-13);
-}
 
-/* The title and, under it, the server the loader writes to. */
-.header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+/* The server the loader writes to, under the title. */
+.app__server {
   margin-bottom: var(--space-9);
-}
-
-.server {
   font-size: var(--font-size-3);
   color: var(--color-neutral-5);
   overflow-wrap: anywhere;

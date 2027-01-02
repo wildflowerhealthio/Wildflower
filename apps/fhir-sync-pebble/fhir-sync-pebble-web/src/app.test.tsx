@@ -91,9 +91,10 @@ describe('App', () => {
     // Act
     renderApp()
 
-    // Assert
+    // Assert — the line under the app's title, and no settings page yet
     expect(screen.getByText('Loading…')).toBeDefined()
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'FHIR Sync for Pebble' })).toBeDefined()
+    expect(screen.queryByText(/^Pick the patient/)).toBeNull()
   })
 
   it("should take the settings page's refusal from what the grant lacked", async () => {

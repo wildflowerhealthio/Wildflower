@@ -17,7 +17,7 @@ import { launchPageFirstPaint } from '../../../vite.launch-page-first-paint.ts'
 export default defineConfig({
   ...base,
   base: './',
-  plugins: [react(), launchPageFirstPaint({ arrivals: 'launch-arrivals' })],
+  plugins: [react(), launchPageFirstPaint({ arrivals: 'launch-arrivals', app: 'syntheticData' })],
   // A dev build signs in with this port's root as its redirect, so the dev
   // server must hold exactly it. Run with
   // `vp run -F @wildflowerhealthio/synthetic-data-web dev`.

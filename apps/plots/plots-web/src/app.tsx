@@ -6,6 +6,7 @@ import {
   patientChoiceKeyOf,
   patientScopeOf,
   SmartHandshakeGate,
+  TitledColumn,
   usePatientChoice,
 } from '@wildflowerhealthio/smart-app-react'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
@@ -29,22 +30,19 @@ import styles from './app.module.css'
  * the page is the `PatientPicker`. "All patients" reads every patient's
  * Observations and MedicationRequests unscoped, charted together. The
  * `PatientChoiceLine` under the title names the choice and goes back to the picker, and
- * carries the Plots walkthrough's anchor. The title sits above the gate, so
- * it shows while the handshake connects and when it fails.
+ * carries the Plots walkthrough's anchor. The title is the `TitledColumn`'s,
+ * above the gate, so it shows while the handshake connects and when it fails.
  *
  * The selection lives only in the URL ({@link useUrlSelection}) beside the
  * patient; every change — a series or a range in the record — is an updater
  * over the latest selection, so changes made in one tick compose.
  */
 export const App = (): JSX.Element => (
-  <main className={styles.app}>
-    <header className={styles.header}>
-      <h1 className="text-heading-3">Plots</h1>
-    </header>
+  <TitledColumn app="plots">
     <SmartHandshakeGate connecting={<LoadingLine />}>
       {({ connection }) => <PlotsPage connection={connection} />}
     </SmartHandshakeGate>
-  </main>
+  </TitledColumn>
 )
 
 /**

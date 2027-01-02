@@ -5,7 +5,13 @@ import { APP_DESCRIPTIONS, type AppSectionId } from './app-descriptions.ts'
  * pages read well at.
  */
 const TITLED_COLUMN_MAX_WIDTHS = {
+  assistant: '80rem',
+  derivation: '64rem',
+  fhirSyncPebble: '40rem',
   medications: '48rem',
+  plots: '80rem',
+  strength: '48rem',
+  syntheticData: '64rem',
 } as const satisfies Partial<Record<AppSectionId, string>>
 
 /** An app whose every screen sits in a titled column. */

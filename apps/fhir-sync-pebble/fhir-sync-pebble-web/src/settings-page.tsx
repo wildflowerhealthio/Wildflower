@@ -60,13 +60,10 @@ const SettingsPage = ({ connection, returnTargets, navigate }: SettingsPageProps
 
   return (
     <>
-      <header className={styles['header']}>
-        <h1 className="text-heading-3">FHIR Sync for Pebble</h1>
-        <p className={cn(styles['subtitle'], 'text-body-3')}>
-          Pick the patient, then save to start syncing your Pebble&apos;s steps, sleep and heart
-          rate to their record.
-        </p>
-      </header>
+      <p className={cn(styles['subtitle'], 'text-body-3')}>
+        Pick the patient, then save to start syncing your Pebble&apos;s steps, sleep and heart rate
+        to their record.
+      </p>
 
       {confirmationOrError}
     </>
