@@ -43,9 +43,10 @@ it under `PatientChoiceLine`; its props are in the
   one `aria-live="polite"` line announcing a finished reply, `ChatNotices`,
   the `Composer`, and the academic `ConfirmDialog` and `SettingsDialog`.
 - `src/use-follow-bottom.ts` — `useFollowBottom`, the conversation's
-  scrolling: it follows the bottom as content arrives or the region
-  resizes, stops when the reader scrolls up, starts again when they scroll
-  back down, and `returnToBottom` (on every send) brings it back.
+  scrolling: it keeps to the bottom as the region resizes and as a reply
+  arrives while a turn runs (a fold opened between turns stays put), stops
+  at any scroll up, starts again when the reader scrolls back down, and
+  `returnToBottom` (on every send) brings it back.
 - `src/key-setup.tsx` — `KeySetup`: the password field, the line saying the
   key stays in this browser and only goes to Anthropic, "This key wasn't
   accepted", then "Save key".
@@ -115,7 +116,8 @@ it under `PatientChoiceLine`; its props are in the
   card's reason field above its buttons; the key setup's rejection sits above
   "Save key"; Forget key's failure above its button.
 - **The composer stays at the bottom.** Given a bounded height, the chat
-  keeps to it and only the conversation scrolls; the notices and the
+  keeps to it and only the conversation scrolls, down to a floor of a few
+  lines, below which the page scrolls instead; the notices and the
   composer sit below it. The conversation never pulls a reader who has
   scrolled up back down, except when they send.
 - **The style is fixed for the chat.** It can change only while the chat is
