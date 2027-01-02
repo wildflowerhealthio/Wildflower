@@ -17,6 +17,8 @@
 //! `<cursor>`. A request whose target is `<next page>` follows the `next` link of
 //! the answer before it.
 
+mod support;
+
 use std::path::{Path, PathBuf};
 
 use axum::body::{to_bytes, Body};
@@ -27,6 +29,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tower::ServiceExt;
 use wildflowerhealthio_fhir_r4::{setup_fhir_r4, ui_login_config, FhirR4Config};
+
+use support::NoRegisteredApps;
 
 const RECORDINGS_DIR: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -102,6 +106,7 @@ fn build_router(dir: &Path) -> Router {
         &config,
         // No verifier: HFS auth is off.
         None,
+        std::sync::Arc::new(NoRegisteredApps),
         ui_sessions,
         // No host gate in front: these drive HFS directly.
         tower::layer::util::Identity::new(),
