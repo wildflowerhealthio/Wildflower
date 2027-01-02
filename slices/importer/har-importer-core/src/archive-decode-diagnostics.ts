@@ -202,7 +202,7 @@ const heldRecordsOf = (previewed: FhirPreview): readonly HeldRecord[] =>
     readResourcesOf(previewed),
     Option.getOrElse((): readonly FhirResourceWithoutId[] => []),
     Arr.filterMap((resource) =>
-      Option.map(DecodedResource.keyOf(resource), ({ system, value }) => ({
+      Option.map(DecodedResource.firstIdentifierWireOf(resource), ({ system, value }) => ({
         identity: `${resource.resourceType} ${system}|${value}`,
         responseId: previewed.response.id,
         resource,
