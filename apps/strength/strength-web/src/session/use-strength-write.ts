@@ -4,10 +4,11 @@ import {
   useQueryClient,
   type UseMutationResult,
 } from '@tanstack/react-query'
-import { type EntryOutcome, persistBatchBundleOrFail } from '@wildflowerhealthio/fhir-r4/clients'
+import { type EntryOutcome, persistTransactionBundle } from '@wildflowerhealthio/fhir-r4/clients'
+import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Effect } from 'effect'
+import { Array as Arr, Data, Effect, Option } from 'effect'
 
 import { strengthKeyOf, type StrengthSession } from './strength-session.ts'
 
@@ -16,7 +17,7 @@ import { strengthKeyOf, type StrengthSession } from './strength-session.ts'
  * the write is made from, the resources to `PUT` unless it says otherwise.
  */
 type StrengthWrite<Variables = readonly FhirResourceWithId[]> = UseMutationResult<
-  readonly BatchEntryOutcome[],
+  readonly EntryOutcome.Type[],
   Error,
   Variables
 >
@@ -30,10 +31,17 @@ type StrengthWrite<Variables = readonly FhirResourceWithId[]> = UseMutationResul
  * the server no longer holds. There are no optimistic cache edits. A retry is
  * the caller's to make with the same ids.
  */
-const useStrengthWrite = (
-  session: StrengthSession,
-  writeName: string
-): UseMutationResult<readonly EntryOutcome.Type[], Error, readonly FhirResourceWithId[]> => {
+const useStrengthWriteThrough = <Variables>({
+  session,
+  writeName,
+  write,
+  onWritten,
+}: {
+  readonly session: StrengthSession
+  readonly writeName: string
+  readonly write: (variables: Variables) => Promise<readonly EntryOutcome.Type[]>
+  readonly onWritten: (variables: Variables) => void
+}): StrengthWrite<Variables> => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...strengthKeyOf(session.patientId), writeName],
@@ -50,30 +58,33 @@ const GATEWAY_STATUS_CODES: ReadonlySet<number> = new Set([502, 504])
 
 /**
  * A transaction was not seen to be accepted. Either the server refused the
- * whole `Bundle` with `status`, so nothing in it was written; or nothing
- * says what the server did — no readable answer (`NO_RESPONSE_STATUS`), or
+ * whole `Bundle` with `status`, or it was never sent
+ * (`HttpStatus.NOT_SENT_STATUS`), so nothing in it was written; or nothing
+ * says what the server did — no readable answer (`HttpStatus.NO_RESPONSE_STATUS`), or
  * a gateway's `502` or `504`, which a relay in front of the server can give
  * after the server has applied it — so it may or may not have been written
  * ({@link TransactionNotAccepted.mayHaveBeenWritten}).
  */
 class TransactionNotAccepted extends Data.TaggedError('TransactionNotAccepted')<{
-  /** The server's answer to the bundle, as `"NNN Text"`, or `NO_RESPONSE_STATUS`. */
+  /** The server's answer to the bundle, as `"NNN Text"`, or `HttpStatus.NO_RESPONSE_STATUS` or `HttpStatus.NOT_SENT_STATUS`. */
   readonly status: string
   /** What the server said was wrong. */
-  readonly issues: readonly WriteIssue[]
+  readonly issues: readonly EntryOutcome.Issue[]
 }> {
   /** Whether the server may have applied the transaction: nothing readable, or only a gateway, answered. */
   get mayHaveBeenWritten(): boolean {
     return (
-      this.status === NO_RESPONSE_STATUS ||
-      GATEWAY_STATUS_CODES.has(Number.parseInt(this.status, 10))
+      this.status === HttpStatus.NO_RESPONSE_STATUS ||
+      Option.exists(HttpStatus.codeOf(this.status), (code) => GATEWAY_STATUS_CODES.has(code))
     )
   }
 
   // Data.TaggedError leaves `.message` empty by default; this one is shown to the lifter.
   override get message(): string {
     if (this.mayHaveBeenWritten)
-      return `${this.status === NO_RESPONSE_STATUS ? 'The server gave no answer' : `A gateway answered in the server’s place (${this.status})`}, so this may or may not have been saved.`
+      return `${this.status === HttpStatus.NO_RESPONSE_STATUS ? 'The server gave no answer' : `A gateway answered in the server’s place (${this.status})`}, so this may or may not have been saved.`
+    if (this.status === HttpStatus.NOT_SENT_STATUS)
+      return 'This could not be sent to the server, so this attempt saved nothing.'
     const said = this.issues.map(({ text }) => text).filter((text) => text !== '')
     return `The server refused this (${[this.status, ...said].join(': ')}), so this attempt saved nothing. It is written as one FHIR transaction, which this server may not accept.`
   }
@@ -97,7 +108,7 @@ const mayHaveBeenWritten = (writeError: unknown): boolean =>
 const persistTransactionOrFail = (
   session: StrengthSession,
   resources: readonly FhirResourceWithId[]
-): Promise<readonly BatchEntryOutcome[]> =>
+): Promise<readonly EntryOutcome.Type[]> =>
   session
     .runAuthed(
       Effect.flatMap(persistTransactionBundle(resources), (outcomes) =>

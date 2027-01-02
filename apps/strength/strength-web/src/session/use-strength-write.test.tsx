@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
-import { NO_RESPONSE_STATUS } from '@wildflowerhealthio/fhir-r4/clients'
+import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 
 import { ACCESS_TOKEN, type FakeFhirServer, SERVER_URL } from '../fake-fhir-server.test-helpers.ts'
 import {
@@ -78,16 +78,28 @@ describe('TransactionNotAccepted', () => {
     )
   })
 
+  it('should say nothing was saved, and not that the server refused it, when the transaction was never sent', () => {
+    const unsent = new TransactionNotAccepted({
+      status: HttpStatus.NOT_SENT_STATUS,
+      issues: [{ severity: 'error', code: 'exception', text: 'Expected string, actual 7' }],
+    })
+
+    expect(unsent.mayHaveBeenWritten).toBe(false)
+    expect(unsent.message).toBe(
+      'This could not be sent to the server, so this attempt saved nothing.'
+    )
+  })
+
   it('should say the workout may or may not have been saved when nothing, or only a gateway, answered', () => {
     const messageOf = (status: string): string =>
       new TransactionNotAccepted({ status, issues: [] }).message
 
     expect(
-      [NO_RESPONSE_STATUS, '502 Bad Gateway', '504 Gateway Timeout'].map(
+      [HttpStatus.NO_RESPONSE_STATUS, '502 Bad Gateway', '504 Gateway Timeout'].map(
         (status) => new TransactionNotAccepted({ status, issues: [] }).mayHaveBeenWritten
       )
     ).toEqual([true, true, true])
-    expect(messageOf(NO_RESPONSE_STATUS)).toBe(
+    expect(messageOf(HttpStatus.NO_RESPONSE_STATUS)).toBe(
       'The server gave no answer, so this may or may not have been saved.'
     )
     expect(messageOf('504 Gateway Timeout')).toBe(

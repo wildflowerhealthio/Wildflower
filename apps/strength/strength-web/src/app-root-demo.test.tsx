@@ -7,6 +7,10 @@ import { publishedSnapshotStub } from '@wildflowerhealthio/synthetic-data-publis
 import { afterEach, expect, it, onTestFinished, vi } from 'vite-plus/test'
 
 import { AppRoot } from './app-root.tsx'
+import {
+  stubDialogBrowserApis,
+  submitWorkoutWithSetsNotEntered,
+} from './strength-app.test-helpers.ts'
 
 // The real app root, app and in-process FHIR server, over a small snapshot
 // served where the published one is. Nothing else answers `fetch`.
@@ -30,6 +34,7 @@ const renderAppRoot = (): void => {
 
 it('should start a program and submit a workout for a published person as a demo, with no FHIR server', async () => {
   onTestFinished(stubRouteTabsBrowserApis())
+  onTestFinished(stubDialogBrowserApis())
   const snapshot = publishedSnapshotStub()
   vi.stubGlobal('fetch', snapshot.fetch)
 
@@ -38,7 +43,7 @@ it('should start a program and submit a workout for a published person as a demo
   await userEvent.click(await screen.findByRole('button', { name: 'Start program' }))
   await screen.findByRole('heading', { name: 'Workout A' })
   await userEvent.click(screen.getByRole('button', { name: 'Squat set 1: not done' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Submit workout' }))
+  await submitWorkoutWithSetsNotEntered(userEvent.setup())
 
   expect(await screen.findByRole('button', { name: 'Next workout' })).toBeDefined()
   expect(snapshot.urlsElsewhere).toEqual([])

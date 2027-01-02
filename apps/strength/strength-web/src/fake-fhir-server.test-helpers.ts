@@ -1,4 +1,4 @@
-import { HttpClient } from '@effect/platform'
+import { HttpClient, HttpClientError } from '@effect/platform'
 import {
   type FhirRequest,
   RequestBody,
@@ -16,7 +16,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { inProcessTransport } from '@wildflowerhealthio/fhir-r4-react/smart/in-process'
 import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
-import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Layer, Option, Order, Schema } from 'effect'
 import { createElement, type ReactElement } from 'react'
 
@@ -70,8 +70,10 @@ interface FakeFhirServer {
   readonly reads: readonly string[]
   /** Every batch write that reached the transport, in order. */
   readonly requests: readonly RecordedRequest[]
-  /** Every batch `Bundle`'s resources, one array per batch, in order. */
+  /** Every written `Bundle`'s resources, one array per `Bundle`, in order. */
   readonly writes: readonly (readonly unknown[])[]
+  /** Every written `Bundle`'s type, `batch` or `transaction`, in the order of {@link FakeFhirServer.writes}. */
+  readonly writeTypes: readonly SubmittedBundle.Type['type'][]
   /** The runtime of a launch naming `patientId` (`null` for none), its requests answered by this server. */
   readonly runtimeFor: (patientId: string | null) => SmartRuntime
   /**
@@ -83,12 +85,27 @@ interface FakeFhirServer {
     render: (runtime: SmartRuntime) => ReactElement
   ) => ReactElement
   readonly seedWire: (wire: unknown) => void
-  /** Store a decoded resource as the app writes one: encoded to its wire JSON. */
-  readonly seedResource: (resource: FhirResource) => void
-  /** Every stored resource of `resourceType`, decoded through `schema`. */
+  /**
+   * Store a resource as the app writes one: a decoded resource encoded to its
+   * wire JSON, and anything else (a decoded resource with fields changed by
+   * hand, say) as its JSON.
+   */
+  readonly seedResource: (resource: unknown) => void
+  /** Every stored resource of `resourceType`, in the order each was first stored, decoded through `schema`. */
   readonly stored: <A, I>(resourceType: string, schema: Schema.Schema<A, I>) => readonly A[]
-  /** Refuse the first entry of `resourceType` the next batch carries, once. */
-  readonly rejectOnce: (resourceType: string) => void
+  /**
+   * Refuse one entry of `resourceType` a `Bundle` carries, once: the first,
+   * or the `nth` (from 0) of that type. In a batch that entry alone is
+   * refused; a transaction that carries it is refused whole and writes
+   * nothing.
+   */
+  readonly rejectOnce: (resourceType: string, nth?: number) => void
+  /**
+   * Refuse every entry of the next `Bundle` whose resource `rejects`, for
+   * that `Bundle` only: those entries alone in a batch, and a transaction
+   * that carries any of them whole, which then writes nothing.
+   */
+  readonly rejectInNextBatch: (rejects: (wire: unknown) => boolean) => void
   /** Hold every batch from now on until the returned function is called. */
   readonly holdWrites: () => () => void
   /** Fail every search from now on, or only those whose query (`Type?…`) `matching` picks. */
@@ -105,6 +122,19 @@ interface FakeFhirServer {
   /** The ids of the stored resources of `resourceType`, sorted. */
   readonly storedIds: (resourceType: string) => readonly string[]
 }
+
+/** A Bundle's entries are all accepted unless a test says otherwise. */
+const rejectsNone = (): boolean => false
+
+/** No search fails. */
+const failsNoSearch = (): boolean => false
+
+/** Every search fails. */
+const failsEverySearch = (): boolean => true
+
+/** The resource an entry request carries, when it carries one. */
+const resourceOfRequest = ({ body }: FhirRequest): Option.Option<unknown> =>
+  Option.map(Option.filter(body, RequestBody.$is('Json')), ({ json }) => json)
 
 /** How many matches the server puts on one search page: few, so paging is exercised. */
 const PAGE_SIZE = 2
@@ -137,7 +167,16 @@ const resourcesWrittenBy = (request: FhirRequest): Option.Option<readonly unknow
 
 const encodeResource = Schema.encodeSync(FhirResourceSchema)
 
+const isDecodedResource = Schema.is(FhirResourceSchema)
+
 const decodeIdentifiedResource = Schema.decodeUnknownSync(StoredResource.IdentifiedResource)
+
+/** The address a resource's JSON names, `Type/id`, when it names one. */
+const addressOfWire = (wire: unknown): Option.Option<string> =>
+  Option.map(
+    Schema.decodeUnknownOption(StoredResource.IdentifiedResource)(wire),
+    ({ resourceType, id }) => `${resourceType}/${id}`
+  )
 
 /** Store `wire` on `server`, over whatever is at its address; throws when the server refuses it, since the seed is wrong. */
 const storeOn = (server: Server.Type, wire: unknown): void => {
@@ -162,22 +201,54 @@ const fakeFhirServer = (): FakeFhirServer => {
   /** How many more entries of `rejectOnceType` pass before the one refused. */
   let rejectOnceAfter = 0
   let rejectsInNextBatch: (wire: unknown) => boolean = rejectsNone
+  /** What the Bundle being answered refuses of {@link rejectInNextBatch}'s, and its type. */
+  let answering: {
+    readonly type: SubmittedBundle.Type['type']
+    readonly rejects: (wire: unknown) => boolean
+  } = { type: 'batch', rejects: rejectsNone }
   let held: Promise<void> = Promise.resolve()
   let failsSearch: (query: string) => boolean = failsNoSearch
   let nextResponseIsLost = false
   let nextRequestIsLost = false
   let searchesFailAfterNextWrite = false
 
-  const refusalOf = (request: FhirRequest): Option.Option<InstrumentedServer.RefusalAnswer> => {
-    if (searchesFail && isSearch(request)) {
-      return Option.some({ status: 403, diagnostics: Option.none() })
+  /** Whether an entry of `resourceType` is the one {@link FakeFhirServer.rejectOnce} refuses, counting it if not. */
+  const isRejectedOnce = (resourceType: string): boolean => {
+    if (resourceType !== rejectOnceType) return false
+    if (rejectOnceAfter > 0) {
+      rejectOnceAfter -= 1
+      return false
     }
-    const writesRejectedType =
-      request.method !== 'GET' && request.target.split('/')[0] === rejectOnceType
-    if (!writesRejectedType) return Option.none()
     rejectOnceType = null
-    return Option.some({ status: 422, diagnostics: Option.none() })
+    return true
   }
+
+  const refusalOf = (request: FhirRequest): Option.Option<InstrumentedServer.RefusalAnswer> => {
+    if (isSearch(request)) {
+      return failsSearch(request.target)
+        ? Option.some({ status: 403, diagnostics: Option.none() })
+        : Option.none()
+    }
+    if (request.method === 'GET') return Option.none()
+    const refused =
+      Option.exists(resourceOfRequest(request), answering.rejects) ||
+      isRejectedOnce(request.target.split('/')[0] ?? '')
+    if (!refused) return Option.none()
+    // A server refuses a transaction whole with a `400`, and a batch's entry alone with a `422`.
+    return Option.some({
+      status: answering.type === 'transaction' ? 400 : 422,
+      diagnostics: Option.none(),
+    })
+  }
+
+  /** The Bundle `request` is, once its hold ends: what it refuses is settled just before it is answered. */
+  const settleAnswering = (request: FhirRequest): Effect.Effect<void> =>
+    Effect.sync(() => {
+      Option.map(SubmittedBundle.ofRequest(request), ({ type }) => {
+        answering = { type, rejects: rejectsInNextBatch }
+        rejectsInNextBatch = rejectsNone
+      })
+    })
 
   const plainServer = Effect.runSync(
     Server.make({ baseUrl: new URL(SERVER_URL), seedResources: [] })
@@ -188,7 +259,7 @@ const fakeFhirServer = (): FakeFhirServer => {
       holdUntil: (request) => {
         const heldNow = held
         return Option.isSome(SubmittedBundle.ofRequest(request))
-          ? Effect.promise(() => heldNow)
+          ? Effect.promise(() => heldNow).pipe(Effect.zipRight(settleAnswering(request)))
           : Effect.void
       },
     })
@@ -203,23 +274,60 @@ const fakeFhirServer = (): FakeFhirServer => {
       (resource) => resource.resourceType === resourceType
     )
 
+  /** The address of each seeded resource, in the order the test seeded them. */
+  const seededAddresses: string[] = []
+
   const seedWire = (wire: unknown): void => {
     storeOn(plainServer, wire)
+    Option.map(addressOfWire(wire), (address) => seededAddresses.push(address))
   }
 
-  /** The server's transport, noting each write's address and token, which a `FhirRequest` does not carry. */
+  /**
+   * Where each stored resource stands in the order they were first stored:
+   * the seeds, then each Bundle's entries. The server itself keeps no order.
+   */
+  const firstStoredRankOf = (): ((resource: StoredResource.Type) => number) => {
+    const addresses = Arr.dedupe([
+      ...seededAddresses,
+      ...Arr.filterMap(Arr.filterMap(sentRequests(), resourcesWrittenBy).flat(), addressOfWire),
+    ])
+    const rankByAddress = new Map(addresses.map((address, rank) => [address, rank]))
+    return ({ resourceType, id }) =>
+      rankByAddress.get(`${resourceType}/${id}`) ?? Number.POSITIVE_INFINITY
+  }
+
+  /**
+   * The server's transport, noting each write's address and token, which a
+   * `FhirRequest` does not carry, and losing a write or its answer in transit
+   * when told to.
+   */
   const transport = Layer.effect(
     HttpClient.HttpClient,
     Effect.map(HttpClient.HttpClient, (serverClient) =>
       // A client of its own, so it sees each request once the app has addressed it.
       HttpClient.make((request) => {
-        if (request.method !== 'GET') {
-          requests.push({ url: request.url, authorization: request.headers['authorization'] })
+        if (request.method === 'GET') return serverClient.execute(request)
+        requests.push({ url: request.url, authorization: request.headers['authorization'] })
+        const lostInTransit = Effect.fail(
+          new HttpClientError.RequestError({ request, reason: 'Transport' })
+        )
+        if (nextRequestIsLost) {
+          nextRequestIsLost = false
+          return lostInTransit
         }
-        return serverClient.execute(request)
+        if (searchesFailAfterNextWrite) failsSearch = failsEverySearch
+        const responseIsLost = nextResponseIsLost
+        nextResponseIsLost = false
+        return responseIsLost
+          ? Effect.zipRight(serverClient.execute(request), lostInTransit)
+          : serverClient.execute(request)
       })
     )
   ).pipe(Layer.provide(inProcessTransport(server)))
+
+  /** Every Bundle the server received, in order. */
+  const receivedBundles = (): readonly SubmittedBundle.Type[] =>
+    Arr.filterMap(sentRequests(), SubmittedBundle.ofRequest)
 
   const runtimeFor = (patientId: string | null): SmartRuntime =>
     smartRuntimeFor(connectionFor(patientId), transport)
@@ -239,6 +347,9 @@ const fakeFhirServer = (): FakeFhirServer => {
     get writes() {
       return Arr.filterMap(sentRequests(), resourcesWrittenBy)
     },
+    get writeTypes() {
+      return receivedBundles().map(({ type }) => type)
+    },
     runtimeFor,
     underRuntime: (patientId, render) => {
       const runtime = runtimeFor(patientId)
@@ -246,11 +357,15 @@ const fakeFhirServer = (): FakeFhirServer => {
     },
     seedWire,
     seedResource: (resource) => {
-      seedWire(encodeResource(resource))
+      seedWire(
+        isDecodedResource(resource)
+          ? encodeResource(resource)
+          : (JSON.parse(JSON.stringify(resource)) as unknown)
+      )
     },
     stored: (resourceType, schema) =>
-      storedOfType(resourceType).map((resource) =>
-        Schema.decodeUnknownSync(schema)(StoredResource.jsonOf(resource))
+      Arr.sort(storedOfType(resourceType), Order.mapInput(Order.number, firstStoredRankOf())).map(
+        (resource) => Schema.decodeUnknownSync(schema)(StoredResource.jsonOf(resource))
       ),
     rejectOnce: (resourceType, nth = 0) => {
       rejectOnceType = resourceType
@@ -269,17 +384,17 @@ const fakeFhirServer = (): FakeFhirServer => {
         held = Promise.resolve()
       }
     },
-    failSearchesAfterNextWrite: () => {
-      searchesFailAfterNextWrite = true
-    },
-    loseNextRequest: () => {
-      nextRequestIsLost = true
+    failSearches: (matching = failsEverySearch) => {
+      failsSearch = matching
     },
     loseNextResponse: () => {
       nextResponseIsLost = true
     },
-    failSearches: (matching = failsEverySearch) => {
-      failsSearch = matching
+    loseNextRequest: () => {
+      nextRequestIsLost = true
+    },
+    failSearchesAfterNextWrite: () => {
+      searchesFailAfterNextWrite = true
     },
     storedIds: (resourceType) =>
       storedOfType(resourceType)

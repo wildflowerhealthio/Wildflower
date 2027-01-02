@@ -173,12 +173,14 @@ they cover.
 - The screens are driven end to end through the app's router
   (`StrengthRouter`) over `fhir-r4-in-process-server`, which
   `fake-fhir-server.test-helpers.ts` wraps with
-  `fhir-r4-in-process-server-test-helpers` to log requests, refuse one entry of
-  a batch, fail searches and hold writes. It pages every search two matches at
-  a time, and its transport notes the token each write carries. The real
-  `smartRuntimeFor` the `fhir-r4-react/smart` readers read through, and the
-  real `persistBatchBundleOrFail`, run over it. Seeded records are built through
-  `strength-core-js`'s `make`s and `PlannedWorkout.submit`, and what lands is
+  `fhir-r4-in-process-server-test-helpers` to log requests, refuse entries of a
+  `Bundle` (a batch's entry alone, a transaction whole), fail searches, hold
+  writes, and lose a write or its answer in transit. It pages every search two
+  matches at a time, and its transport notes the token each write carries. The
+  real `smartRuntimeFor` the `fhir-r4-react/smart` readers read through, and the
+  real `persistTransactionBundle` writes through, run over it. Seeded records
+  are built through `strength-core`'s `make`s and `PlannedWorkout.submit`, and
+  what lands is
   decoded back through core's schemas (`strength-app.test-helpers.ts`, whose
   `mountStrengthApp` opens the page at a route). Each tab's test sits in its
   route folder (`routes/patients/$patientId/today/-route.test.tsx`, …) and

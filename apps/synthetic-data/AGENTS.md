@@ -2,7 +2,7 @@
 
 The **Synthetic Data Loader**: a SMART app that loads a published synthetic
 data snapshot into the FHIR server it is connected to, published at
-<https://synthetic-data.wildflowerhealth.io/> (tile `synthetic-data`).
+<https://synthetic-data.wildflowerhealth.io/>.
 
 - **[`synthetic-data-web`](./synthetic-data-web/AGENTS.md)** — the app: its
   SMART registration, its root and its one route.

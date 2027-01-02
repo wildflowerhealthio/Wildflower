@@ -29,9 +29,11 @@ differs is below.
 - `app-root.tsx` — `SmartAppRoot` as `watchLifts` around `App`, under a line
   that swaps it for the weights table (`WeightsPage`). The shell stays
   mounted, hidden, under the table: it reads the sign-in's return out of the
-  URL once. While a save is under way on the signed-in page (`App`'s
-  `onSaveUnderWayChange`), the line is disabled, with why above it: the
-  table's hand-backs leave the page, which could cut the save off.
+  URL once. Its `openDemo` opens the app on a FHIR server in the page holding
+  the published synthetic patients (`synthetic-data-published-snapshot/open-demo`,
+  loaded only then), as every SMART app's does. While a save is under way on the
+  signed-in page (`App`'s `onSaveUnderWayChange`), the line is disabled, with why
+  above it: the table's hand-backs leave the page, which could cut the save off.
 - `app.tsx` — completes the handshake under `SmartHandshakeGate`, which
   provides the runtime every read runs on (`useRunSmart`). There is no router:
   nothing here reads a route context.

@@ -7,6 +7,12 @@ app root, which starts a SMART launch its URL carries (an EHR's `iss` and
 callback is in the URL, and shows the standalone connect menu, where the user
 picks a FHIR server, on a bare visit.
 
+A bare visit's connect menu also offers "Demo in this browser" (`openDemo`):
+the app with no sign-in, on a FHIR server in the page holding the published
+synthetic patients (`synthetic-data-published-snapshot/open-demo`, loaded only
+then). "Empty server in this browser", `SmartAppRoot`'s own, opens the app the
+same way on a server with no records.
+
 Once a patient is picked it shows each rule's values for them: the rules
 page, a rule's days, and one day's values with what each was worked out
 from. See [apps/derivation/AGENTS.md](../AGENTS.md#pages).
@@ -26,7 +32,7 @@ over (`openSmartAppPage`), and renders `<AppRoot page={page} />` inside
 
 `src/app-root.tsx` exports `AppRoot`: `<SmartAppRoot app="derivation"
 registration={smartRegistration} telemetry={smartAppTelemetry}
-basepath={page.basepath}>` around `<App page={page} />`, which builds the
+basepath={page.basepath} openDemo={openDemo}>` around `<App page={page} />`, which builds the
 router (`src/router.ts`) once the handshake is done. `SmartAppRoot` shows the telemetry consent dialog first, then
 starts a launch the URL carries under a loading line or renders one of the
 other two branches (`smartAppTelemetry` in `src/config.ts` names the app's

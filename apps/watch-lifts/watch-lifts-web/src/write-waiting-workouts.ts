@@ -1,6 +1,7 @@
 import type { SmartServices } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { NO_RESPONSE_STATUS, persistTransactionBundle } from '@wildflowerhealthio/fhir-r4/clients'
+import { persistTransactionBundle } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 import { PlannedWorkout } from '@wildflowerhealthio/strength-core'
 import {
   isProcedureStored,
@@ -82,7 +83,7 @@ const persistSubmitted = (
             Effect.fail(
               new WorkoutNotAccepted({
                 message:
-                  status === NO_RESPONSE_STATUS
+                  status === HttpStatus.NO_RESPONSE_STATUS
                     ? 'The server gave no answer.'
                     : [`The server answered ${status}`, ...issues.map(({ text }) => text)]
                         .filter((part) => part !== '')

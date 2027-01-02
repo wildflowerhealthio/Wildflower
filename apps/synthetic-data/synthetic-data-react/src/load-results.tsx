@@ -1,9 +1,11 @@
 import type { EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
 import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
+import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { countOf } from './count-of.ts'
 import { type StatusGroup, statusGroupsOf } from './status-groups.ts'
+
 import styles from './load-results.module.css'
 
 /** Heading when every resource wrote. */
@@ -26,10 +28,8 @@ const UNANSWERED_MESSAGE =
  * Whether the server refused the resource: a `4xx`. A gateway answers a `5xx`
  * for a server that may have written it all the same.
  */
-const isRefused = ({ status }: BatchEntryOutcome): boolean => {
-  const code = Number.parseInt(status, 10)
-  return code >= 400 && code < 500
-}
+const isRefused = ({ status }: EntryOutcome.Type): boolean =>
+  Option.exists(HttpStatus.codeOf(status), (code) => code >= 400 && code < 500)
 
 /** One resource's `Type/id`, as the server addressed it. */
 const targetLabel = (outcome: EntryOutcome.Type): string =>
@@ -64,7 +64,7 @@ const StatusSection = ({ group }: { readonly group: StatusGroup }): JSX.Element 
   return (
     <details className={styles['load-results__section']} open={!ok} data-status-ok={ok}>
       <summary className={styles['load-results__summary']}>
-        {group.status} · {countOf(group.outcomes.length, 'resource')}
+        {group.status} · {formatCount(group.outcomes.length, 'resource')}
       </summary>
       <ul className={styles['load-results__rows']}>
         {group.outcomes.map((outcome) => (

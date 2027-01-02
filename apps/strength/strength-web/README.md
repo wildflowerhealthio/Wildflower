@@ -273,7 +273,9 @@ record never holds a workout with some of its sets, one withdrawn with its
 loads still moved, or two active requests at one lift. It needs a server that accepts a FHIR
 transaction of `PUT` entries; one that refuses it writes nothing, and the
 page says so above the actions ("The server refused this (…), so
-this attempt saved nothing…"). When no readable answer came back, or only a
+this attempt saved nothing…"). One the app could not send at all (a resource
+that would not encode) says it could not be sent, so it saved nothing.
+When no readable answer came back, or only a
 gateway's `502` or `504`, the server may have applied it, and the page says
 it may or may not have been saved (`TransactionNotAccepted`). The
 Wildflower server authorizes a transaction entry by entry, a `PUT` as an

@@ -35,9 +35,10 @@ snapshot's address and files are `synthetic-data-published-snapshot`'s
   `useRunAuthed`. States: `idle`, `reading`, `writing`, `unreadable` (nothing
   written), `done` (every entry's `EntryOutcome.Type`), `failed` (a defect).
   A reset or a newer load makes an older load's updates stale.
-- `src/load-results.tsx` — `LoadResults`: `Wrote n of m resources.`, then
-  every resource under its status, failures open with the server's issues,
-  successes folded.
+- `src/load-results.tsx` — `LoadResults`: `Wrote n of m resources.`, or,
+  when none is known to have written and the server refused not all of them
+  (no answer, or a `5xx`), that they may have been, then every resource under
+  its status, failures open with the server's issues, successes folded.
 - `src/status-groups.ts` — `statusGroupsOf`: the outcomes grouped by status
   line, failures first, then by ascending HTTP code, a line with no code last
   among the failures.
