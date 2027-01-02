@@ -41,6 +41,8 @@ interface SignedInAppProps {
   readonly transport: Layer.Layer<HttpClient.HttpClient>
   /** Called when a request ends in a 401: the bearer expired or was revoked. */
   readonly onSessionExpired: () => void
+  /** Sign in again asking the server to show its limited page: for a token short of what an action takes. */
+  readonly signInAgainToAllowMore: () => void
 }
 
 /**
@@ -55,12 +57,13 @@ function SignedInApp({
   basepath,
   transport,
   onSessionExpired,
+  signInAgainToAllowMore,
 }: SignedInAppProps): JSX.Element {
   const [{ router, queryClient }] = useState(() => {
     const context = buildRouterContext(
       session,
       transport,
-      onSessionExpired,
+      signInAgainToAllowMore,
       buildSessionQueryClient(onSessionExpired)
     )
     return { router: buildRouter({ history, basepath, context }), queryClient: context.queryClient }

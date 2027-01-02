@@ -23,6 +23,31 @@ const serverUrlFromSearch = (search: string): string | undefined =>
     Option.flatMapNullable(arrivingSmartLaunchFrom(search), ({ iss }) => normalizeServerUrl(iss))
   )
 
+/**
+ * The query parameter asking the page's sign-in to show the server's limited
+ * page again, as OpenID Connect's `prompt=consent`. "Sign in again" in the
+ * access page's Start over section sets it, so a browser whose session holds
+ * less than a reset takes can ask the Owner to widen it, even after it went on
+ * past that page before. It rides one sign-in: the boot writes the address
+ * without it once that sign-in returns.
+ */
+const PROMPT_PARAM = 'prompt'
+
+/**
+ * `consent` when `search` carries `?prompt=consent`, for the page's sign-in to
+ * ask the server to show its limited page again; `undefined` for any other
+ * value or none.
+ */
+const promptFromSearch = (search: string): 'consent' | undefined =>
+  new URLSearchParams(search).get(PROMPT_PARAM) === 'consent' ? 'consent' : undefined
+
+/** `search` with `?prompt=consent` set, every other parameter kept. */
+const searchAskingToAllowMore = (search: string): string => {
+  const params = new URLSearchParams(search)
+  params.set(PROMPT_PARAM, 'consent')
+  return `?${params.toString()}`
+}
+
 /** `search` with `?iss=` pointed at `serverUrl`, every other parameter kept. */
 const searchWithServerUrl = (search: string, serverUrl: string): string => {
   const params = new URLSearchParams(search)
@@ -30,4 +55,11 @@ const searchWithServerUrl = (search: string, serverUrl: string): string => {
   return `?${params.toString()}`
 }
 
-export { ISS_PARAM, searchWithServerUrl, serverUrlFromSearch }
+export {
+  ISS_PARAM,
+  PROMPT_PARAM,
+  promptFromSearch,
+  searchAskingToAllowMore,
+  searchWithServerUrl,
+  serverUrlFromSearch,
+}

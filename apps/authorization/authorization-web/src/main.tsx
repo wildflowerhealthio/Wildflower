@@ -13,7 +13,7 @@ import { addOsColorSchemeListener } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
 import { ConsentedEntryRoot, SignedInApp, SignedOutApp } from './app-root.tsx'
-import { browserBoot } from './boot.ts'
+import { browserBoot, signInAgainToAllowMore } from './boot.ts'
 
 // The directory this build is served from, the router's basepath. Read before
 // `restoreRedirectedUrl` puts a deep route back in the address bar, after
@@ -46,6 +46,9 @@ const bootApp = async (): Promise<JSX.Element> => {
       // again straight away and returns here.
       onSessionExpired={() => {
         window.location.reload()
+      }}
+      signInAgainToAllowMore={() => {
+        signInAgainToAllowMore(window)
       }}
     />
   ) : (

@@ -52,14 +52,16 @@ const resetConsequences = (reset: AccessReset): string =>
  * buttons are held while one is in flight. The dialog closes once the reset
  * settles either way, so a failure shows above the buttons rather than behind
  * the modal: a token from before this app asked for a reset's scopes says so,
- * with the sign-in again that asks for them; any other failure shows in the
- * error banner.
+ * with a sign-in again that asks the server to show its limited page again
+ * (`boot.ts`'s `signInAgainToAllowMore`), so the consent card, or a paired
+ * browser's request to be allowed more, can grant them; any other failure
+ * shows in the error banner.
  */
 const StartOverSection = (): JSX.Element => {
   const mutation = useResetAccessMutation()
-  const signInAgain = useRouteContext({
+  const signInAgainToAllowMore = useRouteContext({
     from: '__root__',
-    select: (context: RouterContext) => context.signInAgain,
+    select: (context: RouterContext) => context.signInAgainToAllowMore,
   })
   const [confirmReset, setConfirmReset] = useState<AccessReset | null>(null)
   const titleId = useId()
@@ -89,7 +91,7 @@ const StartOverSection = (): JSX.Element => {
           <p className="text-body-3">
             This page needs to sign in again before it may start the server’s access over.
           </p>
-          <button type="button" className="button-2 filled" onClick={signInAgain}>
+          <button type="button" className="button-2 filled" onClick={signInAgainToAllowMore}>
             Sign in again
           </button>
         </div>

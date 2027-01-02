@@ -11,8 +11,9 @@ type ResetAccessVariables = Schema.Schema.Type<typeof AccessManagement.AccessRes
 
 /**
  * A reset the server refused because the page's token lacks a scope it
- * takes: a token from before the app asked for them. Signing in again asks
- * for them. Its message is what the Owner reads if nothing handles it.
+ * takes: one from before the app asked for them, or one a sign-in granted
+ * less to. A sign-in that asks the server to show its limited page again
+ * (`prompt=consent`) can grant them. Its message is what the Owner reads if nothing handles it.
  */
 class ResetNeedsWiderSignIn extends Data.TaggedError('ResetNeedsWiderSignIn')<{
   readonly missingScopes: readonly string[]
