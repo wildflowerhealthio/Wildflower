@@ -284,8 +284,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   its `designation`). **`fromParts(parts)`** builds one from
   exactly the **`Parts`** given, for a test that needs a file-set record of its own
   making.
-- **`RecordKey`** (`record-key.ts`) — what file-set records are grouped by and the plan addresses a record by: file-set records with equal keys are copies of one source record, read more than once, and become one incoming record. So one key covers
-  every file's copy and survives a settings re-decode. Two kinds are
+- **`RecordKey`** (`record-key.ts`) — what file-set records are grouped by and the plan addresses a record by: file-set records with equal keys were read from one source record, in one file or several, and become one incoming record. So one key covers
+  every file's file-set record of it and survives a settings re-decode. Two kinds are
   values the source supplies: keyed by source record id,
   **`BySourceRecordId`** `{ logicalReferenceKey }`, the
   `LogicalReference.Key` of the record's `sourceRecordId` under its type,
@@ -2368,7 +2368,7 @@ read through the import's record key index (`RecordKeyIndex`,
   its designation, else with no display (the identifier says what the
   record was). A stub
   names the record by `IncomingResource.resourceTypeOf` and
-  `IncomingResource.keyIdentifierOf`. **`equivalence`** says when two
+  `IncomingResource.firstIdentifierOf`. **`equivalence`** says when two
   targets say the same thing: the same literal, compared by its text
   alone, or the same case equal part for part (`Equal`).
   **`landsElsewhere({ now, before, after })`** is whether a reference to
@@ -3205,7 +3205,7 @@ Planning's and Review's steps and names no machine.
   record mean different ones.**
   It names none of them, links to nothing and asks the server for nothing.
   Combining those records into one
-  (`RecordChoice.CombineIntoIncomingRecord`) does not land it yet (#1470).
+  (`RecordChoice.CombineIntoIncomingRecord`) does not land it yet (#2233).
 - **An implied record named by a number that says who a person is has that
   number as its source record id.** `ImpliedRecord.sourceRecordIdOf` tells
   a provider's printed name from a source's own id, and nothing else: two

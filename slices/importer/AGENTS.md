@@ -42,7 +42,7 @@ Part of the offline FHIR HAR importer epic (#489).
 - **File-set record**: one file set's record of an entity, as Place leaves
   it: its resource detached beside its file set, its batch-scoped key
   and its provisional id (`FileSetRecord`). File-set records with equal keys
-  are copies of one source record, read more than once, and become one
+  were read from one source record, in one file or several, and become one
   incoming record (`RecordKey`).
 - **Source record id**: the id a source keeps a record under, as its format
   states it (`DecodedRecord`'s `sourceRecordId`); never a number or a name
@@ -286,8 +286,8 @@ sits above `http-extraction` and below every binding.
   again from its own picked files (`readFileSetAgain`), plans the batch
   again and carries the reviewer's choices over onto the new plan (`carryChoicesOver`) —
   still the read half.
-- **Identity is decided by the import plan, never by a format.** The copies
-  several files bring of one source record become one incoming record, with one entry in
+- **Identity is decided by the import plan, never by a format.** The file-set
+  records read from one source record become one incoming record, with one entry in
   the plan (`RecordKey` says when); a format only states which record of its
   source each is (`sourceRecordId`). Its candidates are found once on the server (`FindCandidates.findCandidatesOnServer`),
   and its entry holds one choice (save as new, merge into an existing
