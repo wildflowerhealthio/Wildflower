@@ -16,7 +16,7 @@ import {
 } from '@wildflowerhealthio/apps-core-js'
 import { ErrorBodyRendererContext } from '@wildflowerhealthio/react-tundraish'
 import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
-import { Array, Option } from 'effect'
+import { Array, Option, Schema } from 'effect'
 import { type JSX, type ReactNode, useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
@@ -1276,25 +1276,46 @@ describe('arranging', () => {
   })
 })
 
-describe('the tile of an app being opened', () => {
+describe('opening an app in this tab', () => {
   /** Whether the tile's link named `name` is drawn pressed. */
   const isPressed = (name: string): boolean =>
     /tiles__face--launching/.test(screen.getByRole('link', { name }).className)
 
-  /** Home with two apps and one patient, on a server whose `$set-context` answers only when told to. */
+  /**
+   * Home with two apps and two patients, on a server whose `$set-context`
+   * answers only when told to, in a tab whose moves are recorded.
+   */
   const homeWithLaunchesPending = async (): Promise<{
     /** Answers the launch sent first of those not answered yet, once it is sent. */
     readonly answerLaunch: (response: Response) => Promise<void>
+    /** Answers the launch sent last of those not answered yet, once `count` are waiting. */
+    readonly answerLastLaunchOf: (count: number, response: Response) => Promise<void>
+    /** What the tab was told and the launches it sent, in order: `launch <app> for <patient>`, `go <url>`, `stop`. */
+    readonly tabLog: readonly string[]
   }> => {
+    const tabLog: string[] = []
+    vi.stubGlobal(
+      'location',
+      Object.assign(new URL(window.location.href), {
+        assign: (url: string) => {
+          tabLog.push(`go ${url}`)
+        },
+      })
+    )
+    vi.stubGlobal('stop', () => {
+      tabLog.push('stop')
+    })
     const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs, clinic])))
     const pendingLaunches: ((response: Response) => void)[] = []
     stubServer((request) =>
       request.path === '/$set-context'
         ? new Promise<Response>((resolve) => {
+            tabLog.push(launchLineOf(request.body))
             pendingLaunches.push(resolve)
           })
         : server(store, () => serverCatalogSetUpApps, [
             { resourceType: 'Patient', id: 'lovelace', name: [{ text: 'Ada Lovelace' }] },
+            { resourceType: 'Patient', id: 'hopper', name: [{ text: 'Grace Hopper' }] },
           ])(request)
     )
     renderWithQueryClient(<HomeUnderTest />)
@@ -1306,13 +1327,75 @@ describe('the tile of an app being opened', () => {
         })
         pendingLaunches.shift()?.(response)
       },
+      answerLastLaunchOf: async (count, response) => {
+        await waitFor(() => {
+          expect(pendingLaunches).toHaveLength(count)
+        })
+        pendingLaunches.pop()?.(response)
+      },
+      tabLog,
     }
   }
 
-  const mintedLaunch = (): Response =>
+  const decodeSetContextBody = Schema.decodeUnknownSync(
+    Schema.Struct({
+      parameter: Schema.Array(
+        Schema.Struct({
+          name: Schema.String,
+          valueString: Schema.optional(Schema.String),
+          valueReference: Schema.optional(Schema.Struct({ reference: Schema.String })),
+        })
+      ),
+    })
+  )
+
+  /** `launch <app> for <patient>`, as a `$set-context` body asks. */
+  const launchLineOf = (body: unknown): string => {
+    const { parameter } = decodeSetContextBody(body)
+    const softwareId = parameter.find(({ name }) => name === 'appID')?.valueString
+    const patient = parameter.find(({ name }) => name === 'patient')?.valueReference?.reference
+    const app = serverCatalogSetUpApps.find((setUpApp) => setUpApp.softwareId === softwareId)
+    return `launch ${app?.name} for ${patient ?? 'no patient'}`
+  }
+
+  const mintedLaunch = (launchID = 'minted-launch'): Response =>
     Response.json({
       resourceType: 'Parameters',
-      parameter: [{ name: 'launchID', valueString: 'minted-launch' }],
+      parameter: [{ name: 'launchID', valueString: launchID }],
+    })
+
+  /** The URL that opens `setUpApp` with `launchID`. */
+  const launchUrlOf = (setUpApp: SetUpApp, launchID: string): string => {
+    const url = new URL(setUpApp.launchPage)
+    url.searchParams.set('iss', SERVER_ORIGIN)
+    url.searchParams.set('launch', launchID)
+    return url.href
+  }
+
+  const pickPatient = async (name: string): Promise<void> => {
+    const radio = await screen.findByRole('radio', { name })
+    fireEvent.click(radio)
+    expect(radio).toHaveProperty('checked', true)
+  }
+
+  const tap = (name: string, click: MouseEventInit = {}): void => {
+    fireEvent.click(screen.getByRole('link', { name }), click)
+  }
+
+  /** The page leaves into the back-forward cache, then is brought back from it. */
+  const leaveAndComeBack = (): void => {
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    })
+  }
+
+  /** Waits until Home has done all it does with an answer already given. */
+  const answersTaken = (): Promise<void> =>
+    act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20)
+      })
     })
 
   test('stays pressed from the tap until the launch fails', async () => {
@@ -1363,17 +1446,175 @@ describe('the tile of an app being opened', () => {
     expect(isPressed('Wildflower Server Docs')).toBe(false)
   })
 
-  test('is the one tapped last, whatever becomes of the launch before it', async () => {
-    const { answerLaunch } = await homeWithLaunchesPending()
+  test.each([
+    {
+      differingBy: 'patient',
+      second: { app: SERVER_DOCS, patient: 'Grace Hopper', reference: 'Patient/hopper' },
+    },
+    {
+      differingBy: 'app',
+      second: { app: APP_CATALOG, patient: 'Ada Lovelace', reference: 'Patient/lovelace' },
+    },
+  ])(
+    'of two launches differing by $differingBy, goes to the later one’s alone, though the earlier one answers last',
+    async ({ second }) => {
+      const { answerLaunch, answerLastLaunchOf, tabLog } = await homeWithLaunchesPending()
+      await pickPatient('Ada Lovelace')
+      tap(SERVER_DOCS.name)
+      await pickPatient(second.patient)
+      tap(second.app.name)
 
-    fireEvent.click(screen.getByRole('link', { name: 'Wildflower Server Docs' }))
-    fireEvent.click(screen.getByRole('link', { name: 'Wildflower App Catalog' }))
+      await answerLastLaunchOf(2, mintedLaunch('second'))
+      await waitFor(() => {
+        expect(tabLog).toHaveLength(3)
+      })
+      await answerLaunch(mintedLaunch('first'))
+      await answersTaken()
+
+      expect([tabLog, isPressed(second.app.name)]).toEqual([
+        [
+          'launch Wildflower Server Docs for Patient/lovelace',
+          `launch ${second.app.name} for ${second.reference}`,
+          `go ${launchUrlOf(second.app, 'second')}`,
+        ],
+        true,
+      ])
+    }
+  )
+
+  test('says nothing of an earlier launch’s late failure, and keeps the later one’s tile pressed', async () => {
+    const { answerLaunch, answerLastLaunchOf, tabLog } = await homeWithLaunchesPending()
+    await pickPatient('Ada Lovelace')
+    tap(SERVER_DOCS.name)
+    await pickPatient('Grace Hopper')
+    tap(SERVER_DOCS.name)
+
     await answerLaunch(new Response('Bad Gateway', { status: 502 }))
+    await answersTaken()
+    expect([screen.queryByRole('alert'), isPressed(SERVER_DOCS.name)]).toEqual([null, true])
 
+    await answerLastLaunchOf(1, mintedLaunch('second'))
+    await waitFor(() => {
+      expect(tabLog.at(-1)).toBe(`go ${launchUrlOf(SERVER_DOCS, 'second')}`)
+    })
+  })
+
+  test('keeps the notice of the later launch when the earlier one is minted after it', async () => {
+    const { answerLaunch, answerLastLaunchOf, tabLog } = await homeWithLaunchesPending()
+    tap(SERVER_DOCS.name)
+    tap(APP_CATALOG.name)
+    await answerLastLaunchOf(2, new Response('Bad Gateway', { status: 502 }))
     await screen.findByRole('alert')
-    expect([isPressed('Wildflower Server Docs'), isPressed('Wildflower App Catalog')]).toEqual([
+
+    await answerLaunch(mintedLaunch('first'))
+    await answersTaken()
+
+    expect([
+      screen.getByRole('alert').querySelector('p')?.textContent,
+      tabLog.filter((line) => line.startsWith('go')),
+    ]).toEqual(['Couldn’t open Wildflower App Catalog. Try again in a moment.', []])
+  })
+
+  test('opens nothing once another patient is picked, its tile no longer pressed, and launches nothing for them', async () => {
+    const { answerLaunch, tabLog } = await homeWithLaunchesPending()
+    await pickPatient('Ada Lovelace')
+    tap(SERVER_DOCS.name)
+    expect(isPressed(SERVER_DOCS.name)).toBe(true)
+
+    await pickPatient('Grace Hopper')
+    expect(isPressed(SERVER_DOCS.name)).toBe(false)
+    await answerLaunch(mintedLaunch())
+    await answersTaken()
+
+    expect([tabLog, screen.queryByRole('alert')]).toEqual([
+      ['launch Wildflower Server Docs for Patient/lovelace'],
+      null,
+    ])
+  })
+
+  test('stops the page already on its way once another patient is picked', async () => {
+    const { answerLaunch, tabLog } = await homeWithLaunchesPending()
+    await pickPatient('Ada Lovelace')
+    tap(SERVER_DOCS.name)
+    await answerLaunch(mintedLaunch('first'))
+    await waitFor(() => {
+      expect(tabLog).toHaveLength(2)
+    })
+
+    await pickPatient('Grace Hopper')
+
+    expect([tabLog, isPressed(SERVER_DOCS.name)]).toEqual([
+      [
+        'launch Wildflower Server Docs for Patient/lovelace',
+        `go ${launchUrlOf(SERVER_DOCS, 'first')}`,
+        'stop',
+      ],
       false,
-      true,
+    ])
+  })
+
+  test('stops the page already on its way before another launch is sent, so the stop can’t end that one', async () => {
+    const { answerLaunch, tabLog } = await homeWithLaunchesPending()
+    tap(SERVER_DOCS.name)
+    await answerLaunch(mintedLaunch('first'))
+    await waitFor(() => {
+      expect(tabLog).toHaveLength(2)
+    })
+
+    tap(APP_CATALOG.name)
+    await answerLaunch(mintedLaunch('second'))
+
+    await waitFor(() => {
+      expect(tabLog).toEqual([
+        'launch Wildflower Server Docs for no patient',
+        `go ${launchUrlOf(SERVER_DOCS, 'first')}`,
+        'stop',
+        'launch Wildflower App Catalog for no patient',
+        `go ${launchUrlOf(APP_CATALOG, 'second')}`,
+      ])
+    })
+  })
+
+  test('opens nothing once Home is left', async () => {
+    const { answerLaunch, tabLog } = await homeWithLaunchesPending()
+    tap(SERVER_DOCS.name)
+    await waitFor(() => {
+      expect(tabLog).toHaveLength(1)
+    })
+
+    cleanup()
+    await answerLaunch(mintedLaunch())
+    await answersTaken()
+
+    expect(tabLog).toEqual(['launch Wildflower Server Docs for no patient'])
+  })
+
+  test('and another in a new tab leave each other alone, whoever is picked after', async () => {
+    const newTab = { opener: {}, location: { replace: vi.fn<(url: string) => void>() } }
+    vi.stubGlobal('open', () => newTab)
+    const { answerLaunch, answerLastLaunchOf, tabLog } = await homeWithLaunchesPending()
+    await pickPatient('Ada Lovelace')
+    tap(APP_CATALOG.name, { ctrlKey: true })
+    await pickPatient('Grace Hopper')
+    tap(SERVER_DOCS.name)
+    tap(APP_CATALOG.name, { ctrlKey: true })
+    expect([isPressed(SERVER_DOCS.name), isPressed(APP_CATALOG.name)]).toEqual([true, false])
+
+    await answerLastLaunchOf(3, mintedLaunch('third'))
+    await answerLastLaunchOf(2, mintedLaunch('second'))
+    await answerLaunch(mintedLaunch('first'))
+
+    await waitFor(() => {
+      expect(newTab.location.replace.mock.calls).toEqual([
+        [launchUrlOf(APP_CATALOG, 'third')],
+        [launchUrlOf(APP_CATALOG, 'first')],
+      ])
+    })
+    expect(tabLog).toEqual([
+      'launch Wildflower App Catalog for Patient/lovelace',
+      'launch Wildflower Server Docs for Patient/hopper',
+      'launch Wildflower App Catalog for Patient/hopper',
+      `go ${launchUrlOf(SERVER_DOCS, 'second')}`,
     ])
   })
 
@@ -1398,6 +1639,39 @@ describe('the tile of an app being opened', () => {
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
     })
     expect(isPressed('Wildflower Server Docs')).toBe(false)
+  })
+
+  test('leaves Home’s own requests alone when Home is back from the back-forward cache, its app’s page having loaded', async () => {
+    const { answerLaunch, tabLog } = await homeWithLaunchesPending()
+    tap(SERVER_DOCS.name)
+    await answerLaunch(mintedLaunch('first'))
+    await waitFor(() => {
+      expect(tabLog).toHaveLength(2)
+    })
+
+    leaveAndComeBack()
+
+    expect([tabLog, isPressed(SERVER_DOCS.name)]).toEqual([
+      ['launch Wildflower Server Docs for no patient', `go ${launchUrlOf(SERVER_DOCS, 'first')}`],
+      false,
+    ])
+  })
+
+  test('opens nothing for a launch still waiting on the server when Home was left and come back to', async () => {
+    const { answerLaunch, tabLog } = await homeWithLaunchesPending()
+    tap(SERVER_DOCS.name)
+    await waitFor(() => {
+      expect(tabLog).toHaveLength(1)
+    })
+
+    leaveAndComeBack()
+    await answerLaunch(mintedLaunch())
+    await answersTaken()
+
+    expect([tabLog, isPressed(SERVER_DOCS.name)]).toEqual([
+      ['launch Wildflower Server Docs for no patient'],
+      false,
+    ])
   })
 
   test('is not pressed when the app opens in a new tab, nor is a bookmark’s', async () => {

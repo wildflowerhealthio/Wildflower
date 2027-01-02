@@ -342,11 +342,6 @@ const LaunchProblemNotice = ({
   )
 }
 
-/** Move this tab to the URL that opens the app. */
-const navigateToLaunch = (url: string): void => {
-  window.location.assign(url)
-}
-
 /**
  * Launch into a new tab. The tab is opened now, inside the click, because a
  * popup blocker only lets a page open one from a user gesture — not after the
@@ -474,36 +469,36 @@ const HomeTiles = ({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
 
-  const { launchingEntryKey, onLaunchStarted, onLaunchFailed } = useLaunchingEntry()
+  const { launchingEntryKey, launchHere } = useLaunchingEntry({
+    runAuthed,
+    launchPatient: pickedPatient,
+  })
 
   // A launch goes out for the patient picked above the tiles. One the server
   // refuses as not set up reads the server's list of clients again, which
   // takes the app off the home screen.
   const launchTile = (setUpApp: SetUpApp, place: LaunchPlace): void => {
     const entryKey = HomeScreen.appKeyOf(setUpApp.softwareId)
-    // Home stays on screen over a launch into a new tab, so only one here keeps its tile pressed.
-    if (place === 'here') onLaunchStarted(entryKey)
+    // A launch into a new tab neither drops one here nor is dropped with it.
     const launching =
       place === 'newTab'
-        ? launchInNewTab({ runAuthed, launchPatient: pickedPatient }, setUpApp)
-        : launchApp(
-            { runAuthed, launchPatient: pickedPatient, navigate: navigateToLaunch },
-            setUpApp
-          )
+        ? launchInNewTab({ runAuthed, launchPatient: pickedPatient }, setUpApp).then(Option.some)
+        : launchHere(setUpApp)
     void launching.then(
-      Either.match({
-        onLeft: (problem) => {
-          rememberLaunchProblem(queryClient, entryKey, problem)
-          if (problem._tag === 'NotSetUp') {
-            void queryClient.invalidateQueries({ queryKey: SET_UP_APPS_QUERY_KEY })
-          }
-          onLaunchFailed(entryKey)
-          onLaunchResult(Option.some(entryKey))
-        },
-        onRight: () => {
-          onLaunchResult(Option.none())
-        },
-      })
+      Option.map(
+        Either.match({
+          onLeft: (problem) => {
+            rememberLaunchProblem(queryClient, entryKey, problem)
+            if (problem._tag === 'NotSetUp') {
+              void queryClient.invalidateQueries({ queryKey: SET_UP_APPS_QUERY_KEY })
+            }
+            onLaunchResult(Option.some(entryKey))
+          },
+          onRight: () => {
+            onLaunchResult(Option.none())
+          },
+        })
+      )
     )
   }
 
