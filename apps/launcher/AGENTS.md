@@ -164,13 +164,24 @@ the host runs, in
     arranging, Home asks who apps are opened for (`-launch-patient-picker.tsx`,
     `patients-react`'s `PatientRadioGroup` under "Open apps for"): "No
     patient", which a tab starts with, or one of the server's patients, by
-    name and birth date. The pick is kept in the tab's `sessionStorage` for
-    that FHIR base (`-launch-patient.ts`), as the option it was shown as,
-    never in the stored home screen, so it lasts until the tab closes or
-    signs out; kept text whose `id` is no FHIR id, or is dots alone, reads
-    as no pick. Every launch reads it as it starts (`launchApp`) and sends its id; a tab that
-    starts with storage of its own (right-click → "Open in new tab") starts
-    with "No patient". The patients read are cached by FHIR base. While
+    name and birth date. The pick is React state in one
+    `PickedLaunchPatientProvider` (`launch-patient/`), which
+    `launcher-web`'s `/_auth/home` layout puts over Home and
+    `/home/launch/$id` for the signed-in server, whose FHIR base its loader
+    reads. Pages read and change it with `usePickedLaunchPatient`, and a
+    launch is handed it (`LaunchContext`'s `launchPatient`) and sends its id.
+    Underneath, the provider keeps it in the tab's `sessionStorage` for that
+    FHIR base, as the option it was shown as, only so a reload or a sign-in
+    round trip keeps it (`picked-launch-patient.ts` alone reads and writes
+    it there); never in the stored home screen, so it lasts until the tab
+    closes or signs out. Kept text whose `id` is no FHIR id, or is dots
+    alone, reads as no pick. A tab that starts with storage of its own
+    (right-click → "Open in new tab") starts with "No patient". Only a
+    patient whose id a launch can send is offered (`PickableLaunchPatient`):
+    one whose id is no FHIR id is counted with the patients that couldn't
+    be read. The patients read are cached by FHIR base, and a failed read
+    is tried once more, as far as the launcher's query client would try it
+    at all (never for a 401 or a 403 missing a scope). While
     they are being read Home says so; when they can't be read it says
     "Couldn’t read the patients on your server. Apps still open for …." (the
     patient picked, or "with no patient") with Read the patients again;
