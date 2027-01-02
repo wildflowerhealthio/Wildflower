@@ -91,7 +91,7 @@ interface FakeFhirServer {
    * hand, say) as its JSON.
    */
   readonly seedResource: (resource: unknown) => void
-  /** Every stored resource of `resourceType`, decoded through `schema`. */
+  /** Every stored resource of `resourceType`, in the order each was first stored, decoded through `schema`. */
   readonly stored: <A, I>(resourceType: string, schema: Schema.Schema<A, I>) => readonly A[]
   /**
    * Refuse one entry of `resourceType` a `Bundle` carries, once: the first,
@@ -170,6 +170,13 @@ const encodeResource = Schema.encodeSync(FhirResourceSchema)
 const isDecodedResource = Schema.is(FhirResourceSchema)
 
 const decodeIdentifiedResource = Schema.decodeUnknownSync(StoredResource.IdentifiedResource)
+
+/** The address a resource's JSON names, `Type/id`, when it names one. */
+const addressOfWire = (wire: unknown): Option.Option<string> =>
+  Option.map(
+    Schema.decodeUnknownOption(StoredResource.IdentifiedResource)(wire),
+    ({ resourceType, id }) => `${resourceType}/${id}`
+  )
 
 /** Store `wire` on `server`, over whatever is at its address; throws when the server refuses it, since the seed is wrong. */
 const storeOn = (server: Server.Type, wire: unknown): void => {
@@ -267,8 +274,26 @@ const fakeFhirServer = (): FakeFhirServer => {
       (resource) => resource.resourceType === resourceType
     )
 
+  /** The address of each seeded resource, in the order the test seeded them. */
+  const seededAddresses: string[] = []
+
   const seedWire = (wire: unknown): void => {
     storeOn(plainServer, wire)
+    Option.map(addressOfWire(wire), (address) => seededAddresses.push(address))
+  }
+
+  /**
+   * Where each stored resource stands in the order they were first stored:
+   * the seeds, then each Bundle's entries. The server itself keeps no order.
+   */
+  const firstStoredRankOf = (): ((resource: StoredResource.Type) => number) => {
+    const addresses = Arr.dedupe([
+      ...seededAddresses,
+      ...Arr.filterMap(Arr.filterMap(sentRequests(), resourcesWrittenBy).flat(), addressOfWire),
+    ])
+    const rankByAddress = new Map(addresses.map((address, rank) => [address, rank]))
+    return ({ resourceType, id }) =>
+      rankByAddress.get(`${resourceType}/${id}`) ?? Number.POSITIVE_INFINITY
   }
 
   /**
@@ -339,8 +364,8 @@ const fakeFhirServer = (): FakeFhirServer => {
       )
     },
     stored: (resourceType, schema) =>
-      storedOfType(resourceType).map((resource) =>
-        Schema.decodeUnknownSync(schema)(StoredResource.jsonOf(resource))
+      Arr.sort(storedOfType(resourceType), Order.mapInput(Order.number, firstStoredRankOf())).map(
+        (resource) => Schema.decodeUnknownSync(schema)(StoredResource.jsonOf(resource))
       ),
     rejectOnce: (resourceType, nth = 0) => {
       rejectOnceType = resourceType
