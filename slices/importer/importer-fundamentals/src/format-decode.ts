@@ -41,8 +41,9 @@ const keyPrefix = (file: PickedFile.Type): string => `${file.id}/`
 const batchScopedKey = (prefix: string, fileSetScopedKey: string): string =>
   `${prefix}${fileSetScopedKey}`
 
-// SKETCH (source files). `sourceFileKey` goes: a source file's batch-scoped
-// key is built from its file-set-scoped key, as every record's is.
+// SKETCH (source files).
+// `sourceFileKey` goes: a source file's batch-scoped key is built from its
+// file-set-scoped key, as every record's is.
 /** The batch-scoped key of a picked file's source file's file-set record, stable across a settings re-decode. */
 const sourceFileKey = (file: PickedFile.Type): string =>
   batchScopedKey(keyPrefix(file), `source-file/${file.fileName}`)

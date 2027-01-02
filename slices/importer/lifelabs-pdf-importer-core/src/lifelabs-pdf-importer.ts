@@ -18,24 +18,33 @@ const display = {
   pluralTitle: 'LifeLabs reports',
   description: 'Import lab results from a LifeLabs report PDF.',
 }
-// SKETCH (source files). The decode stores the PDF once for each Patient it
-// decodes to, the whole file each time, a decoded record whose resource is:
+// SKETCH (source files).
+// The decode stores the PDF once for each Patient it decodes to, the whole
+// file each time, a decoded record whose resource is:
 //
 //   DocumentReference
-//     type, category   the format's coding (`sourceFileFormat`)
-//     identifier       the hash of the file's bytes
-//     subject          that Patient
-//     context.related  each DiagnosticReport of that patient
-//     author           the ordering Practitioner each of those reports prints
-//     date             the latest "Reported on" among them
-//     description      "LifeLabs report: results.pdf", and ", for TYRA BANKS"
-//                      when the PDF names several people
-//     content          the bytes, their hash, size, and the file's name
+//     type               the LifeLabs coding (LIFELABS_SYSTEM, LIFELABS_PDF_SOURCE_FILE_CODE)
+//     category           `SourceFile.category`
+//     identifier         the content hash with that Patient's key, in a LifeLabs
+//                        system (its key), then `SourceFile.contentHashIdentifierOf`
+//     subject            that Patient
+//     context.related    each DiagnosticReport of that patient
+//     context.encounter  each collection of that patient (#2224)
+//     author             the ordering Practitioner each of those reports prints
+//     custodian          the LifeLabs Organization (#2224)
+//     date               the latest "Reported on" among them
+//     description        "LifeLabs report: results.pdf", and ", for TYRA BANKS"
+//                        when the PDF names several people
+//     content            `SourceFile.contentOf(pickedFile, 'application/pdf')`
 //
-// A PDF states no id of its own, so its source file has no `sourceRecordId`:
-// it is a record of its own in each import, found on the server by its hash,
-// with its patient compared as for any record. Each report and result names
-// its own patient's source file in `meta.source`.
+// A PDF states no id of its own, and one PDF is several source files, so
+// the hash alone cannot key one: each is keyed by the hash and its patient.
+// Importing the PDF again then updates the same documents, and its records
+// can name their source file before it has an id.
+//
+// `meta`: each report, result and collection names its own patient's source
+// file (`MetaSource.stamp`), written here. `sourceFileFormat` goes, and the
+// importer states `format`, `display`, `detect`, `defaultSettings`, `decode`.
 const sourceFileFormat = {
   coding: { system: LIFELABS_SYSTEM, code: LIFELABS_PDF_SOURCE_FILE_CODE },
   contentType: 'application/pdf',

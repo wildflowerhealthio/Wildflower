@@ -160,8 +160,9 @@ const fromRecordWithProvisionalId = (
   })
 }
 
-// SKETCH (source files). `fromSourceFile` goes. A source file's file-set
-// record is made by `fromRecordWithProvisionalId`, so its designation is
+// SKETCH (source files).
+// `fromSourceFile` goes. A source file's file-set record is made by
+// `fromRecordWithProvisionalId`, so its designation is
 // `DocumentReference/<derived id>` where it was the file's name. The page
 // names the row by the document's `description` ("DICOM image: chest.dcm"),
 // as it names any `DocumentReference`.

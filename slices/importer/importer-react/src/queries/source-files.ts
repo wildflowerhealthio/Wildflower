@@ -49,6 +49,25 @@ import { SOURCE_FILES_QUERY_KEY } from './keys.ts'
  * @packageDocumentation
  */
 
+// SKETCH (source files).
+// The list reads stored documents and knows no format:
+// - `SOURCE_FILES_CATEGORY_TOKEN` is `SourceFile.categoryToken`, one token
+//   where it was one for each registered format;
+// - `SourceFileRow.format` and `classifySourceFile` go. A row is named by the
+//   document's own `description` and `type`, and shows every stored file,
+//   one a format registered here reads or not;
+// - `fetchSourceFile` reads the bytes back with `SourceFile.namedBytesOf`;
+// - the preview dialog finds its renderer from the fetched bytes
+//   (`FormatDetector.claiming`), as the local picker does.
+//
+//   interface SourceFileRow {
+//     readonly id: string
+//     readonly description: Option.Option<string>
+//     readonly title: Option.Option<string>
+//     readonly contentHash: Option.Option<string>
+//     readonly lastUpdated: Option.Option<DateTime.Utc>
+//     readonly relatedReference: Option.Option<IdentifierAndReference.ReferenceType>
+//   }
 /**
  * The comma-joined `system|code` search value covering every registered
  * format's source-file category token — the one value the server-side search

@@ -15,16 +15,36 @@ import type * as FileSetNote from './file-set-note.ts'
 import type * as PickedFile from './picked-file.ts'
 import type * as SectionedList from './sectioned-list.ts'
 
-// SKETCH (source files). Gone from this file: `PickedSourceFile`,
-// `SourceFileNotFound`, and the two hooks `linkSourceFile` and
-// `linkToSourceFiles`. What they patched in after the decode, the decode
-// writes: it makes the source files, so it knows each one while it writes
-// the records.
+// SKETCH (source files).
+// `FileImporter.Type` is what every format states, and nothing about source
+// files:
 //
-// `sourceFileFormat` stays as it is. The decode tags its source files with
-// it, and the server's list of stored files still searches and reads by it
-// (`PickedFile.categoryToken`, `isSourceFile`, `FromDocumentReference`). That
-// list is a reader of stored documents, not a step of the import.
+//   interface Type<TSettings, TFormat extends string, R = never> {
+//     readonly format: TFormat
+//     readonly display: { readonly title: string; readonly pluralTitle: string; readonly description: string }
+//     readonly detect: (fileBytes: Uint8Array, fileName: string) => boolean
+//     readonly defaultSettings: TSettings
+//     readonly decode: DecodeFunction.Type<TSettings, TFormat, R>
+//     readonly notesAcrossFileSets?: ...   // as today
+//   }
+//
+// Gone from this file:
+// - `linkSourceFile` and `linkToSourceFiles`, with `PickedSourceFile` and
+//   `SourceFileNotFound`. What they patched in after the decode, the decode
+//   writes: it makes the source files, so it knows each one while it writes
+//   the records.
+// - `sourceFileFormat`. Its `contentType`, `securityLabel` and
+//   `descriptionPrefix` were inputs to the shared mint, and each decode now
+//   writes those fields itself. Its `coding` was how the server's list of
+//   stored files found and sorted documents by format. The list finds them
+//   by one shared category instead (`SourceFile.category`), and which format
+//   reads a stored file is decided from its bytes by `detect`, as for a file
+//   picked from the device. `claimPicks` has always done that for every pick.
+//
+// `notesAcrossFileSets` is the one optional field left, and only DICOM states
+// it (two file sets stating one study under different patients). It is not
+// drawn as going here: it can go when files that disagree about a record are
+// shown for every format (#1852).
 /** One picked file of a set, beside the source file Place stores it as. */
 interface PickedSourceFile {
   readonly pickedFile: PickedFile.Type

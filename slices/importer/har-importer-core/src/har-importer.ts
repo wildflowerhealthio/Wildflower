@@ -173,22 +173,27 @@ const sourceFileFormat = {
   descriptionPrefix: `${display.title}: `,
 }
 
-// SKETCH (source files). The decode writes one source file for the capture,
-// with no `subject`, as today, a decoded record whose resource is:
+// SKETCH (source files).
+// The decode writes one source file for the capture, a decoded record whose
+// resource is:
 //
 //   DocumentReference
-//     type, category   the format's coding (`sourceFileFormat`)
+//     type             the HAR coding (WEB_TRACE_CODE_SYSTEM, HAR_ARCHIVE_CODE)
+//     category         `SourceFile.category`
 //     securityLabel    raw
-//     identifier       the hash of the file's bytes
+//     identifier       `SourceFile.contentHashIdentifierOf` (its key)
+//     context.related  each pharmacy store the capture's records name (#2223)
 //     date             when the capture's last response began
 //     description      "HAR archive: rexall.har (rexall.ca, 42 responses)"
-//     content          the bytes, their hash, size, and the file's name
+//     content          `SourceFile.contentOf(pickedFile, 'application/json')`
 //
-// and every record names it in `meta.source`. It could be stored for each
-// patient it names, as #2198 did on main. It is not drawn that way: a
-// capture is stored raw, cookies and portal tokens included, and filed under
-// a patient it is readable by any app granted that patient's documents. That
-// is for the maintainer to decide, and it is this importer's line to change.
+// with no `subject`, as today: a capture is stored raw, cookies and portal
+// tokens included, and filed under a patient it is readable by any app
+// granted that patient's documents. That is this importer's line to change.
+//
+// `meta`: every record read from the capture names that source file
+// (`MetaSource.stamp`), written here. `sourceFileFormat` goes, and the
+// importer states `format`, `display`, `detect`, `defaultSettings`, `decode`.
 /**
  * The HAR importer: one source file per pick, its recognized responses
  * folded into per-URL sections.
