@@ -9,6 +9,11 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { rootArrivalFrom } from '@wildflowerhealthio/fhir-r4-react/smart'
 
+/* oxlint-disable import/default -- `?raw` gives a module's text as its default export */
+import medicationsAppRoot from '../../../apps/medications/medications-web/src/app-root.tsx?raw'
+import medicationsAppScreen from '../../../apps/medications/medications-web/src/app.tsx?raw'
+import medicationsViteConfig from '../../../apps/medications/medications-web/vite.config.ts?raw'
+/* oxlint-enable import/default */
 import {
   FIRST_PAINT_MARKUP,
   FIRST_PAINT_STYLE,
@@ -37,14 +42,25 @@ const declarationsOf = (css: string, selector: string): readonly string[] => {
 const brandBar = read('../../branding/branding-react/src/brand-bar.module.css')
 const titledColumn = read('./titled-column.module.css')
 
-/**
- * Where each app with a titled column keeps its web package, under `apps/`:
- * the three places that name the app are read from there.
- */
-const TITLED_APP_FOLDERS: Record<TitledAppSectionId, string> = {
-  medications: 'medications/medications-web',
+/** The three files of an app's web package that name the app. */
+interface TitledAppSources {
+  readonly viteConfig: string
+  readonly appRoot: string
+  readonly appScreen: string
 }
-const TITLED_APPS = Record.toEntries(TITLED_APP_FOLDERS)
+
+/**
+ * Each app with a titled column, by the source of those three files. They
+ * are imported, so a change to one of them runs this test again.
+ */
+const TITLED_APP_SOURCES: Record<TitledAppSectionId, TitledAppSources> = {
+  medications: {
+    viteConfig: medicationsViteConfig,
+    appRoot: medicationsAppRoot,
+    appScreen: medicationsAppScreen,
+  },
+}
+const TITLED_APPS = Record.toEntries(TITLED_APP_SOURCES)
 
 /** One rule of the HTML's own style, and the launch page's rule it repeats. */
 interface RepeatedRule {
@@ -172,7 +188,7 @@ describe('the launch page drawn by the HTML', () => {
   })
 })
 
-describe.each(TITLED_APPS)("%s's launch page drawn by the HTML", (app, folder) => {
+describe.each(TITLED_APPS)("%s's launch page drawn by the HTML", (app, sources) => {
   it("should draw the app's title and column as its launch page does", () => {
     // Act
     const { html, react } = drawnByHtmlAndReact(
@@ -188,9 +204,7 @@ describe.each(TITLED_APPS)("%s's launch page drawn by the HTML", (app, folder) =
 
   it('should be the page the app builds and the column the app connects in', () => {
     // Act
-    const viteConfig = read(`../../../apps/${folder}/vite.config.ts`)
-    const appScreen = read(`../../../apps/${folder}/src/app.tsx`)
-    const appRoot = read(`../../../apps/${folder}/src/app-root.tsx`)
+    const { viteConfig, appRoot, appScreen } = sources
 
     // Assert — the three name one app: the HTML's page, the launch page
     // `SmartAppRoot` draws, and the column around the app's connecting line.

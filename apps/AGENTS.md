@@ -180,7 +180,7 @@ and its column's width to `TITLED_COLUMN_MAX_WIDTHS` in `branding-core`
 to the plugin (`launchPageFirstPaint({ arrivals: 'launch-arrivals', app: '…' })`),
 and makes `smart-app-react`'s `<TitledColumn app="…">` its `<main>`, around
 its `<SmartHandshakeGate connecting={<LoadingLine />}>`: no title, column or
-page padding of its own. It also adds its folder to `TITLED_APP_FOLDERS` in
+page padding of its own. It also adds its three files to `TITLED_APP_SOURCES` in
 `smart-app-react`'s `launch-page-first-paint.test.tsx`, which fails when the
 HTML's page, the launch page or the app's connecting screen stop matching.
 An app that lays out its own page (the Importer) does none of this.

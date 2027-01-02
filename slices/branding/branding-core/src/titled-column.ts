@@ -2,7 +2,7 @@ import { APP_DESCRIPTIONS, type AppSectionId } from './app-descriptions.ts'
 
 /**
  * How wide each app with a titled column lets it grow: the widest its own
- * pages read well at, from a phone's settings page to a chart beside its panel.
+ * pages read well at.
  */
 const TITLED_COLUMN_MAX_WIDTHS = {
   medications: '48rem',
