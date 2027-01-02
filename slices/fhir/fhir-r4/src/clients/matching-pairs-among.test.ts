@@ -141,7 +141,7 @@ describe('matchingPairsAmong', () => {
     ])
   })
 
-  it('should match doctors by family name with an initial or alone, and not by family name with different first names', () => {
+  it('should match doctors by family name, whatever their first names, as possible', () => {
     // Act
     const pairs = gradedPairsAmong([
       { resourceType: 'Practitioner', label: 'Anna Lee', family: 'Lee', given: ['Anna'] },
@@ -153,9 +153,45 @@ describe('matchingPairsAmong', () => {
 
     // Assert
     expect(pairs).toEqual([
+      ['Anna Lee', 'Ben Lee', 'possible'],
       ['J. Smith', 'Dr. Smith', 'possible'],
       ['J. Smith', 'John Smith', 'possible'],
       ['Dr. Smith', 'John Smith', 'possible'],
+    ])
+  })
+
+  it('should match a doctor whose family name holds initials too with the doctors of that family name, as possible, and not with another family’s', () => {
+    // Act
+    const pairs = gradedPairsAmong([
+      {
+        resourceType: 'Practitioner',
+        label: 'lab',
+        family: 'CHAN',
+        given: ['ALEX', 'MIN', 'HO'],
+        text: 'ALEX MIN HO CHAN',
+      },
+      {
+        resourceType: 'Practitioner',
+        label: 'imaging',
+        family: 'CHAN',
+        given: ['ALEX', 'MIN', 'HO'],
+        text: 'ALEX MIN HO CHAN',
+      },
+      {
+        resourceType: 'Practitioner',
+        label: 'pharmacy',
+        family: 'M.H. CHAN',
+        given: ['ALEX'],
+        text: 'M.H. CHAN DR. ALEX',
+      },
+      { resourceType: 'Practitioner', label: 'Wong', family: 'M.H. WONG', given: ['ALEX'] },
+    ])
+
+    // Assert
+    expect(pairs).toEqual([
+      ['lab', 'imaging', 'probable'],
+      ['lab', 'pharmacy', 'possible'],
+      ['imaging', 'pharmacy', 'possible'],
     ])
   })
 
