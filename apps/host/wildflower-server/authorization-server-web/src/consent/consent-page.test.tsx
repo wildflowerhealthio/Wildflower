@@ -823,8 +823,16 @@ describe('ConsentPage — patients the app is already allowed for', () => {
     })
     expect(franklin.checked).toBe(true)
     expect(franklin.disabled).toBe(true)
-    // One the search doesn't find keeps a row under their id.
-    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'pat-8' }).checked).toBe(true)
+    // One the search doesn't find keeps a row, which says so.
+    expect(
+      screen.getByRole<HTMLInputElement>('checkbox', {
+        name: 'pat-8 (not found on this server)',
+      }).checked
+    ).toBe(true)
+    // The sign-in can only be for the one who was found.
+    expect(
+      screen.getByText('This sign-in is for Rosalind Franklin · born 1920-07-25')
+    ).toBeDefined()
     expect(screen.queryByText(/Couldn't read the names/)).toBeNull()
     expect(byIdReads()).toEqual(['_id=pat-8%2Cpat-9&_count=2'])
   })
@@ -847,5 +855,115 @@ describe('ConsentPage — patients the app is already allowed for', () => {
     expect(byId.checked).toBe(true)
     expect(screen.getByRole('radiogroup', { name: 'This sign-in is for' })).toBeDefined()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  const franklinFound: Reply = {
+    status: 200,
+    body: {
+      resourceType: 'Bundle',
+      entry: [
+        {
+          resource: { resourceType: 'Patient', id: 'pat-9', name: [{ text: 'Rosalind Franklin' }] },
+        },
+      ],
+    },
+  }
+
+  test('a window focus leaves their names as the Owner saw them: they are read once', async () => {
+    let byIdReply = franklinFound
+    answer = (request) =>
+      request.path === '/Patient' && request.query.includes('_id=') ? byIdReply : holding(request)
+    renderPage()
+    await screen.findByRole('checkbox', { name: 'Rosalind Franklin' })
+
+    // A second read would fail, and say the names couldn't be read beside them.
+    byIdReply = { status: 500, body: {} }
+    act(() => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    await waitFor(() => {
+      expect(
+        seen.filter(({ path }) => path === '/authorization/oauth-consents/req-1')
+      ).toHaveLength(2)
+    })
+
+    expect(byIdReads()).toHaveLength(1)
+    expect(screen.getByRole('checkbox', { name: 'Rosalind Franklin' })).toBeDefined()
+    expect(screen.queryByText(/Couldn't read the names/)).toBeNull()
+  })
+
+  describe('when the grant is revoked in another tab while the page is open', () => {
+    /** A request launched for Jordan, from an app whose grant holds `patientLimit` until revoked. */
+    const serverWithGrant = (patientLimit: unknown): { readonly revokeGrant: () => void } => {
+      let standingPatientAccess: unknown = { patientLimit, scopes: ['patient/Observation.rs'] }
+      const jordan = { resourceType: 'Patient', id: 'pat-1', name: [{ text: 'Jordan Lee' }] }
+      const sam = { resourceType: 'Patient', id: 'pat-2', name: [{ text: 'Sam Rivera' }] }
+      answer = (request) => {
+        if (request.path === '/Patient/pat-1') return { status: 200, body: jordan }
+        if (request.path === '/Patient' && request.query.includes('_id=')) return franklinFound
+        return serverHolding(
+          {
+            ...consentFor(['patient/Observation.r']),
+            launchBoundPatient: 'pat-1',
+            standingPatientAccess,
+          },
+          { status: 'approved', redirect: 'https://app.example/cb?code=c&state=s' },
+          { resourceType: 'Bundle', entry: [{ resource: jordan }, { resource: sam }] }
+        )(request)
+      }
+      return {
+        revokeGrant: () => {
+          standingPatientAccess = null
+        },
+      }
+    }
+
+    test('a grant that was for anyone: the card leaves Anyone, and Allow gives the launch patient alone', async () => {
+      const { revokeGrant } = serverWithGrant({ kind: 'anyone' })
+      const { user, queryClient } = renderPage()
+      expect((await screen.findByRole<HTMLInputElement>('radio', { name: 'Anyone' })).checked).toBe(
+        true
+      )
+
+      revokeGrant()
+      await returnToTab(queryClient)
+
+      expect(
+        screen.getByRole<HTMLInputElement>('radio', { name: 'Specific patients' }).checked
+      ).toBe(true)
+      expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Sam Rivera' }).checked).toBe(
+        false
+      )
+      await user.click(screen.getByRole('button', { name: 'Allow access' }))
+
+      await waitFor(() => {
+        expect(approvals()).toHaveLength(1)
+      })
+      expect(approvals()[0]).toMatchObject({
+        patient: 'pat-1',
+        patientLimit: { kind: 'patients', ids: ['pat-1'] },
+      })
+    })
+
+    test("a grant for a patient beyond the server's list: their row goes, and Allow doesn't give them", async () => {
+      const { revokeGrant } = serverWithGrant({ kind: 'patients', ids: ['pat-9'] })
+      const { user, queryClient } = renderPage()
+      await screen.findByRole('checkbox', { name: 'Rosalind Franklin' })
+
+      revokeGrant()
+      await returnToTab(queryClient)
+
+      expect(screen.queryByRole('checkbox', { name: 'Rosalind Franklin' })).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Allow access' }))
+
+      await waitFor(() => {
+        expect(approvals()).toHaveLength(1)
+      })
+      expect(approvals()[0]).toMatchObject({
+        patient: 'pat-1',
+        patientLimit: { kind: 'patients', ids: ['pat-1'] },
+      })
+    })
   })
 })

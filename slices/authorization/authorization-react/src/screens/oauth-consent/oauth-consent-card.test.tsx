@@ -79,6 +79,8 @@ let patientOptions: readonly PatientOption[] = []
 let alreadyAllowedPatients: readonly PatientOption[] = []
 /** That read's failure, or `null` when it reads. */
 let alreadyAllowedPatientsError: Error | null = null
+/** Whether that read is still out. */
+let alreadyAllowedPatientsLoading = false
 /** Whether the patient list is still being read. */
 let patientsLoading = false
 /** The patient list's read failure, or `null` when it reads. */
@@ -93,6 +95,7 @@ beforeEach(() => {
   patientOptions = []
   alreadyAllowedPatients = []
   alreadyAllowedPatientsError = null
+  alreadyAllowedPatientsLoading = false
   patientsLoading = false
   patientsError = null
   launchPatientName = LaunchPatientNameRead.Read({
@@ -164,7 +167,6 @@ describe('OAuthConsentCard — patient search', () => {
         patients={{ options: [], loading: false, error: null }}
         patientSearch={patientSearch}
         launchPatientName={LaunchPatientNameRead.Reading()}
-
         alreadyAllowedPatients={{ options: [], loading: false, error: null }}
         onDone={vi.fn()}
         onAskOwner={vi.fn()}
@@ -207,7 +209,6 @@ describe('OAuthConsentCard — searching for a patient', () => {
       patients={{ options: patients, loading: false, error: null }}
       patientSearch={{ name, onNameChange }}
       launchPatientName={LaunchPatientNameRead.Reading()}
-
       alreadyAllowedPatients={{ options: [], loading: false, error: null }}
       onDone={vi.fn()}
       onAskOwner={vi.fn()}
@@ -689,7 +690,6 @@ describe('OAuthConsentCard — registration warning', () => {
             consentMutation={stubConsentMutation(null)}
             patients={{ options: [], loading: false, error: null }}
             launchPatientName={launchPatientName}
-
             alreadyAllowedPatients={{
               options: alreadyAllowedPatients,
               loading: false,
@@ -1013,7 +1013,7 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     expect(screen.getByText('This sign-in is for Ada Lovelace')).toBeDefined()
     expect(
       screen.getByText(
-        "Fitbit Sync is already allowed for the patients whose ticks can't be taken off. Allowing this only adds patients."
+        "Fitbit Sync is already allowed for some patients, whose ticks can't be taken off. Allowing this only adds patients."
       )
     ).toBeDefined()
     expect(screen.queryByRole('note')).toBeNull()
@@ -1198,7 +1198,8 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     expect(allowButton().disabled).toBe(false)
   })
 
-  test("an already allowed patient the server's list doesn't reach has a row under their id", () => {
+  test("an already allowed patient the server's list doesn't reach has a row under their id while they are read", () => {
+    alreadyAllowedPatientsLoading = true
     renderCard(
       makeConsent({
         scopes: ['patient/Observation.r'],
@@ -1239,6 +1240,52 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
       payload: { patient: 'pat-unlisted' },
+    })
+  })
+
+  test("names that couldn't be read go unsaid when every allowed patient is named by the server's list", () => {
+    alreadyAllowedPatientsError = new Error('Forbidden')
+    renderCard(consentWithAccessForAda(), vi.fn())
+
+    expect(patientTick('Ada Lovelace').disabled).toBe(true)
+    expect(screen.queryByText(/Couldn't read the names/)).toBeNull()
+  })
+
+  test("one the server didn't find is marked so, and no sign-in is for them", async () => {
+    const { user } = renderCard(
+      makeConsent({
+        scopes: ['patient/Observation.r'],
+        launchBoundPatient: null,
+        standingPatientAccess: {
+          patientLimit: { kind: 'patients', ids: ['pat-gone'] },
+          scopes: ['patient/Observation.rs'],
+        },
+      }),
+      vi.fn()
+    )
+
+    const goneRow = 'pat-gone (not found on this server)'
+    expect(patientTick(goneRow).checked).toBe(true)
+    expect(patientTick(goneRow).disabled).toBe(true)
+    expect(fixedReasonOn(goneRow)).toBe(
+      "Fitbit Sync is already allowed for them. They weren't found on this server."
+    )
+    expect(screen.queryByText(/Couldn't read the names/)).toBeNull()
+    // Nobody the sign-in could be for is ticked yet.
+    expect(screen.queryByText(/^This sign-in is for/)).toBeNull()
+    expect(signInChoice()).toBeNull()
+    expect(allowButton().disabled).toBe(true)
+    expect(footerNote()).toBe('Tick at least one patient, or choose Anyone.')
+
+    await user.click(patientTick('Grace Hopper'))
+    expect(screen.getByText('This sign-in is for Grace Hopper')).toBeDefined()
+    expect(signInChoice()).toBeNull()
+    await user.click(screen.getByRole('checkbox', { name: /all of this access/ }))
+    await user.click(allowButton())
+
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'grace', patientLimit: { kind: 'patients', ids: ['grace'] } },
     })
   })
 
@@ -1593,7 +1640,11 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
       expect(patientTick(fixedName).disabled).toBe(true)
     }
     expect(patientTick('Sam Rivera').checked).toBe(false)
-    expect(screen.getByText(/already allowed for the patients whose ticks/)).toBeDefined()
+    expect(screen.getByText(/already allowed for some patients, whose ticks/)).toBeDefined()
+    // Grace is the one being added, and her row doesn't say she is allowed.
+    expect(fixedReasonOn('Grace Hopper')).toBe('Fitbit Sync is being opened for them')
+    expect(fixedReasonOn('Ada Lovelace')).toBe('Fitbit Sync is already allowed for them')
+    expect(fixedReasonOn('Sam Rivera')).toBeNull()
     expect(within(wideningCallout()).getByText(/Allowing it for Grace Hopper gives/)).toBeDefined()
     expect(screen.queryByText('Read or write records for other patients')).toBeNull()
 
@@ -1603,6 +1654,95 @@ describe('OAuthConsentCard — a launch that names its patient', () => {
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
       payload: { patient: 'grace', patientLimit: { kind: 'patients', ids: ['grace'] } },
+    })
+  })
+
+  describe('when the grant is revoked while the card is open', () => {
+    beforeEach(() => {
+      patientOptions = [{ id: 'grace', displayName: 'Grace Hopper' }, sam]
+      launchPatientName = LaunchPatientNameRead.Read({
+        patient: { id: 'grace', displayName: 'Grace Hopper' },
+      })
+    })
+
+    /** The request as it is read once the app's grant is gone. */
+    const withoutGrant = (consent: OAuthConsentResource): OAuthConsentResource => ({
+      ...consent,
+      standingPatientAccess: null,
+    })
+
+    test('a grant that was for anyone leaves the card on Specific patients, and Allow gives the launch patient alone', async () => {
+      const allowedForAnyone = makeConsent({
+        scopes: ['patient/Observation.r'],
+        launchBoundPatient: 'grace',
+        standingPatientAccess: {
+          patientLimit: { kind: 'anyone' },
+          scopes: ['patient/Observation.rs'],
+        },
+      })
+      const { user, showReread } = renderCard(allowedForAnyone, vi.fn())
+      expect(limitRadio('Anyone').checked).toBe(true)
+
+      showReread(withoutGrant(allowedForAnyone))
+
+      expect(limitRadio('Specific patients').checked).toBe(true)
+      expect(limitRadio('Specific patients').disabled).toBe(false)
+      expect(screen.queryByText(/already allowed for anyone/)).toBeNull()
+      expect(patientTick('Grace Hopper').checked).toBe(true)
+      expect(patientTick('Sam Rivera').checked).toBe(false)
+      await user.click(allowButton())
+
+      expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+        kind: 'approve',
+        payload: { patient: 'grace', patientLimit: { kind: 'patients', ids: ['grace'] } },
+      })
+    })
+
+    test("a patient it allowed whom the server's list doesn't reach loses their row, and Allow doesn't give them", async () => {
+      const allowedForUnlisted = makeConsent({
+        scopes: ['patient/Observation.r'],
+        launchBoundPatient: 'grace',
+        standingPatientAccess: {
+          patientLimit: { kind: 'patients', ids: ['pat-unlisted'] },
+          scopes: ['patient/Observation.rs'],
+        },
+      })
+      alreadyAllowedPatients = [{ id: 'pat-unlisted', displayName: 'Rosalind Franklin' }]
+      const { user, showReread } = renderCard(allowedForUnlisted, vi.fn())
+      expect(patientTick('Rosalind Franklin').checked).toBe(true)
+      // What the Owner ticks on the card is theirs, and outlasts the grant.
+      await user.click(patientTick('Sam Rivera'))
+
+      showReread(withoutGrant(allowedForUnlisted))
+
+      const ticks = within(screen.getByRole('group', { name: 'Specific patients' }))
+      expect(ticks.queryByRole('checkbox', { name: 'Rosalind Franklin' })).toBeNull()
+      expect(patientTick('Sam Rivera').checked).toBe(true)
+      await user.click(allowButton())
+
+      expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+        kind: 'approve',
+        payload: { patient: 'grace', patientLimit: { kind: 'patients', ids: ['grace', 'pat-2'] } },
+      })
+    })
+
+    test('with no launch, a grant that was for anyone leaves nobody ticked, and Allow waits for a tick', () => {
+      const allowedForAnyone = makeConsent({
+        scopes: ['patient/Observation.r'],
+        launchBoundPatient: null,
+        standingPatientAccess: {
+          patientLimit: { kind: 'anyone' },
+          scopes: ['patient/Observation.rs'],
+        },
+      })
+      const { showReread } = renderCard(allowedForAnyone, vi.fn())
+
+      showReread(withoutGrant(allowedForAnyone))
+
+      expect(limitRadio('Specific patients').checked).toBe(true)
+      expect(patientTick('Grace Hopper').checked).toBe(false)
+      expect(allowButton().disabled).toBe(true)
+      expect(footerNote()).toBe('Tick at least one patient, or choose Anyone.')
     })
   })
 
@@ -1762,6 +1902,10 @@ const wideningCallout = (): HTMLElement => {
   return callout
 }
 
+/** Why the tick of the patient shown as `name` can't be taken off, or `null` when it can. */
+const fixedReasonOn = (name: string): string | null =>
+  patientTick(name).closest('[title]')?.getAttribute('title') ?? null
+
 /** What the note above the buttons says, or `null` when there is none. */
 const footerNote = (): string | null =>
   allowButton().closest('div')?.parentElement?.querySelector('[role="note"]')?.textContent ?? null
@@ -1797,7 +1941,11 @@ const renderCard = (
   onDone: (result: OAuthConsentResult) => void,
   errorBodyRenderer: ErrorBodyRenderer | null = null,
   onAskOwner: () => void = vi.fn()
-): { readonly user: ReturnType<typeof userEvent.setup> } => {
+): {
+  readonly user: ReturnType<typeof userEvent.setup>
+  /** Show the same card for the consent as a later read has it. */
+  readonly showReread: (rereadConsent: OAuthConsentResource) => void
+} => {
   // No timer between pointer actions: the property renders and clicks once per run.
   const user = userEvent.setup({ delay: null })
   const wrapper = ({ children }: { readonly children: ReactNode }): JSX.Element => (
@@ -1805,22 +1953,26 @@ const renderCard = (
       {children}
     </ErrorBodyRendererContext.Provider>
   )
-  render(
+  const cardFor = (shownConsent: OAuthConsentResource): JSX.Element => (
     <OAuthConsentCard
-      consent={consent}
+      consent={shownConsent}
       consentMutation={stubConsentMutation(mutationError)}
       patients={{ options: patientOptions, loading: patientsLoading, error: patientsError }}
       launchPatientName={launchPatientName}
-
       alreadyAllowedPatients={{
         options: alreadyAllowedPatients,
-        loading: false,
+        loading: alreadyAllowedPatientsLoading,
         error: alreadyAllowedPatientsError,
       }}
       onDone={onDone}
       onAskOwner={onAskOwner}
-    />,
-    { wrapper }
+    />
   )
-  return { user }
+  const { rerender } = render(cardFor(consent), { wrapper })
+  return {
+    user,
+    showReread: (rereadConsent) => {
+      rerender(cardFor(rereadConsent))
+    },
+  }
 }
