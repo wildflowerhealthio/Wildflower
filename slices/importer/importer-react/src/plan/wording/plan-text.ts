@@ -633,7 +633,7 @@ const isCountedOnSummaryCard = (label: PlanResolution.Label): label is SummaryCa
 
 /**
  * Under the summary card's counts: the records of `counts` that none of them
- * counts, "2 not added, 3 not needed, 1 combined", each part only when it
+ * counts, "2 not added, 3 not needed", each part only when it
  * counts a record; `None` when every record is in one of the card's counts.
  */
 const outsideSummaryCountsLine = (counts: PlanTotals.Counts): Option.Option<string> =>
