@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the table names each titled app's three files, each its own import
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 

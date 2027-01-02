@@ -25,10 +25,11 @@ its authed runner from route context. Like the Importer, **this app writes.**
   `VITE_SENTRY_DSN_SYNTHETIC_DATA_WEB` build variable (see `.env.example`), with
   `synthetic-data-web` as its `app` tag. A bare visit shows
   `APP_DESCRIPTIONS.syntheticData`'s landing beside the `ConnectMenu`.
-- `src/app.tsx` — `App` is the app's `TitledColumn`; in it, it completes the
-  handshake under `smart-app-react`'s `SmartHandshakeGate` (a failure goes
-  back to the app root) and builds the router context with `buildSmartRouterContext` over the plain
-  `FetchHttpClient.layer` and the shell's `QueryClient`. `SyntheticDataApp`
+- `src/app.tsx` — `App` draws the app's `TitledColumn` and completes the
+  handshake in it, under `smart-app-react`'s `SmartHandshakeGate` (a failure
+  goes back to the app root), and builds the router context with
+  `buildSmartRouterContext` over the plain `FetchHttpClient.layer` and the
+  shell's `QueryClient`. `SyntheticDataApp`
   renders the server it loads into, under the title, and mounts
   `synthetic-data-react`'s `SyntheticDataScreen` at
   `PUBLISHED_SNAPSHOT_ADDRESS` under a memory router.
