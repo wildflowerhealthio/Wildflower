@@ -37,8 +37,8 @@ interface ChatViewProps {
  * @remarks
  * Given a bounded height, the conversation is the one part that scrolls and
  * takes the height the rest leave, so the composer stays at the bottom. It
- * follows a reply as it arrives unless the reader has scrolled up, and
- * sending brings it back to the bottom.
+ * follows a reply as it arrives unless the reader has scrolled up, and a
+ * sent message brings it back to the bottom.
  */
 const ChatView = ({
   environment,
@@ -101,8 +101,11 @@ const ChatView = ({
         replying={chat.turnRunning}
         messageDisabled={chat.writesAwaitingDecision}
         onSend={(text) => {
-          conversation.returnToBottom()
-          return chat.send({ text, model: ready.model, apiKey: ready.apiKey })
+          const stayPut = conversation.followNext()
+          const sending = chat.send({ text, model: ready.model, apiKey: ready.apiKey })
+          // A send the browser refused shows nothing new: the reader keeps their place.
+          void sending.catch(stayPut)
+          return sending
         }}
         onStop={chat.stop}
         onNewChat={chat.newChat}

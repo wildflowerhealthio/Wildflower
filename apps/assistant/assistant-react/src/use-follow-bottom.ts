@@ -23,10 +23,11 @@ interface FollowBottom {
   /** The scrolling region, the element whose overflow scrolls. */
   readonly regionRef: RefObject<HTMLElement | null>
   /**
-   * Scroll the region to its bottom and follow it again, wherever the reader
-   * had scrolled to.
+   * Follow again from the next content shown, wherever the reader had
+   * scrolled to, as a send does; returns what puts following back as it was,
+   * for a send that shows nothing new.
    */
-  readonly returnToBottom: () => void
+  readonly followNext: () => () => void
 }
 
 /**
@@ -40,7 +41,7 @@ interface FollowBottom {
  * the region now is: a fold opened at the bottom leaves it above the bottom,
  * so it stops following, and what was opened stays put. It starts following;
  * a scroll up that leaves the bottom stops it, and scrolling back to the
- * bottom or `returnToBottom` starts it again.
+ * bottom or `followNext` starts it again.
  *
  * @remarks
  * A scroll down never stops it: the region's own scroll to the bottom can be
@@ -90,13 +91,15 @@ const useFollowBottom = (shown: readonly unknown[]): FollowBottom => {
     }
   }, [])
 
-  const returnToBottom = (): void => {
+  const followNext = (): (() => void) => {
+    const wasFollowing = following.current
     following.current = true
-    const region = regionRef.current
-    if (region !== null) region.scrollTop = region.scrollHeight
+    return () => {
+      following.current = wasFollowing
+    }
   }
 
-  return { regionRef, returnToBottom }
+  return { regionRef, followNext }
 }
 
 export { useFollowBottom }
