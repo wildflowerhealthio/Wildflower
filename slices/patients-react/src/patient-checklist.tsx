@@ -17,8 +17,8 @@ interface PatientChecklistProps {
    * patient.
    */
   readonly fixedPatientIds: readonly string[]
-  /** Why the fixed ticks can't be taken off, said on each of them. */
-  readonly fixedReason?: string
+  /** Why a fixed patient's tick can't be taken off, said on their row. */
+  readonly fixedReasonOf?: (patientId: string) => string
   /**
    * Called with the ticked patients' ids after a tick changes: those of
    * `patients`, in their order, so the same ticks are always the same list.
@@ -39,7 +39,7 @@ const PatientChecklist = ({
   patients,
   value,
   fixedPatientIds,
-  fixedReason,
+  fixedReasonOf,
   onChange,
   className,
 }: PatientChecklistProps): JSX.Element => {
@@ -54,7 +54,7 @@ const PatientChecklist = ({
         checked: isPatientTicked({ tickedPatientIds: value, fixedPatientIds }, patient.id),
         locked: isFixed(patient.id),
         disabled: false,
-        reason: isFixed(patient.id) ? fixedReason : undefined,
+        reason: isFixed(patient.id) ? fixedReasonOf?.(patient.id) : undefined,
       }))}
       onToggle={(toggledId) => {
         onChange(
