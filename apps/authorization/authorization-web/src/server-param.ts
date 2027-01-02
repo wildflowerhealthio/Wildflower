@@ -57,7 +57,6 @@ const searchWithServerUrl = (search: string, serverUrl: string): string => {
 
 export {
   ISS_PARAM,
-  PROMPT_PARAM,
   promptFromSearch,
   searchAskingToAllowMore,
   searchWithServerUrl,
