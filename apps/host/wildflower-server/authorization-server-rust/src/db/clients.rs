@@ -843,9 +843,10 @@ mod tests {
     /// Wildflower Authorization's client (`0031`) is a public PKCE client
     /// returning to the app's published root (its own origin, added by `0037`,
     /// and its path on `wildflowerhealth.io`), allowed exactly the scopes the
-    /// app asks for (widened by `0041`): the boot path's
-    /// `AUTHORIZATION_APP_SCOPES`, which `seeding`'s tests hold to the app's
-    /// `src/config.ts`, so the row can't drift from it unnoticed.
+    /// app asks for (widened by `0041` and `0062`): the boot path's
+    /// `AUTHORIZATION_APP_SCOPES`, which `domain::host_ensured_client`'s
+    /// tests hold to the app's `src/config.ts`, so the row can't drift from
+    /// it unnoticed.
     #[test]
     fn migrations_seed_the_authorization_web_client_with_the_apps_own_scopes() {
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");

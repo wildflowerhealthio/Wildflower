@@ -697,8 +697,6 @@ mod tests {
     /// Owner starts one.
     #[test]
     fn the_authorization_app_s_scopes_cover_a_reset() {
-        use crate::domain::host_ensured_client::AUTHORIZATION_APP_SCOPES;
-
         let app = wildflowerhealthio_scopes::Grant::parse(AUTHORIZATION_APP_SCOPES);
 
         assert_eq!(app.missing_scopes(&access_resetter_scopes()), vec![]);
