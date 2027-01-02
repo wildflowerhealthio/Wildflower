@@ -4,9 +4,12 @@ import { Either, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
+  type PickableLaunchPatient,
+  pickableLaunchPatientOf,
+} from '../../../launch-patient/picked-launch-patient.ts'
+import {
   APP_CATALOG,
   SERVER_DOCS,
-  SERVER_ORIGIN,
   stubServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
@@ -17,7 +20,6 @@ import {
   SERVER_NEEDS_UPDATE,
   SET_UP_APPS_UNREAD,
 } from './-launch-error.ts'
-import { keepPickedLaunchPatientAt } from './-launch-patient.ts'
 import { LaunchScreen, openEntry } from './launch.$id.tsx'
 
 describe('LaunchScreen', () => {
@@ -73,11 +75,15 @@ describe('openEntry', () => {
   const homeScreen = Option.some(HomeScreen.make([clinic, serverDocs, gone]))
   const setUpApps = Option.some([APP_CATALOG, SERVER_DOCS, lister])
 
-  /** Opens `entryId` against a server minting `minted-launch`, giving the result, where it went and what was sent. */
+  /**
+   * Opens `entryId` for `launchPatient` against a server minting
+   * `minted-launch`, giving the result, where it went and what was sent.
+   */
   const open = async (
     entryId: string,
     readSetUpApps: Option.Option<readonly SetUpApp[]> = setUpApps,
-    serverNeedsUpdate = false
+    serverNeedsUpdate = false,
+    launchPatient: Option.Option<PickableLaunchPatient> = Option.none()
   ): Promise<{
     readonly result: Either.Either<void, LaunchProblem>
     readonly navigatedTo: readonly string[]
@@ -93,6 +99,7 @@ describe('openEntry', () => {
     const result = await openEntry(
       {
         runAuthed: testRunAuthed,
+        launchPatient,
         navigate: (url) => {
           navigatedTo.push(url)
         },
@@ -105,16 +112,17 @@ describe('openEntry', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    window.sessionStorage.clear()
   })
 
-  it('opens a bookmark’s page as it is, with no server call, whoever is picked in the tab', async () => {
-    keepPickedLaunchPatientAt(
-      SERVER_ORIGIN,
-      Option.some({ id: 'lovelace', displayName: 'Ada Lovelace' })
-    )
-
-    expect(await open(HomeScreen.entryKeyOf(clinic))).toEqual({
+  it('opens a bookmark’s page as it is, with no server call, whoever is picked', async () => {
+    expect(
+      await open(
+        HomeScreen.entryKeyOf(clinic),
+        setUpApps,
+        false,
+        pickableLaunchPatientOf({ id: 'lovelace', displayName: 'Ada Lovelace' })
+      )
+    ).toEqual({
       result: Either.void,
       navigatedTo: ['https://clinic.example/book'],
       sent: [],

@@ -53,6 +53,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 })
 
 import { homeScreenQueryOptions } from '../../../home-screen/home-screen-query.ts'
+import { PickedLaunchPatientProvider } from '../../../launch-patient/picked-launch-patient-provider.tsx'
 import {
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
@@ -135,8 +136,9 @@ const RememberingLaunchProblem = ({
 
 /**
  * The home screen page as the route shows it: the stored home screen and
- * the apps set up on the server, read through the cache, and the launch
- * that last failed kept as the route keeps `?launchError`. While the apps
+ * the apps set up on the server, read through the cache, the launch that
+ * last failed kept as the route keeps `?launchError`, and the pick of a
+ * patient held as the home layout holds it. While the apps
  * set up can't be read, the page keeps its bookmarks, and says so above them
  * with a way to read the apps again.
  */
@@ -155,16 +157,18 @@ const HomeUnderTest = ({
   return storedHomeScreen === undefined ? (
     <p>Reading the home screen…</p>
   ) : (
-    <AppsHomeBody
-      storedHomeScreen={storedHomeScreen}
-      setUpAppsOnPage={setUpAppsOnPage}
-      serverHasWhatTheLauncherNeeds={serverHasWhatTheLauncherNeeds}
-      editing={editing}
-      launchError={launchError}
-      onLaunchResult={(failedEntryKey) => {
-        setLaunchError(Option.getOrUndefined(failedEntryKey))
-      }}
-    />
+    <PickedLaunchPatientProvider fhirBaseUrl={SERVER_ORIGIN}>
+      <AppsHomeBody
+        storedHomeScreen={storedHomeScreen}
+        setUpAppsOnPage={setUpAppsOnPage}
+        serverHasWhatTheLauncherNeeds={serverHasWhatTheLauncherNeeds}
+        editing={editing}
+        launchError={launchError}
+        onLaunchResult={(failedEntryKey) => {
+          setLaunchError(Option.getOrUndefined(failedEntryKey))
+        }}
+      />
+    </PickedLaunchPatientProvider>
   )
 }
 

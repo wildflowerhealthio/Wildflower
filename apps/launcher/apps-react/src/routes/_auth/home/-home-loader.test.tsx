@@ -6,10 +6,12 @@ import { Layer, Option } from 'effect'
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 
 import { HOME_SCREEN_QUERY_KEY } from '../../../home-screen/home-screen-query.ts'
+import { PickedLaunchPatientProvider } from '../../../launch-patient/picked-launch-patient-provider.tsx'
 import { routeTree } from '../../../routeTree.gen.ts'
 import {
   FIRST_HOME_SCREEN,
   listingClients,
+  SERVER_ORIGIN,
   serverCatalogSetUpApps,
   servingNothingElse,
   stubServer,
@@ -66,7 +68,10 @@ test('Home first draws its tiles, never that it is still reading the apps', asyn
   // Act
   render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      {/* As the launcher's home layout holds it over Home. */}
+      <PickedLaunchPatientProvider fhirBaseUrl={SERVER_ORIGIN}>
+        <RouterProvider router={router} />
+      </PickedLaunchPatientProvider>
     </QueryClientProvider>
   )
   await screen.findByText('Wildflower App Catalog')
