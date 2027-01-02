@@ -38,6 +38,23 @@ import type { FormatKind } from '../../formats/index.ts'
  * @packageDocumentation
  */
 
+// SKETCH (source files).
+// This file goes. `mintSourceFiles` is the decode's work now, `linkAndStamp`'s
+// two hooks are gone, and so is its stamp: no step writes `meta` on a
+// format's records after its decode. What is left of Place in `placeFileSet`
+// is what it does for every record: give each its provisional id
+// (`DecodedFileSet.recordsWithProvisionalIdsOf`) and make its file-set record
+// (`FileSetRecord.fromRecordWithProvisionalId`).
+//
+// `meta.source` is written by each decode, on the records it chooses
+// (`MetaSource.stamp`), naming a source file of the set by the literal it
+// will be written under (`MetaSource.referenceTo`). The plan already reads
+// that as a reference (`RecordKeyIndex`) and lands it
+// (`ReferenceTable.withSourceLanded`). That function gains its missing case:
+// when the source file is not added, the record is written with no
+// `meta.source`, where today it would keep a literal nothing is stored
+// under. The "representative" rule goes (a record read from many files named
+// the source file with the smallest id); DICOM's decode says which file.
 /** What Place reads off a format's importer: its source-file constants and hooks. */
 type PlacingFormat = Pick<
   FileImporter.Type<unknown, string, unknown>,

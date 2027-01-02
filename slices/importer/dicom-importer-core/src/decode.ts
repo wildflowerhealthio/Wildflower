@@ -279,6 +279,45 @@ const emptyContext = Schema.decodeSync(DocumentReferenceContext.Schema)({})
  * row listed for review and the reference every resource's `meta.source` names
  * are both read back off this result.
  */
+// SKETCH (source files).
+// `linkToPatientAndStudy` goes, and so do `addGridfsFileIds`,
+// `sourceFileIdsByIdentity` and `identityKeyOf` in `dicom-importer.ts`: what
+// they did after the decode, `decodeStudy` does while it writes the study.
+//
+// It writes one source file for each picked file of the study, a decoded
+// record in the study's section whose resource is:
+//
+//   DocumentReference
+//     type              DICOM's own coding (DICOM_SYSTEM, DICOM_SOURCE_FILE_CODE)
+//     category          `SourceFile.category`
+//     masterIdentifier  the SOP Instance UID (`sopInstanceIdentifier`), as today
+//     identifier        the SOP Instance UID (its key), then
+//                       `SourceFile.contentHashIdentifierOf`
+//     subject           the study's Patient, named as the ImagingStudy names it
+//     context.related   the ImagingStudy, displayed by the section title, and
+//                       the ServiceRequest when the study has one
+//     author            the Device of this file's equipment tags (#2222)
+//     custodian         the Organization of its InstitutionName (#2222)
+//     date              the file's own content date and time, when stated
+//     description       "DICOM image: CT Chest, series 2, instance 14"
+//     content           `SourceFile.contentOf(pickedFile, 'application/dicom')`
+//
+// Two picked files with one SOP Instance UID are then one record, joined as
+// any two records with one key are, the newest file set's taken.
+//
+// `gridfsFileId` is kept (see `dicom-importer.ts`). `decodeStudy` writes it
+// on each `ImagingStudy` instance as it builds that instance and that
+// instance's source file from the same header:
+//
+//   const gridfsFileIdOf: (sourceFile: DocumentReference) => string
+//   // `SourceFile.idWhenAddedOf(sourceFile)`; a DICOM source file is always
+//   // keyed, so there is always one, and `SourceFileNotFound` has no case
+//
+// `meta`: DICOM's own choice, written here. The Patient, the ServiceRequest,
+// the ImagingStudy, the Device and the Organization are read from every file
+// of the study, so each names the source file with the smallest SOP Instance
+// UID (`MetaSource.stamp` with `MetaSource.referenceTo`). A record naming
+// every file it was read from is #2230.
 const linkToPatientAndStudy = (
   sourceFile: PickedFile.SourceFile,
   studyResources: SectionedList.Type<FhirResourceWithId>

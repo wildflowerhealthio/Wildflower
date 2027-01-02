@@ -25,6 +25,61 @@ import * as ProvisionalId from './provisional-id.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
 
+// SKETCH (source files).
+// The whole model. The other SKETCH notes each draw one part of it.
+//
+// A source file is the `DocumentReference` that stores one picked file's
+// bytes. Each format's decode writes its own, as decoded records of the file
+// set, and from there on they are records like any other: nothing after the
+// decode knows a source file from a prescription. No step runs over a
+// format's records after its decode: no minting, no hooks, no stamp.
+//
+// What each format's decode writes, itself:
+// - its source files: how many, what identifies each, whom each is filed
+//   under, and what each links to (DICOM: the study, the scanner, the
+//   institution; LifeLabs: the reports, the lab, the collections);
+// - `meta` on its records: which carry a `meta.source`, which source file
+//   each names, and anything else the format wants there;
+// - any field that holds a source file's id as text (DICOM's `gridfsFileId`).
+//
+// What the formats share is in importer-fundamentals, called by a decode and
+// never run over one:
+//   SourceFile   how a picked file's bytes sit in a `DocumentReference`, and
+//                the one category stored files are listed by (`source-file.ts`)
+//   MetaSource   the `meta.source` that names a source file of the set
+//
+// So `Type.sectionedList` holds the set's source files among its records, in
+// whichever section the format puts them, and `Type.pickedFiles` holds the
+// picked files themselves. `PickedFileIdentity` and `unidentified` go:
+//
+//   interface Type {
+//     readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
+//     readonly sectionedList: SectionedList.Type<DecodedRecord.Type>
+//     // notes, asOfTimes, answeredDecodeDiagnosticQuestions: as today
+//   }
+//
+// A decode chooses how many source files there are: one for each picked file
+// ordinarily, one for each patient a file names if the format says so.
+//
+// What makes two picked files one stored file is said with identifiers, as
+// for any record, and each format chooses them:
+// - the id the file states of itself, where it has one (DICOM: the SOP
+//   Instance UID), which is the record's key, so two files stating it join
+//   and importing it again updates the one document;
+// - the hash of its bytes (`SourceFile.contentHashIdentifierOf`), as an
+//   identifier that matching reads. It is the key of a file that states no
+//   id of its own and is stored once (a HAR), and part of the key of one
+//   stored once for each patient (a LifeLabs PDF).
+// The file's name is the attachment's `title` and no identifier: two
+// different files are both called `results.pdf`.
+//
+// Matching a stored file by what it points at (its patient, its study or
+// reports) is not drawn. It would be matching rules for `DocumentReference`
+// in fhir-r4, and needs nothing here to change.
+//
+// A source file's id is derived from its key, as any record's is, so it is
+// no longer the hash of bytes and name. A file stored before this is not
+// found by id when imported again; it is stored once more.
 /**
  * One picked file of a set, beside what its own content identifies it as.
  *

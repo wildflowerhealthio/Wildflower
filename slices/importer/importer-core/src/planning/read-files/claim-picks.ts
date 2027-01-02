@@ -19,6 +19,11 @@ import { type FormatKind, formatKinds, type FormatSettings } from '../../formats
  * @packageDocumentation
  */
 
+// SKETCH (source files).
+// `ReadRegistry` picks `format`, `detect`, `defaultSettings`, `decode` and
+// `notesAcrossFileSets`: the whole of `FileImporter.Type`, so it can be that
+// type. `identifyPick` is unchanged, and is now the only way any file gets
+// its format, a stored file picked off the server included.
 /**
  * The registry surface the read half needs: each format's `format` and
  * `detect` (to identify a pick), `defaultSettings` and `decode` (to read

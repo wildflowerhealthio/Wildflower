@@ -9,6 +9,16 @@ import { PatientSubject } from '@wildflowerhealthio/fhir-r4/resources'
 import { IncomingResource } from '../../domain/index.ts'
 import { isSourceFile } from '../../formats/index.ts'
 
+// SKETCH (source files).
+// This file goes, and its callers read `PatientSubject.of` directly. A
+// source file with a `subject` is about that patient, as any document is,
+// and one with none is about nobody. So:
+// - Grade compares its patient with the patient of the server's document of
+//   the same identifier, as for any record. Importing a file again for what
+//   is now another patient is then asked about, where today it is not.
+// - Suggest treats one that names no patient as it treats any record that
+//   names none.
+// Nothing in planning asks whether a record is a source file.
 /**
  * The patient subject of `record`'s resource (`PatientSubject.of`), but for
  * a source file (`isSourceFile`), which planning reads as not about one

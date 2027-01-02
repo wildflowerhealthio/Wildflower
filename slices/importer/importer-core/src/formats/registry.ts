@@ -100,6 +100,10 @@ const isFormatKind = (key: string): key is FormatKind => Object.hasOwn(formatReg
  */
 const formatKinds: readonly FormatKind[] = Object.keys(formatRegistry).filter(isFormatKind)
 
+// SKETCH (source files).
+// `isSourceFileOf` and `isSourceFile` go. Planning asks of no record whether
+// it is a source file, and the registry holds no source-file constants to
+// ask with. A reader of stored documents asks `SourceFile.isSourceFile`.
 /**
  * Whether `resource` is `kind`'s own source file: the `DocumentReference` Place
  * minted for a picked file (`PickedFile.isSourceFile` under the format's

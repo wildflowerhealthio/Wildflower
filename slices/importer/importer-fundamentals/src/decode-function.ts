@@ -52,6 +52,18 @@ type Type<in TSettings, TFormat extends string, out R = never> = <P extends Pick
   settings: TSettings
 ) => Effect.Effect<FormatDecode.Decoded<TFormat, P>, never, R>
 
+// SKETCH (source files).
+// `Type` and `Config.decodeFileSet` take `PickedFile.WithContentHash`, no
+// longer any `P extends PickedFile.Type`: the decode writes source files,
+// whose attachment and identifier hold the content hash. `claimPicks`
+// already hashes every pick before its format's decode runs, so no caller
+// changes. `DecodedFileSet.Type` and `FormatDecode.Decoded` lose their `P`
+// with it.
+//
+//   type Type<in TSettings, TFormat extends string, out R = never> = (
+//     files: readonly PickedFile.WithContentHash[],
+//     settings: TSettings
+//   ) => Effect.Effect<FormatDecode.Decoded<TFormat>, never, R>
 /** What {@link make} needs of a format, `R` being what its `decodeFileSet` requires. */
 interface Config<TFormat extends string, TSettings, R = never> {
   readonly format: TFormat

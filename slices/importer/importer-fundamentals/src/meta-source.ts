@@ -30,6 +30,24 @@ const makeReference = (id: string): Reference => `${REFERENCE_PREFIX}${id}`
 /** Whether `literal` is a {@link Reference}: a literal reference to a `DocumentReference`. */
 const isReference = (literal: string): literal is Reference => literal.startsWith(REFERENCE_PREFIX)
 
+// SKETCH (source files).
+// Each format's decode writes `meta` on its own records. This module is what
+// the formats share for it, and nothing calls it over a format's records
+// after its decode. It gains one function beside `stamp`:
+//
+//   /**
+//    * The `meta.source` that names `sourceFile`, a source file of the same
+//    * file set: the literal it is written under when it is added as new
+//    * (`SourceFile.idWhenAddedOf`), which the plan lands where the source
+//    * file lands. `None` for a source file with no key, which no record can
+//    * name before it has an id.
+//    */
+//   const referenceTo: (sourceFile: DocumentReference) => Option.Option<Reference>
+//
+// A decode chooses which records carry a `meta.source` and which source file
+// each names: `pipe(record, MetaSource.stamp(reference))`. A format that
+// wants more in `meta` (a tag, a profile, a security label) writes it there
+// too. `meta` naming every source merged into a record is not drawn (#2230).
 interface Sourceable {
   readonly meta: typeof Meta.Schema.Type | null
 }

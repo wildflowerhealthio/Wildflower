@@ -262,6 +262,18 @@ const wireOf = (
   }
 }
 
+// SKETCH (source files).
+// This file keeps the picked file itself: `NamedBytes`, `Type`,
+// `WithContentHash`, `precomputeContentHash`. Everything about the stored
+// `DocumentReference` goes:
+// - `Coding`, `FormatValue` and the `Format` service: no step is
+//   parameterised by a format's constants any more;
+// - `mintSourceFile` and `wireOf`: each format's decode writes its own
+//   `DocumentReference`;
+// - `categoryToken`, `isSourceFile`, and the codec `FromDocumentReference`
+//   with `SourceFileOfFormat` and `rejection`. Reading a stored file back is
+//   `SourceFile.namedBytesOf` (`source-file.ts`), a plain function with no
+//   write leg: nothing encodes a picked file.
 /**
  * Mint the source file `picked` is stored as, under its content hash: decide
  * its id, and build the resource.

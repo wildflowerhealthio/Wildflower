@@ -35,6 +35,33 @@ const sourceFileFormat = {
   descriptionPrefix: `${display.title}: `,
 }
 
+// SKETCH (source files).
+// `GRIDFS_FILE_ID_EXTENSION_URL` and the extension stay exactly as they are:
+// every `ImagingStudy` instance carries `gridfsFileId`, a `valueString`
+// holding the id of the `DocumentReference` that stores that instance's
+// file. The OHIF viewer's FHIR extension reads it, and `ohif-server-rust`
+// serves `/api/dicom/files/{id}` from `DocumentReference/{id}`. Neither
+// changes.
+//
+// What changes is who writes it: `decodeStudy` (`decode.ts`), where today
+// the `linkToSourceFiles` hook `addGridfsFileIds` patched it in after Place
+// had minted the source files. `addGridfsFileIds`, `sourceFileIdsByIdentity`
+// and `identityKeyOf` go, and the importer is:
+//
+//   const dicomImporter: FileImporter.Type<DicomSettings, typeof format> = {
+//     format,
+//     display,
+//     detect: detectDicom,
+//     defaultSettings: defaultDicomSettings,
+//     decode: decodeStudies,
+//     notesAcrossFileSets: sharedStudyNotesOf,
+//   }
+//
+// The id is text and no reference, so the plan does not move it, today or
+// here. It is right whenever the source file is added under its derived id,
+// which every import of the same file does. When the reviewer leaves a
+// source file out, or lands it on another stored document, that instance's
+// id names nothing.
 /**
  * The extension URL on an `ImagingStudy` instance carrying the id of the
  * source file that stores that instance's DICOM file: the link from each

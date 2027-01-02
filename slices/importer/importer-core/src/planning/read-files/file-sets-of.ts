@@ -33,6 +33,17 @@ import { linkAndStamp, mintSourceFiles, type PlacingFormat } from './place-decod
  * resolved. Where a reference lands is the reviewer's choice of the record
  * it names, so each file-set record names the set's other records as decoded.
  */
+// SKETCH (source files).
+// `placeFileSet` loses `mintSourceFiles` and `linkAndStamp`, and fails with a
+// `ParseError` alone. It takes no importer and requires no `PickedFile.Format`,
+// so `finishedFileSetOf` provides none and `PlacingFormat` goes: Place reads
+// nothing off the importer.
+//
+//   const placeFileSet: <K extends FormatKind>(
+//     settings: FormatSettings[K],
+//     format: K,
+//     fileSet: DecodedFileSet.Type
+//   ) => Effect.Effect<FileSet.Of<K>, ParseResult.ParseError>
 const placeFileSet = <K extends FormatKind>(
   importer: PlacingFormat,
   settings: FormatSettings[K],
