@@ -48,6 +48,9 @@ interface Type {
   readonly sourceRecordId: Option.Option<IdentifierAndReference.QualifiedIdentifierType>
 }
 
+/** What every {@link literalTo} literal starts with. */
+const FILE_SET_SCOPED_LITERAL_PREFIX = 'urn:wildflowerhealth:file-set-scoped-key:'
+
 /**
  * The literal a decoded resource names another record of its file set by,
  * the one under `fileSetScopedKey`: for a record with no identifier to be
@@ -61,7 +64,11 @@ interface Type {
  * `urn:uuid:` `fullUrl`, so it is never a server's URL.
  */
 const literalTo = (fileSetScopedKey: string): string =>
-  `urn:wildflowerhealth:file-set-scoped-key:${encodeURIComponent(fileSetScopedKey)}`
+  `${FILE_SET_SCOPED_LITERAL_PREFIX}${encodeURIComponent(fileSetScopedKey)}`
 
-export { literalTo }
+/** Whether `literal` is one {@link literalTo} writes, naming a record of its file set. */
+const isFileSetScopedLiteral = (literal: string): boolean =>
+  literal.startsWith(FILE_SET_SCOPED_LITERAL_PREFIX)
+
+export { isFileSetScopedLiteral, literalTo }
 export type { Type }

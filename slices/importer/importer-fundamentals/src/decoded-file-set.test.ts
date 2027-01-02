@@ -335,6 +335,27 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, file-set-scoped literals',
     ])
     expect(rows).toHaveLength(2)
   })
+  // Every format writes the record a file-set-scoped literal names, so one
+  // naming none is a format's defect, not a file's.
+  it('dies on a file-set-scoped literal that names no record of the set', () => {
+    const onNobody = observationOn({
+      reference: DecodedRecord.literalTo('study/patient'),
+      type: 'Patient',
+    })
+
+    expect(() =>
+      recordsWithProvisionalIdsIn([
+        Section.make('study', [
+          {
+            fileSetScopedKey: 'study/observation',
+            resource: onNobody,
+            sourceUrl: Option.none(),
+            sourceRecordId: DecodedResource.firstIdentifierOf(onNobody),
+          },
+        ]),
+      ])
+    ).toThrow(`No record of the file set is named by ${DecodedRecord.literalTo('study/patient')}`)
+  })
 })
 
 describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its references call for', () => {
