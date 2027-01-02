@@ -994,7 +994,8 @@ gives candidates, grading turns them into matches
   (`existingRecordsOfGroupByKey`, which a record with no match of its own is
   suggested `SamePersonMayBeExisting` with).
   `presumedOnePerson`, who start ticked, is the one group linked by certain
-  or probable matches, or by any match of two Practitioners; it is empty
+  or probable matches; a possible match (two doctors who share a last name
+  and no more) is asked about and never ticked. It is empty
   when they link several, or when two of the group are at odds, a name
   written only as text read into its parts first. An **`Answer`**
   `{ onePerson, editOfCombined }` is who the reviewer said are one person and
