@@ -125,6 +125,12 @@
   border-radius: var(--radius-4);
 }
 
+/* The tile whose app is opening: its icon darkened, as a phone draws a
+ * pressed one, until the page leaves. */
+.tiles__face--launching .tiles__icon {
+  filter: brightness(0.7);
+}
+
 /* A wide screen: fewer, larger icons across the page's column. */
 @media (min-width: 40rem) {
   .tiles {

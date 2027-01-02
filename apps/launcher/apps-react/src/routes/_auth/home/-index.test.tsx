@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the page under test is composed here as its route and layout compose it
 import {
   focusManager,
   QueryClient,
@@ -54,6 +55,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 import { homeScreenQueryOptions } from '../../../home-screen/home-screen-query.ts'
 import { PickedLaunchPatientProvider } from '../../../launch-patient/picked-launch-patient-provider.tsx'
+import { useServerHasWhatTheLauncherNeeds } from '../../../server-support-query.ts'
 import {
   readSetUpAppsUnlessServerNeedsUpdate,
   SET_UP_APPS_QUERY_KEY,
@@ -170,6 +172,12 @@ const HomeUnderTest = ({
       />
     </PickedLaunchPatientProvider>
   )
+}
+
+/** {@link HomeUnderTest}, told what its server has as the route tells it: from what the server advertises. */
+const HomeHearingOfItsServer = (): JSX.Element => {
+  const serverSupport = useServerHasWhatTheLauncherNeeds()
+  return <HomeUnderTest serverHasWhatTheLauncherNeeds={Option.fromNullable(serverSupport.data)} />
 }
 
 /**
@@ -1076,11 +1084,53 @@ describe('reading the apps set up on the server', () => {
     renderWithQueryClient(<HomeUnderTest serverHasWhatTheLauncherNeeds={Option.none()} />)
 
     await screen.findByText('My clinic')
-    expect([tileNames(), sent(requests).includes('GET /authorization/clients')]).toEqual([
-      ['My clinic'],
-      false,
-    ])
+    await waitFor(() => {
+      expect(sent(requests)).toContain('GET /authorization/clients')
+    })
+    expect(tileNames()).toEqual(['My clinic'])
   })
+
+  test.each([
+    {
+      answer: 'fails',
+      listOfClients: () => Response.json({ error: 'Unauthorized' }, { status: 401 }),
+      status: 'error',
+    },
+    { answer: 'names no app', listOfClients: () => Response.json([]), status: 'success' },
+  ])(
+    'of a server not yet known to need an update, says and takes off nothing when its list $answer first',
+    async ({ listOfClients, status }) => {
+      const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
+      let answerMetadata: (response: Response) => void = () => undefined
+      stubServer((request) => {
+        if (request.path === '/authorization/clients') return listOfClients()
+        if (request.path !== '/metadata') {
+          return advertisingEverything(request).pipe(Option.getOrElse(() => server(store)(request)))
+        }
+        return new Promise((resolve) => {
+          answerMetadata = resolve
+        })
+      })
+      const queryClient = launcherLikeQueryClient()
+      void readSetUpAppsUnlessServerNeedsUpdate(queryClient, testRunAuthed)
+      render(
+        <QueryClientProvider client={queryClient}>
+          <HomeHearingOfItsServer />
+        </QueryClientProvider>
+      )
+      await screen.findByText('My clinic')
+      await waitFor(() => {
+        expect(queryClient.getQueryState(SET_UP_APPS_QUERY_KEY)?.status).toBe(status)
+      })
+      expect([tileNames(), screen.queryByRole('alert')]).toEqual([['My clinic'], null])
+
+      answerMetadata(Response.json({ resourceType: 'CapabilityStatement', rest: [] }))
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'Your server needs an update'
+      )
+      expect(store.writes()).toEqual([])
+    }
+  )
 
   test('keeps the failure and Try again on the page, and focus on it, while it reads again', async () => {
     const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, clinic])))
@@ -1223,6 +1273,148 @@ describe('arranging', () => {
     )
     await screen.findByText('My clinic')
     expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([serverDocs, clinic])))
+  })
+})
+
+describe('the tile of an app being opened', () => {
+  /** Whether the tile's link named `name` is drawn pressed. */
+  const isPressed = (name: string): boolean =>
+    /tiles__face--launching/.test(screen.getByRole('link', { name }).className)
+
+  /** Home with two apps and one patient, on a server whose `$set-context` answers only when told to. */
+  const homeWithLaunchesPending = async (): Promise<{
+    /** Answers the launch sent first of those not answered yet, once it is sent. */
+    readonly answerLaunch: (response: Response) => Promise<void>
+  }> => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([appCatalog, serverDocs, clinic])))
+    const pendingLaunches: ((response: Response) => void)[] = []
+    stubServer((request) =>
+      request.path === '/$set-context'
+        ? new Promise<Response>((resolve) => {
+            pendingLaunches.push(resolve)
+          })
+        : server(store, () => serverCatalogSetUpApps, [
+            { resourceType: 'Patient', id: 'lovelace', name: [{ text: 'Ada Lovelace' }] },
+          ])(request)
+    )
+    renderWithQueryClient(<HomeUnderTest />)
+    await screen.findByRole('link', { name: 'Wildflower Server Docs' })
+    return {
+      answerLaunch: async (response) => {
+        await waitFor(() => {
+          expect(pendingLaunches).not.toHaveLength(0)
+        })
+        pendingLaunches.shift()?.(response)
+      },
+    }
+  }
+
+  const mintedLaunch = (): Response =>
+    Response.json({
+      resourceType: 'Parameters',
+      parameter: [{ name: 'launchID', valueString: 'minted-launch' }],
+    })
+
+  test('stays pressed from the tap until the launch fails', async () => {
+    const { answerLaunch } = await homeWithLaunchesPending()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Wildflower Server Docs' }))
+    expect([isPressed('Wildflower Server Docs'), isPressed('Wildflower App Catalog')]).toEqual([
+      true,
+      false,
+    ])
+
+    await answerLaunch(new Response('Bad Gateway', { status: 502 }))
+    await screen.findByRole('alert')
+    expect(isPressed('Wildflower Server Docs')).toBe(false)
+  })
+
+  test('stays pressed until the server refuses the launch for the patient picked', async () => {
+    const { answerLaunch } = await homeWithLaunchesPending()
+    fireEvent.click(await screen.findByRole('radio', { name: 'Ada Lovelace' }))
+
+    fireEvent.click(screen.getByRole('link', { name: 'Wildflower Server Docs' }))
+    expect(isPressed('Wildflower Server Docs')).toBe(true)
+
+    await answerLaunch(
+      Response.json(
+        {
+          resourceType: 'Parameters',
+          parameter: [
+            {
+              name: 'outcome',
+              resource: {
+                resourceType: 'OperationOutcome',
+                issue: [
+                  {
+                    severity: 'error',
+                    code: 'not-found',
+                    details: { text: 'No patient lovelace is on this server.' },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+        { status: 400, headers: { 'content-type': 'application/fhir+json' } }
+      )
+    )
+    await screen.findByRole('alert')
+    expect(isPressed('Wildflower Server Docs')).toBe(false)
+  })
+
+  test('is the one tapped last, whatever becomes of the launch before it', async () => {
+    const { answerLaunch } = await homeWithLaunchesPending()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Wildflower Server Docs' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Wildflower App Catalog' }))
+    await answerLaunch(new Response('Bad Gateway', { status: 502 }))
+
+    await screen.findByRole('alert')
+    expect([isPressed('Wildflower Server Docs'), isPressed('Wildflower App Catalog')]).toEqual([
+      false,
+      true,
+    ])
+  })
+
+  test('stays pressed as the page leaves, and not once Home is back from the back-forward cache', async () => {
+    const { answerLaunch } = await homeWithLaunchesPending()
+    fireEvent.click(screen.getByRole('link', { name: 'Wildflower App Catalog' }))
+    await answerLaunch(new Response('Bad Gateway', { status: 502 }))
+    await screen.findByRole('alert')
+
+    fireEvent.click(screen.getByRole('link', { name: 'Wildflower Server Docs' }))
+    await answerLaunch(mintedLaunch())
+    // The page is leaving once the earlier launch's problem is gone; jsdom stays.
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }))
+    })
+    expect(isPressed('Wildflower Server Docs')).toBe(true)
+
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    })
+    expect(isPressed('Wildflower Server Docs')).toBe(false)
+  })
+
+  test('is not pressed when the app opens in a new tab, nor is a bookmark’s', async () => {
+    vi.stubGlobal('open', () => null)
+    await homeWithLaunchesPending()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Wildflower Server Docs' }), { ctrlKey: true })
+    const bookmark = screen.getByRole('link', { name: 'My clinic, Book a visit' })
+    bookmark.addEventListener('click', (event) => {
+      event.preventDefault()
+    })
+    fireEvent.click(bookmark)
+
+    expect([isPressed('Wildflower Server Docs'), isPressed('My clinic, Book a visit')]).toEqual([
+      false,
+      false,
+    ])
   })
 })
 

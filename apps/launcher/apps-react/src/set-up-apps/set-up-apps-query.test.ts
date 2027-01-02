@@ -70,16 +70,60 @@ describe('readSetUpAppsUnlessServerNeedsUpdate', () => {
     expect(requests.filter(({ path }) => path === '/authorization/clients').length).toBe(1)
   })
 
-  test('reads nothing of the apps of a server that needs an update', async () => {
+  test('reads the apps without waiting to hear what the server advertises', async () => {
+    const requests = stubServer((request) =>
+      request.path === '/metadata'
+        ? new Promise<Response>(() => undefined)
+        : advertisingEverything(request).pipe(
+            Option.orElse(() => listingClients(serverCatalogSetUpApps)(request)),
+            Option.getOrElse(() => servingNothingElse(request))
+          )
+    )
+    const queryClient = new QueryClient()
+
+    void readSetUpAppsUnlessServerNeedsUpdate(queryClient, testRunAuthed)
+
+    await vi.waitFor(() => {
+      expect(queryClient.getQueryData(SET_UP_APPS_QUERY_KEY)).toEqual(serverCatalogSetUpApps)
+    })
+    expect(requests.filter(({ path }) => path === '/metadata').length).toBe(1)
+  })
+
+  test('reads nothing of the apps of a server known to need an update', async () => {
     const requests = stubServer(needingAnUpdate)
     const queryClient = new QueryClient()
+    queryClient.setQueryData(['server-support'], false)
 
     await readSetUpAppsUnlessServerNeedsUpdate(queryClient, testRunAuthed)
 
+    expect(requests).toEqual([])
+  })
+
+  test('stops reading the apps of a server found to need an update, trying a failed read no more', async () => {
+    vi.useFakeTimers()
+    const requests = stubServer((request) => {
+      if (request.path === '/authorization/clients')
+        return new Response('Bad Gateway', { status: 502 })
+      if (request.path !== '/metadata') return needingAnUpdate(request)
+      // Answered once the failed read waits to be tried again.
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          resolve(needingAnUpdate(request))
+        }, 500)
+      })
+    })
+    const queryClient = new QueryClient()
+
+    const finished = vi.fn()
+    void readSetUpAppsUnlessServerNeedsUpdate(queryClient, testRunAuthed).then(finished)
+
+    await vi.advanceTimersByTimeAsync(500)
+    expect(finished).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(10_000)
     expect([
-      queryClient.getQueryData(SET_UP_APPS_QUERY_KEY),
-      requests.map(({ path }) => path).toSorted(),
-    ]).toEqual([undefined, ['/.well-known/smart-configuration', '/metadata']])
+      requests.filter(({ path }) => path === '/authorization/clients').length,
+      queryClient.getQueryState(SET_UP_APPS_QUERY_KEY)?.error,
+    ]).toEqual([1, null])
   })
 })
 
@@ -126,12 +170,39 @@ describe('readSetUpAppsWaitingTheFirstTime', () => {
     vi.useFakeTimers()
     stubSilentServer()
     const queryClient = new QueryClient()
+    queryClient.setQueryData(['server-support'], true)
     queryClient.setQueryData(SET_UP_APPS_QUERY_KEY, serverCatalogSetUpApps)
     const waited = vi.fn()
 
     void readSetUpAppsWaitingTheFirstTime(queryClient, testRunAuthed).then(waited)
 
     await vi.advanceTimersByTimeAsync(0)
+    expect(waited).toHaveBeenCalledOnce()
+  })
+
+  test('waits though another page has read the apps, until what the server advertises has answered', async () => {
+    vi.useFakeTimers()
+    stubServer((request) => {
+      const answer = advertisingEverything(request).pipe(
+        Option.orElse(() => listingClients(serverCatalogSetUpApps)(request)),
+        Option.getOrElse(() => servingNothingElse(request))
+      )
+      if (request.path !== '/metadata') return answer
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          resolve(answer)
+        }, 500)
+      })
+    })
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(SET_UP_APPS_QUERY_KEY, serverCatalogSetUpApps)
+    const waited = vi.fn()
+
+    void readSetUpAppsWaitingTheFirstTime(queryClient, testRunAuthed).then(waited)
+
+    await vi.advanceTimersByTimeAsync(499)
+    expect(waited).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
     expect(waited).toHaveBeenCalledOnce()
   })
 
