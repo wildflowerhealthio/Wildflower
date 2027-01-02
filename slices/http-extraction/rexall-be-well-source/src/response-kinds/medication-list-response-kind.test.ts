@@ -92,6 +92,20 @@ describe('MedicationListResponseKind', () => {
       ])
     })
 
+    it('reads two reads of one list alike but for when each record was last updated', () => {
+      const body = JSON.stringify(prescriptions)
+      const [earlier, later] = [body, body.replaceAll('2024-03-11T16:54:30', '2024-06-01T08:00:00')]
+        .map((list) => runParse(makeResponse(list)))
+        .map((result) => {
+          if (result._tag !== 'Right') throw new Error('expected a successful parse')
+          return result.right
+        })
+      expect(later).not.toEqual(earlier)
+      expect(later?.map((record) => ({ ...record, meta: null }))).toEqual(
+        earlier?.map((record) => ({ ...record, meta: null }))
+      )
+    })
+
     it("keys each record in its type's system under the STU3 base, and names its Patient there", () => {
       const result = runParse(makeResponse(JSON.stringify(prescriptions)))
       if (result._tag !== 'Right') throw new Error('expected a successful parse')

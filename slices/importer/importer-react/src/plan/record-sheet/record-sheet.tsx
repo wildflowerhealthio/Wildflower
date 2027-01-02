@@ -3,12 +3,14 @@ import { type RecordKey, IncomingResource } from '@wildflowerhealthio/importer-c
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
-import type { JSX } from 'react'
+import { type JSX, useState } from 'react'
 
 import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
+import { goToCard } from '../go-to-card.ts'
 import * as RecordText from '../wording/record-text.ts'
 import type { ReferencedRecords } from '../wording/row-text.ts'
 import { ChangedFieldsSection } from './changed-fields/changed-fields-section.tsx'
+import { CombinedRecordsSection } from './combined-records/combined-records-section.tsx'
 import { WrittenReferenceDetails } from './details/written-reference-details.tsx'
 import { IncomingReferenceCountsSection } from './incoming-reference-counts/incoming-reference-counts-section.tsx'
 import { OutgoingReferencesSection } from './outgoing-references/outgoing-references-section.tsx'
@@ -44,12 +46,18 @@ interface RecordSheetProps {
  * The record sheet: everything about one record of the plan and its
  * choice, in a `Dialog` titled by the record's FHIR resource type. Top to
  * bottom: its heading (`RecordSheetHeading`); **On import**, its choice
- * (`RecordChoiceSection`); **Changed fields**, **Referencing records**,
- * **Referenced by** and **References**; the links into its JSON editor
+ * (`RecordChoiceSection`); **Combined into this record**, the records combined
+ * into a kept record (`CombinedRecordsSection`); **Changed fields**,
+ * **Referencing records**, **Referenced by** and **References**; the links
+ * into its JSON editor
  * (`RecordEditLinks`); and its Details (`WrittenReferenceDetails`). Each
  * section reads what it shows, and whether it shows, in a hook of its own.
  *
  * @remarks
+ * A record in a combination has no edit links: its question's card holds the
+ * combined record's JSON. The link to that card closes the sheet first, so
+ * the page is no longer inert when the card takes focus.
+ *
  * The page titles every record once (`useReferencedRecords`); the sheet's
  * hook (`useRecordSheetModel`) works out the record's referrers, which the
  * sections read, the existing-record picker its choice opens, and the
@@ -74,21 +82,41 @@ const RecordSheet = ({
     openResourceEditor,
     resourceEditor,
     handleSwitchActiveRecord: handleFollowReference,
+    isInCombination,
+    otherConstituents,
   } = useRecordSheetModel(switchActiveRecord, review, referencedRecords, resolved)
+  const [cardToGoTo, setCardToGoTo] = useState<Option.Option<string>>(Option.none())
+  const handleClosed = (): void => {
+    onClosed()
+    if (Option.isSome(cardToGoTo)) goToCard(cardToGoTo.value)
+  }
   return (
     <>
-      <Dialog open onClose={onClosed} title={IncomingResource.resourceTypeOf(resolved)}>
+      <Dialog
+        open={Option.isNone(cardToGoTo)}
+        onClose={handleClosed}
+        title={IncomingResource.resourceTypeOf(resolved)}
+      >
         <div className={styles['record-sheet']}>
           <RecordSheetHeading
             ref={recordSheetTitleRef}
             title={recordSheetTitle}
             record={resolved}
             fileTitle={RecordText.fileTitleOf(review, resolved)}
+            recordsCombinedIntoIt={otherConstituents.length}
           />
           <RecordChoiceSection
             review={review}
             resolved={resolved}
             openExistingRecordPicker={openExistingRecordPicker}
+            onGoToCard={(domId) => {
+              setCardToGoTo(Option.some(domId))
+            }}
+          />
+          <CombinedRecordsSection
+            now={review.readAt}
+            batch={review}
+            otherConstituents={otherConstituents}
           />
           <ChangedFieldsSection
             review={review}
@@ -102,12 +130,14 @@ const RecordSheet = ({
             resolved={resolved}
             switchActiveRecord={handleFollowReference}
           />
-          <RecordEditLinks
-            record={resolved}
-            isReadingAgain={isReadingAgain}
-            openResourceEditor={openResourceEditor}
-            titleRef={recordSheetTitleRef}
-          />
+          {isInCombination ? null : (
+            <RecordEditLinks
+              record={resolved}
+              isReadingAgain={isReadingAgain}
+              openResourceEditor={openResourceEditor}
+              titleRef={recordSheetTitleRef}
+            />
+          )}
           <WrittenReferenceDetails literalReference={recordLiteralReference} />
         </div>
       </Dialog>

@@ -1,0 +1,165 @@
+/**
+ * Combining incoming records: which records can be combined, which of several
+ * constituents is terminal, and the plan once they are. A same-person
+ * question's answer (`answerSamePersonQuestion`) is what combines them.
+ *
+ * @packageDocumentation
+ */
+import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, Data, Either, Option } from 'effect'
+
+import {
+  ImportPlan,
+  IncomingRecord,
+  IncomingResource,
+  type PlanEntry,
+  RecordChoice,
+  type RecordKey,
+  RecordKeyed,
+  RecordReviewed,
+} from '../domain/index.ts'
+
+/**
+ * Why incoming records are not combined, each naming the record it is about.
+ *
+ * - `UndefinedForConstituents`: a combination is defined for two or more
+ *   different records of one type that the plan holds. `record` is the one
+ *   that takes these outside that: the same record named as terminal and as
+ *   another constituent, a record of another type than the terminal one, a
+ *   key the plan holds no entry for, or the terminal one when no other
+ *   constituent is named.
+ * - `RecordIsNotTerminal`: `record` is combined into an incoming record
+ *   already, so it is another record's constituent and not terminal. Its
+ *   terminal record stands for it in a combination, until an answer that
+ *   does not combine it.
+ */
+type CombineRefusal = Data.TaggedEnum<{
+  UndefinedForConstituents: { readonly record: RecordKey.Type }
+  RecordIsNotTerminal: { readonly record: RecordKey.Type }
+}>
+
+const CombineRefusal = Data.taggedEnum<CombineRefusal>()
+
+/**
+ * Why `entry`'s record can be in no combination of several incoming records,
+ * neither as the terminal constituent nor as another; `None` when it can.
+ * It is the one statement of who can be combined.
+ */
+const refusalIfInCombination = (entry: PlanEntry.Type): Option.Option<CombineRefusal> =>
+  RecordReviewed.isCombinedIntoIncoming(entry)
+    ? Option.some(CombineRefusal.RecordIsNotTerminal({ record: RecordKeyed.keyOf(entry) }))
+    : Option.none()
+
+/** Several incoming records to combine: the terminal constituent, and the other constituents, combined into it in this order. */
+interface RecordsToCombine {
+  readonly terminal: RecordKey.Type
+  readonly otherConstituents: readonly RecordKey.Type[]
+}
+
+/**
+ * Which of the records of `plan` under `keys` is terminal once they are
+ * combined, and which are its other constituents: the first in merge order
+ * (`IncomingRecord.inMergeOrder`: decoded before implied, then plan order)
+ * is terminal, and the rest follow in that order. `None` for fewer than two
+ * records of the plan.
+ */
+const recordsToCombineOf = (
+  plan: ImportPlan.Type,
+  keys: readonly RecordKey.Type[]
+): Option.Option<RecordsToCombine> => {
+  const [terminal, ...otherConstituents] = IncomingRecord.inMergeOrder(
+    plan.entries.filter((entry) => keys.some((key) => RecordKeyed.sameKey(entry, key)))
+  ).map(RecordKeyed.keyOf)
+  return terminal !== undefined && Arr.isNonEmptyReadonlyArray(otherConstituents)
+    ? Option.some({ terminal, otherConstituents })
+    : Option.none()
+}
+
+/** Why the record under `otherConstituent` is not combined into `terminalEntry`; `Right` its entry when it is. */
+const entryToCombine = (
+  plan: ImportPlan.Type,
+  terminalEntry: PlanEntry.Type,
+  otherConstituent: RecordKey.Type
+): Either.Either<PlanEntry.Type, CombineRefusal> =>
+  Either.gen(function* () {
+    const otherConstituentEntry = yield* Either.fromOption(
+      Option.filter(
+        ImportPlan.get(plan, otherConstituent),
+        (entry) =>
+          !RecordKeyed.sameKey(entry, terminalEntry) &&
+          IncomingResource.resourceTypeOf(entry) === IncomingResource.resourceTypeOf(terminalEntry)
+      ),
+      () => CombineRefusal.UndefinedForConstituents({ record: otherConstituent })
+    )
+    return yield* entryInCombination(otherConstituentEntry)
+  })
+
+/** `entry` when its record can be in a combination, else why not ({@link refusalIfInCombination}). */
+const entryInCombination = (entry: PlanEntry.Type): Either.Either<PlanEntry.Type, CombineRefusal> =>
+  Option.match(refusalIfInCombination(entry), {
+    onNone: () => Either.right(entry),
+    onSome: Either.left,
+  })
+
+/**
+ * `plan` with each record under one of `otherConstituents` combined into the
+ * one under `terminal`, and that one's edit made `editOfTerminal`. It is
+ * one choice for the other constituents and one edit, each made as any
+ * other is:
+ *
+ * 1. The records under `otherConstituents` are combined into the one under
+ *    `terminal` (`ImportPlan.choose` with `CombineIntoIncomingRecord`). That
+ *    removes their own edits, as any choice that changes the record a record
+ *    goes into does, by a merge or a combination. The terminal record keeps
+ *    the choice it has, and the other constituents of each of
+ *    `otherConstituents` come along as they are.
+ * 2. The terminal record's edit is `editOfTerminal` from then on
+ *    (`ImportPlan.setEdit`): `Some` sets it, and `None` clears the one it
+ *    had.
+ *
+ * @returns Why the records are not combined ({@link CombineRefusal}), when they
+ *   are not: the first refusal met, naming its record. It is all or
+ *   nothing, so one record refused leaves the plan as it is. Every record
+ *   named, the terminal one too, is one that can be in a combination
+ *   ({@link refusalIfInCombination}).
+ *
+ * @remarks
+ * Nothing is copied from the other constituents by this. What is wanted of
+ * them is in the edit (`synthesizedCombinationOf` makes one to start from), and from
+ * then on it is the terminal record's edit and nothing more: an
+ * answer given again clears it, a choice it does not stand under removes it
+ * (`PlanEntry.keepsEdit`: a server record chosen for a record that had
+ * none), and a read again drops it, as it drops every edit.
+ */
+const combineIncomingRecords = (
+  plan: ImportPlan.Type,
+  {
+    terminal,
+    otherConstituents,
+    editOfTerminal,
+  }: RecordsToCombine & { readonly editOfTerminal: Option.Option<FhirResource> }
+): Either.Either<ImportPlan.Type, CombineRefusal> =>
+  Either.gen(function* () {
+    const terminalEntry = yield* Either.flatMap(
+      Either.fromOption(ImportPlan.get(plan, terminal), () =>
+        CombineRefusal.UndefinedForConstituents({ record: terminal })
+      ),
+      entryInCombination
+    )
+    if (otherConstituents.length === 0) {
+      return yield* Either.left(CombineRefusal.UndefinedForConstituents({ record: terminal }))
+    }
+    yield* Either.all(otherConstituents.map((key) => entryToCombine(plan, terminalEntry, key)))
+    return ImportPlan.setEdit(
+      ImportPlan.choose(
+        plan,
+        otherConstituents,
+        RecordChoice.CombineIntoIncomingRecord({ nextConstituent: terminal })
+      ),
+      terminal,
+      editOfTerminal
+    )
+  })
+
+export { combineIncomingRecords, CombineRefusal, recordsToCombineOf }
+export type { RecordsToCombine }

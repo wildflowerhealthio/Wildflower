@@ -1,5 +1,12 @@
+// oxlint-disable import/max-dependencies -- renders the section beside the cards its link goes to, from plans built here
 import { act, cleanup, type RenderResult, screen, within } from '@testing-library/react'
-import { PlanEntry, RecordChoice, Suggestion } from '@wildflowerhealthio/importer-core/domain'
+import { userEvent } from '@testing-library/user-event'
+import {
+  ImportPlan,
+  PlanEntry,
+  RecordChoice,
+  Suggestion,
+} from '@wildflowerhealthio/importer-core/domain'
 import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
@@ -10,20 +17,24 @@ import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { fileSetTitleOf } from '../file-set-title.ts'
+import { samePersonQuestionCardDomId } from '../manual-inspection-record-card-ids.ts'
+import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   emptyPickedFile,
   incomingRecordOf,
+  combinedPairOf,
   needingDecision,
   planOfEntries,
   probableMatch,
   reviewedPlanOf,
+  STORED_TYRA,
   storedOf,
   tyraWire,
 } from '../plan.test-helpers.ts'
 import {
-  choicesNotKeptLine,
-  editsNotKeptLine,
+  choicesNotCarriedOverLine,
+  editsNotCarriedOverLine,
   recordCountLine,
   recordGroupLine,
   IMPORT_THESE_RECORDS_HEADING,
@@ -34,7 +45,7 @@ import {
   READING_AGAIN_MESSAGE,
   READ_SERVER_AGAIN_LABEL,
   settingsNotAppliedMessage,
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   WOULD_REPLACE_STORED_RECORDS_MESSAGE,
   WRITE_BUTTON_LABEL,
   writeFailureMessage,
@@ -89,12 +100,12 @@ const blocked = reviewedPlanOf(
   ])
 )
 
-/** What the section is given besides the review: no failure, nothing not kept and the settings applied, but for what is given. */
+/** What the section is given besides the review: no failure, nothing not carried over and the settings applied, but for what is given. */
 interface SectionGiven {
   readonly settingsStatus?: SettingsStatus
   readonly writeFailure?: Option.Option<WriteFailure.Type>
-  readonly choicesNotKept?: number
-  readonly editsNotKept?: number
+  readonly choicesNotCarriedOver?: number
+  readonly editsNotCarriedOver?: number
 }
 
 /** The section over `review` and what is `given`. */
@@ -103,16 +114,16 @@ const sectionOf = (
   {
     settingsStatus = SettingsStatus.Applied(),
     writeFailure = Option.none(),
-    choicesNotKept = 0,
-    editsNotKept = 0,
+    choicesNotCarriedOver = 0,
+    editsNotCarriedOver = 0,
   }: SectionGiven = {}
 ): JSX.Element => (
   <WriteSection
     review={review}
     writeFailure={writeFailure}
     settingsStatus={settingsStatus}
-    choicesNotKept={choicesNotKept}
-    editsNotKept={editsNotKept}
+    choicesNotCarriedOver={choicesNotCarriedOver}
+    editsNotCarriedOver={editsNotCarriedOver}
   />
 )
 
@@ -231,15 +242,50 @@ describe('WriteSection', () => {
     const status = screen.getByRole('status')
     expect({
       status: status.textContent,
-      goToRecord: screen.queryAllByRole('button', { name: needsADecisionLabel(1) }).length,
+      goToRecord: screen.queryAllByRole('button', { name: decisionsToMakeLabel(1) }).length,
       writeDisabled: writeButton().disabled,
       describedByStatus: descriptionOf(writeButton()) === status,
     }).toEqual({
-      status: needsADecisionLabel(1),
+      status: decisionsToMakeLabel(1),
       goToRecord: 1,
       writeDisabled: true,
       describedByStatus: true,
     })
+  })
+
+  it('counts one decision for the records a same-person question asks about, and goes to its card, before a record’s that comes first in the plan', async () => {
+    // Arrange — a record that needs a decision, then two Tyras asked about together
+    const { asked } = combinedPairOf()
+    const nadia = needingDecision(
+      incomingRecordOf(tyraWire({ name: [{ family: 'Okoro', given: ['Nadia'] }] }), 'Nadia Okoro'),
+      [probableMatch(STORED_TYRA)]
+    )
+    const review = reviewedPlanOf(
+      ImportPlan.make({
+        ...planOfEntries([nadia, ...asked.entries]),
+        samePersonQuestions: asked.samePersonQuestions,
+      })
+    )
+    // jsdom has no `scrollIntoView`
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    renderInPlanContexts(<ManualInspectionRecords review={review} />)
+    renderSection(review)
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: decisionsToMakeLabel(2) }))
+
+    // Assert
+    expect({
+      scrolledTo: scrollIntoView.mock.contexts.map((card) =>
+        card instanceof HTMLElement ? card.id : null
+      ),
+      focused: document.activeElement?.getAttribute('aria-label'),
+    }).toEqual({
+      scrolledTo: [samePersonQuestionCardDomId(0)],
+      focused: 'Tyra Banks from a.har',
+    })
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 
   it("announces each state from one status line, the card's, there in every state", () => {
@@ -255,23 +301,23 @@ describe('WriteSection', () => {
     })
 
     expect({ first: first.map((status) => status.textContent), states }).toEqual({
-      first: [needsADecisionLabel(1)],
+      first: [decisionsToMakeLabel(1)],
       states: [
         { sameLine: true, text: writeTally },
-        { sameLine: true, text: needsADecisionLabel(1) },
+        { sameLine: true, text: decisionsToMakeLabel(1) },
       ],
     })
   })
 
-  it('announces the choices and edits not kept from a live region there before them', () => {
+  it('announces the choices and edits not carried over from a live region there before them', () => {
     const { rerender } = renderSectionOf(ready)
     const section = screen.getByRole('region', { name: IMPORT_THESE_RECORDS_HEADING })
     const liveBefore = Array.from(section.querySelectorAll('[role="status"], [aria-live="polite"]'))
 
-    rerender(sectionOf(ready, { choicesNotKept: 2, editsNotKept: 1 }))
+    rerender(sectionOf(ready, { choicesNotCarriedOver: 2, editsNotCarriedOver: 1 }))
 
     expect(
-      [choicesNotKeptLine(2), editsNotKeptLine(1)].map((text) =>
+      [choicesNotCarriedOverLine(2), editsNotCarriedOverLine(1)].map((text) =>
         liveBefore.includes(
           within(section).getByText(text).closest('[role="status"], [aria-live="polite"]') ??
             section
@@ -291,7 +337,7 @@ describe('WriteSection', () => {
         status: screen.getByRole('status').textContent,
         describedByStatus: descriptionOf(writeButton()) === screen.getByRole('status'),
         writeDisabled: writeButton().disabled,
-        goToRecord: screen.queryByRole('button', { name: needsADecisionLabel(1) }),
+        goToRecord: screen.queryByRole('button', { name: decisionsToMakeLabel(1) }),
       }
       cleanup()
       return shown
@@ -415,7 +461,7 @@ describe('WriteSection', () => {
     }).toEqual({ names: ['Weight', 'Weight'], warnings: [] })
   })
 
-  it('says why the write failed, the settings not applied and the choices not kept above Import, only when there are', () => {
+  it('says why the write failed, the settings not applied and the choices not carried over above Import, only when there are', () => {
     const failure = WriteFailure.Unanswered()
     const readAgainFailure = Option.some(PlanningFailure.FilesNotRead())
     const said = [
@@ -424,7 +470,7 @@ describe('WriteSection', () => {
         [fileSetTitleOf({ format: 'har', pickedFiles: CAPTURE_PICKED_FILES })],
         readAgainFailure
       ),
-      choicesNotKeptLine(2),
+      choicesNotCarriedOverLine(2),
     ]
 
     const section = renderSection(ready, {
@@ -433,7 +479,7 @@ describe('WriteSection', () => {
         fileSetIds: [FileSetId.make('har', CAPTURE_PICKED_FILES)],
         readAgainFailure,
       }),
-      choicesNotKept: 2,
+      choicesNotCarriedOver: 2,
     })
     const shown = said.map((text) => {
       const element = within(section).getByText(text, { exact: false })
@@ -492,9 +538,9 @@ describe('WriteSection', () => {
     expect({
       descriptions: descriptions.map((description) => description?.textContent),
       distinctDescriptions: new Set(descriptions).size,
-      goToRecord: screen.getAllByRole('button', { name: needsADecisionLabel(1) }).length,
+      goToRecord: screen.getAllByRole('button', { name: decisionsToMakeLabel(1) }).length,
     }).toEqual({
-      descriptions: Array(2).fill(needsADecisionLabel(1)),
+      descriptions: Array(2).fill(decisionsToMakeLabel(1)),
       distinctDescriptions: 2,
       goToRecord: 2,
     })

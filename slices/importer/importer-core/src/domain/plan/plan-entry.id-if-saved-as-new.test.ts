@@ -35,7 +35,9 @@ describe('PlanEntry.idIfSavedAsNew', () => {
       tyraRecord,
       matched.map((resource) => ({
         resource,
-        basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+        basis: MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyOnly(),
+        }),
       }))
     )
     return PlanEntry.make(

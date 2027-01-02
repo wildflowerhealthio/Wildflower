@@ -18,9 +18,10 @@ import {
   RecordKeyIndex,
   RecordReferences,
   RecordKeyed,
+  SamePersonQuestion,
 } from '../../domain/index.ts'
 
-/** One qualified identifier a record keyed by identifier carries, as the logical reference that names it. */
+/** One qualified identifier a record carries, as the logical reference that names it. */
 interface IdentifierOnRecord {
   readonly logicalReference: LogicalReference.Type
   readonly record: IncomingRecord.Type
@@ -38,23 +39,22 @@ interface Referral {
 
 /**
  * One identifier records of the import carry, as the first logical reference
- * by it, and the key of its owner: the one record a reference by it names.
- * `None` when it has no owner ({@link ownerAmong}).
+ * by it, and the records a reference by it could name
+ * ({@link contendersAmong}). One contender alone owns the identifier: every
+ * reference by it names that record. Several share it.
  */
-interface IdentifierOwner {
+interface CarriedIdentifier {
   readonly logicalReference: LogicalReference.Type
-  readonly owner: Option.Option<RecordKey.Type>
+  readonly contenders: Arr.NonEmptyReadonlyArray<IncomingRecord.Type>
 }
 
 /**
- * Every qualified identifier `record`'s resource carries, under its type,
- * when the record is keyed by identifier.
+ * Every qualified identifier `record`'s resource carries, under its type.
  *
  * @remarks
  * A logical reference names a record by any of its identifiers, as a FHIR
- * conditional reference does. The identifiers of a record with no key
- * identifier name it nowhere, whether it is keyed by source URL or by an
- * batch-scoped key.
+ * conditional reference does, whatever the record is keyed by: a Patient
+ * with no source record id is still named by its health card number.
  *
  * Which identifiers of its file-set records a record carries is settled
  * once, where its resource is (`IncomingRecord.incomingRecordsOf`): those
@@ -62,38 +62,37 @@ interface IdentifierOwner {
  */
 const identifiersCarriedBy = (record: IncomingRecord.Type): readonly IdentifierOnRecord[] => {
   const resource = IncomingResource.resourceOf(record)
-  return RecordKeyed.isKeyedByIdentifier(record)
-    ? MatchQuery.qualifiedIdentifiersOf(resource).map((identifier): IdentifierOnRecord => ({
-        logicalReference: LogicalReference.make(resource.resourceType, identifier),
-        record,
-      }))
-    : []
+  return MatchQuery.qualifiedIdentifiersOf(resource).map((identifier): IdentifierOnRecord => ({
+    logicalReference: LogicalReference.make(resource.resourceType, identifier),
+    record,
+  }))
 }
 
 /**
- * The key of an identifier's owner, the record a reference by it names, among
- * the records carrying it (`onRecords`, one entry each time a record's
- * resource carries it); `None` when it has none.
+ * The records a reference by an identifier could name, each once, among the
+ * records carrying it (`onRecords`, one entry each time a record's resource
+ * carries it).
  *
  * @remarks
  * A decoded record beats an implied record: when any record carrying it is
- * decoded, the implied records are out
- * (`FileSetMember.isImplied`). Then the one left is the owner, and several
- * left leave it with none, even when one of them is keyed by that identifier: a
- * reference to it stays logical until two incoming records can be merged
- * (#1470).
+ * decoded, the implied records are out (`FileSetMember.isImplied`). Not so
+ * for the types a same-person question asks about
+ * (`SamePersonQuestion.isOfTypeAskedAbout`): whether the person one file
+ * only names is the person another file holds is the reviewer's to say, so
+ * both stay. Several left all stay, even when one of them is keyed by that
+ * identifier. They are all of one type, which a logical reference states.
  */
-const ownerAmong = (
+const contendersAmong = (
   onRecords: Arr.NonEmptyReadonlyArray<IdentifierOnRecord>
-): Option.Option<RecordKey.Type> => {
-  const records = dedupeInOrderBy(
-    onRecords.map(({ record }) => record),
-    ({ key }) => key
+): Arr.NonEmptyReadonlyArray<IncomingRecord.Type> => {
+  const records = Arr.dedupeWith(
+    Arr.map(onRecords, ({ record }) => record),
+    RecordKeyed.sameKey
   )
+  if (SamePersonQuestion.isOfTypeAskedAbout(Arr.headNonEmpty(records))) return records
+
   const decodedRecords = records.filter((record) => !FileSetMember.isImplied(record))
-  const impliedRecords = records.filter(FileSetMember.isImplied)
-  const contenders = decodedRecords.length > 0 ? decodedRecords : impliedRecords
-  return Option.map(onlyElement(contenders), ({ key }) => key)
+  return Arr.isNonEmptyReadonlyArray(decodedRecords) ? decodedRecords : records
 }
 
 /**
@@ -129,42 +128,43 @@ const referralsBy = (
   )
 
 /**
- * Each identifier `records` carry beside its owner, in the order the
- * identifiers are first carried: which record owns an identifier is decided
- * here, once ({@link ownerAmong}).
+ * Each identifier `records` carry beside the records a reference by it could
+ * name, in the order the identifiers are first carried: who could be named
+ * by an identifier is decided here, once ({@link contendersAmong}).
  */
-const identifierOwnersOf = (records: readonly IncomingRecord.Type[]): readonly IdentifierOwner[] =>
+const carriedIdentifiersAmong = (
+  records: readonly IncomingRecord.Type[]
+): readonly CarriedIdentifier[] =>
   groupInOrder(records.flatMap(identifiersCarriedBy), ({ logicalReference }) =>
     LogicalReference.key(logicalReference)
   ).map(({ items: onRecords }) => ({
     logicalReference: Arr.headNonEmpty(onRecords).logicalReference,
-    owner: ownerAmong(onRecords),
+    contenders: contendersAmong(onRecords),
   }))
 
-/** The identifiers among `identifierOwners` that have an owner, each as the logical reference that names it, beside its key. */
+/** The identifiers among `carriedIdentifiers` one record alone owns, each as the logical reference that names it, beside its key. */
 const ownedIdentifiersAmong = (
-  identifierOwners: readonly IdentifierOwner[]
+  carriedIdentifiers: readonly CarriedIdentifier[]
 ): readonly RecordReferences.NamedRecord[] =>
-  Arr.filterMap(identifierOwners, ({ logicalReference, owner }) =>
-    Option.map(owner, (key) => ({ logicalReference, key }))
+  Arr.filterMap(carriedIdentifiers, ({ logicalReference, contenders }) =>
+    Option.map(onlyElement(contenders), (owner) => ({
+      logicalReference,
+      key: RecordKeyed.keyOf(owner),
+    }))
   )
 
-/** The identifiers among `identifierOwners` that several records carry and none owns: a reference by one could mean any of them. */
-const ambiguousIdentifiersAmong = (
-  identifierOwners: readonly IdentifierOwner[]
-): HashSet.HashSet<LogicalReference.Key> =>
-  HashSet.fromIterable(
-    Arr.filterMap(identifierOwners, ({ logicalReference, owner }) =>
-      Option.isNone(owner) ? Option.some(LogicalReference.key(logicalReference)) : Option.none()
-    )
-  )
+/** The identifiers among `carriedIdentifiers` several records share: a reference by one could mean any of them. */
+const sharedIdentifiersAmong = (
+  carriedIdentifiers: readonly CarriedIdentifier[]
+): readonly CarriedIdentifier[] =>
+  carriedIdentifiers.filter(({ contenders }) => contenders.length > 1)
 
 /**
  * Which records of the import each record references and which logical
  * references point outside the import, for the server to be asked about.
  *
- * @param identifierOwners - Each identifier the records carry, beside its
- *   owner ({@link identifierOwnersOf})
+ * @param carriedIdentifiers - Each identifier the records carry, beside the
+ *   records a reference by it could name ({@link carriedIdentifiersAmong})
  * @param recordKeyIndex - The import's record key index, of the records and
  *   the identifiers that have an owner ({@link ownedIdentifiersAmong})
  * @param records - The import's records, in plan order
@@ -177,9 +177,10 @@ const ambiguousIdentifiersAmong = (
  * {@link Referral}), which gives `referrers`, each record's holders in plan
  * order, each once; and group the logical references the records hold that
  * no record of the import carries the identifier of, each once by its
- * first-seen value, which gives `external`. A reference whose identifier
- * several records carry and none owns is neither: it is linked to
- * none, and the server is not asked about it. A record's referrers are the
+ * first-seen value, which gives `external`. A reference by an identifier
+ * several records share, which its file set means none of them by
+ * (`settleSharedIdentifierReferences`), is neither: it is linked to none,
+ * and the server is not asked about it. A record's referrers are the
  * holders of a reference naming it other than itself, so a record that only
  * names itself is not referenced. Only each record's own resource is read,
  * never a copy of it that did not prevail. The record references hold the
@@ -187,12 +188,12 @@ const ambiguousIdentifiersAmong = (
  * one, so Resolve reads it and makes none.
  */
 const locateReferences = (
-  identifierOwners: readonly IdentifierOwner[],
+  carriedIdentifiers: readonly CarriedIdentifier[],
   recordKeyIndex: RecordKeyIndex.Type,
   records: readonly IncomingRecord.Type[]
 ): RecordReferences.Type => {
   const identifierKeys = HashSet.fromIterable(
-    identifierOwners.map(({ logicalReference }) => LogicalReference.key(logicalReference))
+    carriedIdentifiers.map(({ logicalReference }) => LogicalReference.key(logicalReference))
   )
   const distinctReferrals = dedupeInOrderBy(
     records.flatMap((record) => referralsBy(recordKeyIndex, record)),
@@ -208,11 +209,11 @@ const locateReferences = (
           [key, Arr.map(referrals, ({ referrer }) => referrer)] as const
       )
     ),
-    named: ownedIdentifiersAmong(identifierOwners),
+    named: ownedIdentifiersAmong(carriedIdentifiers),
     external,
     recordKeyIndex,
   })
 }
 
-export { ambiguousIdentifiersAmong, identifierOwnersOf, locateReferences, ownedIdentifiersAmong }
-export type { IdentifierOwner }
+export { carriedIdentifiersAmong, locateReferences, ownedIdentifiersAmong, sharedIdentifiersAmong }
+export type { CarriedIdentifier }

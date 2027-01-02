@@ -29,12 +29,20 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { stubNativeDialogPerTest } from '../../native-dialog.test-helpers.ts'
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
-import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
+import { samePersonQuestionCardDomId } from '../manual-inspection-record-card-ids.ts'
+import { ManualInspectionRecords } from '../manual-inspection-records/manual-inspection-records.tsx'
+import {
+  importActionsOf,
+  PlanContexts,
+  renderInPlanContexts,
+} from '../plan-contexts.test-helpers.tsx'
 import * as PlanPageMemo from '../plan-page-memo.ts'
 import {
   exactMatches,
   fuzzyMatches,
+  answeredPlanOf,
   incomingRecordOf,
+  combinedPairOf,
   planOfEntries,
   probableMatch,
   reviewedPlanOf,
@@ -54,7 +62,8 @@ import { RecordSheet } from './record-sheet.tsx'
  * takes, the records that reference a record not added, how many records
  * reference a record by field, and the references a record makes, a
  * reference to a record of the import showing that record; then its JSON
- * editor: an edit kept, changed and removed, and an edit refused.
+ * editor: an edit kept, changed and removed, and an edit refused; then a
+ * record a same-person question asks about, and the link to its card.
  */
 
 vi.mock('@wildflowerhealthio/fhir-r4-react', async (importOriginal) => {
@@ -71,7 +80,7 @@ afterEach(() => {
 /** `review` after `event`, as the Review machine gives it. */
 const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
   const outcome = ReviewMachine.apply({
-    state: { review, choicesNotKept: [], editsNotKept: [] },
+    state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     event,
   })
   return outcome._tag === 'Continues' ? outcome.destination.review : review
@@ -250,7 +259,9 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
     record: tyra,
     searchResult: fuzzyMatches({
       resource: fuzzyMatchTyra,
-      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+      basis: MatchBasis.ByNameOnly({
+        nameAgreement: HumanNameAgreement.FamilyOnly(),
+      }),
     }),
     serverRecordUnderDerivedId: Option.some(storedTyra),
   })
@@ -578,12 +589,12 @@ describe('RecordSheet', () => {
 
     // Assert
     expect({
-      mergedInto: choicesMade.map((choice) =>
+      combinedInto: choicesMade.map((choice) =>
         RecordChoice.is('MergeIntoExistingRecord')(choice) ? choice.existing.id : null
       ),
       isChanged: within(sheet()).queryByText('Changed') !== null,
       description: descriptionOf(option('Use this existing record')).slice(0, 1),
-    }).toEqual({ mergedInto: [null, 's-1'], isChanged: false, description: ['Suggested'] })
+    }).toEqual({ combinedInto: [null, 's-1'], isChanged: false, description: ['Suggested'] })
   })
 
   it('does not mark an existing record Suggested when the suggestion merges into another', () => {
@@ -1286,5 +1297,103 @@ describe('RecordSheet edit', () => {
       shownAfter: changedFields() !== null,
       focusOn: document.activeElement?.tagName,
     }).toEqual({ shownWhileEdited: true, shownAfter: false, focusOn: 'H3' })
+  })
+})
+
+describe('RecordSheet of merged records', () => {
+  /** The sheet of the record of `plan` under `key`, which follows a link to another record. */
+  const renderSheetIn = (plan: ImportPlan.Type, key: RecordKey.Type): void => {
+    const review = reviewedPlanOf(plan)
+    const Sheet = (): JSX.Element => {
+      const [activeKey, setActiveKey] = useState(key)
+      const [actions] = useState(() => importActionsOf())
+      const referencedRecords = useMemo(
+        () =>
+          PlanPageMemo.referencedRecordsOf(
+            PlanPageMemo.emptyWithReadAt(review.readAt),
+            review.resolution
+          ),
+        []
+      )
+      return (
+        <PlanContexts actions={actions}>
+          <RecordSheet
+            review={review}
+            referencedRecords={referencedRecords}
+            resolved={Option.getOrThrow(OnePerRecord.get(review.resolution, activeKey))}
+            isReadingAgain={false}
+            switchActiveRecord={setActiveKey}
+            onClosed={vi.fn()}
+          />
+        </PlanContexts>
+      )
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Sheet />
+      </QueryClientProvider>
+    )
+  }
+
+  it('says of a record the answer combines whom it is combined into, with no choice and no edit of its own, and gives one left unticked both', () => {
+    const { kept, merged, plan, asked } = combinedPairOf()
+    const apart = answeredPlanOf(asked, [])
+
+    const shown = [
+      [apart, kept],
+      [plan, kept],
+      [plan, merged],
+    ] as const
+    expect(
+      shown.map(([planShown, { record }]) => {
+        renderSheetIn(planShown, RecordKeyed.keyOf(record))
+        const link = within(sheet()).queryByRole('button', { name: 'Go to the question' })
+        const read = {
+          says: link?.parentElement?.textContent ?? null,
+          selected: within(sheet())
+            .queryAllByRole<HTMLInputElement>('radio')
+            .filter(({ checked }) => checked)
+            .map(({ value }) => value),
+          editLinks: within(sheet()).queryAllByRole('button', { name: /Edit JSON|Change edit/u })
+            .length,
+        }
+        cleanup()
+        return read
+      })
+    ).toEqual([
+      { says: null, selected: ['SaveAsNewRecord'], editLinks: 1 },
+      ...[kept, merged].map(() => ({
+        says: 'This record is being combined into Tyra Banks. Go to the question',
+        selected: [],
+        editLinks: 0,
+      })),
+    ])
+  })
+
+  it('closes for the link to the question, which scrolls to its card and focuses its first checkbox', async () => {
+    // Arrange — the card under Needs a decision is on the page beside the sheet
+    const { kept, plan } = combinedPairOf()
+    renderSheetIn(plan, RecordKeyed.keyOf(kept))
+    // jsdom has no `scrollIntoView`
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(plan)} />)
+
+    // Act
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Go to the question' }))
+
+    // Assert
+    expect({
+      isSheetOpen: screen.queryByRole('dialog') !== null,
+      scrolledTo: scrollIntoView.mock.contexts.map((card) =>
+        card instanceof HTMLElement ? card.id : null
+      ),
+      focused: document.activeElement?.getAttribute('aria-label'),
+    }).toEqual({
+      isSheetOpen: false,
+      scrolledTo: [samePersonQuestionCardDomId(0)],
+      focused: 'Tyra Banks from a.har',
+    })
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 })

@@ -192,6 +192,26 @@ describe('Practitioner.nameIdentifier', () => {
   })
 })
 
+describe('Practitioner.isNameIdentifier', () => {
+  test('tells a printed name under a practitioner-name system from an id a source keeps a provider under', () => {
+    const decodeQualified = (
+      system: string,
+      value: string
+    ): IdentifierAndReference.QualifiedIdentifierType => {
+      const identifier = Schema.decodeUnknownSync(IdentifierAndReference.IdentifierSchema)({
+        system,
+        value,
+      })
+      if (!IdentifierAndReference.isQualifiedIdentifier(identifier)) throw new Error('unqualified')
+      return identifier
+    }
+    expect([
+      Practitioner.isNameIdentifier(decodeQualified(NAME_SYSTEM, 'Dr. A Prescriber')),
+      Practitioner.isNameIdentifier(decodeQualified('https://pharmacy.example/prescriber', 'dr-9')),
+    ]).toEqual([true, false])
+  })
+})
+
 describe('Practitioner.tryReferenceFromName', () => {
   test('names the provider by type and name identifier, and shows the name as keyed', () => {
     const reference = Option.getOrThrow(

@@ -41,6 +41,11 @@ const tyraMerge = RecordChoice.MergeIntoExistingRecord({
   fieldsTaken: HashSet.make('gender'),
 })
 
+/** A combination into the prescription's record, as one incoming record into another. */
+const combineIntoPrescription = RecordChoice.CombineIntoIncomingRecord({
+  nextConstituent: prescriptionKey,
+})
+
 describe('RecordReviewed.suggestedChoiceOf', () => {
   it('should give what each record was suggested, whatever the reviewer chose', () => {
     // Arrange
@@ -58,40 +63,56 @@ describe('RecordReviewed.suggestedChoiceOf', () => {
   })
 })
 
-describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMerge and isUndecided', () => {
-  it('should take the reviewer’s choice over the suggestion’s, and leave a record neither chose for undecided', () => {
-    // Arrange — suggested a merge, the same then chosen not to add, and a record left undecided
+describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMergeIntoExisting, isUndecided, isCombinedIntoIncoming and nextConstituentOf', () => {
+  it('should take the reviewer’s choice over the suggestion’s, leave a record neither chose for undecided, and say which incoming record one is combined into', () => {
+    // Arrange — suggested a merge, the same then chosen not to add, a record left undecided, and the first combined into the prescription's record
     const [suggestedMerge] = samplePlan().entries
     if (suggestedMerge === undefined) throw new Error('The sample plan has three records')
     const entries = [
       suggestedMerge,
       PlanEntry.withChoice(suggestedMerge, RecordChoice.DontAdd()),
       entryOf([drBrown], (found) => Suggestion.make(Option.none(), reasonHoldingMatchesOf(found))),
+      PlanEntry.withChoice(suggestedMerge, combineIntoPrescription),
     ]
 
     // Act
     const decided = entries.map((entry) => ({
       effectiveChoice: RecordReviewed.effectiveChoiceOf(entry),
-      effectiveChoiceIfMerge: RecordReviewed.effectiveChoiceIfMerge(entry),
+      effectiveChoiceIfMergeIntoExisting: RecordReviewed.effectiveChoiceIfMergeIntoExisting(entry),
       isUndecided: RecordReviewed.isUndecided(entry),
+      isCombinedIntoIncoming: RecordReviewed.isCombinedIntoIncoming(entry),
+      nextConstituentOf: RecordReviewed.nextConstituentOf(entry),
     }))
 
     // Assert
     expect(decided).toEqual([
       {
         effectiveChoice: Option.some(tyraMerge),
-        effectiveChoiceIfMerge: Option.some(tyraMerge),
+        effectiveChoiceIfMergeIntoExisting: Option.some(tyraMerge),
         isUndecided: false,
+        isCombinedIntoIncoming: false,
+        nextConstituentOf: Option.none(),
       },
       {
         effectiveChoice: Option.some(RecordChoice.DontAdd()),
-        effectiveChoiceIfMerge: Option.none(),
+        effectiveChoiceIfMergeIntoExisting: Option.none(),
         isUndecided: false,
+        isCombinedIntoIncoming: false,
+        nextConstituentOf: Option.none(),
       },
       {
         effectiveChoice: Option.none(),
-        effectiveChoiceIfMerge: Option.none(),
+        effectiveChoiceIfMergeIntoExisting: Option.none(),
         isUndecided: true,
+        isCombinedIntoIncoming: false,
+        nextConstituentOf: Option.none(),
+      },
+      {
+        effectiveChoice: Option.some(combineIntoPrescription),
+        effectiveChoiceIfMergeIntoExisting: Option.none(),
+        isUndecided: false,
+        isCombinedIntoIncoming: true,
+        nextConstituentOf: Option.some(prescriptionKey),
       },
     ])
   })

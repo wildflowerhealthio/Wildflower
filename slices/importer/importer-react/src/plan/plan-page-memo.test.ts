@@ -46,7 +46,7 @@ const rowsOf = (planPageMemo: PlanPageMemo.Type, review: Review): readonly Row[]
 /** `review` after `event`. */
 const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
   const outcome = ReviewMachine.apply({
-    state: { review, choicesNotKept: [], editsNotKept: [] },
+    state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     event,
   })
   if (outcome._tag !== 'Continues') throw new Error('A choice or an edit continues the review')

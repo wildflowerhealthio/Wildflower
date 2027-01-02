@@ -8,7 +8,12 @@
  *
  * @packageDocumentation
  */
-import { OnePerRecord, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import {
+  ImportPlan,
+  OnePerRecord,
+  RecordKeyed,
+  type SamePersonQuestion,
+} from '@wildflowerhealthio/importer-core/domain'
 import {
   type PlanResolution,
   type PossibleMerge,
@@ -36,15 +41,17 @@ import {
  * - Then each of its possible merges, in order.
  * - Then what the row shows of each record its references name, in the
  *   order of the references.
+ * - Then the same-person question that asks about it beside its answer,
+ *   which says what it is combined with.
  *
  * @remarks
- * The two lists are not marked apart, and need not be: a possible merge is
- * never a reference display, and the resolved record says how many
- * references there are.
+ * The lists are not marked apart, and need not be: a possible merge is
+ * never a reference display nor a question, and the resolved record says
+ * how many references there are.
  */
 type RowDependenciesKey = readonly [
   AutomaticChoiceRecordRows.DecidedRecord,
-  ...(PossibleMerge | ReferenceDisplay)[],
+  ...(PossibleMerge | ReferenceDisplay | SamePersonQuestion.QuestionInPlan)[],
 ]
 
 /**
@@ -56,12 +63,20 @@ type RowDependenciesKey = readonly [
  * @param canonicalReferenceDisplays - What the row shows of each record its
  *   references name, each the memo's canonical one
  *   ({@link canonicalReferenceDisplayOf})
+ * @param questionAboutIt - The same-person question that asks about it,
+ *   beside its answer
  */
 const makeRowDependenciesKey = (
   decided: AutomaticChoiceRecordRows.DecidedRecord,
   canonicalPossibleMerges: readonly PossibleMerge[],
-  canonicalReferenceDisplays: readonly ReferenceDisplay[]
-): RowDependenciesKey => [decided, ...canonicalPossibleMerges, ...canonicalReferenceDisplays]
+  canonicalReferenceDisplays: readonly ReferenceDisplay[],
+  questionAboutIt: Option.Option<SamePersonQuestion.QuestionInPlan>
+): RowDependenciesKey => [
+  decided,
+  ...canonicalPossibleMerges,
+  ...canonicalReferenceDisplays,
+  ...Option.toArray(questionAboutIt),
+]
 
 /**
  * What a canonical possible merge is looked up by: a possible merge's own
@@ -221,7 +236,8 @@ const rowOf = (
   referencedRecords: ReferencedRecords,
   decided: AutomaticChoiceRecordRows.DecidedRecord
 ): AutomaticChoiceRecordRows.Row => {
-  const possibleMerges = possibleMergesOfRecord(review.possibleMerges, RecordKeyed.keyOf(decided))
+  const key = RecordKeyed.keyOf(decided)
+  const possibleMerges = possibleMergesOfRecord(review.possibleMerges, key)
   const canonicalPossibleMerges = possibleMerges.map((possibleMerge) =>
     canonicalPossibleMergeOf(memo, possibleMerge)
   )
@@ -234,7 +250,12 @@ const rowOf = (
   )
   return WeakTupleMap.getOrInsertComputed(
     memo.rowsFound,
-    makeRowDependenciesKey(decided, canonicalPossibleMerges, canonicalReferenceDisplays),
+    makeRowDependenciesKey(
+      decided,
+      canonicalPossibleMerges,
+      canonicalReferenceDisplays,
+      ImportPlan.samePersonQuestionAbout(review.plan, key)
+    ),
     () => AutomaticChoiceRecordRows.rowFromResolved(review, referencedRecords, decided)
   )
 }

@@ -2,6 +2,7 @@ import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithId, ResourceReferences } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
+  DecodedResource,
   type FormatDecode,
   PickedFile,
   Section,
@@ -71,6 +72,7 @@ const decodedOf = async (
               fileSetScopedKey,
               resource: detached(fields),
               sourceUrl: Option.none(),
+              sourceRecordId: DecodedResource.firstIdentifierOf(detached(fields)),
             }))
           ),
         ]),

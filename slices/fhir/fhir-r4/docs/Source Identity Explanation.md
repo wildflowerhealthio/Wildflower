@@ -95,15 +95,15 @@ they stand outside any server (each a `fhir-r4` `FhirResourceWithoutId`).
 
 - **`id` is `null`.** FHIR's logical id only means something within the
   server that assigned it, so a record read out of a source carries none.
-- **Its key is its first identifier.** A record is keyed by
-  `(identifier[0].system, resourceType, identifier[0].value)`: the system is
-  FHIR's `Identifier.system`, the namespace the value is unique in, an
-  absolute URI. A record with no identifier, an unqualified first one (no
-  `system` or no `value`), or no `identifier` element at all (`Binary`,
-  `Provenance`) is **keyless**.
+- **Its own identifier comes first.** A record is named by
+  `(identifier[0].system, resourceType, identifier[0].value)`, its **first
+  identifier**: the system is FHIR's `Identifier.system`, the namespace the
+  value is unique in, an absolute URI. A record with no identifier, an
+  unqualified first one (no `system` or no `value`), or no `identifier`
+  element at all (`Binary`, `Provenance`) has no first identifier.
 - **Every reference to another decoded record is a logical reference**:
   `{ reference: null, type: '<TargetType>', identifier: { system, value } }`,
-  the target named by its key.
+  the target named by an identifier it carries, most often its first.
 - **Except a record of a type that cannot hold identifiers (`Binary`,
   `Provenance`), which has no identifier to be named by.** A FHIR server's
   record of such a type is named by the server's absolute URL for it,
@@ -112,7 +112,13 @@ they stand outside any server (each a `fhir-r4` `FhirResourceWithoutId`).
   `Attachment.url` naming it is that URL, as a FHIR transaction bundle names
   an entry with no identifier by its `fullUrl`.
 
-`importer-fundamentals`' `DecodedResource.keyIdentifierOf` reads a record's key.
+`importer-fundamentals`' `DecodedResource.firstIdentifierOf` reads it.
+Which record of its source a record is, its **source record id**, is stated
+beside it by its decoder (`importer-fundamentals`' `DecodedRecord`'s
+`sourceRecordId`), never read off its identifiers: a detached server or
+pharmacy record's is its first identifier, a LifeLabs report's its `Lab No`; a number or a
+name that says who a person is (a health card number, a DICOM Patient ID whose
+issuer is not named by a URI, a printed name and birth date) is never one.
 
 ## Writing a record detached
 
@@ -166,8 +172,7 @@ detached one of the same type:
    that publishes its own ids as identifiers in the same system yields a
    benign duplicate.
    A `Binary`, a `Provenance`, and a record with no `id`, keep only what
-   they had, so they are keyless unless the source's own first identifier
-   names them.
+   they had, so they have no first identifier unless the source wrote one.
 3. **Turns each literal reference logical**, at any depth
    ([the reference walk](#the-reference-walk), below), except one to a type
    that cannot hold identifiers (`Binary/<id>`, `Provenance/<id>`), which
@@ -237,13 +242,14 @@ A file set is placed as one: before any of its records is written Place
 one is written: its **provisional id** (`importer-fundamentals`' `ProvisionalId`),
 kept beside its record.
 
-- **A keyed record** is `Derived`: stored under
-  `localResourceId(key.system, resourceType, key.value)`, the derivation
+- **A record with a source record id** is `Derived`: stored under
+  `localResourceId(id.system, resourceType, id.value)`, the derivation
   above, so a re-import of the same record lands on the same id. Its provisional
   id derives it once.
-- **A keyless record** is `Minted`: stored under an id minted for it, a random
-  UUID (`ProvisionalId.randomResourceId`, injected so a test can count). A re-import of it
-  is a second record.
+- **Any other record** is `Minted`: stored under an id minted for it, a random
+  UUID (`ProvisionalId.randomResourceId`, injected so a test can count). A
+  re-import of it is found again by its identifiers, when it has any; a
+  `Binary` or a `Provenance` is a second record.
 
 It then adds the records the set's references name and none of its records
 is, each given its provisional id from the reference that calls for it ([Implied records](#implied-records), below).
@@ -255,12 +261,17 @@ record's source URL (matched on the URL's `href`, so two spellings of one URL
 match), and a logical reference by its type and its identifier's `system` and
 `value`, as a FHIR conditional reference matches a record by any of its
 identifiers. `use`, `type`, `period` and the rest do not name what an
-identifier identifies. A decoded record owns an identifier before any implied
-one does, so an identifier is **ambiguous** when several decoded records carry
-it, or several implied ones and no decoded one: a FHIR conditional reference
-that matches several records is an error, but here the reference stays logical rather than failing the import. A logical
-reference to a **keyless** record stays logical too, whichever of its
-identifiers it names it by. A reference to a `Binary` the source never served
+identifier identifies. A decoded record is taken over an implied one that
+carries the same identifier, but for a Patient or a Practitioner, where
+whether the person one file only names is the one another file holds is the
+reviewer's to say. An identifier is **ambiguous** when several of the records
+left carry it: a FHIR conditional reference that matches several records is
+an error, but here the reference lands on the one its own file set means
+(`importer-core`'s `settleSharedIdentifierReferences`), else stays logical
+rather than failing the import. A logical
+reference names a record by any of its identifiers, whatever the record is
+keyed by: a Patient with no source record id is still named by its health
+card number. A reference to a `Binary` the source never served
 keeps the source's absolute URL for it: it points at the server's real record
 rather than at a local id nothing is stored under.
 
@@ -423,10 +434,10 @@ render body costs ~24 ms per keystroke over a thousand-exchange session.
 
 ## Two id shapes, no guards
 
-A stored resource's id is either the derivation over its key (`wf-` and 32
-hex) or, for a record its source gave nothing to key it by, a random UUID.
-Nothing reads an id to learn which: a record's key, when it has one, is its
-`identifier[0]`. Detaching and placing each run exactly once per record, at
+A stored resource's id is either the derivation over its source record id
+(`wf-` and 32 hex) or, for a record with none, a random UUID. Nothing reads
+an id to learn which: a record's source record id, when it has one, is
+stated beside it. Detaching and placing each run exactly once per record, at
 one choke point each, so there is deliberately no "already detached?" or
 "already placed?" guard: such a guard has to guess, and the type says it
 instead (a `FhirResourceWithoutId` has no id).
@@ -449,10 +460,11 @@ model.
 Every file set of a batch is read as **file-set records**: its source files,
 then its records, placed but with no reference between them resolved
 (`importer-core`'s `fileSetsOf`). Each file-set record is keyed (`RecordKey`): by its
-key identifier, its `identifier[0]` under its type, so the file-set records every file
-brings of one entity are one record of the plan; else, for a keyless record a source
-served at a URL, by that URL; else by a key the importer gives that file-set record
-alone. What the record says is what the newest of its decoded file-set records says, an
+source record id under its type, so the file-set records read from one source
+record, in however many files, are one record of the plan; else, for a record a source served at a
+URL, by that URL; else by a key the importer gives that file-set record
+alone. Records that only share a number, a name or a birth date are records
+of their own, and the plan asks whether they are one person. What the record says is what the newest of its decoded file-set records says, an
 implied one's only when no file decoded it (the Group rule of the
 [Pipeline Explanation](../../../importer/docs/Pipeline%20Explanation.md#group)).
 
@@ -522,8 +534,8 @@ record. Each record's suggestion comes from what the server holds of it:
   filed under;
 - matches, and none certain: it needs a decision. Sources reuse numbers, so
   one shared identifier can match a stranger's record: several server
-  records answer to its identifiers, its one is a record of another patient
-  or a Patient born on another day, or it is matched by name only. Its only
+  records answer to its identifiers, its one is a record of another patient,
+  or a person born on another day or whose names are at odds with its own, or it is matched by name only. Its only
   match graded `certain` or `probable` is chosen, nothing when there are
   several or only `possible` ones;
 - no match, for a clinical record that names no patient (no `subject` or

@@ -1,4 +1,4 @@
-import { DecodeDiagnosticQuestion, unreadFieldsOf } from '@wildflowerhealthio/decode-diagnostics'
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   MedicationDispense,
@@ -24,7 +24,7 @@ import {
 import {
   answerableFromPayload,
   type BodyQuestion,
-  fieldsNotRead,
+  fieldsNotReadIn,
   fillEntriesAnswerOf,
   fillEntriesDecode,
   howDatesAreWritten,
@@ -207,9 +207,7 @@ const historyBodyQuestions: readonly BodyQuestion[] = [
   answerableFromPayload(fillEntriesDecode, HistoryPayload, ({ dispenses }) =>
     fillEntriesAnswerOf(dispenses ?? noEntries)
   ),
-  answerableFromPayload(fieldsNotRead, HistoryPayload, (_payload, json) =>
-    unreadFieldsOf(HistoryPayload, json, ['prescription-history'])
-  ),
+  fieldsNotReadIn({ feed: 'prescription-history', payloadSchema: HistoryPayload }),
 ]
 
 /**

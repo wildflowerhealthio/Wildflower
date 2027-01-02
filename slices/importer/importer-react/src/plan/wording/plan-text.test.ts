@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the page's sentences are tested over each kind of value they are made from, from as many modules
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import {
   type EntryOutcome,
@@ -13,9 +14,10 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import {
-  PlanResolution,
+  type PlanResolution,
   PlanTotals,
   ReferenceTarget,
+  SetAsideReason,
 } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
@@ -23,6 +25,7 @@ import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-import
 import { Array as Arr, DateTime, FastCheck as fc, Option, Record as Rec, Struct } from 'effect'
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 
+import { ChoiceChangeConfirmScope } from '../choice-change-confirm-scope.ts'
 import type { FileSetTitle } from '../file-set-title.ts'
 import { incomingRecordOf, READ_AT, storedOf, tyraWire } from '../plan.test-helpers.ts'
 import {
@@ -44,9 +47,18 @@ import {
   applySettingsToAllLabel,
   dicomSettingsLine,
   lifeLabsSettingsLine,
-  choicesNotKeptLine,
-  editsNotKeptLine,
+  choicesNotCarriedOverLine,
+  editsNotCarriedOverLine,
+  editNotJsonMessage,
   editNotValidMessage,
+  editChipOf,
+  valuesSetAsideLine,
+  identifiersNotAddedLine,
+  NOT_USED_HEADING,
+  SHOW_VALUES_LABEL,
+  USED_VALUE_LABEL,
+  fromRecordLabel,
+  showAllLabel,
   fieldCannotBeChangedMessage,
   shortenedValuePlaceholder,
   shortenedValuesEditedMessage,
@@ -58,7 +70,7 @@ import {
   HIDE_LABEL,
   IMPORT_PLAN_KICKER,
   IMPORTING_PLAN_KICKER,
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   NO_RECORDS_READ_SENTENCE,
   NONE_NEW_OR_UPDATED_SENTENCE,
   NOT_RECOGNISED_LINE,
@@ -92,6 +104,7 @@ import {
   fileSetLine,
   IMPORT_THESE_RECORDS_HEADING,
   IMPORT_THESE_RECORDS_LINE,
+  outsideSummaryCountsLine,
   WRITE_BUTTON_LABEL,
   refusalMessagesOf,
   saveAsNewConsequence,
@@ -115,8 +128,12 @@ import {
 /** Counts with `byLabel` as given, every label left out counting zero. */
 const countsOf = (
   byLabel: Partial<Record<PlanResolution.Label, number>>,
-  needsDecision = 0
-): PlanTotals.Counts => PlanTotals.makeCounts((label) => byLabel[label] ?? 0, needsDecision)
+  needingDecision: Partial<Record<PlanResolution.Label, number>> = {}
+): PlanTotals.Counts =>
+  PlanTotals.makeCounts(
+    { ...PlanTotals.ZERO_BY_LABEL, ...byLabel },
+    { ...PlanTotals.ZERO_BY_LABEL, ...needingDecision }
+  )
 
 /** What the file line says of each label, in the order it says them. */
 const WORDS: readonly (readonly [PlanResolution.Label, string])[] = [
@@ -125,17 +142,31 @@ const WORDS: readonly (readonly [PlanResolution.Label, string])[] = [
   ['LinkToExisting', 'linked'],
   ['DontAdd', 'not added'],
   ['Unneeded', 'not needed'],
+  ['CombinedIntoNewRecord', 'combined'],
   ['Open', 'open'],
 ]
 
 /** Counts of up to 200 records under each label. */
 const arbitraryCounts = fc
-  .array(fc.nat({ max: 200 }), {
-    minLength: PlanResolution.labels.length,
-    maxLength: PlanResolution.labels.length,
-  })
+  .record(Rec.map(PlanTotals.ZERO_BY_LABEL, () => fc.nat({ max: 200 })))
+  .map((byLabel) => PlanTotals.makeCounts(byLabel, PlanTotals.ZERO_BY_LABEL))
+
+/** Counts of up to 200 records under each label, some of them listed under Needs a decision, every `Open` one among them. */
+const arbitraryCountsSomeNeedingDecision = fc
+  .record(
+    Rec.map(PlanTotals.ZERO_BY_LABEL, () =>
+      fc
+        .nat({ max: 200 })
+        .chain((labelled) =>
+          fc.record({ labelled: fc.constant(labelled), needing: fc.nat({ max: labelled }) })
+        )
+    )
+  )
   .map((counted) =>
-    PlanTotals.makeCounts((label) => counted[PlanResolution.labels.indexOf(label)] ?? 0, 0)
+    PlanTotals.makeCounts(
+      Rec.map(counted, ({ labelled }) => labelled),
+      Rec.map(counted, ({ labelled, needing }, label) => (label === 'Open' ? labelled : needing))
+    )
   )
 
 /** An outcome of a refused write, with the issue `texts` and `status` given. */
@@ -186,13 +217,57 @@ describe('summaryHeadingOf', () => {
   })
 })
 
+describe('outsideSummaryCountsLine', () => {
+  it('says the records outside the summary card’s counts, only the parts that count a record, a record needing a decision left out', () => {
+    expect([
+      outsideSummaryCountsLine(
+        countsOf(
+          { Create: 4, DontAdd: 2, CombinedIntoNewRecord: 3, Unneeded: 0, Open: 1 },
+          { DontAdd: 1, Open: 1 }
+        )
+      ),
+      outsideSummaryCountsLine(countsOf({ Create: 4, Update: 1, Open: 1 }, { Open: 1 })),
+    ]).toEqual([Option.some('1 not added, 3 combined'), Option.none()])
+  })
+
+  it('with the summary card’s counts, counts every record once', () => {
+    fc.assert(
+      fc.property(arbitraryCountsSomeNeedingDecision, (counts) => {
+        const onTiles =
+          Arr.filter(Struct.keys(LABEL_WORDING), isCountedOnSummaryCard).reduce(
+            (sum, label) => sum + counts.byLabelOutsideNeedsDecision[label],
+            0
+          ) + counts.needsDecision
+        const inLine = outsideSummaryCountsLine(counts).pipe(
+          Option.map((line) =>
+            line.split(', ').reduce((sum, part) => sum + Number.parseInt(part, 10), 0)
+          ),
+          Option.getOrElse(() => 0)
+        )
+        expect(onTiles + inLine).toBe(PlanTotals.recordsOf(counts))
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+})
+
 describe('fileSetLine', () => {
   it('says every part that counts a record, in order', () => {
     expect(
       fileSetLine(
-        countsOf({ Create: 12, Update: 2, LinkToExisting: 55, DontAdd: 3, Unneeded: 4, Open: 1 })
+        countsOf({
+          Create: 12,
+          Update: 2,
+          LinkToExisting: 55,
+          DontAdd: 3,
+          Unneeded: 4,
+          CombinedIntoNewRecord: 2,
+          Open: 1,
+        })
       )
-    ).toBe('77 records · 12 new · 2 updated · 55 linked · 3 not added · 4 not needed · 1 open')
+    ).toBe(
+      '79 records · 12 new · 2 updated · 55 linked · 3 not added · 4 not needed · 2 combined · 1 open'
+    )
   })
 
   it('leaves out exactly the zero parts, and its parts sum to the records it counts', () => {
@@ -202,8 +277,8 @@ describe('fileSetLine', () => {
         const total = PlanTotals.recordsOf(counts)
         expect(records).toBe(`${total} ${total === 1 ? 'record' : 'records'}`)
         expect(parts).toEqual(
-          WORDS.filter(([label]) => counts.byLabel[label] > 0).map(
-            ([label, word]) => `${counts.byLabel[label]} ${word}`
+          WORDS.flatMap(([label, word]) =>
+            counts.byLabel[label] === 0 ? [] : [`${counts.byLabel[label]} ${word}`]
           )
         )
         expect(parts.reduce((sum, part) => sum + Number.parseInt(part, 10), 0)).toBe(total)
@@ -254,10 +329,10 @@ describe('the texts said in place of each other', () => {
     ])
   })
 
-  it('counts the records that need a decision, singular for one', () => {
-    expect([needsADecisionLabel(1), needsADecisionLabel(2)]).toEqual([
-      '1 record needs a decision',
-      '2 records need a decision',
+  it('counts the decisions to make, singular for one', () => {
+    expect([decisionsToMakeLabel(1), decisionsToMakeLabel(2)]).toEqual([
+      '1 decision to make',
+      '2 decisions to make',
     ])
   })
 })
@@ -282,11 +357,12 @@ describe('decisionMetaLine', () => {
     ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
   })
 
-  it('says an identity match is about another patient, or has another birth date, by the evidence that it is another entity’s', () => {
+  it('says an identity match is about another patient, or has another birth date or name, by the evidence that it is another entity’s', () => {
     expect(
       [
-        EvidenceOfDifferentEntities.OfDifferentPatients(),
-        EvidenceOfDifferentEntities.BornOnDifferentDays(),
+        EvidenceOfDifferentEntities.PatientsAtOdds(),
+        EvidenceOfDifferentEntities.BirthDatesAtOdds(),
+        EvidenceOfDifferentEntities.NamesAtOdds(),
       ].map((evidence) =>
         decisionMetaLine({
           isOpen: true,
@@ -297,6 +373,7 @@ describe('decisionMetaLine', () => {
     ).toEqual([
       'Not selected · identifier match, but another patient · referenced by 1 record',
       'Not selected · identifier match, but another birth date · referenced by 1 record',
+      'Not selected · identifier match, but another name · referenced by 1 record',
     ])
   })
 
@@ -305,7 +382,7 @@ describe('decisionMetaLine', () => {
       decisionMetaLine({
         isOpen: true,
         reason: DecisionReason.IdentityMatchOfDifferentEntity({
-          evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
+          evidence: EvidenceOfDifferentEntities.BirthDatesAtOdds(),
           matchesByNameOnly: 1,
         }),
         referrers: 3,
@@ -383,7 +460,7 @@ describe('existingKicker', () => {
         knownBy: ExistingRecord.Matched({
           basis: onlyRecordWithIdentifier({
             evidenceOfDifferentEntities: Option.some(
-              EvidenceOfDifferentEntities.BornOnDifferentDays()
+              EvidenceOfDifferentEntities.BirthDatesAtOdds()
             ),
           }),
         }),
@@ -396,13 +473,17 @@ describe('existingKicker', () => {
       existingKicker({
         updatedOn: Option.some('2026-06-02'),
         knownBy: ExistingRecord.Matched({
-          basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+          basis: MatchBasis.ByNameOnly({
+            nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+          }),
         }),
       }),
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
-          basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+          basis: MatchBasis.ByNameOnly({
+            nameAgreement: HumanNameAgreement.FamilyOnly(),
+          }),
         }),
       }),
       existingKicker({
@@ -415,9 +496,7 @@ describe('existingKicker', () => {
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
           basis: onlyRecordWithIdentifier({
-            evidenceOfDifferentEntities: Option.some(
-              EvidenceOfDifferentEntities.OfDifferentPatients()
-            ),
+            evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
           }),
         }),
       }),
@@ -429,9 +508,7 @@ describe('existingKicker', () => {
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
           basis: onlyRecordWithIdentifier({
-            evidenceOfDifferentEntities: Option.some(
-              EvidenceOfDifferentEntities.OfDifferentPatients()
-            ),
+            evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()),
           }),
         }),
       }),
@@ -481,7 +558,7 @@ describe('existingRecordOutcome', () => {
 const stubOfRecord = (record: IncomingRecord.Type): ReferenceTarget.StubTarget =>
   ReferenceTarget.stubOf(READ_AT, record)
 
-/** A Patient keyed by identifier, whose stub shows her name. */
+/** A Patient with an identifier, whose stub shows her name. */
 const keyedTyra = stubOfRecord(
   incomingRecordOf(
     tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
@@ -489,7 +566,7 @@ const keyedTyra = stubOfRecord(
   )
 )
 
-/** A prescription keyed by identifier, whose stub shows nothing. */
+/** A prescription with an identifier, whose stub shows nothing. */
 const keyedPrescription = stubOfRecord(
   incomingRecordOf(
     {
@@ -504,8 +581,8 @@ const keyedPrescription = stubOfRecord(
   )
 )
 
-/** An Observation with no key identifier, whose stub shows its designation. */
-const keylessWeight = stubOfRecord(
+/** An Observation with no first identifier, whose stub shows its designation. */
+const weightWithNoIdentifier = stubOfRecord(
   incomingRecordOf(
     { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
     'Weight'
@@ -518,10 +595,10 @@ describe('dontAddOutcome', () => {
       dontAddOutcome({ referrers: 22, stub: keyedTyra }),
       dontAddOutcome({ referrers: 1, stub: keyedTyra }),
       dontAddOutcome({ referrers: 2, stub: keyedPrescription }),
-      dontAddOutcome({ referrers: 1, stub: keylessWeight }),
+      dontAddOutcome({ referrers: 1, stub: weightWithNoIdentifier }),
       dontAddOutcome({
         referrers: 1,
-        stub: ReferenceTarget.Stub({ ...keylessWeight, display: Option.none() }),
+        stub: ReferenceTarget.Stub({ ...weightWithNoIdentifier, display: Option.none() }),
       }),
       dontAddOutcome({ referrers: 0, stub: keyedTyra }),
     ]).toEqual([
@@ -575,9 +652,9 @@ describe('dontAddConsequence', () => {
   it('says the record is not written, and what the written records that reference it keep', () => {
     expect([
       dontAddConsequence({ referrers: 22, stub: keyedTyra, isUnneeded: false }),
-      dontAddConsequence({ referrers: 1, stub: keylessWeight, isUnneeded: false }),
+      dontAddConsequence({ referrers: 1, stub: weightWithNoIdentifier, isUnneeded: false }),
       dontAddConsequence({ referrers: 0, stub: keyedTyra, isUnneeded: false }),
-      dontAddConsequence({ referrers: 1, stub: keylessWeight, isUnneeded: true }),
+      dontAddConsequence({ referrers: 1, stub: weightWithNoIdentifier, isUnneeded: true }),
     ]).toEqual([
       'Not written. 22 records keep a reference to “Tyra Banks” by identifier only.',
       'Not written. 1 record keeps the display “Weight” with no reference.',
@@ -591,8 +668,9 @@ describe('editConsequenceOf', () => {
   it('says what an edit is written over, for each choice and for none', () => {
     expect([
       editConsequenceOf(
-        Option.some(
-          RecordChoice.mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' }))
+        Option.liftPredicate(
+          RecordChoice.mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' })),
+          RecordChoice.isTerminal
         )
       ),
       editConsequenceOf(Option.some(RecordChoice.SaveAsNewRecord())),
@@ -681,10 +759,19 @@ describe('writeFailureMessage', () => {
 })
 
 describe('decidedAutomaticallyLine', () => {
-  it('counts the records, singular for one, before what decided them', () => {
-    expect([decidedAutomaticallyLine(1), decidedAutomaticallyLine(47)]).toEqual([
+  it('counts the records, singular for one, before what decided them, and apart those an answer decides', () => {
+    expect(
+      [
+        { records: 1, combinedByAnswer: 0 },
+        { records: 47, combinedByAnswer: 0 },
+        { records: 47, combinedByAnswer: 3 },
+        { records: 0, combinedByAnswer: 1 },
+      ].map(decidedAutomaticallyLine)
+    ).toEqual([
       '1 record. Matched by identifier, or with no similar existing record. Change any; changes are listed first.',
       '47 records. Matched by identifier, or with no similar existing record. Change any; changes are listed first.',
+      '47 records. Matched by identifier, or with no similar existing record. Change any; changes are listed first. 3 more are listed here but not decided automatically: your answer above combines them.',
+      '1 record is listed here but not decided automatically: your answer above combines it.',
     ])
   })
 })
@@ -860,8 +947,8 @@ describe('a file’s settings’ text', () => {
     ])
   })
 
-  it('says how many choices a read again could not keep, singular for one', () => {
-    expect([choicesNotKeptLine(1), choicesNotKeptLine(2)]).toEqual([
+  it('says how many choices a read again could not carry over, singular for one', () => {
+    expect([choicesNotCarriedOverLine(1), choicesNotCarriedOverLine(2)]).toEqual([
       '1 choice was not kept when the files were read again under the new settings.',
       '2 choices were not kept when the files were read again under the new settings.',
     ])
@@ -869,8 +956,8 @@ describe('a file’s settings’ text', () => {
 })
 
 describe('the record editor’s text', () => {
-  it('says how many edits a read again did not keep, singular for one', () => {
-    expect([editsNotKeptLine(1), editsNotKeptLine(2)]).toEqual([
+  it('says how many edits a read again did not carry over, singular for one', () => {
+    expect([editsNotCarriedOverLine(1), editsNotCarriedOverLine(2)]).toEqual([
       '1 edit was not kept: the files were read again under the new settings.',
       '2 edits were not kept: the files were read again under the new settings.',
     ])
@@ -897,13 +984,17 @@ describe('the record editor’s text', () => {
     ])
   })
 
-  it('says where an edit is not a valid record, and what was expected there', () => {
-    expect([
-      editNotValidMessage('name.0.family', 'Expected string, actual 3'),
-      editNotValidMessage('', 'Expected an object, actual 3'),
-    ]).toEqual([
-      'The edit is not a valid record. name.0.family: Expected string, actual 3',
-      'The edit is not a valid record. Expected an object, actual 3',
+  it('says an edit is not JSON, near the line it stops being JSON at when that is known', () => {
+    expect([editNotJsonMessage(Option.some(3)), editNotJsonMessage(Option.none())]).toEqual([
+      'The edit is not valid JSON near line 3: look for a missing comma, quote or bracket.',
+      'The edit is not valid JSON: look for a missing comma, quote or bracket.',
+    ])
+  })
+
+  it('says where an edit is not a valid record', () => {
+    expect([editNotValidMessage('name.0.family'), editNotValidMessage('')]).toEqual([
+      'The edit is not a valid record: check name.0.family.',
+      'The edit is not a valid record.',
     ])
   })
 
@@ -921,10 +1012,22 @@ describe('the record editor’s text', () => {
 describe('the confirm before a choice change removes edits', () => {
   it('says one record’s edit is lost, how many edits a change of several removes, singular for one, and when later records into the same existing record lose theirs', () => {
     expect([
-      choiceChangeConfirmWording('Record', 1),
-      choiceChangeConfirmWording('Records', 1),
-      choiceChangeConfirmWording('Records', 2),
-      choiceChangeConfirmWording('RecordsAndLaterRecords', 1),
+      choiceChangeConfirmWording(ChoiceChangeConfirmScope.Record()),
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.Records({
+          editsRemoved: 1,
+        })
+      ),
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.Records({
+          editsRemoved: 2,
+        })
+      ),
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.RecordsAndLaterRecords({
+          editsRemoved: 1,
+        })
+      ),
     ]).toEqual([
       {
         title: 'Remove your edits to this record?',
@@ -1063,8 +1166,131 @@ describe('a record’s sheet on the references it makes', () => {
       LinkToExisting: 'Linked',
       DontAdd: 'Not added',
       Unneeded: 'Not needed',
+      CombinedIntoNewRecord: 'Combined',
       Open: 'Select…',
       displayOnly: 'Display only',
+    })
+  })
+})
+
+describe('values the combined record’s JSON does not use', () => {
+  const b = 'Tyra Banks from b.har'
+  const c = 'Tyra Banks from c.har'
+
+  it('says, for each reason, what is used and what is not, from which record, singular for one', () => {
+    expect([
+      valuesSetAsideLine({
+        field: 'gender',
+        reason: SetAsideReason.AnotherValueStands({ standing: 'female' }),
+        standing: 'female',
+        setAside: [{ value: 'male', record: b }],
+      }),
+      valuesSetAsideLine({
+        field: 'gender',
+        reason: SetAsideReason.AnotherValueStands({ standing: 'female' }),
+        standing: 'female',
+        setAside: [
+          { value: 'male', record: b },
+          { value: 'other', record: c },
+        ],
+      }),
+      valuesSetAsideLine({
+        field: 'deceasedDateTime',
+        reason: SetAsideReason.AnotherVariantStands({
+          standingVariant: 'deceasedBoolean',
+          standing: true,
+        }),
+        standing: 'true',
+        setAside: [{ value: '2020-01-01', record: b }],
+      }),
+      valuesSetAsideLine({
+        field: 'extension',
+        reason: SetAsideReason.ExtensionOfSameUrlStands({ standing: {} }),
+        standing: '{"url":"u","valueString":"a"}',
+        setAside: [{ value: '{"url":"u","valueString":"b"}', record: b }],
+      }),
+      valuesSetAsideLine({
+        field: 'name',
+        reason: SetAsideReason.CoveredByAnotherEntry({ standing: {} }),
+        standing: 'Dr. Tyra Banks',
+        setAside: [
+          { value: 'Tyra Banks', record: b },
+          { value: 'T. Banks', record: c },
+        ],
+      }),
+      valuesSetAsideLine({
+        field: 'contained',
+        reason: SetAsideReason.MeaningfulInItsOwnRecordOnly(),
+        standing: '',
+        setAside: [{ value: '{"resourceType":"Medication"}', record: b }],
+      }),
+      valuesSetAsideLine({
+        field: 'link',
+        reason: SetAsideReason.MeaningfulInItsOwnRecordOnly(),
+        standing: '',
+        setAside: [
+          { value: 'Patient/1', record: b },
+          { value: 'Patient/2', record: c },
+        ],
+      }),
+    ]).toEqual([
+      'gender: female is used; male from Tyra Banks from b.har is not.',
+      'gender: female is used; male from Tyra Banks from b.har and other from Tyra Banks from c.har are not.',
+      'deceasedBoolean: true is used; deceasedDateTime 2020-01-01 from Tyra Banks from b.har is not.',
+      'extension: {"url":"u","valueString":"a"} is used; {"url":"u","valueString":"b"} from Tyra Banks from b.har is not.',
+      'name: Dr. Tyra Banks is used, and covers Tyra Banks from b.har and T. Banks from Tyra Banks from c.har.',
+      'contained: {"resourceType":"Medication"} from Tyra Banks from b.har is not carried over: it only means something inside its own record.',
+      'link: Patient/1 from Tyra Banks from b.har and Patient/2 from Tyra Banks from c.har are not carried over: they only mean something inside their own records.',
+    ])
+  })
+
+  it('says identifiers that lack a system, a value or both are not added, singular for one', () => {
+    expect([
+      identifiersNotAddedLine({ lacking: 'system', setAside: [{ value: '12345', record: b }] }),
+      identifiersNotAddedLine({
+        lacking: 'value',
+        setAside: [
+          { value: '{"system":"https://x.example"}', record: b },
+          { value: '{"system":"https://y.example"}', record: c },
+        ],
+      }),
+      identifiersNotAddedLine({
+        lacking: 'system or value',
+        setAside: [{ value: '{"use":"usual"}', record: b }],
+      }),
+    ]).toEqual([
+      'identifier: 12345 from Tyra Banks from b.har is not added: it has no system.',
+      'identifier: {"system":"https://x.example"} from Tyra Banks from b.har and {"system":"https://y.example"} from Tyra Banks from c.har are not added: they have no value.',
+      'identifier: {"use":"usual"} from Tyra Banks from b.har is not added: it has no system or value.',
+    ])
+  })
+
+  it('heads the list, labels the values shown whole, and offers the rest of a long list', () => {
+    expect([
+      NOT_USED_HEADING,
+      SHOW_VALUES_LABEL,
+      USED_VALUE_LABEL,
+      fromRecordLabel(b),
+      showAllLabel(7),
+    ]).toEqual(['Not used', 'Show values', 'Used', 'From Tyra Banks from b.har', 'Show all 7'])
+  })
+})
+
+describe('combined records', () => {
+  it('tags an edited record Combined when records are combined into it, else Edited', () => {
+    expect([editChipOf(0), editChipOf(1)]).toEqual(['Edited', 'Combined'])
+  })
+
+  it('counts combined records among a line of counts, and not on the summary card or in what a write writes', () => {
+    const counts = countsOf({ Create: 1, CombinedIntoNewRecord: 2 })
+    expect({
+      groupLine: recordGroupLine(counts),
+      onSummaryCard: isCountedOnSummaryCard('CombinedIntoNewRecord'),
+      written: completeLine(counts),
+    }).toEqual({
+      groupLine: '1 new · 2 combined',
+      onSummaryCard: false,
+      written: '1 new, 0 updated, 0 linked.',
     })
   })
 })

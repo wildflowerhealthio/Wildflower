@@ -107,7 +107,7 @@ const walkInMergeOrder = <A extends FileSetMember.Type, B>(
  *   has accumulated into existing and its value
  *
  * @remarks
- * For choices decided during the walk (`suggestPlan`, `keepChoices`). A
+ * For choices decided during the walk (`suggestPlan`, `carryChoicesOver`). A
  * record's contribution, by the choice `decideEntry` gives its entry, has
  * accumulated into existing for every record after it, and never for
  * itself.

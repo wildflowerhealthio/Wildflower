@@ -52,15 +52,16 @@ interface ImportActionsProviderProps {
  * @remarks
  * An edit is made over where it starts, so a choice change that moves that
  * start removes it: the record's own (`PlanEntry.withChoice`), or a later
- * record's into the same existing record (`ImportPlan.choose`). `makeChoice`, `resetChoices`
- * and `pickExistingRecord` each build their Review machine event
+ * record's into the same existing record (`ImportPlan.choose`). `makeChoice`, `resetChoices`,
+ * `pickExistingRecord` and `answerSamePersonQuestion` each build their Review machine event
  * (`choiceActionsOf`) and hand it to `changeChoices`, which asks the
  * Review machine which edits that event removes
  * (`ReviewMachine.editsRemovedBy`) and delivers that same event. One that
- * removes none is delivered at once. One that removes some opens the
- * confirm, worded for one record or several by how many records the event
- * names, and for whether it removes edits of later records into the same
- * existing record too (`makeConfirmScope`, `choiceChangeConfirmWording`), and is delivered only on the
+ * removes some opens the confirm, worded for one record or several by how
+ * many records the event names, for whether it removes edits of later
+ * records into the same existing record too, and for an answer that combines
+ * edited records (`makeConfirmScope`, `choiceChangeConfirmWording`). Any
+ * other is delivered at once. One that asks is delivered only on the
  * reviewer's yes: the confirm closes first, so the page is no longer inert
  * and the caller can move focus once the action resolves `Changed`.
  * Cancel changes nothing, and the action resolves `Cancelled`.
@@ -91,21 +92,17 @@ const ImportActionsProvider = ({
   const askingActions = useMemo((): ImportActions => {
     /**
      * Deliver `change` (`deliverBehindStatusIfSlow`), at once when it
-     * removes no edit, else on the reviewer's yes.
+     * asks nothing (`makeConfirmScope`), else on the reviewer's yes.
      */
     const changeChoices = (change: ChoiceChangeEvent): Promise<ChoiceChangeOutcome> => {
-      const editsRemoved = ReviewMachine.editsRemovedBy({
-        state: latestReviewMachineState.current,
-        event: change,
-      })
-      if (editsRemoved.length === 0) return deliverBehindStatusIfSlow(change)
+      const state = latestReviewMachineState.current
+      const editsRemoved = ReviewMachine.editsRemovedBy({ state, event: change })
+      const scope = makeConfirmScope(change, editsRemoved)
+      if (Option.isNone(scope)) return deliverBehindStatusIfSlow(change)
       return new Promise((resolve) => {
         setChangeAwaitingConfirm(
           Option.some({
-            wording: choiceChangeConfirmWording(
-              makeConfirmScope({ change, editsRemoved }),
-              editsRemoved.length
-            ),
+            wording: choiceChangeConfirmWording(scope.value),
             confirm: () => {
               void deliverBehindStatusIfSlow(change).then(resolve)
             },
@@ -116,7 +113,11 @@ const ImportActionsProvider = ({
         )
       })
     }
-    return { ...actions, ...choiceActionsOf(changeChoices), changeChoices }
+    return {
+      ...actions,
+      ...choiceActionsOf(changeChoices),
+      changeChoices,
+    }
   }, [actions, latestReviewMachineState, deliverBehindStatusIfSlow])
   return (
     <ImportActionsContext value={askingActions}>

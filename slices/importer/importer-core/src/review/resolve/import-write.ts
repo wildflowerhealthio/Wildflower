@@ -8,7 +8,7 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data } from 'effect'
 
-import { OnePerRecord, type RecordKey, RecordReviewed, RecordKeyed } from '../../domain/index.ts'
+import { OnePerRecord, type RecordKey, RecordKeyed } from '../../domain/index.ts'
 import * as PlanResolution from './plan-resolution.ts'
 
 /**
@@ -60,7 +60,8 @@ const deduplicateThrowingOnReferenceCollision = (
 }
 
 /**
- * The write of `resolution`: `Blocked` while any record has no choice, else
+ * The write of `resolution`: `Blocked` while nothing is decided for a record
+ * (`PlanResolution.isUndecided`), else
  * `Ready` with what is written for every record, each resource once
  * ({@link deduplicateThrowingOnReferenceCollision}), where its first record
  * is in plan order.
@@ -70,7 +71,7 @@ const deduplicateThrowingOnReferenceCollision = (
  */
 const of = (resolution: PlanResolution.Type): Type => {
   const resolvedInPlanOrder = OnePerRecord.inOrder(resolution)
-  const undecided = resolvedInPlanOrder.filter(RecordReviewed.isUndecided).map(RecordKeyed.keyOf)
+  const undecided = resolvedInPlanOrder.filter(PlanResolution.isUndecided).map(RecordKeyed.keyOf)
   return Arr.isNonEmptyReadonlyArray(undecided)
     ? Blocked({ undecided })
     : Ready({
@@ -88,5 +89,5 @@ const of = (resolution: PlanResolution.Type): Type => {
 const isNothingToWrite = (write: Type): boolean =>
   write._tag === 'Ready' && write.resources.length === 0
 
-export { isNothingToWrite, match, of }
+export { Blocked, isNothingToWrite, match, of }
 export type { Type }

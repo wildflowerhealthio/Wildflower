@@ -19,8 +19,9 @@ import {
   recordReviewOf,
   type Review,
 } from '@wildflowerhealthio/importer-core/review'
-import { Data } from 'effect'
+import { Data, type Option } from 'effect'
 
+import * as CombinedByAnswer from '../../combined-by-answer.ts'
 import { personReasonLine, recordReasonLine } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as RecordText from '../../wording/record-text.ts'
@@ -29,16 +30,13 @@ import * as RowText from '../../wording/row-text.ts'
 /**
  * What of a record review (`recordReviewOf`) the row of a record decided
  * automatically holds: its entry, suggested for a reason a row shows; its
- * label, which is never `Open`; and its referrers.
+ * label; and its referrers.
  * Its possible merges the row holds titled ({@link RowPossibleMerge}).
  */
 interface DecidedRecordReview extends Pick<RecordReview, 'referrers'> {
   readonly entry: ReasonTag.DecidedEntry
-  readonly label: RowLabel
+  readonly label: PlanResolution.Label
 }
-
-/** How the plan counts a record decided automatically: any label but `Open`. */
-type RowLabel = Exclude<PlanResolution.Label, 'Open'>
 
 /** An existing record a row's record could merge into, and its title (`RowText.existingRecordTitleOf`), as a `Data` value. */
 interface RowPossibleMerge {
@@ -53,6 +51,10 @@ interface RowParts extends DecidedRecordReview {
   readonly detail: RowText.RowDetail
   /** Its last line: its reason tag, for a person its file and how many records reference it, and whether it is not needed ({@link reasonLineOf}). */
   readonly reasonLine: string
+  /** How many records are combined into it, which its edit chip reads (`editChipOf`). */
+  readonly recordsCombinedIntoIt: number
+  /** What it shows in place of a choice, when a same-person question's answer combines it (`CombinedByAnswer.ifCombined`). */
+  readonly combinedByAnswer: Option.Option<CombinedByAnswer.Type>
   /** The existing records it could merge into, each with the title its option names it by. */
   readonly possibleMerges: readonly RowPossibleMerge[]
 }
@@ -122,15 +124,19 @@ const isPerson = (row: IncomingResource.Type): boolean =>
   PEOPLE_TYPES.includes(IncomingResource.resourceTypeOf(row))
 
 /**
- * The last line of `decided`'s row: its reason tag (`ReasonTag.reasonTagOf`),
- * for a person also its file in `batch` and how many records reference it,
- * then whether it is not needed, which for a person stands in place of the
- * count (`personReasonLine`).
+ * The last line of `decided`'s row: its reason tag (`ReasonTag.reasonTagOf`);
+ * for a person also its file in `batch` and how many records reference it;
+ * then whether it is not needed,
+ * which for a person stands in place of the count of referrers
+ * (`personReasonLine`).
  */
-const reasonLineOf = (
-  batch: Pick<BatchAsRead, 'fileSets'>,
-  decided: DecidedRecordReview
-): string => {
+const reasonLineOf = ({
+  batch,
+  decided,
+}: {
+  readonly batch: Pick<BatchAsRead, 'fileSets'>
+  readonly decided: DecidedRecordReview
+}): string => {
   const tag = ReasonTag.reasonTagOf(reasonOf(decided))
   const isUnneeded = decided.label === 'Unneeded'
   return isPerson(decided.entry)
@@ -143,19 +149,11 @@ const reasonLineOf = (
     : recordReasonLine({ tag, isUnneeded })
 }
 
-/** What the rows are read from: a review's file sets, plan, resolution and possible merges, and when it was read. */
-type ReviewForRows = Pick<Review, 'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'readAt'>
-
-/**
- * `label` as a row's.
- *
- * @throws When it is `Open`, a defect: a record decided automatically is
- *   suggested a choice for each of its reasons.
- */
-const rowLabelOf = (label: PlanResolution.Label): RowLabel => {
-  if (label === 'Open') throw new Error('A record decided automatically has no choice')
-  return label
-}
+/** What the rows are read from: a review's file sets, plan, resolution, possible merges and combined records, and when it was read. */
+type ReviewForRows = Pick<
+  Review,
+  'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'combinedRecords' | 'readAt'
+>
 
 /** A record of the resolution decided automatically: its entry is suggested for a reason a row shows. */
 type DecidedRecord = PlanResolution.ResolvedRecord & { readonly entry: ReasonTag.DecidedEntry }
@@ -167,25 +165,24 @@ const isDecidedRecord = (resolved: PlanResolution.ResolvedRecord): resolved is D
 /**
  * The row of `decided`, a record of `review` decided automatically: what
  * `review` says of it (`recordReviewOf`), titled as `referencedRecords`
- * titles it, each existing record it could merge into titled once.
+ * titles it, each existing record it could merge into titled once, and what
+ * it shows in place of a choice, if a same-person question's answer combines it.
  */
 const rowFromResolved = (
   review: ReviewForRows,
   referencedRecords: RowText.ReferencedRecords,
   decided: DecidedRecord
 ): Row => {
-  const { label, referrers, possibleMerges } = recordReviewOf(review, decided)
-  const decidedReview: DecidedRecordReview = {
-    entry: decided.entry,
-    label: rowLabelOf(label),
-    referrers,
-  }
+  const { label, referrers, possibleMerges, otherConstituents } = recordReviewOf(review, decided)
+  const decidedReview: DecidedRecordReview = { entry: decided.entry, label, referrers }
   const key = RecordKeyed.keyOf(decided)
   return rowFromParts({
     ...decidedReview,
     title: RowText.titleOf(referencedRecords, key),
     detail: RowText.detailOf(review.readAt, referencedRecords, decided),
-    reasonLine: reasonLineOf(review, decidedReview),
+    reasonLine: reasonLineOf({ batch: review, decided: decidedReview }),
+    recordsCombinedIntoIt: otherConstituents.length,
+    combinedByAnswer: CombinedByAnswer.ifCombined(review, key),
     possibleMerges: Data.array(
       possibleMerges.map((possibleMerge) =>
         Data.struct({
@@ -198,4 +195,4 @@ const rowFromResolved = (
 }
 
 export { isDecidedRecord, isPerson, PEOPLE_TYPES, reasonOf, rowFromParts, rowFromResolved }
-export type { DecidedRecord, ReviewForRows, Row, RowLabel }
+export type { DecidedRecord, ReviewForRows, Row }

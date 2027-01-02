@@ -24,7 +24,9 @@ import { ImportActionsProvider } from './import-actions-provider.tsx'
 import { MANY_REFERRERS_RETARGETED } from './many-referrers-retargeted.ts'
 import { importActionsOf } from './plan-contexts.test-helpers.tsx'
 import {
+  answeredPlanOf,
   batchOf,
+  combinedPairOf,
   exactMatches,
   incomingRecordOf,
   observationPlanOf,
@@ -174,6 +176,56 @@ describe('ImportActionsProvider', () => {
         ],
       ],
       asked: false,
+    })
+  })
+
+  it('answers a same-person question at once, and asks first when the answer combines a record the reviewer edited, the one the others go into too', async () => {
+    // Arrange — two Tyras said to be two people; then the first, which the other would go into, edited
+    const { kept, merged, asked } = combinedPairOf()
+    const apart = answeredPlanOf(asked, [])
+    const edited = ImportPlan.setEdit(
+      apart,
+      RecordKeyed.keyOf(kept),
+      Option.some(IncomingResource.resourceOf(kept))
+    )
+    const key = RecordKeyed.keyOf(kept)
+    const combining = {
+      onePerson: [key, RecordKeyed.keyOf(merged)],
+      editOfCombined: Option.none(),
+    }
+    const changeChoices = changeChoicesChanging()
+    const { providedActions, renderOver } = renderHost(apart, importActionsOf({ changeChoices }))
+
+    // Act
+    const unedited = await providedActions().answerSamePersonQuestion(key, combining)
+    renderOver(edited)
+    const keptApart = await providedActions().answerSamePersonQuestion(key, {
+      onePerson: [],
+      editOfCombined: Option.none(),
+    })
+    let cancelled: Promise<ChoiceChangeOutcome> | undefined
+    act(() => {
+      cancelled = providedActions().answerSamePersonQuestion(key, combining)
+    })
+    const dialog = screen.getByRole('dialog', { name: 'Remove your edits to 1 record?' })
+    const says = dialog.textContent.includes(
+      'The combined record is made from your files, so the edits you made to the records in it are not used.'
+    )
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    // Assert
+    expect({
+      unedited,
+      keptApart,
+      says,
+      cancelled: await cancelled,
+      made: changeChoices.mock.calls.length,
+    }).toEqual({
+      unedited: 'Changed',
+      keptApart: 'Changed',
+      says: true,
+      cancelled: 'Cancelled',
+      made: 2,
     })
   })
 

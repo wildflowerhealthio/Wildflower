@@ -133,9 +133,11 @@ suggestion's reason, its resolved label, whether it is implied, and what is
 written for it), each format's decode notes with their jobs, and each written source file's
 id beside the ids it mints when picked again. A LifeLabs pick is `%PDF-` and the
 positioned text it prints, as JSON, which the test's fake
-`PositionedTextExtractor` reads back. A keyless record's id is random outside
-tests, so the test mints them in order (`crypto.randomUUID` replaced); only
-the document case holds one, its `Binary`. A golden diff is a change to
+`PositionedTextExtractor` reads back. The id of a record with no source record
+id (a `Binary`, a provider named only by a printed name, a LifeLabs Patient, a
+DICOM Patient whose ID names no issuer by a URI) is random outside tests, so
+the test mints them in order (`crypto.randomUUID` replaced), as
+`snapshot.test.ts` does for each import it compares. A golden diff is a change to
 what an import writes; `vp test -u` regenerates them. See the importer's
 [Adding a File-Format Importer How-To](../../importer/docs/Adding%20a%20File-Format%20Importer%20How-To.md#7-tests-per-layer). The
 cases are `golden-cases.ts`'s `GOLDEN_CASES`, which `./test-helpers` exports

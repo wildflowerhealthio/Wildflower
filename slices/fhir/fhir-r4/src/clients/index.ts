@@ -1,5 +1,6 @@
 export {
   encodedFieldsOf,
+  hasValue,
   normalizedEncode,
   normalizedFieldsOf,
   SERVER_MANAGED_META_FIELDS,
@@ -69,6 +70,7 @@ export {
 } from './persist-resources.ts'
 export { upsertResource, UnsupportedFhirResourceTypeError } from './upsert-resource.ts'
 export { gradeCandidatesByIdentifier, gradeCandidates } from './grade-candidates.ts'
+export { matchingPairsAmong, type MatchingPair } from './matching-pairs-among.ts'
 export * as EvidenceOfDifferentEntities from './evidence-of-different-entities.ts'
 export * as MatchBasis from './match-basis.ts'
 export * as PatientOfQuery from './patient-of-query.ts'

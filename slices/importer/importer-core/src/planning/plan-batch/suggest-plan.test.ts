@@ -76,7 +76,7 @@ describe('suggestPlan', () => {
       plan.entries.map(({ record: { key, batchScopedKeys } }) => ({
         key: Match.value(key).pipe(
           Match.tagsExhaustive({
-            ByIdentifier: () => 'by identifier',
+            BySourceRecordId: () => 'by source record id',
             BySourceUrl: ({ sourceUrl }) => sourceUrl,
             ByBatchScopedKey: ({ batchScopedKey }) => batchScopedKey,
           })
@@ -84,13 +84,13 @@ describe('suggestPlan', () => {
         fileSetRecords: batchScopedKeys,
       }))
     ).toEqual([
-      { key: 'by identifier', fileSetRecords: ['a.har/tyra', 'b.pdf/tyra'] },
-      { key: 'by identifier', fileSetRecords: ['a.har/rx-1'] },
-      { key: 'by identifier', fileSetRecords: ['a.har/rx-1#placeholder'] },
+      { key: 'by source record id', fileSetRecords: ['a.har/tyra', 'b.pdf/tyra'] },
+      { key: 'by source record id', fileSetRecords: ['a.har/rx-1'] },
+      { key: 'by source record id', fileSetRecords: ['a.har/rx-1#placeholder'] },
     ])
   })
 
-  it('should key each record with no key identifier or source URL by a batch-scoped key', () => {
+  it('should key each record with no source record id or source URL by a batch-scoped key', () => {
     // Arrange
     const binary = (batchScopedKey: string): FileSetRecord.Type =>
       fileSetRecordOf(
@@ -424,7 +424,7 @@ describe('suggestPlan', () => {
     // Arrange — the implied Dr. Brown resolves the prescription's requester; nothing resolves its subject, Tyra
     const tyraReference = LogicalReference.make(
       'Patient',
-      Option.getOrThrow(DecodedResource.keyIdentifierOf(tyraA.resource))
+      Option.getOrThrow(DecodedResource.firstIdentifierOf(tyraA.resource))
     )
 
     // Act

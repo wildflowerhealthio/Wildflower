@@ -1,14 +1,26 @@
+import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { HashMap, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  ImportPlan,
   IncomingResource,
   PlanEntry,
   RecordChoice,
   RecordDesignation,
+  RecordKeyed,
   RecordReviewed,
   Contribution,
+  Suggestion,
 } from '../../domain/index.ts'
+import {
+  entryIn,
+  fromLab,
+  fromPharmacy,
+  labResult,
+  pharmacyIntoLab,
+  storedTyra as storedLabTyra,
+} from '../../testing/combined-records.test-helpers.ts'
 import {
   samplePlan,
   stored,
@@ -33,17 +45,19 @@ describe('PlanResolution.makeLandedRecord', () => {
     const resolved = IncomingResource.resourceOf(tyra.record)
 
     // Act
-    const { landedChoice } = PlanResolution.makeLandedRecord(tyra, HashMap.empty(), resolved)
+    const { landedChoice } = landedOf(tyra, resolved)
 
     // Assert
-    expect(landedChoice).toEqual({
-      _tag: 'MergedIntoExisting',
-      contribution: Contribution.TakenFields({
-        existing: storedTyra,
-        incomingResource: resolved,
-        fieldsTaken: HashSet.make('gender'),
-      }),
-    })
+    expect(landedChoice).toEqual(
+      Option.some({
+        _tag: 'MergedIntoExisting',
+        contribution: Contribution.TakenFields({
+          existing: storedTyra,
+          incomingResource: resolved,
+          fieldsTaken: HashSet.make('gender'),
+        }),
+      })
+    )
   })
 
   it('should hold the resolved resource of a record saved as new, under its id if saved as new', () => {
@@ -53,20 +67,18 @@ describe('PlanResolution.makeLandedRecord', () => {
     const resolved = IncomingResource.resourceOf(prescription.record)
 
     // Act
-    const { landedChoice } = PlanResolution.makeLandedRecord(
-      prescription,
-      HashMap.empty(),
-      resolved
-    )
+    const { landedChoice } = landedOf(prescription, resolved)
 
     // Assert
-    expect(landedChoice).toEqual({
-      _tag: 'SavedAsNew',
-      newRecord: { ...resolved, id: PlanEntry.idIfSavedAsNew(prescription) },
-    })
+    expect(landedChoice).toEqual(
+      Option.some({
+        _tag: 'SavedAsNew',
+        newRecord: { ...resolved, id: PlanEntry.idIfSavedAsNew(prescription) },
+      })
+    )
   })
 
-  it('should hold nothing for a record that is not added, and for one with no choice', () => {
+  it('should hold that a record not added is not, and nothing for one with no choice', () => {
     // Arrange
     const [tyra] = samplePlan().entries
     if (tyra === undefined) throw new Error('The sample plan has three records')
@@ -74,14 +86,156 @@ describe('PlanResolution.makeLandedRecord', () => {
     const undecided = undecidedTyraEntry()
 
     // Act
-    const landedChoices = [notAdded, undecided].map(
-      (entry) =>
-        PlanResolution.makeLandedRecord(entry, HashMap.empty(), IncomingResource.resourceOf(entry))
-          .landedChoice
+    const landedChoices = [notAdded, undecided].map((entry) => landedOf(entry).landedChoice)
+
+    // Assert
+    expect(landedChoices).toEqual([Option.some({ _tag: 'NotAdded' }), Option.none()])
+  })
+})
+
+describe('PlanResolution.makeLandedRecord, a record combined into an incoming record', () => {
+  /** The pharmacy's Tyra landed, combined into the lab's, which has `choice`. */
+  const pharmacyLandedWithLab = (
+    choice: Option.Option<RecordChoice.Type>
+  ): PlanResolution.LandedRecord => {
+    const plan = pharmacyIntoLab()
+    const lab = entryIn(plan, fromLab)
+    const terminal = Option.match(choice, {
+      onNone: () =>
+        PlanEntry.make(lab.record, Suggestion.make(Option.none(), lab.suggestion.reason)),
+      onSome: (chosen) => PlanEntry.withChoice(lab, chosen),
+    })
+    return PlanResolution.makeLandedRecord(
+      entryIn(plan, fromPharmacy),
+      Option.some(terminal),
+      HashMap.empty(),
+      fromPharmacy.resource
+    )
+  }
+
+  it('should hold what the choice of the terminal record makes of the combined record’s resource', () => {
+    // Arrange
+    const choices = [
+      Option.some(RecordChoice.SaveAsNewRecord()),
+      Option.some(RecordChoice.mergeTakingEveryField(storedLabTyra, [])),
+      Option.some(RecordChoice.DontAdd()),
+      Option.none(),
+    ]
+
+    // Act
+    const landedChoices = choices.map((choice) => pharmacyLandedWithLab(choice).landedChoice)
+
+    // Assert
+    expect(landedChoices).toEqual([
+      Option.some({
+        _tag: 'CombinedIntoNew',
+        newRecordKey: RecordKeyed.keyOf(fromLab),
+        newRecordId: fromLab.provisionalId.id,
+        resolvedResource: fromPharmacy.resource,
+      }),
+      Option.some({
+        _tag: 'MergedIntoExisting',
+        contribution: Contribution.TakenFields({
+          existing: storedLabTyra,
+          incomingResource: fromPharmacy.resource,
+          fieldsTaken: HashSet.empty(),
+        }),
+      }),
+      Option.some({ _tag: 'NotAdded' }),
+      Option.none(),
+    ])
+  })
+
+  it('should take no field of the combined record into the server record the terminal record takes fields into', () => {
+    // Arrange
+    const takingGender = RecordChoice.MergeIntoExistingRecord({
+      existing: storedLabTyra,
+      fieldsTaken: HashSet.make('gender', 'telecom'),
+    })
+
+    // Act
+    const contribution = PlanResolution.contributionIfMerged(
+      pharmacyLandedWithLab(Option.some(takingGender))
     )
 
     // Assert
-    expect(landedChoices).toEqual([{ _tag: 'NotAdded' }, { _tag: 'NotAdded' }])
+    expect(contribution).toEqual(
+      Option.some(
+        Contribution.TakenFields({
+          existing: storedLabTyra,
+          incomingResource: fromPharmacy.resource,
+          fieldsTaken: HashSet.empty(),
+        })
+      )
+    )
+  })
+
+  it('should hold nothing decided when the record has no terminal entry', () => {
+    // Arrange
+    const plan = pharmacyIntoLab()
+
+    // Act
+    const { landedChoice } = PlanResolution.makeLandedRecord(
+      entryIn(plan, fromPharmacy),
+      Option.none(),
+      HashMap.empty(),
+      fromPharmacy.resource
+    )
+
+    // Assert
+    expect(landedChoice).toEqual(Option.none())
+  })
+})
+
+describe('PlanResolution.combinationIntoNewOf, literalReferenceIfAdded and isUndecided', () => {
+  it('should read each landed choice: the new record combined into, the literal it is written under, and whether nothing is decided', () => {
+    // Arrange — the lab's Tyra saved as new, the pharmacy's combined into it, a result not added, and Tyra merged into her stored record, and undecided
+    const plan = ImportPlan.choose(
+      pharmacyIntoLab(),
+      [RecordKeyed.keyOf(labResult)],
+      RecordChoice.DontAdd()
+    )
+    const [tyraMerging] = samplePlan().entries
+    if (tyraMerging === undefined) throw new Error('The sample plan has three records')
+    const landed = [
+      ...[fromLab, fromPharmacy, labResult].map((fileSetRecord) => {
+        const entry = entryIn(plan, fileSetRecord)
+        return PlanResolution.makeLandedRecord(
+          entry,
+          ImportPlan.terminalEntryOf(plan, entry),
+          HashMap.empty(),
+          IncomingResource.resourceOf(entry)
+        )
+      }),
+      landedOf(tyraMerging),
+      landedOf(undecidedTyraEntry()),
+    ]
+
+    // Act
+    const read = landed.map((record) => ({
+      combinedInto: Option.map(
+        PlanResolution.combinationIntoNewOf(record),
+        ({ newRecordKey }) => newRecordKey
+      ),
+      literal: PlanResolution.literalReferenceIfAdded(record),
+      isUndecided: PlanResolution.isUndecided(
+        PlanResolution.makeResolvedRecord(record, Option.none())
+      ),
+    }))
+
+    // Assert
+    const labLiteral = `Patient/${fromLab.provisionalId.id}`
+    expect(read).toEqual([
+      { combinedInto: Option.none(), literal: Option.some(labLiteral), isUndecided: false },
+      {
+        combinedInto: Option.some(RecordKeyed.keyOf(fromLab)),
+        literal: Option.some(labLiteral),
+        isUndecided: false,
+      },
+      { combinedInto: Option.none(), literal: Option.none(), isUndecided: false },
+      { combinedInto: Option.none(), literal: Option.some('Patient/p-1'), isUndecided: false },
+      { combinedInto: Option.none(), literal: Option.none(), isUndecided: true },
+    ])
   })
 })
 
@@ -100,16 +254,25 @@ describe('PlanResolution.contributionIfMerged', () => {
   })
 })
 
-describe('PlanResolution.isSavedAsNew', () => {
-  it('should hold only for a record saved as new', () => {
+describe('PlanResolution.newRecordIfSavedAsNew', () => {
+  it('should give the new record of a record saved as new, and none for any other', () => {
     // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges
     const landed = sampleLandedRecords()
 
     // Act
-    const savedAsNew = landed.map(PlanResolution.isSavedAsNew)
+    const newRecords = landed.map(PlanResolution.newRecordIfSavedAsNew)
 
     // Assert
-    expect(savedAsNew).toEqual([false, true, false])
+    const [, prescription] = landed
+    if (prescription === undefined) throw new Error('The sample plan has three records')
+    expect(newRecords).toEqual([
+      Option.none(),
+      Option.some({
+        ...IncomingResource.resourceOf(prescription),
+        id: PlanEntry.idIfSavedAsNew(prescription.entry),
+      }),
+      Option.none(),
+    ])
   })
 })
 
@@ -120,11 +283,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
 
     // Act
     const resolved = entries.map((entry) => {
-      const facts = PlanResolution.makeLandedRecord(
-        entry,
-        HashMap.empty(),
-        IncomingResource.resourceOf(entry)
-      )
+      const facts = landedOf(entry)
       return [
         PlanResolution.labelOf(PlanResolution.makeResolvedRecord(facts, Option.none())),
         PlanResolution.makeUnneededRecord(facts),
@@ -150,8 +309,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
     const [tyra, , drBrown] = samplePlan().entries
     if (tyra === undefined || drBrown === undefined)
       throw new Error('The sample plan has three records')
-    const factsOf = (entry: PlanEntry.Type): PlanResolution.LandedRecord =>
-      PlanResolution.makeLandedRecord(entry, HashMap.empty(), IncomingResource.resourceOf(entry))
+    const factsOf = (entry: PlanEntry.Type): PlanResolution.LandedRecord => landedOf(entry)
     const written = Option.some(stored({ ...tyraWire('tyra'), id: 'p-1' }))
 
     // Act
@@ -170,17 +328,8 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
     if (tyra === undefined || prescription === undefined || drBrown === undefined)
       throw new Error('The sample plan has three records')
     const tyraWritten = stored({ ...tyraWire('tyra'), id: 'p-1' })
-    const notAdded = PlanResolution.makeLandedRecord(
-      PlanEntry.withChoice(tyra.entry, RecordChoice.DontAdd()),
-      HashMap.empty(),
-      IncomingResource.resourceOf(tyra.entry)
-    )
-    const undecidedEntry = undecidedTyraEntry()
-    const undecided = PlanResolution.makeLandedRecord(
-      undecidedEntry,
-      HashMap.empty(),
-      IncomingResource.resourceOf(undecidedEntry)
-    )
+    const notAdded = landedOf(PlanEntry.withChoice(tyra.entry, RecordChoice.DontAdd()))
+    const undecided = landedOf(undecidedTyraEntry())
     const resolved = [
       PlanResolution.makeResolvedRecord(prescription, Option.none()),
       PlanResolution.makeResolvedRecord(tyra, Option.some(tyraWritten)),
@@ -224,11 +373,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
       PlanEntry.withChoice(suggested, RecordChoice.DontAdd()),
       Option.some(edit)
     )
-    const landed = PlanResolution.makeLandedRecord(
-      entry,
-      HashMap.empty(),
-      IncomingResource.resourceOf(entry)
-    )
+    const landed = landedOf(entry)
 
     // Act
     const reviews = [
@@ -268,14 +413,31 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
     const { labels } = PlanResolution
 
     // Assert
-    expect(labels).toEqual(['Create', 'Update', 'LinkToExisting', 'DontAdd', 'Open', 'Unneeded'])
+    expect(labels).toEqual([
+      'Create',
+      'Update',
+      'CombinedIntoNewRecord',
+      'LinkToExisting',
+      'DontAdd',
+      'Open',
+      'Unneeded',
+    ])
   })
 })
 
 // Helpers
 
+/**
+ * The record of `entry`, combined into no incoming record so that it is its
+ * own terminal record, landed with `resolved` as its resolved resource: its resource
+ * as decoded unless given.
+ */
+const landedOf = (
+  entry: PlanEntry.Type,
+  resolved: FhirResource = IncomingResource.resourceOf(entry)
+): PlanResolution.LandedRecord =>
+  PlanResolution.makeLandedRecord(entry, Option.some(entry), HashMap.empty(), resolved)
+
 /** Each record of the sample plan landed, its resource as decoded. */
 const sampleLandedRecords = (): readonly PlanResolution.LandedRecord[] =>
-  samplePlan().entries.map((entry) =>
-    PlanResolution.makeLandedRecord(entry, HashMap.empty(), IncomingResource.resourceOf(entry))
-  )
+  samplePlan().entries.map((entry) => landedOf(entry))

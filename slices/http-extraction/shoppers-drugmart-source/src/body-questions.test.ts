@@ -328,7 +328,84 @@ describe('shoppers/accounts-managing-one-person', () => {
   })
 })
 
+describe('shoppers/people-by-id', () => {
+  it('counts each person of either shape by what they have for an id', () => {
+    const patients = [{ id: 'person-1' }, { patientId: 'person-2' }, { id: 3 }, 'person-4']
+    const answered = [{ customer: { patients } }, { patients }].map((body) =>
+      askedOf(CustomerResponseKind, 'shoppers/people-by-id', body)
+    )
+    const byId = [
+      ['a text id', 1],
+      ['no id', 1],
+      ['an id that is not text', 1],
+      ['no record', 1],
+    ]
+    expect(answered.map(({ answer }) => [...answer])).toEqual([byId, byId])
+    expect(answered.every(DecodeDiagnosticQuestion.hasUnexpectedAnswer)).toBe(true)
+  })
+
+  it('counts the people the import takes, where a body lists people in both places', () => {
+    const [ada, sam] = [{ id: 'person-1' }, { patientId: 'person-2' }]
+    expect(
+      [
+        { customer: { patients: [ada] }, patients: [sam] },
+        { customer: { patients: [sam] }, patients: [ada] },
+        { customer: { patients: [] }, patients: [ada] },
+      ].map((body) => countsOf(CustomerResponseKind, 'shoppers/people-by-id', body))
+    ).toEqual([[['a text id', 1]], [['no id', 1]], [['a text id', 1]]])
+  })
+
+  it('expects a text id', () => {
+    const answered = askedOf(CustomerResponseKind, 'shoppers/people-by-id', {
+      patients: [{ id: 'person-1' }],
+    })
+    expect(DecodeDiagnosticQuestion.hasUnexpectedAnswer(answered)).toBe(false)
+  })
+
+  it('looks at nothing for an account that manages no one, or a body that is no account', () => {
+    expect(
+      [{ patients: [] }, { customer: { patients: null } }, { error: 'Gone' }].flatMap((body) =>
+        countsOf(CustomerResponseKind, 'shoppers/people-by-id', body)
+      )
+    ).toEqual([])
+  })
+})
+
 describe('shoppers/fields-not-read', () => {
+  it('names the fields of a person with no id, and what sits beside the people', () => {
+    expect(
+      new Map(
+        countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
+          accountInfo: { email: 'holder@example.com' },
+          patients: [{ patientId: 'person-1', firstName: 'Ada', birthDate: '1990-01-01' }],
+          careMembers: ['person-2'],
+        })
+      )
+    ).toEqual(
+      new Map([
+        ['customers.accountInfo', 1],
+        ['customers.careMembers', 1],
+        ['customers.patients[].birthDate', 1],
+        ['customers.patients[].patientId', 1],
+      ])
+    )
+  })
+
+  it('names the list or the customer the people were not taken from', () => {
+    const [ada, sam] = [{ id: 'person-1' }, { id: 'person-2' }]
+    expect(
+      [
+        { customer: { patients: [ada] }, patients: [sam] },
+        { customer: { patients: [ada] }, patients: 'elsewhere' },
+        { customer: { email: 'holder@example.com' }, patients: [ada] },
+      ].map((body) => countsOf(CustomerResponseKind, 'shoppers/fields-not-read', body))
+    ).toEqual([
+      [['customers.patients', 1]],
+      [['customers.patients', 1]],
+      [['customers.customer', 1]],
+    ])
+  })
+
   it('names each unread field under its feed, inside every fill of a numeric-keyed wrapper', () => {
     const body = prescription({
       writtenDate: '2026-01-02',
@@ -384,11 +461,36 @@ describe('shoppers/fields-not-read', () => {
     ])
   })
 
-  it('looks at nothing in a body the kind cannot read', () => {
+  it('names every field at the top of a body the kind cannot read, one it would read among them', () => {
     expect([
-      countsOf(PrescriptionResponseKind, 'shoppers/fields-not-read', { error: 'Expired' }),
-      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', { error: 'Gone' }),
-    ]).toEqual([[], []])
+      countsOf(PrescriptionResponseKind, 'shoppers/fields-not-read', { rx: { id: 'rx-1' } }),
+      countsOf(PrescriptionHistoryResponseKind, 'shoppers/fields-not-read', {
+        dispenses: { items: [fill()] },
+      }),
+      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
+        account: { people: [{ id: 'person-1' }] },
+        patients: 'elsewhere',
+      }),
+    ]).toEqual([
+      [['unreadable-prescription-status.rx', 1]],
+      [['unreadable-prescription-history.dispenses', 1]],
+      [
+        ['unreadable-customers.account', 1],
+        ['unreadable-customers.patients', 1],
+      ],
+    ])
+  })
+
+  it('shows no value of a body the kind cannot read, nor a key that could be one', () => {
+    expect([
+      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
+        'Ada Okafor': 1,
+        Okafor: 1,
+        '4165550100': 1,
+      }),
+      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', ['Ada']),
+      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', 'Ada'),
+    ]).toEqual([[['other', 3]], [], []])
   })
 
   it('counts a body each of whose fields its kind reads as one', () => {

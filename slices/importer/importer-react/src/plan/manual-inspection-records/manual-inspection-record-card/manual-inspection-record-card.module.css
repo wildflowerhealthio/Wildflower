@@ -91,7 +91,7 @@
   border: 0;
 }
 
-/* "Choose another existing record…", on its own line under the options. */
+/* "Choose another record…", on its own line under the options. */
 .manual-inspection-record-card__pick-existing {
   display: block;
   margin-top: var(--space-5);

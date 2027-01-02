@@ -197,8 +197,14 @@ No dispense in the capture inlines a Medication, but the slot is identical, and
 one that did would otherwise be stored differently from the same drug on the
 request beside it.
 
-Four things ride along, none of them moving an extension:
+These ride along, none of them moving an extension:
 
+- **A contained `Medication` loses its version stamps.** Carebook restamps
+  `meta.lastUpdated` on every read of the list, the contained Medication's
+  included, and the import plan compares `contained` whole, so a kept stamp
+  would make every prescription read as changed on the next import. R4 allows
+  neither `versionId` nor `lastUpdated` there (`dom-4`). The rest of its `meta`
+  stays.
 - **The contained `Medication` is linked.** The dialect populates
   `medicationCodeableConcept` and leaves `contained[0]` unreferenced, so its
   `form`, `manufacturer`, strength and description are unreachable.

@@ -12,8 +12,8 @@ import {
   RecordKeyed,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Order } from 'effect'
+import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import { Array as Arr, Option, Order, Record } from 'effect'
 
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as AutomaticChoiceRecordRows from '../automatic-choice-record-row/automatic-choice-record-rows.ts'
@@ -48,9 +48,10 @@ const LISTED_PAGING: Paging = { firstPageSize: 6, pageSize: 20 }
  */
 const FOLDED_PAGING: Paging = { firstPageSize: 750, pageSize: 750 }
 
-/** Whether the reviewer changed a row's choice or edited its record: such a row sorts first. */
+/** Whether the reviewer changed a row's choice or edited its record: such a row sorts first. Not one an answer combines, whose edit is the combined record. */
 const isChangedOrEdited = (row: Row): boolean =>
-  RecordReviewed.isChanged(row) || RecordReviewed.isEdited(row)
+  Option.isNone(row.combinedByAnswer) &&
+  (ReasonTag.isChoiceChanged(row) || RecordReviewed.isEdited(row))
 
 /**
  * Whether a row is folded away as the same as an existing record: its
@@ -61,13 +62,18 @@ const isChangedOrEdited = (row: Row): boolean =>
 const isFolded = (row: Row): boolean =>
   ReasonTag.isSameAsExisting(AutomaticChoiceRecordRows.reasonOf(row)) && !isChangedOrEdited(row)
 
-/** Where a label sorts among the listed rows: Update, Create, then not added or needed, then linked. */
-const LABEL_RANK: { readonly [Label in AutomaticChoiceRecordRows.RowLabel]: number } = {
+/**
+ * Where a label sorts among the listed rows: Update, Create, then not added
+ * or needed, then linked, combined or open, which rank alike.
+ */
+const LABEL_RANK: { readonly [Label in PlanResolution.Label]: number } = {
   Update: 1,
   Create: 2,
   DontAdd: 3,
   Unneeded: 3,
   LinkToExisting: 4,
+  CombinedIntoNewRecord: 4,
+  Open: 4,
 }
 
 /**
@@ -87,7 +93,12 @@ const fromRows = (resourceType: string, rows: readonly Row[]): Type => {
     resourceType,
     listed: Arr.sort(listed, rowOrder),
     folded,
-    counts: PlanTotals.makeCounts((label) => rows.filter((row) => row.label === label).length, 0),
+    counts: PlanTotals.makeCounts(
+      Record.map(PlanTotals.ZERO_BY_LABEL, (_, label) =>
+        Arr.countBy(rows, (row) => row.label === label)
+      ),
+      PlanTotals.ZERO_BY_LABEL
+    ),
   }
 }
 

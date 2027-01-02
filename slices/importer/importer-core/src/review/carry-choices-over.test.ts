@@ -32,14 +32,15 @@ import {
   storedTyraUnder,
 } from '../testing/import-plan.test-helpers.ts'
 import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
-import { keepChoices } from './keep-choices.ts'
+import { carryChoicesOver } from './carry-choices-over.ts'
 import { possibleMergeIntoPicked } from './possible-merges.ts'
 import * as PlanResolution from './resolve/plan-resolution.ts'
 
 /**
- * Covers the reviewer's choices on one plan of a batch kept on a plan of the
- * same batch read again: only choices are kept, by record key, a merge
- * keeping only the fields that still differ, in merge order.
+ * Covers the reviewer's choices on one plan of a batch carried over onto a
+ * plan of the same batch read again: only choices are carried over, by
+ * record key, a merge keeping only the fields that still differ, in merge
+ * order.
  */
 
 const THIRD_SOURCE = 'https://third.example/id'
@@ -283,8 +284,8 @@ const sameSuggestion = (left: PlanEntry.Type, right: PlanEntry.Type): boolean =>
   left.suggestion.reason._tag === right.suggestion.reason._tag &&
   Option.getEquivalence(RecordChoice.equivalence)(left.suggestion.choice, right.suggestion.choice)
 
-describe('keepChoices', () => {
-  it('should keep an entry’s Don’t add and a merge’s fields that still differ', () => {
+describe('carryChoicesOver', () => {
+  it('should carry over an entry’s Don’t add and a merge’s fields that still differ', () => {
     // Arrange
     const from = ImportPlan.choose(
       ImportPlan.choose(
@@ -300,13 +301,13 @@ describe('keepChoices', () => {
     )
 
     // Act
-    const { plan: withChoicesKept } = keepChoices({
+    const { plan: withChoicesCarriedOver } = carryChoicesOver({
       from,
       onto: planOfFileSetRecords([first, stoppedPrescription]),
     })
 
     // Assert
-    expect(reviewerChoicesOf(withChoicesKept)).toEqual([
+    expect(reviewerChoicesOf(withChoicesCarriedOver)).toEqual([
       ['a.har/tyra', 'Merge into p-1 taking [gender]'],
       ['a.har/rx-1', 'DontAdd'],
     ])
@@ -324,15 +325,17 @@ describe('keepChoices', () => {
     )
 
     // Act
-    const { plan: withChoicesKept } = keepChoices({
+    const { plan: withChoicesCarriedOver } = carryChoicesOver({
       from,
       onto: planOfFileSetRecords([firstWithoutGender]),
     })
 
     // Assert
     expect({
-      choices: reviewerChoicesOf(withChoicesKept),
-      label: PlanResolution.labelOf(resolvedOf(resolutionOf(withChoicesKept), firstWithoutGender)),
+      choices: reviewerChoicesOf(withChoicesCarriedOver),
+      label: PlanResolution.labelOf(
+        resolvedOf(resolutionOf(withChoicesCarriedOver), firstWithoutGender)
+      ),
     }).toEqual({
       choices: [['a.har/tyra', 'Merge into p-1 taking []']],
       label: 'LinkToExisting',
@@ -348,22 +351,25 @@ describe('keepChoices', () => {
     )
 
     // Act
-    const { plan: withChoicesKept, keysOfChoicesNotKept } = keepChoices({
+    const { plan: withChoicesCarriedOver, keysOfChoicesNotCarriedOver } = carryChoicesOver({
       from,
       onto: planOfFileSetRecords([first, second]),
     })
 
     // Assert
-    expect({ choices: reviewerChoicesOf(withChoicesKept), keysOfChoicesNotKept }).toEqual({
+    expect({
+      choices: reviewerChoicesOf(withChoicesCarriedOver),
+      keysOfChoicesNotCarriedOver,
+    }).toEqual({
       choices: [
         ['a.har/tyra', null],
         ['b.pdf/tyra', null],
       ],
-      keysOfChoicesNotKept: [RecordKeyed.keyOf(prescription)],
+      keysOfChoicesNotCarriedOver: [RecordKeyed.keyOf(prescription)],
     })
   })
 
-  it('should keep no edit, and name the key of each record edited, in the plan read again or not, in the order of the plan they were made on', () => {
+  it('should carry over no edit, and name the key of each record edited, in the plan read again or not, in the order of the plan they were made on', () => {
     // Arrange — Tyra and her prescription both edited; the plan read again holds only Tyra
     const tyraEdited = Option.some(detached(tyraWire('tyra', { gender: 'other' })))
     const prescriptionEdited = Option.some(
@@ -383,18 +389,18 @@ describe('keepChoices', () => {
     )
 
     // Act
-    const { plan: withChoicesKept, keysOfEditsNotKept } = keepChoices({
+    const { plan: withChoicesCarriedOver, keysOfEditsNotCarriedOver } = carryChoicesOver({
       from,
       onto: planOfFileSetRecords([first, second]),
     })
 
     // Assert
     expect({
-      edits: withChoicesKept.entries.map(({ edit }) => edit),
-      keysOfEditsNotKept,
+      edits: withChoicesCarriedOver.entries.map(({ edit }) => edit),
+      keysOfEditsNotCarriedOver,
     }).toEqual({
       edits: [Option.none(), Option.none()],
-      keysOfEditsNotKept: [RecordKeyed.keyOf(first), RecordKeyed.keyOf(prescription)],
+      keysOfEditsNotCarriedOver: [RecordKeyed.keyOf(first), RecordKeyed.keyOf(prescription)],
     })
   })
 
@@ -412,18 +418,21 @@ describe('keepChoices', () => {
     )
 
     // Act
-    const { plan: withChoicesKept, keysOfChoicesNotKept } = keepChoices({
+    const { plan: withChoicesCarriedOver, keysOfChoicesNotCarriedOver } = carryChoicesOver({
       from,
       onto: planOfFileSetRecords([tyraUnderOtherKey, prescription]),
     })
 
     // Assert
-    expect({ choices: reviewerChoicesOf(withChoicesKept), keysOfChoicesNotKept }).toEqual({
+    expect({
+      choices: reviewerChoicesOf(withChoicesCarriedOver),
+      keysOfChoicesNotCarriedOver,
+    }).toEqual({
       choices: [
         ['a.har/tyra', null],
         ['a.har/rx-1', 'DontAdd'],
       ],
-      keysOfChoicesNotKept: [RecordKeyed.keyOf(first)],
+      keysOfChoicesNotCarriedOver: [RecordKeyed.keyOf(first)],
     })
   })
 
@@ -442,12 +451,12 @@ describe('keepChoices', () => {
     const onto = planOfFileSetRecords([tyraUnderOtherKey, prescription])
 
     // Act
-    const { plan: withChoicesKept } = keepChoices({ from, onto })
+    const { plan: withChoicesCarriedOver } = carryChoicesOver({ from, onto })
 
     // Assert
     expect({
-      holdsOntosReferences: withChoicesKept.recordReferences === onto.recordReferences,
-      external: withChoicesKept.recordReferences.external.map(
+      holdsOntosReferences: withChoicesCarriedOver.recordReferences === onto.recordReferences,
+      external: withChoicesCarriedOver.recordReferences.external.map(
         ({ identifier: [{ value }] }) => value
       ),
     }).toEqual({ holdsOntosReferences: true, external: ['tyra', 'Dr. Brown'] })
@@ -470,10 +479,10 @@ describe('keepChoices', () => {
     )
 
     // Act
-    const { plan: withChoicesKept } = keepChoices({ from, onto })
+    const { plan: withChoicesCarriedOver } = carryChoicesOver({ from, onto })
 
     // Assert — the stored resource as read again, its gender no longer a difference
-    const chosen = entryOfFileSetRecord(withChoicesKept, first).chosen.pipe(
+    const chosen = entryOfFileSetRecord(withChoicesCarriedOver, first).chosen.pipe(
       Option.filter(RecordChoice.is('MergeIntoExistingRecord'))
     )
     expect({
@@ -482,7 +491,7 @@ describe('keepChoices', () => {
     }).toEqual({ choice: Option.some('Merge into p-1 taking []'), isTheResourceReadAgain: true })
   })
 
-  it('should keep the reviewer’s own server record when the plan read again does not list it', () => {
+  it('should carry over a merge into the reviewer’s own server record when the plan read again does not list it', () => {
     // Arrange — a stored Tyra the reviewer picked by hand, no search lists
     const pickedByHand = stored({ ...tyraWire('tyra'), id: 'p-9' })
     const from = ImportPlan.choose(
@@ -495,10 +504,13 @@ describe('keepChoices', () => {
     )
 
     // Act
-    const { plan: withChoicesKept } = keepChoices({ from, onto: planOfFileSetRecords([first]) })
+    const { plan: withChoicesCarriedOver } = carryChoicesOver({
+      from,
+      onto: planOfFileSetRecords([first]),
+    })
 
     // Assert — still hers, a ChosenByReviewer existing record, the gender still a gap it fills
-    const entry = entryOfFileSetRecord(withChoicesKept, first)
+    const entry = entryOfFileSetRecord(withChoicesCarriedOver, first)
     expect({
       choice: Option.map(entry.chosen, choiceText),
       knownBy: PlanEntry.existingRecordsToMergeInto(entry).map(
@@ -513,10 +525,10 @@ describe('keepChoices', () => {
     })
   })
 
-  it('should measure a merge after the choices before it in merge order are kept', () => {
+  it('should measure a merge after the choices before it in merge order are carried over', () => {
     // Arrange — the implied Tyra, ahead of the first in plan order and after
     // it in merge order, takes the gender the first, not added, leaves a gap
-    // for; measured before the first's Don't add is kept, the first's
+    // for; measured before the first's Don't add is carried over, the first's
     // suggestion would have filled it with the same value
     const fileSetRecords = [impliedTyra, first]
     const from = [
@@ -535,20 +547,20 @@ describe('keepChoices', () => {
     )
 
     // Act
-    const { plan: withChoicesKept } = keepChoices({
+    const { plan: withChoicesCarriedOver } = carryChoicesOver({
       from,
       onto: planOfFileSetRecords(fileSetRecords),
     })
 
     // Assert
-    expect(reviewerChoicesOf(withChoicesKept)).toEqual([
+    expect(reviewerChoicesOf(withChoicesCarriedOver)).toEqual([
       ['a.har/tyra#placeholder', 'Merge into p-1 taking [gender]'],
       ['a.har/tyra', 'DontAdd'],
     ])
   })
 })
 
-describe('keepChoices, the plan read again', () => {
+describe('carryChoicesOver, the plan read again', () => {
   it('should keep the ids if saved as new and the differences memo of the plan read again', () => {
     // Arrange
     const firstKey = RecordKeyed.keyOf(first)
@@ -568,16 +580,16 @@ describe('keepChoices, the plan read again', () => {
     )
 
     // Act
-    const { plan: withChoicesKept } = keepChoices({ from, onto })
+    const { plan: withChoicesCarriedOver } = carryChoicesOver({ from, onto })
 
     // Assert
     expect({
-      idsIfSavedAsNew: withChoicesKept.entries.map(PlanEntry.idIfSavedAsNew),
-      areProvisionalIds: withChoicesKept.entries.map(
+      idsIfSavedAsNew: withChoicesCarriedOver.entries.map(PlanEntry.idIfSavedAsNew),
+      areProvisionalIds: withChoicesCarriedOver.entries.map(
         (entry) =>
           PlanEntry.idIfSavedAsNew(entry) === IncomingRecord.provisionalIdOf(entry.record).id
       ),
-      differencesMemo: withChoicesKept.differencesMemo === onto.differencesMemo,
+      differencesMemo: withChoicesCarriedOver.differencesMemo === onto.differencesMemo,
     }).toEqual({
       idsIfSavedAsNew: onto.entries.map(PlanEntry.idIfSavedAsNew),
       areProvisionalIds: [false],
@@ -585,7 +597,7 @@ describe('keepChoices, the plan read again', () => {
     })
   })
 
-  it('should not keep a Save as new whose record the server now holds under its derived id, and name its key', () => {
+  it('should not carry over a Save as new whose record the server now holds under its derived id, and name its key', () => {
     // Arrange — the prescription saved as new; read again, a write that got no answer has landed it
     const prescriptionKey = RecordKeyed.keyOf(prescription)
     const from = ImportPlan.choose(
@@ -608,19 +620,25 @@ describe('keepChoices, the plan read again', () => {
     )
 
     // Act
-    const { plan: withChoicesKept, keysOfChoicesNotKept } = keepChoices({ from, onto })
+    const { plan: withChoicesCarriedOver, keysOfChoicesNotCarriedOver } = carryChoicesOver({
+      from,
+      onto,
+    })
 
-    // Assert — Tyra's Save as new is kept: the server record under her derived id was already an identity match
-    expect({ choices: reviewerChoicesOf(withChoicesKept), keysOfChoicesNotKept }).toEqual({
+    // Assert — Tyra's Save as new is carried over: the server record under her derived id was already an identity match
+    expect({
+      choices: reviewerChoicesOf(withChoicesCarriedOver),
+      keysOfChoicesNotCarriedOver,
+    }).toEqual({
       choices: [
         ['a.har/tyra', 'SaveAsNewRecord'],
         ['a.har/rx-1', null],
       ],
-      keysOfChoicesNotKept: [prescriptionKey],
+      keysOfChoicesNotCarriedOver: [prescriptionKey],
     })
   })
 
-  it('should not keep a Save as new whose record read again has a match it lacked, whatever its grade, and keep one whose matches are those it had', () => {
+  it('should not carry over a Save as new whose record read again has a match it lacked, whatever its grade, and carry over one whose matches are those it had', () => {
     // Arrange — Dr. Brown saved as new over his one name match; read again, a second server record matches him, only possibly
     const drBrownKey = RecordKeyed.keyOf(drBrown)
     const from = ImportPlan.choose(
@@ -640,18 +658,18 @@ describe('keepChoices, the plan read again', () => {
 
     // Act
     const kept = {
-      sameMatches: keepChoices({ from, onto: planOfFileSetRecords([drBrown]) }),
-      newMatch: keepChoices({ from, onto: ontoWithNewMatch }),
+      sameMatches: carryChoicesOver({ from, onto: planOfFileSetRecords([drBrown]) }),
+      newMatch: carryChoicesOver({ from, onto: ontoWithNewMatch }),
     }
 
     // Assert
     expect({
-      sameMatches: kept.sameMatches.keysOfChoicesNotKept,
-      newMatch: kept.newMatch.keysOfChoicesNotKept,
+      sameMatches: kept.sameMatches.keysOfChoicesNotCarriedOver,
+      newMatch: kept.newMatch.keysOfChoicesNotCarriedOver,
     }).toEqual({ sameMatches: [], newMatch: [drBrownKey] })
   })
 
-  it('should keep a merge, and a Save as new, chosen for a record whose identity match is another person’s', () => {
+  it('should carry over a merge, and a Save as new, chosen for a record whose identity match is another person’s', () => {
     // Arrange — the server holds a prescription under each number, a stranger's
     const strangersOf = (number: string): FhirResourceWithId =>
       stored({
@@ -683,24 +701,24 @@ describe('keepChoices, the plan read again', () => {
     )
 
     // Act
-    const { plan, keysOfChoicesNotKept } = keepChoices({ from, onto })
+    const { plan, keysOfChoicesNotCarriedOver } = carryChoicesOver({ from, onto })
 
     // Assert
     expect({
       reasons: onto.entries.map(({ suggestion }) => suggestion.reason._tag),
       choices: reviewerChoicesOf(plan),
-      keysOfChoicesNotKept,
+      keysOfChoicesNotCarriedOver,
     }).toEqual({
       reasons: ['MatchNotCertain', 'MatchNotCertain'],
       choices: [
         ['a.har/rx-1', 'Merge into rx-1-stranger taking []'],
         ['a.har/rx-2', 'SaveAsNewRecord'],
       ],
-      keysOfChoicesNotKept: [],
+      keysOfChoicesNotCarriedOver: [],
     })
   })
 
-  it('should not keep a Save as new whose record only its edit names a patient of, and keep one made with no edit or an edit that names none', () => {
+  it('should not carry over a Save as new whose record only its edit names a patient of, and carry over one made with no edit or an edit that names none', () => {
     // Arrange — three results that name no patient saved as new: one given Tyra by an edit, one another code, one not edited
     const resultKeyed = (value: string): FileSetRecord.Type =>
       fileSetRecordOf(
@@ -737,37 +755,37 @@ describe('keepChoices, the plan read again', () => {
 
     // Act
     const {
-      plan: withChoicesKept,
-      keysOfChoicesNotKept,
-      keysOfEditsNotKept,
-    } = keepChoices({ from, onto: planOf(results) })
+      plan: withChoicesCarriedOver,
+      keysOfChoicesNotCarriedOver,
+      keysOfEditsNotCarriedOver,
+    } = carryChoicesOver({ from, onto: planOf(results) })
 
     // Assert
     expect({
-      choices: reviewerChoicesOf(withChoicesKept),
-      keysOfChoicesNotKept,
-      keysOfEditsNotKept,
+      choices: reviewerChoicesOf(withChoicesCarriedOver),
+      keysOfChoicesNotCarriedOver,
+      keysOfEditsNotCarriedOver,
     }).toEqual({
       choices: [
         ['a.har/given-tyra', null],
         ['a.har/recoded', 'SaveAsNewRecord'],
         ['a.har/unedited', 'SaveAsNewRecord'],
       ],
-      keysOfChoicesNotKept: [givenTyraKey],
-      keysOfEditsNotKept: [givenTyraKey, recodedKey],
+      keysOfChoicesNotCarriedOver: [givenTyraKey],
+      keysOfEditsNotCarriedOver: [givenTyraKey, recodedKey],
     })
   })
 })
 
-describe('keepChoices properties', () => {
+describe('carryChoicesOver properties', () => {
   it('should change nothing when a plan whose merges take only their differences is kept on itself', () => {
     fc.assert(
       fc.property(consistentPlanArbitrary, (plan) => {
         // Act
-        const { plan: withChoicesKept } = keepChoices({ from: plan, onto: plan })
+        const { plan: withChoicesCarriedOver } = carryChoicesOver({ from: plan, onto: plan })
 
         // Assert
-        expect(reviewerChoicesOf(withChoicesKept)).toEqual(reviewerChoicesOf(plan))
+        expect(reviewerChoicesOf(withChoicesCarriedOver)).toEqual(reviewerChoicesOf(plan))
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )
@@ -780,19 +798,19 @@ describe('keepChoices properties', () => {
         readAgainFileSetRecordsArbitrary,
         (from, fileSetRecords) => {
           // Act
-          const { plan: withChoicesKept } = keepChoices({
+          const { plan: withChoicesCarriedOver } = carryChoicesOver({
             from,
             onto: planOfFileSetRecords(fileSetRecords),
           })
 
           // Assert
-          const fieldsNotDiffering = Arr.filterMap(withChoicesKept.entries, (entry) =>
+          const fieldsNotDiffering = Arr.filterMap(withChoicesCarriedOver.entries, (entry) =>
             entry.chosen.pipe(
               Option.filter(RecordChoice.is('MergeIntoExistingRecord')),
               Option.map(({ existing, fieldsTaken }) => [
                 ...HashSet.difference(
                   fieldsTaken,
-                  differingFieldsOf(withChoicesKept, entry, existing)
+                  differingFieldsOf(withChoicesCarriedOver, entry, existing)
                 ),
               ])
             )
@@ -814,10 +832,13 @@ describe('keepChoices properties', () => {
           const onto = planOfFileSetRecords(fileSetRecords)
 
           // Act
-          const { plan: withChoicesKept, keysOfChoicesNotKept } = keepChoices({ from, onto })
+          const { plan: withChoicesCarriedOver, keysOfChoicesNotCarriedOver } = carryChoicesOver({
+            from,
+            onto,
+          })
 
           // Assert
-          expect(keysOfChoicesNotKept).toEqual(
+          expect(keysOfChoicesNotCarriedOver).toEqual(
             from.entries
               .filter(
                 ({ record, chosen }) =>
@@ -831,11 +852,11 @@ describe('keepChoices properties', () => {
               Option.isSome(chosen)
             )
           expect({
-            entries: withChoicesKept.entries.map(({ record, suggestion }) => ({
+            entries: withChoicesCarriedOver.entries.map(({ record, suggestion }) => ({
               key: RecordKeyed.keyOf(record),
               suggestion,
             })),
-            chosen: withChoicesKept.entries.map((entry) => Option.isSome(entry.chosen)),
+            chosen: withChoicesCarriedOver.entries.map((entry) => Option.isSome(entry.chosen)),
           }).toEqual({
             entries: onto.entries.map(({ record, suggestion }) => ({
               key: RecordKeyed.keyOf(record),
@@ -849,17 +870,17 @@ describe('keepChoices properties', () => {
     )
   })
 
-  it('should keep whether each entry is changed when the choices are kept on the batch read again under the same settings', () => {
+  it('should keep whether each entry is changed when the choices are carried over onto the batch read again under the same settings', () => {
     fc.assert(
       fc.property(consistentPlanArbitrary, (plan) => {
         // Act
-        const { plan: withChoicesKept } = keepChoices({
+        const { plan: withChoicesCarriedOver } = carryChoicesOver({
           from: plan,
           onto: planOfFileSetRecords(FILE_SET_RECORDS_AND_READ_AGAIN.map(([asRead]) => asRead)),
         })
 
         // Assert
-        expect(withChoicesKept.entries.map(RecordReviewed.isChanged)).toEqual(
+        expect(withChoicesCarriedOver.entries.map(RecordReviewed.isChanged)).toEqual(
           plan.entries.map(RecordReviewed.isChanged)
         )
       }),
@@ -874,13 +895,13 @@ describe('keepChoices properties', () => {
         readAgainFileSetRecordsArbitrary,
         (from, fileSetRecords) => {
           // Act
-          const { plan: withChoicesKept } = keepChoices({
+          const { plan: withChoicesCarriedOver } = carryChoicesOver({
             from,
             onto: planOfFileSetRecords(fileSetRecords),
           })
 
           // Assert
-          const changedBeforeAndAfter = Arr.filterMap(withChoicesKept.entries, (entry) =>
+          const changedBeforeAndAfter = Arr.filterMap(withChoicesCarriedOver.entries, (entry) =>
             ImportPlan.get(from, RecordKeyed.keyOf(entry)).pipe(
               Option.filter(
                 (before) =>

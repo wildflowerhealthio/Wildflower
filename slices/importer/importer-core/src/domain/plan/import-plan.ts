@@ -11,7 +11,7 @@ import {
   type FhirResourceWithId,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal, HashSet, Option, pipe } from 'effect'
+import { Array as Arr, Equal, HashMap, HashSet, Option, pipe } from 'effect'
 
 import type * as LogicalReferenceMap from '../candidates/logical-reference-map.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
@@ -23,6 +23,7 @@ import * as ContributionsMemo from './contributions-memo.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
+import * as SamePersonQuestion from './same-person-question.ts'
 
 /**
  * One entry per record of an import, in plan order, each holding its
@@ -50,6 +51,15 @@ interface Type {
   readonly differencesMemo: DifferencesMemo.Type
   readonly contributionsMemo: ContributionsMemo.Type
   readonly externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
+  /**
+   * Which of its records may be one person, each question beside the
+   * answer. The choices of the records an answer combines are written from
+   * it (`answerSamePersonQuestion`), and by nothing else; anyone else asked
+   * about takes choices as any record does.
+   */
+  readonly samePersonQuestions: readonly SamePersonQuestion.QuestionInPlan[]
+  /** Where in `samePersonQuestions` the question that asks about each record is, under the record's key. */
+  readonly samePersonQuestionIndexByKey: HashMap.HashMap<RecordKey.Type, number>
 }
 
 /**
@@ -72,12 +82,19 @@ const make = ({
   differencesMemo,
   contributionsMemo,
   externalReferenceTargetMatches,
-}: Type): Type => ({
+  samePersonQuestions,
+}: Omit<Type, 'samePersonQuestionIndexByKey'>): Type => ({
   entries,
   recordReferences,
   differencesMemo,
   contributionsMemo,
   externalReferenceTargetMatches,
+  samePersonQuestions,
+  samePersonQuestionIndexByKey: HashMap.fromIterable(
+    samePersonQuestions.flatMap(({ question }, index) =>
+      question.recordKeys.map((key) => [key, index] as const)
+    )
+  ),
 })
 
 /**
@@ -117,9 +134,160 @@ const modifyEntries = ({
   }
 }
 
+/**
+ * The terminal entry of `entry`'s record: its own, unless its effective
+ * choice combines it into another incoming record
+ * (`RecordChoice.CombineIntoIncomingRecord`), when it is the terminal entry of
+ * that record. So a chain of combinations is followed to its end, and the entry
+ * given back holds a terminal choice or none.
+ *
+ * @returns `None` when the chain names a record `plan` holds no entry for,
+ *   or comes back on itself. Nothing is decided for such a record.
+ *
+ * @remarks
+ * The one place that says every constituent of a record goes where its
+ * terminal constituent goes: their content, id and choice are those of the
+ * terminal one. It is read from the choices each time and stored nowhere, so
+ * no choice leaves a stale answer.
+ */
+const terminalEntryOf = (plan: Type, entry: PlanEntry.Type): Option.Option<PlanEntry.Type> => {
+  /** The entry at the end of the chain from `current`, having passed the entries of `passedKeys`. */
+  const endOfChainFrom = (
+    current: PlanEntry.Type,
+    passedKeys: HashSet.HashSet<RecordKey.Type>
+  ): Option.Option<PlanEntry.Type> =>
+    Option.match(RecordReviewed.nextConstituentOf(current), {
+      onNone: () => Option.some(current),
+      onSome: (nextConstituent) =>
+        HashSet.has(passedKeys, nextConstituent)
+          ? Option.none()
+          : Option.flatMap(get(plan, nextConstituent), (next) =>
+              endOfChainFrom(next, HashSet.add(passedKeys, nextConstituent))
+            ),
+    })
+  return RecordReviewed.isCombinedIntoIncoming(entry)
+    ? endOfChainFrom(entry, HashSet.make(RecordKeyed.keyOf(entry)))
+    : Option.some(entry)
+}
+
+/**
+ * The choice that decides what becomes of `entry`'s record: the effective
+ * choice of its terminal entry ({@link terminalEntryOf}), a terminal choice
+ * (`RecordChoice.Terminal`). `None` while that entry has no choice, and when
+ * there is none.
+ */
+const terminalChoiceOf = (
+  plan: Type,
+  entry: PlanEntry.Type
+): Option.Option<RecordChoice.Terminal> =>
+  pipe(
+    terminalEntryOf(plan, entry),
+    Option.flatMap(RecordReviewed.effectiveChoiceOf),
+    Option.filter(RecordChoice.isTerminal)
+  )
+
+/**
+ * Whether nothing is decided for `entry`'s record, which blocks the write:
+ * its terminal entry ({@link terminalEntryOf}) has no effective choice
+ * (`RecordReviewed.isUndecided`), or there is none.
+ */
+const isUndecided = (plan: Type, entry: PlanEntry.Type): boolean =>
+  terminalEntryOf(plan, entry).pipe(
+    Option.map(RecordReviewed.isUndecided),
+    Option.getOrElse(() => true)
+  )
+
+/**
+ * The id `entry`'s record is added under: the one its terminal entry
+ * ({@link terminalEntryOf}) adds its record under (`PlanEntry.idIfAdded`).
+ * `None` when it is not added, and when nothing is decided.
+ *
+ * @remarks
+ * Read off the plan's choices alone, so every record's id is known before
+ * any record lands, and a landed record's choice writes or links under the
+ * same id. A record left out as unneeded keeps this id, though it is
+ * neither written nor linked.
+ */
+const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
+  Option.flatMap(terminalEntryOf(plan, entry), PlanEntry.idIfAdded)
+
+/** The same-person question of `plan` that asks about the record under `key`, beside its answer; `None` for a record in none. */
+const samePersonQuestionAbout = (
+  plan: Type,
+  key: RecordKey.Type
+): Option.Option<SamePersonQuestion.QuestionInPlan> =>
+  Option.flatMap(HashMap.get(plan.samePersonQuestionIndexByKey, key), (index) =>
+    Arr.get(plan.samePersonQuestions, index)
+  )
+
+/** `plan` with the question that asks about the record under `key` made what `modify` makes of it. */
+const modifySamePersonQuestion = (
+  plan: Type,
+  key: RecordKey.Type,
+  modify: (questionInPlan: SamePersonQuestion.QuestionInPlan) => SamePersonQuestion.QuestionInPlan
+): Type => ({
+  ...plan,
+  samePersonQuestions: plan.samePersonQuestions.map((questionInPlan) =>
+    SamePersonQuestion.asksAbout(questionInPlan.question, key)
+      ? modify(questionInPlan)
+      : questionInPlan
+  ),
+})
+
+/** `plan` with `answer` stored on the question that asks about the record under `key`, confirmed when it was. It writes no choice: `answerSamePersonQuestion` does both. */
+const withSamePersonAnswer = (
+  plan: Type,
+  key: RecordKey.Type,
+  answer: SamePersonQuestion.Answer
+): Type => modifySamePersonQuestion(plan, key, (questionInPlan) => ({ ...questionInPlan, answer }))
+
+/** `plan` with the answer of the question that asks about the record under `key` confirmed. */
+const withSamePersonAnswerConfirmed = (plan: Type, key: RecordKey.Type): Type =>
+  modifySamePersonQuestion(plan, key, (questionInPlan) => ({
+    ...questionInPlan,
+    isConfirmed: true,
+  }))
+
+/** Whether the record under `key` waits on the reviewer to confirm who is one person. */
+const isAwaitingSamePersonAnswer = (plan: Type, key: RecordKey.Type): boolean =>
+  Option.exists(samePersonQuestionAbout(plan, key), ({ isConfirmed }) => !isConfirmed)
+
+/** The key a decision on the record under `key` is counted by: the first record of its same-person question, for one asked about, else its own. */
+const keyDecidedBy = (plan: Type, key: RecordKey.Type): RecordKey.Type =>
+  samePersonQuestionAbout(plan, key).pipe(
+    Option.flatMap(({ question }) => Arr.head(question.recordKeys)),
+    Option.getOrElse(() => key)
+  )
+
+/**
+ * The keys of the records a decision is waited on, each once, in plan
+ * order: for each undecided record ({@link isUndecided}), and each asked
+ * about by a question not confirmed yet, its terminal
+ * record, where the decision is made, or the record itself when it has none.
+ *
+ * @remarks
+ * So the constituents of one record are one decision, however many of them
+ * are undecided, and so are the records one same-person question asks about
+ * ({@link keyDecidedBy}).
+ */
+const keysToDecide = (plan: Type): readonly RecordKey.Type[] =>
+  pipe(
+    plan.entries.filter(
+      (entry) =>
+        isUndecided(plan, entry) || isAwaitingSamePersonAnswer(plan, RecordKeyed.keyOf(entry))
+    ),
+    Arr.map((entry) =>
+      keyDecidedBy(
+        plan,
+        RecordKeyed.keyOf(Option.getOrElse(terminalEntryOf(plan, entry), () => entry))
+      )
+    ),
+    Arr.dedupe
+  )
+
 /** The existing record `entry`'s effective choice merges it into; `None` for any other choice and for no choice. */
 const existingResourceIfMergeChosen = (entry: PlanEntry.Type): Option.Option<FhirResourceWithId> =>
-  Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.existingIfMerge)
+  Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.existingRecordOf)
 
 /**
  * Whether `entry`'s effective choice merges it into one of
@@ -172,6 +340,11 @@ const laterInMergeOrder = ({
  * An edit of a merge starts from the existing record with the records
  * ahead of it applied (`resourceEditStartsFrom`), so a change to what one
  * of those contributes moves where the edit starts.
+ *
+ * A record combined into an incoming record contributes nothing here, though
+ * it goes into the existing record its terminal record merges into: it
+ * brings its identifiers alone, which an edit cannot change and
+ * which are added whatever the edit says. So it moves the start of no edit.
  */
 const keysWithEditStartMoved = ({
   before,
@@ -237,6 +410,10 @@ const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type => {
 const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResource>): Type =>
   modifyEntries({ plan, keys: [key], modify: (entry) => PlanEntry.withEdit(entry, edit) })
 
+/** `plan` with the edit of every record under one of `keys` cleared. */
+const clearEdits = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
+  modifyEntries({ plan, keys, modify: (entry) => PlanEntry.withEdit(entry, Option.none()) })
+
 /**
  * The keys of the records edited in `before` whose edit `after`, the plan
  * after a change, no longer holds: the edits the change removes. A choice
@@ -259,5 +436,25 @@ const keysWithEditRemoved = ({
       : Option.none()
   })
 
-export { choose, get, has, keysWithEditRemoved, make, reset, setEdit, withEntries }
+export {
+  choose,
+  clearEdits,
+  get,
+  has,
+  idIfAdded,
+  isAwaitingSamePersonAnswer,
+  isUndecided,
+  keyDecidedBy,
+  keysToDecide,
+  keysWithEditRemoved,
+  make,
+  samePersonQuestionAbout,
+  terminalChoiceOf,
+  terminalEntryOf,
+  reset,
+  setEdit,
+  withEntries,
+  withSamePersonAnswer,
+  withSamePersonAnswerConfirmed,
+}
 export type { Type }

@@ -104,7 +104,7 @@ const subjectNameOf = (resource: FhirResource): string | null =>
       'an empty reference')
     : null
 
-/** Who each fill of an import of `fileSetRecords` is for, by the fill's key identifier's value. */
+/** Who each fill of an import of `fileSetRecords` is for, by the fill's first identifier's value. */
 const fillSubjectsOf = (
   fileSetRecords: readonly FileSetRecord.Type[]
 ): Readonly<Record<string, string | null>> =>

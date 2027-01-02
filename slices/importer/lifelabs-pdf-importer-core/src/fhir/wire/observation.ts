@@ -1,5 +1,4 @@
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import type { DateTime } from 'effect'
 
 import type * as Report from '../../models/report.ts'
@@ -72,8 +71,8 @@ interface ObservationSource {
   readonly group: string
   /** The Observation's own key, its `identifier[0]`. */
   readonly key: IdentifierAndReference.QualifiedIdentifierEncoded
-  /** The key of the report's Patient, the Observation's subject. */
-  readonly patientKey: IdentifierAndReference.QualifiedIdentifierEncoded
+  /** The reference to the report's Patient, the Observation's subject. */
+  readonly patientReference: typeof IdentifierAndReference.ReferenceSchema.Encoded
   /** The IANA time zone the report's printed clock is in. */
   readonly timeZone: DateTime.TimeZone.Named
 }
@@ -84,7 +83,7 @@ const observationWire = ({
   section,
   group,
   key,
-  patientKey,
+  patientReference,
   timeZone,
 }: ObservationSource): Wire => {
   // A row printed before any section or group heading has neither; a FHIR
@@ -103,7 +102,7 @@ const observationWire = ({
       },
     ],
     code: { text: row.name },
-    subject: LogicalReference.makeEncodedReference('Patient', patientKey),
+    subject: patientReference,
     ...timingWire(report, timeZone),
     ...valueWire(row),
   }

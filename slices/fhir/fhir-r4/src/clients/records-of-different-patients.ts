@@ -21,6 +21,7 @@ import { typedAsPatientWhenUntyped } from '../resources/patient-reference.ts'
 import * as PatientSubject from '../resources/patient-subject.ts'
 import { referenceNames } from '../resources/reference-names.ts'
 
+import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
 import * as ResourceMatch from './resource-match.ts'
 
@@ -93,10 +94,27 @@ const matchedStoredPatientsNamedBy = (
 }
 
 /**
+ * The stored Patients that `stored` names, of those matched to the patient
+ * `queryResource` names ({@link matchedStoredPatientsNamedBy}); `None` when
+ * either record names no patient, and when `stored` names none of them.
+ */
+const matchesOfPatientNamedBy = (
+  queryResource: FhirResource,
+  storedPatientsMatchedToPatientOfQuery: readonly ResourceMatch.Type[],
+  stored: FhirResourceWithId
+): Option.Option<Array.NonEmptyReadonlyArray<ResourceMatch.Type>> =>
+  Option.zipWith(
+    PatientSubject.referenceIfNamed(PatientSubject.of(queryResource)),
+    PatientSubject.referenceIfNamed(PatientSubject.of(stored)),
+    (_queryPatientReference, storedPatientReference) =>
+      matchedStoredPatientsNamedBy(storedPatientReference, storedPatientsMatchedToPatientOfQuery)
+  ).pipe(Option.filter(Array.isNonEmptyReadonlyArray))
+
+/**
  * How sure it is that the patient of `stored`, a stored record that shares
  * an identifier with `queryResource`, is the patient `queryResource` names:
  * the worst grade among the stored Patients matched to the query's patient
- * that `stored` names ({@link matchedStoredPatientsNamedBy}).
+ * that `stored` names ({@link matchesOfPatientNamedBy}).
  *
  * Say a query's resource is a weight of Tyra's numbered W-1, and the store
  * holds a weight numbered W-1 whose patient is `Patient/p-7`. Tyra has been
@@ -115,21 +133,27 @@ const gradeOfPatientMatchBetween = (
   storedPatientsMatchedToPatientOfQuery: readonly ResourceMatch.Type[],
   stored: FhirResourceWithId
 ): Option.Option<MatchGrade.Type> =>
-  Option.zipWith(
-    PatientSubject.referenceIfNamed(PatientSubject.of(queryResource)),
-    PatientSubject.referenceIfNamed(PatientSubject.of(stored)),
-    (_queryPatientReference, storedPatientReference) =>
-      matchedStoredPatientsNamedBy(
-        storedPatientReference,
-        storedPatientsMatchedToPatientOfQuery
-      ).map(ResourceMatch.gradeOf)
-  ).pipe(
-    Option.flatMap(
-      Array.match({
-        onEmpty: () => Option.none(),
-        onNonEmpty: (grades) => Option.some(Array.max(grades, MatchGrade.bestFirst)),
-      })
-    )
+  Option.map(
+    matchesOfPatientNamedBy(queryResource, storedPatientsMatchedToPatientOfQuery, stored),
+    (matches) => Array.max(Array.map(matches, ResourceMatch.gradeOf), MatchGrade.bestFirst)
+  )
+
+/**
+ * Whether the patient of `stored` is evidently another than the one
+ * `queryResource` names, though they were matched: there is evidence that
+ * each stored Patient `stored` names is a different entity than the query's
+ * patient (`MatchBasis.evidenceOfDifferentEntitiesOf`), a Patient under her
+ * number born another day, say. `false` when `stored` names none of the
+ * matched Patients, and when any it names may be hers.
+ */
+const isMatchedPatientEvidentlyAnother = (
+  queryResource: FhirResource,
+  storedPatientsMatchedToPatientOfQuery: readonly ResourceMatch.Type[],
+  stored: FhirResourceWithId
+): boolean =>
+  Option.exists(
+    matchesOfPatientNamedBy(queryResource, storedPatientsMatchedToPatientOfQuery, stored),
+    Array.every(({ basis }) => Option.isSome(MatchBasis.evidenceOfDifferentEntitiesOf(basis)))
   )
 
 /**
@@ -148,4 +172,8 @@ const patientReferencesOfRecordsDifferAsWritten = (
     patientReferencesDifferAsWritten
   ).pipe(Option.getOrElse(() => false))
 
-export { gradeOfPatientMatchBetween, patientReferencesOfRecordsDifferAsWritten }
+export {
+  gradeOfPatientMatchBetween,
+  isMatchedPatientEvidentlyAnother,
+  patientReferencesOfRecordsDifferAsWritten,
+}

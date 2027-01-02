@@ -17,7 +17,7 @@ import {
   Practitioner,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { type Either, Option, type ParseResult, Record, Schema } from 'effect'
+import { type Either, Option, type ParseResult, Predicate, Record, Schema } from 'effect'
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
@@ -160,6 +160,20 @@ const tryFromLogicalReference = (
   )
 
 /**
+ * The source record id (`DecodedRecord.Type`'s `sourceRecordId`) of the
+ * implied record `logicalReference` calls for: the reference's identifier,
+ * the id its source keeps the record under (a Shoppers `patientId`, a
+ * Rexall prescriber's id); `None` for a provider's printed name
+ * (`Practitioner.isNameIdentifier`), which says who a provider may be and
+ * not which record, so each file set that names them has a record of its
+ * own.
+ */
+const sourceRecordIdOf = ({
+  identifier: [identifier],
+}: LogicalReference.Type): Option.Option<IdentifierAndReference.QualifiedIdentifierType> =>
+  Option.liftPredicate(identifier, Predicate.not(Practitioner.isNameIdentifier))
+
+/**
  * The file-set-scoped key of the implied record `logicalReference` calls for, first named by the
  * record under `referencingFileSetScopedKey`:
  * `<referencingFileSetScopedKey>#placeholder:<Type>|<system>|<value>`.
@@ -180,4 +194,4 @@ const fileSetScopedKeyOf = (
   { resourceType, identifier: [{ system, value }] }: LogicalReference.Type
 ): string => `${referencingFileSetScopedKey}#placeholder:${resourceType}|${system.href}|${value}`
 
-export { fileSetScopedKeyOf, tryFromLogicalReference }
+export { fileSetScopedKeyOf, sourceRecordIdOf, tryFromLogicalReference }

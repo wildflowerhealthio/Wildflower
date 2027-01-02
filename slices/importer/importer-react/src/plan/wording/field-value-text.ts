@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { normalizedFieldsOf } from '@wildflowerhealthio/fhir-r4/clients'
+import { hasValue, normalizedFieldsOf } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   Address,
   CodeableConcept,
@@ -16,6 +16,7 @@ import {
   Quantity,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
+import { ChoiceGroup } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, type DateTime, Equal, Match, Option, Record, Schema } from 'effect'
 
 /**
@@ -36,16 +37,24 @@ const MONOSPACED_FIELDS: ReadonlySet<string> = new Set(['identifier'])
 /** Whether `field`'s value is shown in mono. */
 const isMonospaced = (field: string): boolean => MONOSPACED_FIELDS.has(field)
 
-/** Whether a wire value says something: neither absent nor an empty list, as a difference reads it. */
-const hasValue = (value: unknown): boolean =>
-  value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)
+/** A resource's fields as `normalizedFieldsOf` gives them, by the resource, which nothing changes: the page shows many fields of one, and encoding it is most of the work. */
+const fieldsByResource = new WeakMap<FhirResource, ReturnType<typeof normalizedFieldsOf>>()
+
+/** `resource`'s fields (`normalizedFieldsOf`), encoded once for as long as it is held ({@link fieldsByResource}). */
+const fieldsOf = (resource: FhirResource): ReturnType<typeof normalizedFieldsOf> => {
+  const held = fieldsByResource.get(resource)
+  if (held !== undefined) return held
+  const fields = normalizedFieldsOf(resource)
+  fieldsByResource.set(resource, fields)
+  return fields
+}
 
 /**
  * `resource`'s wire value of `field`, as `normalizedEncode` writes it; `None`
  * when it has no value for it.
  */
 const valueOf = (resource: FhirResource, field: string): Option.Option<unknown> =>
-  normalizedFieldsOf(resource).pipe(
+  fieldsOf(resource).pipe(
     Option.flatMap((fields) => Record.get(fields, field)),
     Option.filter(hasValue)
   )
@@ -81,6 +90,7 @@ const listText = <A>(
   )
 
 const decodeNames = Schema.decodeUnknownOption(Schema.Array(HumanName.Schema))
+const decodeName = Schema.decodeUnknownOption(HumanName.Schema)
 const decodeAddresses = Schema.decodeUnknownOption(Schema.Array(Address.Schema))
 const decodeContactPoints = Schema.decodeUnknownOption(Schema.Array(ContactPoint.Schema))
 const decodeIdentifiers = Schema.decodeUnknownOption(
@@ -95,6 +105,24 @@ const nameTextOf = (
 ): Option.Option<string> =>
   Option.map(Option.fromNullable(HumanName.displayName([name], now)), (text) =>
     withUse(text, name.use)
+  )
+
+/**
+ * A name in full, then its `use` when it states one: "Dr. Tyra Banks Jr
+ * (official)". It is its prefixes, given names, family name and suffixes
+ * when it has a given or a family name, so names that differ only by a
+ * title or a suffix read apart, and a name that took a title from another
+ * shows it though its `text` was written before; else its `text`.
+ */
+const fullNameTextOf = (name: typeof HumanName.Schema.Type): Option.Option<string> =>
+  Option.map(
+    Option.orElse(
+      Option.flatMap(joinedText([...name.given, name.family], ' '), () =>
+        joinedText([...name.prefix, ...name.given, name.family, ...name.suffix], ' ')
+      ),
+      () => joinedText([name.text], '')
+    ),
+    (text) => withUse(text, name.use)
   )
 
 /** An address as one line: its `text`, else its lines, city, state, postal code and country, then its `use`. */
@@ -214,23 +242,53 @@ const extensionsText = (count: number): string =>
  * short.
  */
 const shownValueOfWire = (now: DateTime.DateTime, field: string, value: unknown): ShownValue =>
-  Match.value(field)
-    .pipe(
-      Match.when('name', () => listText(decodeNames(value), (name) => nameTextOf(now, name), '; ')),
-      Match.when('address', () => listText(decodeAddresses(value), addressTextOf, '; ')),
-      Match.when('telecom', () => listText(decodeContactPoints(value), contactPointTextOf, ', ')),
-      Match.when('identifier', () =>
-        listText(decodeIdentifiers(value), ({ value: text }) => Option.fromNullable(text), ', ')
-      ),
-      Match.when('extension', () =>
-        Option.map(decodeList(value), (extensions) => extensionsText(extensions.length))
-      ),
-      Match.orElse(() => shapesTextOf(value))
-    )
-    .pipe(
-      Option.map((text): ShownValue => ({ text, whole: Option.none() })),
-      Option.getOrElse(() => shownAsJson(value))
-    )
+  Option.match(readTextOf(now, field, value), {
+    onNone: () => shownAsJson(value),
+    onSome: (text): ShownValue => ({ text, whole: Option.none() }),
+  })
+
+/**
+ * `value` read as text by the reading of `field` ({@link shownValueOfWire});
+ * `None` when it does not read.
+ */
+const readTextOf = (now: DateTime.DateTime, field: string, value: unknown): Option.Option<string> =>
+  Match.value(field).pipe(
+    Match.when('name', () => listText(decodeNames(value), (name) => nameTextOf(now, name), '; ')),
+    Match.when('address', () => listText(decodeAddresses(value), addressTextOf, '; ')),
+    Match.when('telecom', () => listText(decodeContactPoints(value), contactPointTextOf, ', ')),
+    Match.when('identifier', () =>
+      listText(decodeIdentifiers(value), ({ value: text }) => Option.fromNullable(text), ', ')
+    ),
+    Match.when('extension', () =>
+      Option.map(decodeList(value), (extensions) => extensionsText(extensions.length))
+    ),
+    Match.orElse(() => shapesTextOf(value))
+  )
+
+/**
+ * `entry`, one value of `field` or one entry of its list, as shown: a name
+ * in full, with its titles and suffixes ({@link fullNameTextOf}); any other
+ * read as a list of it, so an address reads as the field's list does, and a
+ * scalar as itself; an `extension` entry, and one that does not read, as
+ * compact JSON, cut short.
+ */
+const shownEntryOfWire = (now: DateTime.DateTime, field: string, entry: unknown): ShownValue =>
+  Option.match(entryTextOf(now, field, entry), {
+    onNone: () => shownAsJson(entry),
+    onSome: (text): ShownValue => ({ text, whole: Option.none() }),
+  })
+
+/** `entry`, one value of `field` or one entry of its list, read as text ({@link shownEntryOfWire}); `None` when it does not read. */
+const entryTextOf = (
+  now: DateTime.DateTime,
+  field: string,
+  entry: unknown
+): Option.Option<string> =>
+  Match.value(field).pipe(
+    Match.when('extension', () => Option.none()),
+    Match.when('name', () => Option.flatMap(decodeName(entry), (name) => fullNameTextOf(name))),
+    Match.orElse(() => readTextOf(now, field, [entry]))
+  )
 
 /** `resource`'s value of `field` as shown ({@link shownValueOfWire}); `None` when it has no value for it. */
 const shownValueOf = (
@@ -260,9 +318,29 @@ const readAlike = (
   )
 
 /**
+ * What `existing` states in another form of `field`'s choice element
+ * (`ChoiceGroup.otherFormsOf`), as shown after that form's name:
+ * `deceasedBoolean: false` for `deceasedDateTime`. `None` when `field` is
+ * no form of one, or `existing` states none of the others.
+ */
+const shownInAnotherFormOf = (
+  now: DateTime.DateTime,
+  existing: FhirResource,
+  field: string
+): Option.Option<ShownValue> =>
+  Arr.findFirst(ChoiceGroup.otherFormsOf(existing.resourceType, field), (form) =>
+    Option.map(shownValueOf(now, existing, form), ({ text, whole }): ShownValue => ({
+      text: `${form}: ${text}`,
+      whole,
+    }))
+  )
+
+/**
  * The values as shown of a field `existing` and `incoming` differ on: each as
  * {@link shownValueOf}, unless they read alike, when each is its JSON, so a
- * reader sees what differs.
+ * reader sees what differs. Where `existing` has no value for the field and
+ * states its choice element in another form, that is its value
+ * ({@link shownInAnotherFormOf}): taking the field replaces it.
  */
 const differenceValuesOf = (
   now: DateTime.DateTime,
@@ -275,13 +353,19 @@ const differenceValuesOf = (
 } =>
   readAlike(now, field, existing, incoming)
     ? { existing: shownAsJsonOf(existing, field), incoming: shownAsJsonOf(incoming, field) }
-    : { existing: shownValueOf(now, existing, field), incoming: shownValueOf(now, incoming, field) }
+    : {
+        existing: Option.orElse(shownValueOf(now, existing, field), () =>
+          shownInAnotherFormOf(now, existing, field)
+        ),
+        incoming: shownValueOf(now, incoming, field),
+      }
 
 export {
   differenceValuesOf,
   isMonospaced,
   shownAsJsonOf,
   readAlike,
+  shownEntryOfWire,
   shownValueOf,
   shownValueOfWire,
   valueOf,

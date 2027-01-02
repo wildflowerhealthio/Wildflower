@@ -5,16 +5,18 @@ import {
   LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, FastCheck as fc, HashSet, Option, type Record } from 'effect'
+import { Either, Array as Arr, FastCheck as fc, HashSet, Option, pipe, type Record } from 'effect'
 
 import {
   LogicalReferenceMap,
   ImportPlan,
+  PlanEntry,
   type IncomingRecord,
   IncomingResource,
   type FileSetRecord,
   RecordChoice,
   RecordKeyed,
+  RecordReviewed,
 } from '../../domain/index.ts'
 import {
   exactMatches,
@@ -32,7 +34,10 @@ import {
   storedBrown,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
-import { planOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { planAsSuggestedOf, planOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { answerSamePersonQuestion } from '../answer-same-person-question.ts'
+import { otherRecordCollidingWith } from '../choose-existing.ts'
+import { combineIncomingRecords, recordsToCombineOf } from '../combine-incoming-records.ts'
 
 /**
  * A generated import for the properties of resolving a plan again and
@@ -42,8 +47,9 @@ import { planOf } from '../../testing/resolve-plan.test-helpers.ts'
  * a `Binary` named by its source URL, a source file and a resource stamped
  * with it, a reference to a Patient in no file the server holds, an id
  * minted over a server record under a derived id), what the server holds
- * of them, and the reviewer's steps over its plan, each a choice, a reset
- * or an edit (among them one that leaves the record's resource as it is).
+ * of them, and the reviewer's steps over its plan, each a choice, a
+ * combination into another incoming record, a reset or an edit (among them one that
+ * leaves the record's resource as it is).
  */
 
 /** The URL a source served the generated import's `Binary` at. */
@@ -116,7 +122,11 @@ const ghost = fileSetRecordOf(detached(tyraWire('ghost')), 'ghost#placeholder', 
  */
 const GENERATED_FILE_SET_RECORDS: readonly FileSetRecord.Type[] = [
   generatedTyra,
-  fileSetRecordOf(detached(namedTyraWire({ gender: 'female' })), 'tyra', 'b.pdf'),
+  fileSetRecordOf(
+    detached(namedTyraWire({ gender: 'female', deceasedDateTime: '2020-01-01' })),
+    'tyra',
+    'b.pdf'
+  ),
   generatedOtherPatient,
   generatedPrescription,
   fileSetRecordOf(
@@ -224,6 +234,7 @@ const SERVER_RECORDS: Record.ReadonlyRecord<string, readonly FhirResourceWithId[
     stored({ ...namedTyraWire(), id: 'p-1' }),
     stored({ ...namedTyraWire(), id: 'p-2' }),
     stored({ ...namedTyraWire({ gender: 'female' }), id: 'p-1' }),
+    stored({ ...namedTyraWire({ deceasedBoolean: false }), id: 'p-3' }),
   ],
   Practitioner: [storedBrown],
   MedicationRequest: [storedPrescriptionWithStub],
@@ -236,7 +247,7 @@ const SERVER_RECORDS: Record.ReadonlyRecord<string, readonly FhirResourceWithId[
 
 /** The fields a merge into a record of each type can take, beside taking none. */
 const FIELDS_TAKEN: Record.ReadonlyRecord<string, readonly (readonly string[])[]> = {
-  Patient: [['gender'], ['gender', 'birthDate']],
+  Patient: [['gender'], ['gender', 'birthDate'], ['deceasedDateTime']],
   MedicationRequest: [['status', 'requester']],
   DocumentReference: [['content', 'subject']],
   Observation: [['subject', 'performer']],
@@ -315,7 +326,7 @@ const searchResultFor = (
 const elsewhereKey = LogicalReference.key(
   LogicalReference.make(
     'Patient',
-    Option.getOrThrow(DecodedResource.keyIdentifierOf(detached(elsewhereWire)))
+    Option.getOrThrow(DecodedResource.firstIdentifierOf(detached(elsewhereWire)))
   )
 )
 
@@ -368,21 +379,95 @@ const generatedImportArbitrary: fc.Arbitrary<GeneratedImport> = fc.record({
 const generatedPlanOf = ({ fileSetRecords, server }: GeneratedImport): ImportPlan.Type =>
   planOf(fileSetRecords, candidatesByGenerated(server), externalReferenceTargetsByGenerated(server))
 
+/** The plan of `generated`'s file-set records with its same-person questions, on a server that holds nothing, so that every group of matching people is asked about. */
+const generatedPlanAskingOf = ({ fileSetRecords }: GeneratedImport): ImportPlan.Type =>
+  planAsSuggestedOf(fileSetRecords)
+
+/** An answer to one of a generated plan's questions: to the `question`th, counted round, ticking the records whose place in it is a bit of `ticks`, the combined record edited when `isEdited`. */
+interface AnswerStep {
+  readonly question: number
+  readonly ticks: number
+  readonly isEdited: boolean
+}
+
+const answerStepArbitrary: fc.Arbitrary<AnswerStep> = fc.record({
+  question: fc.nat({ max: 3 }),
+  ticks: fc.nat({ max: 63 }),
+  isEdited: fc.boolean(),
+})
+
+/** `plan` after `step`; `plan` itself when it asks nothing. */
+const afterAnswerStep = (
+  plan: ImportPlan.Type,
+  { question: at, ticks, isEdited }: AnswerStep
+): ImportPlan.Type =>
+  pipe(
+    pickOf(plan.samePersonQuestions, at),
+    Option.flatMap(({ question: { recordKeys } }) =>
+      Option.flatMap(Arr.head(recordKeys), (first) =>
+        answerSamePersonQuestion(plan, first, {
+          onePerson: recordKeys.filter((_, place) => Math.floor(ticks / 2 ** place) % 2 === 1),
+          editOfCombined: isEdited
+            ? Option.flatMap(ImportPlan.get(plan, first), (entry) =>
+                pickOf(EDITS[IncomingResource.resourceTypeOf(entry)] ?? [], ticks)
+              )
+            : Option.none(),
+        })
+      )
+    ),
+    Option.getOrElse(() => plan)
+  )
+
 /**
- * One reviewer's step over a generated plan: a choice for the record at
- * `index` (by `option` among the choices its type has), a reset of its
+ * One reviewer's step over a generated plan, as the Review machine takes
+ * it: a choice for the record at `index` (by `option` among the choices its
+ * type has), a combination of incoming records, among them two that change
+ * places ({@link afterCombineStep}), a reset of its
  * choice, an edit (by `option` among its type's edits), an edit to the
- * record's own resource, or its edit cleared.
+ * record's own resource, or its edit cleared. A choice other than the
+ * record's combination undoes it, and so does a reset. An edit of a record
+ * combined into another changes nothing, as the machine has it, and nor
+ * does a merge into a server record another record's id collides with
+ * (`otherRecordCollidingWith`), which a pick is refused for.
  */
 interface PlanStep {
   readonly index: number
-  readonly change: 'choose' | 'reset' | 'edit' | 'editAsItIs' | 'clearEdit'
+  readonly change: 'choose' | 'combineIncoming' | 'reset' | 'edit' | 'editAsItIs' | 'clearEdit'
   readonly option: number
 }
 
 const planStepArbitrary: fc.Arbitrary<PlanStep> = fc.record({
   index: fc.nat({ max: GENERATED_FILE_SET_RECORDS.length - 1 }),
-  change: fc.constantFrom('choose', 'choose', 'choose', 'reset', 'edit', 'editAsItIs', 'clearEdit'),
+  change: fc.constantFrom(
+    'choose',
+    'choose',
+    'choose',
+    'combineIncoming',
+    'combineIncoming',
+    'reset',
+    'edit',
+    'editAsItIs',
+    'clearEdit'
+  ),
+  option: fc.nat({ max: 10 }),
+})
+
+/**
+ * A reviewer's step as {@link planStepArbitrary} makes one, but a
+ * combination of incoming records three times in seven, so records are
+ * combined two and three at once and combinations chain.
+ */
+const combineHeavyPlanStepArbitrary: fc.Arbitrary<PlanStep> = fc.record({
+  index: fc.nat({ max: GENERATED_FILE_SET_RECORDS.length - 1 }),
+  change: fc.constantFrom<PlanStep['change']>(
+    'combineIncoming',
+    'combineIncoming',
+    'combineIncoming',
+    'choose',
+    'reset',
+    'edit',
+    'clearEdit'
+  ),
   option: fc.nat({ max: 10 }),
 })
 
@@ -404,35 +489,109 @@ const choicesFor = (resourceType: string): readonly RecordChoice.Type[] => [
 const pickOf = <A>(options: readonly A[], option: number): Option.Option<A> =>
   Arr.get(options, option % Math.max(options.length, 1))
 
+/**
+ * `plan` after one combination of incoming records: two of the records of
+ * one type that can be combined, none with an identity match on the server
+ * that may be its own, or three when `option` is odd, starting at `index`
+ * among them counted round, the first in merge order terminal
+ * (`recordsToCombineOf`). The terminal record is edited by `option` among
+ * its type's edits when half of `option` is odd. `plan` itself when no
+ * type has two such records, and when the combination is refused.
+ */
+const afterCombineStep = (
+  plan: ImportPlan.Type,
+  index: number,
+  option: number
+): ImportPlan.Type => {
+  const combinableByType = Arr.dedupe(plan.entries.map(IncomingResource.resourceTypeOf))
+    .map((resourceType) =>
+      plan.entries.filter(
+        (entry) =>
+          IncomingResource.resourceTypeOf(entry) === resourceType &&
+          !RecordReviewed.isCombinedIntoIncoming(entry) &&
+          !PlanEntry.hasIdentityMatchThatMayBeItsOwn(entry)
+      )
+    )
+    .filter((entries) => entries.length >= 2)
+  return pipe(
+    pickOf(combinableByType, index),
+    Option.flatMap((entries) =>
+      recordsToCombineOf(
+        plan,
+        Arr.dedupe(
+          Arr.filterMap(Arr.range(0, 1 + (option % 2)), (offset) =>
+            Option.map(Arr.get(entries, (index + offset) % entries.length), RecordKeyed.keyOf)
+          )
+        )
+      )
+    ),
+    Option.flatMap((recordsToCombine) =>
+      Either.getRight(
+        combineIncomingRecords(plan, {
+          ...recordsToCombine,
+          editOfTerminal:
+            Math.floor(option / 2) % 2 === 1
+              ? Option.flatMap(ImportPlan.get(plan, recordsToCombine.terminal), (terminal) =>
+                  pickOf(EDITS[IncomingResource.resourceTypeOf(terminal)] ?? [], option)
+                )
+              : Option.none(),
+        })
+      )
+    ),
+    Option.getOrElse(() => plan)
+  )
+}
+
 /** `plan` after `step`. */
 const afterPlanStep = (
   plan: ImportPlan.Type,
   { index, change, option }: PlanStep
 ): ImportPlan.Type =>
-  Option.match(Arr.get(plan.entries, index % plan.entries.length), {
-    onNone: () => plan,
-    onSome: ({ record }) => {
-      const resourceType = IncomingResource.resourceTypeOf(record)
-      if (change === 'reset') return ImportPlan.reset(plan, [RecordKeyed.keyOf(record)])
-      if (change === 'clearEdit')
-        return ImportPlan.setEdit(plan, RecordKeyed.keyOf(record), Option.none())
-      if (change === 'editAsItIs')
-        return ImportPlan.setEdit(
-          plan,
-          RecordKeyed.keyOf(record),
-          Option.some(IncomingResource.resourceOf(record))
-        )
-      if (change === 'edit')
-        return ImportPlan.setEdit(
-          plan,
-          RecordKeyed.keyOf(record),
-          pickOf(EDITS[resourceType] ?? [], option)
-        )
-      return Option.match(pickOf(choicesFor(resourceType), option), {
+  change === 'combineIncoming'
+    ? afterCombineStep(plan, index, option)
+    : Option.match(Arr.get(plan.entries, index % plan.entries.length), {
         onNone: () => plan,
-        onSome: (choice) => ImportPlan.choose(plan, [RecordKeyed.keyOf(record)], choice),
+        onSome: (entry) => {
+          const { record } = entry
+          const resourceType = IncomingResource.resourceTypeOf(record)
+          if (change === 'reset') return ImportPlan.reset(plan, [RecordKeyed.keyOf(record)])
+          if (RecordReviewed.isCombinedIntoIncoming(entry) && change !== 'choose') return plan
+          if (change === 'clearEdit')
+            return ImportPlan.setEdit(plan, RecordKeyed.keyOf(record), Option.none())
+          if (change === 'editAsItIs')
+            return ImportPlan.setEdit(
+              plan,
+              RecordKeyed.keyOf(record),
+              Option.some(IncomingResource.resourceOf(record))
+            )
+          if (change === 'edit')
+            return ImportPlan.setEdit(
+              plan,
+              RecordKeyed.keyOf(record),
+              pickOf(EDITS[resourceType] ?? [], option)
+            )
+          return Option.match(pickOf(choicesFor(resourceType), option), {
+            onNone: () => plan,
+            onSome: (choice) => {
+              const key = RecordKeyed.keyOf(record)
+              const isRefused = Option.exists(RecordChoice.existingRecordOf(choice), (existing) =>
+                Option.isSome(otherRecordCollidingWith(plan, key, existing))
+              )
+              return isRefused ? plan : ImportPlan.choose(plan, [key], choice)
+            },
+          })
+        },
       })
-    },
-  })
 
-export { afterPlanStep, BINARY_URL, generatedImportArbitrary, generatedPlanOf, planStepArbitrary }
+export {
+  afterAnswerStep,
+  afterPlanStep,
+  answerStepArbitrary,
+  BINARY_URL,
+  generatedImportArbitrary,
+  generatedPlanAskingOf,
+  generatedPlanOf,
+  combineHeavyPlanStepArbitrary,
+  planStepArbitrary,
+}
+export type { AnswerStep, GeneratedImport, PlanStep }

@@ -18,7 +18,7 @@
  * a Shoppers import stores under. In particular:
  *
  * - `PatientId` names a person the account manages (a
- *   `customer.patients[].id`, the id a prescription's `patientId` references).
+ *   `patients[].id` of the customers response, the id a prescription's `patientId` references).
  *   No Patient stands for the account itself, and no record names it.
  * - There is deliberately **no** Shoppers DIN system: the portal does not
  *   namespace DINs, so a DIN is coded under `fhir-r4`'s canonical
@@ -44,7 +44,7 @@ const SYSTEM_BASE = 'https://mypharmacy.shoppersdrugmart.ca/fhir'
  */
 const ShoppersIdentifierSystem = {
   /**
-   * A managed person's `patientId` (a `customer.patients[].id`, the id a
+   * A managed person's `patientId` (a `patients[].id` of the customers response, the id a
    * prescription's `patientId` references). A person, not the account — see
    * the module remarks.
    */

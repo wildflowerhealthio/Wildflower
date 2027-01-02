@@ -22,7 +22,9 @@ interface PeopleSectionProps {
 /**
  * The Patients and Practitioners decided automatically, whichever file
  * brought them: the heading, the line saying other records reference them,
- * and one group per type. Nothing when there are none.
+ * and one group per type (`ResourceTypeGroup`), with those a same-person
+ * question asks about among them.
+ * Nothing when there are none.
  */
 const PeopleSection = ({
   rowsByResourceType,

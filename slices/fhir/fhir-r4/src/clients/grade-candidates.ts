@@ -21,6 +21,7 @@ import type * as MatchQuery from './match-query.ts'
 import * as PatientOfQuery from './patient-of-query.ts'
 import {
   gradeOfPatientMatchBetween,
+  isMatchedPatientEvidentlyAnother,
   patientReferencesOfRecordsDifferAsWritten,
 } from './records-of-different-patients.ts'
 import * as ResourceMatch from './resource-match.ts'
@@ -31,18 +32,20 @@ import * as ResourceMatch from './resource-match.ts'
  * that holds:
  *
  * - what the two say of themselves
- *   (`EvidenceOfDifferentEntities.betweenResources`): `BornOnDifferentDays`
- *   for two Patients born on different days;
- * - `OfDifferentPatients`: the caller gave the stored Patients matched to
- *   the patient `queryResource` names (`PatientOfQuery.MatchedTo`),
- *   `stored` names none of them (`gradeOfPatientMatch` is `None`), and the
- *   two name their patients differently as written
+ *   (`EvidenceOfDifferentEntities.betweenResources`): `BirthDatesAtOdds`
+ *   for two Patients born on different days, `NamesAtOdds` for two people
+ *   no name of whom could be the other's;
+ * - `PatientsAtOdds`: the caller gave the stored Patients matched to
+ *   the patient `queryResource` names (`PatientOfQuery.MatchedTo`), and
+ *   the one `stored` names is evidently another person
+ *   (`isMatchedPatientEvidentlyAnother`), or is none of them
+ *   (`gradeOfPatientMatch` is `None`) and is named differently as written
  *   (`patientReferencesOfRecordsDifferAsWritten`). Never for a
  *   `patientOfQuery` that is `NotCompared` or `OneOfSeveral`: neither
  *   says which stored Patients the query's patient is.
  *
- * `None` when neither holds. A `gradeOfPatientMatch` is no evidence
- * here: a basis reads it itself (`MatchBasis.evidenceOfDifferentEntitiesOf`).
+ * `None` when neither holds. A `gradeOfPatientMatch` of `possible` is no
+ * evidence by itself: it says that whose record it is is not known.
  */
 const evidenceOfDifferentEntitiesBetween = ({
   queryResource,
@@ -55,18 +58,17 @@ const evidenceOfDifferentEntitiesBetween = ({
   readonly patientOfQuery: PatientOfQuery.Type
   readonly gradeOfPatientMatch: Option.Option<MatchGrade.Type>
 }): Option.Option<EvidenceOfDifferentEntities.Type> => {
-  const namesAnUnmatchedPatientDifferently = PatientOfQuery.$match(patientOfQuery, {
+  const isPatientAnother = PatientOfQuery.$match(patientOfQuery, {
     NotCompared: () => false,
-    MatchedTo: () =>
-      Option.isNone(gradeOfPatientMatch) &&
-      patientReferencesOfRecordsDifferAsWritten(queryResource, stored),
+    MatchedTo: ({ storedPatients }) =>
+      isMatchedPatientEvidentlyAnother(queryResource, storedPatients, stored) ||
+      (Option.isNone(gradeOfPatientMatch) &&
+        patientReferencesOfRecordsDifferAsWritten(queryResource, stored)),
     OneOfSeveral: () => false,
   })
   return EvidenceOfDifferentEntities.betweenResources(queryResource, stored).pipe(
     Option.orElse(() =>
-      namesAnUnmatchedPatientDifferently
-        ? Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())
-        : Option.none()
+      isPatientAnother ? Option.some(EvidenceOfDifferentEntities.PatientsAtOdds()) : Option.none()
     )
   )
 }

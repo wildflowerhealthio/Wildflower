@@ -69,6 +69,11 @@ It cannot tell a one-word personal name from a status word. So a question
 copies a word only from a field whose values are the portal's or lab's own
 vocabulary, and a key only from an object a schema reads as a struct.
 
+One question goes past that, by the maintainer's choice:
+`shoppers/fields-not-read` names the fields at the top of a body its kind
+could not read, which no schema calls a struct. It is how a shape a portal
+has changed to is learned. It shows only keys that start in lower case.
+
 ## An expectation is for what is believed true
 
 Something a decode is known to get wrong, such as dating a refilled

@@ -4,9 +4,10 @@
  *
  * @packageDocumentation
  */
-import { type Data, Option } from 'effect'
+import { Array as Arr, type Data, Option } from 'effect'
 
-import type { ImportPlan, PlannedBatch } from '../domain/index.ts'
+import { ImportPlan, type PlannedBatch } from '../domain/index.ts'
+import * as CombinedRecords from './combined-records.ts'
 import { type PossibleMerges, possibleMergesOf } from './possible-merges.ts'
 import { countTotals } from './resolve/count-totals.ts'
 import * as ImportWrite from './resolve/import-write.ts'
@@ -40,8 +41,17 @@ interface Review extends PlannedBatch {
   readonly write: ImportWrite.Type
   /** The possible merges of each entry of the plan that has an existing record. */
   readonly possibleMerges: PossibleMerges
+  /** Which records of the plan are combined into which (`CombinedRecords.groupedByTerminalEntry`). */
+  readonly combinedRecords: CombinedRecords.Type
   readonly resolutionMemo: ResolutionMemo.Type
 }
+
+/** The write of `plan`, resolved as `resolution` (`ImportWrite.of`): blocked as well while a same-person question waits to be confirmed (`ImportPlan.keysToDecide`), though every record has a choice. */
+const writeOf = (plan: ImportPlan.Type, resolution: PlanResolution.Type): ImportWrite.Type =>
+  Arr.match(ImportPlan.keysToDecide(plan), {
+    onEmpty: () => ImportWrite.of(resolution),
+    onNonEmpty: (undecided) => ImportWrite.Blocked({ undecided }),
+  })
 
 /**
  * The review of `plannedBatch`, its plan resolved through `resolutionMemo`
@@ -62,8 +72,9 @@ const reviewThrough = (
     plan,
     resolution,
     totals: countTotals(resolution),
-    write: ImportWrite.of(resolution),
+    write: writeOf(plan, resolution),
     possibleMerges: possibleMergesOf(plan),
+    combinedRecords: CombinedRecords.groupedByTerminalEntry(plan),
     resolutionMemo,
   }
 }

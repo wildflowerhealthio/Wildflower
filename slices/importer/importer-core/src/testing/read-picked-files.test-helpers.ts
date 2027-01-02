@@ -10,6 +10,7 @@ import {
   type PickedFile,
   Section,
   SectionedList,
+  DecodedResource,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, DateTime, Effect, Either, Option, Schema } from 'effect'
 
@@ -125,11 +126,15 @@ const registryDecodingAfter = (beforeDecoding: Effect.Effect<void>): ReadRegistr
                   fileSetScopedKey: 'patient',
                   resource: patientKeyedBy(DateTime.zoneToString(timeZone)),
                   sourceUrl: Option.none(),
+                  sourceRecordId: DecodedResource.firstIdentifierOf(
+                    patientKeyedBy(DateTime.zoneToString(timeZone))
+                  ),
                 },
                 {
                   fileSetScopedKey: 'practitioner',
                   resource: practitionerKeyedBy('dr-1'),
                   sourceUrl: Option.none(),
+                  sourceRecordId: DecodedResource.firstIdentifierOf(practitionerKeyedBy('dr-1')),
                 },
               ]),
             ]),
@@ -162,6 +167,7 @@ const registryReadingABinary: ReadRegistry<never> = fakeRegistryOf({
                 fileSetScopedKey: 'patient',
                 resource: patientKeyedBy('tyra'),
                 sourceUrl: Option.none(),
+                sourceRecordId: DecodedResource.firstIdentifierOf(patientKeyedBy('tyra')),
               },
               {
                 fileSetScopedKey: 'binary',
@@ -171,6 +177,7 @@ const registryReadingABinary: ReadRegistry<never> = fakeRegistryOf({
                   data: 'aGk=',
                 }),
                 sourceUrl: Option.none(),
+                sourceRecordId: Option.none(),
               },
             ]),
           ]),

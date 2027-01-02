@@ -9,7 +9,12 @@ import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { HashMap, Iterable, Option } from 'effect'
 
-import { LogicalReferenceMap, OnePerRecord, type PlanEntry } from '../../domain/index.ts'
+import {
+  type ImportPlan,
+  LogicalReferenceMap,
+  OnePerRecord,
+  type PlanEntry,
+} from '../../domain/index.ts'
 import type * as ReferenceTable from './reference-table.ts'
 import * as ResolutionMemo from './resolution-memo.ts'
 
@@ -39,8 +44,8 @@ const externalLinksOf = (
  * read through `memo`'s record key index.
  *
  * @param memo - The resolution memo of the plan with other choices
- * @param externalReferenceTargetMatches - The plan's external reference target matches
- * @param entries - The plan's entries, its choices made, one per record
+ * @param plan - The plan, its choices made
+ * @param entries - The plan's entries, one per record
  *
  * @remarks
  * Each record's target is its canonical one
@@ -58,12 +63,14 @@ const externalLinksOf = (
  */
 const landReferences = (
   memo: ResolutionMemo.Type,
-  externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>,
+  plan: ImportPlan.Type,
   entries: OnePerRecord.Type<PlanEntry.Type>
 ): ReferenceTable.Type => ({
   recordKeyIndex: memo.recordKeyIndex,
-  targets: OnePerRecord.map(entries, (entry) => ResolutionMemo.canonicalTargetOf(memo, entry)),
-  externalLinks: externalLinksOf(externalReferenceTargetMatches),
+  targets: OnePerRecord.map(entries, (entry) =>
+    ResolutionMemo.canonicalTargetOf(memo, plan, entry)
+  ),
+  externalLinks: externalLinksOf(plan.externalReferenceTargetMatches),
 })
 
 export { landReferences }

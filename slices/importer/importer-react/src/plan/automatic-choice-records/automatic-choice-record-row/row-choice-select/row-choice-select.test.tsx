@@ -58,7 +58,7 @@ const shownChoice = (
 }
 
 /**
- * Tyra's Patient, found by identifier as a stored Tyra and merged into it,
+ * Tyra's Patient, found by identifier as a stored Tyra and combined into it,
  * edited to her own resource: an edit that starts from the merge, so every
  * other choice of her row removes it.
  */
@@ -137,7 +137,9 @@ describe('RowChoiceSelect', () => {
   it('selects the record’s choice and makes the one picked', async () => {
     const row = rowOf(newObservationOf(0))
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
-    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    renderInPlanContexts(<RowChoiceSelect row={row} />, {
+      actions: { makeChoice },
+    })
     const before = shownChoice(row.title)
 
     await userEvent.selectOptions(
@@ -166,6 +168,8 @@ describe('RowChoiceSelect', () => {
       title: row.title,
       detail: row.detail,
       reasonLine: row.reasonLine,
+      recordsCombinedIntoIt: 0,
+      combinedByAnswer: Option.none(),
       entry: Option.getOrThrow(
         Option.liftPredicate(
           PlanEntry.withChoice(row.entry, RecordChoice.mergeTakingNoField(elsewhere)),
@@ -226,7 +230,9 @@ describe('RowChoiceSelect', () => {
     // Arrange
     const row = rowOf(newObservationOf(0))
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
-    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    renderInPlanContexts(<RowChoiceSelect row={row} />, {
+      actions: { makeChoice },
+    })
     const select = screen.getByRole<HTMLSelectElement>('combobox', {
       name: onImportLabel(row.title),
     })
@@ -262,7 +268,9 @@ describe('RowChoiceSelect', () => {
     // Arrange
     const row = rowOf(newObservationOf(0))
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
-    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    renderInPlanContexts(<RowChoiceSelect row={row} />, {
+      actions: { makeChoice },
+    })
     const select = screen.getByRole<HTMLSelectElement>('combobox', {
       name: onImportLabel(row.title),
     })
@@ -286,7 +294,9 @@ describe('RowChoiceSelect', () => {
     // Arrange
     const row = rowOf(newObservationOf(0))
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
-    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    renderInPlanContexts(<RowChoiceSelect row={row} />, {
+      actions: { makeChoice },
+    })
     const select = screen.getByRole<HTMLSelectElement>('combobox', {
       name: onImportLabel(row.title),
     })
@@ -307,7 +317,9 @@ describe('RowChoiceSelect', () => {
       Arr.head(automaticChoiceRowsOf(reviewedPlanOf(editedMergePlan())))
     )
     const makeChoice = vi.fn<ImportActions['makeChoice']>()
-    renderInPlanContexts(<RowChoiceSelect row={row} />, { actions: { makeChoice } })
+    renderInPlanContexts(<RowChoiceSelect row={row} />, {
+      actions: { makeChoice },
+    })
     const select = screen.getByRole<HTMLSelectElement>('combobox', {
       name: onImportLabel(row.title),
     })

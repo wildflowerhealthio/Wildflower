@@ -39,10 +39,13 @@ type FhirSource = SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>
 /** A question about the archive: answered from every response's preview, in archive order. */
 type ArchiveQuestion = DecodeDiagnosticQuestion.Answerable<readonly FhirPreview[]>
 
+/** The word of a claimed response its kind read. */
+const READ = 'read'
+
 /** How a claimed response fared: its kind read it, could not parse it, or had no body to read. */
 const faredOf = (outcome: FhirPreview['outcome']): Option.Option<string> =>
   Match.value(outcome).pipe(
-    Match.tag('resources', () => Option.some('read')),
+    Match.tag('resources', () => Option.some(READ)),
     Match.tag('parseError', () => Option.some('not parsed')),
     Match.tag('bodyAbsent', () => Option.some('no body')),
     // A duplicate, or a response no kind claimed, went to no kind.
@@ -199,7 +202,7 @@ const heldRecordsOf = (previewed: FhirPreview): readonly HeldRecord[] =>
     readResourcesOf(previewed),
     Option.getOrElse((): readonly FhirResourceWithoutId[] => []),
     Arr.filterMap((resource) =>
-      Option.map(DecodedResource.keyOf(resource), ({ system, value }) => ({
+      Option.map(DecodedResource.firstIdentifierWireOf(resource), ({ system, value }) => ({
         identity: `${resource.resourceType} ${system}|${value}`,
         responseId: previewed.response.id,
         resource,
@@ -235,9 +238,17 @@ const recordsHeldTwiceOf = (
     .map(({ items }) => items)
     .filter((copies) => new Set(copies.map(({ responseId }) => responseId)).size > 1)
 
-/** Whether every copy of one record is the same resource as the first. */
+/** `resource` with no `meta.lastUpdated`, which a server may restamp on every read. */
+const withoutLastUpdated = (resource: FhirResourceWithoutId): FhirResourceWithoutId => ({
+  ...resource,
+  meta: resource.meta === null ? null : { ...resource.meta, lastUpdated: null },
+})
+
+/** Whether every copy of one record is the same resource as the first, whenever each was last updated. */
 const copiesAgree = ([first, ...rest]: Arr.NonEmptyReadonlyArray<HeldRecord>): boolean =>
-  rest.every(({ resource }) => isSameResource(first.resource, resource))
+  rest.every(({ resource }) =>
+    isSameResource(withoutLastUpdated(first.resource), withoutLastUpdated(resource))
+  )
 
 /** The fields any copy of one record differs from the first in, each once. */
 const fieldsCopiesDifferIn = ([
@@ -275,6 +286,21 @@ const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQue
     }),
     (previews) => DecodeDiagnosticQuestion.countByWord(claimedResponsesOf(previews), faredWordOf)
   ),
+  // No reviewer's note: `har-importer.ts` notes each response that failed.
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
+      id: 'har/claimed-responses-are-read',
+      asks: 'Is each claimed response read by the kind that claimed it?',
+      tells:
+        'Any other had no body, or one its kind could not parse, and nothing in it is imported. The outcomes by kind say which.',
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
+    }),
+    (previews) =>
+      DecodeDiagnosticQuestion.countYesOrNo(
+        claimedResponsesOf(previews),
+        ({ fared }) => fared === READ
+      )
+  ),
   // Every FHIR read no kind claims gets the same routine note as a stylesheet.
   DecodeDiagnosticQuestion.answerable(
     DecodeDiagnosticQuestion.make({
@@ -289,7 +315,7 @@ const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQue
   DecodeDiagnosticQuestion.answerable(
     DecodeDiagnosticQuestion.make({
       id: 'har/records-read-twice-agree',
-      asks: 'Is each record that two responses hold the same in both?',
+      asks: 'Is each record that two responses hold the same in both, but for when it was last updated?',
       tells: 'Where not, the later in the archive is written, whichever is newer.',
       expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
@@ -304,7 +330,7 @@ const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQue
       id: 'har/records-read-twice-differ-in',
       asks: 'Which fields differ between the copies of a record that two responses hold?',
       tells:
-        'Whether copies that disagree differ in what a server restamps on each read (`meta`) or in what the record says. Each field counts the records it differs in; nothing under a contained resource is named.',
+        'Whether the copies differ in what a server restamps on each read (`meta`) or in what the record says. Copies that differ only in `meta.lastUpdated` agree, and are counted here all the same. Each field counts the records it differs in; nothing under a contained resource is named.',
     }),
     (previews) =>
       DecodeDiagnosticQuestion.countByWord(

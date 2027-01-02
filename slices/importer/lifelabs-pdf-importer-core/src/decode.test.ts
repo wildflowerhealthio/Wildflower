@@ -122,7 +122,7 @@ describe('decodeLifeLabsPdfDocument', () => {
     )
   })
 
-  it('property: each file-set-scoped key is {resourceType}/{key value}', () => {
+  it("property: each file-set-scoped key is {resourceType}/{first identifier value}, a Patient's followed by its name and birth date when its identifier is printed for another patient too", () => {
     fc.assert(
       fc.property(reportsArbitrary, (reports) => {
         const document = layoutDocument(reports)
@@ -130,10 +130,16 @@ describe('decodeLifeLabsPdfDocument', () => {
         const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
 
         const records = recordsOf(decoded)
-        expect(records.map(({ fileSetScopedKey }) => Option.some(fileSetScopedKey))).toEqual(
+        expect(
+          records.map(({ fileSetScopedKey, resource }) =>
+            resource.resourceType === 'Patient'
+              ? Option.some(fileSetScopedKey.replace(/ \(.*\)$/, ''))
+              : Option.some(fileSetScopedKey)
+          )
+        ).toEqual(
           records.map(({ resource }) =>
             Option.map(
-              DecodedResource.keyOf(resource),
+              DecodedResource.firstIdentifierWireOf(resource),
               ({ value }) => `${resource.resourceType}/${value}`
             )
           )
@@ -152,7 +158,10 @@ describe('decodeLifeLabsPdfDocument', () => {
 
         for (const { resource } of recordsOf(decoded)) {
           expect(resource.id).toBeNull()
-          const keySystem = Option.map(DecodedResource.keyOf(resource), ({ system }) => system)
+          const keySystem = Option.map(
+            DecodedResource.firstIdentifierWireOf(resource),
+            ({ system }) => system
+          )
           expect(Option.isSome(keySystem) && KEY_SYSTEMS.includes(keySystem.value)).toBe(true)
         }
       }),
@@ -160,15 +169,20 @@ describe('decodeLifeLabsPdfDocument', () => {
     )
   })
 
-  it('property: each keyed record is placed under the id its key derives', () => {
+  it('property: each record with a source record id is placed under the id it derives, and a Patient under a minted one', () => {
     fc.assert(
       fc.property(reportsArbitrary, (reports) => {
         const document = layoutDocument(reports)
 
         const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
-        const keyedReferences = recordsOf(decoded).flatMap(({ resource }) =>
+        expect(
+          recordsWithProvisionalIdsOf(decoded)
+            .filter(({ resource }) => resource.resourceType === 'Patient')
+            .map(({ provisionalId }) => provisionalId._tag)
+        ).not.toContain('Derived')
+        const keyedReferences = recordsOf(decoded).flatMap(({ resource, sourceRecordId }) =>
           Option.toArray(
-            Option.map(DecodedResource.keyIdentifierOf(resource), (identifier) =>
+            Option.map(sourceRecordId, (identifier) =>
               ProvisionalId.literalReference(
                 resource.resourceType,
                 ProvisionalId.derived(resource.resourceType, identifier)
@@ -227,10 +241,10 @@ describe('decodeLifeLabsPdfDocument', () => {
             const named = Option.getOrThrow(LogicalReference.tryFromReference(interpreter))
             const practitioner = practitioners.find((candidate) =>
               Option.exists(
-                DecodedResource.keyIdentifierOf({ ...candidate, id: null }),
-                (keyIdentifier) =>
+                DecodedResource.firstIdentifierOf({ ...candidate, id: null }),
+                (firstIdentifier) =>
                   LogicalReference.equivalence(
-                    LogicalReference.make('Practitioner', keyIdentifier),
+                    LogicalReference.make('Practitioner', firstIdentifier),
                     named
                   )
               )
@@ -272,6 +286,32 @@ describe('decodeLifeLabsPdfDocument', () => {
     expect(
       recordsOf(decoded).filter(({ resource }) => resource.resourceType === 'Patient')
     ).toHaveLength(1)
+  })
+
+  it("decodes two reports of one health card number and two names to two Patients, each report's results placed on its own", () => {
+    const carded = { ...headerOnly.patient, healthCardNumber: '1234567890 AB' }
+    const reports = [
+      { ...headerOnly, patient: carded },
+      {
+        ...headerOnly,
+        labNo: LabNumber.make('2024-JJ0000001'),
+        patient: { ...carded, name: 'OKAFOR, SAM', dateOfBirth: 'Jan 2 2010' },
+      },
+    ]
+
+    const placed = recordsWithProvisionalIdsOf(
+      Effect.runSync(decodeLifeLabsPdfDocument(layoutDocument(reports), SETTINGS))
+    )
+
+    const patientLiterals = placed
+      .filter(({ resource }) => resource.resourceType === 'Patient')
+      .map(({ provisionalId }) => ProvisionalId.literalReference('Patient', provisionalId))
+    expect(new Set(patientLiterals).size).toBe(2)
+    expect(
+      placed.flatMap(({ resource }) =>
+        resource.resourceType === 'DiagnosticReport' ? [resource.subject?.reference] : []
+      )
+    ).toEqual(patientLiterals)
   })
 
   it('skips a page that prints no Lab No, with a note naming it', () => {

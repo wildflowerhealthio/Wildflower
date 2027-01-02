@@ -11,8 +11,14 @@ export * as ImportWrite from './resolve/import-write.ts'
 export * as ReferenceTarget from './resolve/reference-target.ts'
 export { resolvePlan } from './resolve/resolve-plan.ts'
 export { otherRecordCollidingWith } from './choose-existing.ts'
+export * as CombinedRecords from './combined-records.ts'
+export { answerSamePersonQuestion, combinedRecordOf } from './answer-same-person-question.ts'
+export type { OnePersonCombined } from './answer-same-person-question.ts'
+export { SetAsideReason } from './synthesize-combined-resource.ts'
+export type { ValueSetAside } from './synthesize-combined-resource.ts'
 export {
   possibleMergeIntoPicked,
+  possibleMergesOf,
   possibleMergesOfRecord,
   resourceEditStartsFrom,
 } from './possible-merges.ts'

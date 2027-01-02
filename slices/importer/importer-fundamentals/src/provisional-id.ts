@@ -5,9 +5,10 @@
  * @remarks
  * As a FHIR server processes a transaction bundle: it first decides the id
  * every entry is stored under, then rewrites each reference between entries
- * to the id its target got. A keyed record's id is the one its key derives,
- * and a source file's the one its content derives, so a re-import lands on
- * the same id; a keyless record's is minted.
+ * to the id its target got. A record with a source record id is written
+ * under the id that id derives, and a source file under the one its content
+ * derives, so a re-import lands on the same id; any other record's is
+ * minted.
  *
  * @packageDocumentation
  */
@@ -16,19 +17,17 @@ import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
 
-import * as DecodedResource from './decoded-resource.ts'
-
 /**
- * A provisional id the same on every import: derived from a record's key,
- * `localResourceId(key.system, Type, key.value)`, or from a source file's
- * bytes and name.
+ * A provisional id the same on every import: derived from a record's source
+ * record id, `localResourceId(id.system, Type, id.value)`, or from a source
+ * file's bytes and name.
  */
 interface Derived {
   readonly _tag: 'Derived'
   readonly id: string
 }
 
-/** A keyless record's provisional id: an id minted for it, a new one on every import. */
+/** The provisional id of a record with no source record id: an id minted for it, a new one on every import. */
 interface Minted {
   readonly _tag: 'Minted'
   readonly id: string
@@ -40,31 +39,45 @@ type Type = Derived | Minted
 const { Derived, Minted, $match: match } = Data.taggedEnum<Type>()
 
 /**
- * The provisional id of a record of `resourceType` keyed by `identifier`: `Derived`, its
- * id `localResourceId(identifier.system, resourceType, identifier.value)`,
+ * The provisional id of a record of `resourceType` its source keeps under
+ * `sourceRecordId`: `Derived`, its id
+ * `localResourceId(sourceRecordId.system, resourceType, sourceRecordId.value)`,
  * derived here, once.
  */
 const derived = (
   resourceType: FhirResourceWithoutId['resourceType'],
-  identifier: IdentifierAndReference.QualifiedIdentifierType
+  sourceRecordId: IdentifierAndReference.QualifiedIdentifierType
 ): Derived =>
-  Derived({ id: localResourceId(identifier.system.href, resourceType, identifier.value) })
+  Derived({
+    id: localResourceId(sourceRecordId.system.href, resourceType, sourceRecordId.value),
+  })
 
 /**
- * The provisional id of `resource`: {@link derived} from its key when it is keyed;
- * `Minted` by `mintId` when it is keyless.
+ * The provisional id of a record of `resourceType`: {@link derived} from its
+ * `sourceRecordId` (`DecodedRecord.Type`'s) when it has one; `Minted` by
+ * `mintId` when it has none.
  *
- * @param mintId - Mints the id of a keyless record; random outside tests
+ * @param mintId - Mints the id of a record with no source record id; random outside tests
+ *
+ * @remarks
+ * Its identifiers never count. So two files' Patients that share a health
+ * card number have two ids, and a Patient imported twice is found again by
+ * its identifiers, not by its id. A write that landed but got no answer,
+ * tried again without reading again, saves such a record twice.
  */
-const make = (resource: FhirResourceWithoutId, mintId: () => string): Type =>
-  Option.match(DecodedResource.keyIdentifierOf(resource), {
-    onSome: (identifier) => derived(resource.resourceType, identifier),
+const make = (
+  resourceType: FhirResourceWithoutId['resourceType'],
+  sourceRecordId: Option.Option<IdentifierAndReference.QualifiedIdentifierType>,
+  mintId: () => string
+): Type =>
+  Option.match(sourceRecordId, {
+    onSome: (id) => derived(resourceType, id),
     onNone: () => Minted({ id: mintId() }),
   })
 
 /**
- * A fresh random id for a keyless record: a v4 UUID, a legal FHIR id. The
- * `mintId` of {@link make} outside tests.
+ * A fresh random id for a record with no source record id: a v4 UUID, a
+ * legal FHIR id. The `mintId` of {@link make} outside tests.
  */
 const randomResourceId = (): string => crypto.randomUUID()
 

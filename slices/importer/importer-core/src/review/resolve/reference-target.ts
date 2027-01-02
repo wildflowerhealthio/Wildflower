@@ -9,8 +9,9 @@ import type { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, type DateTime, Equal, type Equivalence, Option } from 'effect'
 
 import {
+  ImportPlan,
   IncomingResource,
-  PlanEntry,
+  type PlanEntry,
   RecordDesignation,
   RecordReviewed,
 } from '../../domain/index.ts'
@@ -32,16 +33,17 @@ import {
  * records that reference it.
  *
  * A stub names the record by `resourceType` and, when it has one, its
- * `keyIdentifier`, when a reference named it by its provisional literal. A record
- * with no key identifier is named by its type and display alone: nothing is
- * written under its provisional literal, so the literal is never kept.
+ * first `identifier` (`IncomingResource.firstIdentifierOf`), when a reference
+ * named it by its provisional literal. A record with none is named by its
+ * type and display alone: nothing is written under its provisional literal,
+ * so the literal is never kept.
  */
 type Type = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   AsIs: Record<never, never>
   Stub: {
     readonly resourceType: ResourceType.Type
-    readonly keyIdentifier: Option.Option<IdentifierAndReference.QualifiedIdentifierType>
+    readonly identifier: Option.Option<IdentifierAndReference.QualifiedIdentifierType>
     readonly display: Option.Option<string>
   }
   Literal: { readonly literalReference: string }
@@ -66,21 +68,20 @@ const personNameOf = (
 
 /**
  * The record's designation (`RecordDesignation.designationOf`) when it has
- * no key identifier; `None` when it has one, since the designation of a
- * record keyed by identifier is the literal it would be written under, and a
- * record not added is never written there.
+ * no first identifier for a stub to name it by; `None` when it has one,
+ * which says what the record was.
  */
-const designationIfKeyless = (
+const designationIfNoIdentifier = (
   record: IncomingResource.Type & RecordDesignation.Type
 ): Option.Option<string> =>
-  Option.isNone(IncomingResource.keyIdentifierOf(record))
+  Option.isNone(IncomingResource.firstIdentifierOf(record))
     ? Option.some(RecordDesignation.designationOf(record))
     : Option.none()
 
 /**
  * What a stub to `record` shows when the reference has no `display` of its
  * own: a person's name ({@link personNameOf}), else, for a record with no
- * key identifier, its designation ({@link designationIfKeyless}), so a stub that has no
+ * first identifier, its designation ({@link designationIfNoIdentifier}), so a stub that has no
  * identifier to name the record by still shows what it was; `None`
  * otherwise.
  */
@@ -88,14 +89,14 @@ const stubDisplayOf = (
   now: DateTime.DateTime,
   record: IncomingResource.Type & RecordDesignation.Type
 ): Option.Option<string> =>
-  Option.orElse(personNameOf(now, record), () => designationIfKeyless(record))
+  Option.orElse(personNameOf(now, record), () => designationIfNoIdentifier(record))
 
 /** A {@link Type} that is a stub: what a reference to a record not added names it by. */
 type StubTarget = Extract<Type, { readonly _tag: 'Stub' }>
 
 /**
  * The stub a reference to `record` lands on when the record is not added:
- * its type, its key identifier, and what it shows ({@link stubDisplayOf}).
+ * its type, its first identifier, and what it shows ({@link stubDisplayOf}).
  *
  * @param now - The instant the name a stub shows a person by is judged at
  */
@@ -105,27 +106,30 @@ const stubOf = (
 ): StubTarget =>
   Stub({
     resourceType: IncomingResource.resourceTypeOf(record),
-    keyIdentifier: IncomingResource.keyIdentifierOf(record),
+    identifier: IncomingResource.firstIdentifierOf(record),
     display: stubDisplayOf(now, record),
   })
 
 /**
- * The target of `entry`'s record, by the entry's effective choice: as it
- * is when it has none (`RecordReviewed.isUndecided`), a literal to the
- * record under the id its choice adds it under (`PlanEntry.idIfAdded`),
- * a stub when its choice does not add it.
+ * The target of `entry`'s record, by the choice that decides it in `plan`
+ * (`ImportPlan.terminalChoiceOf`): as it is while nothing is decided
+ * (`ImportPlan.isUndecided`), a literal to the record under the id it is
+ * added under (`ImportPlan.idIfAdded`), a stub when it is not added.
  *
  * @param now - The instant the name a stub shows a person by is judged at
  *
  * @remarks
- * A function of `now` and `entry` alone. A stub is made from the entry's
+ * A function of `now`, `entry` and its terminal entry
+ * (`ImportPlan.terminalEntryOf`), and nothing else of `plan`. A record
+ * combined into an incoming record lands where that record lands, and has its
+ * own stub when that record is not added. A stub is made from the entry's
  * record and `now`, never from its edit or its choice, so at one instant a
  * record has one stub.
  */
-const of = (now: DateTime.DateTime, entry: PlanEntry.Type): Type =>
-  RecordReviewed.isUndecided(entry)
+const of = (now: DateTime.DateTime, plan: ImportPlan.Type, entry: PlanEntry.Type): Type =>
+  ImportPlan.isUndecided(plan, entry)
     ? AsIs()
-    : PlanEntry.idIfAdded(entry).pipe(
+    : ImportPlan.idIfAdded(plan, entry).pipe(
         Option.match({
           onSome: (id) =>
             Literal({ literalReference: IncomingResource.literalReferenceUnder(entry, id) }),
@@ -147,8 +151,14 @@ const equivalence: Equivalence.Equivalence<Type> = (left, right) =>
     ? left.literalReference === right.literalReference
     : Equal.equals(left, right)
 
+/** A record's entry in one plan, which its target is read from. */
+interface EntryInPlan {
+  readonly plan: ImportPlan.Type
+  readonly entry: PlanEntry.Type
+}
+
 /**
- * Whether a reference to a record lands elsewhere once its entry changes
+ * Whether a reference to a record lands elsewhere once its plan changes
  * from `before` to `after`: the record's target after is another than
  * before ({@link equivalence}).
  *
@@ -158,7 +168,10 @@ const equivalence: Equivalence.Equivalence<Type> = (left, right) =>
  * A choice into, out of or between Don't add, Save as new, a merge and no
  * choice lands it elsewhere, and so does a merge into another existing
  * record. The same choice again, a merge into the same existing record
- * taking other fields, and an edit leave it where it lands.
+ * taking other fields, and an edit leave it where it lands. A record
+ * combined into an incoming record lands elsewhere when its terminal record
+ * does, its own entry the same object, so its target is compared though its
+ * entry is not replaced.
  */
 const landsElsewhere = ({
   now,
@@ -166,9 +179,11 @@ const landsElsewhere = ({
   after,
 }: {
   readonly now: DateTime.DateTime
-  readonly before: PlanEntry.Type
-  readonly after: PlanEntry.Type
-}): boolean => before !== after && !equivalence(of(now, before), of(now, after))
+  readonly before: EntryInPlan
+  readonly after: EntryInPlan
+}): boolean =>
+  (before.entry !== after.entry || RecordReviewed.isCombinedIntoIncoming(after.entry)) &&
+  !equivalence(of(now, before.plan, before.entry), of(now, after.plan, after.entry))
 
 /** Whether a reference landing on `target` is changed: every case but `AsIs`. */
 const changesReference = (target: Type): boolean => target._tag !== 'AsIs'

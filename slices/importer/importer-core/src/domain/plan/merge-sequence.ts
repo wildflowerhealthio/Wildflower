@@ -20,6 +20,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashSet, Option, Record, Schema } from 'effect'
 
+import * as ChoiceGroup from '../differences/choice-group.ts'
 import * as Contribution from './contribution.ts'
 
 /**
@@ -89,7 +90,9 @@ const nothingAppliedTo = (existing: FhirResourceWithId): Applied => ({
  * `applied` with `contribution`, the next in merge order, applied too. A
  * `Rewrite` puts its edit in place of the fields so far. `TakenFields` lays
  * the fields it takes from its incoming resource, as `readFields` reads it,
- * over those taken so far; one that takes none leaves them the same object.
+ * over those taken so far (`ChoiceGroup.laidOver`: a field taken replaces
+ * any other form of its choice element); one that takes none leaves them
+ * the same object.
  * Either adds each qualified identifier its resource carries that the
  * identifiers so far lack (`IdentifierUnion.union`).
  */
@@ -115,12 +118,13 @@ const withContributionApplied = (
         : {
             existing: applied.existing,
             base: applied.base,
-            takenFields: {
-              ...applied.takenFields,
-              ...Record.filter(readFields(incomingResource), (_, field) =>
+            takenFields: ChoiceGroup.laidOver(
+              applied.existing.resourceType,
+              applied.takenFields,
+              Record.filter(readFields(incomingResource), (_, field) =>
                 HashSet.has(fieldsTaken, field)
-              ),
-            },
+              )
+            ),
             identifiers,
             isContentChanged: true,
           },
@@ -140,7 +144,9 @@ const decodeStored = Schema.decodeUnknownSync(StoredResourceSchema)
  * The existing record rebuilt from `applied`, when the contributions change
  * it: one is a `Rewrite`, one takes a field, or they add an identifier.
  * Under its own id, its fields are its base's, as `readFields` reads them,
- * with the taken fields laid over them, and it carries the identifiers with
+ * with the taken fields laid over them (`ChoiceGroup.laidOver`, so a
+ * `deceasedDateTime` taken replaces the base's `deceasedBoolean`), and it
+ * carries the identifiers with
  * the contributions applied. `None` when the contributions do not change
  * it.
  *
@@ -154,8 +160,7 @@ const rebuiltIfChangedFrom = (
   isContentChanged || identifiers.length > identifiersOf(existing).length
     ? Option.some(
         decodeStored({
-          ...readFields(base),
-          ...takenFields,
+          ...ChoiceGroup.laidOver(existing.resourceType, readFields(base), takenFields),
           ...(hasIdentifier(existing)
             ? { identifier: identifiers.map((identifier) => encodeIdentifier(identifier)) }
             : {}),

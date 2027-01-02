@@ -1,8 +1,40 @@
+import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { observationPlanOf, observationRowsOf } from '../../plan.test-helpers.ts'
+import {
+  automaticChoiceRowsOf,
+  combinedPairOf,
+  observationPlanOf,
+  observationRowsOf,
+  reviewedPlanOf,
+} from '../../plan.test-helpers.ts'
+import { fileSetLine, recordGroupLine } from '../../wording/plan-text.ts'
 import * as ResourceTypeRows from './resource-type-rows.ts'
+
+describe('ResourceTypeRows.fromRows', () => {
+  it('counts a record combined into another as combined, as the plan’s totals do', () => {
+    // Arrange
+    const review = reviewedPlanOf(combinedPairOf().plan)
+    const rows = automaticChoiceRowsOf(review)
+
+    // Act
+    const { counts } = ResourceTypeRows.fromRows('Patient', rows)
+
+    // Assert
+    expect({
+      labels: rows.map(({ label }) => label),
+      line: recordGroupLine(counts),
+      addsUp: PlanTotals.recordsOf(counts) === rows.length,
+      fileLines: review.totals.fileSets.map(({ counts: fileCounts }) => fileSetLine(fileCounts)),
+    }).toEqual({
+      labels: ['Create', 'CombinedIntoNewRecord'],
+      line: '1 new · 1 combined',
+      addsUp: true,
+      fileLines: ['1 record · 1 new', '1 record · 1 combined'],
+    })
+  })
+})
 
 describe('ResourceTypeRows.pageOf', () => {
   it('shows the first page of listed rows, then twenty more on each Show more, then none', () => {

@@ -9,7 +9,7 @@ import type * as AutomaticChoiceRecordRows from '../automatic-choice-record-rows
 import * as RowChoices from './row-choices.ts'
 import styles from './row-choice-select.module.css'
 
-/** The colour the choice wears: its shown choice's tone, or `warning` while none is shown. */
+/** The colour the choice wears: its shown choice's tone, or `warning` while nothing is shown. */
 type SelectTone = RowChoices.Tone | 'warning'
 
 /** What {@link RowChoiceSelect} shows and does. */
@@ -24,12 +24,10 @@ interface RowChoiceSelectProps {
  * fills it and it wears the warning tone.
  *
  * @remarks
- * The select holds choices only: an action in its list would run as a
- * keyboard reader arrows past it, since a closed select changes its value
- * per option on Windows and in Firefox. A choice's value is its place in the
- * list.
+ * A choice's value is its place in the list.
  *
- * For the same reason a choice the keys moved the select to is held, not
+ * A closed select changes its value per option on Windows and in Firefox,
+ * so a choice the keys moved the select to is held, not
  * made: the select shows it (its tone too), and it is made on Enter or when
  * focus leaves the select, so arrowing across the list makes one choice,
  * and an edited record's page asks once whether to remove its edits, not at
@@ -67,7 +65,7 @@ const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
       makeChoiceAt(index)
     } else setHeldIndex(Option.some(index))
   }
-  const makeHeldChoice = (): void => {
+  const handleBlur = (): void => {
     setHeldIndex(Option.none())
     if (Option.isSome(heldIndex)) makeChoiceAt(heldIndex.value)
   }
@@ -85,11 +83,12 @@ const RowChoiceSelect = ({ row }: RowChoiceSelectProps): JSX.Element => {
           nextChangePicks.current = event.key === 'Enter'
           if (event.key === 'Enter' && Option.isSome(heldIndex)) {
             event.preventDefault()
-            makeHeldChoice()
+            setHeldIndex(Option.none())
+            makeChoiceAt(heldIndex.value)
           }
           if (event.key === 'Escape') setHeldIndex(Option.none())
         }}
-        onBlur={makeHeldChoice}
+        onBlur={handleBlur}
       >
         {Option.isNone(selectedIndex) ? (
           <option value="" disabled={true}>

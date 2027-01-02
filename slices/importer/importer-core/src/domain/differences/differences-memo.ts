@@ -29,16 +29,17 @@ type DifferencesFound = WeakTupleMap.Type<ComparedResources, readonly Difference
 
 /**
  * Under each record's incoming resource, by identity, the literal of each
- * server record matched to it that the matcher has evidence is another
- * patient's (`ExistingRecord.hasEvidenceOfDifferentPatients`). An edit is
+ * server record matched to it that may be another patient's
+ * (`ExistingRecord.mayBeOfDifferentPatient`), so that a merge into it never
+ * changes whose record it is unsaid. An edit is
  * another resource, so it is under no key: it names whom the reviewer had
  * it name.
  */
-type RecordsOfAnotherPatient = ReadonlyMap<FhirResource, ReadonlySet<string>>
+type RecordsThatMayBeOfAnotherPatient = ReadonlyMap<FhirResource, ReadonlySet<string>>
 
 /**
  * What an import's records are compared under (their equivalent literal
- * references, and which of their matches are another patient's records),
+ * references, and which of their matches may be another patient's records),
  * and `differencesFound` under it, by the two resources compared, each by
  * identity.
  *
@@ -50,19 +51,19 @@ type RecordsOfAnotherPatient = ReadonlyMap<FhirResource, ReadonlySet<string>>
  */
 interface Type {
   readonly equivalentLiteralReferences: EquivalentLiteralReferences.Type
-  readonly recordsOfAnotherPatient: RecordsOfAnotherPatient
+  readonly recordsThatMayBeOfAnotherPatient: RecordsThatMayBeOfAnotherPatient
   readonly differencesFound: DifferencesFound
 }
 
-/** The {@link RecordsOfAnotherPatient} of `recordsWithMatches`. */
-const recordsOfAnotherPatientAmong = (
+/** The {@link RecordsThatMayBeOfAnotherPatient} of `recordsWithMatches`. */
+const recordsThatMayBeOfAnotherPatientAmong = (
   recordsWithMatches: readonly RecordWithMatches.Type[]
-): RecordsOfAnotherPatient =>
+): RecordsThatMayBeOfAnotherPatient =>
   new Map(
     recordsWithMatches.flatMap((recordWithMatches) => {
       const literals = recordWithMatches.matches
         .filter(({ basis }) =>
-          ExistingRecord.hasEvidenceOfDifferentPatients(ExistingRecord.Matched({ basis }))
+          ExistingRecord.mayBeOfDifferentPatient(ExistingRecord.Matched({ basis }))
         )
         .map(({ resource }) => literalReferenceOf(resource))
       return literals.length === 0
@@ -73,12 +74,12 @@ const recordsOfAnotherPatientAmong = (
 
 /**
  * The memo of `recordsWithMatches`: their equivalent literal references
- * (`EquivalentLiteralReferences.make`) and which of their matches are
- * another patient's records, no differences found yet.
+ * (`EquivalentLiteralReferences.make`) and which of their matches
+ * may be another patient's records, no differences found yet.
  */
 const make = (recordsWithMatches: readonly RecordWithMatches.Type[]): Type => ({
   equivalentLiteralReferences: EquivalentLiteralReferences.make(recordsWithMatches),
-  recordsOfAnotherPatient: recordsOfAnotherPatientAmong(recordsWithMatches),
+  recordsThatMayBeOfAnotherPatient: recordsThatMayBeOfAnotherPatientAmong(recordsWithMatches),
   differencesFound: WeakTupleMap.make(),
 })
 
@@ -104,8 +105,8 @@ const withPatientAmong = (
  * there.
  *
  * @remarks
- * From a record `memo` holds as another patient's than `incoming`
- * ({@link RecordsOfAnotherPatient}), known by its literal, the patient is
+ * From a record `memo` holds as maybe another patient's than `incoming`
+ * ({@link RecordsThatMayBeOfAnotherPatient}), known by its literal, the patient is
  * always among them ({@link withPatientAmong}): two people can share the
  * number each is named by, so the two references can read alike.
  */
@@ -120,9 +121,10 @@ const differencesOf = (
       existing,
       memo.equivalentLiteralReferences
     )
-    const isRecordOfAnotherPatient =
-      memo.recordsOfAnotherPatient.get(incoming)?.has(literalReferenceOf(existing)) ?? false
-    return isRecordOfAnotherPatient ? withPatientAmong(differences, incoming) : differences
+    const mayBeRecordOfAnotherPatient =
+      memo.recordsThatMayBeOfAnotherPatient.get(incoming)?.has(literalReferenceOf(existing)) ??
+      false
+    return mayBeRecordOfAnotherPatient ? withPatientAmong(differences, incoming) : differences
   })
 
 export { differencesOf, make }

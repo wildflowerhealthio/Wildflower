@@ -6,7 +6,7 @@ import {
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, type Either, FastCheck as fc, Option, type ParseResult, Schema } from 'effect'
+import { Effect, Either, FastCheck as fc, Option, type ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ShoppersIdentifierSystem } from '../shoppers.ts'
@@ -123,6 +123,83 @@ describe('CustomerResponseKind', () => {
   })
 
   describe('parse', () => {
+    it('reads the people of either shape the portal sends, the account’s email and phone only under `customer`', () => {
+      const person = { id: 'pt-uuid-1', firstName: 'Dana', lastName: 'Okafor' }
+      const account = { email: 'dana.okafor@example.com', phoneNumber: '4165550100' }
+      const patient = {
+        resourceType: 'Patient',
+        identifier: [{ system: ShoppersIdentifierSystem.PatientId, value: 'pt-uuid-1' }],
+        name: [{ family: 'Okafor', given: ['Dana'] }],
+      }
+
+      expect([
+        parse({ accountInfo: account, patients: [person], careMembers: [{ id: 'pt-uuid-2' }] }),
+        parse({ customer: { ...account, patients: [person] } }),
+      ]).toStrictEqual([
+        [decodePatient(patient)],
+        [
+          decodePatient({
+            ...patient,
+            telecom: [
+              { system: 'email', value: 'dana.okafor@example.com' },
+              { system: 'phone', value: '4165550100' },
+            ],
+          }),
+        ],
+      ])
+    })
+
+    it('drops a person with no text id from the top level, and keeps those beside them', () => {
+      const people = [{ id: 'pt-uuid-1' }, { id: 2 }, { patientId: 'pt-uuid-3' }, 'pt-uuid-4']
+      expect(parse({ patients: people })).toHaveLength(1)
+    })
+
+    it('takes the people of a `customer` over a list beside it, and the list where it has none', () => {
+      const [ada, sam] = [{ id: 'pt-ada' }, { id: 'pt-sam' }]
+      const underCustomer = (patients?: unknown): object => ({
+        phoneNumber: '4165550100',
+        patients,
+      })
+      const patientOf = (id: string, telecom: readonly object[] = []): Patient.Type =>
+        decodePatient({
+          resourceType: 'Patient',
+          identifier: [{ system: ShoppersIdentifierSystem.PatientId, value: id }],
+          telecom,
+        })
+      const adaWithThePhone = patientOf('pt-ada', [{ system: 'phone', value: '4165550100' }])
+
+      expect(
+        [
+          { customer: underCustomer([ada]), patients: [] },
+          { customer: underCustomer([ada]), patients: [ada] },
+          { customer: underCustomer([ada]), patients: [sam] },
+          { customer: underCustomer([ada]), patients: 'none' },
+          { customer: underCustomer([{}]), patients: [sam] },
+          { customer: underCustomer([]), patients: 'none' },
+          { customer: underCustomer([]), patients: [sam] },
+          { customer: underCustomer(), patients: [sam] },
+          { customer: null, patients: [sam] },
+        ].map(parse)
+      ).toStrictEqual([
+        [adaWithThePhone],
+        [adaWithThePhone],
+        [adaWithThePhone],
+        [adaWithThePhone],
+        [],
+        [],
+        [patientOf('pt-sam')],
+        [patientOf('pt-sam')],
+        [patientOf('pt-sam')],
+      ])
+    })
+
+    it.each([{ error: 'Gone' }, { error: 'Gone', patients: null }, { patients: 'none' }])(
+      'fails to parse a body with neither an account nor a list of people: %j',
+      (body) => {
+        expect(Either.isLeft(runParse(makeResponse(JSON.stringify(body))))).toBe(true)
+      }
+    )
+
     it('emits a demographic Patient per managed person, in payload order, and none for the account', () => {
       // Act
       const result = parse(customerPayload())

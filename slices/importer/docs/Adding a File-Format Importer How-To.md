@@ -62,7 +62,7 @@ the picked files that are decoded together — each a `PickedFile.Type`
 read gave it) —
 and yields one `DecodedFileSet.Type`: its `pickedFiles` (§1, below), titled
 sections (`SectionedList`) of records, each a `DecodedRecord`
-`{ fileSetScopedKey, resource, sourceUrl }` with its resource **detached**,
+`{ fileSetScopedKey, resource, sourceUrl, sourceRecordId }` with its resource **detached**,
 notes, each a `FileSetNote` (see **Notes, not silence** below),
 `asOfTimes` (see **Every time it is as of** below), and the
 answers to the format's own decode diagnostic questions (see **Decode diagnostic
@@ -85,13 +85,14 @@ const decodeMyFormat = <P extends PickedFile.Type>(
 //       fileSetScopedKey,
 //       resource,
 //       sourceUrl: Option.none(),
+//       sourceRecordId,
 //     }))
 //   )
 ```
 
 Write each resource detached (`fhir-r4`'s `FhirResourceWithoutId`): no
-`id`, keyed by its `identifier[0]`, and
-linked to your other resources by logical reference by their key
+`id`, its own identifier first (`identifier[0]`), and
+linked to your other resources by logical reference by that identifier
 (`LogicalReference.makeEncodedReference`). Key a record by a real identifier
 the file prints, in that identifier's own system (LifeLabs keys a report by
 its `Lab No`, a Patient by its health card number,
@@ -101,7 +102,19 @@ fails the decode); where the
 file prints none for a record that must be referenced, use a Wildflower-minted
 system with a readable value made of what it does print (LifeLabs' result rows
 and providers), never a digest (DICOM keys a Patient by its Patient ID under its
-issuer). A record nothing references may stay keyless.
+issuer). A record nothing references may have no identifier.
+
+State each record's `sourceRecordId` (`DecodedRecord.Type`): the id the
+source itself keeps the record under, when it has one (a report's `Lab No`, a
+pharmacy's prescription id, a hospital's patient number under the URI its
+files name the issuer by). Two files with the same one hold the same record,
+read twice, and the import plan joins them with nobody asked, so leave it
+`None` for a number or a name that says who a person is rather than which
+record this is (a health card number, a Patient ID with no issuer, a printed
+name and birth date): the plan asks whether such people are one. A Patient
+several of a set's records name by an identifier another patient of the set
+shares is named by its file-set-scoped key as well
+(`DecodedRecord.literalTo`), so each record is on the right one.
 Decode each wire with `Schema.decodeUnknown(withForbiddenId(<Type>.Schema))`, which
 fails a wire that carries an `id`. A section carries no source base URL or
 system: everything Place needs is on the records. A record's
@@ -130,9 +143,9 @@ over every format's `decode`) then, per set:
 
 - mints a source file for **every** picked file, its `masterIdentifier` what
   the picked file identified itself as (§1);
-- places the set's records (`DecodedFileSet.recordsWithProvisionalIdsOf`): a keyed
-  record is placed under the `wf-` id its key derives and a keyless one under
-  a random id, so every record has its id before the hooks below run. No
+- places the set's records (`DecodedFileSet.recordsWithProvisionalIdsOf`): a record
+  with a source record id is placed under the `wf-` id that id derives and
+  any other under a random id, so every record has its id before the hooks below run. No
   reference is resolved here: the import plan lands every reference where
   the record it names is written or linked;
 - lets the format link each source file to the set's records
@@ -189,7 +202,7 @@ Five obligations:
   decode of a set (HAR uses `<response id>:<index>`). For a format with
   settings it must also be stable across settings changes where the
   underlying resource is unchanged (DICOM names it by the resource's role),
-  because the reviewer's choice in a keyless record's entry is kept under
+  because the reviewer's choice in the entry of a record with no source record id is kept under
   it and must survive a settings re-decode. Name records **within one
   set** and do not try to make them unique across the format's other sets
   yourself — Place prefixes each set's file-set-scoped keys with its first picked file
@@ -290,7 +303,7 @@ under `defaultSettings`. Settings are **pre-decode input**, and each file set
 holds its own: the shell mounts the format's `SettingsPicker` in each file
 set's Settings on the import plan page, and a change re-runs `decode` on that
 file set's own picked files from their retained bytes, keeping the reviewer's
-choices (`keepChoices`). A file set a setting makes unreadable (a LifeLabs
+choices (`carryChoicesOver`). A file set a setting makes unreadable (a LifeLabs
 report whose health card is read as another province's) stays on the page,
 with its Settings, so the reviewer can put it right.
 Anything the user should be able to change about _how_ a file decodes is a

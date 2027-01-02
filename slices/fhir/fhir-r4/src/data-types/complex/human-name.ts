@@ -57,6 +57,14 @@ export {
   hasComparable,
 } from './human-name-comparable.ts'
 export type { Comparable } from './human-name-comparable.ts'
+export {
+  combinedNamesOf,
+  isCoveredBy,
+  withDetailOf,
+  withPrefixesAndSuffixesOf,
+} from './human-name-coverage.ts'
+export type { Coverable } from './human-name-coverage.ts'
+export { areNamesAtOdds } from './human-name-odds.ts'
 export { currentName, displayName } from './human-name-display.ts'
 export type { Displayable } from './human-name-display.ts'
 export {

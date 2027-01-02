@@ -74,14 +74,14 @@
       "written": "Practitioner/wf-302f5f49b74e5fb5f4daf96369c00cdc"
     },
     {
-      "designation": "Practitioner/wf-5b684bd270696aad19122d0ad281199a",
+      "designation": "Practitioner (0:rexall-fixtures.har/har-entry-1:1#placeholder:Practitioner|https://wildflowerhealth.io/fhir/sid/rexall-be-well/practitioner-name|DR PATEL)",
       "isImplied": true,
       "keys": [
         "0:rexall-fixtures.har/har-entry-1:1#placeholder:Practitioner|https://wildflowerhealth.io/fhir/sid/rexall-be-well/practitioner-name|DR PATEL"
       ],
       "label": "Create",
       "reason": "NoMatch",
-      "written": "Practitioner/wf-5b684bd270696aad19122d0ad281199a"
+      "written": "Practitioner/00000000-0000-4000-8000-000000000001"
     }
   ],
   "sourceFileRePicks": [
@@ -477,7 +477,7 @@
           "system": "https://wildflowerhealth.io/fhir/sid/rexall-be-well/practitioner-name",
           "value": "DR PATEL"
         },
-        "reference": "Practitioner/wf-5b684bd270696aad19122d0ad281199a",
+        "reference": "Practitioner/00000000-0000-4000-8000-000000000001",
         "type": "Practitioner"
       },
       "resourceType": "MedicationRequest",
@@ -562,10 +562,6 @@
           ],
           "manufacturer": {
             "display": "Rexall"
-          },
-          "meta": {
-            "lastUpdated": "2024-03-11T16:54:30+00:00",
-            "versionId": "6"
           },
           "resourceType": "Medication",
           "status": "active",
@@ -796,6 +792,43 @@
       "communication": [],
       "contained": [],
       "extension": [],
+      "id": "00000000-0000-4000-8000-000000000001",
+      "identifier": [
+        {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/rexall-be-well/practitioner-name",
+          "value": "DR PATEL"
+        }
+      ],
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-b08c3fdad1358dd40ec5c8d435a73be1",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "name": [
+        {
+          "extension": [],
+          "family": "PATEL",
+          "given": [],
+          "prefix": [
+            "DR"
+          ],
+          "suffix": [],
+          "text": "DR PATEL"
+        }
+      ],
+      "photo": [],
+      "qualification": [],
+      "resourceType": "Practitioner",
+      "telecom": []
+    },
+    {
+      "address": [],
+      "communication": [],
+      "contained": [],
+      "extension": [],
       "id": "wf-302f5f49b74e5fb5f4daf96369c00cdc",
       "identifier": [
         {
@@ -821,43 +854,6 @@
           ],
           "suffix": [],
           "text": "DR SMITH"
-        }
-      ],
-      "photo": [],
-      "qualification": [],
-      "resourceType": "Practitioner",
-      "telecom": []
-    },
-    {
-      "address": [],
-      "communication": [],
-      "contained": [],
-      "extension": [],
-      "id": "wf-5b684bd270696aad19122d0ad281199a",
-      "identifier": [
-        {
-          "extension": [],
-          "system": "https://wildflowerhealth.io/fhir/sid/rexall-be-well/practitioner-name",
-          "value": "DR PATEL"
-        }
-      ],
-      "meta": {
-        "profile": [],
-        "security": [],
-        "source": "DocumentReference/wf-b08c3fdad1358dd40ec5c8d435a73be1",
-        "tag": []
-      },
-      "modifierExtension": [],
-      "name": [
-        {
-          "extension": [],
-          "family": "PATEL",
-          "given": [],
-          "prefix": [
-            "DR"
-          ],
-          "suffix": [],
-          "text": "DR PATEL"
         }
       ],
       "photo": [],

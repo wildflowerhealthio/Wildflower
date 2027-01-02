@@ -31,11 +31,11 @@ interface RecordChoiceRadioGroupProps {
   readonly now: DateTime.Zoned
   /** What the review says of the record chosen for (`recordReviewOf`). */
   readonly recordReview: RecordReview
-  /** Called with the record's own key: opens the existing-record picker the sheet shows. */
+  /** Called with the record's own key: opens the record picker the sheet shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
 }
 
-/** A record choice's tag: which of the three options it is. */
+/** A record choice's tag: which of the options it is. */
 type ChoiceTag = RecordChoice.Type['_tag']
 
 /**

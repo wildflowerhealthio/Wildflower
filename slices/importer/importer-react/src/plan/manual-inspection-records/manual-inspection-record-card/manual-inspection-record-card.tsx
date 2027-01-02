@@ -14,6 +14,7 @@ import { Chip, LinkButton, RadioCardGroup } from '@wildflowerhealthio/react-tund
 import { type DateTime, Option } from 'effect'
 import { type JSX, memo, useId } from 'react'
 
+import { Code } from '../../code.tsx'
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
 import * as MergeDifferences from '../../merge-differences.ts'
@@ -29,7 +30,6 @@ import {
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as RowText from '../../wording/row-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
-import { Code } from './code.tsx'
 import { DontAddOptionRow } from './dont-add-option-row.tsx'
 import { MergeIntoThisExistingOptionCard } from './merge-into-this-existing-option-card.tsx'
 import { SaveAsNewOptionCard } from './save-as-new-option-card.tsx'
@@ -54,12 +54,12 @@ interface ManualInspectionRecordCardProps {
 
 /**
  * One record that needs a decision: its title, with an Edited chip once the
- * reviewer edited the record, which together are a button that opens the
+ * record is edited, which together are a button that opens the
  * record's sheet, with a chevron at its end; what is known of it; then
  * one option per way to import it, side by side: save it as a new record,
  * use one of the existing records it could merge into, or, on a line of its
  * own, don't add it; then, for a Patient or a Practitioner, a link
- * that opens the existing-record picker, whose record, once picked, is one
+ * that opens the record picker, whose record, once picked, is one
  * of the options, selected. Its edge is the warning colour while nothing is
  * chosen. Its list holds which record the picker is open for and shows the
  * picker.

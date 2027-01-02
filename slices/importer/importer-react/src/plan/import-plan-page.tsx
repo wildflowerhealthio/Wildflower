@@ -1,5 +1,5 @@
 // oxlint-disable import/max-dependencies -- the page lays out its parts, each a file of its own, over the records titled once for them
-import type { RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
+import { ImportPlan, type RequestedSettings } from '@wildflowerhealthio/importer-core/domain'
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import type { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
@@ -29,10 +29,10 @@ interface ImportPlanPageProps {
   readonly requestedSettings: RequestedSettings.Type
   /** Whether the plan shown was read under `requestedSettings`: Import waits while it is read again. */
   readonly settingsStatus: SettingsStatus
-  /** How many of the reviewer's choices the last read again could not keep. */
-  readonly choicesNotKept: number
-  /** How many of the reviewer's edits the last read again did not keep. */
-  readonly editsNotKept: number
+  /** How many of the reviewer's choices the last read again could not carry over. */
+  readonly choicesNotCarriedOver: number
+  /** How many of the reviewer's edits the last read again did not carry over. */
+  readonly editsNotCarriedOver: number
 }
 
 /**
@@ -44,7 +44,7 @@ interface ImportPlanPageProps {
  * the page shows. While the files are read again under changed settings
  * the plan under review stays and Import waits; a file set's
  * action-required notes, settings that were not applied, choices a read
- * again could not keep, and edits it did not keep, are said in the Import
+ * again could not carry over, and edits it did not carry over, are said in the Import
  * these records section, above the write bar. A card of a record that
  * needs a decision and a row of a record decided automatically each open
  * their record's sheet, which the {@link RecordSheetHost} around them
@@ -56,8 +56,8 @@ const ImportPlanPage = ({
   writeFailure,
   requestedSettings,
   settingsStatus,
-  choicesNotKept,
-  editsNotKept,
+  choicesNotCarriedOver,
+  editsNotCarriedOver,
 }: ImportPlanPageProps): JSX.Element => {
   const writeInFlight = useWriteInFlight()
   const { startOver } = useImportActions()
@@ -67,7 +67,11 @@ const ImportPlanPage = ({
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   return (
     <section aria-label={IMPORT_PLAN_LABEL} className={styles['import-plan-page']}>
-      <SummaryCard totals={review.totals} batch={review} />
+      <SummaryCard
+        totals={review.totals}
+        batch={review}
+        recordsToDecide={ImportPlan.keysToDecide(review.plan).length}
+      />
       <RecordSheetHost
         review={review}
         referencedRecords={referencedRecords}
@@ -79,8 +83,8 @@ const ImportPlanPage = ({
           review={review}
           writeFailure={writeFailure}
           settingsStatus={settingsStatus}
-          choicesNotKept={choicesNotKept}
-          editsNotKept={editsNotKept}
+          choicesNotCarriedOver={choicesNotCarriedOver}
+          editsNotCarriedOver={editsNotCarriedOver}
         />
         <AutomaticChoiceRecords
           review={review}

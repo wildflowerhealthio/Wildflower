@@ -276,7 +276,7 @@ describe('FindCandidates.findCandidatesOnServer', () => {
     ])
   })
 
-  it('should read no keyless record, whose provisional id is minted', async () => {
+  it('should read no record under a minted provisional id', async () => {
     // Arrange
     const records = groupFileSetRecords([KEYLESS_BINARY]).records
 

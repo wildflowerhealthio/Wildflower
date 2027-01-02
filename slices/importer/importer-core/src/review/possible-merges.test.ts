@@ -199,6 +199,44 @@ describe('possibleMergeIntoPicked', () => {
     expect(editedDifferences).toEqual(uneditedDifferences)
   })
 
+  it('should resolve a record whose choice element the server record states in another form, that form standing until the file’s is taken', () => {
+    // Arrange
+    const tyra = fileSetRecordOf(
+      detached(tyraWire('tyra', { deceasedDateTime: '2020-01-01' })),
+      'tyra'
+    )
+    const storedAlive = stored({ ...tyraWire('tyra'), deceasedBoolean: false, id: 'p-1' })
+    const plan = planOf(
+      [tyra],
+      serverHolding([[RecordKeyed.keyOf(tyra), exactMatches(storedAlive)]])
+    )
+    const deceasedWrittenBy = (decided: ImportPlan.Type): object | null =>
+      PlanResolution.writtenOf(resolvedOf(resolutionOf(decided), tyra)).pipe(
+        Option.map((written) =>
+          written.resourceType === 'Patient'
+            ? { boolean: written.deceasedBoolean, hasDateTime: written.deceasedDateTime !== null }
+            : null
+        ),
+        Option.getOrNull
+      )
+
+    // Act
+    const taken = ImportPlan.choose(
+      plan,
+      [RecordKeyed.keyOf(tyra)],
+      RecordChoice.MergeIntoExistingRecord({
+        existing: storedAlive,
+        fieldsTaken: HashSet.make('deceasedDateTime'),
+      })
+    )
+
+    // Assert — as suggested nothing is written: the server record stands as it is
+    expect([deceasedWrittenBy(plan), deceasedWrittenBy(taken)]).toEqual([
+      null,
+      { boolean: null, hasDateTime: true },
+    ])
+  })
+
   it('should give nothing for a record the plan holds no entry for', () => {
     // Arrange
     const plan = planOf([first])

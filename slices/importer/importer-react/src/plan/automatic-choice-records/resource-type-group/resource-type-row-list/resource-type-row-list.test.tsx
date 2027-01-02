@@ -37,7 +37,7 @@ const showMoreNames = (): readonly string[] =>
 /** `review` after `event`, as the Review machine makes it. */
 const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
   const outcome = ReviewMachine.apply({
-    state: { review, choicesNotKept: [], editsNotKept: [] },
+    state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     event,
   })
   if (outcome._tag !== 'Continues') throw new Error('A choice continues the review')

@@ -32,7 +32,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isServerManaged = (key: string): boolean =>
   (SERVER_MANAGED_META_FIELDS as readonly string[]).includes(key)
 
-/** Whether a wire value says anything: neither absent, `null`, nor an empty list. */
+/** Whether a wire value says anything: neither absent, `null`, nor an empty list, which FHIR JSON never writes. */
 const hasValue = (value: unknown): boolean =>
   value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)
 
@@ -100,6 +100,7 @@ const encodedFieldsOf = (
 
 export {
   encodedFieldsOf,
+  hasValue,
   normalizedEncode,
   normalizedFieldsOf,
   SERVER_MANAGED_META_FIELDS,

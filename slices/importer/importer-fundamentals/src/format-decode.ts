@@ -14,10 +14,11 @@
  * `decodeFileSet` keys resources within *one* set — DICOM's fixed `patient`,
  * HAR's per-archive `har-entry-<index>` — because that is all it can see, while
  * the import plan reads the file-set records of every file set of the batch together,
- * and a file-set record's batch-scoped key is the batch-scoped key a keyless record's
- * `RecordKey` and the reviewer's choices fall back to. Prefixing by the set's
- * first picked file is what keeps those keys distinct across sets, so one
- * file's keyless record is never taken for another's.
+ * and a file-set record's batch-scoped key is what the `RecordKey` of a record
+ * with no source record id or source URL, and the reviewer's choices, fall
+ * back to. Prefixing by the set's first picked file is what keeps those keys
+ * distinct across sets, so one file's such record is never taken for
+ * another's.
  *
  * @packageDocumentation
  */

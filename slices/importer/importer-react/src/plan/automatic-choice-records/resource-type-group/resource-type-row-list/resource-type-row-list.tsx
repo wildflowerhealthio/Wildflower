@@ -30,7 +30,8 @@ interface ShowMoreItemProps {
 /**
  * An item of the list holding "Show N more", under the rows it shows more of.
  * The last page takes it away, so focus moves to the choice of the first row
- * shown in its place.
+ * shown in its place, or to its title for one with no choice, which a
+ * same-person question asks about.
  */
 const ShowMoreItem = ({ moreCount, onShowMore }: ShowMoreItemProps): JSX.Element => {
   const itemRef = useRef<HTMLLIElement>(null)
@@ -38,7 +39,10 @@ const ShowMoreItem = ({ moreCount, onShowMore }: ShowMoreItemProps): JSX.Element
     const list = itemRef.current?.parentElement
     const place = Array.from(list?.children ?? []).findIndex((item) => item === itemRef.current)
     flushSync(onShowMore)
-    if (itemRef.current === null) list?.children.item(place)?.querySelector('select')?.focus()
+    if (itemRef.current !== null) return
+    const firstShown = list?.children.item(place)
+    const choiceOrTitle = firstShown?.querySelector('select') ?? firstShown?.querySelector('button')
+    choiceOrTitle?.focus()
   }
   return (
     <li ref={itemRef} className={styles['resource-type-row-list__item']}>

@@ -12,6 +12,8 @@ type ConfirmDialogProps = {
   readonly children: ReactNode
   /** The confirm button's label — the action's verb (`Revoke`, `Disable`). */
   readonly confirmLabel: string
+  /** The label of the button that says no: `Cancel` unless given. */
+  readonly cancelLabel?: string
   /** Paint the confirm button red, for an action that takes something away. */
   readonly destructive?: boolean
   /**
@@ -44,6 +46,7 @@ const ConfirmDialog = ({
   title,
   children,
   confirmLabel,
+  cancelLabel = 'Cancel',
   destructive = false,
   pending,
   confirmText,
@@ -81,7 +84,7 @@ const ConfirmDialog = ({
           {confirmLabel}
         </button>
         <button type="button" className="button-2 outline" onClick={onCancel}>
-          Cancel
+          {cancelLabel}
         </button>
       </div>
     </Dialog>

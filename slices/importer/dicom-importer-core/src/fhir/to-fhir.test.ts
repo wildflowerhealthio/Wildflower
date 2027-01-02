@@ -6,7 +6,7 @@ import {
   type ImagingStudy,
   type ServiceRequest,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
+import { DecodedRecord, DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -19,6 +19,7 @@ import {
   imagingStudyKeyOf,
   orderedInstances,
   patientKeyOf,
+  STUDY_FILE_SET_SCOPED_KEYS,
   studyIdentifiersOf,
   studySeries,
   toFhirResources,
@@ -105,7 +106,9 @@ describe('toFhirResources', () => {
         (header) => {
           const run1 = Effect.runSync(toFhirResources(oneFileStudy(header), SETTINGS))
           const run2 = Effect.runSync(toFhirResources(oneFileStudy(header), SETTINGS))
-          expect(run1.map(DecodedResource.keyOf)).toEqual(run2.map(DecodedResource.keyOf))
+          expect(run1.map(DecodedResource.firstIdentifierWireOf)).toEqual(
+            run2.map(DecodedResource.firstIdentifierWireOf)
+          )
           expect(run1).toEqual(run2)
         }
       ),
@@ -126,7 +129,8 @@ describe('toFhirResources', () => {
             Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded>,
           ])[] =>
             Effect.runSync(toFhirResources(oneFileStudy({ ...header, patientId }), SETTINGS)).map(
-              (resource) => [resource.resourceType, DecodedResource.keyOf(resource)] as const
+              (resource) =>
+                [resource.resourceType, DecodedResource.firstIdentifierWireOf(resource)] as const
             )
           const [firstPatient, ...firstRest] = keysOf(firstPatientId)
           const [secondPatient, ...secondRest] = keysOf(secondPatientId)
@@ -413,19 +417,40 @@ describe('record keys', () => {
     ])
   })
 
-  it('keys a Patient named only by name under its name and birth date', () => {
+  it('identifies a Patient named only by name by its name and a valid birth date, and by nothing without one', () => {
     const keyOf = (
       overrides: Partial<DicomHeader.Type>
     ): Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded> =>
       patientKeyOf(minimalHeader({ patientId: undefined, ...overrides }))
     const system = DicomIdentifierSystem.PatientNameBirthDate
     expect(keyOf({})).toEqual(Option.some({ system, value: 'Doe John, 1980-01-01' }))
-    expect(keyOf({ patientBirthDate: '19800230' })).toEqual(
-      Option.some({ system, value: 'Doe John' })
+    expect(keyOf({ patientBirthDate: '19800230' })).toEqual(Option.none())
+    expect(keyOf({ patientBirthDate: undefined })).toEqual(Option.none())
+  })
+
+  // A name alone identifies nobody: two patients of one name would be taken
+  // as one with nobody asked. The study's Patient is still made, and its
+  // records name it by its file-set-scoped key.
+  it('writes a Patient named by a name alone with no identifier, its study naming it by its file-set-scoped key', () => {
+    const { patient, serviceRequest, imagingStudy } = resourcesOfHeader(
+      minimalHeader({ patientId: undefined, patientBirthDate: undefined })
     )
-    expect(keyOf({ patientBirthDate: undefined })).toEqual(
-      Option.some({ system, value: 'Doe John' })
-    )
+    expect(patient?.identifier).toEqual([])
+    expect(patient?.name.map(({ text }) => text)).toEqual(['Doe John'])
+    const byFileSetScopedKey = {
+      reference: DecodedRecord.literalTo(STUDY_FILE_SET_SCOPED_KEYS.Patient),
+      type: 'Patient',
+      identifier: null,
+      display: 'Doe John',
+    }
+    expect(
+      [imagingStudy?.subject, serviceRequest?.subject].map((subject) => ({
+        reference: subject?.reference,
+        type: subject?.type,
+        identifier: subject?.identifier,
+        display: subject?.display,
+      }))
+    ).toEqual([byFileSetScopedKey, byFileSetScopedKey])
   })
 
   it('keys a ServiceRequest by its Accession Number, typed ACSN, under the ISO OID its issuer names', () => {

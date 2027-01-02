@@ -17,6 +17,7 @@ import {
   type PickedFile,
   FileSetId,
   ProvisionalId,
+  DecodedResource,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Either, FastCheck as fc, HashSet, Option, Schema } from 'effect'
@@ -76,17 +77,20 @@ const fileSetIdOf = (fileName: string): FileSetId.Type<'har'> =>
 
 /**
  * The file-set record of `resource` the file `fileName` brings under
- * `batchScopedKey`, under the provisional id Place gives it
- * (`ProvisionalId.make`): a keyed record's derived from its key, a keyless
- * one's minted as `minted-<fileName>-<batchScopedKey>`.
+ * `batchScopedKey`, its source record id its first identifier, as a FHIR
+ * server or a pharmacy lists its own id first, unless `overrides` says
+ * another, under the provisional id Place gives it (`ProvisionalId.make`):
+ * derived from its source record id, or minted as
+ * `minted-<fileName>-<batchScopedKey>` when it has none.
  */
 const fileSetRecordOf = (
   resource: FhirResourceWithoutId,
   batchScopedKey: string,
   fileName = 'a.har',
   overrides: Partial<FileSetRecord.Parts> = {}
-): FileSetRecord.Type =>
-  FileSetRecord.fromParts({
+): FileSetRecord.Type => {
+  const sourceRecordId = overrides.sourceRecordId ?? DecodedResource.firstIdentifierOf(resource)
+  return FileSetRecord.fromParts({
     fileSetId: fileSetIdOf(fileName),
     fileSetAsOf: Option.none(),
     batchScopedKey: `${fileName}/${batchScopedKey}`,
@@ -94,17 +98,24 @@ const fileSetRecordOf = (
     isImplied: false,
     resource,
     sourceUrl: Option.none(),
-    provisionalId: ProvisionalId.make(resource, () => `minted-${fileName}-${batchScopedKey}`),
+    sourceRecordId,
+    provisionalId: ProvisionalId.make(
+      resource.resourceType,
+      sourceRecordId,
+      () => `minted-${fileName}-${batchScopedKey}`
+    ),
     ...overrides,
   })
+}
 
 /**
- * The key of a record with no key identifier or source URL that the importer
+ * The key of a record with no source record id or source URL that the importer
  * assigned `batchScopedKey`, for a record a test needs no file-set record of.
  */
 const keyByBatchScopedKey = (batchScopedKey: string): RecordKey.Type =>
   RecordKey.make({
-    resource: detached({ resourceType: 'Binary', contentType: 'text/plain' }),
+    resourceType: 'Binary',
+    sourceRecordId: Option.none(),
     sourceUrl: Option.none(),
     batchScopedKey,
   })
@@ -367,6 +378,7 @@ const planHolding = (
     externalReferenceTargetMatches: LogicalReferenceMap.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
+    samePersonQuestions: [],
   })
 }
 
@@ -418,6 +430,7 @@ const samplePlan = (): ImportPlan.Type => {
     externalReferenceTargetMatches: LogicalReferenceMap.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
+    samePersonQuestions: [],
   })
 }
 
@@ -484,9 +497,15 @@ const tyraSearchResultArbitrary: fc.Arbitrary<ResourceMatch.SearchResult> = fc.o
     fc.record({
       resource: storedTyraArbitrary,
       basis: fc.constantFrom(
-        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
-        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
-        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.GivenOnly() })
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+        }),
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyOnly(),
+        }),
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.GivenOnly(),
+        })
       ),
     }),
     5

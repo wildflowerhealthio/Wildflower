@@ -12,16 +12,17 @@ import {
   type MatchGrade,
   EvidenceOfDifferentEntities,
 } from '@wildflowerhealthio/fhir-r4/clients'
-import { ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import { ExistingRecord, type RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import {
   type PlanResolution,
   PlanTotals,
   type ReferenceTarget,
+  type SetAsideReason,
 } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { Array as Arr, Data, Match, Option, String as Str, Struct } from 'effect'
+import { Array as Arr, Data, Match, Option, pipe, Predicate, String as Str, Struct } from 'effect'
 
 import type { ChoiceChangeConfirmScope } from '../choice-change-confirm-scope.ts'
 import type * as ExistingRecordQuery from '../existing-picker/existing-record-query.ts'
@@ -97,9 +98,13 @@ const writeFailureMessage = (failure: WriteFailure.Type): string =>
 
 /**
  * The heading over the records a reviewer decides: the summary card's count
- * of them and their section. It counts by `needsDecision`, not by a label.
+ * of them and their section. It counts by `needsDecision`, not by a label,
+ * and the card's other counts leave those records out.
  */
 const NEEDS_A_DECISION_HEADING = 'Needs a decision'
+
+/** How the records a sentence names are joined: "Tyra Banks from b.har and Tyra Banks from c.har". */
+const recordList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
 
 /** `count` beside `noun`, singular for one, else `nouns` (`noun` + "s" by default). */
 const countOf = (count: number, noun: string, nouns = `${noun}s`): string =>
@@ -109,22 +114,26 @@ const countOf = (count: number, noun: string, nouns = `${noun}s`): string =>
 const summaryTitle = (records: number, files: number): string =>
   `${countOf(records, 'record')} from ${countOf(files, 'file')}`
 
-/** Under the Needs a decision count: how many records still have no choice. */
-const openLine = (open: number): string => `${open} open`
+/**
+ * Under the Needs a decision count: how many records a decision is still
+ * to be made at (`ImportPlan.keysToDecide`), so a record combined into one
+ * of them is not counted again.
+ */
+const openLine = (recordsToDecide: number): string => `${recordsToDecide} open`
 
 /** How many records of `counts` carry `label`, and its count word ({@link LABEL_WORDING}): "12 new". */
 const labelPartOf = (counts: PlanTotals.Counts, label: PlanResolution.Label): string =>
   `${counts.byLabel[label]} ${LABEL_WORDING[label].countWord}`
 
 /**
- * What `counts` says of each label: "12 new", "2 updated", "55 linked", then
- * what is not added, not needed and open, each part only when it counts a
- * record.
+ * What `counts` says of each of its labels: "12 new", "2 updated", "55
+ * linked", then what is not added, not needed, combined and open, each part
+ * only when it counts a record.
  */
 const labelPartsOf = (counts: PlanTotals.Counts): readonly string[] =>
-  Struct.keys(LABEL_WORDING)
-    .filter((label) => counts.byLabel[label] > 0)
-    .map((label) => labelPartOf(counts, label))
+  Struct.keys(LABEL_WORDING).flatMap((label) =>
+    counts.byLabel[label] === 0 ? [] : [labelPartOf(counts, label)]
+  )
 
 /** How many records `counts` counts: "69 records". The write bar's first line, over the plan's counts. */
 const recordCountLine = (counts: PlanTotals.Counts): string =>
@@ -132,8 +141,8 @@ const recordCountLine = (counts: PlanTotals.Counts): string =>
 
 /**
  * A file set's status line: "69 records · 12 new · 2 updated · 55 linked",
- * then what is not added, not needed and open, each part only when it counts
- * a record.
+ * then what is not added, not needed, combined and open, each part only when
+ * it counts a record.
  */
 const fileSetLine = (counts: PlanTotals.Counts): string =>
   [recordCountLine(counts), ...labelPartsOf(counts)].join(' · ')
@@ -186,19 +195,23 @@ const selectRecordTitle = (record: RecordToSelect): string =>
   `${selectRecordLead(record)} ${record.fileTitle}`
 
 /**
- * The write bar's action beside a waiting Import while a record has no
- * choice, which scrolls to the first such record: "2 records need a
- * decision".
+ * The write bar's action beside a waiting Import while a decision is still
+ * to be made, which scrolls to the first: "2 decisions to make". It counts
+ * decisions (`ImportPlan.keysToDecide`), not records: one same-person
+ * question is one decision about several.
  */
-const needsADecisionLabel = (undecided: number): string =>
-  `${countOf(undecided, 'record')} ${undecided === 1 ? 'needs' : 'need'} a decision`
+const decisionsToMakeLabel = (decisions: number): string =>
+  `${countOf(decisions, 'decision')} to make`
 
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
-  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient, one for a patient who is not a certain match or a Patient with another birth date, or named no Patient record.'
+  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient, one for a patient who is not a certain match or a person with another birth date or name, are similar to another imported record that matched an existing one, or named no Patient record.'
 
 /** Why a clinical record that names no patient needs a decision, on its card and in its sheet. */
 const NAMES_NO_PATIENT = 'names no Patient record'
+
+/** Why a person no existing record matches needs a decision: one matches another imported record that may be the same person. */
+const SIMILAR_IMPORTED_HAS_MATCH = 'similar to another imported record that has a match'
 
 /**
  * Why a record needs a decision, as its card's meta line says it: it has
@@ -206,7 +219,9 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  * identity match is another entity's (`IdentityMatchOfDifferentEntity`,
  * holding that evidence), its one identity match is a record of a patient
  * who is not certainly its own (`IdentityMatchOfPatientNotCertain`), it is a
- * clinical record that names no patient (`NoPatientNamed`), or existing
+ * clinical record that names no patient (`NoPatientNamed`), existing
+ * records match another imported record it may be one person with, and none
+ * it (`SimilarImportedHasMatch`), or existing
  * records match it by name only (`NameMatches`,
  * with the identity fields the incoming record states that no match
  * differs on). `IdentityMatches` and `IdentityMatchOfDifferentEntity` also
@@ -224,6 +239,8 @@ type DecisionReason = Data.TaggedEnum<{
   IdentityMatchOfPatientNotCertain: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoPatientNamed: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  SimilarImportedHasMatch: Record<never, never>
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
 }>
 
@@ -233,12 +250,14 @@ const DecisionReason = Data.taggedEnum<DecisionReason>()
  * What a card says of a record's one identity match there is evidence is
  * another entity's: "identifier match, but another patient" for a record of
  * another patient, "identifier match, but another birth date" for a Patient
- * born on another day.
+ * born on another day, "identifier match, but another name" for a person
+ * whose names are at odds with the record's.
  */
 const identityMatchOfDifferentEntityText: (evidence: EvidenceOfDifferentEntities.Type) => string =
   EvidenceOfDifferentEntities.$match({
-    OfDifferentPatients: () => 'identifier match, but another patient',
-    BornOnDifferentDays: () => 'identifier match, but another birth date',
+    PatientsAtOdds: () => 'identifier match, but another patient',
+    BirthDatesAtOdds: () => 'identifier match, but another birth date',
+    NamesAtOdds: () => 'identifier match, but another name',
   })
 
 /** What a card says of a record's one identity match whose patient is not certainly the record's own. */
@@ -253,7 +272,8 @@ const IDENTITY_MATCH_OF_PATIENT_NOT_CERTAIN =
  * match, but another birth date" for one there is evidence is another
  * entity's, "identifier match, but its patient is not a certain match" for
  * one whose patient is not certainly the record's own, "names no Patient
- * record" for one that names no patient,
+ * record" for one that names no patient, "similar to another imported record
+ * that has a match" for one only another record's matches are offered for,
  * "N name matches" and the fields they agree on, when any, for a record
  * matched by name only; "N name matches" too after an identity match's
  * part, when existing records also match the record by name only; the
@@ -287,6 +307,7 @@ const decisionMetaLine = ({
         referredText(referrers),
       ],
       NoPatientNamed: () => [NAMES_NO_PATIENT, referredText(referrers)],
+      SimilarImportedHasMatch: () => [SIMILAR_IMPORTED_HAS_MATCH, referredText(referrers)],
       NameMatches: ({ count, sameFields }) => [
         nameMatchesText(count),
         referredText(referrers),
@@ -349,6 +370,13 @@ const SAVE_AS_NEW_LABEL = 'Save as a new record'
 
 /** The radio label of an existing record's option. */
 const USE_EXISTING_LABEL = 'Use this existing record'
+
+/** An imported record as a sentence names it: "Tyra Ashford from lifelabs.pdf". */
+const recordFromFileText = ({ title, fileTitle }: Omit<RecordToSelect, 'resourceType'>): string =>
+  `${title} from ${fileTitle}`
+
+/** The heading over the records combined into a kept record, on its card and in its sheet. */
+const COMBINED_INTO_THIS_HEADING = 'Combined into this record'
 
 /** The radio label of the line that leaves the record out. */
 const DONT_ADD_LABEL = "Don't add"
@@ -421,14 +449,14 @@ const dontAddOutcome = ({
     ? Option.none()
     : Option.some(
         Match.value({
-          isKeyed: Option.isSome(stub.keyIdentifier),
+          hasIdentifier: Option.isSome(stub.identifier),
           quoted: Option.map(stub.display, (display) => `“${display}”`),
         }).pipe(
           Match.when(
-            { isKeyed: true, quoted: Option.isSome },
+            { hasIdentifier: true, quoted: Option.isSome },
             ({ quoted }) => `${keep} a reference to ${quoted.value} by identifier only`
           ),
-          Match.when({ isKeyed: true }, () => `${keep} a reference by identifier only`),
+          Match.when({ hasIdentifier: true }, () => `${keep} a reference by identifier only`),
           Match.when(
             { quoted: Option.isSome },
             ({ quoted }) => `${keep} the display ${quoted.value} with no reference`
@@ -465,10 +493,27 @@ const DECIDED_AUTOMATICALLY_HEADING = 'Decided automatically'
 /**
  * The line under the Decided automatically heading: "47 records. Matched by
  * identifier, or with no similar existing record. Change any; changes are
- * listed first."
+ * listed first." Then how many more are listed there that a same-person
+ * question's answer combines, when any: "3 more are listed here but not
+ * decided automatically: your answer above combines them."
  */
-const decidedAutomaticallyLine = (records: number): string =>
-  `${countOf(records, 'record')}. Matched by identifier, or with no similar existing record. Change any; changes are listed first.`
+const decidedAutomaticallyLine = ({
+  records,
+  combinedByAnswer,
+}: {
+  /** How many are listed that were decided automatically. */
+  readonly records: number
+  /** How many more are listed that a same-person question's answer combines. */
+  readonly combinedByAnswer: number
+}): string => {
+  const automatic = `${countOf(records, 'record')}. Matched by identifier, or with no similar existing record. Change any; changes are listed first.`
+  if (combinedByAnswer === 0) return automatic
+  const [are, them] = combinedByAnswer === 1 ? ['is', 'it'] : ['are', 'them']
+  const byAnswer = `${are} listed here but not decided automatically: your answer above combines ${them}.`
+  return records === 0
+    ? `${countOf(combinedByAnswer, 'record')} ${byAnswer}`
+    : `${automatic} ${combinedByAnswer} more ${byAnswer}`
+}
 
 /** The heading of the people the other records reference. */
 const PEOPLE_HEADING = 'Patient and Practitioner'
@@ -541,7 +586,8 @@ const RESET_LABEL = 'Reset'
 /**
  * What a row's choice (`RowChoiceSelect`) is filled with while nothing is
  * chosen; never shown on a row, since a record decided automatically always
- * has a choice.
+ * has a choice. A record's sheet says it of a record it references that
+ * nothing is decided for.
  */
 const SELECT_PLACEHOLDER = 'Select…'
 
@@ -566,6 +612,11 @@ const LABEL_WORDING = {
     isCountedOnSummaryCard: false,
     referencedState: 'Not needed',
   },
+  CombinedIntoNewRecord: {
+    countWord: 'combined',
+    isCountedOnSummaryCard: false,
+    referencedState: 'Combined',
+  },
   Open: { countWord: 'open', isCountedOnSummaryCard: false, referencedState: SELECT_PLACEHOLDER },
 } as const satisfies { readonly [Label in PlanResolution.Label]: LabelWording }
 
@@ -579,6 +630,23 @@ type SummaryCardLabel = {
 /** Whether the summary card counts the records that carry `label`. */
 const isCountedOnSummaryCard = (label: PlanResolution.Label): label is SummaryCardLabel =>
   LABEL_WORDING[label].isCountedOnSummaryCard
+
+/**
+ * Under the summary card's counts: the records of `counts` that none of them
+ * counts, "2 not added, 3 not needed", each part only when it
+ * counts a record; `None` when every record is in one of the card's counts.
+ */
+const outsideSummaryCountsLine = (counts: PlanTotals.Counts): Option.Option<string> =>
+  pipe(
+    Struct.keys(LABEL_WORDING),
+    Arr.filter(Predicate.not(isCountedOnSummaryCard)),
+    Arr.filter((label) => counts.byLabelOutsideNeedsDecision[label] > 0),
+    Arr.map(
+      (label) => `${counts.byLabelOutsideNeedsDecision[label]} ${LABEL_WORDING[label].countWord}`
+    ),
+    Option.liftPredicate(Arr.isNonEmptyArray),
+    Option.map(Arr.join(', '))
+  )
 
 /** The summary card's heading over how many records carry `label`: its count word, capitalised. */
 const summaryHeadingOf = (label: SummaryCardLabel): string =>
@@ -619,30 +687,30 @@ const IDENTITY_MATCH_ADDS_TAG = 'Identifier match · adds an identifier'
 /** The tag of a record no existing record matches. */
 const NO_MATCH_TAG = 'New · no match'
 
+/** The tag of a record a same-person question asks about: the server holds no match, and other records of the import do match. */
+const SIMILAR_IMPORTED_TAG = 'New · similar to others in your files'
+
 /**
  * Said of an implied record that nothing written references,
  * so it is not written whatever its choice.
  */
 const UNNEEDED_LINE = 'Not written: no record written references it'
 
-/**
- * A row's last line: its tag, then, for a record that is not needed,
- * {@link UNNEEDED_LINE}.
- */
+/** A row's last line: its tag, then, for a record that is not needed, {@link UNNEEDED_LINE}. */
 const recordReasonLine = ({
   tag,
   isUnneeded,
 }: {
   readonly tag: string
   readonly isUnneeded: boolean
-}): string => [tag, isUnneeded ? UNNEEDED_LINE : null].filter((part) => part !== null).join(' · ')
+}): string => (isUnneeded ? `${tag} · ${UNNEEDED_LINE}` : tag)
 
 /**
  * A person's row's last line: "a.har · New · no match · referenced by 22
- * records", the referrers only when a record references it. For a person
- * that is not needed, {@link UNNEEDED_LINE} in place of the referrers: none
- * of them is written naming it, so a count of them beside it would say it
- * is referenced where nothing written does.
+ * records", the referrers only when a record references it. For a person that is not needed,
+ * {@link UNNEEDED_LINE} in place of the referrers: none of them is written
+ * naming it, so a count of them beside it would say it is referenced where
+ * nothing written does.
  */
 const personReasonLine = ({
   fileTitle,
@@ -1097,8 +1165,19 @@ const settingsNotAppliedMessage = (
 /** The action that reads again what could not be read: the files under the settings not applied, or the picker's next page. */
 const TRY_AGAIN_LABEL = 'Try again'
 
-/** The chip on a record the reviewer edited, on its row and in its sheet. */
+/** The chip on a record the reviewer edited, on its row, its card and in its sheet. */
 const EDITED_CHIP = 'Edited'
+
+/**
+ * The chip in place of {@link EDITED_CHIP} on an edited record with
+ * records combined into it: its edit is the combined record's JSON, which
+ * combining put together, whether or not the reviewer typed in it.
+ */
+const COMBINED_CHIP = 'Combined'
+
+/** The chip on an edited record with `recordsCombinedIntoIt` records combined into it: {@link COMBINED_CHIP} when any is, else {@link EDITED_CHIP}. */
+const editChipOf = (recordsCombinedIntoIt: number): string =>
+  recordsCombinedIntoIt === 0 ? EDITED_CHIP : COMBINED_CHIP
 
 /** The sheet's link into the editor of a record's JSON, while the record is not edited. */
 const EDIT_JSON_LABEL = 'Edit JSON'
@@ -1125,49 +1204,59 @@ interface ChoiceChangeConfirmWording {
   readonly confirmLabel: string
 }
 
+/** The action of the confirm before a choice change that removes edits. */
+const CHANGE_AND_REMOVE_EDITS_LABEL = 'Change and remove edits'
+
+/** The title of the confirm before a change that removes `editsRemoved` edits: "Remove your edits to 2 records?" */
+const removeEditsQuestion = (editsRemoved: number): string =>
+  `Remove your edits to ${countOf(editsRemoved, 'record')}?`
+
 /**
- * What the confirm says before a choice change removes edits, naming the
- * loss first, and in the plural: an edit can change many fields. For one
- * record's change, "Remove your edits to this record?", "Your edits were made
- * for this record's current choice, so changing it removes them. What
- * you typed will be lost." and **Change and remove edits**. For a change
- * of several records, by how many lose their edits: "Remove your edits to 2
- * records?" and "2 of these records have edits made for their current
- * choice, so changing it removes them. What you typed in them will be
- * lost."; for 1, "Remove your edits to 1 record?" and "1 of these records has
- * edits made for its current choice, so changing it removes them. What
- * you typed in it will be lost." For a change that removes edits of later
- * records into the same existing record, however many records it changes,
- * "Remove your edits to 2 records?" and "Your edits were made for the
- * current choices of their records and of the records before them that
- * update the same existing record, so this change removes them. What you
- * typed will be lost."
+ * What the confirm says before a choice change that removes edits, by what
+ * it asks about (`ChoiceChangeConfirmScope`), naming the loss first, and in
+ * the plural: an edit can change many fields.
+ *
+ * For one record's change, "Remove your edits to this record?", "Your edits
+ * were made for this record's current choice, so changing it removes them.
+ * What you typed will be lost." and **Change and remove edits**. For a
+ * change of several records, by how many lose their edits: "Remove your
+ * edits to 2 records?" and "2 of these records have edits made for their
+ * current choice, so changing it removes them. What you typed in them will
+ * be lost." For a change that removes edits of later records into the same
+ * existing record, however many records it changes, "Your edits were made
+ * for the current choices of their records and of the records before them
+ * that update the same existing record, so this change removes them. What
+ * you typed will be lost." For the answer to a same-person question, "The
+ * combined record is made from your files, so the edits you made to the
+ * records in it are not used. What you typed will be lost." and **Combine
+ * and remove edits**.
  */
-const choiceChangeConfirmWording = (
-  scope: ChoiceChangeConfirmScope,
-  editsRemoved: number
-): ChoiceChangeConfirmWording =>
-  Match.value(scope).pipe(
-    Match.when('Record', () => ({
+const choiceChangeConfirmWording: (scope: ChoiceChangeConfirmScope) => ChoiceChangeConfirmWording =
+  Match.valueTags({
+    Record: () => ({
       title: 'Remove your edits to this record?',
       line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
-      confirmLabel: 'Change and remove edits',
-    })),
-    Match.when('Records', () => ({
-      title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
+      confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
+    }),
+    Records: ({ editsRemoved }) => ({
+      title: removeEditsQuestion(editsRemoved),
       line:
         editsRemoved === 1
           ? '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.'
           : `${editsRemoved} of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost.`,
-      confirmLabel: 'Change and remove edits',
-    })),
-    Match.when('RecordsAndLaterRecords', () => ({
-      title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
+      confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
+    }),
+    RecordsAndLaterRecords: ({ editsRemoved }) => ({
+      title: removeEditsQuestion(editsRemoved),
       line: 'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.',
-      confirmLabel: 'Change and remove edits',
-    })),
-    Match.exhaustive
-  )
+      confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
+    }),
+    SamePersonAnswer: ({ editsRemoved }) => ({
+      title: removeEditsQuestion(editsRemoved),
+      line: 'The combined record is made from your files, so the edits you made to the records in it are not used. What you typed will be lost.',
+      confirmLabel: 'Combine and remove edits',
+    }),
+  })
 
 /** The title of the editor's dialog. */
 const EDIT_TITLE = 'Edit JSON'
@@ -1195,16 +1284,149 @@ const NEW_RECORD_EDIT_CONSEQUENCE =
 const NOT_ADDED_EDIT_CONSEQUENCE =
   "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed."
 
-/** What keeping an edit does to the record, said under its title in its editor, by its effective choice (`RecordReviewed.effectiveChoiceOf`). */
-const editConsequenceOf = (choice: Option.Option<RecordChoice.Type>): string =>
+/**
+ * What keeping an edit does to the record, said under its title in its
+ * editor, by its effective choice (`RecordReviewed.effectiveChoiceOf`). A
+ * record combined into another imported record has no editor, so its choice
+ * is not one of these.
+ */
+const editConsequenceOf = (choice: Option.Option<RecordChoice.Terminal>): string =>
   Option.match(choice, {
     onNone: () => NOT_ADDED_EDIT_CONSEQUENCE,
-    onSome: RecordChoice.match({
+    onSome: Match.valueTags({
       MergeIntoExistingRecord: () => MERGE_EDIT_CONSEQUENCE,
       SaveAsNewRecord: () => NEW_RECORD_EDIT_CONSEQUENCE,
       DontAdd: () => NOT_ADDED_EDIT_CONSEQUENCE,
     }),
   })
+
+/** The heading over the values the combined record's JSON sets aside where the records disagree, on the same-person card. */
+const NOT_USED_HEADING = 'Not used'
+
+/** A value the combined record's JSON sets aside, as shown, and the record that states it, as a sentence names it ({@link recordFromFileText}). */
+interface SetAsideValueText {
+  readonly value: string
+  readonly record: string
+}
+
+/**
+ * Values set aside in a sentence: "male from Tyra Banks from b.har and other
+ * from Tyra Banks from c.har". A name that is the one its record is named by
+ * is said once, as the record: "Tyra Banks from b.har", not "Tyra Banks from
+ * Tyra Banks from b.har".
+ */
+const setAsideValuesText = (
+  field: string,
+  setAside: Arr.NonEmptyReadonlyArray<SetAsideValueText>
+): string =>
+  recordList.format(
+    setAside.map(({ value, record }) =>
+      field === 'name' && record.startsWith(`${value} from `) ? record : `${value} from ${record}`
+    )
+  )
+
+/**
+ * One line of the values the combined record's JSON sets aside: those of
+ * one field set aside for one reason under one value that stands
+ * (`standing`, as shown), from each record that states them.
+ *
+ * - Another value stands, or another extension of the same url: "gender:
+ *   female is used; male from Tyra Banks from b.har is not."
+ * - Another variant of the element stands: "deceasedBoolean: true is used;
+ *   deceasedDateTime 2020-01-01 from Tyra Banks from b.har is not."
+ * - A name another covers: "name: Dr. Tyra Banks is used, and covers T Banks
+ *   from Tyra Banks from b.har.", or, of the name its record is named by,
+ *   "… covers Tyra Banks from b.har."
+ * - A value that means something in its own record only: "contained: … from
+ *   Tyra Banks from b.har is not carried over: it only means something
+ *   inside its own record."
+ *
+ * Several values set aside are listed, "… and other from Tyra Banks from
+ * c.har are not."
+ */
+const valuesSetAsideLine = ({
+  field,
+  reason,
+  standing,
+  setAside,
+}: {
+  readonly field: string
+  /** Why they are set aside: any reason but an identifier's that lacks a system or a value, which {@link identifiersNotAddedLine} says. */
+  readonly reason: Exclude<SetAsideReason, { readonly _tag: 'IdentifierWithoutSystemOrValue' }>
+  readonly standing: string
+  readonly setAside: Arr.NonEmptyReadonlyArray<SetAsideValueText>
+}): string => {
+  const isOne = setAside.length === 1
+  const values = setAsideValuesText(field, setAside)
+  const notUsed = `${values} ${isOne ? 'is' : 'are'} not.`
+  return Match.valueTags(reason, {
+    AnotherValueStands: () => `${field}: ${standing} is used; ${notUsed}`,
+    ExtensionOfSameUrlStands: () => `${field}: ${standing} is used; ${notUsed}`,
+    AnotherVariantStands: ({ standingVariant }) =>
+      `${standingVariant}: ${standing} is used; ${field} ${notUsed}`,
+    CoveredByAnotherEntry: () => `${field}: ${standing} is used, and covers ${values}.`,
+    MeaningfulInItsOwnRecordOnly: () =>
+      isOne
+        ? `${field}: ${values} is not carried over: it only means something inside its own record.`
+        : `${field}: ${values} are not carried over: they only mean something inside their own records.`,
+  })
+}
+
+/** What an identifier set aside lacks, for which the combination neither shows nor writes it. */
+type IdentifierLack = 'system' | 'value' | 'system or value'
+
+/**
+ * The line of the values set aside for identifiers of other records that
+ * lack a system, a value or both, which the combination neither shows nor
+ * writes: "identifier: 12345 from Tyra Banks from b.har is not added: it
+ * has no system."; of several, "… are not added: they have no system."
+ */
+const identifiersNotAddedLine = ({
+  lacking,
+  setAside,
+}: {
+  readonly lacking: IdentifierLack
+  readonly setAside: Arr.NonEmptyReadonlyArray<SetAsideValueText>
+}): string =>
+  setAside.length === 1
+    ? `identifier: ${setAsideValuesText('identifier', setAside)} is not added: it has no ${lacking}.`
+    : `identifier: ${setAsideValuesText('identifier', setAside)} are not added: they have no ${lacking}.`
+
+/** The disclosure under a line of values set aside that shows each value whole, as JSON. */
+const SHOW_VALUES_LABEL = 'Show values'
+
+/** Over the value that stands, as JSON, in a line's disclosure. */
+const USED_VALUE_LABEL = 'Used'
+
+/** Over a value set aside, as JSON, in a line's disclosure: "From Tyra Banks from b.har". */
+const fromRecordLabel = (record: string): string => `From ${record}`
+
+/**
+ * {@link fromRecordLabel} for one of several values of a line one record
+ * states, named by `value` as the line shows it: "From Tyra Banks from
+ * l.har: TYRA BANKS".
+ */
+const fromRecordValueLabel = (record: string, value: string): string =>
+  `${fromRecordLabel(record)}: ${value}`
+
+/** The disclosure that shows the rest of a long list of values set aside: "Show all 7". */
+const showAllLabel = (lines: number): string => `Show all ${lines}`
+
+/** The name of the text field the same-person card edits the combined record's JSON in. */
+const COMBINED_RECORD_JSON_LABEL = 'Combined record JSON'
+
+/**
+ * The title of the confirm asked before the editor
+ * closes over JSON the reviewer changed: by Cancel, Escape, its × or a
+ * click outside it.
+ */
+const LOSE_TYPED_JSON_QUESTION = 'Close and lose what you typed?'
+
+/** Said under {@link LOSE_TYPED_JSON_QUESTION} in the editor: closing leaves the record as it was. */
+const LOSE_TYPED_RECORD_JSON_LINE = 'The record stays as it was, and what you typed will be lost.'
+
+/** The action of the confirm asked before closing over JSON the reviewer changed. */
+const CLOSE_AND_LOSE_LABEL = 'Close and lose changes'
 
 /** The name of the editor's text field. */
 const RECORD_JSON_LABEL = 'Record JSON'
@@ -1249,13 +1471,29 @@ const fieldCannotBeChangedMessage = (
 const IDENTIFIERS_CHANGED_MESSAGE = "The identifiers can't be changed. Put them back as they were."
 
 /**
- * Said of an edit that is JSON but not a record FHIR allows: the field it
- * goes wrong at, by its path, and what was expected there. "The edit is not
- * a valid record. gender: Expected "male" | "female", actual "x"". `path` is
- * empty when it goes wrong at the top.
+ * Said of an edit that is not JSON, with the line it stops being JSON at
+ * when that is known: "The edit is not valid JSON near line 3: look for a
+ * missing comma, quote or bracket." The parser's own words are under
+ * {@link SHOW_DETAILS_LABEL}.
  */
-const editNotValidMessage = (path: string, expectation: string): string =>
-  `The edit is not a valid record. ${path === '' ? '' : `${path}: `}${expectation}`
+const editNotJsonMessage = (line: Option.Option<number>): string =>
+  `The edit is not valid JSON${Option.match(line, {
+    onNone: () => '',
+    onSome: (at) => ` near line ${at}`,
+  })}: look for a missing comma, quote or bracket.`
+
+/**
+ * Said of an edit that is JSON but not a record FHIR allows: the field it
+ * goes wrong at, by its path, "The edit is not a valid record: check
+ * gender.", or, when it goes wrong at the top (`path` empty), "The edit is
+ * not a valid record." What the decoder expected there is under
+ * {@link SHOW_DETAILS_LABEL}.
+ */
+const editNotValidMessage = (path: string): string =>
+  path === '' ? 'The edit is not a valid record.' : `The edit is not a valid record: check ${path}.`
+
+/** The disclosure under why an edit was refused that shows what the parser or decoder said, in its own words. */
+const SHOW_DETAILS_LABEL = 'Show details'
 
 /**
  * Said of an edit that changes the text standing in for values too long to
@@ -1268,20 +1506,20 @@ const shortenedValuesEditedMessage = (paths: readonly string[]): string =>
 
 /**
  * Said, above the write bar, of the reviewer's edits a read again did not
- * keep: "2 edits were not kept: the files were read again under the new
+ * carry over: "2 edits were not kept: the files were read again under the new
  * settings."
  */
-const editsNotKeptLine = (edits: number): string =>
+const editsNotCarriedOverLine = (edits: number): string =>
   `${countOf(edits, 'edit')} ${edits === 1 ? 'was' : 'were'} not kept: the files were read again under the new settings.`
 
 /**
  * Said, above the write bar, of the reviewer's choices a read again could
- * not keep: a record's key changed, the server now holds a record the
- * reviewer chose to save as new, or such a record names no patient without
- * its edit. "2 choices were not kept when
- * the files were read again under the new settings."
+ * not carry over (`carryChoicesOver`): a record's key changed, for example,
+ * or the server now holds a record the reviewer chose to save as new.
+ * "2 choices were not kept when the files were read again under the new
+ * settings."
  */
-const choicesNotKeptLine = (choices: number): string =>
+const choicesNotCarriedOverLine = (choices: number): string =>
   `${countOf(choices, 'choice')} ${choices === 1 ? 'was' : 'were'} not kept when the files were read again under the new settings.`
 
 /** The line under the complete heading: "47 new, 2 updated, 65 linked." */
@@ -1318,8 +1556,24 @@ export {
   CHOOSE_ANOTHER_EXISTING_LABEL,
   chooseExistingForLine,
   chooseExistingHeading,
-  choicesNotKeptLine,
+  COMBINED_RECORD_JSON_LABEL,
+  NOT_USED_HEADING,
+  valuesSetAsideLine,
+  identifiersNotAddedLine,
+  SHOW_VALUES_LABEL,
+  USED_VALUE_LABEL,
+  fromRecordLabel,
+  fromRecordValueLabel,
+  showAllLabel,
+  LOSE_TYPED_JSON_QUESTION,
+  LOSE_TYPED_RECORD_JSON_LINE,
+  CLOSE_AND_LOSE_LABEL,
+  COMBINED_INTO_THIS_HEADING,
+  recordFromFileText,
+  choicesNotCarriedOverLine,
   EDITED_CHIP,
+  COMBINED_CHIP,
+  editChipOf,
   EDIT_JSON_LABEL,
   CHANGE_EDIT_LABEL,
   REMOVE_EDIT_LABEL,
@@ -1336,10 +1590,12 @@ export {
   shortenedValuePlaceholder,
   fieldCannotBeChangedMessage,
   IDENTIFIERS_CHANGED_MESSAGE,
+  editNotJsonMessage,
   editNotValidMessage,
+  SHOW_DETAILS_LABEL,
   shortenedValuesEditedMessage,
   editConsequenceOf,
-  editsNotKeptLine,
+  editsNotCarriedOverLine,
   COMPLETE_HEADING,
   completeLine,
   createAllLabel,
@@ -1387,6 +1643,9 @@ export {
   NO_FIELDS_DIFFER,
   NO_IDENTIFIER,
   NO_MATCH_TAG,
+  SIMILAR_IMPORTED_TAG,
+  countOf,
+  recordList,
   NO_RECORDS_READ_SENTENCE,
   NONE_NEW_OR_UPDATED_SENTENCE,
   NO_REFERENCE_LINE,
@@ -1436,10 +1695,11 @@ export {
   SUGGESTED_CHIP,
   SUMMARY_LABEL,
   skippedAsSameFileLine,
+  outsideSummaryCountsLine,
   summaryHeadingOf,
   summaryTitle,
   TRY_AGAIN_LABEL,
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   UNREADABLE_LINE,
   updatedOnText,
   updateWithImportLabel,
@@ -1468,4 +1728,4 @@ export {
   referenceFieldLabel,
   DISPLAY_ONLY_STATE,
 }
-export type { ChoiceChangeConfirmWording }
+export type { ChoiceChangeConfirmWording, IdentifierLack }

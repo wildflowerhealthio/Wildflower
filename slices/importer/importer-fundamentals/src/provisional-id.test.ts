@@ -1,22 +1,19 @@
-import {
-  type IdentifierAndReference,
-  withForbiddenId,
-} from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type * as Identity from '@wildflowerhealthio/fhir-r4/identity'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
-import { Binary, Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Effect, Schema } from 'effect'
+import { Option, Schema } from 'effect'
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import * as ProvisionalId from './provisional-id.ts'
 
 /**
- * Covers one record's provisional id: where it is written, under the id its key
- * derives or one minted for it, and the literal reference that makes.
+ * Covers one record's provisional id: where it is written, under the id its
+ * source record id derives or one minted for it, and the literal reference
+ * that makes.
  */
 
-// Count every derivation, so a test can pin that a keyed record's id is
-// derived once, when its provisional id is made.
+// Count every derivation, so a test can pin that a record's id is derived
+// once, when its provisional id is made.
 vi.mock('@wildflowerhealthio/fhir-r4/identity', async (importOriginal) => {
   const identity = await importOriginal<typeof Identity>()
   return { ...identity, localResourceId: vi.fn(identity.localResourceId) }
@@ -26,25 +23,9 @@ beforeEach(() => {
   vi.mocked(localResourceId).mockClear()
 })
 
-const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
-const decodeBinary = Schema.decodeUnknown(withForbiddenId(Binary.Schema))
-
-const KEY = { system: 'https://portal.example/patient-id', value: 'pat-7' }
-
-/** A detached Patient whose identifiers are `identifiers`, the first its key when qualified. */
-const patientIdentifiedBy = (
-  ...identifiers: readonly (typeof IdentifierAndReference.IdentifierSchema.Encoded)[]
-): FhirResourceWithoutId =>
-  Effect.runSync(decodePatient({ resourceType: 'Patient', identifier: identifiers }))
-
-/** A detached Patient keyed by `key`. */
-const patientKeyedBy = (
-  key: IdentifierAndReference.QualifiedIdentifierEncoded
-): FhirResourceWithoutId => patientIdentifiedBy(key)
-
-/** A detached Binary: keyless, as every Binary is. */
-const binary = (): FhirResourceWithoutId =>
-  Effect.runSync(decodeBinary({ resourceType: 'Binary', contentType: 'text/plain' }))
+const SOURCE_RECORD_ID: IdentifierAndReference.QualifiedIdentifierType = Schema.decodeSync(
+  IdentifierAndReference.QualifiedIdentifierSchema
+)({ system: 'https://portal.example/patient-id', value: 'pat-7' })
 
 /** A minter that counts: `minted-1`, `minted-2`, …. */
 const countingMinter = (): (() => string) => {
@@ -57,35 +38,29 @@ const countingMinter = (): (() => string) => {
 
 /** A minter for a record that must not mint: it fails the test. */
 const unusedMinter = (): string => {
-  throw new Error('minted an id for a keyed record')
+  throw new Error('minted an id for a record with a source record id')
 }
 
 describe('ProvisionalId.make', () => {
-  it('gives a keyed record the id its key derives, derived once', () => {
-    const patient = patientKeyedBy(KEY)
-    const provisionalId = ProvisionalId.make(patient, unusedMinter)
+  it('gives a record with a source record id the id it derives, derived once', () => {
+    const provisionalId = ProvisionalId.make('Patient', Option.some(SOURCE_RECORD_ID), unusedMinter)
 
-    expect(vi.mocked(localResourceId).mock.calls).toEqual([[KEY.system, 'Patient', KEY.value]])
+    expect(vi.mocked(localResourceId).mock.calls).toEqual([
+      [SOURCE_RECORD_ID.system.href, 'Patient', 'pat-7'],
+    ])
     expect(provisionalId).toEqual(
-      ProvisionalId.Derived({ id: localResourceId(KEY.system, 'Patient', KEY.value) })
+      ProvisionalId.Derived({
+        id: localResourceId(SOURCE_RECORD_ID.system.href, 'Patient', 'pat-7'),
+      })
     )
   })
 
-  // Only `identifier[0]` keys a record: a qualified identifier behind an
-  // unqualified first one names nothing.
-  it('gives each keyless record an id mintId mints, one per record, in entry order', () => {
+  it('gives each record with no source record id an id mintId mints, one per record, in entry order', () => {
     const mintId = countingMinter()
-    const provisionalIds = [
-      binary(),
-      patientKeyedBy(KEY),
-      patientIdentifiedBy({ value: 'unqualified' }, KEY),
-    ].map((resource) => ProvisionalId.make(resource, mintId))
-
-    expect([provisionalIds[0], provisionalIds[2]]).toEqual([
-      ProvisionalId.Minted({ id: 'minted-1' }),
-      ProvisionalId.Minted({ id: 'minted-2' }),
-    ])
-    expect(provisionalIds[1]?._tag).toBe('Derived')
+    expect([
+      ProvisionalId.make('Binary', Option.none(), mintId),
+      ProvisionalId.make('Patient', Option.none(), mintId),
+    ]).toEqual([ProvisionalId.Minted({ id: 'minted-1' }), ProvisionalId.Minted({ id: 'minted-2' })])
   })
 })
 
@@ -94,12 +69,15 @@ describe('ProvisionalId.literalReference', () => {
     expect([
       ProvisionalId.literalReference(
         'Patient',
-        ProvisionalId.make(patientKeyedBy(KEY), unusedMinter)
+        ProvisionalId.make('Patient', Option.some(SOURCE_RECORD_ID), unusedMinter)
       ),
       ProvisionalId.literalReference(
         'Binary',
-        ProvisionalId.make(binary(), () => 'minted-1')
+        ProvisionalId.make('Binary', Option.none(), () => 'minted-1')
       ),
-    ]).toEqual([`Patient/${localResourceId(KEY.system, 'Patient', KEY.value)}`, 'Binary/minted-1'])
+    ]).toEqual([
+      `Patient/${localResourceId(SOURCE_RECORD_ID.system.href, 'Patient', 'pat-7')}`,
+      'Binary/minted-1',
+    ])
   })
 })

@@ -18,8 +18,12 @@ rather than a copy, and what it writes is what the response kinds read.
 
 - `src/response-kinds/customer-response-kind.ts` —
   `…/api/v1/customers/pcid/<uuid>` → one demographic `Patient` per managed
-  person, the holder included, and nothing for the account itself. When the
-  account's `patients` holds exactly one entry, a person, the account's email
+  person, the holder included, and nothing for the account itself. The
+  portal has sent the people two ways, as `customer.patients` and as a
+  top-level `patients` beside `accountInfo`, whose email and phone are not
+  read, since nothing there says whose they are. Where both list people,
+  the `customer`'s are taken. When a `customer`'s
+  `patients` holds exactly one entry, a person, the account's email
   and phone join that person's `telecom` (each once); with any other entry
   beside them (another person, or one that does not decode), they are
   dropped. The account's own name and address are not read.
@@ -115,9 +119,14 @@ rather than a copy, and what it writes is what the response kinds read.
   or `absent`, no reviewer note until a real capture shows how an account
   with no fills is written); the customers
   kind's `shoppers/accounts-managing-one-person` (`managesOnePerson`, the
-  rule that gives the account's email and phone to its one person).
-  `fields-not-read` paths start with the feed (`prescription-status`,
-  `prescription-history`, `customers`); the prescription-status body's
+  rule that gives the account's email and phone to its one person) and
+  `shoppers/people-by-id` (whether each person has a text `id`, which
+  one the decode keeps does; `LooseCustomerPayload` reads the others).
+  `fieldsNotReadIn` answers `fields-not-read` for a kind: its paths start
+  with the feed (`prescription-status`, `prescription-history`,
+  `customers`), or, for a body the kind cannot read, with
+  `unreadable-<feed>`, and then name every field at the top that starts in lower case, which is how a
+  shape the portal has changed to is learned; the prescription-status body's
   `dispenses` are flattened first, as the decode flattens them, so no key of
   a numeric-keyed wrapper is named.
 - `src/source-questions.ts` — `shoppersSourceQuestions`, the source's

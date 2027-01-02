@@ -29,7 +29,7 @@ import {
   EDITED_CHIP,
   EDIT_JSON_LABEL,
   EDIT_TITLE,
-  editsNotKeptLine,
+  editsNotCarriedOverLine,
   fileSetLine,
   KEEP_EDIT_LABEL,
   RECORD_JSON_LABEL,
@@ -45,13 +45,15 @@ import {
   DONT_ADD_LABEL,
   EXISTING_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
-  needsADecisionLabel,
+  decisionsToMakeLabel,
   identityMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_LABEL,
+  COMBINED_RECORD_JSON_LABEL,
   IMPORT_THESE_RECORDS_HEADING,
   IMPORTING_LABEL,
   IMPORTING_PLAN_KICKER,
+  NEEDS_A_DECISION_HEADING,
   NO_MATCH_TAG,
   NO_RECORDS_READ_SENTENCE,
   NOT_RECOGNISED_LINE,
@@ -81,6 +83,7 @@ import {
   USE_THIS_RECORD_LABEL,
   useRecordLabel,
 } from './plan/wording/plan-text.ts'
+import { SAME_PERSON_QUESTION } from './plan/wording/same-person-question-text.ts'
 import { formatRegistry } from './registry.ts'
 import {
   type CapturedServer,
@@ -314,7 +317,9 @@ describe('ImporterScreen', () => {
         .getAllByRole('listitem')
         .map((file) => file.textContent)
     ).toEqual([
-      `${formatRegistry.har.display.title}portal-session.har${fileSetLine(PlanTotals.makeCounts((label) => (label === 'Create' ? 4 : 0), 0))}`,
+      `${formatRegistry.har.display.title}portal-session.har${fileSetLine(
+        PlanTotals.makeCounts({ ...PlanTotals.ZERO_BY_LABEL, Create: 4 }, PlanTotals.ZERO_BY_LABEL)
+      )}`,
     ])
   })
 
@@ -450,7 +455,7 @@ describe('ImporterScreen', () => {
     const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
     expect(countsIn(summary)['Needs a decision']).toEqual(['1', '1 open'])
     expect(fileLinesIn(summary)).toEqual([['a.har', '4 records · 3 new · 1 open']])
-    expect(screen.getByRole('button', { name: needsADecisionLabel(1) })).toBeDefined()
+    expect(screen.getByRole('button', { name: decisionsToMakeLabel(1) })).toBeDefined()
     expect(writeButton().disabled).toBe(true)
   })
 
@@ -830,6 +835,28 @@ describe('ImporterScreen', () => {
     ])
   })
 
+  it('asks about a Patient with no birth date whose family and given names a stored one has, as a possible match', async () => {
+    // Arrange
+    currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+
+    // Act
+    await readFiles(harOf(tyraBanksHar(SERVER_A, { birthDate: undefined }), 'a.har'))
+
+    // Assert
+    const card = await findManualInspectionRecordCard(
+      'Select a Patient record for Tyra Banks from a.har'
+    )
+    expect({
+      saysWhy:
+        within(card).queryByText(
+          'Not selected · 1 name match · referenced by 2 records · same name'
+        ) !== null,
+      isGradedPossible: within(card).queryByText('possible match') !== null,
+      canImport: !writeButton().disabled,
+    }).toEqual({ saysWhy: true, isGradedPossible: true, canImport: false })
+  })
+
   describe('with two stored namesakes', () => {
     beforeEach(() => {
       currentRunAuthed = routingServer({
@@ -861,7 +888,7 @@ describe('ImporterScreen', () => {
       expect(writeButton().disabled).toBe(true)
 
       // Act
-      await userEvent.click(screen.getByRole('button', { name: needsADecisionLabel(1) }))
+      await userEvent.click(screen.getByRole('button', { name: decisionsToMakeLabel(1) }))
 
       // Assert — the card scrolled to, its first radio focused
       expect(scrollIntoView.mock.contexts).toEqual([card])
@@ -2026,7 +2053,7 @@ describe('ImporterScreen', () => {
       }).toEqual({ row: ['Tyra Banks', '1990-01-02'], written: ['1990-01-02'] })
     })
 
-    it('says above the write bar that a read again did not keep an edit, until the next choice', async () => {
+    it('says above the write bar that a read again did not carry an edit over, until the next choice', async () => {
       // Arrange — a capture and a study, Tyra Banks edited
       currentRunAuthed = routingServer({})
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -2044,14 +2071,14 @@ describe('ImporterScreen', () => {
       const tyraReadAgain = await findRowChoice('Tyra Banks')
       expect({
         row: rowTextOf(tyraReadAgain).slice(0, 2),
-        said: screen.queryByText(editsNotKeptLine(1)) !== null,
+        said: screen.queryByText(editsNotCarriedOverLine(1)) !== null,
       }).toEqual({ row: ['Tyra Banks', '1990-01-02'], said: true })
 
       // Act
       await userEvent.selectOptions(tyraReadAgain, DONT_ADD_LABEL)
 
       // Assert
-      expect(screen.queryByText(editsNotKeptLine(1))).toBeNull()
+      expect(screen.queryByText(editsNotCarriedOverLine(1))).toBeNull()
     })
   })
 
@@ -2060,7 +2087,9 @@ describe('ImporterScreen', () => {
 
     /**
      * Read Tyra Banks off server A with no birth date, and whatever `patient`
-     * adds, so nothing stored matches her: "New · no match".
+     * adds. The stored Tyra is named only as text
+     * ({@link storedTyraNamedInText}), so no search by family finds her:
+     * "New · no match".
      */
     const readUndatedTyra = async (patient: object = {}): Promise<HTMLSelectElement> => {
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -2072,8 +2101,9 @@ describe('ImporterScreen', () => {
       // Arrange — Tyra stored off server B, born 1990-01-02, with a phone
       // number; the capture gives her a gender (a gap) and another phone
       // number (an overwrite)
-      currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
+      currentRunAuthed = routingServer({ stored: [storedTyraNamedInText] })
       const tyra = await readUndatedTyra({
+        name: [{ text: 'Tyra Banks' }],
         gender: 'female',
         telecom: [{ system: 'phone', value: '555-0199' }],
       })
@@ -2165,7 +2195,7 @@ describe('ImporterScreen', () => {
           { system: `${SERVER_B.baseUrl}/Patient`, value: SERVER_B.patientId },
           { system: `${SERVER_A.baseUrl}/Patient`, value: SERVER_A.patientId },
         ],
-        name: [{ family: 'Banks', given: ['Tyra'] }],
+        name: [{ text: 'Tyra Banks' }],
         birthDate: '1990-01-02',
         gender: 'female',
         telecom: [{ system: 'phone', value: '555-0100' }],
@@ -2294,7 +2324,7 @@ describe('ImporterScreen', () => {
 
     it('leaves the choice as it was on Cancel and on Escape, and puts focus back on its link', async () => {
       // Arrange
-      currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
+      currentRunAuthed = routingServer({ stored: [storedTyraNamedInText] })
       const tyra = await readUndatedTyra()
 
       // Act — pick her, then cancel
@@ -2324,7 +2354,7 @@ describe('ImporterScreen', () => {
     it('says no record matches a search that finds none, and says so when a search fails', async () => {
       // Arrange — a name search answers 500
       currentRunAuthed = routingServer({
-        stored: [storedTyraOffB],
+        stored: [storedTyraNamedInText],
         failSearch: ({ form }) => form.get('name') === 'Broken',
       })
       const tyra = await readUndatedTyra()
@@ -2351,7 +2381,7 @@ describe('ImporterScreen', () => {
 
     it('finds a stored Patient by name, birth date and identifier', async () => {
       // Arrange
-      currentRunAuthed = routingServer({ stored: [storedTyraOffB, ashford, okafor] })
+      currentRunAuthed = routingServer({ stored: [storedTyraNamedInText, ashford, okafor] })
       const tyra = await readUndatedTyra()
       await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
       const picker = pickerDialog()
@@ -2401,9 +2431,9 @@ describe('ImporterScreen', () => {
       })
     })
 
-    it('keeps a record merged into an existing record picked merged into it once a study is read again under another time zone', async () => {
+    it('keeps a record merged into an existing record picked combined into it once a study is read again under another time zone', async () => {
       // Arrange — Tyra with no birth date beside a study, merged into the stored Tyra picked
-      currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
+      currentRunAuthed = routingServer({ stored: [storedTyraNamedInText] })
       render(<ImporterScreen />, { wrapper: withQueryClient })
       await readFiles([
         harOf(tyraBanksHar(SERVER_A, { birthDate: undefined }), 'a.har'),
@@ -2433,16 +2463,16 @@ describe('ImporterScreen', () => {
       expect(
         writes()
           .filter((write) => write.url.includes('/Patient/'))
-          .map((write) => [write.url, writtenResourceOf(JSON.parse(write.body)).name[0]?.family])
-          .filter(([, family]) => family === 'Banks')
-      ).toEqual([['/Patient/s-b', 'Banks']])
+          .map((write) => [write.url, writtenResourceOf(JSON.parse(write.body)).name[0]?.text])
+          .filter(([, name]) => name === 'Tyra Banks')
+      ).toEqual([['/Patient/s-b', 'Tyra Banks']])
       expect(writtenStudies().map(({ started }) => started)).toEqual([STARTED_AT_NOON_IN_CHATHAM])
     })
 
     it('takes a record picked while the files are read again, and keeps it on the plan read again', async () => {
       // Arrange — Tyra with no birth date beside a study, the existing records
       // listed once, then every run held
-      currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
+      currentRunAuthed = routingServer({ stored: [storedTyraNamedInText] })
       let planRunner: RunAuthed = currentRunAuthed
       currentRunPlan = (effect, options) => planRunner(effect, options)
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -2491,7 +2521,7 @@ describe('ImporterScreen', () => {
 
     it('resets a row merged into a record picked back to its suggestion, the record no longer offered', async () => {
       // Arrange
-      currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
+      currentRunAuthed = routingServer({ stored: [storedTyraNamedInText] })
       const tyra = await readUndatedTyra()
       await userEvent.click(pickerLink(tyra, USE_EXISTING_LINK_LABEL))
       const picker = pickerDialog()
@@ -2509,6 +2539,96 @@ describe('ImporterScreen', () => {
         DONT_ADD_LABEL,
       ])
       expect(pickerLink(tyra, USE_EXISTING_LINK_LABEL)).toBeDefined()
+    })
+  })
+
+  describe('several imported records of one person', () => {
+    stubNativeDialogPerTest()
+
+    /** Tyra captured off three servers: each capture states a field the others lack, and two disagree on her gender. */
+    const threeCaptures = (): readonly File[] => [
+      harOf(tyraBanksHar(SERVER_A, { gender: 'female' }), 'a.har'),
+      harOf(
+        tyraBanksHar(SERVER_B, {
+          gender: 'other',
+          telecom: [{ system: 'phone', value: '555-0100' }],
+        }),
+        'b.har'
+      ),
+      harOf(
+        tyraBanksHar(
+          { baseUrl: 'https://c.example.org/fhir', patientId: 'c-1' },
+          { maritalStatus: { text: 'Married' } }
+        ),
+        'c.har'
+      ),
+    ]
+
+    it('combines three imported Patients said to be one person, written with all three identifiers and the union of their fields, and writes nothing when the files are imported again', async () => {
+      // Arrange — nothing stored
+      currentRunAuthed = routingServer({})
+      render(<ImporterScreen />, { wrapper: withQueryClient })
+      await readFiles(threeCaptures())
+
+      // Act — tick those not ticked already, and answer
+      const card = await screen.findByRole('region', { name: SAME_PERSON_QUESTION })
+      for (const checkbox of within(card).getAllByRole<HTMLInputElement>('checkbox')) {
+        // oxlint-disable-next-line no-await-in-loop -- one click after another, as a reviewer ticks
+        if (!checkbox.checked) await userEvent.click(checkbox)
+      }
+      const seeded: unknown = JSON.parse(
+        within(card).getByLabelText<HTMLTextAreaElement>(COMBINED_RECORD_JSON_LABEL).value
+      )
+      await userEvent.click(within(card).getByRole('button', { name: 'Combine these 3 records' }))
+      const toWrite = statusLine()
+      await userEvent.click(writeButton())
+      await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
+
+      // Assert — one Patient: the first capture's, with what the others add, the earlier gender standing
+      const patients = writes()
+        .filter(isResourceWrite)
+        .filter((write) => write.url.includes('/Patient/'))
+        .map((write) =>
+          Schema.decodeUnknownSync(
+            Schema.Struct({
+              identifier: Schema.Array(Schema.Struct({ value: Schema.String })),
+              gender: Schema.String,
+              telecom: Schema.Array(Schema.Struct({ value: Schema.String })),
+              maritalStatus: Schema.Struct({ text: Schema.String }),
+            })
+          )(JSON.parse(write.body))
+        )
+      expect(seeded).toMatchObject({
+        gender: 'female',
+        telecom: [{ system: 'phone', value: '555-0100' }],
+        maritalStatus: { text: 'Married' },
+      })
+      expect({ toWrite, patients }).toEqual({
+        toWrite: '12 records 10 new · 2 combined',
+        patients: [
+          {
+            identifier: [
+              { value: SERVER_A.patientId },
+              { value: SERVER_B.patientId },
+              { value: 'c-1' },
+            ],
+            gender: 'female',
+            telecom: [{ value: '555-0100' }],
+            maritalStatus: { text: 'Married' },
+          },
+        ],
+      })
+
+      // Act — the same three files again
+      const firstImport = writes().length
+      await readFiles(threeCaptures())
+      await screen.findByRole('region', { name: IMPORT_PLAN_LABEL })
+
+      // Assert — each Patient matches the one written by its own identifier, and nothing is to write
+      expect({ toWrite: statusLine(), written: writes().length - firstImport }).toEqual({
+        toWrite: ALL_SAME_AS_EXISTING_SENTENCE,
+        written: 0,
+      })
     })
   })
 
@@ -2636,8 +2756,10 @@ describe('ImporterScreen', () => {
         within(card).getByRole('checkbox', { name: /^Update with import details/u })
       )
 
-      // Assert
-      expect(countsIn(summary)['Updated']).toEqual(['1'])
+      // Assert — the study is listed under Needs a decision, so it counts there
+      // and not under Updated; its file's line says it is updated
+      expect(countsIn(summary)).toMatchObject({ Updated: ['0'], [NEEDS_A_DECISION_HEADING]: ['1'] })
+      expect(isUpdatedInAFileLine(summary)).toBe(true)
 
       // Act — back on Chatham's clock, where the start is the stored one's
       await setTimeZone('DICOM image I1.dcm', CHATHAM)
@@ -2647,7 +2769,7 @@ describe('ImporterScreen', () => {
       expect(
         within(card).queryByRole('checkbox', { name: /^Update with import details/u })
       ).toBeNull()
-      expect(countsIn(summary)['Updated']).toEqual(['0'])
+      expect(isUpdatedInAFileLine(summary)).toBe(false)
     })
 
     it('sets the time zone of the one DICOM study whose Settings change it, the other study keeping its own', async () => {
@@ -2830,7 +2952,12 @@ describe('ImporterScreen', () => {
       // Act
       await readFiles([
         dicomFile('P1.dcm', { ...STUDY_AT_NOON, PatientID: 'P001', SOPInstanceUID: 'I1' }),
-        dicomFile('P2.dcm', { ...STUDY_AT_NOON, PatientID: 'P002', SOPInstanceUID: 'I2' }),
+        dicomFile('P2.dcm', {
+          ...STUDY_AT_NOON,
+          PatientID: 'P002',
+          PatientName: { family: 'Okoro', given: 'Nadia', text: 'Okoro Nadia' },
+          SOPInstanceUID: 'I2',
+        }),
       ])
       const firstStudy = await screen.findByRole('region', { name: 'DICOM image P1.dcm' })
       const noteText = sharedStudyNote('1.2.3.4.5').text
@@ -3039,6 +3166,12 @@ const storedTyraOffB: Record<string, unknown> = {
   telecom: [{ system: 'phone', value: '555-0100' }],
 }
 
+/** {@link storedTyraOffB} with her name written only as text, which a search by family does not find. */
+const storedTyraNamedInText: Record<string, unknown> = {
+  ...storedTyraOffB,
+  name: [{ text: 'Tyra Banks' }],
+}
+
 /** A result number two laboratories can each give. */
 const SHARED_RESULT_NUMBER = { system: 'https://lab.example/number', value: '9534360' }
 
@@ -3092,7 +3225,7 @@ const MergedPatientWire = Schema.Struct({
   resourceType: Schema.String,
   id: Schema.String,
   identifier: Schema.Array(Schema.Struct({ system: Schema.String, value: Schema.String })),
-  name: Schema.Array(Schema.Struct({ family: Schema.String, given: Schema.Array(Schema.String) })),
+  name: Schema.Array(Schema.Struct({ text: Schema.String })),
   birthDate: Schema.String,
   gender: Schema.String,
   telecom: Schema.Array(Schema.Struct({ system: Schema.String, value: Schema.String })),
@@ -3251,6 +3384,12 @@ const fileLinesIn = (summary: HTMLElement): readonly (readonly string[])[] =>
   within(summary)
     .getAllByRole('listitem')
     .map((item) => [...item.children].map((child) => child.textContent))
+
+/** Whether a file line of the summary card counts one record as updated. */
+const isUpdatedInAFileLine = (summary: HTMLElement): boolean =>
+  fileLinesIn(summary).some((texts) =>
+    texts.some((text) => (text ?? '').split(' · ').includes('1 updated'))
+  )
 
 /** The names of the files staged from this device, by their Remove buttons. */
 const stagedFileNames = (): readonly string[] =>

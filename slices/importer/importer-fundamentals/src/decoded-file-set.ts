@@ -14,10 +14,18 @@ import {
   identifiersOf,
   withPatientReferenceTyped,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, DateTime, Effect, Either, Option, type ParseResult, pipe } from 'effect'
+import {
+  Array as Arr,
+  DateTime,
+  Effect,
+  Either,
+  HashMap,
+  Option,
+  type ParseResult,
+  pipe,
+} from 'effect'
 
-import type * as DecodedRecord from './decoded-record.ts'
-import * as DecodedResource from './decoded-resource.ts'
+import * as DecodedRecord from './decoded-record.ts'
 import type * as FileSetNote from './file-set-note.ts'
 import * as ImpliedRecord from './implied-record.ts'
 import type * as PickedFile from './picked-file.ts'
@@ -104,15 +112,16 @@ const unidentified = <P extends PickedFile.Type>(pickedFile: P): PickedFileIdent
 
 /**
  * One record of a set with its provisional id, decided before anything is
- * chosen for it: a decoded record's file-set-scoped key, resource and source URL
- * (`DecodedRecord.Type` says what each is), or those of an implied record,
- * which no decoder read and Place built because the set's references call
- * for it (`isImplied`).
+ * chosen for it: a decoded record's file-set-scoped key, resource, source URL
+ * and source record id (`DecodedRecord.Type` says what each is), or those of
+ * an implied record, which no decoder read and Place built because the set's
+ * references call for it (`isImplied`).
  */
 interface RecordWithProvisionalId {
   readonly fileSetScopedKey: string
   readonly resource: FhirResourceWithoutId
   readonly sourceUrl: Option.Option<URL>
+  readonly sourceRecordId: Option.Option<IdentifierAndReference.QualifiedIdentifierType>
   readonly provisionalId: ProvisionalId.Type
   readonly isImplied: boolean
 }
@@ -120,8 +129,7 @@ interface RecordWithProvisionalId {
 /**
  * The logical references that name a record of a set, by
  * `LogicalReference.key`, from the set's `resources`: one for each qualified
- * identifier of each keyed record (`DecodedResource.keyIdentifierOf`), its
- * key and every other; none for a keyless record, which no identifier names.
+ * identifier of each record.
  *
  * @remarks
  * A FHIR conditional reference matches a record by any of its identifiers,
@@ -134,25 +142,24 @@ const heldLogicalReferencesOf = (
   resources: readonly FhirResourceWithoutId[]
 ): ReadonlySet<LogicalReference.Key> =>
   new Set(
-    resources
-      .filter((resource) => Option.isSome(DecodedResource.keyIdentifierOf(resource)))
-      .flatMap((resource) =>
-        identifiersOf(resource)
-          .filter(IdentifierAndReference.isQualifiedIdentifier)
-          .map((identifier) =>
-            LogicalReference.key(LogicalReference.make(resource.resourceType, identifier))
-          )
-      )
+    resources.flatMap((resource) =>
+      identifiersOf(resource)
+        .filter(IdentifierAndReference.isQualifiedIdentifier)
+        .map((identifier) =>
+          LogicalReference.key(LogicalReference.make(resource.resourceType, identifier))
+        )
+    )
   )
 
 /** The title of the section a set's implied records are reviewed in, the last of its sections. */
 const IMPLIED_SECTION_TITLE = 'Implied records'
 
 /**
- * Provisional ids: each decoded record beside its provisional id (`ProvisionalId.make`), a keyed
- * record's id derived from its key and a keyless one's minted, in record
- * order, none implied. A record that names its patient by an identifier
- * with no `type` is held naming a Patient by it (`withPatientReferenceTyped`).
+ * Provisional ids: each decoded record beside its provisional id
+ * (`ProvisionalId.make`), derived from its source record id when it has one
+ * and minted when not, in record order, none implied. A record that names
+ * its patient by an identifier with no `type` is held naming a Patient by it
+ * (`withPatientReferenceTyped`).
  *
  * @remarks
  * As a FHIR server processing a transaction bundle first decides the id
@@ -164,14 +171,49 @@ const assignProvisionalIds = (
 ): SectionedList.Type<RecordWithProvisionalId> =>
   SectionedList.map(
     sectionedList,
-    ({ fileSetScopedKey, resource, sourceUrl }): RecordWithProvisionalId => ({
+    ({ fileSetScopedKey, resource, sourceUrl, sourceRecordId }): RecordWithProvisionalId => ({
       fileSetScopedKey,
       resource: withPatientReferenceTyped(resource),
       sourceUrl,
-      provisionalId: ProvisionalId.make(resource, mintId),
+      sourceRecordId,
+      provisionalId: ProvisionalId.make(resource.resourceType, sourceRecordId, mintId),
       isImplied: false,
     })
   )
+
+/**
+ * `recordsWithProvisionalIds` with each reference by a file-set-scoped
+ * literal (`DecodedRecord.literalTo`) of one of them put on that record's
+ * provisional literal (`ProvisionalId.literalReference`), keeping its
+ * `type`, `identifier` and `display`. A literal that names no record of the
+ * set is left as the decoder wrote it.
+ */
+const withFileSetScopedLiteralsPlaced = (
+  recordsWithProvisionalIds: SectionedList.Type<RecordWithProvisionalId>
+): SectionedList.Type<RecordWithProvisionalId> => {
+  const provisionalLiteralByFileSetScopedLiteral = HashMap.fromIterable(
+    SectionedList.rows(recordsWithProvisionalIds).map(
+      ({ fileSetScopedKey, resource, provisionalId }) =>
+        [
+          DecodedRecord.literalTo(fileSetScopedKey),
+          ProvisionalId.literalReference(resource.resourceType, provisionalId),
+        ] as const
+    )
+  )
+  return SectionedList.map(recordsWithProvisionalIds, (record) => ({
+    ...record,
+    resource: ResourceReferences.mapReferences(record.resource, (heldReference) =>
+      pipe(
+        Option.fromNullable(heldReference.reference),
+        Option.flatMap((literal) => HashMap.get(provisionalLiteralByFileSetScopedLiteral, literal)),
+        Option.match({
+          onNone: () => heldReference,
+          onSome: (provisionalLiteral) => ({ ...heldReference, reference: provisionalLiteral }),
+        })
+      )
+    ),
+  }))
+}
 
 /**
  * A logical reference of a set to a record no record of the set is, beside
@@ -214,11 +256,12 @@ const implyingReferencesOf = (
  * Implied records: the section of the implied records the references of
  * `decodedWithIds` call for, `None` when they call for none. Each record is one a logical reference
  * names and no record of the set holds ({@link implyingReferencesOf}), built for
- * its type by `ImpliedRecord.tryFromLogicalReference`, keyed by the
+ * its type by `ImpliedRecord.tryFromLogicalReference`, identified by the
  * reference's identifier and named by its display, under a file-set-scoped key read off
- * the record holding it (`ImpliedRecord.fileSetScopedKeyOf`), and marked implied. Its provisional id is
- * the reference's own (`ProvisionalId.derived`): an implied record is keyed by
- * the identifier of the reference that calls for it. One record covers every
+ * the record holding it (`ImpliedRecord.fileSetScopedKeyOf`), and marked implied. Its
+ * source record id is the reference's identifier unless that is a printed
+ * name (`ImpliedRecord.sourceRecordIdOf`), and its provisional id is made
+ * from that (`ProvisionalId.make`). One record covers every
  * reference to one target: the first to name it, in record order, is the one
  * it is built from.
  *
@@ -238,7 +281,8 @@ const implyingReferencesOf = (
  *   rejects it with
  */
 const impliedSectionOf = (
-  decodedWithIds: readonly RecordWithProvisionalId[]
+  decodedWithIds: readonly RecordWithProvisionalId[],
+  mintId: () => string
 ): Either.Either<Option.Option<Section.Type<RecordWithProvisionalId>>, ParseResult.ParseError> =>
   pipe(
     implyingReferencesOf(
@@ -251,19 +295,20 @@ const impliedSectionOf = (
     Arr.filterMap(({ logicalReference, display, referencingFileSetScopedKey }) =>
       Option.map(
         ImpliedRecord.tryFromLogicalReference(logicalReference, display),
-        Either.map((resource): RecordWithProvisionalId => ({
-          fileSetScopedKey: ImpliedRecord.fileSetScopedKeyOf(
-            referencingFileSetScopedKey,
-            logicalReference
-          ),
-          resource,
-          sourceUrl: Option.none(),
-          provisionalId: ProvisionalId.derived(
-            resource.resourceType,
-            logicalReference.identifier[0]
-          ),
-          isImplied: true,
-        }))
+        Either.map((resource): RecordWithProvisionalId => {
+          const sourceRecordId = ImpliedRecord.sourceRecordIdOf(logicalReference)
+          return {
+            fileSetScopedKey: ImpliedRecord.fileSetScopedKeyOf(
+              referencingFileSetScopedKey,
+              logicalReference
+            ),
+            resource,
+            sourceUrl: Option.none(),
+            sourceRecordId,
+            provisionalId: ProvisionalId.make(resource.resourceType, sourceRecordId, mintId),
+            isImplied: true,
+          }
+        })
       )
     ),
     Either.all,
@@ -280,12 +325,14 @@ const impliedSectionOf = (
  * references call for.
  *
  * @param sectionedList - The set's records, as its format decoded them
- * @param mintId - Mints the id of a keyless record; random outside tests
+ * @param mintId - Mints the id of a record with no source record id; random outside tests
  * @returns The records with their provisional ids, or the `ParseError` an implied record's
  *   schema rejects it with
  *
  * @remarks
- * Two steps: give every record its provisional id ({@link assignProvisionalIds}); and add the
+ * Three steps: give every record its provisional id ({@link assignProvisionalIds}); put each
+ * reference by a file-set-scoped literal on its record's provisional
+ * literal ({@link withFileSetScopedLiteralsPlaced}); and add the
  * records the set's references name and no record of the set is, in a
  * section of their own, last ({@link impliedSectionOf}). No reference is
  * resolved: where one lands is the import plan's to decide. The import plan's
@@ -296,8 +343,10 @@ const recordsWithProvisionalIdsOf = (
   mintId: () => string
 ): Effect.Effect<SectionedList.Type<RecordWithProvisionalId>, ParseResult.ParseError> =>
   Effect.gen(function* () {
-    const decodedWithIds = assignProvisionalIds(sectionedList, mintId)
-    const impliedWithIds = yield* impliedSectionOf(SectionedList.rows(decodedWithIds))
+    const decodedWithIds = withFileSetScopedLiteralsPlaced(
+      assignProvisionalIds(sectionedList, mintId)
+    )
+    const impliedWithIds = yield* impliedSectionOf(SectionedList.rows(decodedWithIds), mintId)
     return Option.match(impliedWithIds, {
       onNone: () => decodedWithIds,
       onSome: (section) => SectionedList.append(decodedWithIds, section),

@@ -1,6 +1,10 @@
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type ImportPlan,
+  type RecordKey,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
 import type { JSX } from 'react'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -9,7 +13,9 @@ import { manualInspectionRecordCardDomId } from '../manual-inspection-record-car
 import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   incomingRecordOf,
+  combinedPairOf,
   needingDecision,
+  STORED_TYRA,
   newObservationOf,
   planOfEntries,
   probableMatch,
@@ -18,6 +24,7 @@ import {
   tyraWire,
 } from '../plan.test-helpers.ts'
 import { rendersOf } from '../render-counts.test-helpers.ts'
+import { NEEDS_A_DECISION_HEADING, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
 import { ManualInspectionRecordCard } from './manual-inspection-record-card/manual-inspection-record-card.tsx'
 import { ManualInspectionRecords } from './manual-inspection-records.tsx'
 
@@ -106,5 +113,38 @@ describe('ManualInspectionRecords', () => {
       openedWhileWriting: 0,
       opened: [[RecordKeyed.keyOf(tyra)]],
     })
+  })
+
+  it('asks a same-person question before the records’ cards, and shows the section when there are only questions, without saying why records are asked about', () => {
+    /** The section's cards, in order, and whether it says why records are asked about. */
+    const shownOf = (plan: ImportPlan.Type): object => {
+      renderInPlanContexts(<ManualInspectionRecords review={reviewedPlanOf(plan)} />)
+      const section = screen.getByRole('region', { name: NEEDS_A_DECISION_HEADING })
+      const read = {
+        cards: within(section)
+          .getAllByRole('heading', { level: 3 })
+          .map((heading) => heading.textContent),
+        saysWhy: screen.queryByText(NEEDS_A_DECISION_LINE) !== null,
+      }
+      cleanup()
+      return read
+    }
+    const { asked } = combinedPairOf()
+    const nadia = needingDecision(
+      incomingRecordOf(tyraWire({ name: [{ family: 'Okoro', given: ['Nadia'] }] }), 'Nadia Okoro'),
+      [probableMatch(STORED_TYRA)]
+    )
+    const withRecord: ImportPlan.Type = {
+      ...planOfEntries([nadia, ...asked.entries]),
+      samePersonQuestions: asked.samePersonQuestions,
+    }
+
+    expect([shownOf(asked), shownOf(withRecord)]).toEqual([
+      { cards: ['Are these the same person?'], saysWhy: false },
+      {
+        cards: ['Are these the same person?', 'Select a Patient record for Nadia Okoro from a.har'],
+        saysWhy: true,
+      },
+    ])
   })
 })

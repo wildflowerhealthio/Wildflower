@@ -682,7 +682,7 @@ describe('resolvePlan, what each choice writes', () => {
       written: Option.none(),
     })
   })
-  it('should name a record with no key identifier that is not added by its type and title, never by the literal nothing is written under', () => {
+  it('should name a record with no first identifier that is not added by its type and title, never by the literal nothing is written under', () => {
     // Arrange
     const report = fileSetRecordOf(
       detached({
@@ -793,7 +793,7 @@ describe('resolvePlan, a server record’s unlinked references', () => {
   })
 })
 
-/** A Patient the import holds only as implied, by its key identifier, beside Tyra. */
+/** A Patient the import holds only as implied, by its first identifier, beside Tyra. */
 const impliedPatient = fileSetRecordOf(
   detached(tyraWire('implied-patient')),
   'obs-bp#placeholder',

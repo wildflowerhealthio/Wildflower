@@ -16,14 +16,18 @@ import type * as PlanResolution from './plan-resolution.ts'
  * @remarks
  * `byLabel` counts the records under each label of their resolution
  * (`PlanResolution.Label`), every label present, so the records under `Open`
- * are those with no choice yet, and a record nothing is written for though
- * its choice would write it counts under `Unneeded`, never `Create` or
- * `Update`. `needsDecision` counts the records listed under Needs a decision,
- * whatever their label; every `Open` record is one of them.
+ * are those waiting on a decision, and a record nothing is written for
+ * though its choice would write it counts under `Unneeded`, never `Create`
+ * or `Update`. `needsDecision` counts the
+ * records listed under Needs a decision, whatever their label; every
+ * `Open` record is one of them. `byLabelOutsideNeedsDecision` counts the
+ * other records under each label, so it and `needsDecision` count every
+ * record once.
  */
 interface Counts {
   readonly byLabel: Record.ReadonlyRecord<PlanResolution.Label, number>
   readonly needsDecision: number
+  readonly byLabelOutsideNeedsDecision: Record.ReadonlyRecord<PlanResolution.Label, number>
 }
 
 /** The counts of the records one file set brought. */
@@ -38,24 +42,31 @@ interface Type {
   readonly fileSets: readonly FileSetCounts[]
 }
 
+/** A count of zero under each label of `PlanResolution.labels`, every label present and in that order: the counts of no records, which any counts by label are built over. */
+const ZERO_BY_LABEL: Record.ReadonlyRecord<PlanResolution.Label, number> = {
+  Create: 0,
+  Update: 0,
+  CombinedIntoNewRecord: 0,
+  LinkToExisting: 0,
+  DontAdd: 0,
+  Open: 0,
+  Unneeded: 0,
+}
+
 /**
- * The counts of some records: `recordsLabelled(label)` under each label of
- * `PlanResolution.labels`, every label present and in that order, and
- * `needsDecision`.
+ * The counts of some records: `byLabel` under each label, of which
+ * `needingDecisionByLabel` are listed under Needs a decision.
  */
 const makeCounts = (
-  recordsLabelled: (label: PlanResolution.Label) => number,
-  needsDecision: number
+  byLabel: Record.ReadonlyRecord<PlanResolution.Label, number>,
+  needingDecisionByLabel: Record.ReadonlyRecord<PlanResolution.Label, number>
 ): Counts => ({
-  byLabel: {
-    Create: recordsLabelled('Create'),
-    Update: recordsLabelled('Update'),
-    LinkToExisting: recordsLabelled('LinkToExisting'),
-    DontAdd: recordsLabelled('DontAdd'),
-    Open: recordsLabelled('Open'),
-    Unneeded: recordsLabelled('Unneeded'),
-  },
-  needsDecision,
+  byLabel,
+  needsDecision: Num.sumAll(Record.values(needingDecisionByLabel)),
+  byLabelOutsideNeedsDecision: Record.map(
+    byLabel,
+    (count, label) => count - needingDecisionByLabel[label]
+  ),
 })
 
 /** The counts of the records the file set of `fileSetId` brought. */
@@ -73,5 +84,5 @@ const make = (overall: Counts, fileSets: readonly FileSetCounts[]): Type => ({ o
 /** How many records `counts` counts, one per key: every record has one label. */
 const recordsOf = (counts: Counts): number => Num.sumAll(Record.values(counts.byLabel))
 
-export { make, makeCounts, makeFileSetCounts, recordsOf }
+export { make, makeCounts, makeFileSetCounts, recordsOf, ZERO_BY_LABEL }
 export type { Counts, Type }

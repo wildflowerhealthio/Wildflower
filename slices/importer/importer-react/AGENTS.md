@@ -183,7 +183,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     import. What changes with a
     choice or a phase stays a prop: the review, the plan, the rows, groups
     and entries, the possible merges, the settings, their status, the
-    choices and edits not kept and the write's failure. Rows and cards are memoised over props equal in value, and a
+    choices and edits not carried over and the write's failure. Rows and cards are memoised over props equal in value, and a
     context whose value changed with a choice would render every row and
     card that reads it again; the actions object is the same from render to
     render, so reading it renders none again. Whether the write is in
@@ -286,7 +286,8 @@ The importer has no HTTP wire union to derive, so there is no separate
   folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
   `file-set-lines.ts`, `file-set-title.ts`,
   `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
-  `differences-tray.tsx`, `field-value.tsx`, `fold-line.tsx`
+  `differences-tray.tsx`, `field-value.tsx`, `fold-line.tsx`, `code.tsx`,
+  `combined-records-list.tsx`, `combined-by-answer.ts`, `combined-by-answer-line.tsx`, `go-to-card.ts`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
   logic (its state, handlers and labels) inline. A hook sits beside a
@@ -364,9 +365,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     flight (`WriteInFlightContext`): `false` at Reviewing, `true` at
     Writing. At Reviewing the
     page's `writeFailure` is the phase's `lastWriteFailure`. At Reviewing
-    and Writing its `choicesNotKept` is the count of the Review machine's
-    `choicesNotKept`, and its `editsNotKept` the count of the machine's
-    `editsNotKept`, so the lines stay through a write asked right after a
+    and Writing its `choicesNotCarriedOver` is the count of the Review machine's
+    `choicesNotCarriedOver`, and its `editsNotCarriedOver` the count of the machine's
+    `editsNotCarriedOver`, so the lines stay through a write asked right after a
     read again. At Writing it has no write failure.
     `settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
     lastReadAgainFailure })` gives the page's `SettingsStatus`:
@@ -438,7 +439,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     `AttentionNeeded` a line in its section, `Routine` folded in its
     section; the notices, the sections and each section filter the notes
     by it (`FileSetNote.is`). It gives the Import these
-    records section the write's failure, the settings status and the choices and edits not kept, and the records
+    records section the write's failure, the settings status and the choices and edits not carried over, and the records
     decided automatically the settings. It puts the record sheet's host
     (`record-sheet/record-sheet-host.tsx`) around the cards, the Import these
     records section and the records decided automatically, and gives the
@@ -477,8 +478,9 @@ The importer has no HTTP wire union to derive, so there is no separate
       (`PlanResolution.ResolvedRecord`) and lays out, in one column, its
       heading (`record-sheet-heading.tsx`, the record's title, the row's,
       `rowTitleOf`, with a Changed `Chip` once the reviewer changed its
-      choice and an Edited `Chip` once they edited it, over the file set it
-      is listed under in mono), then **On import**, **Changed fields**,
+      choice (`ReasonTag.isChoiceChanged`) and an Edited `Chip` once it is edited, "Combined" for a
+      record with records combined into it, whose edit is the combined record's
+      JSON (`editChipOf`), over the file set it is listed under in mono), then **On import**, **Changed fields**,
       **Referencing records**, **Referenced by**, **References**, the links
       into its JSON editor (`record-edit/record-edit-links.tsx`) and its
       Details
@@ -537,7 +539,10 @@ The importer has no HTTP wire union to derive, so there is no separate
       sits under a `RecordSheetSection` (`record-sheet-section.tsx`, a
       region named by its small heading).
     - `record-choice/` — **On import**, the record's `RecordChoice`, always
-      shown: `RecordChoiceSection` hands `RecordChoiceRadioGroup` what the
+      shown: for a record a same-person question's answer combines,
+      `RecordChoiceSection` shows whom it is combined into and a link to the
+      question's card (`CombinedByAnswerLine`), which closes the sheet first; for
+      any other it hands `RecordChoiceRadioGroup` what the
       review says of the record (importer-core's `recordReviewOf`): how many
       records reference it and its possible merges, and, through
       `ReasonTag.suggestionReasonOf`, why its suggestion was made.
@@ -554,7 +559,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       identifier only.", "Not written."), what the referrers keep read off
       the stub their references land on (`ReferenceTarget.stubOf`): a
       reference by identifier, quoting the stub's display when it has one,
-      for a record with a key identifier, else "keep the display “Weight”
+      for a record with a first identifier, else "keep the display “Weight”
       with no reference". For a record that is `Unneeded`, Use
       this existing record and Save as a new record each say "Not written:
       no record written references it.", as its row does. The option the record's suggestion chose
@@ -653,8 +658,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       decision included; any other is a plain row. Each says its state when
       it has one: what became of the record it names, by its label
       (`LABEL_WORDING`'s `referencedState`: "New", "Updated", "Linked", "Not
-      added", "Not needed", "Select…" while it has no choice), or "Display
-      only".
+      added", "Not needed", "Combined", "Select…" while it has no choice), or "Display only".
     - `record-edit/record-edit-links.tsx` — `RecordEditLinks`: under a
       divider, the link **Edit JSON**, which reads **Change edit** once the
       record is edited, beside **Remove edit**
@@ -670,7 +674,9 @@ The importer has no HTTP wire union to derive, so there is no separate
       (`isReadingAgain`, which the page reads off its settings status and
       passes down through `RecordSheetHost` and `RecordSheet`), since the
       read again keeps no edit. **Remove edit** stays, and moves focus to
-      the sheet's title then (`titleRef`).
+      the sheet's title then (`titleRef`). A record an answer combines with
+      others has none of them: its question's card holds the combined
+      record's JSON.
     - `resource-editor/resource-editor.tsx` — `ResourceEditor`, the
       reviewer's JSON editor for one record's resource, in a `Dialog`
       titled "Edit JSON": the record's title, its `consequence` (`editConsequenceOf`,
@@ -681,7 +687,15 @@ The importer has no HTTP wire union to derive, so there is no separate
       no choice "Used in place of the record read from the file if you
       save it. Its resourceType and identifiers can't be changed."), a mono
       `<textarea>` named "Record JSON", why an edit is refused
-      (`EditRefusalBanner`) above **Cancel** and **Keep edit**. The text is the
+      (`EditRefusalBanner`) above **Cancel** and **Keep edit**. Cancel,
+      Escape, its × and a click outside close it at once while the text is
+      as seeded; once the reviewer has typed (`isTextChanged`), they ask
+      first with a `ConfirmDialog`, "Close and lose what you typed?", "The
+      record stays as it was, and what you typed will be lost.", **Close
+      and lose changes** or Cancel back to the text, an Escape the browser
+      will not let be refused included (react-tundraish's `Dialog` asks
+      once it has closed and shows it again, with the record sheet under
+      it when the browser closed that too, and focus back in the text). The text is the
       resource as it is written, encoded through `FhirResourceSchema` and
       pretty-printed, seeded once when the editor mounts. It leaves out
       each field, at any depth, that holds null or an empty array and that
@@ -702,7 +716,10 @@ The importer has no HTTP wire union to derive, so there is no separate
       and `tryKeep({ original, substitutions, text,
       keepEditedShortenedValues })`, a pipe of named steps that each give
       an `EditRefusal`, a `Data.TaggedError`: text that is not JSON
-      (`EditNotJson`); unless `keepEditedShortenedValues`, an edit that
+      (`EditNotJson`, "The edit is not valid JSON near line 3: look for a
+      missing comma, quote or bracket.", the line read off the parser's
+      message when it names one or a position, and the parser's words its
+      `detail`); unless `keepEditedShortenedValues`, an edit that
       changes or drops a placeholder (`ShortenedValuesEdited`, since what
       is typed there replaces the whole value); a changed `resourceType` or
       `id` (`ReadOnlyFieldChanged`, "The id can't be changed from pat-1. The
@@ -713,15 +730,19 @@ The importer has no HTTP wire union to derive, so there is no separate
       changed. Put them back as they were.": the import keeps them to
       itself, since it matches records by them, and a merge only ever adds
       to the existing record's); and an edit that does not decode as a FHIR
-      resource (`EditNotValidRecord`, which holds the first field it goes
-      wrong at and what was expected there, not the `ParseError`, whose
-      message spells out every resource type).
+      resource (`EditNotValidRecord`, "The edit is not a valid record:
+      check gender.", which holds the first field it goes wrong at and what
+      was expected there, its `detail`, not the `ParseError`, whose message
+      spells out every resource type).
     - `resource-editor/edit-refusal-banner.tsx` — `EditRefusalBanner`, why
       the editor did not keep an edit, by its `_tag`: a
       `ShortenedValuesEditedWarningBanner` for `ShortenedValuesEdited`, a
       warning `Notice` with **Go back** and **Keep anyway** under its message
-      (`shortened-values-edited-warning-banner.tsx`); else an
-      `ErrorBanner`. The editor holds one `Option<EditRefusal>`.
+      (`shortened-values-edited-warning-banner.tsx`); else a danger
+      `Notice` with the refusal's message, and, for `EditNotJson` and
+      `EditNotValidRecord`, what the parser or decoder said under **Show
+      details** (`edit-refusal-banner.module.css`). The editor holds one
+      `Option<EditRefusal>`.
   - `summary-card/summary-card.tsx` — `SummaryCard`, over the totals and
     the batch: the kicker ("Import plan · not imported yet", "Import plan ·
     importing…" while the write is in flight; `aria-live="polite"`, so a screen
@@ -731,8 +752,17 @@ The importer has no HTTP wire union to derive, so there is no separate
     counts
     (New, Updated, Linked, each the count word of its label in
     `LABEL_WORDING` capitalised, `summaryHeadingOf`, then Needs a decision, the last
-    warning-coloured with "N open" while any record has no choice; two
-    columns below 768px, four from it), one line per file set
+    warning-coloured with "N open" while a decision is waited on; two
+    columns below 768px, four from it), each record counted once: under
+    Needs a decision alone when it is listed there, else under its label's
+    count (`byLabelOutsideNeedsDecision`); the records none of the four
+    counts are in one muted line under them, "1 not added, 2 not needed"
+    (`outsideSummaryCountsLine`), each part only when it counts a
+    record and the line only when one does, so the four and the line add up
+    to the title's count; Updated counts imported records, as the rows and
+    file lines do, not the server records they update, though a file line
+    also counts under its label a record listed under Needs a decision,
+    which the four count under Needs a decision alone; one line per file set
     (`file-set-lines.ts`' `fileSetLinesOf`: each count's file set, looked
     up in the batch by its id (`fileSetWithId`), titled, beside
     `fileSetLine`, which Import complete lists too; the card shows the
@@ -746,28 +776,80 @@ The importer has no HTTP wire union to derive, so there is no separate
     titled by its file name.
   - `manual-inspection-records/manual-inspection-records.tsx` — `ManualInspectionRecords`, the **Needs a decision** section, only when a
     record needs one (`RecordReviewed.isAskedOfReviewer`, read off its
-    suggestion, so a decided record stays listed): the heading, why these
-    records are asked about, and one `ManualInspectionRecordCard` per record in plan
+    suggestion, so a decided record stays listed) or the plan asks a
+    same-person question: the heading, one `SamePersonQuestionCard` per
+    question, why the other records are asked about, and one `ManualInspectionRecordCard` per record in plan
     order, rendered inline, each given what the review says of its record
     (importer-core's `recordReviewOf`: its entry, how many records
     reference it, its possible merges), narrowed to one that needs a
     decision (`ReasonTag.isAskedRecordReview`), its DOM id (its
     index in the plan's entries, which a choice never changes;
     `manual-inspection-record-card-ids.ts`, which also gives its React key, its record key
-    as text).
+    as text, and a question's card its DOM id).
+  - `manual-inspection-records/same-person-question-card/` — the card of one
+    same-person question (`ImportPlan.samePersonQuestions`), the one place
+    incoming records are said to be one person.
+    - `same-person-question-card.tsx` — `SamePersonQuestionCard`, "Are these
+      the same person?": the records to tick, a warning `Notice` when those
+      ticked have different birth dates or names no one person goes by
+      (`different-people-warnings.ts`, fhir-r4's
+      `EvidenceOfDifferentEntities`; they can still be combined), the combined
+      record while two or more are ticked, what becomes of the rest, then one
+      button that follows the ticks: "Combine these 2 records", "Keep all 4
+      separate". Messages are above the button, and JSON that does not read
+      disables it. The plan holds the answer from the start, as presumed, and
+      the button confirms it (`confirmSamePersonAnswer`), which the write waits
+      for; a change after that stays confirmed. The button goes then, so
+      focus moves to the title, and a live line says what was confirmed: "✓ 2
+      records combined into one new person. Change the ticks to change this."
+    - `use-same-person-answer.ts` — `useSamePersonAnswer`, what the card
+      changes of that answer. A tick answers at once
+      (`answerSamePersonQuestion`), so the records' rows follow. An edit of
+      the JSON answers as the reviewer leaves the text field, not at each
+      key, since an answer resolves the whole plan again, about a second of 3,000 records
+      in a development build; whatever would use the edit takes focus first. The draft,
+      held for as long as the plan's ticks are the same, is the text as typed
+      beside the last that read, which the plan has. A tick that rebuilds an
+      edited record asks first ("Rebuild the combined record?", **Rebuild**,
+      **Go back**); one the provider's confirm cancels is not made.
+    - `records-to-tick.tsx` — a checkbox per record, named by its record and
+      file and described by its birth date, gender, file and strongest
+      reasons (`why-listed.ts`: an identifier shared, a health card number by
+      name, and another birth date, said of a record not presumed one of the
+      others). All as its file states them, since the kept record's edit is
+      the combined record (`RowText.titleInFileOf`, `recordFromFileOf`).
+    - `combined-record-section.tsx` — **Combined record**: each field with the
+      files it came from, or "edited" (`combined-record-fields.ts`); **Not
+      used**, the values it leaves out, but of a field the reviewer changed
+      (`values-set-aside-lines.ts`, `values-set-aside-list.tsx`, nothing when
+      there are none); and **Show the JSON**, closed, over the sheet's
+      `ResourceJsonField` and `EditRefusalBanner`. Its draft
+      (`combined-record-draft.ts`) reads each text by the resource editor's
+      rules (`tryKeep`), so the resourceType, id and identifiers cannot
+      change.
+    - Its tests run the card over the Review machine and the provider.
+  - `combined-by-answer.ts` — `CombinedByAnswer.ifCombined`: the name the
+    person a record is combined into is saved under, as reviewed, and the
+    question's card's DOM id; `None` for one no answer combines. Its row and
+    its sheet show it in place of a choice (`combined-by-answer-line.tsx`):
+    "This record is being combined above into Tyra Banks." (no "above" in
+    the sheet) with **Go to the question**
+    (`go-to-card.ts`: scrolls to a card and focuses its first radio or
+    checkbox, which the write bar's link does too).
   - `manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.tsx` — `ManualInspectionRecordCard`,
     one record that needs a decision: "Select a
     Patient record for Tyra Banks from `b.har`", with an Edited `Chip` once
-    the reviewer edited the record, a button that opens the record's sheet as
+    the record is edited, a button that opens the record's sheet as
     a row's text does (`useOpenRecordAction`, `OpenRecordChevron` at its
     end), a meta line ("Not
     selected" while nothing is chosen; "N identifier matches" for a record
-    with several identity matches, "identifier match, but another patient"
-    or "identifier match, but another birth date" for one whose one identity
-    match is, "identifier match, but its patient is not a certain match" for
+    with several identity matches, "identifier match, but another patient",
+    "identifier match, but another birth date" or "identifier match, but
+    another name" for one whose one identity match is, "identifier match, but its patient is not a certain match" for
     one whose one identity match is a record of a patient who is not
     certainly its own, "names no Patient record" for a clinical
-    record that names no patient, else "N name
+    record that names no patient, "similar to another imported record that has
+    a match" for a person only another record's matches are offered for, else "N name
     matches" and the identity fields no match differs on; "N name matches"
     too after an identity match's part when existing records also match the
     record by name only, as for a Patient whose number is someone else's
@@ -818,7 +900,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     one.
   - `write-bar/write-section.tsx` — `WriteSection`, the **Import these
     records** section, over the review, the write's failure, the settings'
-    status and the choices and edits not kept. Its heading, then, while there is an Import, its line ("The
+    status and the choices and edits not carried over. Its heading, then, while there is an Import, its line ("The
     records are written to the server together. If the server refuses any
     one of them, none are written."); then, full width, four lines, each in
     its own file in `write-bar/` and each only when it has something to
@@ -856,12 +938,12 @@ The importer has no HTTP wire union to derive, so there is no separate
     settings for chest.dcm were not applied." when none failed under the
     requested settings. It ends "The import plan
     shown was read under the settings before, and Import writes that
-    plan.". `NotKeptLines` is the choices the last
-    read again could not keep, as a plain muted line ("2 choices were not
+    plan.". `NotCarriedOverLines` is the choices the last
+    read again could not carry over, as a plain muted line ("2 choices were not
     kept when the files were read again under the new settings."), and the
-    edits it did not keep, as another ("1 edit was
+    edits it did not carry over, as another ("1 edit was
     not kept: the files were read again under the new settings."): a read
-    again keeps no edit. The two sit in a live region (`aria-live="polite"`)
+    again carries no edit over. The two sit in a live region (`aria-live="polite"`)
     that is always there and takes no room while they say nothing, so each
     is announced as it comes. When nothing would be written the section ends in
     `NothingToWriteSentence`, a sentence alone with no Import and no bar,
@@ -879,10 +961,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     so each change is announced, and says, first that applies: while the files are
     read again under changed settings, "Reading the files again under the
     new settings…", and Import waits; while a record has no choice, how
-    many need a decision ("2 records need a decision", visually hidden,
-    since `GoToRecordButton` beside it says the same and scrolls the first
-    one's card into view, smoothly unless the reader asked for reduced
-    motion, and focuses its first radio), and Import waits; else what the write holds, over the plan's counts, on two
+    many need a decision ("2 decisions to make", visually hidden,
+    since `GoToRecordButton` beside it says the same and goes to the first
+    card that waits, `goToCard`: a same-person question's, listed first, else
+    a record's), and Import waits; else what the write holds, over the plan's counts, on two
     lines: how many records (`recordCountLine`: "62 records"), then,
     quieter, what becomes of them (`recordGroupLine`: "11 new · 2 updated ·
     49 linked"). Import is described by the status line through the id
@@ -968,9 +1050,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     `AutomaticChoiceSections` namespace, pure: the sections of the
     automatic-choice records read off a review and the records the page titled
     once (`sectionsFromReview`; `use-automatic-choice-records.ts` holds them, with how many
-    records they hold, in a `useMemo`), every record
-    that does not need a decision in exactly one resource type's rows, so a card's record
-    is never also a row. `Sections` holds the `people`, the Patients and
+    records they hold and how many of them a same-person question's answer combines,
+    which the heading's line says are not decided automatically, in a `useMemo`), every record
+    with no card of its own in exactly one resource type's rows, so a card's record
+    is never also a row; one a same-person question asks about has a row, which follows its tick. `Sections` holds the `people`, the Patients and
     Practitioners that need no decision by resource type (Patient, then
     Practitioner, `PEOPLE_TYPES`; empty when there are none), and the
     `fileSets`, each a `FileSetSection` (its file set as Place gave it, `fileSet`, read or
@@ -1093,7 +1176,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     sheet (`openRecord`), with a chevron at its end and a fill on hover, a Changed `Chip` and Reset (the import's `resetChoices`) only when
     the reviewer changed its choice (`RecordReviewed.isChanged`; Reset takes
     itself away, so it moves focus to the row's select), an Edited `Chip`
-    once the reviewer edited the record, and its
+    once the record is edited ("Combined" for one with records combined into
+    it, `editChipOf`, read off the row's `recordsCombinedIntoIt`), and its
     choice. Reset moves focus once its reset resolves `Changed`, so a
     reset the reviewer confirms first (`ImportActionsProvider`) moves
     focus once it is made. A reset or a choice can sort the row off its
@@ -1114,7 +1198,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     as a new record (accent) and Don't add (muted). The selected choice is
     the row's effective choice (`selectedIndexOf`): a merge selects its existing record's
     choice whatever fields it takes. While none is, "Select…" fills the
-    select in the warning tone. The select holds choices only. Since a
+    select in the warning tone. Since a
     closed select changes its value per option on Windows and in Firefox,
     a choice the keys moved it to is held, shown (its tone too) but not
     made, and made on Enter or when focus leaves the select, so an edited
@@ -1129,11 +1213,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     picker, under its select, which asks its group to
     open the picker for its record: "Use existing…" while the
     record has no existing record, else "Choose another existing record…".
-    It is a link rather than an option because arrowing through a closed
-    select changes its value per option on Windows and in Firefox, so an
-    option that opened the picker would open it under a keyboard reader.
+    It is a link on its own, as tall as a tap needs, which a row with no
+    existing record shows too.
     The picker puts focus back on the link when it closes; the link keeps
-    its element when the row moves among the changed rows.
+    its element when the row moves among the changed rows. The row of a record
+    a same-person question's answer combines has no select, Reset, Changed
+    chip nor picker link, but `CombinedByAnswerLine` in their place. One left
+    unticked has them all, its choice compared with being saved as new
+    (`ReasonTag.isChoiceChanged`).
   - `import-actions-provider.tsx` — `ImportActionsProvider`, which
     `ImporterScreen` puts around the review on screen with the screen's
     actions and the Review machine's state the phase holds (`reviewing`). A record's edit is made over where it starts, so a choice,
@@ -1149,13 +1236,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     over its own `changeChoices` (built during render, they would hand the
     ref's reader to `choiceActionsOf` there). That builds no event: it takes the one the action
     built, asks the Review machine which edits it removes
-    (importer-core's `ReviewMachine.editsRemovedBy`) and delivers that same
-    event through the screen's `changeChoices`. None, and the
+    (importer-core's `ReviewMachine.editsRemovedBy`) and what it asks
+    about (`makeConfirmScope`), and delivers that same event through the
+    screen's `changeChoices`. Nothing asked, and the
     event is delivered at once; else the one `ChoiceChangeConfirmDialog`
     (`choice-change-confirm-dialog.tsx`) after the review asks first, worded by `choiceChangeConfirmWording` for a change
     of one record ("Remove your edits to this record?", "Your edits were made
     for this record's current choice, so changing it removes them. What
-    you typed will be lost.") or several, by how many lose their edits
+    you typed will be lost."), or several, by how many lose their edits
     ("Remove your edits to N records?", "N of these records have edits made for
     their current choice, so changing it removes them. What you typed in
     them will be lost."), and, when it removes edits of later records into
@@ -1163,7 +1251,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     names, "Remove your edits to N records?" and "Your edits were made for
     the current choices of their records and of the records before them
     that update the same existing record, so this change removes them. What
-    you typed will be lost.", each with **Change and remove edits**. The
+    you typed will be lost.", each with **Change and remove edits**; and, for an
+    answer that combines records the reviewer edited, "The combined record is
+    made from your files, so the edits you made to the records in it are not
+    used. What you typed will be lost.", with **Combine and remove edits**. The
     wording says edits, plural: one edit can change many fields. The change is made only on its yes, once
     the confirm has closed, and the action then resolves as the screen's
     does (`Changed`), so its caller can move focus; Cancel changes nothing
@@ -1178,16 +1269,19 @@ The importer has no HTTP wire union to derive, so there is no separate
     is delivered behind its status (`useApplyingChoiceStatus`, below), once
     the reviewer has said yes, if asked. Its test pins a change asked about and
     not, Cancel and yes with the outcome each resolves,
-    the wording for one record and several, a reset and a pick, and the
-    one actions object; and, for a change that lands many records'
+    the wording for one record and several, a reset and a pick, an answer
+    that combines an edited record, and the one actions object; and, for a change that lands many records'
     references elsewhere, the status shown before the change is delivered
     and, with the action unresolved, until the review is another, none below the threshold, none on
     Cancel and shown on the yes before the change is delivered, and the
     status a modal dialog that has closed by the time the action resolves.
-  - `choice-change-confirm-scope.ts` — `ChoiceChangeConfirmScope` and
-    `makeConfirmScope({ change, editsRemoved })`, which records a choice
-    change removes the edits of: the one record it names, the several it
-    names, or records after them into the same existing record too.
+  - `choice-change-confirm-scope.ts` — `ChoiceChangeConfirmScope`, a
+    tagged union of what a choice change asks about, holding what its
+    wording says, and `makeConfirmScope(change, editsRemoved)`,
+    `None` when it removes no edit: the edits it removes, of the one record
+    it names (`Record`), of the several it names (`Records`), of records
+    after them into the same existing record too (`RecordsAndLaterRecords`),
+    or of records an answer combines (`SamePersonAnswer`).
   - `use-applying-choice-status.ts` — `useApplyingChoiceStatus`, which
     delivers a choice change that is slow to apply behind its status. Its
     `deliverBehindStatusIfSlow` delivers a change at once unless it lands
@@ -1238,6 +1332,21 @@ The importer has no HTTP wire union to derive, so there is no separate
     the existing-record picker's lists hold their dialog with it, each
     unpacking it under its own names (`openRecordSheet`,
     `openExistingRecordPicker`).
+  - `resource-editor/use-resource-edit-draft.ts` — `useResourceEditDraft`,
+    the draft of an edit of one resource: its text, seeded once, whether it is
+    other than seeded (`isTextChanged`), the refusal of the last try to keep
+    it, and `tryKeepText`. `resource-json-field.tsx`' `ResourceJsonField` is
+    the mono `<textarea>` a resource's JSON is edited in.
+  - A record combined into another counts as "combined" in a line of counts
+    (`labelPartsOf`), not in what is written. On the summary card it counts
+    under Needs a decision, as every record its same-person question asks
+    about does. The
+    records a same-person question asks about are one decision
+    (`ImportPlan.keysToDecide`), which the write bar and the summary card's
+    "N open" count; the card's Needs a decision count is of records.
+    The kept record's sheet lists the others under "Combined into this
+    record" (`combined-records-section.tsx`), and a row's dependencies key in
+    the plan page memo holds its question beside its answer.
   - `existing-picker/existing-picker.tsx` — the **existing-record picker**: point an
     incoming Patient or Practitioner at an existing record Find candidates did
     not offer. It opens for a record of a type an existing-record query can
@@ -1384,7 +1493,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     naming, `namedRecordOf`), whatever its choice, else the reference's own
     display, either with " (display only)" when the reference as resolved
     names nothing by literal or identifier (`isDisplayOnly`), as a
-    reference to a record not added with no key identifier does. A reference with neither has no part, and two
+    reference to a record not added with no first identifier does. A reference with neither has no part, and two
     parts that read the same are one. A record's sheet shows such a
     reference by its literal, else its identifier's value
     (`referenceDisplayOf`), so a reference to an identifier several
@@ -1879,9 +1988,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   JSON edited in its sheet's editor, its row then Edited with the detail as
   edited, and the transaction carrying the edit; the edit removed in the
   sheet and the record written as decoded; a read again under another time
-  zone not keeping an edit, said above the write bar until the next
-  choice), the existing-record picker (a Patient with no birth date, which
-  no search matches, merged into a server Patient picked from every
+  zone not carrying an edit over, said above the write bar until the next
+  choice), the existing-record picker (a Patient with no birth date, whose
+  server record is named only as text so no search matches it, merged into a server Patient picked from every
   existing Patient through the row's link, its select listing choices
   only, focus in the search field and back on the link, the same element
   once the row is changed,
@@ -1950,11 +2059,11 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
 - `importer-screen.settings-keys.test.tsx` replaces the DICOM decode with
   one that keys each file's Patient by the equipment time zone (no format a
   jsdom test can read changes a key with a setting), and pins that a time
-  zone change says the choice it could not keep above the write bar, keeps
+  zone change says the choice it could not carry over above the write bar, keeps
   the other, and stops saying so at the next choice.
 - `plan/wording/plan-text.test.ts` pins the page's sentences as whole values (the editor's refusals, each write failure's and a file's settings' among them), and as a property that a file set's line
   leaves out exactly its zero parts and its parts sum to its records; `plan/wording/record-text.test.ts` pins the file title
-  a record is listed under and the identity fields a resource states; `plan/wording/field-value-text.test.ts` pins each field's text, and as
+  a record is listed under and the identity fields a resource states; `plan/wording/field-value-text.test.ts` pins each field's text, a field's entry as shown, and as
   properties that a scalar reads as itself and a value of no common shape as
   compact JSON cut short at 80 characters, and the two sides of a difference
   that would read alike shown as JSON;
@@ -1979,7 +2088,8 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   action-required note left out of its section's notes;
   `plan/automatic-choice-records/resource-type-group/resource-type-rows.test.ts`
   pins a page of listed rows (6, then 20 more) and of folded rows (750 at a
-  time), each to the last, and none more after exactly one page; `plan/wording/reason-tag.test.ts` and
+  time), each to the last, and none more after exactly one page, and a
+  record combined into another counted as combined; `plan/wording/reason-tag.test.ts` and
   `plan/wording/row-text.test.ts` pin the tags, titles and details whole (a
   reference to a record with no choice yet titled by that record), and the
   suggestion reason a sheet says for a record that needs a decision and
@@ -2044,17 +2154,19 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   sets every record of a group from its menu, the rows not shown and those
   folded included;
   `plan/write-bar/write-section.test.tsx` renders what the Import these
-  records section, its bar and the lines above it say for each state, that the bar's status line and the lines not kept are announced from live regions there before they change, that nothing is docked while the card is in the window or below it, that the same content docks once it is scrolled past with its own descriptions and no second live region, inert while it fades out and gone with its height on the root once the fade ends, and that it hands focus to the card's Import as it leaves, `plan/summary-card/summary-card.test.tsx`
+  records section, its bar and the lines above it say for each state, that the bar's status line and the lines of what was not carried over are announced from live regions there before they change, that nothing is docked while the card is in the window or below it, that the same content docks once it is scrolled past with its own descriptions and no second live region, inert while it fades out and gone with its height on the root once the fade ends, and that it hands focus to the card's Import as it leaves, `plan/summary-card/summary-card.test.tsx`
   the summary's title and open count and `summary-files.test.ts` its file
   lines and picked-file count, and
   `plan/manual-inspection-records/manual-inspection-records.test.tsx` a card per
   record that needs a decision, under its DOM id, its title opening its
-  record's sheet but not while the write is in flight;
+  record's sheet but not while the write is in flight, and a same-person
+  question's card before them;
   `plan/automatic-choice-records/automatic-choice-record-row/automatic-choice-record-row.test.tsx` renders a row suggested new, whose text
   opens its record's sheet, an
   identity match's update, each with its choices only and its link into
-  the existing-record picker, a changed row reset, and an edited row's
-  chip, with Reset only for a changed choice;
+  the existing-record picker, a changed row reset, an edited row's
+  chip, with Reset only for a changed choice, and a kept record's chip,
+  Combined;
   `plan/manual-inspection-records/manual-inspection-record-card/manual-inspection-record-card.test.tsx` renders a
   card not selected, with an existing record selected, with Don't add
   selected, for a record several existing records carry the identifier
@@ -2118,7 +2230,10 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   placeholders, each its own, and restored where an edit removes, inserts
   or swaps the elements around them) and its dialog as a whole: an edit
   kept, nothing kept for unchanged text, for text only laid out another
-  way or on Cancel, each refusal said, a placeholder's edit warned of,
+  way or on Cancel, which closes at once over untouched text and asks
+  first over typed text, as Escape, the × and a click outside do, each
+  refusal said in the page's words with the parser's or decoder's under
+  Show details, the line JSON stops at, a placeholder's edit warned of,
   kept anyway or gone back from, and a long value kept whole where its
   placeholder moved. Each
   section's folder holds its reading's test:

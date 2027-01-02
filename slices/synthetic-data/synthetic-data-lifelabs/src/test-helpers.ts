@@ -184,7 +184,7 @@ const labStoryArbitrary: fc.Arbitrary<{
     .map(({ person, labDraws }) => ({ laboratory, story: { person, prescriptions: [], labDraws } }))
 )
 
-/** Ordered by one practitioner, copied to at most one other (the print joins a longer list). */
+/** Ordered by one practitioner, copied to none or one other. */
 const requisitionArbitrary: fc.Arbitrary<LabRequisition.LabRequisition> = fc.record({
   orderedBy: fc.constantFrom(...ORDERING_PRACTITIONERS),
   copyTo: fc

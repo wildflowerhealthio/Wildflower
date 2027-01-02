@@ -90,7 +90,7 @@ const applyPlanningEventAtPlanning = ({
 /**
  * The Planning machine's event, the import being at Reviewing: it goes to
  * the read again under way, if any. Finished, its planned batch is under
- * review, with the reviewer's choices kept. Failed, the review stays as it
+ * review, with the reviewer's choices carried over. Failed, the review stays as it
  * was, and the import holds the side effect that failed, and why.
  */
 const applyPlanningEventAtReviewing = ({

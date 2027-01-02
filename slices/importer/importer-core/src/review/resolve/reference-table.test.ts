@@ -64,11 +64,7 @@ const sourceFile = stagedFileSetRecordOf('file', sourceFileWire)
 
 /** The table `plan` lands. */
 const tableOf = (plan: ImportPlan.Type): ReferenceTable.Type =>
-  landReferences(
-    ResolutionMemo.of(NOW, plan),
-    plan.externalReferenceTargetMatches,
-    OnePerRecord.fromValues(plan.entries)
-  )
+  landReferences(ResolutionMemo.of(NOW, plan), plan, OnePerRecord.fromValues(plan.entries))
 
 /** `fileSetRecord`'s record merged, taking nothing, into a server record of it stored under `id`. */
 const mergedUnder = (
@@ -144,7 +140,7 @@ describe('ReferenceTable.resolve', () => {
     })
   })
 
-  it('should make a provisional literal a stub by the record’s type and key, by its type and display alone with no key identifier, and leave a source URL and meta.source with a stub target as they are', () => {
+  it('should make a provisional literal a stub by the record’s type and first identifier, by its type and display alone with none, and leave a source URL and meta.source with a stub target as they are', () => {
     // Arrange
     const table = tableOf(notAdding([tyra, binary, sourceFile]))
 

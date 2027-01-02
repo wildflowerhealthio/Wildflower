@@ -46,9 +46,9 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
   )
 
 /**
- * The choices `row` offers, in order. First comes one per possible merge,
- * "Use Tyra Banks", with ", updated" when the merge it stands for
- * {@link updates} the existing record. Then save as new, then don't add.
+ * The choices `row` offers, in order: one per possible merge, "Use Tyra
+ * Banks", with ", updated" when the merge it stands for {@link updates} the
+ * existing record; then save as new, then don't add.
  *
  * @remarks
  * A possible merge's choice stands for the record's own merge when that
@@ -57,7 +57,7 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
  * (`RecordChoice.mergeFillingGaps`).
  */
 const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => {
-  const ownMerge = RecordReviewed.effectiveChoiceIfMerge(row)
+  const ownMerge = RecordReviewed.effectiveChoiceIfMergeIntoExisting(row)
   return [
     ...row.possibleMerges.map(({ possibleMerge, title }): RowChoice => {
       const choice = RecordChoice.mergeFillingGaps(
@@ -82,8 +82,8 @@ const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => 
 
 /**
  * Whether `effectiveChoice` is `rowChoice`: a merge is the choice that
- * merges into the same existing record, save as new and don't add are their
- * own.
+ * merges into the same existing record, and save as new and don't add are
+ * their own.
  */
 const isRowChoice = (effectiveChoice: RecordChoice.Type, rowChoice: RowChoice): boolean =>
   RecordChoice.is('MergeIntoExistingRecord')(effectiveChoice) &&

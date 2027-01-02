@@ -128,6 +128,37 @@ describe('FieldValueText.shownValueOfWire', () => {
   })
 })
 
+describe('FieldValueText.shownEntryOfWire', () => {
+  it('says one entry of a list as the list of it reads, a name from its parts with its titles and suffixes, else its text, a scalar as itself, and an extension or a value that does not read as compact JSON', () => {
+    expect(
+      (
+        [
+          ['name', { family: 'Banks', given: ['Tyra'], use: 'official' }],
+          ['name', { family: 'Banks', given: ['Tyra'], prefix: ['Dr.'], suffix: ['Jr'] }],
+          [
+            'name',
+            { text: 'Tyra Belle Banks', family: 'Banks', given: ['Tyra', 'Belle'], prefix: ['Dr'] },
+          ],
+          ['name', { text: 'T. Banks' }],
+          ['telecom', { system: 'phone', value: '555-0100' }],
+          ['gender', 'female'],
+          ['extension', { url: 'https://example.org/x', valueString: 'y' }],
+          ['contained', { resourceType: 'Medication', id: 'm1' }],
+        ] as const
+      ).map(([field, entry]) => FieldValueText.shownEntryOfWire(NOW, field, entry))
+    ).toEqual([
+      { text: 'Tyra Banks (official)', whole: Option.none() },
+      { text: 'Dr. Tyra Banks Jr', whole: Option.none() },
+      { text: 'Dr Tyra Belle Banks', whole: Option.none() },
+      { text: 'T. Banks', whole: Option.none() },
+      { text: 'phone 555-0100', whole: Option.none() },
+      { text: 'female', whole: Option.none() },
+      { text: '{"url":"https://example.org/x","valueString":"y"}', whole: Option.none() },
+      { text: '{"resourceType":"Medication","id":"m1"}', whole: Option.none() },
+    ])
+  })
+})
+
 describe('FieldValueText.shownValueOf', () => {
   it("says a resource's value of a field, and nothing for a field it has no value for", () => {
     const patient = storedOf({ ...tyraWire(), id: 's-1', telecom: [] })
@@ -159,6 +190,18 @@ describe('FieldValueText.differenceValuesOf', () => {
       existing: Option.some({ text: 'phone 555-0100', whole: Option.none() }),
       incoming: Option.some({ text: 'phone 555-0199', whole: Option.none() }),
     })
+  })
+
+  it('says what the existing record states in another form of the field’s choice element, under that form’s name', () => {
+    const existing = storedOf({ ...tyraWire({ deceasedBoolean: false }), id: 's-1' })
+    const incoming = storedOf({ ...tyraWire({ deceasedDateTime: '2020-01-01' }), id: 's-2' })
+
+    expect(
+      Option.map(
+        FieldValueText.differenceValuesOf(NOW, 'deceasedDateTime', existing, incoming).existing,
+        ({ text }) => text
+      )
+    ).toEqual(Option.some('deceasedBoolean: false'))
   })
 
   it('says each side as its JSON when two different values read alike', () => {

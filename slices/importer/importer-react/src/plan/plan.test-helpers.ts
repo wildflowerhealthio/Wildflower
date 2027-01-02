@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- builds records, plans, answers and reviews from importer-core's models and its test builders
 import type { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 /**
@@ -8,19 +9,22 @@ import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
  */
 import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
+  type FhirResource,
   FhirResourceSchema,
   type FhirResourceWithId,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type RecordWithMatches,
-  type ImportPlan,
+  ImportPlan,
   type BatchAsRead,
   FileSet,
   FileSetRecord,
   type IncomingRecord,
   PlanEntry,
   RecordChoice,
+  RecordKeyed,
+  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -28,10 +32,15 @@ import {
   formatRegistry,
   type FormatSettings,
 } from '@wildflowerhealthio/importer-core/formats'
-import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import {
+  answerSamePersonQuestion,
+  type Review,
+  ReviewMachine,
+} from '@wildflowerhealthio/importer-core/review'
 import {
   incomingRecordOfFileSetRecords,
   reasonHoldingMatchesOf,
+  planAsSuggestedOf,
   planHolding,
   planOf,
   recordWithMatches,
@@ -40,6 +49,7 @@ import {
   type FileSetNote,
   type PickedFile,
   FileSetId,
+  DecodedResource,
   sha256Base64,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
@@ -48,6 +58,7 @@ import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
 import type * as AutomaticChoiceRecordRows from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as AutomaticChoiceSections from './automatic-choice-records/automatic-choice-sections.ts'
 import * as ResourceTypeRows from './automatic-choice-records/resource-type-group/resource-type-rows.ts'
+import { recordKeyText } from './manual-inspection-record-card-ids.ts'
 import * as PlanPageMemo from './plan-page-memo.ts'
 
 /**
@@ -56,7 +67,7 @@ import * as PlanPageMemo from './plan-page-memo.ts'
  *
  * @remarks
  * One of the two mutable values of the module, written only by
- * {@link recordOfFileSetRecords} and {@link suggestedPlanOf}.
+ * {@link recordOfFileSetRecords}, {@link suggestedPlanOf} and {@link askedPlanOf}.
  */
 const fileSetRecordsByRecord = new WeakMap<IncomingRecord.Type, readonly FileSetRecord.Type[]>()
 
@@ -153,6 +164,7 @@ const incomingRecordOf = (
     isImplied: false,
     resource,
     sourceUrl: Option.none(),
+    sourceRecordId: DecodedResource.firstIdentifierOf(resource),
     provisionalId,
   })
   return recordOfFileSetRecords([fileSetRecord])
@@ -176,7 +188,9 @@ const fuzzyMatches = (
 /** `resource` as a `probable` fuzzy match, found by name. */
 const probableMatch = (resource: FhirResourceWithId): ResourceMatch.Type => ({
   resource,
-  basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+  basis: MatchBasis.ByNameOnly({
+    nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+  }),
 })
 
 /**
@@ -218,6 +232,88 @@ const tyraWire = (fields: object = {}): object => ({
   ...fields,
 })
 
+/**
+ * Tyra Banks's Patient as the file `fileName` brings it, with `fields` over
+ * her wire, matched to nothing and suggested to be saved as new. Two files'
+ * Tyras are two records: each is keyed within its own file.
+ */
+const tyraFrom = (fileName: string, fields: object = {}): PlanEntry.Type =>
+  PlanEntry.make(
+    incomingRecordOf(tyraWire(fields), 'Tyra Banks', fileName),
+    Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+  )
+
+/**
+ * Tyra Banks's Patient as the file `fileName` brings it, the one record
+ * `stored` carries the identifier of, suggested to link to it: a record
+ * with an identity match on the server that may be its own.
+ */
+const tyraMatchedByIdentifier = (fileName: string, stored: FhirResourceWithId): PlanEntry.Type => {
+  const found = recordWithMatches({
+    record: incomingRecordOf(tyraWire(), 'Tyra Banks', fileName),
+    searchResult: exactMatches(stored),
+    serverRecordUnderDerivedId: Option.none(),
+  })
+  return PlanEntry.make(
+    found.record,
+    Suggestion.make(
+      Option.some(RecordChoice.mergeTakingNoField(stored)),
+      reasonHoldingMatchesOf(found)
+    )
+  )
+}
+
+/** Tyra as the server stores her. */
+const STORED_TYRA = storedOf({ ...tyraWire(), id: 's-1' })
+
+/**
+ * `plan` with its first same-person question answered and the answer
+ * confirmed: the records of `onePerson` are one person, their combined record edited to
+ * `editOfCombined` when given.
+ *
+ * @throws When it asks nothing, or not about `onePerson`.
+ */
+const answeredPlanOf = (
+  plan: ImportPlan.Type,
+  onePerson: readonly RecordKeyed.Type[],
+  editOfCombined: Option.Option<FhirResource> = Option.none()
+): ImportPlan.Type =>
+  Option.getOrThrow(
+    Arr.head(plan.samePersonQuestions).pipe(
+      Option.flatMap(({ question }) => Arr.head(question.recordKeys)),
+      Option.flatMap((key) =>
+        answerSamePersonQuestion(plan, key, {
+          onePerson: onePerson.map(RecordKeyed.keyOf),
+          editOfCombined,
+        }).pipe(Option.map((answered) => ImportPlan.withSamePersonAnswerConfirmed(answered, key)))
+      )
+    )
+  )
+
+/**
+ * Two imported Tyras said to be one: `b.har`'s, `merged`, combined into
+ * `a.har`'s, `kept`, each as `plan`, the answered plan, holds it. `asked` is
+ * the plan as suggested, its answer as presumed and not confirmed.
+ */
+const combinedPairOf = (): {
+  readonly kept: PlanEntry.Type
+  readonly merged: PlanEntry.Type
+  readonly plan: ImportPlan.Type
+  readonly asked: ImportPlan.Type
+} => {
+  const [fromA, fromB] = ['a.har', 'b.har'].map((fileName) =>
+    incomingRecordOf(tyraWire(), 'Tyra Banks', fileName)
+  )
+  if (fromA === undefined || fromB === undefined) throw new Error('Two records expected')
+  const asked = askedPlanOf([fromA, fromB])
+  const plan = answeredPlanOf(asked, [fromA, fromB])
+  return { kept: entryIn(plan, fromA), merged: entryIn(plan, fromB), plan, asked }
+}
+
+/** The entry `plan` holds for the record of `record`, as its choices stand. */
+const entryIn = (plan: ImportPlan.Type, record: RecordKeyed.Type): PlanEntry.Type =>
+  Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(record)))
+
 /** When the tests' plans are read: the instant a person's name in use is judged at, in the reader's time zone, which the page dates an instant in. */
 const READ_AT = DateTime.unsafeMakeZoned('2026-11-27T12:00:00Z', { timeZone: 'America/Toronto' })
 
@@ -253,6 +349,22 @@ const suggestedPlanOf = (
       )
       fileSetRecordsByRecord.set(record, fileSetRecordsOf([asFound]))
       return { record, searchResult, serverRecordUnderDerivedId: Option.none() }
+    })
+  )
+}
+
+/** The plan of `records`, none of which the server holds, as planning suggests it with its same-person questions (`importer-core/testing`'s `planAsSuggestedOf`). */
+const askedPlanOf = (records: readonly IncomingRecord.Type[]): ImportPlan.Type => {
+  const recordByKey = new Map(
+    records.map((record) => [recordKeyText(RecordKeyed.keyOf(record)), record])
+  )
+  return planAsSuggestedOf(fileSetRecordsOf(records), (made) =>
+    made.map((record) => {
+      const asMade = Option.getOrThrow(
+        Option.fromNullable(recordByKey.get(recordKeyText(RecordKeyed.keyOf(record))))
+      )
+      fileSetRecordsByRecord.set(record, fileSetRecordsOf([asMade]))
+      return RecordWithCandidates.nothingFound(record)
     })
   )
 }
@@ -399,10 +511,17 @@ const automaticChoiceRowsOf = (
   )
 
 export {
+  answeredPlanOf,
+  askedPlanOf,
   automaticChoiceRowsOf,
   automaticChoiceSectionsOf,
   batchOf,
   emptyPickedFile,
+  entryIn,
+  combinedPairOf,
+  STORED_TYRA,
+  tyraFrom,
+  tyraMatchedByIdentifier,
   exactMatches,
   fileSetIdOf,
   fileSetRecordsOf,

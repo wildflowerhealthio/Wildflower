@@ -49,17 +49,19 @@ const resourceOf = (holder: Type): FhirResourceWithoutId => holder[symbol]()
 const resourceTypeOf = (holder: Type): ResourceType.Type => resourceOf(holder).resourceType
 
 /**
- * The key identifier of `holder`'s incoming resource
- * (`DecodedResource.keyIdentifierOf`); `None` when it has none.
+ * The first identifier of `holder`'s incoming resource, when qualified
+ * (`DecodedResource.firstIdentifierOf`): what a stub to it, or a
+ * Practitioner's row, names it by; `None` when it has none. Never what the
+ * record is keyed by (`RecordKey.Type`).
  */
-const keyIdentifierOf = (
+const firstIdentifierOf = (
   holder: Type
 ): Option.Option<IdentifierAndReference.QualifiedIdentifierType> =>
-  DecodedResource.keyIdentifierOf(resourceOf(holder))
+  DecodedResource.firstIdentifierOf(resourceOf(holder))
 
 /** The literal reference to `holder`'s incoming resource under `id`: `<Type>/<id>`. */
 const literalReferenceUnder = (holder: Type, id: string): string =>
   `${resourceTypeOf(holder)}/${id}`
 
-export { keyIdentifierOf, literalReferenceUnder, resourceOf, resourceTypeOf, symbol }
+export { firstIdentifierOf, literalReferenceUnder, resourceOf, resourceTypeOf, symbol }
 export type { Type }

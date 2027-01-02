@@ -27,7 +27,7 @@ module as in `synthetic-data-fundamentals/story`:
   range for every gender); `print` prints it and `flagOf` flags a result
   against it.
 - `src/story/lab-requisition.ts` — `LabRequisition`: the `Ordered by:`
-  clinician and at most one `Copy To:` clinician, as the report prints them.
+  clinician and the `Copy To:` clinicians, as the report prints them.
 - `src/lifelabs.ts` — `LifeLabs.reportsOf`, given the as-of date, the story,
   the laboratory and the requisition: one `LifeLabsReport` per day drawn, rows in the laboratory's
   print order, the flag read off the printed (rounded) result, specimens
@@ -68,8 +68,8 @@ dev dependencies only. Never imports a
 
 ## Traps
 
-- **`copyTo` holds at most one clinician.** The importer reads the whole
-  `Copy To:` field as one name.
+- **A `copyTo` name holds no comma.** The report prints the copied clinicians
+  with a comma between, and the importer splits the `Copy To:` field there.
 - **A test's `decimals` decide the printed result,** and the flag is read off
   that printed value, so a value that rounds onto a bound flags as the result
   beside it reads.

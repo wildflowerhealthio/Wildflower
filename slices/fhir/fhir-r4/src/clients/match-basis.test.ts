@@ -29,6 +29,15 @@ describe('MatchBasis.gradeOf', () => {
       grade: 'possible',
     },
     {
+      evidence:
+        'one of several that answer, its family and given names agreeing with no birth date to compare',
+      basis: byIdentifier({
+        recordsWithIdentifier: 2,
+        nameAgreement: Option.some(HumanNameAgreement.FamilyAndGivenUndated()),
+      }),
+      grade: 'possible',
+    },
+    {
       evidence: 'one of several that answer, its names agreeing on nothing',
       basis: byIdentifier({ recordsWithIdentifier: 2 }),
       grade: 'possible',
@@ -45,17 +54,30 @@ describe('MatchBasis.gradeOf', () => {
     },
     {
       evidence: 'family and given names alone',
-      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+      basis: MatchBasis.ByNameOnly({
+        nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+      }),
       grade: 'probable',
     },
     {
+      evidence: 'family and given names alone, with no birth date to compare',
+      basis: MatchBasis.ByNameOnly({
+        nameAgreement: HumanNameAgreement.FamilyAndGivenUndated(),
+      }),
+      grade: 'possible',
+    },
+    {
       evidence: 'the family name alone',
-      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+      basis: MatchBasis.ByNameOnly({
+        nameAgreement: HumanNameAgreement.FamilyOnly(),
+      }),
       grade: 'possible',
     },
     {
       evidence: 'a given name alone',
-      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.GivenOnly() }),
+      basis: MatchBasis.ByNameOnly({
+        nameAgreement: HumanNameAgreement.GivenOnly(),
+      }),
       grade: 'possible',
     },
   ])('should grade $evidence $grade', ({ basis, grade }) => {
@@ -121,23 +143,23 @@ describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
     expect([
       MatchBasis.evidenceOfDifferentEntitiesOf(
         byIdentifier({
-          evidenceOfDifferentEntities: Option.some(
-            EvidenceOfDifferentEntities.BornOnDifferentDays()
-          ),
+          evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BirthDatesAtOdds()),
         })
       ),
       MatchBasis.evidenceOfDifferentEntitiesOf(byIdentifier({})),
       MatchBasis.evidenceOfDifferentEntitiesOf(
-        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() })
+        MatchBasis.ByNameOnly({
+          nameAgreement: HumanNameAgreement.FamilyAndGiven(),
+        })
       ),
     ]).toEqual([
-      Option.some(EvidenceOfDifferentEntities.BornOnDifferentDays()),
+      Option.some(EvidenceOfDifferentEntities.BirthDatesAtOdds()),
       Option.none(),
       Option.none(),
     ])
   })
 
-  it("should take two records for different patients' when their patients are only possibly one, and not when they are presumed one", () => {
+  it('should read no evidence off how sure it is that two records are of one patient, however unsure', () => {
     expect(
       GRADES_GIVEN.map((gradeOfPatientMatch) => [
         gradeOfPatientMatch,
@@ -148,7 +170,7 @@ describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
     ).toEqual([
       ['certain', Option.none()],
       ['probable', Option.none()],
-      ['possible', Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())],
+      ['possible', Option.none()],
     ])
   })
 })
@@ -178,8 +200,9 @@ const nameAgreementArbitrary: fc.Arbitrary<HumanNameAgreement.Type> = fc.constan
 )
 
 const evidenceArbitrary: fc.Arbitrary<EvidenceOfDifferentEntities.Type> = fc.constantFrom(
-  EvidenceOfDifferentEntities.BornOnDifferentDays(),
-  EvidenceOfDifferentEntities.OfDifferentPatients()
+  EvidenceOfDifferentEntities.BirthDatesAtOdds(),
+  EvidenceOfDifferentEntities.NamesAtOdds(),
+  EvidenceOfDifferentEntities.PatientsAtOdds()
 )
 
 /** The grades a match takes: `certainly-not` is given by nothing. */

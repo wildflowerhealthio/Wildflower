@@ -1,0 +1,8 @@
+/* Whom a record is combined into, then the link to the question. */
+.combined-by-answer-line {
+  margin: 0;
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}

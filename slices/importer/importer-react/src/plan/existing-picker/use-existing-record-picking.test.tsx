@@ -53,7 +53,7 @@ afterEach(() => {
 /** `review` after `event`, as the Review machine gives it. */
 const afterEvent = (review: Review, event: ReviewMachine.Event): Review => {
   const outcome = ReviewMachine.apply({
-    state: { review, choicesNotKept: [], editsNotKept: [] },
+    state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     event,
   })
   return outcome._tag === 'Continues' ? outcome.destination.review : review
@@ -70,7 +70,7 @@ const afterReadAgain = (
   unmatched: readonly string[] = []
 ): Review =>
   ReviewMachine.applyReadAgainFinished({
-    state: { review, choicesNotKept: [], editsNotKept: [] },
+    state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     plannedBatch: generatedBatchOf(6, '', leftOut, 0, unmatched),
   }).review
 

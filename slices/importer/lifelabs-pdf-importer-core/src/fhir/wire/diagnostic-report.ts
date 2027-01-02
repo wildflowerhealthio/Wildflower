@@ -50,7 +50,7 @@ const resultsInterpreterWire = (
 
 const diagnosticReportWire = (
   report: Report.Type,
-  patientKey: IdentifierAndReference.QualifiedIdentifierEncoded,
+  patientReference: typeof IdentifierAndReference.ReferenceSchema.Encoded,
   observationKeys: readonly IdentifierAndReference.QualifiedIdentifierEncoded[],
   timeZone: DateTime.TimeZone.Named
 ): Wire => {
@@ -66,7 +66,7 @@ const diagnosticReportWire = (
       coding: [{ system: LOINC_SYSTEM, ...LABORATORY_REPORT_LOINC }],
       text: sections.length === 0 ? LABORATORY_REPORT_LOINC.display : sections.join(', '),
     },
-    subject: LogicalReference.makeEncodedReference('Patient', patientKey),
+    subject: patientReference,
     ...timingWire(report, timeZone),
     result: observationKeys.map((key) => LogicalReference.makeEncodedReference('Observation', key)),
   }

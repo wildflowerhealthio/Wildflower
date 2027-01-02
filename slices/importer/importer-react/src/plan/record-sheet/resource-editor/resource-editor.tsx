@@ -1,22 +1,22 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
-import { Dialog } from '@wildflowerhealthio/react-tundraish'
-import { Either, Option } from 'effect'
+import { ConfirmDialog, Dialog } from '@wildflowerhealthio/react-tundraish'
+import { Option } from 'effect'
 import { type JSX, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import {
   CANCEL_LABEL,
+  CLOSE_AND_LOSE_LABEL,
   EDIT_TITLE,
   KEEP_EDIT_LABEL,
+  LOSE_TYPED_JSON_QUESTION,
+  LOSE_TYPED_RECORD_JSON_LINE,
   RECORD_JSON_LABEL,
 } from '../../wording/plan-text.ts'
 import { EditRefusalBanner } from './edit-refusal-banner.tsx'
-import {
-  type EditRefusal,
-  editableJsonOf,
-  isSameResource,
-  prettyPrintResource,
-  tryKeep,
-} from './resource-editor-helpers.ts'
+import { isSameResource } from './resource-editor-helpers.ts'
+import { ResourceJsonField } from './resource-json-field.tsx'
+import { useResourceEditDraft } from './use-resource-edit-draft.ts'
 import styles from './resource-editor.module.css'
 
 /** What {@link ResourceEditor} edits and does. */
@@ -39,9 +39,10 @@ interface ResourceEditorProps {
 
 /**
  * The reviewer's JSON editor for one record's resource, in a `Dialog`: the
- * record's title, what keeping an edit does (`consequence`), a plain `<textarea>`
- * over the resource as it is written, pretty-printed, then Cancel and Keep
- * edit. The text leaves out every empty array and null that decoding puts
+ * record's title, what keeping an edit does (`consequence`), a text field
+ * (`ResourceJsonField`) over the resource as it is written, pretty-printed,
+ * then Cancel and Keep edit, over a draft of the edit
+ * (`useResourceEditDraft`). The text leaves out every empty array and null that decoding puts
  * back (`editableJsonOf`).
  *
  * @remarks
@@ -58,6 +59,10 @@ interface ResourceEditorProps {
  * (`isSameResource`), untouched or only laid out another way, keeps nothing
  * and closes, so a record is not marked edited for no edit.
  *
+ * Cancel, Escape, the × and a click outside close it, asking first
+ * ({@link LOSE_TYPED_JSON_QUESTION}) once the text is other than it was
+ * seeded.
+ *
  * The text is seeded once, when the editor mounts. Its opener mounts it to
  * open it and unmounts it once it has closed.
  */
@@ -69,81 +74,95 @@ const ResourceEditor = ({
   onClosed,
 }: ResourceEditorProps): JSX.Element => {
   const [open, setOpen] = useState(true)
-  const [original] = useState(() => editableJsonOf(resource))
-  const [seeded] = useState(() => prettyPrintResource(original))
-  const [text, setText] = useState(seeded.text)
-  const [refusal, setRefusal] = useState<Option.Option<EditRefusal>>(Option.none())
+  const [isAskingToClose, setAskingToClose] = useState(false)
+  const { text, isTextChanged, changeText, refusal, dismissRefusal, tryKeepText } =
+    useResourceEditDraft(resource)
 
   const handleKeep = (keepEditedShortenedValues: boolean): void => {
-    const kept = tryKeep({
-      original,
-      substitutions: seeded.substitutions,
-      text,
-      keepEditedShortenedValues,
-    })
-    Either.match(kept, {
-      onLeft: (refused) => {
-        setRefusal(Option.some(refused))
-      },
-      onRight: (edit) => {
-        if (!isSameResource(resource, edit)) onEdit(edit)
-        setOpen(false)
-      },
-    })
+    const edit = tryKeepText(keepEditedShortenedValues)
+    if (Option.isNone(edit)) return
+    if (!isSameResource(resource, edit.value)) onEdit(edit.value)
+    setOpen(false)
+  }
+
+  const handleClose = (): void => {
+    if (isTextChanged) setAskingToClose(true)
+    else setOpen(false)
   }
 
   return (
-    <Dialog open={open} onClose={onClosed} title={EDIT_TITLE} width="column">
-      <div className={styles['resource-editor__heading']}>
-        <h3 className={styles['resource-editor__title']}>{title}</h3>
-        <p className={styles['resource-editor__consequence']}>{consequence}</p>
-      </div>
-      <textarea
-        aria-label={RECORD_JSON_LABEL}
-        className={styles['resource-editor__text']}
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value)
+    <>
+      <Dialog
+        open={open}
+        onClose={onClosed}
+        onCancel={(event) => {
+          if (!isTextChanged) return
+          event.preventDefault()
+          setAskingToClose(true)
         }}
-        spellCheck={false}
-        rows={20}
-      />
-      {refusal.pipe(
-        Option.map((shown) => (
-          <EditRefusalBanner
-            key="edit-refusal"
-            refusal={shown}
-            onGoBack={() => {
-              setRefusal(Option.none())
-            }}
-            onKeepAnyway={() => {
-              handleKeep(true)
-            }}
-          />
-        )),
-        Option.getOrNull
-      )}
-      <div className={styles['resource-editor__buttons']}>
-        <button
-          type="button"
-          className="button-3 outline"
-          onClick={() => {
-            setOpen(false)
+        title={EDIT_TITLE}
+        width="column"
+      >
+        <div className={styles['resource-editor__heading']}>
+          <h3 className={styles['resource-editor__title']}>{title}</h3>
+          <p className={styles['resource-editor__consequence']}>{consequence}</p>
+        </div>
+        <ResourceJsonField
+          aria-label={RECORD_JSON_LABEL}
+          value={text}
+          onChange={(event) => {
+            changeText(event.target.value)
           }}
-        >
-          {CANCEL_LABEL}
-        </button>
-        <button
-          type="button"
-          className="button-3 filled"
-          onClick={() => {
-            handleKeep(false)
-          }}
-        >
-          {KEEP_EDIT_LABEL}
-        </button>
-      </div>
-    </Dialog>
+          rows={20}
+        />
+        {refusal.pipe(
+          Option.map((shown) => (
+            <EditRefusalBanner
+              key="edit-refusal"
+              refusal={shown}
+              onGoBack={dismissRefusal}
+              onKeepAnyway={() => {
+                handleKeep(true)
+              }}
+            />
+          )),
+          Option.getOrNull
+        )}
+        <div className={styles['resource-editor__buttons']}>
+          <button type="button" className="button-3 outline" onClick={handleClose}>
+            {CANCEL_LABEL}
+          </button>
+          <button
+            type="button"
+            className="button-3 filled"
+            onClick={() => {
+              handleKeep(false)
+            }}
+          >
+            {KEEP_EDIT_LABEL}
+          </button>
+        </div>
+      </Dialog>
+      <ConfirmDialog
+        open={isAskingToClose}
+        title={LOSE_TYPED_JSON_QUESTION}
+        confirmLabel={CLOSE_AND_LOSE_LABEL}
+        destructive
+        pending={false}
+        onConfirm={() => {
+          // Close the confirm first, so focus goes back into the editor before the editor closes and hands it on.
+          flushSync(() => {
+            setAskingToClose(false)
+          })
+          setOpen(false)
+        }}
+        onCancel={() => {
+          setAskingToClose(false)
+        }}
+      >
+        {LOSE_TYPED_RECORD_JSON_LINE}
+      </ConfirmDialog>
+    </>
   )
 }
 

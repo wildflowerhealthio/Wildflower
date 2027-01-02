@@ -20,8 +20,7 @@ interface GoldenCase {
 /** The goldens: each source kind alone, then one batch of several. */
 const GOLDEN_CASES: readonly GoldenCase[] = [
   { name: 'fhir-har', picks: Effect.succeed([chromeFhirCapturePick()]) },
-  // A DocumentReference and the Binary its attachments name: the one case
-  // holding a keyless record, whose id is minted.
+  // A DocumentReference and the Binary its attachments name.
   { name: 'fhir-document-har', picks: Effect.all([fhirDocumentPick()]) },
   { name: 'rexall-fixtures-har', picks: Effect.all([rexallFixturePick()]) },
   { name: 'rexall-har', picks: Effect.all([rexallPick('rexall.har', AS_OF)]) },

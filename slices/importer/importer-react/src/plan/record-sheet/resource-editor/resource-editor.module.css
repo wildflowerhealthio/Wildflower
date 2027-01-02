@@ -1,6 +1,6 @@
 /*
  * The editor of a record's JSON: the record's title and what an edit does,
- * the text, why an edit is refused (`EditRefusalBanner`), then the actions.
+ * the text (`ResourceJsonField`), why an edit is refused (`EditRefusalBanner`), then the actions.
  */
 
 .resource-editor__heading {
@@ -23,21 +23,6 @@
   line-height: var(--line-height-4);
   color: var(--color-neutral-3);
   text-wrap: pretty;
-}
-
-.resource-editor__text {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 220px;
-  padding: var(--space-5);
-  background: var(--color-background);
-  color: var(--color-foreground);
-  border: 1px solid var(--element-color-border);
-  border-radius: var(--input-border-radius);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-2);
-  line-height: var(--line-height-4);
-  resize: vertical;
 }
 
 .resource-editor__buttons {

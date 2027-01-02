@@ -12,6 +12,15 @@ import {
   OnePerRecord,
 } from '../domain/index.ts'
 import {
+  fromClinic,
+  fromLab,
+  fromPharmacy,
+  labResult,
+  pharmacyIntoLab,
+  pharmacyResult,
+  withCombination,
+} from '../testing/combined-records.test-helpers.ts'
+import {
   detached,
   earlierIntoSharedTyra,
   exactMatches,
@@ -31,8 +40,8 @@ import {
 import { prescribingImportOf } from '../testing/plan-at-scale.test-helpers.ts'
 import { BATCH_READ_AGAIN, plannedBatchOf, READ_AT } from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
+import { carryChoicesOver } from './carry-choices-over.ts'
 import { chooseExisting } from './choose-existing.ts'
-import { keepChoices } from './keep-choices.ts'
 import * as ReviewMachine from './review-machine.ts'
 import { reviewOf } from './review.ts'
 
@@ -49,11 +58,11 @@ const keyOf = RecordKeyed.keyOf
 /** Tyra's Patient from `b.pdf`, which states her gender, as the sample plan's second file-set record of her. */
 const tyraB = fileSetRecordOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
 
-/** The Review machine on the sample plan, with the prescription's choice not kept by the last read again. */
-const withNotKept = (): ReviewMachine.State => ({
+/** The Review machine on the sample plan, with the prescription's choice not carried over by the last read again. */
+const withNotCarriedOver = (): ReviewMachine.State => ({
   ...ReviewMachine.startReviewing(plannedBatchOf(samplePlan())),
-  choicesNotKept: [keyOf(prescription)],
-  editsNotKept: [keyOf(tyraA)],
+  choicesNotCarriedOver: [keyOf(prescription)],
+  editsNotCarriedOver: [keyOf(tyraA)],
 })
 
 /** Tyra's Patient as a reviewer edited it: her gender stated. */
@@ -71,21 +80,21 @@ const continuesAt = (next: ReviewMachine.State): ReturnType<typeof ReviewMachine
   Machine.Outcome.Continues({ destination: next, sideEffects: [] })
 
 describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgainFinished', () => {
-  it('should start with no choices or edits not kept, and clear them when a read again starts', () => {
+  it('should start with no choices or edits not carried over, and clear them when a read again starts', () => {
     // Arrange
     const plannedBatch = plannedBatchOf(samplePlan())
 
     // Act / Assert
     expect([
       ReviewMachine.startReviewing(plannedBatch),
-      ReviewMachine.applyReadAgainStarted({ state: withNotKept() }),
+      ReviewMachine.applyReadAgainStarted({ state: withNotCarriedOver() }),
     ]).toEqual([
-      { review: reviewOf(plannedBatch), choicesNotKept: [], editsNotKept: [] },
-      { review: reviewOf(plannedBatch), choicesNotKept: [], editsNotKept: [] },
+      { review: reviewOf(plannedBatch), choicesNotCarriedOver: [], editsNotCarriedOver: [] },
+      { review: reviewOf(plannedBatch), choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     ])
   })
 
-  it('should put the planned batch a read again finished as under review with the reviewer’s choices kept, and the keys of the choices it could not keep', () => {
+  it('should put the planned batch a read again finished as under review with the reviewer’s choices carried over, and the keys of the choices it could not carry over', () => {
     // Arrange
     const before = ReviewMachine.startReviewing(
       plannedBatchOf(ImportPlan.choose(samplePlan(), [keyOf(prescription)], RecordChoice.DontAdd()))
@@ -100,18 +109,18 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
     const after = ReviewMachine.applyReadAgainFinished({ state: before, plannedBatch: finished })
 
     // Assert
-    const { plan: planWithChoicesKept } = keepChoices({
+    const { plan: planWithChoicesCarriedOver } = carryChoicesOver({
       from: before.review.plan,
       onto: finished.plan,
     })
     expect(after).toEqual({
-      review: reviewOf({ ...finished, plan: planWithChoicesKept }),
-      choicesNotKept: [keyOf(prescription)],
-      editsNotKept: [],
+      review: reviewOf({ ...finished, plan: planWithChoicesCarriedOver }),
+      choicesNotCarriedOver: [keyOf(prescription)],
+      editsNotCarriedOver: [],
     })
   })
 
-  it('should keep no edit through a read again, and give the keys of the records that were edited', () => {
+  it('should carry no edit over through a read again, and give the keys of the records that were edited', () => {
     // Arrange
     const before = ReviewMachine.startReviewing(
       plannedBatchOf(ImportPlan.setEdit(samplePlan(), keyOf(tyraA), Option.some(tyraEdited)))
@@ -128,18 +137,18 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
     // Assert
     expect({
       edits: after.review.plan.entries.map(({ edit }) => edit),
-      editsNotKept: after.editsNotKept,
+      editsNotCarriedOver: after.editsNotCarriedOver,
     }).toEqual({
       edits: finished.plan.entries.map(() => Option.none()),
-      editsNotKept: [keyOf(tyraA)],
+      editsNotCarriedOver: [keyOf(tyraA)],
     })
   })
 })
 
 describe('ReviewMachine.resumeReviewing', () => {
-  it('should review the review it is given, the same object, with no choices or edits not kept', () => {
+  it('should review the review it is given, the same object, with no choices or edits not carried over', () => {
     // Arrange
-    const { review } = withNotKept()
+    const { review } = withNotCarriedOver()
 
     // Act
     const resumed = ReviewMachine.resumeReviewing(review)
@@ -147,16 +156,16 @@ describe('ReviewMachine.resumeReviewing', () => {
     // Assert
     expect({
       sameReview: resumed.review === review,
-      choicesNotKept: resumed.choicesNotKept,
-      editsNotKept: resumed.editsNotKept,
-    }).toEqual({ sameReview: true, choicesNotKept: [], editsNotKept: [] })
+      choicesNotCarriedOver: resumed.choicesNotCarriedOver,
+      editsNotCarriedOver: resumed.editsNotCarriedOver,
+    }).toEqual({ sameReview: true, choicesNotCarriedOver: [], editsNotCarriedOver: [] })
   })
 })
 
 describe('ReviewMachine.apply: the reviewer’s choices', () => {
-  it('should put a choice and a reset on the plan, clearing the choices and edits not kept', () => {
+  it('should put a choice and a reset on the plan, clearing the choices and edits not carried over', () => {
     // Arrange
-    const before = withNotKept()
+    const before = withNotCarriedOver()
     const keys = [keyOf(prescription)]
 
     // Act
@@ -165,7 +174,7 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
       event: Event.ChoiceMade({ keys, choice: RecordChoice.DontAdd() }),
     })
     const reset = ReviewMachine.apply({
-      state: { ...before, choicesNotKept: [keyOf(tyraA)] },
+      state: { ...before, choicesNotCarriedOver: [keyOf(tyraA)] },
       event: Event.ChoicesReset({ keys }),
     })
 
@@ -174,13 +183,13 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     expect([chosen, reset]).toEqual([
       continuesAt({
         review: reviewOf({ ...read, plan: ImportPlan.choose(plan, keys, RecordChoice.DontAdd()) }),
-        choicesNotKept: [],
-        editsNotKept: [],
+        choicesNotCarriedOver: [],
+        editsNotCarriedOver: [],
       }),
       continuesAt({
         review: reviewOf({ ...read, plan: ImportPlan.reset(plan, keys) }),
-        choicesNotKept: [],
-        editsNotKept: [],
+        choicesNotCarriedOver: [],
+        editsNotCarriedOver: [],
       }),
     ])
   })
@@ -201,9 +210,9 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     expect(chosen._tag === 'Continues' && tyraOf(chosen.destination) === tyraOf(before)).toBe(true)
   })
 
-  it('should merge a record into the existing record picked for it by the rule for a picked record, clearing the choices not kept', () => {
+  it('should merge a record into the existing record picked for it by the rule for a picked record, clearing the choices not carried over', () => {
     // Arrange
-    const before = withNotKept()
+    const before = withNotCarriedOver()
     const picked = storedTyraUnder('p-9')
 
     // Act
@@ -219,8 +228,8 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
           ...before.review,
           plan: Option.getOrThrow(chooseExisting(before.review.plan, keyOf(tyraA), picked)),
         }),
-        choicesNotKept: [],
-        editsNotKept: [],
+        choicesNotCarriedOver: [],
+        editsNotCarriedOver: [],
       })
     )
   })
@@ -253,9 +262,9 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     ).toEqual(Option.some({ chosen: Option.some(takingEveryField), edit: Option.some(edit) }))
   })
 
-  it('should put an edit on the plan and take it away again, clearing the choices and edits not kept', () => {
+  it('should put an edit on the plan and take it away again, clearing the choices and edits not carried over', () => {
     // Arrange
-    const before = withNotKept()
+    const before = withNotCarriedOver()
     const key = keyOf(tyraA)
 
     // Act
@@ -273,10 +282,14 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     expect([edited, removed]).toEqual([
       continuesAt({
         review: reviewOf({ ...read, plan: ImportPlan.setEdit(plan, key, Option.some(tyraEdited)) }),
-        choicesNotKept: [],
-        editsNotKept: [],
+        choicesNotCarriedOver: [],
+        editsNotCarriedOver: [],
       }),
-      continuesAt({ review: reviewOf({ ...read, plan }), choicesNotKept: [], editsNotKept: [] }),
+      continuesAt({
+        review: reviewOf({ ...read, plan }),
+        choicesNotCarriedOver: [],
+        editsNotCarriedOver: [],
+      }),
     ])
   })
 
@@ -309,10 +322,41 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
   })
 })
 
+describe('ReviewMachine.apply: incoming records combined', () => {
+  it.each([
+    {
+      event: 'a combination into an incoming record made as a choice',
+      eventOf: () =>
+        Event.ChoiceMade({
+          keys: [keyOf(fromLab)],
+          choice: RecordChoice.CombineIntoIncomingRecord({ nextConstituent: keyOf(fromClinic) }),
+        }),
+    },
+    {
+      event: 'an edit of a record combined into another',
+      eventOf: () =>
+        Event.RecordEditSet({ key: keyOf(fromPharmacy), edit: Option.some(fromLab.resource) }),
+    },
+  ])('should be unchanged by $event', ({ eventOf }) => {
+    // Arrange — the pharmacy's Tyra combined into the lab's
+    const before = ReviewMachine.startReviewing(
+      plannedBatchOf(
+        withCombination(planOf([fromLab, fromPharmacy, fromClinic]), fromPharmacy, fromLab)
+      )
+    )
+
+    // Act
+    const applied = ReviewMachine.apply({ state: before, event: eventOf() })
+
+    // Assert
+    expect(applied).toEqual(Machine.Outcome.Unchanged())
+  })
+})
+
 describe('ReviewMachine.apply: Write asked', () => {
   it('should hand on its ready write: its resources, and the literals of those it creates', () => {
     // Arrange
-    const before = withNotKept()
+    const before = withNotCarriedOver()
     const { write } = before.review
 
     // Act
@@ -327,7 +371,7 @@ describe('ReviewMachine.apply: Write asked', () => {
 
   it('should hand on the very write the review holds, resolving nothing again', () => {
     // Arrange
-    const before = withNotKept()
+    const before = withNotCarriedOver()
 
     // Act
     const asked = ReviewMachine.apply({ state: before, event: Event.WriteAsked() })
@@ -558,5 +602,29 @@ describe('ReviewMachine.referrersRetargetedBy', () => {
 
     // Assert — every prescription names Tyra, and one in 20 names the Practitioner
     expect(counts).toEqual([200, 10, 200])
+  })
+
+  it('should give the referrers of the other constituents of a record when its choice lands it elsewhere, and those of a record once combined', () => {
+    // Arrange — the pharmacy's Tyra combined into the lab's, each named by a result
+    const plan = pharmacyIntoLab()
+    const state = ReviewMachine.startReviewing(plannedBatchOf(plan))
+    const events = [
+      Event.ChoiceMade({ keys: [keyOf(fromLab)], choice: RecordChoice.DontAdd() }),
+      Event.RecordEditSet({ key: keyOf(fromLab), edit: Option.some(fromLab.resource) }),
+      Event.ChoiceMade({ keys: [keyOf(fromPharmacy)], choice: RecordChoice.SaveAsNewRecord() }),
+    ]
+
+    // Act
+    const retargeted = events.map((event) => {
+      const referrers = ReviewMachine.referrersRetargetedBy({ state, event })
+      return [labResult, pharmacyResult].map((result) => HashSet.has(referrers, keyOf(result)))
+    })
+
+    // Assert — whether each result, the lab's then the pharmacy's, is retargeted
+    expect(retargeted).toEqual([
+      [true, true],
+      [false, false],
+      [false, true],
+    ])
   })
 })

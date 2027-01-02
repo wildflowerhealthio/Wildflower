@@ -33,7 +33,8 @@ interface AutomaticChoiceRecordsProps {
 /**
  * The records that need no decision (`useAutomaticChoiceRecords`), under a
  * divider, the kicker, the heading and how many there are, when there are
- * any: the people, then one section per file set, with its notes and its
+ * any, and how many more a same-person question's answer combines: the
+ * people, then one section per file set, with its notes and its
  * Settings. Nothing when there is no section. While the write is
  * in flight one `<fieldset disabled>` disables every control in it, the
  * settings among them.
@@ -46,7 +47,7 @@ const AutomaticChoiceRecords = ({
   headingRef,
 }: AutomaticChoiceRecordsProps): JSX.Element | null => {
   const writeInFlight = useWriteInFlight()
-  const { sections, recordCount } = useAutomaticChoiceRecords(
+  const { sections, recordCount, combinedByAnswer } = useAutomaticChoiceRecords(
     planPageMemo,
     review,
     referencedRecords
@@ -69,7 +70,10 @@ const AutomaticChoiceRecords = ({
         </h2>
         {recordCount === 0 ? null : (
           <p className={styles['automatic-choice-records__line']}>
-            {decidedAutomaticallyLine(recordCount)}
+            {decidedAutomaticallyLine({
+              records: recordCount - combinedByAnswer,
+              combinedByAnswer,
+            })}
           </p>
         )}
       </div>

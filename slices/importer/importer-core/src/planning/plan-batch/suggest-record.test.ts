@@ -56,6 +56,7 @@ const factsFor = (
   const [record] = groupFileSetRecords([fileSetRecordOf(resource, 'record')]).records
   if (record === undefined) throw new Error('A resource makes a record')
   return {
+    reasonIfMayBeSamePerson: Option.none(),
     recordWithMatches: recordWithMatches(
       { record, searchResult, serverRecordUnderDerivedId },
       patientOfRecord
@@ -78,6 +79,7 @@ const summaryOf = (suggestion: Suggestion.Type): unknown => ({
           use: literalReferenceOf(existing),
           fieldsTaken: [...HashSet.values(fieldsTaken)].toSorted(),
         }),
+        CombineIntoIncomingRecord: () => 'combination into incoming',
         SaveAsNewRecord: () => 'save as new',
         DontAdd: () => "don't add",
       })

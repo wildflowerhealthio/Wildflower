@@ -42,8 +42,13 @@ Part of the offline FHIR HAR importer epic (#489).
 - **File-set record**: one file set's record of an entity, as Place leaves
   it: its resource detached beside its file set, its batch-scoped key
   and its provisional id (`FileSetRecord`). File-set records with equal keys
-  are taken to be about one entity, and become one incoming record
-  (`RecordKey`).
+  were read from one source record, in one file or several, and become one
+  incoming record (`RecordKey`).
+- **Source record id**: the id a source keeps a record under, as its format
+  states it (`DecodedRecord`'s `sourceRecordId`); never a number or a name
+  that says who a person is. Records with the same one are joined; people
+  who only share a number, a name or a birth date are asked about
+  (`SamePersonQuestion`).
 - **Incoming record**: what the import says of one record, settled by Group
   from the file-set records under one key (`IncomingRecord`), and, for who a
   fill is for, from its prescriptions' too.
@@ -52,7 +57,7 @@ Part of the offline FHIR HAR importer epic (#489).
   of it (`ImpliedRecord`, `isImplied`). A file set holds its decoded records
   and names its implied ones.
 - **Provisional id**: the id Place gives a resource before it is written,
-  derived from its key or its content, or minted (`ProvisionalId`).
+  derived from its source record id or its content, or minted (`ProvisionalId`).
 - **File-set-scoped key**: the key a record has within its file set, which
   its format's decode gives a decoded record and Place builds for an implied
   one (`fileSetScopedKey`).
@@ -65,6 +70,19 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Incoming / existing**: the two sides of a merge, always this pair. The
   incoming record is the one merged in; the existing record is the server
   record it goes into.
+- **Combination into an incoming record**: two records of the import said to be
+  one (`RecordChoice.CombineIntoIncomingRecord`). It combines identity
+  alone and takes no field. Records combined together are the **constituents** of
+  one record; one of them is **terminal** (`ImportPlan.terminalEntryOf`),
+  and its choice decides where they all go. Only the answer to a
+  same-person question makes one.
+- **Same-person question**: which of a group of incoming records are one
+  person (`SamePersonQuestion`). It is asked once for all the Patients, or all
+  the Practitioners, of an import that match each other, straight or through
+  others, only when none of them has a match on the server. Those presumed to be one
+  start ticked. The plan follows the ticks from the start, and nothing is written
+  until the reviewer confirms them. One left unticked is an ordinary record,
+  with a choice of its own.
 - **Contribution**: what one incoming record brings to the existing record
   it merges into (`Contribution`). A merge that takes no field still
   contributes the record's identifiers.
@@ -81,8 +99,9 @@ Part of the offline FHIR HAR importer epic (#489).
   A search's **candidates** are something else: the server records Find on
   server found that may be of the same entity as a record. A **match** is a
   candidate once the import has graded it.
-- **Keeping choices**: the reviewer's choices on a plan kept on the plan of
-  the same batch read again under other settings (`keepChoices`).
+- **Carrying choices over**: the reviewer's choices on a plan carried over
+  onto the plan of
+  the same batch read again under other settings (`carryChoicesOver`).
 - **Decode diagnostic question**: one thing asked about the files a decode was
   given, which no file format promises, answered with counts under words,
   never a value from a file (`decode-diagnostics`' `DecodeDiagnosticQuestion`). It
@@ -265,13 +284,16 @@ sits above `http-extraction` and below every binding.
   change on the import plan page (the LifeLabs or DICOM time zone, the
   LifeLabs health card province) is one file set's: it reads that file set
   again from its own picked files (`readFileSetAgain`), plans the batch
-  again and keeps the reviewer's choices on the new plan (`keepChoices`) —
+  again and carries the reviewer's choices over onto the new plan (`carryChoicesOver`) —
   still the read half.
-- **Identity is decided by the import plan, never by a format.** The file-set records
-  several files bring of one entity become one incoming record, with one entry in
-  the plan (`RecordKey` says when). Its candidates are found once on the server (`FindCandidates.findCandidatesOnServer`),
+- **Identity is decided by the import plan, never by a format.** The file-set
+  records read from one source record become one incoming record, with one entry in
+  the plan (`RecordKey` says when); a format only states which record of its
+  source each is (`sourceRecordId`). Its candidates are found once on the server (`FindCandidates.findCandidatesOnServer`),
   and its entry holds one choice (save as new, merge into an existing
-  record, or don't add) that every reference to it lands on when the plan
+  record, combine into another incoming record by a same-person question's
+  answer, or don't add) that every
+  reference to it lands on when the plan
   is resolved. No format links
   anything itself: a format's job is to make each resource name its
   identity, by a literal to a resource the same decode emits or by a logical

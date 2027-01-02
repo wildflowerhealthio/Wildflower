@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   type IncomingRecord,
   IncomingResource,
+  FileSetMember,
   FileSetRecord,
   type RecordKey,
   RecordKeyIndex,
@@ -85,7 +86,7 @@ describe('groupFileSetRecords, the references between records', () => {
     const fileSetRecords = [prescription, drBrown]
     const tyraReference = LogicalReference.make(
       'Patient',
-      Option.getOrThrow(DecodedResource.keyIdentifierOf(detached(tyraWire('tyra'))))
+      Option.getOrThrow(DecodedResource.firstIdentifierOf(detached(tyraWire('tyra'))))
     )
 
     // Act
@@ -137,7 +138,7 @@ describe('groupFileSetRecords, the references between records', () => {
     ]).toEqual([RecordKeyed.keyOf(drBrown)])
   })
 
-  it('should name the decoded record carrying a reference’s identifier over the implied record the reference names', () => {
+  it('should name the person a reference’s own file set only names, not the one another file set holds under the same identifier', () => {
     // Arrange
     const impliedTyra = fileSetRecordOf(
       detached({ resourceType: 'Patient', identifier: [hcn], name: [{ text: 'Tyra Ashford' }] }),
@@ -150,10 +151,45 @@ describe('groupFileSetRecords, the references between records', () => {
     const references = referencesOf([ehrTyra, labObservation, impliedTyra])
 
     // Assert
-    expect(references).toEqual({ referenced: ['ehr.har/tyra'], external: 0 })
+    expect(references).toEqual({ referenced: ['lab.pdf/a1c-1#placeholder'], external: 0 })
   })
 
-  it('should name none of several decoded records carrying a reference’s identifier, though one is keyed by it, and not count it as external', () => {
+  it('should name the decoded record carrying a reference’s identifier over the implied record the reference names, when they are no person’s', () => {
+    // Arrange
+    const byNumber = { system: SOURCE, value: 'org-7' }
+    const pharmacyHeld = fileSetRecordOf(
+      detached({
+        resourceType: 'Organization',
+        name: 'Rexall',
+        identifier: [{ system: OTHER_SOURCE, value: 'rexall' }, byNumber],
+      }),
+      'org',
+      'ehr.har'
+    )
+    const pharmacyImplied = fileSetRecordOf(
+      detached({ resourceType: 'Organization', identifier: [byNumber] }),
+      'branch#placeholder',
+      'lab.pdf',
+      { isImplied: true }
+    )
+    const branch = fileSetRecordOf(
+      detached({
+        resourceType: 'Organization',
+        identifier: [{ system: SOURCE, value: 'branch' }],
+        partOf: { type: 'Organization', identifier: byNumber },
+      }),
+      'branch',
+      'lab.pdf'
+    )
+
+    // Act
+    const references = referencesOf([pharmacyHeld, pharmacyImplied, branch])
+
+    // Assert
+    expect(references).toEqual({ referenced: ['ehr.har/org'], external: 0 })
+  })
+
+  it('should name, of several decoded records carrying a reference’s identifier, the one the reference’s own file set holds', () => {
     // Arrange
     const pharmacyTyra = tyraCarrying(
       [{ system: OTHER_SOURCE, value: 'tyra' }, hcn],
@@ -167,10 +203,13 @@ describe('groupFileSetRecords, the references between records', () => {
     const references = referencesOf([ehrTyra, pharmacyTyra, labTyra, labObservation, bySourceTyra])
 
     // Assert
-    expect(references).toEqual({ referenced: ['ehr.har/tyra'], external: 0 })
+    expect(references).toEqual({
+      referenced: ['ehr.har/tyra', 'lab.pdf/patient'],
+      external: 0,
+    })
   })
 
-  it('should name none of several decoded records carrying an identifier that is no record’s key, and not count it as external', () => {
+  it('should name none of several decoded records when a reference’s own file set holds none of them, and not count it as external', () => {
     // Arrange
     const pharmacyTyra = tyraCarrying(
       [{ system: OTHER_SOURCE, value: 'tyra' }, hcn],
@@ -185,7 +224,7 @@ describe('groupFileSetRecords, the references between records', () => {
     expect(references).toEqual({ referenced: [], external: 0 })
   })
 
-  it('should not count a record as referenced by itself when the rule names it over an implied record', () => {
+  it('should not count a record naming itself by an identifier it shares as referenced by itself', () => {
     // Arrange
     const selfNamingEhrTyra = tyraCarrying(
       [{ system: SOURCE, value: 'tyra' }, hcn],
@@ -207,9 +246,11 @@ describe('groupFileSetRecords, the references between records', () => {
     const references = groupFileSetRecords(fileSetRecords).recordReferences
 
     // Assert
-    expect(RecordReferences.referrersOf(references, RecordKeyed.keyOf(selfNamingEhrTyra))).toEqual([
-      RecordKeyed.keyOf(labObservation),
-    ])
+    expect(
+      [selfNamingEhrTyra, impliedTyra].map((fileSetRecord) =>
+        RecordReferences.referrersOf(references, RecordKeyed.keyOf(fileSetRecord))
+      )
+    ).toEqual([[], [RecordKeyed.keyOf(labObservation)]])
   })
 
   it('should name each record by every qualified identifier only it carries, and neither record by one both carry', () => {
@@ -283,6 +324,85 @@ const observationAbout = (value: string, subject: object, fileName = 'a.har'): F
     value,
     fileName
   )
+
+/** A lab file's Patient with no source record id, as LifeLabs writes one: named by her health card number alone. */
+const labPatientOf = (fileName: string): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({ resourceType: 'Patient', identifier: [hcn], name: [{ text: 'Tyra Ashford' }] }),
+    'patient',
+    fileName,
+    { sourceRecordId: Option.none() }
+  )
+
+/** A lab file's result, under its own Lab No, naming its Patient by her health card number alone. */
+const labResultOf = (fileName: string): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({
+      resourceType: 'Observation',
+      identifier: [{ system: SOURCE, value: `a1c-${fileName}` }],
+      status: 'final',
+      code: { text: 'A1c' },
+      subject: { type: 'Patient', identifier: hcn },
+    }),
+    'a1c',
+    fileName
+  )
+
+describe('groupFileSetRecords, the references to a Patient with no source record id', () => {
+  it('should land a reference by her health card number on the one Patient carrying it, keyed by her batch-scoped key', () => {
+    // Arrange
+    const patient = labPatientOf('lab.pdf')
+
+    // Act
+    const references = referencesOf([patient, labResultOf('lab.pdf')])
+
+    // Assert
+    expect({ key: RecordKeyed.keyOf(patient)._tag, references }).toEqual({
+      key: 'ByBatchScopedKey',
+      references: { referenced: ['lab.pdf/patient'], external: 0 },
+    })
+  })
+
+  it('should keep two such Patients of one number apart, each file’s result on its own file’s Patient, in either pick order', () => {
+    // Arrange
+    const fileSetRecords = ['a.pdf', 'b.pdf'].flatMap((fileName) => [
+      labPatientOf(fileName),
+      labResultOf(fileName),
+    ])
+
+    /** Each Patient's first file-set record, beside those of the records that reference it. */
+    const referrersByPatientOf = (
+      inPickOrder: readonly FileSetRecord.Type[]
+    ): readonly (readonly [string, readonly string[]])[] => {
+      const { records, recordReferences } = groupFileSetRecords(inPickOrder)
+      const firstBatchScopedKeyOf = (key: RecordKey.Type): string =>
+        Option.getOrThrow(Arr.findFirst(records, (record) => Equal.equals(record.key, key)))
+          .batchScopedKeys[0]
+      return records
+        .filter(({ resource }) => resource.resourceType === 'Patient')
+        .map(
+          ({ key }) =>
+            [
+              firstBatchScopedKeyOf(key),
+              RecordReferences.referrersOf(recordReferences, key).map(firstBatchScopedKeyOf),
+            ] as const
+        )
+        .toSorted(([left], [right]) => left.localeCompare(right))
+    }
+
+    // Act
+    const [inPickOrder, reversed] = [fileSetRecords, fileSetRecords.toReversed()].map(
+      referrersByPatientOf
+    )
+
+    // Assert
+    expect(inPickOrder).toEqual([
+      ['a.pdf/patient', ['a.pdf/a1c']],
+      ['b.pdf/patient', ['b.pdf/a1c']],
+    ])
+    expect(reversed).toEqual(inPickOrder)
+  })
+})
 
 describe('groupFileSetRecords, the references between records, by outcome', () => {
   it('should link a reference in the import, leave an ambiguous one alone, and ask about an external one', () => {
@@ -509,7 +629,7 @@ describe('groupFileSetRecords, the references between records, from the copy tha
   })
 })
 
-/** Tyra naming herself by her own key identifier, in a `link`. */
+/** Tyra naming herself by her own first identifier, in a `link`. */
 const selfNamingTyra = fileSetRecordOf(
   detached(
     tyraWire('tyra', {
@@ -549,12 +669,17 @@ const carriedKeysOf = (
   )
 
 /**
- * Each unlinked reference `record`'s own resource holds, the one that
- * prevails among its file-set records, as a `LogicalReference.key`.
+ * Each reference by an identifier `record`'s own resource holds, the one
+ * that prevails among its file-set records, as a `LogicalReference.key`:
+ * whether or not Group settled it on a record
+ * (`settleSharedIdentifierReferences`).
  */
 const heldKeysOf = (record: IncomingRecord.Type): readonly string[] =>
   Arr.filterMap(ResourceReferences.collect(IncomingResource.resourceOf(record)), ({ reference }) =>
-    Option.map(LogicalReference.tryFromReference(reference), LogicalReference.key)
+    Option.map(
+      LogicalReference.tryFromReference({ ...reference, reference: null }),
+      LogicalReference.key
+    )
   )
 
 /**
@@ -572,8 +697,9 @@ const holdsReferenceTo = (
 }
 
 /**
- * Whether `holder` holds an unlinked reference whose identifier `named`
- * carries and no other of `records` does, so it names `named`.
+ * Whether `holder` holds a reference whose identifier `named` carries, and
+ * no other of `records` does, or `named` alone of those `holder`'s own file
+ * set holds: so it names `named`.
  */
 const holdsUnambiguousReferenceTo = (
   fileSetRecords: readonly FileSetRecord.Type[],
@@ -582,9 +708,12 @@ const holdsUnambiguousReferenceTo = (
   named: IncomingRecord.Type
 ): boolean => {
   const carried = carriedKeysOf(fileSetRecords, named)
+  const isHeldBesideHolder = (record: IncomingRecord.Type): boolean =>
+    FileSetMember.heldBy(record).includes(FileSetMember.takenFrom(holder))
   const carriedByOthers = new Set(
     records
       .filter((record) => !RecordKeyed.sameKey(record, named.key))
+      .filter((other) => !isHeldBesideHolder(named) || isHeldBesideHolder(other))
       .flatMap((record) => [...carriedKeysOf(fileSetRecords, record)])
   )
   return heldKeysOf(holder).some((key) => carried.has(key) && !carriedByOthers.has(key))
@@ -755,7 +884,7 @@ const fileSetRecordsCarriedKeysOf = (
 
 const tyraKeyIdentifier = { system: SOURCE, value: 'tyra' }
 
-/** Tyra as a reference to her implies her from `fileName`: her key identifier alone, as Place builds an implied record. */
+/** Tyra as a reference to her implies her from `fileName`: her first identifier alone, as Place builds an implied record. */
 const impliedTyraFrom = (fileName: string): FileSetRecord.Type =>
   fileSetRecordOf(
     detached({
@@ -784,7 +913,7 @@ const binaryFrom = (fileName: string): FileSetRecord.Type =>
  * decoded with other identifiers in each (one twice, one twice with
  * another `use`, one with no system), Tyra and Dr. Brown implied from
  * several file sets, and a `Binary` by its source URL. Every implied one
- * carries its key identifier alone, as Place builds it.
+ * carries its first identifier alone, as Place builds it.
  */
 const FILE_SET_RECORDS_OF_SHARED_RECORDS: readonly FileSetRecord.Type[] = [
   ehrTyra,
@@ -810,7 +939,7 @@ const FILE_SET_RECORDS_OF_SHARED_RECORDS: readonly FileSetRecord.Type[] = [
 ]
 
 describe('groupFileSetRecords, the identifiers a record’s resource carries beside those its file-set records carry', () => {
-  it('should give each record a resource carrying exactly the qualified identifiers its file-set records carry, when every implied one carries its key identifier alone', () => {
+  it('should give each record a resource carrying exactly the qualified identifiers its file-set records carry, when every implied one carries its reference’s identifier alone', () => {
     fc.assert(
       fc.property(
         fc.shuffledSubarray([...FILE_SET_RECORDS_OF_SHARED_RECORDS]),

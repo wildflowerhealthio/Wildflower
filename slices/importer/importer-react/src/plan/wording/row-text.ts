@@ -11,6 +11,8 @@ import {
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  type BatchAsRead,
+  type FileSetMember,
   RecordDesignation,
   type RecordKey,
   RecordKeyed,
@@ -22,7 +24,14 @@ import { Array as Arr, Data, type DateTime, HashMap, Match, Option, pipe } from 
 
 import { summaryIfDescribed } from './describe-resource.ts'
 import * as FieldValueText from './field-value-text.ts'
-import { NO_IDENTIFIER, patientDetail, referencePart, referencesDetail } from './plan-text.ts'
+import {
+  NO_IDENTIFIER,
+  patientDetail,
+  recordFromFileText,
+  referencePart,
+  referencesDetail,
+} from './plan-text.ts'
+import * as RecordText from './record-text.ts'
 
 /**
  * The line under a row's title: plain `Text`, or an `Identifier`'s value,
@@ -61,6 +70,26 @@ const rowTitleOf = (
   nameIfAny(now, RecordReviewed.reviewedResourceOf(record)).pipe(
     Option.getOrElse(() => RecordDesignation.designationOf(record))
   )
+
+/** The name `record` goes by as its file states it ({@link nameIfAny}), whatever the reviewer edited since, else its designation. */
+const titleInFileOf = (
+  now: DateTime.Zoned,
+  record: IncomingResource.Type & RecordDesignation.Type
+): string =>
+  nameIfAny(now, IncomingResource.resourceOf(record)).pipe(
+    Option.getOrElse(() => RecordDesignation.designationOf(record))
+  )
+
+/** `record` as a sentence names it, by its name in its file and the file in `batch`: "Tyra Banks from a.har". */
+const recordFromFileOf = (
+  now: DateTime.Zoned,
+  batch: Pick<BatchAsRead, 'fileSets'>,
+  record: IncomingResource.Type & RecordDesignation.Type & FileSetMember.Type
+): string =>
+  recordFromFileText({
+    title: titleInFileOf(now, record),
+    fileTitle: RecordText.fileTitleOf(batch, record),
+  })
 
 /**
  * The name a row's option names an existing record by ({@link nameIfAny}),
@@ -216,7 +245,7 @@ const referenceDisplayOf = (
 /**
  * The detail under a row's title, read off its record as reviewed: a
  * Patient's birthDate and gender ("No birthDate" when it states none); a
- * Practitioner's key identifier (`IncomingResource.keyIdentifierOf`), in mono
+ * Practitioner's first identifier (`IncomingResource.firstIdentifierOf`), in mono
  * ("No identifier" when it has none); any other record's references,
  * resolved, each that shows a reader something ({@link readableDisplayOf})
  * as `field: display`, two that read the same printed once, but those held
@@ -239,7 +268,7 @@ const detailOf = (
       })
     ),
     Match.when('Practitioner', () =>
-      Option.match(IncomingResource.keyIdentifierOf(resolved), {
+      Option.match(IncomingResource.firstIdentifierOf(resolved), {
         onNone: () => RowDetail.Text({ text: NO_IDENTIFIER }),
         onSome: ({ value }) => RowDetail.Identifier({ value }),
       })
@@ -299,8 +328,10 @@ export {
   namedRecordOf,
   referenceDisplayOf,
   RowDetail,
+  recordFromFileOf,
   referencedRecordOf,
   rowTitleOf,
+  titleInFileOf,
   titleOf,
   topLevelFieldOf,
 }

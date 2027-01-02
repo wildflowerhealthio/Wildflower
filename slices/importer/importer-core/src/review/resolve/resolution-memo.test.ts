@@ -14,6 +14,14 @@ import {
   OnePerRecord,
 } from '../../domain/index.ts'
 import {
+  fromClinic,
+  fromLab,
+  fromPharmacy,
+  labResult,
+  pharmacyResult,
+  withCombination,
+} from '../../testing/combined-records.test-helpers.ts'
+import {
   fileSetRecordOf,
   detached,
   drBrown,
@@ -30,8 +38,10 @@ import { NOW, planWith, resolutionOf, resolvedOf } from '../../testing/resolve-p
 import {
   afterPlanStep,
   BINARY_URL,
+  type GeneratedImport,
   generatedImportArbitrary,
   generatedPlanOf,
+  combineHeavyPlanStepArbitrary,
   planStepArbitrary,
 } from './generated-import.test-helpers.ts'
 import * as PlanResolution from './plan-resolution.ts'
@@ -163,7 +173,7 @@ const filedUnderTyra = fileSetRecordOf(
   'doc-1'
 )
 
-/** A Practitioner keyed by Tyra's key identifier. */
+/** A Practitioner keyed by Tyra's first identifier. */
 const practitionerKeyedLikeTyra = fileSetRecordOf(
   detached({
     resourceType: 'Practitioner',
@@ -286,11 +296,11 @@ describe('ResolutionMemo.canonicalTargetOf', () => {
     const tyraEntry = Option.getOrThrow(ImportPlan.get(plan, keyOf(tyra)))
     const notAdded = PlanEntry.withChoice(tyraEntry, RecordChoice.DontAdd())
     const savedAgain = PlanEntry.withChoice(notAdded, RecordChoice.SaveAsNewRecord())
-    const first = ResolutionMemo.canonicalTargetOf(memo, tyraEntry)
+    const first = ResolutionMemo.canonicalTargetOf(memo, plan, tyraEntry)
 
     // Act
     const [askedAgain, ofNotAdded, ofSavedAgain] = [tyraEntry, notAdded, savedAgain].map((entry) =>
-      ResolutionMemo.canonicalTargetOf(memo, entry)
+      ResolutionMemo.canonicalTargetOf(memo, plan, entry)
     )
 
     // Assert
@@ -392,7 +402,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
     expect(kept).toEqual(KEPT)
   })
 
-  it('should resolve a record again when a record of another type, named by the key identifier of the record its reference names by provisional literal, changes its choice', () => {
+  it('should resolve a record again when a record of another type, named by the first identifier of the record its reference names by provisional literal, changes its choice', () => {
     // Arrange
     const before = mistypedPlan()
 
@@ -406,7 +416,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
     expect(throughOne).toEqual(throughNew)
   })
 
-  it('should keep a record as the same object when a record of another type, named by the key identifier of the record its reference names by provisional literal, is edited', () => {
+  it('should keep a record as the same object when a record of another type, named by the first identifier of the record its reference names by provisional literal, is edited', () => {
     // Arrange
     const before = mistypedPlan()
 
@@ -560,21 +570,21 @@ describe('resolvePlanThrough, what a record is held by', () => {
 })
 
 /**
- * Where a reference to `entry`'s record lands, as text: the literal it
- * lands on when its choice adds it, `stub` when it is not added, and
- * `as it is` when it has no choice. A record's stub is made from the
- * record and the read's instant alone, so within one read it says one
- * thing.
+ * Where a reference to `entry`'s record lands in `plan`, as text: the
+ * literal it lands on when the choice that decides it adds it, `stub` when
+ * it is not added, and `as it is` when nothing is decided. A record's stub
+ * is made from the record and the read's instant alone, so within one read
+ * it says one thing.
  */
-const targetTextOf = (entry: PlanEntry.Type): string =>
+const targetTextOf = (plan: ImportPlan.Type, entry: PlanEntry.Type): string =>
   pipe(
-    RecordReviewed.effectiveChoiceOf(entry),
+    ImportPlan.terminalChoiceOf(plan, entry),
     Option.map((choice) =>
       choice._tag === 'DontAdd'
         ? 'stub'
         : IncomingResource.literalReferenceUnder(
             entry,
-            Option.getOrThrow(PlanEntry.idIfAdded(entry))
+            Option.getOrThrow(ImportPlan.idIfAdded(plan, entry))
           )
     ),
     Option.getOrElse(() => 'as it is')
@@ -590,15 +600,28 @@ const reachableTargetsIn = (
   resource: FhirResource
 ): readonly string[] =>
   ResolutionMemo.reachableRecordKeysOf(memo, resource).map((key) =>
-    targetTextOf(Option.getOrThrow(ImportPlan.get(plan, key)))
+    targetTextOf(plan, Option.getOrThrow(ImportPlan.get(plan, key)))
   )
 
-/** The stored literal of the server record `entry`'s effective choice merges it into; `None` for any other choice. */
-const mergedIntoOf = (entry: PlanEntry.Type): Option.Option<string> =>
-  Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), (choice) =>
+/**
+ * The stored literal of the server record the choice that decides `entry`'s
+ * record in `plan` (`ImportPlan.terminalChoiceOf`) merges it into; `None`
+ * for any other choice.
+ */
+const mergedIntoOf = (plan: ImportPlan.Type, entry: PlanEntry.Type): Option.Option<string> =>
+  Option.flatMap(ImportPlan.terminalChoiceOf(plan, entry), (choice) =>
     choice._tag === 'MergeIntoExistingRecord'
       ? Option.some(literalReferenceOf(choice.existing))
       : Option.none()
+  )
+
+/** The terminal entry of `entry`'s record in `plan` when that is another entry; none otherwise. */
+const terminalEntryIfAnotherOf = (
+  plan: ImportPlan.Type,
+  entry: PlanEntry.Type
+): readonly PlanEntry.Type[] =>
+  Option.toArray(
+    Option.filter(ImportPlan.terminalEntryOf(plan, entry), (terminal) => terminal !== entry)
   )
 
 /** Where one list of a record's inputs ends and the next starts. */
@@ -607,14 +630,15 @@ const LIST_END = {}
 /**
  * What the record at `index` of `resolution`, `plan` resolved, is resolved
  * from, as the guarantee of resolving through one memo states it: its
- * entry, and where each record its resource as reviewed can reach lands.
- * When it merges into a server record that something is written for,
- * beside them: each record merging there with something written for it,
- * by its entry and where each record its resource can reach lands, and
- * where each record the server record can reach lands. First of
- * all, whether it is left out as unneeded: that is read from the whole
- * plan's writes, and an unneeded record is never the object the same
- * record is when something names it.
+ * entry, its terminal entry when that is another, and where
+ * each record its resource as reviewed can reach lands. When it merges into
+ * a server record that something is written for, beside them: each record
+ * merging there with something written for it, by the same, and where each
+ * record the server record can reach lands. When it is saved as new, each
+ * of its other constituents not left out as unneeded, by the same: one
+ * left out brings it no identifier. First of all, whether it is left out
+ * as unneeded: that is read from the whole plan's writes, and an unneeded
+ * record is never the object the same record is when something names it.
  */
 const resolvedFromOf = (
   memo: ResolutionMemo.Type,
@@ -627,24 +651,38 @@ const resolvedFromOf = (
   const isUnneeded = PlanResolution.labelOf(resolved) === 'Unneeded'
   const fromEntry = (merging: PlanEntry.Type): readonly unknown[] => [
     merging,
+    ...terminalEntryIfAnotherOf(plan, merging),
     ...reachableTargetsIn(memo, plan, RecordReviewed.reviewedResourceOf(merging)),
     LIST_END,
   ]
+  const fromOtherConstituents = resolvedInPlanOrder
+    .filter(
+      (other) =>
+        other.entry !== entry &&
+        PlanResolution.labelOf(other) !== 'Unneeded' &&
+        Option.exists(
+          ImportPlan.terminalEntryOf(plan, other.entry),
+          (terminal) => terminal === entry
+        )
+    )
+    .flatMap(({ entry: otherConstituent }) => fromEntry(otherConstituent))
   return Option.match(
-    Option.filter(mergedIntoOf(entry), () => Option.isSome(PlanResolution.writtenOf(resolved))),
+    Option.filter(mergedIntoOf(plan, entry), () =>
+      Option.isSome(PlanResolution.writtenOf(resolved))
+    ),
     {
-      onNone: () => [isUnneeded, ...fromEntry(entry)],
+      onNone: () => [isUnneeded, ...fromEntry(entry), ...fromOtherConstituents],
       onSome: (storedLiteral) => [
         isUnneeded,
         ...fromEntry(entry),
         ...resolvedInPlanOrder
           .filter(
             (other) =>
-              Option.contains(mergedIntoOf(other.entry), storedLiteral) &&
+              Option.contains(mergedIntoOf(plan, other.entry), storedLiteral) &&
               Option.isSome(PlanResolution.writtenOf(other))
           )
           .flatMap(({ entry: merging }) => fromEntry(merging)),
-        ...Option.match(RecordReviewed.effectiveChoiceOf(entry), {
+        ...Option.match(ImportPlan.terminalChoiceOf(plan, entry), {
           onNone: () => [],
           onSome: (choice) =>
             choice._tag === 'MergeIntoExistingRecord'
@@ -660,6 +698,51 @@ const resolvedFromOf = (
 const isSameObjects = (left: readonly unknown[], right: readonly unknown[]): boolean =>
   left.length === right.length && left.every((part, index) => part === right[index])
 
+/**
+ * Asserts that `plans`, a review's plans in turn, resolve through one memo
+ * as each through a new memo, and that every record resolved from the same
+ * objects as at an earlier step ({@link resolvedFromOf}) is the same object
+ * it was then.
+ */
+const expectSoundThroughOneMemo = (plans: Arr.NonEmptyReadonlyArray<ImportPlan.Type>): void => {
+  const memo = ResolutionMemo.of(NOW, Arr.headNonEmpty(plans))
+  const resolutions = plans.map((plan) => resolvePlanThrough(memo, plan))
+  const throughNew = plans.map(resolutionOf)
+  expect({ resolutions, json: resolutions.map(jsonOf) }).toEqual({
+    resolutions: throughNew,
+    json: throughNew.map(jsonOf),
+  })
+  const resolvedAtEachStep = resolutions.map(OnePerRecord.inOrder)
+  const resolvedFrom = Arr.zip(plans, resolvedAtEachStep).map(([plan, resolvedInPlanOrder]) =>
+    resolvedInPlanOrder.map((_, index) => resolvedFromOf(memo, plan, resolvedInPlanOrder, index))
+  )
+  const changedIdentity = resolvedAtEachStep.flatMap((later, laterStep) =>
+    resolvedAtEachStep
+      .slice(0, laterStep)
+      .flatMap((earlier, earlierStep) =>
+        later.filter(
+          (resolved, index) =>
+            isSameObjects(resolvedFrom[earlierStep][index], resolvedFrom[laterStep][index]) &&
+            resolved !== earlier[index]
+        )
+      )
+  )
+  expect(changedIdentity.map(({ entry }) => entry.record.designation)).toEqual([])
+}
+
+/** The three Tyras of the combined records' tests and a result of two of them, on an empty server. */
+const THREE_TYRAS: GeneratedImport = {
+  fileSetRecords: [fromLab, fromPharmacy, fromClinic, labResult, pharmacyResult],
+  server: {
+    tyraExactMatches: [],
+    otherPatientExactMatches: [],
+    brownFound: false,
+    prescriptionFound: false,
+    sourceFileUnderDerivedId: false,
+    elsewhereFound: false,
+  },
+}
+
 describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
   // Up to 12 steps: the longest sequence fast-check makes at its default
   // size, whatever higher maximum is asked for. With 8, a memo that leaves
@@ -667,50 +750,73 @@ describe('resolvePlanThrough, a plan resolved after each reviewer step', () => {
   // three; with 12, none. 40 runs take 1.3 s alone and 2 to 3 s beside the
   // package's other tests, which run in the CPU-bound group
   // (`cpuBoundTest`).
-  it('should resolve each plan as a new memo resolves it, and keep as the same object every record resolved from the same objects as at any earlier step', () => {
+  it.each([
+    { steps: 'the reviewer’s steps', stepArbitrary: planStepArbitrary },
+    {
+      steps: 'steps that mostly combine incoming records, two or three at once',
+      stepArbitrary: combineHeavyPlanStepArbitrary,
+    },
+  ])(
+    'should resolve each plan as a new memo resolves it, and keep as the same object every record resolved from the same objects as at any earlier step, over $steps',
+    ({ stepArbitrary }) => {
+      fc.assert(
+        fc.property(
+          generatedImportArbitrary,
+          fc.array(stepArbitrary, { minLength: 1, maxLength: 12 }),
+          (generated, steps) => {
+            // Arrange
+            const plans = Arr.scan(steps, generatedPlanOf(generated), afterPlanStep)
+
+            // Act / Assert
+            expectSoundThroughOneMemo(plans)
+          }
+        ),
+        { numRuns: numRunsFor({ base: 40, minimum: 10 }) }
+      )
+    }
+  )
+
+  it('should resolve as a new memo does when incoming records are combined, two and three at once, combined on into others and taken out again', () => {
     fc.assert(
       fc.property(
-        generatedImportArbitrary,
-        fc.array(planStepArbitrary, { minLength: 1, maxLength: 12 }),
-        (generated, steps) => {
+        fc.array(combineHeavyPlanStepArbitrary, { minLength: 1, maxLength: 12 }),
+        (steps) => {
           // Arrange
-          const plans = Arr.scan(steps, generatedPlanOf(generated), afterPlanStep)
-          const memo = ResolutionMemo.of(NOW, Arr.headNonEmpty(plans))
+          const plans = Arr.scan(steps, generatedPlanOf(THREE_TYRAS), afterPlanStep)
 
-          // Act
-          const resolutions = plans.map((plan) => resolvePlanThrough(memo, plan))
-
-          // Assert
-          const throughNew = plans.map(resolutionOf)
-          expect({ resolutions, json: resolutions.map(jsonOf) }).toEqual({
-            resolutions: throughNew,
-            json: throughNew.map(jsonOf),
-          })
-          const resolvedAtEachStep = resolutions.map(OnePerRecord.inOrder)
-          const resolvedFrom = Arr.zip(plans, resolvedAtEachStep).map(
-            ([plan, resolvedInPlanOrder]) =>
-              resolvedInPlanOrder.map((_, index) =>
-                resolvedFromOf(memo, plan, resolvedInPlanOrder, index)
-              )
-          )
-          const changedIdentity = resolvedAtEachStep.flatMap((later, laterStep) =>
-            resolvedAtEachStep
-              .slice(0, laterStep)
-              .flatMap((earlier, earlierStep) =>
-                later.filter(
-                  (resolved, index) =>
-                    isSameObjects(
-                      resolvedFrom[earlierStep][index],
-                      resolvedFrom[laterStep][index]
-                    ) && resolved !== earlier[index]
-                )
-              )
-          )
-          expect(changedIdentity.map(({ entry }) => entry.record.designation)).toEqual([])
+          // Act / Assert
+          expectSoundThroughOneMemo(plans)
         }
       ),
       { numRuns: numRunsFor({ base: 40, minimum: 10 }) }
     )
+  })
+
+  it('should resolve a chain of combinations as a new memo does as each link is made, changed and undone', () => {
+    // Arrange — the pharmacy's Tyra into the lab's, the lab's into the clinic's, the lab's saved as new again, and the clinic's not added
+    const suggested = generatedPlanOf(THREE_TYRAS)
+    const intoLab = withCombination(suggested, fromPharmacy, fromLab)
+    const intoClinic = withCombination(intoLab, fromLab, fromClinic)
+    const labSavedAgain = ImportPlan.choose(
+      intoClinic,
+      [keyOf(fromLab)],
+      RecordChoice.SaveAsNewRecord()
+    )
+    const clinicNotAdded = ImportPlan.choose(
+      intoClinic,
+      [keyOf(fromClinic)],
+      RecordChoice.DontAdd()
+    )
+
+    // Act / Assert
+    expectSoundThroughOneMemo([
+      suggested,
+      intoLab,
+      intoClinic,
+      labSavedAgain,
+      intoClinic,
+      clinicNotAdded,
+    ])
   })
 
   it('should resolve an implied record left out as unneeded as the same object while its landed record is the same, and as a new one when its entry changes', () => {
