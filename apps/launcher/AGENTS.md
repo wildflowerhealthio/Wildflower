@@ -163,10 +163,15 @@ the host runs, in
     `/home/launch/$id` keyed by the entry's key, which opens an entry on the
     home screen, or the App Catalog for Settings' link, and says which case
     any other key is). Opened here, its tile stays pressed until the page
-    leaves, the launch fails, or Home comes back from the back-forward cache
-    (`-launching-entry.ts`); should the page not leave after all (Stop, or a
-    phone opening the page in its own app), it stays pressed, and can be tapped
-    again. A bookmark is a plain link. Above the tiles, unless
+    leaves, or the launch fails or is dropped. Home opens one app at a time in
+    its tab, for the patient it shows as picked (`-launching-entry.ts`):
+    another launch here, another pick, leaving Home, or its return from the
+    back-forward cache drops the launch on its way, which then neither moves
+    the tab nor says anything; a page already loading is stopped, and the
+    page's other requests with it. A launch into a new tab neither drops one
+    here nor is dropped. Should the page not leave after all (Stop, or a phone
+    opening the page in its own app), the tile stays pressed, and can be
+    tapped again. A bookmark is a plain link. Above the tiles, unless
     arranging, Home asks who apps are opened for (`-launch-patient-picker.tsx`,
     `patients-react`'s `PatientRadioGroup` under "Open apps for"): "No
     patient", which a tab starts with, or one of the server's patients, by
