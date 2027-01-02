@@ -75,15 +75,18 @@ that hands back a hand-written positioned-text document.
   target before its referrer. A shared Patient is written from the
   latest-reported of its reports (the earlier in the document on a tie), so a
   card reissued between reports carries its current version code. Reports
-  are of one Patient when they print one key, name and birth date; one key
-  under another name or birth date is another Patient, whose file-set-scoped
-  key adds them (`Patient/<value> (<name>, <birth date>)`) and whose reports
-  and results name it by that key too (`DecodedRecord.literalTo`), so each is
-  on the right one. A report's and a result's key, its `Lab No`, is its
+  are of one Patient when they print one key, or none, and one name and
+  birth date; one key under another name or birth date is another Patient,
+  whose file-set-scoped key adds them (`Patient/<value> (<name>, <birth date>)`)
+  and whose reports and results name it by that key too
+  (`DecodedRecord.literalTo`), so each is on the right one. A Patient with no
+  health card number has no identifier: its file-set-scoped key is
+  `Patient/<name>, <birth date>` as printed, and its reports and results name
+  it by that key alone. A report's and a result's key, its `Lab No`, is its
   source record id (`DecodedRecord.Type`'s `sourceRecordId`); a Patient has
-  none, whichever key it has: a health card number or a name and birth date
-  says who a person is, not which record, so two PDFs' Patients are two
-  records and the import plan asks whether they are one person. A provider
+  none: a health card number says who a person is, not which record, so two
+  PDFs' Patients are two records and the import plan asks whether they are
+  one person. A provider
   is no record: the `DiagnosticReport`'s `resultsInterpreter` names the
   ordering provider and each CC'd one, once per name, as `fhir-r4`'s
   `Practitioner.tryReferenceWireFromName` in
@@ -96,9 +99,11 @@ that hands back a hand-written positioned-text document.
   `HealthCardIdentifier.FromPrinted`, spaces and hyphens stripped: an Ontario
   number's ten digits, its version code in CA Baseline's identifier version
   extension, so a reissued card keys the same Patient; a British Columbia
-  PHN's ten digits; an `Other` number as printed), else
-  `<name>, <date of birth>` as printed (`patientKeyOf`; the printed `Patient ID` is
-  the `Lab No` without its hyphen, so it is read nowhere); the `DiagnosticReport`'s
+  PHN's ten digits; an `Other` number as printed), else none: a name and
+  birth date are no identifier, as matching takes a shared identifier as
+  certain and would link a namesake born the same day with nobody asked
+  (`patientKeyOf`; the printed `Patient ID` is the `Lab No` without its
+  hyphen, so it is read nowhere); the `DiagnosticReport`'s
   `Lab No` (`reportKeyOf`); a result row's
   `<Lab No>/<section>/<test name>/<ordinal>` (`observationKeyOf`).
   An `HC #` that is not the chosen province's shape fails the synthesis with
@@ -121,7 +126,7 @@ that hands back a hand-written positioned-text document.
   **`LifeLabsIdentifierSystem`**: the source file's coding system, and the
   identifier systems the synthesis keys its records and references in — the
   printed `Lab No`, and the Wildflower-minted
-  name-and-birth-date, result and practitioner-name systems for what the
+  result and practitioner-name systems for what the
   report prints no number for (the last keys the implied Practitioners
   Place adds). The health card number is not among them: it is written in
   its province's health card system, which `fhir-ca-infoway` declares. A leaf

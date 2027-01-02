@@ -129,11 +129,12 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   the issuer by): two files with the same one hold the same record, read
   twice, and `importer-core`'s `RecordKey` joins them. `None` when the source
   gives none, and always for a number or a name that says who a person is
-  (a health card number, a Patient ID with no URI issuer, a printed name
-  and birth date). **`literalTo(fileSetScopedKey)`** is the literal,
+  (a health card number, a Patient ID with no URI issuer); a printed name
+  and birth date are no identifier at all. **`literalTo(fileSetScopedKey)`** is the literal,
   `urn:wildflowerhealth:file-set-scoped-key:<key>`, a decoded resource names
   another record of its set by when no identifier names that record alone
-  (a DICOM Patient named only by a name, two LifeLabs patients of one health
+  (a DICOM Patient with no Patient ID, a LifeLabs patient with no health
+  card number, two LifeLabs patients of one health
   card number); Place puts it on that record's provisional literal.
 - `src/decoded-resource.ts` — the **`DecodedResource`** namespace: what
   **detached** means for the resource a decoded record holds, and the

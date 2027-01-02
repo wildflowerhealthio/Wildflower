@@ -38,8 +38,9 @@ import type { Option } from 'effect'
  * joins them (`importer-core`'s `RecordKey`). `None` when the source gives
  * none, and always for a number or a name that says who a person is rather
  * than which record this is: a health card number, a DICOM Patient ID whose
- * issuer is not stated as a URI, a printed name and birth date. Those stay
- * among the resource's identifiers, where matching reads them.
+ * issuer is not stated as a URI. Those stay among the resource's
+ * identifiers, where matching reads them. A printed name and birth date are
+ * no identifier at all.
  */
 interface Type {
   readonly fileSetScopedKey: string
@@ -51,7 +52,8 @@ interface Type {
 /**
  * The literal a decoded resource names another record of its file set by,
  * the one under `fileSetScopedKey`: for a record with no identifier to be
- * named by (a DICOM Patient the files name only by a name), or one whose
+ * named by (a DICOM Patient with no Patient ID, a LifeLabs patient with no
+ * health card number), or one whose
  * identifier another record of the set shares (two LifeLabs patients of one
  * health card number). Place puts it on that record's provisional literal
  * (`DecodedFileSet.recordsWithProvisionalIdsOf`).

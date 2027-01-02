@@ -17,9 +17,8 @@ carrying the one `ImagingStudy` its files make up.
   (`https://wildflowerhealth.io/fhir/sid/dicom`), the coding system a DICOM
   source file is stored under, and **`DicomIdentifierSystem`**, the systems
   records are keyed in when the file names no issuer URI: `PatientId`
-  (`…/dicom/patient-id`), `AccessionNumber` (`…/dicom/accession-number`),
-  `PatientNameBirthDate` (`…/dicom/patient-name-birth-date`), all
-  Wildflower-minted and meaning "a DICOM number of this kind whose issuer the
+  (`…/dicom/patient-id`) and `AccessionNumber` (`…/dicom/accession-number`),
+  both Wildflower-minted and meaning "a DICOM number of this kind whose issuer the
   file does not state", and `Uid` (`urn:dicom:uid`, FHIR's own);
   and **`DICOM_PRACTITIONER_NAME_SYSTEM`** (`<DICOM_SYSTEM>/practitioner-name`),
   the system a referring physician known only by name is keyed in. All
@@ -108,9 +107,9 @@ carrying the one `ImagingStudy` its files make up.
   (0010,0020) under the URI Issuer of Patient ID Qualifiers Sequence
   (0010,0024) names, else `DicomIdentifierSystem.PatientId`, with Issuer of
   Patient ID (0010,0021) as `assigner.display`; a patient with no Patient ID
-  its `<PN text>, <YYYY-MM-DD>` in `PatientNameBirthDate` when the header
-  states a valid birth date, and none at all for a name alone, which two
-  people can share, or no name (**`patientKeyOf`**). A Patient's source
+  none at all, whatever name and birth date the header states: two people
+  can share them, and matching takes a shared identifier as certain
+  (**`patientKeyOf`**). A Patient's source
   record id (`DecodedRecord.Type`'s `sourceRecordId`) is its Patient ID only
   under an issuer named by a URI, the hospital's own patient number, so two
   studies of it are one record; with no such issuer, or no Patient ID, it
@@ -139,7 +138,8 @@ carrying the one `ImagingStudy` its files make up.
   synthesis and the decode's notes alike.
 - `src/decode.ts` — what makes a set of picked files one import, and how that set
   decodes. **`studyKey(header)`** is `StudyInstanceUID` **plus** the
-  `patientKeyOf` key: a patient the files disagree on splits the set rather
+  `patientKeyOf` key, else the printed name and valid birth date, else the
+  name (`patientNamingOf`): a patient the files disagree on splits the set rather
   than filing one patient's images in another's record. Both sets still key
   one `ImagingStudy`, the UID, and **`sharedStudyNotesOf(fileSet,
   otherFileSets)`**, the importer's `notesAcrossFileSets`, gives
@@ -270,8 +270,7 @@ carrying the one `ImagingStudy` its files make up.
 
 - **Every key is persisted wire format.** The ids records are stored under
   derive from their keys, so changing a `DicomIdentifierSystem` value, the HD
-  to URI spelling, or the name-and-birth-date value re-keys every DICOM record
-  of that type already imported.
+  to URI spelling re-keys every DICOM record of that type already imported.
 - **A local issuer is not part of the key.** One Patient ID under two local
   Issuers of Patient ID (0010,0021), with no universal issuer, keys one
   `Patient` in `DicomIdentifierSystem.PatientId`: a certain match, accepted.

@@ -111,7 +111,10 @@ files name the issuer by). Two files with the same one hold the same record,
 read twice, and the import plan joins them with nobody asked, so leave it
 `None` for a number or a name that says who a person is rather than which
 record this is (a health card number, a Patient ID with no issuer, a printed
-name and birth date): the plan asks whether such people are one. A Patient
+name and birth date): the plan asks whether such people are one. Write no
+identifier from a name and birth date either: matching takes a shared
+identifier as certain, so one would link a namesake born the same day with
+nobody asked, where matching by name finds them probable and asks. A Patient
 several of a set's records name by an identifier another patient of the set
 shares is named by its file-set-scoped key as well
 (`DecodedRecord.literalTo`), so each record is on the right one.
