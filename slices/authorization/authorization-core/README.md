@@ -136,7 +136,7 @@ codes, 90 days for the lineage). See the
   revoke one, which ends everything minted under it.
 - `/authorization/resets` — start the server's access over: `approvals`
   deletes every standing grant, pending request, code and launch, ends every
-  token and refresh family, and revokes every browser session but the
+  token and refresh family issued to a client, and revokes every browser session but the
   caller's; `approvals_and_apps` also deletes every client the server doesn't
   keep, whether the Owner added it or it came with the server. It ends every
   bearer issued to a client, the caller's included, so the caller signs in

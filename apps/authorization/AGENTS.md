@@ -67,9 +67,9 @@ that.
 - **"Start over" ends this page's bearer.** The access page's last section
   offers the two resets, `POST /authorization/resets` (`authorization-react`'s
   `useResetAccessMutation`), each behind a confirm dialog that says what is
-  lost. The reset keeps this browser's session and ends everything else, the
-  page's own token included, so the page's next request, a `401`, signs in
-  again. A token from before the app asked for `wildflower/Client.d` gets a
+  lost. The reset keeps this browser's session and ends every token issued to a
+  client, the page's own included, so the page's next request, a `401`,
+  signs in again. A token from before the app asked for `wildflower/Client.d` gets a
   `403` (`authorization-react`'s `ResetNeedsWiderSignIn`): the section then
   says so above the buttons and offers the page's sign-in again (the router
   context's `signInAgain`, the reload a `401` also takes). Any other failure
