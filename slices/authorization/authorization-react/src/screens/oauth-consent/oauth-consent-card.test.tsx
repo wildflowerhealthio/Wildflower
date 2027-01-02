@@ -1213,10 +1213,44 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
 
     expect(patientTick('pat-unlisted').checked).toBe(true)
     expect(patientTick('pat-unlisted').disabled).toBe(true)
-    // Until the read says the server has them, the sign-in isn't offered for them.
-    expect(screen.getByText('This sign-in is for Ada Lovelace')).toBeDefined()
+    // Until the read says whether the server has them, the sign-in is offered
+    // for nobody: it isn't Ada's for want of the other.
+    expect(screen.queryByText(/^This sign-in is for/)).toBeNull()
     expect(signInChoice()).toBeNull()
+    expect(allowButton().disabled).toBe(true)
+    expect(screen.getByText('Loading patients…')).toBeDefined()
+    expect(footerNote()).toBeNull()
     expect(screen.queryByText(/Couldn't read the names/)).toBeNull()
+  })
+
+  test('a pick for a patient whose read failed survives that read going out again', async () => {
+    alreadyAllowedPatientsError = new Error('Forbidden')
+    const allowedForBoth = makeConsent({
+      scopes: ['patient/Observation.r'],
+      launchBoundPatient: null,
+      standingPatientAccess: {
+        patientLimit: { kind: 'patients', ids: ['ada', 'pat-unlisted'] },
+        scopes: ['patient/Observation.rs'],
+      },
+    })
+    const { user, showReread } = renderCard(allowedForBoth, vi.fn())
+    await pickSignInPatient(user, 'pat-unlisted')
+
+    alreadyAllowedPatientsError = null
+    alreadyAllowedPatientsLoading = true
+    showReread(allowedForBoth)
+    expect(screen.queryByText(/^This sign-in is for/)).toBeNull()
+    expect(allowButton().disabled).toBe(true)
+
+    alreadyAllowedPatientsLoading = false
+    alreadyAllowedPatients = [{ id: 'pat-unlisted', displayName: 'Rosalind Franklin' }]
+    showReread(allowedForBoth)
+    await user.click(allowButton())
+
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: 'pat-unlisted' },
+    })
   })
 
   test("while the only patient already allowed is still being read, Allow waits: the sign-in isn't theirs by default", () => {
@@ -1236,6 +1270,7 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     expect(patientTick('pat-unlisted').checked).toBe(true)
     expect(screen.queryByText(/^This sign-in is for/)).toBeNull()
     expect(allowButton().disabled).toBe(true)
+    expect(footerNote()).toBeNull()
   })
 
   test("when nobody but patients the server didn't find could be chosen, the card says to turn off patient access", () => {
@@ -1262,7 +1297,7 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     expect(allowButton().disabled).toBe(true)
   })
 
-  test("a sign-in pick the patient bar can't name is dropped when the patient/ scope is turned off", async () => {
+  test("a sign-in pick of a patient beyond the server's list stays named on the patient bar when the patient/ scope is turned off", async () => {
     alreadyAllowedPatients = [{ id: 'pat-unlisted', displayName: 'Rosalind Franklin' }]
     const { user } = renderCard(
       makeConsent({
@@ -1279,13 +1314,15 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
 
     await turnOffPatientAccess(user)
 
-    // The bar lists the server's patients, and Rosalind Franklin isn't among them.
-    expect(screen.getByRole('button', { name: /No patient/ })).toBeDefined()
-    expect(screen.queryByRole('checkbox', { name: /all of this access/ })).toBeNull()
+    // The bar lists the server's patients, led by the pick they don't hold.
+    expect(screen.getByRole('button', { name: /Rosalind Franklin/ })).toBeDefined()
     await user.click(allowButton())
     expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
       kind: 'approve',
-      payload: { patient: null, patientLimit: { kind: 'patients', ids: [] } },
+      payload: {
+        patient: 'pat-unlisted',
+        patientLimit: { kind: 'patients', ids: ['pat-unlisted'] },
+      },
     })
   })
 

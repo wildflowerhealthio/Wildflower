@@ -857,6 +857,29 @@ describe('ConsentPage — patients the app is already allowed for', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  test('a read that failed is not sent again on a window focus', async () => {
+    answer = (request) =>
+      request.path === '/Patient' && request.query.includes('_id=')
+        ? { status: 403, body: {} }
+        : holding(request)
+    renderPage()
+    await screen.findByText("Couldn't read the names of the patients already allowed.")
+    const readsBefore = byIdReads().length
+
+    act(() => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    await waitFor(() => {
+      expect(
+        seen.filter(({ path }) => path === '/authorization/oauth-consents/req-1')
+      ).toHaveLength(2)
+    })
+
+    expect(byIdReads()).toHaveLength(readsBefore)
+    expect(screen.getByRole('radiogroup', { name: 'This sign-in is for' })).toBeDefined()
+  })
+
   const franklinFound: Reply = {
     status: 200,
     body: {
