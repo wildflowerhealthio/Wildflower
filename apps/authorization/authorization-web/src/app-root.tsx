@@ -5,11 +5,10 @@ import { TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
 import { BrandBar } from '@wildflowerhealthio/branding-react'
 import { LaunchPage } from '@wildflowerhealthio/smart-app-react'
 import {
+  ConsentStatusControl,
   CrashReportingBoundary,
   TelemetryConsentGate,
-  TelemetryStatusControl,
   useConsentedTelemetryStart,
-  useTelemetryConsentControls,
   type TelemetryConsentGateProps,
 } from '@wildflowerhealthio/telemetry-react'
 import type { Layer } from 'effect'
@@ -21,15 +20,6 @@ import { buildRouterContext } from './router-context.ts'
 import { buildRouter } from './router.ts'
 import { buildSessionQueryClient } from './session-expiry.ts'
 import type { ServerSession } from './sign-in.ts'
-
-/**
- * The telemetry status control, reading the answer out of the surrounding
- * `TelemetryConsentGate` and reopening its dialog when pressed.
- */
-function ConsentStatusControl(): JSX.Element {
-  const { consent, reopen } = useTelemetryConsentControls()
-  return <TelemetryStatusControl consent={consent} copy={TELEMETRY_CONSENT_COPY} onPress={reopen} />
-}
 
 /** Props for {@link SignedInApp}. */
 interface SignedInAppProps {

@@ -1,3 +1,4 @@
+export { ConsentStatusControl } from './consent-status-control.tsx'
 export {
   TelemetryConsentContext,
   useTelemetryConsentControls,
