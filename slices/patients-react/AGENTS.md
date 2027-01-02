@@ -21,9 +21,10 @@ reads over a SMART connection.
   — pick one patient. With `onChooseNoPatient` the radios lead with "No
   patient", chosen while `value` is `null`; without it nothing is chosen
   until a patient is.
-- `PatientChecklist({ label, patients, value, fixedPatientIds, fixedReason?, onChange })`
+- `PatientChecklist({ label, patients, value, fixedPatientIds, fixedReasonOf?, onChange })`
   — tick any number of patients. `fixedPatientIds` names those whose ticks
-  are on and can't be taken off, and `fixedReason` says why on each of them.
+  are on and can't be taken off, and `fixedReasonOf` says why on each one's
+  row, so two patients can be fixed for different reasons.
   `onChange` gets the ticked ids in `patients`' order, and only ids the
   checklist shows.
 
