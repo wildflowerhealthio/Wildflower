@@ -24,3 +24,32 @@
 .patient-line {
   margin-bottom: var(--space-9);
 }
+
+/*
+ * While the chat is open the page is the window's height and does not
+ * scroll: the brand bar and the title keep their place, the chat takes the
+ * rest, and its conversation scrolls inside it. `dvh` follows the browser's
+ * toolbars and, with `interactive-widget=resizes-content`, the on-screen
+ * keyboard; the bottom padding clears the home indicator where the page runs
+ * under it.
+ */
+:global(#root):has(.chat) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+main:has(> .chat) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  padding-bottom: calc(var(--space-7) + env(safe-area-inset-bottom, 0px));
+}
+
+.chat {
+  flex: 1;
+  min-height: 0;
+}
