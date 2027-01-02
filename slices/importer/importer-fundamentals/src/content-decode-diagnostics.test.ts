@@ -7,7 +7,7 @@ import {
 import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ContentDecodeDiagnostics, type DecodedRecord } from './index.ts'
+import { ContentDecodeDiagnostics, DecodedRecord, DecodedResource } from './index.ts'
 
 /**
  * Covers each content question's answer from a file set's resources: what
@@ -21,9 +21,7 @@ const PHARMACY = 'https://pharmacy.example/id'
 type Answers = Readonly<Record<string, readonly (readonly [string, number])[]>>
 
 /** Each content question's id beside its answer's counts, from `records`. */
-const answersOfRecords = (
-  records: readonly Pick<DecodedRecord.Type, 'resource' | 'sourceUrl'>[]
-): Answers =>
+const answersOfRecords = (records: readonly DecodedRecord.Type[]): Answers =>
   Object.fromEntries(
     ContentDecodeDiagnostics.questions.map((question) => {
       const { id, answer } = DecodeDiagnosticQuestion.ask(question, records)
@@ -31,9 +29,24 @@ const answersOfRecords = (
     })
   )
 
-/** {@link answersOfRecords} of `resources`, none served at a URL. */
+/**
+ * `resource` as the record at `fileSetScopedKey`, served at `sourceUrl`, its
+ * source record id its first identifier, as a pharmacy lists its own id first.
+ */
+const recordOf = (
+  fileSetScopedKey: string,
+  resource: FhirResourceWithoutId,
+  sourceUrl: Option.Option<URL> = Option.none()
+): DecodedRecord.Type => ({
+  fileSetScopedKey,
+  resource,
+  sourceUrl,
+  sourceRecordId: DecodedResource.firstIdentifierOf(resource),
+})
+
+/** {@link answersOfRecords} of `resources`, each under its position, none served at a URL. */
 const answersOf = (resources: readonly FhirResourceWithoutId[]): Answers =>
-  answersOfRecords(resources.map((resource) => ({ resource, sourceUrl: Option.none() })))
+  answersOfRecords(resources.map((resource, index) => recordOf(`${index}`, resource)))
 
 const patient = decodeDetached({
   resourceType: 'Patient',
@@ -153,13 +166,27 @@ describe('ContentDecodeDiagnostics.questions', () => {
       derivedFrom: [{ reference: SCAN_URL }],
     })
     const absentRecordsWith = (sourceUrl: Option.Option<URL>): Answers[string] | undefined =>
-      answersOfRecords([
-        { resource: scan, sourceUrl },
-        { resource: derivedFromScan, sourceUrl: Option.none() },
-      ])['content/references-to-absent-records']
+      answersOfRecords([recordOf('scan', scan, sourceUrl), recordOf('glucose', derivedFromScan)])[
+        'content/references-to-absent-records'
+      ]
 
     expect(absentRecordsWith(Option.some(new URL(SCAN_URL)))).toEqual([['in the files', 1]])
     expect(absentRecordsWith(Option.none())).toEqual([['Observation.derivedFrom', 1]])
+  })
+
+  it('counts a reference by the file-set-scoped literal of a record of the files as in the files', () => {
+    const nameless = decodeDetached({ resourceType: 'Patient', name: [{ text: 'A' }] })
+    const onNameless = decodeDetached({
+      resourceType: 'Observation',
+      status: 'final',
+      code: { text: 'Glucose' },
+      subject: { reference: DecodedRecord.literalTo('patient'), type: 'Patient' },
+    })
+    expect(
+      answersOfRecords([recordOf('patient', nameless), recordOf('glucose', onNameless)])[
+        'content/references-to-absent-records'
+      ]
+    ).toEqual([['in the files', 1]])
   })
 
   it('counts a reference by an identifier with no type or system, as Shoppers names a prior prescription, and none by a display alone', () => {
@@ -200,11 +227,16 @@ describe('ContentDecodeDiagnostics.questions', () => {
     expect(answersOf([bloodPressure])['content/results-are-well-formed']).toEqual([['no', 1]])
   })
 
-  it('counts patients with one key as one, and each keyless patient apart', () => {
-    const keyless = decodeDetached({ resourceType: 'Patient', name: [{ text: 'A' }] })
+  it('counts patients with one source record id as one, and each patient with none apart', () => {
+    const nameless = decodeDetached({ resourceType: 'Patient', name: [{ text: 'A' }] })
+    const byCard = (fileSetScopedKey: string): DecodedRecord.Type => ({
+      ...recordOf(fileSetScopedKey, patient),
+      sourceRecordId: Option.none(),
+    })
     expect([
       answersOf([patient, patient])['content/patients-in-a-file-set'],
-      answersOf([patient, keyless])['content/patients-in-a-file-set'],
-    ]).toEqual([[['one', 1]], [['several', 1]]])
+      answersOf([patient, nameless])['content/patients-in-a-file-set'],
+      answersOfRecords([byCard('tyra'), byCard('tyrone')])['content/patients-in-a-file-set'],
+    ]).toEqual([[['one', 1]], [['several', 1]], [['several', 1]]])
   })
 })

@@ -102,21 +102,27 @@ carrying the one `ImagingStudy` its files make up.
   its files ordered by `InstanceNumber`, `numberOfSeries`/`numberOfInstances`
   are the real counts, and `started` is the earliest StudyDate+Time any file
   states. The synthesis names no file: which source file stores an instance is
-  the import's to say (`addGridfsFileIds`). Each record's key, `identifier[0]`,
+  the import's to say (`addGridfsFileIds`). Each record's `identifier[0]`
   is the identifier the file carries for it, as FHIR R4's DICOM mapping for
   `ImagingStudy.identifier` reads them: the `Patient` its Patient ID
   (0010,0020) under the URI Issuer of Patient ID Qualifiers Sequence
   (0010,0024) names, else `DicomIdentifierSystem.PatientId`, with Issuer of
   Patient ID (0010,0021) as `assigner.display`; a patient with no Patient ID
-  its `<PN text>, <YYYY-MM-DD>` (the name alone without a valid birth date) in
-  `PatientNameBirthDate`, and none at all with no name either
-  (**`patientKeyOf`**); the `ServiceRequest` its Accession Number under the
+  its `<PN text>, <YYYY-MM-DD>` in `PatientNameBirthDate` when the header
+  states a valid birth date, and none at all for a name alone, which two
+  people can share, or no name (**`patientKeyOf`**). A Patient's source
+  record id (`DecodedRecord.Type`'s `sourceRecordId`) is its Patient ID only
+  under an issuer named by a URI, the hospital's own patient number, so two
+  studies of it are one record; with no such issuer, or no Patient ID, it
+  has none, and whether two studies' patients are one person is asked. The
+  `ServiceRequest`'s and the `ImagingStudy`'s are their identifiers; the `ServiceRequest` its Accession Number under the
   URI Issuer of Accession Number Sequence (0008,0051) names, else
   `DicomIdentifierSystem.AccessionNumber`, its Local Namespace Entity ID as
   `assigner.display` — read off the first file in study order stating an
   accession; the `ImagingStudy` its Study Instance UID
   (**`imagingStudyKeyOf`**). `subject` and `basedOn` name the others by those
-  keys (`LogicalReference.makeEncodedReference`), each with a `display`: a
+  identifiers (`LogicalReference.makeEncodedReference`), and a Patient with
+  none by its file-set-scoped key (`DecodedRecord.literalTo`), each with a `display`: a
   `subject` the name the synthesized `Patient` goes by
   (`HumanName.displayName`, its PN `text`; none when the file states no
   name), `basedOn` the order's procedure, its `code` text, else

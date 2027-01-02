@@ -12,6 +12,7 @@ import {
   PickedFile,
   Section,
   SectionedList,
+  DecodedResource,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect, type Exit, Layer, Option, Schema } from 'effect'
 import { fileSetRecordsOf } from '../domain/plan/planned-batch.ts'
@@ -301,6 +302,7 @@ const decodedOf = (
       fileSetScopedKey,
       resource,
       sourceUrl: Option.none(),
+      sourceRecordId: DecodedResource.firstIdentifierOf(resource),
     }))
   )
 

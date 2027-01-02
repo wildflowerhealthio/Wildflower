@@ -69,7 +69,7 @@ describe('ReferenceTarget.of', () => {
     expect(target).toEqual(ReferenceTarget.Literal({ literalReference: 'Patient/p-1' }))
   })
 
-  it('should be a stub by the record’s type, key identifier and name when it is not added', () => {
+  it('should be a stub by the record’s type, first identifier and name when it is not added', () => {
     // Arrange
     const plan = planWith([tyra], [[tyra, RecordChoice.DontAdd()]])
 
@@ -80,7 +80,7 @@ describe('ReferenceTarget.of', () => {
     expect(target).toEqual(
       ReferenceTarget.Stub({
         resourceType: 'Patient',
-        keyIdentifier: DecodedResource.keyIdentifierOf(tyra.resource),
+        identifier: DecodedResource.firstIdentifierOf(tyra.resource),
         display: Option.some('Tyra Ashford'),
       })
     )
@@ -227,11 +227,11 @@ describe('ReferenceTarget.stubOf', () => {
 describe('ReferenceTarget.equivalence', () => {
   it('should hold two targets one when they say the same thing: a literal by its text, a stub by every part, as it is by its case', () => {
     // Arrange
-    const keyIdentifier = DecodedResource.keyIdentifierOf(tyra.resource)
+    const identifier = DecodedResource.firstIdentifierOf(tyra.resource)
     const tyraStub = (display: string): ReferenceTarget.Type =>
       ReferenceTarget.Stub({
         resourceType: 'Patient',
-        keyIdentifier,
+        identifier,
         display: Option.some(display),
       })
     const pairs: readonly (readonly [ReferenceTarget.Type, ReferenceTarget.Type])[] = [
@@ -249,7 +249,7 @@ describe('ReferenceTarget.equivalence', () => {
         tyraStub('Tyra Ashford'),
         ReferenceTarget.Stub({
           resourceType: 'Practitioner',
-          keyIdentifier,
+          identifier,
           display: Option.some('Tyra Ashford'),
         }),
       ],

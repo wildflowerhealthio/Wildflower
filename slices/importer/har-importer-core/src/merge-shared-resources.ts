@@ -17,12 +17,13 @@ import type { PreviewedResource, PreviewedResponse } from './review.ts'
 /**
  * The key two records merge under: their source, then their type and key,
  * `(identifier[0].system, resourceType, identifier[0].value)`. `None` for a
- * keyless record, which is one of its own and never merges. The source is part
+ * record with no qualified first identifier, which is one of its own and
+ * never merges. The source is part
  * of it so one source's merge never sees another's record.
  */
 const identityOf = (sourceName: string, record: FhirResourceWithoutId): Option.Option<string> =>
   Option.map(
-    DecodedResource.keyOf(record),
+    DecodedResource.firstIdentifierWireOf(record),
     ({ system, value }) => `${sourceName} ${record.resourceType} ${system}|${value}`
   )
 
@@ -50,7 +51,7 @@ interface MergedIdentity {
  * @returns The same previews, where each identity with a merge is held once:
  *   the merged record under the first record's file-set-scoped key and in its place, the
  *   later records dropped. A source without a merge keeps every record, and so
- *   does every keyless record.
+ *   does every record with no qualified first identifier.
  */
 const mergeSharedResources = (
   sources: readonly SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>[],

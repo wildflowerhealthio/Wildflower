@@ -33,16 +33,17 @@ import {
  * records that reference it.
  *
  * A stub names the record by `resourceType` and, when it has one, its
- * `keyIdentifier`, when a reference named it by its provisional literal. A record
- * with no key identifier is named by its type and display alone: nothing is
- * written under its provisional literal, so the literal is never kept.
+ * first `identifier` (`IncomingResource.firstIdentifierOf`), when a reference
+ * named it by its provisional literal. A record with none is named by its
+ * type and display alone: nothing is written under its provisional literal,
+ * so the literal is never kept.
  */
 type Type = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   AsIs: Record<never, never>
   Stub: {
     readonly resourceType: ResourceType.Type
-    readonly keyIdentifier: Option.Option<IdentifierAndReference.QualifiedIdentifierType>
+    readonly identifier: Option.Option<IdentifierAndReference.QualifiedIdentifierType>
     readonly display: Option.Option<string>
   }
   Literal: { readonly literalReference: string }
@@ -67,21 +68,20 @@ const personNameOf = (
 
 /**
  * The record's designation (`RecordDesignation.designationOf`) when it has
- * no key identifier; `None` when it has one, since the designation of a
- * record keyed by identifier is the literal it would be written under, and a
- * record not added is never written there.
+ * no first identifier for a stub to name it by; `None` when it has one,
+ * which says what the record was.
  */
-const designationIfKeyless = (
+const designationIfNoIdentifier = (
   record: IncomingResource.Type & RecordDesignation.Type
 ): Option.Option<string> =>
-  Option.isNone(IncomingResource.keyIdentifierOf(record))
+  Option.isNone(IncomingResource.firstIdentifierOf(record))
     ? Option.some(RecordDesignation.designationOf(record))
     : Option.none()
 
 /**
  * What a stub to `record` shows when the reference has no `display` of its
  * own: a person's name ({@link personNameOf}), else, for a record with no
- * key identifier, its designation ({@link designationIfKeyless}), so a stub that has no
+ * first identifier, its designation ({@link designationIfNoIdentifier}), so a stub that has no
  * identifier to name the record by still shows what it was; `None`
  * otherwise.
  */
@@ -89,14 +89,14 @@ const stubDisplayOf = (
   now: DateTime.DateTime,
   record: IncomingResource.Type & RecordDesignation.Type
 ): Option.Option<string> =>
-  Option.orElse(personNameOf(now, record), () => designationIfKeyless(record))
+  Option.orElse(personNameOf(now, record), () => designationIfNoIdentifier(record))
 
 /** A {@link Type} that is a stub: what a reference to a record not added names it by. */
 type StubTarget = Extract<Type, { readonly _tag: 'Stub' }>
 
 /**
  * The stub a reference to `record` lands on when the record is not added:
- * its type, its key identifier, and what it shows ({@link stubDisplayOf}).
+ * its type, its first identifier, and what it shows ({@link stubDisplayOf}).
  *
  * @param now - The instant the name a stub shows a person by is judged at
  */
@@ -106,7 +106,7 @@ const stubOf = (
 ): StubTarget =>
   Stub({
     resourceType: IncomingResource.resourceTypeOf(record),
-    keyIdentifier: IncomingResource.keyIdentifierOf(record),
+    identifier: IncomingResource.firstIdentifierOf(record),
     display: stubDisplayOf(now, record),
   })
 

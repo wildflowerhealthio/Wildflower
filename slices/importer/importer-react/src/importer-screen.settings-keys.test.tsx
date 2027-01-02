@@ -6,6 +6,7 @@ import type { RunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4Smart from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import type { FileSetRecord } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -92,6 +93,16 @@ const detached = (fields: object): FileSetRecord.Type['resource'] => ({
   id: null,
 })
 
+/** The source record id `value` under `system`, as the test decode below states it. */
+function zoneIdentifierOf(
+  system: string,
+  value: string
+): Option.Option<IdentifierAndReference.QualifiedIdentifierType> {
+  return Option.some(
+    Schema.decodeSync(IdentifierAndReference.QualifiedIdentifierSchema)({ system, value })
+  )
+}
+
 /**
  * A DICOM decode keying each file's Patient by the equipment time zone. A
  * function declaration, so the hoisted registry mock can call it.
@@ -124,6 +135,7 @@ function decodeKeyedByZone(): DecodeFunction.Type<
                     name: [{ text: 'Zone Patient' }],
                   }),
                   sourceUrl: Option.none(),
+                  sourceRecordId: zoneIdentifierOf('https://zone.example/id', settings.timeZone.id),
                 },
                 {
                   fileSetScopedKey: 'observation',
@@ -135,6 +147,7 @@ function decodeKeyedByZone(): DecodeFunction.Type<
                     subject: { display: 'Zone Patient', reference: 'Patient/zone' },
                   }),
                   sourceUrl: Option.none(),
+                  sourceRecordId: zoneIdentifierOf('https://zone.example/obs', file.fileName),
                 },
               ]),
             ]),

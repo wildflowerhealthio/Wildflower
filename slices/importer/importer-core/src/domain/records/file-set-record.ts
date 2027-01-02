@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
+import type { IdentifierAndReference, ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResourceWithId,
   type FhirResourceWithoutId,
@@ -41,6 +41,8 @@ interface Parts {
   readonly resource: FhirResourceWithoutId
   /** The URL a source served the record at (`DecodedRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
+  /** The id the record's source keeps it under (`DecodedRecord.Type`'s `sourceRecordId`). */
+  readonly sourceRecordId: Option.Option<IdentifierAndReference.QualifiedIdentifierType>
   /** The id Place gave the file-set record (`ProvisionalId`). */
   readonly provisionalId: ProvisionalId.Type
 }
@@ -73,7 +75,8 @@ class FileSetRecord
    */
   [RecordKeyed.symbol](): RecordKey.Type {
     return RecordKey.make({
-      resource: this.resource,
+      resourceType: this.resource.resourceType,
+      sourceRecordId: this.sourceRecordId,
       sourceUrl: this.sourceUrl,
       batchScopedKey: this.batchScopedKey,
     })
@@ -106,8 +109,8 @@ const fromParts = (parts: Parts): Type => new FileSetRecord(parts)
 /**
  * A record's designation (`RecordDesignation.Type`), the one handle every
  * record of a set is reviewed under, read off its provisional id: for a
- * keyed record, the literal reference Place writes it under, `<Type>/<id>`,
- * its derived id; for a keyless record, whose minted id changes on every
+ * record with a derived id, the literal reference Place writes it under,
+ * `<Type>/<id>`; for one with a minted id, which changes on every
  * re-decode, its type and its batch-scoped key,
  * `<Type> (<batchScopedKey>)`.
  */
@@ -142,6 +145,7 @@ const fromRecordWithProvisionalId = (
     fileSetScopedKey,
     resource,
     sourceUrl,
+    sourceRecordId,
     provisionalId,
     isImplied,
   }: DecodedFileSet.RecordWithProvisionalId,
@@ -156,6 +160,7 @@ const fromRecordWithProvisionalId = (
     isImplied,
     resource: { ...finishedResource, id: null },
     sourceUrl,
+    sourceRecordId,
     provisionalId,
   })
 }
@@ -179,6 +184,7 @@ const fromSourceFile = (
     isImplied: false,
     resource: { ...sourceFile, id: null },
     sourceUrl: Option.none(),
+    sourceRecordId: Option.none(),
     provisionalId: ProvisionalId.Derived({ id: sourceFile.id }),
   })
 
@@ -204,6 +210,7 @@ const withReferencesMapped = (
         isImplied: fileSetRecord.isImplied,
         resource,
         sourceUrl: fileSetRecord.sourceUrl,
+        sourceRecordId: fileSetRecord.sourceRecordId,
         provisionalId: fileSetRecord.provisionalId,
       })
 }

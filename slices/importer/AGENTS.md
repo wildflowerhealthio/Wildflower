@@ -42,8 +42,13 @@ Part of the offline FHIR HAR importer epic (#489).
 - **File-set record**: one file set's record of an entity, as Place leaves
   it: its resource detached beside its file set, its batch-scoped key
   and its provisional id (`FileSetRecord`). File-set records with equal keys
-  are taken to be about one entity, and become one incoming record
-  (`RecordKey`).
+  were read from one source record, in one file or several, and become one
+  incoming record (`RecordKey`).
+- **Source record id**: the id a source keeps a record under, as its format
+  states it (`DecodedRecord`'s `sourceRecordId`); never a number or a name
+  that says who a person is. Records with the same one are joined; people
+  who only share a number, a name or a birth date are asked about
+  (`SamePersonQuestion`).
 - **Incoming record**: what the import says of one record, settled by Group
   from the file-set records under one key (`IncomingRecord`), and, for who a
   fill is for, from its prescriptions' too.
@@ -52,7 +57,7 @@ Part of the offline FHIR HAR importer epic (#489).
   of it (`ImpliedRecord`, `isImplied`). A file set holds its decoded records
   and names its implied ones.
 - **Provisional id**: the id Place gives a resource before it is written,
-  derived from its key or its content, or minted (`ProvisionalId`).
+  derived from its source record id or its content, or minted (`ProvisionalId`).
 - **File-set-scoped key**: the key a record has within its file set, which
   its format's decode gives a decoded record and Place builds for an implied
   one (`fileSetScopedKey`).
@@ -281,9 +286,10 @@ sits above `http-extraction` and below every binding.
   again from its own picked files (`readFileSetAgain`), plans the batch
   again and carries the reviewer's choices over onto the new plan (`carryChoicesOver`) —
   still the read half.
-- **Identity is decided by the import plan, never by a format.** The file-set records
-  several files bring of one entity become one incoming record, with one entry in
-  the plan (`RecordKey` says when). Its candidates are found once on the server (`FindCandidates.findCandidatesOnServer`),
+- **Identity is decided by the import plan, never by a format.** The file-set
+  records read from one source record become one incoming record, with one entry in
+  the plan (`RecordKey` says when); a format only states which record of its
+  source each is (`sourceRecordId`). Its candidates are found once on the server (`FindCandidates.findCandidatesOnServer`),
   and its entry holds one choice (save as new, merge into an existing
   record, combine into another incoming record by a same-person question's
   answer, or don't add) that every

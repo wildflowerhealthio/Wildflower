@@ -72,7 +72,7 @@ const literalReferenceForSourceUrl = (table: Type, url: string): Option.Option<s
 
 /**
  * `heldReference`, which names a record by its provisional literal, landed on
- * `target`: the target's literal, or a stub by the record's type, its key
+ * `target`: the target's literal, or a stub by the record's type, its first
  * identifier when it has one, and its display, the reference's own `type`,
  * `identifier` and `display` kept where it has them; as it is for a target
  * that changes nothing.
@@ -85,11 +85,11 @@ const provisionalLiteralLanded = (
     Match.tagsExhaustive({
       AsIs: () => heldReference,
       Literal: ({ literalReference }) => ({ ...heldReference, reference: literalReference }),
-      Stub: ({ resourceType, keyIdentifier, display }) => ({
+      Stub: ({ resourceType, identifier, display }) => ({
         ...heldReference,
         reference: null,
         type: heldReference.type ?? resourceType,
-        identifier: heldReference.identifier ?? Option.getOrNull(keyIdentifier),
+        identifier: heldReference.identifier ?? Option.getOrNull(identifier),
         display: heldReference.display ?? Option.getOrNull(display),
       }),
     })

@@ -26,7 +26,7 @@ import { describe, expect, it } from 'vite-plus/test'
  * inside the process, then imported the same way onto what that wrote.
  */
 
-/** The golden whose `Binary`, a keyless record, is written again (#1888). */
+/** The golden whose `Binary`, a record with no identifier, is written again (#1888). */
 const GOLDEN_WRITING_ITS_BINARY_AGAIN = 'fhir-document-har'
 
 /** `picks` imported onto `server` with every suggestion taken, matched against what it holds, and written. */

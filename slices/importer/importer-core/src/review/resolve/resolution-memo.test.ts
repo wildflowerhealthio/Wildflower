@@ -173,7 +173,7 @@ const filedUnderTyra = fileSetRecordOf(
   'doc-1'
 )
 
-/** A Practitioner keyed by Tyra's key identifier. */
+/** A Practitioner keyed by Tyra's first identifier. */
 const practitionerKeyedLikeTyra = fileSetRecordOf(
   detached({
     resourceType: 'Practitioner',
@@ -402,7 +402,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
     expect(kept).toEqual(KEPT)
   })
 
-  it('should resolve a record again when a record of another type, named by the key identifier of the record its reference names by provisional literal, changes its choice', () => {
+  it('should resolve a record again when a record of another type, named by the first identifier of the record its reference names by provisional literal, changes its choice', () => {
     // Arrange
     const before = mistypedPlan()
 
@@ -416,7 +416,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
     expect(throughOne).toEqual(throughNew)
   })
 
-  it('should keep a record as the same object when a record of another type, named by the key identifier of the record its reference names by provisional literal, is edited', () => {
+  it('should keep a record as the same object when a record of another type, named by the first identifier of the record its reference names by provisional literal, is edited', () => {
     // Arrange
     const before = mistypedPlan()
 

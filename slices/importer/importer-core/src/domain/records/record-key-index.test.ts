@@ -122,7 +122,7 @@ describe('RecordKeyIndex.reachableFrom', () => {
     expect(reached).toEqual([keyOf(sourceFile)])
   })
 
-  it('should reach, beside the record a provisional literal names, the records its key identifier names, whatever their type', () => {
+  it('should reach, beside the record a provisional literal names, the records its first identifier names, whatever their type', () => {
     // Act
     const reached = reachedBy(prescriptionNaming({ subject: { reference: TYRA_LITERAL } }))
 
@@ -229,7 +229,7 @@ const namedBy = (
   Object.fromEntries(RecordKeyIndex.namedRecordKeysIn(recordKeyIndex, detached(fields)))
 
 describe('RecordKeyIndex.namedRecordKeysIn', () => {
-  it('should name the record written under a provisional literal, and none its key identifier names', () => {
+  it('should name the record written under a provisional literal, and none its first identifier names', () => {
     // Act
     const named = namedBy(prescriptionNaming({ subject: { reference: TYRA_LITERAL } }))
 

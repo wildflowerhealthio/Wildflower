@@ -155,7 +155,8 @@ type Type = typeof PractitionerSchema.Type
  * for a blank name, which identifies nobody.
  *
  * @param system - The source's practitioner-name system, an absolute URI
- *   (`<source system>/practitioner-name`)
+ *   (`<source system>/practitioner-name`): its last path segment is what
+ *   tells a name apart from an id ({@link isNameIdentifier})
  *
  * @remarks
  * A source with no id for a provider, only a name on a label or a report,
@@ -173,6 +174,18 @@ const nameIdentifier = (
     ? Option.none()
     : Option.some(IdentifierAndReference.makeIdentifier(new URL(system), value))
 }
+
+/** The last path segment of every practitioner-name system ({@link nameIdentifier}). */
+const NAME_SYSTEM_SEGMENT = '/practitioner-name'
+
+/**
+ * Whether `identifier` is a provider's printed name ({@link nameIdentifier}),
+ * by its system's last path segment, and not an id a source keeps a
+ * provider under: a name says who a provider may be, and two records of one
+ * name can be two people.
+ */
+const isNameIdentifier = ({ system }: IdentifierAndReference.QualifiedIdentifierType): boolean =>
+  system.pathname.endsWith(NAME_SYSTEM_SEGMENT)
 
 /**
  * The logical reference to a provider a source knows only by its printed
@@ -245,6 +258,7 @@ const nameAgreementBetween = (query: Type, stored: Type): Option.Option<HumanNam
   HumanNameAgreement.mostBetween(query.name, stored.name, agreementOfNames)
 
 export {
+  isNameIdentifier,
   nameAgreementBetween,
   nameIdentifier,
   PractitionerSchema as Schema,

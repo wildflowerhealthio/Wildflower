@@ -10,7 +10,7 @@ const decodeBinary = Schema.decodeUnknownSync(withForbiddenId(Binary.Schema))
 
 const MRN_SYSTEM = 'https://source.example/sid/mrn'
 
-describe('DecodedResource.keyIdentifierOf', () => {
+describe('DecodedResource.firstIdentifierOf', () => {
   it('is the first identifier, whatever follows it', () => {
     const patient = decodePatient({
       resourceType: 'Patient',
@@ -20,7 +20,7 @@ describe('DecodedResource.keyIdentifierOf', () => {
       ],
     })
 
-    expect(DecodedResource.keyIdentifierOf(patient)).toEqual(
+    expect(DecodedResource.firstIdentifierOf(patient)).toEqual(
       Option.some(IdentifierAndReference.makeIdentifier(new URL(MRN_SYSTEM), 'mrn-9'))
     )
   })
@@ -36,30 +36,30 @@ describe('DecodedResource.keyIdentifierOf', () => {
         identifier: [first, { system: MRN_SYSTEM, value: 'mrn-9' }],
       })
 
-      expect(DecodedResource.keyIdentifierOf(patient)).toEqual(Option.none())
+      expect(DecodedResource.firstIdentifierOf(patient)).toEqual(Option.none())
     }
   )
 
   it('is none for a record with no identifier, and for a Binary, which has no identifier element', () => {
-    expect(DecodedResource.keyIdentifierOf(decodePatient({ resourceType: 'Patient' }))).toEqual(
+    expect(DecodedResource.firstIdentifierOf(decodePatient({ resourceType: 'Patient' }))).toEqual(
       Option.none()
     )
     expect(
-      DecodedResource.keyIdentifierOf(
+      DecodedResource.firstIdentifierOf(
         decodeBinary({ resourceType: 'Binary', contentType: 'text/plain' })
       )
     ).toEqual(Option.none())
   })
 })
 
-describe('DecodedResource.keyOf', () => {
-  it('is the key identifier as its wire carries it, the system as a string', () => {
+describe('DecodedResource.firstIdentifierWireOf', () => {
+  it('is the first identifier as its wire carries it, the system as a string', () => {
     const patient = decodePatient({
       resourceType: 'Patient',
       identifier: [{ system: MRN_SYSTEM, value: 'mrn-9' }],
     })
 
-    expect(DecodedResource.keyOf(patient)).toEqual(
+    expect(DecodedResource.firstIdentifierWireOf(patient)).toEqual(
       Option.some({ system: MRN_SYSTEM, value: 'mrn-9' })
     )
   })

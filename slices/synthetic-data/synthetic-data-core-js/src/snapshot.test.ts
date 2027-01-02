@@ -3,7 +3,7 @@ import { harImporter } from '@wildflowerhealthio/har-importer-core'
 import { MetaSource } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, Either, FastCheck as fc, Schema } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
+import { beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import type * as SnapshotFile from './snapshot-file.ts'
 import * as Snapshot from './snapshot.ts'
@@ -25,6 +25,21 @@ import {
 
 const RUNS = numRunsFor({ base: 8 })
 
+/**
+ * A record with no source record id, a prescriber named by a printed name, is
+ * stored under a random id outside tests. {@link membersOf} mints them in order
+ * from one, so two imports of one case write the same ids.
+ */
+let minted = 0
+
+beforeEach(() => {
+  vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
+    minted += 1
+    return `00000000-0000-4000-8000-${String(minted).padStart(12, '0')}`
+  })
+  return () => vi.restoreAllMocks()
+})
+
 /** Each property imports every generated case: generous, so a slow runner fits. */
 const IMPORT_TIMEOUT_MILLIS = 90_000
 
@@ -45,6 +60,7 @@ const caseArbitrary: fc.Arbitrary<Case> = fc.record({
 
 /** The case's three members: the Rexall patient, and two people on the family's account. */
 const membersOf = async ({ rexall, family }: Case): Promise<readonly Snapshot.MemberRecords[]> => {
+  minted = 0
   const rexallPerson = await importRexallPerson(rexall)
   const { resources: familyResources } = await importShoppersFamily(family, 'family.har')
   return [

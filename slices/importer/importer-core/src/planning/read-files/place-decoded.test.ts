@@ -91,6 +91,7 @@ const decodeBytes = <P extends PickedFile.Type>(
               fileSetScopedKey: `${file.fileName}:${index}`,
               resource: fakeResource(`${byte}`),
               sourceUrl: Option.none(),
+              sourceRecordId: DecodedResource.firstIdentifierOf(fakeResource(`${byte}`)),
             }))
           ),
         ]),
@@ -550,6 +551,9 @@ const decodeGroup = <P extends PickedFile.Type>(
               fileSetScopedKey: `file/${file.id}`,
               resource: fakeResource(`${file.bytes[0] ?? 0}`),
               sourceUrl: Option.none(),
+              sourceRecordId: DecodedResource.firstIdentifierOf(
+                fakeResource(`${file.bytes[0] ?? 0}`)
+              ),
             }))
           ),
         ]),
@@ -743,7 +747,7 @@ describe('a grouped decode', () => {
 const SOURCE_BASE_URL = 'https://example.test/fhir/source'
 
 /** An Observation its source gave no id and no identifier, naming its subject by key. */
-const keylessObservation: FhirResourceWithoutId = Schema.decodeUnknownSync(
+const observationWithNoIdentifier: FhirResourceWithoutId = Schema.decodeUnknownSync(
   withForbiddenId(Observation.Schema)
 )({
   resourceType: 'Observation',
@@ -778,8 +782,10 @@ const decodedOf = (
 describe('the ids Place places records under', () => {
   // The source gave the Observation no id and no identifier, so nothing names
   // it: it is placed under an id of its own, a fresh one on every import.
-  it('places a keyless record under a fresh random id', async () => {
-    expect(DecodedResource.keyOf(keylessObservation)).toEqual(Option.none())
+  it('places a record with no source record id under a fresh random id', async () => {
+    expect(DecodedResource.firstIdentifierWireOf(observationWithNoIdentifier)).toEqual(
+      Option.none()
+    )
     const imported = await Promise.all(
       [1, 2].map(() =>
         Effect.runPromise(
@@ -792,8 +798,9 @@ describe('the ids Place places records under', () => {
                 rows: [
                   {
                     fileSetScopedKey: 'observation',
-                    resource: keylessObservation,
+                    resource: observationWithNoIdentifier,
                     sourceUrl: Option.none(),
+                    sourceRecordId: DecodedResource.firstIdentifierOf(observationWithNoIdentifier),
                   },
                 ],
               },

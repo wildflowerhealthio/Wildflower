@@ -45,11 +45,17 @@ import {
 import { Array as Arr, DateTime, Match, Option, Predicate } from 'effect'
 
 import * as DecodedFileSet from './decoded-file-set.ts'
-import type * as DecodedRecord from './decoded-record.ts'
-import * as DecodedResource from './decoded-resource.ts'
+import * as DecodedRecord from './decoded-record.ts'
 
-/** What a content question reads of a record: its resource, and the URL its source served it at, if any. */
-type ReadRecord = Pick<DecodedRecord.Type, 'resource' | 'sourceUrl'>
+/**
+ * What a content question reads of a record: its file-set-scoped key, its
+ * resource, the URL its source served it at and the id its source keeps it
+ * under, if any.
+ */
+type ReadRecord = Pick<
+  DecodedRecord.Type,
+  'fileSetScopedKey' | 'resource' | 'sourceUrl' | 'sourceRecordId'
+>
 
 /** A content question: answered from a file set's records, as its decode gave them. */
 type ContentQuestion = DecodeDiagnosticQuestion.Answerable<readonly ReadRecord[]>
@@ -276,9 +282,20 @@ const isSourceUrlOfOneOf = (records: readonly ReadRecord[]): ((literal: string) 
 const namesARecord = ({ reference, identifier }: IdentifierAndReference.ReferenceType): boolean =>
   reference !== null || (identifier !== null && identifier.value !== null)
 
+/** Whether a literal names one of `records` by its file-set-scoped key (`DecodedRecord.literalTo`). */
+const isFileSetScopedLiteralOfOneOf = (
+  records: readonly ReadRecord[]
+): ((literal: string) => boolean) => {
+  const literals = new Set(
+    records.map(({ fileSetScopedKey }) => DecodedRecord.literalTo(fileSetScopedKey))
+  )
+  return (literal) => literals.has(literal)
+}
+
 /**
  * Whether a reference names one of `records`: by a record's source URL
- * ({@link isSourceUrlOfOneOf}), or by a logical reference to a record they
+ * ({@link isSourceUrlOfOneOf}) or file-set-scoped key
+ * ({@link isFileSetScopedLiteralOfOneOf}), or by a logical reference to a record they
  * hold (`DecodedFileSet.heldLogicalReferencesOf`, the rule Place adds
  * implied records by). An identifier with no `type` or no `system`, as
  * Shoppers writes a prescription's prior one, names none of them, since the
@@ -289,10 +306,13 @@ const namesRecordIn = (
 ): ((reference: IdentifierAndReference.ReferenceType) => boolean) => {
   const held = DecodedFileSet.heldLogicalReferencesOf(resourcesOf(records))
   const isSourceUrl = isSourceUrlOfOneOf(records)
+  const isFileSetScopedLiteral = isFileSetScopedLiteralOfOneOf(records)
   return (reference) =>
     Option.match(LogicalReference.tryFromReference(reference), {
       onSome: (logicalReference) => held.has(LogicalReference.key(logicalReference)),
-      onNone: () => reference.reference !== null && isSourceUrl(reference.reference),
+      onNone: () =>
+        reference.reference !== null &&
+        (isSourceUrl(reference.reference) || isFileSetScopedLiteral(reference.reference)),
     })
 }
 
@@ -319,17 +339,18 @@ const referenceWordsOf = (records: readonly ReadRecord[]): readonly string[] => 
 }
 
 /**
- * How many patients a file set's `Patient` resources are of, as a word:
- * `none`, `one` or `several`. Patients with one key identifier are one
- * patient; each keyless one is a patient of its own. A patient that other
- * records name and no `Patient` resource describes is not counted.
+ * How many patients a file set's `Patient` records are of, as a word:
+ * `none`, `one` or `several`. Records with one source record id are one
+ * patient, read twice; each with none is a patient of its own. A patient
+ * that other records name and no `Patient` record describes is not counted.
  */
-const patientCountWordOf = (resources: readonly FhirResourceWithoutId[]): string => {
-  const patients = resources.filter(({ resourceType }) => resourceType === 'Patient')
-  const patientKeys = Arr.getSomes(patients.map(DecodedResource.keyOf))
-  const keylessPatients = patients.length - patientKeys.length
+const patientCountWordOf = (records: readonly ReadRecord[]): string => {
+  const patients = records.filter(({ resource }) => resource.resourceType === 'Patient')
+  const sourceRecordIds = Arr.getSomes(patients.map(({ sourceRecordId }) => sourceRecordId))
+  const patientsWithoutSourceRecordId = patients.length - sourceRecordIds.length
   const distinctPatients =
-    new Set(patientKeys.map(({ system, value }) => `${system}|${value}`)).size + keylessPatients
+    new Set(sourceRecordIds.map(({ system, value }) => `${system.href}|${value}`)).size +
+    patientsWithoutSourceRecordId
   return Match.value(distinctPatients).pipe(
     Match.when(0, () => 'none'),
     Match.when(1, () => 'one'),
@@ -371,15 +392,16 @@ const ofPlanDependencies: readonly ResourceQuestion[] = [
         (patientSubject) => !PatientSubject.isMissing(patientSubject)
       )
   ),
-  DecodeDiagnosticQuestion.answerable(
-    DecodeDiagnosticQuestion.make({
-      id: 'content/patients-in-a-file-set',
-      asks: 'How many patients have a Patient record in the group of files: none, one or several?',
-      tells: 'Whether a capture of a family account or a caregiver’s session is common.',
-    }),
-    (resources) => DecodeDiagnosticQuestion.countByWord([resources], patientCountWordOf)
-  ),
 ]
+
+const patientsInAFileSet: ContentQuestion = DecodeDiagnosticQuestion.answerable(
+  DecodeDiagnosticQuestion.make({
+    id: 'content/patients-in-a-file-set',
+    asks: 'How many patients have a Patient record in the group of files: none, one or several?',
+    tells: 'Whether a capture of a family account or a caregiver’s session is common.',
+  }),
+  (records) => DecodeDiagnosticQuestion.countByWord([records], patientCountWordOf)
+)
 
 // An implied record is a reference’s target that no file holds. References under
 // `contained` are not walked: its keys are JSON the file wrote, not element names.
@@ -396,6 +418,7 @@ const referencesToAbsentRecords: ContentQuestion = DecodeDiagnosticQuestion.answ
 /** Every content question: the FHIR invariants, then what the import plan depends on. */
 const questions: readonly ContentQuestion[] = [
   ...[...ofFhirInvariants, ...ofPlanDependencies].map(askedOfRecords),
+  patientsInAFileSet,
   referencesToAbsentRecords,
 ]
 

@@ -21,7 +21,7 @@ import {
   SamePersonQuestion,
 } from '../../domain/index.ts'
 
-/** One qualified identifier a record keyed by identifier carries, as the logical reference that names it. */
+/** One qualified identifier a record carries, as the logical reference that names it. */
 interface IdentifierOnRecord {
   readonly logicalReference: LogicalReference.Type
   readonly record: IncomingRecord.Type
@@ -49,14 +49,12 @@ interface CarriedIdentifier {
 }
 
 /**
- * Every qualified identifier `record`'s resource carries, under its type,
- * when the record is keyed by identifier.
+ * Every qualified identifier `record`'s resource carries, under its type.
  *
  * @remarks
  * A logical reference names a record by any of its identifiers, as a FHIR
- * conditional reference does. The identifiers of a record with no key
- * identifier name it nowhere, whether it is keyed by source URL or by an
- * batch-scoped key.
+ * conditional reference does, whatever the record is keyed by: a Patient
+ * with no source record id is still named by its health card number.
  *
  * Which identifiers of its file-set records a record carries is settled
  * once, where its resource is (`IncomingRecord.incomingRecordsOf`): those
@@ -64,12 +62,10 @@ interface CarriedIdentifier {
  */
 const identifiersCarriedBy = (record: IncomingRecord.Type): readonly IdentifierOnRecord[] => {
   const resource = IncomingResource.resourceOf(record)
-  return RecordKeyed.isKeyedByIdentifier(record)
-    ? MatchQuery.qualifiedIdentifiersOf(resource).map((identifier): IdentifierOnRecord => ({
-        logicalReference: LogicalReference.make(resource.resourceType, identifier),
-        record,
-      }))
-    : []
+  return MatchQuery.qualifiedIdentifiersOf(resource).map((identifier): IdentifierOnRecord => ({
+    logicalReference: LogicalReference.make(resource.resourceType, identifier),
+    record,
+  }))
 }
 
 /**

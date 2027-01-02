@@ -259,11 +259,12 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   as Place finished it: its file set's id (`fileSetId`, an
   `importer-fundamentals` `FileSetId.Type`) and the time that set is as of
   (`fileSetAsOf`, `DecodedFileSet.asOf`), batch-scoped key, designation,
-  `isImplied`, the resource detached, `sourceUrl` and its provisional id
-  (`importer-fundamentals`' `ProvisionalId.Type`), the id Place gave it:
-  **`Derived`**, the same on every import, from the key of a record keyed by
-  identifier or from a source file's content, or **`Minted`** for a decoded
-  record with no key identifier.
+  `isImplied`, the resource detached, `sourceUrl`, `sourceRecordId` (the
+  id its source keeps it under, `DecodedRecord.Type`'s) and its provisional
+  id (`importer-fundamentals`' `ProvisionalId.Type`), the id Place gave it:
+  **`Derived`**, the same on every import, from its source record id or
+  from a source file's content, or **`Minted`** for a record with no source
+  record id.
   **`fromRecordWithProvisionalId(fileSetId, fileSetAsOf, keyPrefix, placed, finishedResource)`**
   builds a record's from its `DecodedFileSet.RecordWithProvisionalId` and its resource
   as the format's hooks linked it and Place stamped it: its batch-scoped
@@ -278,30 +279,33 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   **`provisionalLiteralOf`**, `<Type>/<id>` under its
   provisional id. It is a class that holds an incoming resource
   (`IncomingResource`, its own resource), is record keyed
-  (`RecordKeyed`, the key `RecordKey.make` gives its resource, `sourceUrl`
-  and batch-scoped key) and holds a designation (`RecordDesignation`,
+  (`RecordKeyed`, the key `RecordKey.make` gives its resource's type,
+  `sourceRecordId`, `sourceUrl` and batch-scoped key) and holds a designation (`RecordDesignation`,
   its `designation`). **`fromParts(parts)`** builds one from
   exactly the **`Parts`** given, for a test that needs a file-set record of its own
   making.
-- **`RecordKey`** (`record-key.ts`) — what file-set records are grouped by and the plan addresses a record by: file-set records with equal keys are taken to be about one entity, and become one incoming record. So one key covers
-  every file's file-set record and survives a settings re-decode. Two kinds are
-  values the source supplies: keyed by identifier, **`ByIdentifier`**
-  `{ logicalReferenceKey }`, the `LogicalReference.Key` of a record with a
-  key identifier (its `identifier[0]` under its type), and keyed by source
-  URL, **`BySourceUrl`** `{ sourceUrl }`, for a record with no key
-  identifier that a source served at a URL, so the file-set records several file sets bring of one
+- **`RecordKey`** (`record-key.ts`) — what file-set records are grouped by and the plan addresses a record by: file-set records with equal keys were read from one source record, in one file or several, and become one incoming record. So one key covers
+  every file's file-set record of it and survives a settings re-decode. Two kinds are
+  values the source supplies: keyed by source record id,
+  **`BySourceRecordId`** `{ logicalReferenceKey }`, the
+  `LogicalReference.Key` of the record's `sourceRecordId` under its type,
+  and keyed by source URL, **`BySourceUrl`** `{ sourceUrl }`, for a record
+  with no source record id that a source served at a URL, so the file-set records several file sets bring of one
   `Binary` share a key. Any other record is keyed by a batch-scoped
   key, **`ByBatchScopedKey`** `{ batchScopedKey }`: its file-set record's
   `batchScopedKey`, which the importer assigns to this file-set record in this batch (the
   batch reader numbers the picks, the format's decoder names the record
   within its file), unique within the batch, meaningless outside it, and
-  shared by no other file-set record. Each kind is a `Data` tagged class, so it keys a
+  shared by no other file-set record: a record of its own in every file set.
+  A record's identifiers never key it, so records that share a health card
+  number, a name or a birth date stay apart and are asked about
+  (`SamePersonQuestion`); an implied record named only by a printed name
+  is its own record in each file set that names it.
+  Each kind is a `Data` tagged class, so it keys a
   `HashMap`, and is record keyed (`RecordKeyed`), answering with itself.
-  The constructors are not exported: **`make({ resource, sourceUrl,
-  batchScopedKey })`** is the one way to build one;
-  **`logicalReferenceIfKeyedByIdentifier(resource)`**,
-  the logical reference a record keyed by identifier is keyed by, `None`
-  for one with no key identifier.
+  The constructors are not exported: **`make({ resourceType,
+  sourceRecordId, sourceUrl, batchScopedKey })`** is the one way to build
+  one.
 - **`RecordKeyed`** (`record-keyed.ts`) — the trait of a value of exactly
   one record of the import: a method under **`symbol`** that answers with
   the record's key. A `RecordKey` answers with itself, an `IncomingRecord`
@@ -312,8 +316,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   not type-check. **`keyOf(keyed)`** is
   the key, for a map or set of keys or a caller that takes one;
   **`sameKey(left, right)`** is whether two record-keyed values are of the
-  same record; **`isKeyedByIdentifier(keyed)`** is whether the record has
-  a key identifier (`ByIdentifier`).
+  same record.
 - **`OnePerRecord`** (`one-per-record.ts`) — **`Type<Value>`**: a value
   for each of some records, in the records' order, each found by its
   record's key. It holds the values as a list (`values`) beside where each
@@ -340,9 +343,10 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `PlanResolution.ResolvedRecord` by asking what they hold. It is never
   the resource as reviewed (`RecordReviewed.reviewedResourceOf`), resolved or
   written. **`resourceOf(holder)`** is the resource;
-  **`resourceTypeOf(holder)`** its FHIR type; **`keyIdentifierOf(holder)`**
-  its key identifier (`DecodedResource.keyIdentifierOf`), `None` when it
-  has none; **`literalReferenceUnder(holder, id)`** is `<Type>/<id>`.
+  **`resourceTypeOf(holder)`** its FHIR type; **`firstIdentifierOf(holder)`**
+  its first identifier (`DecodedResource.firstIdentifierOf`), what a stub
+  to it or a Practitioner's row names it by, never what it is keyed by,
+  `None` when it has none; **`literalReferenceUnder(holder, id)`** is `<Type>/<id>`.
 - **`RecordDesignation`** (`record-designation.ts`) — the trait of a value
   that holds the designation of one record: the stable handle the record
   is called by when its content gives no name, `<Type>/<id>` under a
@@ -449,7 +453,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   names (`byLogicalReference`, the record references' `named`), the
   logical references that name one of several records and so none
   (`ambiguousLogicalReferences`), and
-  each record's key identifier by its key (`keyIdentifiers`). A caller
+  each record's first identifier by its key (`firstIdentifiers`). A caller
   hands one an index key (a literal, an identifier, a `URL`) and never the
   text it is held under, and an index key that names no record gives no
   keys. **`make(records, named, ambiguousLogicalReferences)`** makes one from the records in plan
@@ -1407,7 +1411,7 @@ each candidate graded once. Suggest gives each record its plan entry.
   findExternalReferenceTargets)`** groups the
   file-set records into records and finds the references between them once
   (`groupFileSetRecords`, by `RecordKey`). So two file sets bringing one
-  record by its key identifier, or one `Binary` at one source URL, plan it
+  record under its source record id, or one `Binary` at one source URL, plan it
   once. It builds the records' queries (`buildCandidateQueries`) and has
   `findCandidates` (`FindCandidates.findCandidatesOnServer` or
   `FindCandidates.nothingFound`) answer them. It builds the external
@@ -1492,8 +1496,9 @@ each candidate graded once. Suggest gives each record its plan entry.
   beats an implied record, but not among the types a same-person question
   asks about (`SamePersonQuestion.isOfTypeAskedAbout`),
   where whether the person one file only names is the one another holds
-  is the reviewer's to say; all left are contenders, even when one of
-  them is keyed by that identifier.
+  is the reviewer's to say; all left are contenders, whatever each is
+  keyed by: a Patient with no source record id is still named by its
+  health card number.
   **`ownedIdentifiersAmong(carriedIdentifiers)`** are those with one
   contender, its owner, which gives `named`;
   **`sharedIdentifiersAmong(carriedIdentifiers)`** are those with several. Which
@@ -1501,7 +1506,7 @@ each candidate graded once. Suggest gives each record its plan entry.
   where its resource is (`IncomingRecord.incomingRecordsOf`): an
   identifier only an implied file-set record that does not prevail
   carries is not among them, so it names no record. Place builds an
-  implied record with its key identifier alone, so no record it makes
+  implied record with the identifier its reference names it by alone, so no record it makes
   loses one. It
   reads the references off each record's own resource
   (`IncomingResource.resourceOf`, the one that prevails among its
@@ -2342,9 +2347,9 @@ read through the import's record key index (`RecordKeyIndex`,
   choice that resolving another record reads. A **`Type`** is one of:
   **`AsIs`**, for a record nothing is decided for
   (`ImportPlan.isUndecided`), so the reference stays as it
-  is; a name-only **`Stub`** `{ resourceType, keyIdentifier, display }`,
+  is; a name-only **`Stub`** `{ resourceType, identifier, display }`,
   for a record not added (its `type`, `identifier` and `display`, no
-  literal; `keyIdentifier` is `None` for a record with no key identifier,
+  literal; `identifier` is the record's first identifier, `None` when it has none,
   and `display` is `None` when there is nothing to show); or
   **`Literal`** `{ literalReference }`, for a record that is added, the
   literal to it under the id it is added under (`ImportPlan.idIfAdded`).
@@ -2359,11 +2364,11 @@ read through the import's record key index (`RecordKeyIndex`,
   referrers keep once it is not added. A stub is shown by the reference's own display, else, for
   a Patient or a Practitioner, the name the person goes by at `now`
   (`HumanName.displayName`; which records have a name to show is this
-  module's, `stubDisplayOf`), else, for a record with no key identifier,
-  its designation, else with no display (never that of a record keyed by
-  identifier, which is the literal it would be written under). A stub
+  module's, `stubDisplayOf`), else, for a record with no first identifier,
+  its designation, else with no display (the identifier says what the
+  record was). A stub
   names the record by `IncomingResource.resourceTypeOf` and
-  `IncomingResource.keyIdentifierOf`. **`equivalence`** says when two
+  `IncomingResource.firstIdentifierOf`. **`equivalence`** says when two
   targets say the same thing: the same literal, compared by its text
   alone, or the same case equal part for part (`Equal`).
   **`landsElsewhere({ now, before, after })`** is whether a reference to
@@ -2401,7 +2406,7 @@ read through the import's record key index (`RecordKeyIndex`,
   **`resolve(table, resource)`**, a plain function, in four passes: a
   reference by a provisional literal lands on the target of the last
   record written under it whose target changes a reference, its literal, or a stub by the
-  record's type and key identifier (by its type and display alone when it
+  record's type and first identifier (by its type and display alone when it
   has none, so no literal to a record not written survives), the
   reference's own `type`, `identifier` and `display` kept; a logical
   reference to a stub gets the stub's display, when there is one, if it
@@ -2931,7 +2936,7 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   decide (`Suggestion.blocksImportWithNoReviewer`: those with matches and
   none certain) fails either with **`UndecidedRecords`**, naming each
   **`UndecidedRecord`** by its key and designation. A second run against a server holding the first run's writes
-  has nothing to import, but for a `Binary`, which has no key identifier
+  has nothing to import, but for a `Binary`, which has no identifier
   and is new on every import; its tests pin that the second run's every
   record is `MatchCertain` with no difference (`possibleMergeIntoPicked`)
   from the server record it merges into. The import golden pin in
@@ -3031,7 +3036,7 @@ fails when that part is left out:
 - a record it names by identifier, by provisional literal, by a literal
   that is a source URL, by an attachment's URL and by `meta.source`;
 - a record of another type that a reference landing on a stub is linked
-  to by the stub's key identifier;
+  to by the stub's identifier;
 - a later record taking a field from the server record it merges into;
 - a record the server record's unlinked reference names;
 - the terminal entry of a record combined into an incoming record, and
@@ -3053,13 +3058,13 @@ referrers' objects; its generated server records include one read twice
 
 `domain/records/record-key-index.test.ts` pins which records a resource
 can reach, one test per thing `RecordKeyIndex.reachableFrom`'s rule names:
-a provisional literal, the records its record's key identifier names, a
+a provisional literal, the records its record's first identifier names, a
 source URL however it is spelt, a qualified identifier whatever type the
 reference states, an attachment's URL and `meta.source`. It pins that an
 identifier with no system and a resource naming no record of the plan
 reach nothing, and that a record reached several ways is given once. It
 pins which record each reference names (`namedRecordKeysIn`): the record
-written under a provisional literal and none its key identifier names,
+written under a provisional literal and none its first identifier names,
 the record read from a source URL however it is spelt, by a logical
 reference the one record of its type the plan names, a literal before an
 identifier the reference also states, and nothing by an identifier no
@@ -3204,10 +3209,15 @@ Planning's and Review's steps and names no machine.
   record mean different ones.**
   It names none of them, links to nothing and asks the server for nothing.
   Combining those records into one
-  (`RecordChoice.CombineIntoIncomingRecord`) does not land it yet (#1470).
+  (`RecordChoice.CombineIntoIncomingRecord`) does not land it yet (#2233).
+- **An implied record named by a number that says who a person is has that
+  number as its source record id.** `ImpliedRecord.sourceRecordIdOf` tells
+  a provider's printed name from a source's own id, and nothing else: two
+  file sets that only name a Patient by one health card number, holding
+  neither, name one record, and nobody is asked.
 - **Server-record matching across imports has three gaps.** A
   DICOM source file's `gridfsFileId` extension does not follow the source
-  file to another id; a `Binary`, which has no key identifier, is minted new
+  file to another id; a `Binary`, which has no identifier, is minted new
   on every import, so its referrer reads as differing on a re-import; and a
   reference to a source file that is not added dangles, as does a
   `meta.source` naming it.

@@ -245,7 +245,7 @@ const referenceDisplayOf = (
 /**
  * The detail under a row's title, read off its record as reviewed: a
  * Patient's birthDate and gender ("No birthDate" when it states none); a
- * Practitioner's key identifier (`IncomingResource.keyIdentifierOf`), in mono
+ * Practitioner's first identifier (`IncomingResource.firstIdentifierOf`), in mono
  * ("No identifier" when it has none); any other record's references,
  * resolved, each that shows a reader something ({@link readableDisplayOf})
  * as `field: display`, two that read the same printed once, but those held
@@ -268,7 +268,7 @@ const detailOf = (
       })
     ),
     Match.when('Practitioner', () =>
-      Option.match(IncomingResource.keyIdentifierOf(resolved), {
+      Option.match(IncomingResource.firstIdentifierOf(resolved), {
         onNone: () => RowDetail.Text({ text: NO_IDENTIFIER }),
         onSome: ({ value }) => RowDetail.Identifier({ value }),
       })

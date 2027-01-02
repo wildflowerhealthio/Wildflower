@@ -61,7 +61,12 @@ shell's shared `persistTransactionBundle`.
   `<root>/<Type>/<id>` (`fhir-r4-source`'s
   `ServerRecord.sourceUrlIfTypeCannotHoldIdentifiers`): the server's URL for it, which a
   reference or an `Attachment.url` naming it is detached to, so the import
-  plan resolves one to the other. Only the first record per source URL is kept
+  plan resolves one to the other. Each record's source record id
+  (`DecodedRecord.Type`'s `sourceRecordId`) is its first identifier
+  (`DecodedResource.firstIdentifierOf`): every source read through an
+  archive lists the id it keeps a record under first (a FHIR server's id, a
+  Rexall profile's `uid`, a Shoppers `patientId` or prescription id), so the
+  same record in two archives is one record of the plan. Only the first record per source URL is kept
   (`withRepeatedRecordsAsDuplicates`, after `mergeSharedResources`), so a Binary
   read twice is one record, and a response left with none is noted as a
   duplicate of the one that held it — plus one diagnostic note per response that
@@ -120,7 +125,7 @@ shell's shared `persistTransactionBundle`.
   gives one, the detached records sharing a key,
   `(identifier[0].system, resourceType, identifier[0].value)`, become one: the
   merged record under the first record's file-set-scoped key and in its place, the later
-  records dropped. A keyless record never merges. A response's pick is matched
+  records dropped. A record with no qualified first identifier never merges. A response's pick is matched
   to its source by kind name. A source without a merge keeps every record, and
   the import plan writes the later one in the archive (`IncomingRecord.leastToMostPrevailing`).
 - `src/decode-har.ts` — **`decodeHar`** (the byte-level parse step) and

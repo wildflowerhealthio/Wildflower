@@ -326,7 +326,7 @@ const searchResultFor = (
 const elsewhereKey = LogicalReference.key(
   LogicalReference.make(
     'Patient',
-    Option.getOrThrow(DecodedResource.keyIdentifierOf(detached(elsewhereWire)))
+    Option.getOrThrow(DecodedResource.firstIdentifierOf(detached(elsewhereWire)))
   )
 )
 

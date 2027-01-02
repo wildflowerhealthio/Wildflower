@@ -139,7 +139,7 @@ describe('landReferences, a logical reference to a record of the import', () => 
     })
   })
 
-  it('should show the title of a record with no key identifier on its stub, which has no identifier to name it by', () => {
+  it('should show the title of a record with no first identifier on its stub, which has no identifier to name it by', () => {
     // Arrange
     const report = fileSetRecordOf(
       detached({
@@ -258,7 +258,7 @@ describe('landReferences, a logical reference naming no record of the import', (
     // Arrange
     const tyraReference = LogicalReference.make(
       'Patient',
-      Option.getOrThrow(DecodedResource.keyIdentifierOf(tyra.resource))
+      Option.getOrThrow(DecodedResource.firstIdentifierOf(tyra.resource))
     )
     const resourcesFoundExactlyByIdentifier = [storedTyra, { ...storedTyra, id: 'p-2' }].slice(
       0,
