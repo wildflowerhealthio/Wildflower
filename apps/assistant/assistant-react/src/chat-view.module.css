@@ -19,6 +19,10 @@
  * edges. Printed, it is the whole transcript.
  */
 .chat-view__conversation {
+  /* Positioned, so content positioned inside a reply (a visually hidden
+     footnotes heading, say) is laid out in, clipped by and scrolled with the
+     conversation, not the page. */
+  position: relative;
   flex: 1;
   min-height: 8rem;
   margin: calc(-1 * var(--space-2));

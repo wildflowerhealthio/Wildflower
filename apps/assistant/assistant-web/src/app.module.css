@@ -31,7 +31,8 @@
  * conversation scrolls inside it. A window shorter than the chat needs (its
  * key setup, or a conversation at its least height) lets the page scroll as
  * before. `dvh` follows the browser's toolbars and, with
- * `interactive-widget=resizes-content`, the on-screen keyboard. The height is
+ * `interactive-widget=resizes-content`, the on-screen keyboard in Chromium and
+ * Firefox on Android (iOS Safari lays the keyboard over the page). The height is
  * set on `#root` because the brand bar is `SmartAppRoot`'s, drawn beside
  * `.app` rather than in it, and only their shared parent can divide the
  * window between them. Printed, the page is as long as the chat.
