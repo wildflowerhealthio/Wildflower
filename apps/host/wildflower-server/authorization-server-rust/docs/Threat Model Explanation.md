@@ -167,6 +167,14 @@ which this doc assumes rather than repeats.
   and host-ensured clients, the signing keys and the records, so it never
   removes the Owner's way in. Unlike the registration endpoint's delete, the deeper
   reset deletes the caller's own client when the server doesn't keep it.
+  One token can outlive the deeper reset, accepted: the epochs move before
+  the write and again after it, every client's attempted; if a move in the
+  second round fails for an app the write removed, the reset answers an
+  error and no retry moves that epoch again, since no row names the app. An
+  access token issued to it between the first round and the write then
+  works until it expires, at most 15 minutes, unless it was minted under a
+  browser session the reset revoked (`AccessResetter::reset` in
+  `src/domain/capabilities/access/resets.rs`).
 - **A deleted `client_id` can still ask at `/oauth/authorize`.** RFC 7592
   §2.3 has a delete keep the id from being used there; under trust on first
   use, an id with no row reaches the Owner as a new app's request, and gets
