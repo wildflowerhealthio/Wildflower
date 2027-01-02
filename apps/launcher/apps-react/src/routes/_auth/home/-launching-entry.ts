@@ -17,6 +17,13 @@ interface LaunchingEntry {
  * launch and the app's page loads. A launch that fails clears it, unless
  * another tile was tapped since. So does a return to Home from the
  * back-forward cache, which brings the page back as it left.
+ *
+ * @remarks
+ * Once the launch has answered, nothing tells the page that it isn't leaving
+ * after all: the reader pressed Stop, or a phone opened the app's launch page
+ * in an app of its own. The tile then stays pressed over a Home still on
+ * screen, until another is tapped, or Home is left or loaded again. It is only
+ * drawn so: a tap launches the app again.
  */
 const useLaunchingEntry = (): LaunchingEntry => {
   const [launchingEntryKey, setLaunchingEntryKey] = useState(Option.none<string>())

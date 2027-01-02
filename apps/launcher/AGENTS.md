@@ -164,7 +164,9 @@ the host runs, in
     home screen, or the App Catalog for Settings' link, and says which case
     any other key is). Opened here, its tile stays pressed until the page
     leaves, the launch fails, or Home comes back from the back-forward cache
-    (`-launching-entry.ts`). A bookmark is a plain link. Above the tiles, unless
+    (`-launching-entry.ts`); should the page not leave after all (Stop, or a
+    phone opening the page in its own app), it stays pressed, and can be tapped
+    again. A bookmark is a plain link. Above the tiles, unless
     arranging, Home asks who apps are opened for (`-launch-patient-picker.tsx`,
     `patients-react`'s `PatientRadioGroup` under "Open apps for"): "No
     patient", which a tab starts with, or one of the server's patients, by

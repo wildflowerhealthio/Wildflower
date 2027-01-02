@@ -130,10 +130,11 @@ interface SortableHomeTileProps {
    */
   readonly editing: boolean
   /**
-   * Whether this tab is opening the tile's app, which keeps the tile pressed.
-   * Never so for a bookmark: the browser follows its link, and may leave Home
-   * on screen (a download, a page a phone opens in its own app) without
-   * telling the page.
+   * Whether this tab is opening the tile's app (`useLaunchingEntry`), which
+   * keeps the tile pressed. Never so for a bookmark, whose link the browser
+   * follows by itself: it can be any page, so Home more often stays on screen
+   * (a download, a page a phone opens in its own app), and the page isn't
+   * told, as it isn't when that happens to an app's launch page.
    */
   readonly launching: boolean
   /** Opens an app here or in a new tab, per the click (see {@link launchPlaceFor}). */
