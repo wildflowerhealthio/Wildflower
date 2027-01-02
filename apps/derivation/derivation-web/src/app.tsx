@@ -41,9 +41,9 @@ function DerivationRouter({ page, runtime }: DerivationRouterProps): JSX.Element
 
 /**
  * The redirect-target app, in its titled column: completes the SMART
- * handshake and then hands the page to its router: the patient picker at `/patients`, one patient's rules
- * under `/patients/$patientId`, a rule's days under
- * `/patients/$patientId/rules/$rule` and one day's values under
+ * handshake and then hands the page to its router: the patient picker at
+ * `/patients`, one patient's rules under `/patients/$patientId`, a rule's
+ * days under `/patients/$patientId/rules/$rule` and one day's values under
  * `/patients/$patientId/rules/$rule/$day`, and every patient's at `/rules`.
  * The callback lands on `/`, which opens the route the launch started on,
  * else its patient's rules, else the picker.

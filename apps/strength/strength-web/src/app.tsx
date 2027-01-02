@@ -51,10 +51,11 @@ function StrengthRouter({ page, runtime }: StrengthRouterProps): JSX.Element {
 
 /**
  * The redirect-target app, in its titled column: completes the SMART
- * handshake and then hands the page to its router: the patient picker at `/patients`, one lifter's
- * Today, Plan and Workouts under `/patients/$patientId`, and every patient's
- * workouts at `/workouts`. The callback lands on `/`, which opens the route
- * the launch started on, else its patient's page, else the picker.
+ * handshake and then hands the page to its router: the patient picker at
+ * `/patients`, one lifter's Today, Plan and Workouts under
+ * `/patients/$patientId`, and every patient's workouts at `/workouts`. The
+ * callback lands on `/`, which opens the route the launch started on, else
+ * its patient's page, else the picker.
  *
  * @remarks
  * The token exchange (`useSmartHandshake`) is a TanStack Query on the page's
