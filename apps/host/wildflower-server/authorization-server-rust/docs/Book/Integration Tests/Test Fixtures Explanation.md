@@ -792,10 +792,6 @@ The helpers of [Token Revocation](<Token Revocation Explanation.md>).
 
 The helpers of [Access Resets](<Access Resets Explanation.md>).
 
-### `AUTHORIZATION_APP_SCOPES`
-
-{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs AUTHORIZATION_APP_SCOPES}}
-
 ### `APPROVE_READ`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/access_resets.rs APPROVE_READ}}
