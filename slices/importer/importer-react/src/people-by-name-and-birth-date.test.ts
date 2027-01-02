@@ -1,9 +1,11 @@
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { persistTransactionBundle } from '@wildflowerhealthio/fhir-r4/clients'
+import { persistTransactionBundle, searchAllOfType } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   fileSetRecordsOf,
-  type ImportPlan,
+  ImportPlan,
   IncomingResource,
+  RecordChoice,
+  RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   FindCandidates,
@@ -33,13 +35,13 @@ import { routingServer } from './screen-server.test-helpers.ts'
 
 type Report = Parameters<typeof layoutDocument>[0][number]
 
-/** A one-result report under `labNo` for Tyra Banks, born Jan 02 1990, printing no health card number. */
-const reportOf = (labNo: string): Report => ({
+/** A one-result report under `labNo` for the patient printed as `name`, born Jan 02 1990, printing no health card number. */
+const reportOf = (labNo: string, name = 'BANKS, TYRA'): Report => ({
   labNo,
   referenceNumber: '',
   referringSiteId: '',
   patient: {
-    name: 'BANKS, TYRA',
+    name,
     age: '',
     sex: 'F',
     dateOfBirth: 'Jan 02 1990',
@@ -95,16 +97,16 @@ const dicomStudyPick = (studyInstanceUid: string, accessionNumber: string): Pick
     PatientBirthDate: '19800101',
   })
 
-/** The plan of `pick` against what the server of `runSmart` holds; a LifeLabs pick reads as `report`. */
+/** The plan of `pick` against what the server of `runSmart` holds; a LifeLabs pick reads as `reports`. */
 const planOf = async (
   runSmart: RunSmart,
   pick: PickedFile.NamedBytes,
-  report: Option.Option<Report>
+  reports: readonly Report[]
 ): Promise<ImportPlan.Type> => {
   const read = await Effect.runPromise(
     readPickedFiles(formatRegistry, [pick]).pipe(
       Effect.provideService(PositionedTextExtractor, {
-        extract: () => Effect.succeed(layoutDocument(Option.toArray(report))),
+        extract: () => Effect.succeed(layoutDocument(reports)),
       })
     )
   )
@@ -117,14 +119,14 @@ const planOf = async (
   )
 }
 
-/** Writes what `plan`, planned onto an empty server, adds to the server of `runSmart`. */
+/** Writes what `plan`, every record of it decided, adds to the server of `runSmart`. */
 const importOnto = async (runSmart: RunSmart, plan: ImportPlan.Type): Promise<void> => {
   const { resources } = ImportWrite.match(
     ImportWrite.of(resolvePlan(DateTime.unsafeMake('2026-09-01T00:00:00Z'), plan)),
     {
       Ready: (ready) => ready,
       Blocked: () => {
-        throw new Error('Nothing on an empty server needs a decision')
+        throw new Error('Every record of the plan is decided')
       },
     }
   )
@@ -137,6 +139,20 @@ const reasonsOf = (plan: ImportPlan.Type): readonly (readonly [string, string])[
   plan.entries
     .map((entry) => [IncomingResource.resourceTypeOf(entry), entry.suggestion.reason._tag] as const)
     .filter(([resourceType]) => resourceType !== 'DocumentReference')
+
+/** `plan` with each record asked about merged into the first stored record it matches, as a reviewer links it by hand. */
+const linkedToTheirMatches = (plan: ImportPlan.Type): ImportPlan.Type =>
+  plan.entries.reduce(
+    (linked, entry) =>
+      entry.suggestion.reason._tag === 'MatchNotCertain'
+        ? ImportPlan.choose(
+            linked,
+            [RecordKeyed.keyOf(entry)],
+            RecordChoice.mergeTakingNoField(entry.suggestion.reason.matches[0].resource)
+          )
+        : linked,
+    plan
+  )
 
 /** Whether each record of `plan` but its source file is left undecided, for the reviewer to choose. */
 const areAllUndecided = (plan: ImportPlan.Type): boolean =>
@@ -155,11 +171,11 @@ describe('a LifeLabs report printing no health card number', () => {
     // Arrange
     const runSmart = routingServer({})
     const first = reportOf('2026-JJ0000001')
-    await importOnto(runSmart, await planOf(runSmart, lifeLabsPick(first), Option.some(first)))
+    await importOnto(runSmart, await planOf(runSmart, lifeLabsPick(first), [first]))
     const namesake = reportOf('2026-JJ0000002')
 
     // Act
-    const plan = await planOf(runSmart, lifeLabsPick(namesake), Option.some(namesake))
+    const plan = await planOf(runSmart, lifeLabsPick(namesake), [namesake])
 
     // Assert
     expect(patientReasonOf(plan)).toEqual(['MatchNotCertain'])
@@ -169,10 +185,10 @@ describe('a LifeLabs report printing no health card number', () => {
     // Arrange
     const runSmart = routingServer({})
     const report = reportOf('2026-JJ0000001')
-    await importOnto(runSmart, await planOf(runSmart, lifeLabsPick(report), Option.some(report)))
+    await importOnto(runSmart, await planOf(runSmart, lifeLabsPick(report), [report]))
 
     // Act
-    const plan = await planOf(runSmart, lifeLabsPick(report), Option.some(report))
+    const plan = await planOf(runSmart, lifeLabsPick(report), [report])
 
     // Assert
     expect(reasonsOf(plan)).toEqual([
@@ -184,17 +200,77 @@ describe('a LifeLabs report printing no health card number', () => {
   })
 })
 
+describe('a LifeLabs report printing no health card number, read again once stored', () => {
+  it('should write no second copy once the reviewer links the Patient and each stored record, its new records on the stored Patient', async () => {
+    // Arrange
+    const runSmart = routingServer({})
+    const stored = reportOf('2026-JJ0000001')
+    const later = reportOf('2026-JJ0000002')
+    await importOnto(runSmart, await planOf(runSmart, lifeLabsPick(stored), [stored]))
+    const storedPatientIds = (await runSmart(searchAllOfType('Patient', { pageSize: 50 }))).map(
+      ({ id }) => id
+    )
+    const plan = await planOf(runSmart, lifeLabsPick(later), [stored, later])
+
+    // Act
+    await importOnto(runSmart, linkedToTheirMatches(plan))
+
+    // Assert
+    const patients = await runSmart(searchAllOfType('Patient', { pageSize: 50 }))
+    const observations = await runSmart(searchAllOfType('Observation', { pageSize: 50 }))
+    const reports = await runSmart(searchAllOfType('DiagnosticReport', { pageSize: 50 }))
+    expect(patients.map(({ id }) => id)).toEqual(storedPatientIds)
+    expect([observations.length, reports.length]).toEqual([2, 2])
+    expect(new Set([...observations, ...reports].map(({ subject }) => subject?.reference))).toEqual(
+      new Set(storedPatientIds.map((id) => `Patient/${id}`))
+    )
+  })
+
+  // A blank name gives name matching nothing to compare: the stored Patient
+  // is not found, and a second one is saved with nobody asked. Its records
+  // match their stored copies by Lab No, on another Patient, and are asked about.
+  it('should save a Patient with a blank name as new again, nobody asked, and ask about each record named on it', async () => {
+    // Arrange
+    const runSmart = routingServer({})
+    const report = reportOf('2026-JJ0000001', '')
+    await importOnto(runSmart, await planOf(runSmart, lifeLabsPick(report), [report]))
+
+    // Act
+    const plan = await planOf(runSmart, lifeLabsPick(report), [report])
+
+    // Assert
+    expect(reasonsOf(plan)).toEqual([
+      ['Patient', 'NoMatch'],
+      ['Observation', 'MatchNotCertain'],
+      ['DiagnosticReport', 'MatchNotCertain'],
+    ])
+    expect(
+      plan.entries
+        .filter((entry) => IncomingResource.resourceTypeOf(entry) === 'Patient')
+        .map(({ suggestion }) => Option.map(suggestion.choice, ({ _tag }) => _tag))
+    ).toEqual([Option.some('SaveAsNewRecord')])
+    expect(
+      plan.entries.flatMap(({ suggestion: { reason } }) =>
+        reason._tag === 'MatchNotCertain'
+          ? reason.matches.map(({ basis }) =>
+              basis._tag === 'ByIdentifier'
+                ? Option.map(basis.evidenceOfDifferentEntities, ({ _tag }) => _tag)
+                : Option.none()
+            )
+          : []
+      )
+    ).toEqual([Option.some('PatientsAtOdds'), Option.some('PatientsAtOdds')])
+  })
+})
+
 describe('a DICOM study stating no Patient ID, with a name and birth date', () => {
   it('should ask about a stored namesake born the same day, not link to them', async () => {
     // Arrange
     const runSmart = routingServer({})
-    await importOnto(
-      runSmart,
-      await planOf(runSmart, dicomStudyPick('1.2.3.4.5', 'ACC001'), Option.none())
-    )
+    await importOnto(runSmart, await planOf(runSmart, dicomStudyPick('1.2.3.4.5', 'ACC001'), []))
 
     // Act
-    const plan = await planOf(runSmart, dicomStudyPick('1.2.3.4.6', 'ACC002'), Option.none())
+    const plan = await planOf(runSmart, dicomStudyPick('1.2.3.4.6', 'ACC002'), [])
 
     // Assert
     expect(patientReasonOf(plan)).toEqual(['MatchNotCertain'])
@@ -204,10 +280,10 @@ describe('a DICOM study stating no Patient ID, with a name and birth date', () =
     // Arrange
     const runSmart = routingServer({})
     const pick = dicomStudyPick('1.2.3.4.5', 'ACC001')
-    await importOnto(runSmart, await planOf(runSmart, pick, Option.none()))
+    await importOnto(runSmart, await planOf(runSmart, pick, []))
 
     // Act
-    const plan = await planOf(runSmart, pick, Option.none())
+    const plan = await planOf(runSmart, pick, [])
 
     // Assert
     expect(reasonsOf(plan)).toEqual([
