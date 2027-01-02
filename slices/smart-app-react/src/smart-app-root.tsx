@@ -139,9 +139,8 @@ function ConsentStatusControl(): JSX.Element {
 /**
  * The launch page (`app`'s own, when it has a titled column), and the sign-in
  * for the launch the page arrived with, once: mounted only under the consent
- * gate, so the sign-in starts once the
- * visitor has answered. The ref holds under StrictMode's second effect run,
- * and the launch works only once. A launch that fails before it leaves
+ * gate, so the sign-in starts once the visitor has answered. The ref holds
+ * under StrictMode's second effect run, and the launch works only once. A launch that fails before it leaves
  * replaces the page with the app root carrying `?launchError`.
  *
  * A page restored from the back-forward cache after leaving for the
