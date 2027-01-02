@@ -37,8 +37,8 @@ interface ApprovalPatients {
   readonly asksForPatientLimit: boolean
   /**
    * The limit the card shows as chosen: whom the app may be opened for once
-   * approved. It starts from {@link alreadyAllowedFor} and the launch's
-   * patient, and the Owner adds to it.
+   * approved. It is {@link alreadyAllowedFor} and the launch's patient, as
+   * the consent has them now, with what the Owner added on this card.
    */
   readonly chosenPatientLimit: PatientLimit.Type
   readonly choosePatientLimit: (limit: PatientLimit.Type) => void
@@ -114,6 +114,11 @@ interface ApprovalPatients {
  * being sent, so what the approval gives beyond what it names is judged of
  * what the Owner added alone. Otherwise the limit bounds nothing the draft
  * grants, so it is the token's patient alone.
+ *
+ * The hook keeps only what the Owner chose on this card. Whom the grant
+ * already allows and whom the launch names are read from the consent on each
+ * render, so when the consent is read again without the grant (revoked in
+ * another tab), its patients leave the chosen limit with it.
  */
 const useApprovalPatients = ({
   draft,
@@ -139,11 +144,7 @@ const useApprovalPatients = ({
     ...Array.fromNullable(launchPatientId),
     ...(alreadyAllowedFor.kind === 'patients' ? alreadyAllowedFor.ids : []),
   ])
-  const [chosenPatientLimit, setChosenPatientLimit] = useState<PatientLimit.Type>(() =>
-    alreadyAllowedFor.kind === 'anyone'
-      ? PatientLimit.anyone
-      : PatientLimit.onlyPatients(fixedPatientIds)
-  )
+  const [addedOnCard, setAddedOnCard] = useState<PatientLimit.Type>(PatientLimit.nobody)
 
   // The launch's patient leads, as the server's list has them; where it
   // doesn't reach them, as their own read has them. A patient already
@@ -170,6 +171,17 @@ const useApprovalPatients = ({
           }
       ),
   ]
+  const chosenPatientLimit =
+    alreadyAllowedFor.kind === 'anyone' || addedOnCard.kind === 'anyone'
+      ? PatientLimit.anyone
+      : PatientLimit.onlyPatients(
+          checklistPatients
+            .map((patient) => patient.id)
+            .filter(
+              (patientId) =>
+                fixedPatientIds.includes(patientId) || addedOnCard.ids.includes(patientId)
+            )
+        )
   const signInCandidates = checklistPatients.filter((patient) =>
     PatientLimit.admits(chosenPatientLimit, patient.id)
   )
@@ -207,11 +219,17 @@ const useApprovalPatients = ({
     asksForPatientLimit,
     chosenPatientLimit,
     choosePatientLimit: (limit) => {
-      // Back on Specific patients nobody is ticked, so nobody is picked
-      // either; and a pick goes with its patient's tick.
+      // A pick goes with its patient's tick: back on Specific patients only
+      // the fixed ticks are on, so a pick of anybody else is dropped.
       const pickLeavesLimit = draft.patient !== null && !PatientLimit.admits(limit, draft.patient)
-      if (chosenPatientLimit.kind === 'anyone' || pickLeavesLimit) handlePatientChange(null)
-      setChosenPatientLimit(limit)
+      if (pickLeavesLimit) handlePatientChange(null)
+      setAddedOnCard(
+        limit.kind === 'anyone'
+          ? PatientLimit.anyone
+          : PatientLimit.onlyPatients(
+              limit.ids.filter((patientId) => !fixedPatientIds.includes(patientId))
+            )
+      )
     },
     alreadyAllowedFor,
     fixedPatientIds,
