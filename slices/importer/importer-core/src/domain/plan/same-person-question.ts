@@ -75,19 +75,11 @@ const groupsLinkedBy = (
 
 /**
  * Whether a matching pair is presumed to be one person: its grade says so
- * (`MatchGrade.isPresumedMatch`), or it is of two Practitioners.
- *
- * @remarks
- * Among the doctors of one import, a shared family name is most likely one
- * doctor: "Dr. Smith", "J. Smith" and "John Smith". "Anna Lee" and "Ben
- * Lee" match only when they share an identifier, and are then at odds
- * ({@link areAnyTwoAtOdds}).
+ * (`MatchGrade.isPresumedMatch`). A `possible` match is asked about and
+ * never presumed: two doctors who share a family name and no more ("Dr.
+ * Smith" and "John Smith", "Anna Lee" and "Ben Lee").
  */
-const isPresumedOnePerson = ({
-  pair: [first],
-  basis,
-}: MatchingPair<IncomingRecord.Type>): boolean =>
-  IncomingResource.resourceTypeOf(first) === 'Practitioner' ||
+const isPresumedOnePerson = ({ basis }: MatchingPair<IncomingRecord.Type>): boolean =>
   MatchGrade.isPresumedMatch(MatchBasis.gradeOf(basis))
 
 /**
