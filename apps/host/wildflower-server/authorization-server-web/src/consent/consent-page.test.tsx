@@ -826,7 +826,7 @@ describe('ConsentPage — patients the app is already allowed for', () => {
     // One the search doesn't find keeps a row, which says so.
     expect(
       screen.getByRole<HTMLInputElement>('checkbox', {
-        name: 'pat-8 (not found on this server)',
+        name: "pat-8 (couldn't be found or read)",
       }).checked
     ).toBe(true)
     // The sign-in can only be for the one who was found.
@@ -855,6 +855,8 @@ describe('ConsentPage — patients the app is already allowed for', () => {
     expect(byId.checked).toBe(true)
     expect(screen.getByRole('radiogroup', { name: 'This sign-in is for' })).toBeDefined()
     expect(screen.queryByRole('alert')).toBeNull()
+    // A refusal would come back the same, so it is asked once.
+    expect(byIdReads()).toHaveLength(1)
   })
 
   test('a read that failed is not sent again on a window focus', async () => {

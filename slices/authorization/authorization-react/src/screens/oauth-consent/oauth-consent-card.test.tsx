@@ -1223,7 +1223,7 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
     expect(screen.queryByText(/Couldn't read the names/)).toBeNull()
   })
 
-  test('a pick for a patient whose read failed survives that read going out again', async () => {
+  test('while the read by id is out the sign-in is offered for nobody, and a pick made before it comes back once the patient is read', async () => {
     alreadyAllowedPatientsError = new Error('Forbidden')
     const allowedForBoth = makeConsent({
       scopes: ['patient/Observation.r'],
@@ -1287,7 +1287,7 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
       vi.fn()
     )
 
-    expect(patientTick('pat-gone (not found on this server)').checked).toBe(true)
+    expect(patientTick("pat-gone (couldn't be found or read)").checked).toBe(true)
     expect(
       screen.getByText(
         'This server has no patients to choose from. Turn off patient access below to allow the rest.'
@@ -1372,11 +1372,11 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
       vi.fn()
     )
 
-    const goneRow = 'pat-gone (not found on this server)'
+    const goneRow = "pat-gone (couldn't be found or read)"
     expect(patientTick(goneRow).checked).toBe(true)
     expect(patientTick(goneRow).disabled).toBe(true)
     expect(fixedReasonOn(goneRow)).toBe(
-      "Fitbit Sync is already allowed for them. They weren't found on this server."
+      "Fitbit Sync is already allowed for them. They couldn't be found or read on this server."
     )
     expect(screen.queryByText(/Couldn't read the names/)).toBeNull()
     // Nobody the sign-in could be for is ticked yet.
