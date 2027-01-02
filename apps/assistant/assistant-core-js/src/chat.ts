@@ -61,6 +61,15 @@ const ToolRoundEntry = Schema.TaggedStruct('tool-round', {
   modelId: Schema.String,
   message: MessageParams.AssistantMessageSchema,
   results: Schema.NonEmptyArray(MessageParams.ToolResultSchema),
+  /**
+   * SKETCH (not built). The keys (`WriteProposal.Key`) of the round's writes
+   * the person decided with one "Approve all" or "Decline all", so the
+   * transcript can say afterwards what was done under that one decision.
+   * Absent on a round with no such decision, and on every chat kept before
+   * this. Never sent to Claude: each call's result already says how its
+   * write came out.
+   */
+  writesDecidedTogether: Schema.optionalWith(Schema.NonEmptyArray(Schema.String), { exact: true }),
 })
 
 /** A reply that called tools, and the results it was sent back. */

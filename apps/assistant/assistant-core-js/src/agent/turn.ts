@@ -73,6 +73,13 @@ interface TurnRequest {
  * decide on: the reply that called them, the results already in for the
  * round's other calls (its reads, and any write refused before it was
  * proposed), and the proposals, in call order.
+ *
+ * SKETCH (not built): this is the unit the person approves. Its shape does
+ * not change. What changes is how it is asked: when it holds more than one
+ * proposal the person may decide all that are undecided at once, and
+ * `update_records` puts many proposals in it from one call. A set is never
+ * wider than one reply's calls, so every write it covers is listed before
+ * it is decided.
  */
 interface ProposedWrites {
   readonly message: BetaAssistantMessageParam
