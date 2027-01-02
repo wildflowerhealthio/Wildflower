@@ -360,7 +360,7 @@ describe('the access page', () => {
       lost: [
         /every app set up on the server is removed, whether you added it or it came with the server/,
         /App Catalog and Server Docs can be restored from the launcher’s settings/,
-        /asks you as a new app the next time it signs in/,
+        /An app that signs in through a browser can instead ask you as a new app the next time it signs in; one that signs in with a code shown on a device has to be added again first/,
       ],
     },
   ])('asks before “$button”, saying what is lost', async ({ button, title, lost }) => {
