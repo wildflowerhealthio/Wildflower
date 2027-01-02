@@ -5,28 +5,38 @@
  *
  * @packageDocumentation
  */
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { LogicalReference, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
-import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
-import { Data, Option } from 'effect'
+import { Data, Option, pipe } from 'effect'
 
 import * as RecordKeyed from './record-keyed.ts'
 
 /**
- * File-set records with equal keys are taken to be about one entity, and
- * become one incoming record. That record's plan entry, its final id and the
- * references that name it are all looked up by its key.
+ * File-set records with equal keys are copies of one source record, read
+ * more than once, and become one incoming record. That record's plan entry,
+ * its final id and the references that name it are all looked up by its key.
  *
  * The two kinds the source supplies, then the importer's own. A record with
- * a key identifier is keyed by identifier (`ByIdentifier`): its logical
- * reference key, its `identifier[0]` under its type, so one key covers the
- * record in every file that brings it and survives a settings re-decode. One
- * with no key identifier that a source served at a URL is keyed by source
- * URL (`BySourceUrl`), so it is one record in every file too. Any other is
- * keyed by its batch-scoped key (`ByBatchScopedKey`), which the
+ * a source record id (`DecodedRecord.Type`'s `sourceRecordId`) is keyed by
+ * it (`BySourceRecordId`): its logical reference key under the record's type,
+ * so one key covers the record in every file that brings it and survives a
+ * settings re-decode. One with none that a source served at a URL is keyed
+ * by source URL (`BySourceUrl`), so it is one record in every file too. Any
+ * other is keyed by its batch-scoped key (`ByBatchScopedKey`), which the
  * importer gives this file-set record in this batch (the batch reader
  * numbers the picks, and the format's decode gives the record its
  * file-set-scoped key), so it is unique within the batch, means nothing
- * outside it, and no other file-set record shares it.
+ * outside it, and no other file-set record shares it: a record of its own in
+ * every file set.
+ *
+ * So Group joins copies of one record, and nothing else. A record's
+ * identifiers never key it: whether records that share a health card
+ * number, a name or a birth date are one person is asked, in one place
+ * (`SamePersonQuestion`), on what matching says of them. An implied record
+ * follows the same rule: one named by its source's own id (a Shoppers
+ * `patientId`) is the record that id is of, and one named only by a printed
+ * name, as most doctors are, is a record of its own in every file set that
+ * names it.
  *
  * @remarks
  * Structurally equal (`Data`), so it keys a `HashMap` or a `HashSet`. The
@@ -35,11 +45,11 @@ import * as RecordKeyed from './record-keyed.ts'
  * Each kind is record keyed (`RecordKeyed.Type`) and answers with itself, so
  * a key goes wherever a value of one record does.
  */
-type Type = ByIdentifier | BySourceUrl | ByBatchScopedKey
+type Type = BySourceRecordId | BySourceUrl | ByBatchScopedKey
 
-/** The key of a record with a key identifier: its logical reference key. */
-class ByIdentifier
-  extends Data.TaggedClass('ByIdentifier')<{
+/** The key of a record with a source record id: the logical reference key of that id under the record's type. */
+class BySourceRecordId
+  extends Data.TaggedClass('BySourceRecordId')<{
     readonly logicalReferenceKey: LogicalReference.Key
   }>
   implements RecordKeyed.Type
@@ -49,7 +59,7 @@ class ByIdentifier
   }
 }
 
-/** The key of a record with no key identifier that a source served at a URL: that URL's `href`. */
+/** The key of a record with no source record id that a source served at a URL: that URL's `href`. */
 class BySourceUrl
   extends Data.TaggedClass('BySourceUrl')<{ readonly sourceUrl: string }>
   implements RecordKeyed.Type
@@ -72,43 +82,37 @@ class ByBatchScopedKey
 }
 
 /**
- * The logical reference the record `resource` is of is keyed by:
- * its key identifier (`DecodedResource.keyIdentifierOf`) under its type;
- * `None` when it has no key identifier.
- */
-const logicalReferenceIfKeyedByIdentifier = (
-  resource: FhirResourceWithoutId
-): Option.Option<LogicalReference.Type> =>
-  Option.map(DecodedResource.keyIdentifierOf(resource), (identifier) =>
-    LogicalReference.make(resource.resourceType, identifier)
-  )
-
-/**
- * The key of the record `resource` is of: by identifier, the logical
- * reference it is keyed by ({@link logicalReferenceIfKeyedByIdentifier}),
- * else by source URL, else by `batchScopedKey`.
+ * The key of a record of `resourceType`: by its source record id, else by
+ * its source URL, else by its batch-scoped key.
  */
 const make = ({
-  resource,
+  resourceType,
+  sourceRecordId,
   sourceUrl,
   batchScopedKey,
 }: {
-  /** The detached resource a file brought. */
-  readonly resource: FhirResourceWithoutId
+  /** The type of the resource a file brought. */
+  readonly resourceType: FhirResourceWithoutId['resourceType']
+  /** The id its source keeps it under (`DecodedRecord.Type`'s `sourceRecordId`). */
+  readonly sourceRecordId: Option.Option<IdentifierAndReference.QualifiedIdentifierType>
   /** The URL a source served it at (`DecodedRecord.Type`'s `sourceUrl`). */
   readonly sourceUrl: Option.Option<URL>
   /** Its batch-scoped key, unique within the batch. */
   readonly batchScopedKey: string
 }): Type =>
-  Option.match(logicalReferenceIfKeyedByIdentifier(resource), {
-    onSome: (logicalReference) =>
-      new ByIdentifier({ logicalReferenceKey: LogicalReference.key(logicalReference) }),
-    onNone: () =>
-      Option.match(sourceUrl, {
-        onSome: ({ href }) => new BySourceUrl({ sourceUrl: href }),
-        onNone: () => new ByBatchScopedKey({ batchScopedKey }),
-      }),
-  })
+  pipe(
+    Option.map(
+      sourceRecordId,
+      (id): Type =>
+        new BySourceRecordId({
+          logicalReferenceKey: LogicalReference.key(LogicalReference.make(resourceType, id)),
+        })
+    ),
+    Option.orElse(() =>
+      Option.map(sourceUrl, ({ href }): Type => new BySourceUrl({ sourceUrl: href }))
+    ),
+    Option.getOrElse((): Type => new ByBatchScopedKey({ batchScopedKey }))
+  )
 
-export { logicalReferenceIfKeyedByIdentifier, make }
+export { make }
 export type { Type }
