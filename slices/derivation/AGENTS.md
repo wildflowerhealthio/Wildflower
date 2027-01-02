@@ -62,11 +62,16 @@ day's sleep quality would be rules of the same shape.
   that could not be read and could be of the days asked: every entry that
   did not decode, which could be of any day, and the patient's own values
   left out that fall on one of those days or say no day (every one, when
-  no days are asked). `unreadEntriesOf` words them: the notice's count and
-  words, for a page to share. While it is above zero the notice says new
-  values were not found, not that they are not yet saved. The app's sign-in
-  grants reading what the rule reads and `Provenance` and `Device`,
-  and writing `Observation`, `Provenance` and `Device`.
+  no days are asked). `unreadStoredAtCountOf` counts those that could be
+  one of the values at some ids: an entry that names one of those ids, and
+  every undecoded entry that names no Observation id. Generate writes each value at its own id, so
+  an entry at another id is never it; the stored read keeps the ids of the
+  undecoded entries that still name themselves an Observation for this.
+  `unreadEntriesOf` words them: the notice's count and words, for a page to
+  share. The notice says a new value was not found, not that it is not yet
+  saved, only while `unreadStoredAtCountOf` of its id is above zero. The
+  app's sign-in grants reading what the rule reads and `Provenance` and
+  `Device`, and writing `Observation`, `Provenance` and `Device`.
 - Test helpers for an app's tests, kept out of the main entries: the core's
   `./test-helpers` (Pebble spans as a server holds them, and arbitraries of
   them) and `derivation-react`'s `./test-helpers` (an in-memory FHIR server

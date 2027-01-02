@@ -26,6 +26,8 @@ fn catalog_metadata(client_id: &str) -> Value {
         "client_name": "Catalog App",
         "scope": "openid patient/*.rs",
         "software_id": "catalog-entry-1",
+        "initiate_login_uri": "https://app.example/launch",
+        "logo_uri": "https://app.example/logo.png",
     })
 }
 
@@ -134,6 +136,8 @@ async fn a_preassigned_client_id_is_registered_and_reads_back() {
             "client_name": "Catalog App",
             "scope": "openid patient/*.rs",
             "software_id": "catalog-entry-1",
+            "initiate_login_uri": "https://app.example/launch",
+            "logo_uri": "https://app.example/logo.png",
             "registration_client_uri":
                 format!("{SERVER_ORIGIN}/authorization/register/{CATALOG_CLIENT_ID}"),
         }),
@@ -226,37 +230,37 @@ async fn a_registration_without_a_client_id_is_given_one() {
     assert!(stored_client(&db, CATALOG_CLIENT_ID).is_none());
 }
 
-/// Registering again part of the metadata a migration seeded for a catalog
-/// app, one of its two redirects and its scopes in another order, is `200`
+/// Registering again part of the metadata a migration seeded for an app, its
+/// redirect and its scopes in another order, is `200`
 /// and fills only the blank `software_id`: the seeded name, redirects, scopes
 /// and everything else stay. Another `software_id` afterwards is refused.
 #[tokio::test]
 async fn re_registering_within_a_seeded_client_fills_only_its_software_id() {
-    const MEDICATIONS: &str = "9769f8b274370708d0d3ebb2e3e59b7c";
+    const WATCH_LIFTS: &str = "41525769337d543d1206bfcca47f2e99";
     let (g, owner_token, db) = spin_up();
-    let seeded = stored_client(&db, MEDICATIONS).expect("a migration seeds Medications");
+    let seeded = stored_client(&db, WATCH_LIFTS).expect("a migration seeds WatchLifts");
     let mut scopes = seeded.allowed_scopes.clone();
     scopes.reverse();
     let metadata = serde_json::json!({
-        "client_id": MEDICATIONS,
+        "client_id": WATCH_LIFTS,
         "redirect_uris": [seeded.redirect_uris[0].as_str()],
         "grant_types": ["authorization_code"],
         "token_endpoint_auth_method": "none",
         "client_name": "Renamed",
         "scope": scopes.join(" "),
-        "software_id": "medications-catalog-entry",
+        "software_id": "watch-lifts-catalog-entry",
     });
 
     let res = register(&g, &owner_token, &metadata).await;
     assert_eq!(res.status(), StatusCode::OK);
     let registered = body_json(res.into_body()).await;
-    assert_eq!(registered["software_id"], "medications-catalog-entry");
+    assert_eq!(registered["software_id"], "watch-lifts-catalog-entry");
     assert_eq!(registered["client_name"], seeded.name.as_str());
     let filled = Client {
-        software_id: Some("medications-catalog-entry".to_owned()),
+        software_id: Some("watch-lifts-catalog-entry".to_owned()),
         ..seeded
     };
-    assert_eq!(stored_client(&db, MEDICATIONS).as_ref(), Some(&filled));
+    assert_eq!(stored_client(&db, WATCH_LIFTS).as_ref(), Some(&filled));
 
     let mut repointed = metadata.clone();
     repointed["software_id"] = serde_json::json!("another-catalog-entry");
@@ -266,28 +270,28 @@ async fn re_registering_within_a_seeded_client_fills_only_its_software_id() {
         body_json(res.into_body()).await["error"],
         "invalid_client_metadata"
     );
-    assert_eq!(stored_client(&db, MEDICATIONS), Some(filled));
+    assert_eq!(stored_client(&db, WATCH_LIFTS), Some(filled));
 }
 
-/// Presenting part of the Launcher's own registration under another name
+/// Presenting part of a seeded client's registration under another name
 /// cannot rename it: a client named for real keeps its name. A placeholder
 /// name, the `client_id` that trust on first use gives, is replaced.
 #[tokio::test]
 async fn a_real_name_is_never_replaced_but_a_placeholder_is() {
-    const LAUNCHER: &str = "03a513940b52f8c2649a5366d1a26d19";
+    const WATCH_LIFTS: &str = "41525769337d543d1206bfcca47f2e99";
     let (g, owner_token, db) = spin_up();
-    let seeded = stored_client(&db, LAUNCHER).expect("a migration seeds the Launcher");
+    let seeded = stored_client(&db, WATCH_LIFTS).expect("a migration seeds WatchLifts");
     let metadata = serde_json::json!({
-        "client_id": LAUNCHER,
+        "client_id": WATCH_LIFTS,
         "redirect_uris": [seeded.redirect_uris[0].as_str()],
         "grant_types": ["authorization_code"],
         "token_endpoint_auth_method": "none",
-        "client_name": "Medications",
-        "scope": "launch",
+        "client_name": "Plots",
+        "scope": "openid",
     });
     let res = register(&g, &owner_token, &metadata).await;
     assert_eq!(res.status(), StatusCode::OK);
-    assert_eq!(stored_client(&db, LAUNCHER), Some(seeded));
+    assert_eq!(stored_client(&db, WATCH_LIFTS), Some(seeded));
 
     let mut unnamed = catalog_metadata(CATALOG_CLIENT_ID);
     unnamed
@@ -378,7 +382,9 @@ async fn re_registering_other_metadata_is_refused_and_changes_nothing() {
 /// is `400 invalid_client_metadata`, as is a `client_id`, `software_id` or
 /// `client_name` too long or holding a control character, a `client_id` or
 /// `client_name` holding a bidirectional formatting character, a `client_id`
-/// that is a dot segment, a `scope` too long, or a field of the wrong type; a
+/// that is a dot segment, an `initiate_login_uri` that isn't `https` or loopback
+/// `http` without a fragment, a `logo_uri` that isn't `https`, a `scope` too
+/// long, or a field of the wrong type; a
 /// missing or malformed redirect URI, one in an app's own scheme, one with a
 /// fragment, plain `http` to a host that isn't loopback, or more than 20 is
 /// `400 invalid_redirect_uri`. Nothing is stored either way.
@@ -422,6 +428,31 @@ async fn metadata_the_server_cannot_register_is_refused_with_the_rfc_codes() {
             "redirect_uris",
             Some(serde_json::json!(["/cb"])),
             "invalid_redirect_uri",
+        ),
+        (
+            "initiate_login_uri",
+            Some(serde_json::json!("http://app.example/launch")),
+            "invalid_client_metadata",
+        ),
+        (
+            "initiate_login_uri",
+            Some(serde_json::json!("https://app.example/launch#top")),
+            "invalid_client_metadata",
+        ),
+        (
+            "initiate_login_uri",
+            Some(serde_json::json!("javascript:alert(1)")),
+            "invalid_client_metadata",
+        ),
+        (
+            "logo_uri",
+            Some(serde_json::json!("http://localhost/logo.png")),
+            "invalid_client_metadata",
+        ),
+        (
+            "logo_uri",
+            Some(serde_json::json!("data:image/svg+xml,<svg/>")),
+            "invalid_client_metadata",
         ),
         (
             "client_id",
@@ -644,6 +675,7 @@ async fn response_types_are_the_ones_the_grant_types_imply() {
     ] {
         let mut metadata = catalog_metadata_with(&consistent);
         metadata["client_id"] = serde_json::json!(client_id);
+        metadata["software_id"] = serde_json::json!(client_id);
         let res = register(&g, &owner_token, &metadata).await;
         assert_eq!(res.status(), StatusCode::CREATED, "{client_id}");
         assert_eq!(
@@ -660,14 +692,14 @@ async fn response_types_are_the_ones_the_grant_types_imply() {
 async fn unknown_metadata_is_ignored() {
     let (g, owner_token, _db) = spin_up();
     let metadata = catalog_metadata_with(&serde_json::json!({
-        "logo_uri": "https://app.example/logo.png",
+        "policy_uri": "https://app.example/privacy",
         "contacts": ["support@app.example"],
         "example_extension": { "nested": true },
     }));
     let res = register(&g, &owner_token, &metadata).await;
     assert_eq!(res.status(), StatusCode::CREATED);
     let registered = body_json(res.into_body()).await;
-    for unknown in ["logo_uri", "contacts", "example_extension"] {
+    for unknown in ["policy_uri", "contacts", "example_extension"] {
         assert!(registered.get(unknown).is_none(), "{unknown}");
     }
 }
@@ -837,7 +869,7 @@ async fn a_deleted_client_reaches_the_owner_as_a_new_app() {
         &db.paired_browser_token,
         CATALOG_CLIENT_ID,
         "openid",
-        r#"{"approvedScopes":["openid"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["openid"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":false,"acknowledgedPatientAccessWidening":false}"#,
     )
     .await;
     let res = delete_registration(&g, &owner_token, CATALOG_CLIENT_ID).await;
@@ -900,7 +932,7 @@ async fn deleting_a_client_ends_its_grants_and_tokens() {
         &db.paired_browser_token,
         CATALOG_CLIENT_ID,
         "openid",
-        r#"{"approvedScopes":["openid"],"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["openid"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":false,"acknowledgedPatientAccessWidening":false}"#,
     )
     .await;
     let store = store_handle(&db);
@@ -1016,6 +1048,382 @@ async fn a_server_defined_client_is_read_but_never_registered_over_or_deleted() 
         .await;
         assert_eq!(res.status(), StatusCode::OK, "{client_id}");
     }
+}
+
+/// The sign-in request of `client_id`, asking for `scope_query` and
+/// returning to `redirect_uri`.
+fn sign_in_query(client_id: &str, scope_query: &str, redirect_uri: &str) -> String {
+    let challenge = compute_code_challenge(CODE_VERIFIER);
+    let redirect_uri: String =
+        url::form_urlencoded::byte_serialize(redirect_uri.as_bytes()).collect();
+    format!(
+        "response_type=code&code_challenge_method=S256&client_id={client_id}&\
+         scope={scope_query}&code_challenge={challenge}&redirect_uri={redirect_uri}&state=xyz"
+    )
+}
+
+/// Part of what the launcher asks for: all within its registration, and all
+/// held by [`TestDb::paired_browser_token`]'s session.
+const LAUNCHER_SCOPE_QUERY: &str = "launch%20wildflower/launch%20system/*.cruds";
+
+/// The redirect the launcher at [`LAUNCHER_URL`] presents: the folder of its
+/// path, which has no trailing slash.
+const LAUNCHER_ROOT: &str = "https://apps.test/";
+
+/// The redirect the Authorization app at [`AUTHORIZATION_URL`] presents.
+const AUTHORIZATION_APP_ROOT: &str = "https://manage.test/authorization/";
+
+/// Load `res`'s parked consent and return its registration verdict.
+async fn registration_verdict(
+    g: &AuthorizationServer,
+    owner_token: &str,
+    res: &axum::response::Response,
+) -> Value {
+    let request_id = parked_request_id(res);
+    get_oauth_consent(g, owner_token, &request_id).await["registration"].clone()
+}
+
+/// A fresh server defines a client for the launcher and the Authorization
+/// app it is configured with: each returns only to the folder of its app's
+/// page and allows exactly the app's scopes, in place of the redirects the
+/// migrations seed, and is trusted on first use.
+#[tokio::test]
+async fn a_server_defines_its_launcher_s_and_authorization_app_s_clients() {
+    let (_g, _owner_token, db) = spin_up();
+
+    for (client_id, root) in [
+        (LAUNCHER_CLIENT_ID, LAUNCHER_ROOT),
+        (AUTHORIZATION_APP_CLIENT_ID, AUTHORIZATION_APP_ROOT),
+    ] {
+        let defined = stored_client(&db, client_id).expect("ensured at boot");
+        assert_eq!(
+            (
+                defined.redirect_uris,
+                defined.registration_source,
+                defined.disabled_at
+            ),
+            (
+                vec![Url::parse(root).expect("a redirect")],
+                RegistrationSource::TrustedOnFirstUse,
+                None
+            ),
+            "{client_id}"
+        );
+    }
+}
+
+/// The clients the host ensures can be read here, but a registration naming
+/// one or a delete of one is `403 HostEnsuredClient`, with or without a row,
+/// and a disable is `409 EssentialClient`. The row stays as it was, a boot
+/// puts back a row removed by hand, and the launcher still signs in
+/// afterwards with no registration change.
+#[tokio::test]
+async fn a_host_ensured_client_is_never_registered_over_deleted_or_disabled() {
+    let (g, owner_token, db) = spin_up();
+
+    for client_id in [LAUNCHER_CLIENT_ID, AUTHORIZATION_APP_CLIENT_ID] {
+        let ensured = stored_client(&db, client_id).expect("ensured at boot");
+        let refused = serde_json::json!({ "error": "HostEnsuredClient", "clientId": client_id });
+
+        let res = register(&g, &owner_token, &catalog_metadata(client_id)).await;
+        assert_eq!(res.status(), StatusCode::FORBIDDEN, "{client_id}");
+        assert_eq!(body_json(res.into_body()).await, refused);
+        let res = delete_registration(&g, &owner_token, client_id).await;
+        assert_eq!(res.status(), StatusCode::FORBIDDEN, "{client_id}");
+        assert_eq!(body_json(res.into_body()).await, refused);
+        let res = disable_client(&g, &owner_token, client_id, Utc::now()).await;
+        assert_eq!(res.status(), StatusCode::CONFLICT, "{client_id}");
+        assert_eq!(
+            body_json(res.into_body()).await,
+            serde_json::json!({ "error": "EssentialClient", "clientId": client_id })
+        );
+        assert_eq!(stored_client(&db, client_id), Some(ensured), "{client_id}");
+
+        let res = read_registration(
+            &g,
+            &owner_token,
+            &format!("/authorization/register/{client_id}"),
+        )
+        .await;
+        assert_eq!(res.status(), StatusCode::OK, "{client_id}");
+
+        assert!(store_handle(&db)
+            .write(|tx| tx.delete_client(client_id))
+            .expect("remove the row by hand"));
+        let res = delete_registration(&g, &owner_token, client_id).await;
+        assert_eq!(
+            res.status(),
+            StatusCode::FORBIDDEN,
+            "{client_id}: refused with no row, not 404"
+        );
+        assert_eq!(body_json(res.into_body()).await, refused);
+    }
+
+    let g = restart(&db, &[]);
+    for client_id in [LAUNCHER_CLIENT_ID, AUTHORIZATION_APP_CLIENT_ID] {
+        assert!(stored_client(&db, client_id).is_some(), "{client_id}");
+    }
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &sign_in_query(LAUNCHER_CLIENT_ID, LAUNCHER_SCOPE_QUERY, LAUNCHER_ROOT),
+    )
+    .await;
+    assert_eq!(
+        registration_verdict(&g, &owner_token, &res).await,
+        serde_json::json!({ "status": "registered" })
+    );
+}
+
+/// A row stored disabled, as one disabled before these clients were
+/// essential, is enabled at the next boot, and the launcher signs in again.
+#[tokio::test]
+async fn a_disabled_host_ensured_client_is_enabled_at_boot() {
+    let (_g, owner_token, db) = spin_up();
+    for client_id in [LAUNCHER_CLIENT_ID, AUTHORIZATION_APP_CLIENT_ID] {
+        assert!(store_handle(&db)
+            .write(|tx| tx.set_client_disabled(client_id, Some(Utc::now())))
+            .expect("disable the row by hand"));
+    }
+
+    let g = restart(&db, &[]);
+    for client_id in [LAUNCHER_CLIENT_ID, AUTHORIZATION_APP_CLIENT_ID] {
+        assert_eq!(
+            stored_client(&db, client_id).map(|client| client.disabled_at),
+            Some(None),
+            "{client_id}"
+        );
+    }
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &sign_in_query(LAUNCHER_CLIENT_ID, LAUNCHER_SCOPE_QUERY, LAUNCHER_ROOT),
+    )
+    .await;
+    assert_eq!(
+        registration_verdict(&g, &owner_token, &res).await,
+        serde_json::json!({ "status": "registered" })
+    );
+}
+
+/// The Owner's list carries the catalog entry, launch address and logo a
+/// client was registered with, and why the server keeps each client the registration endpoint refuses,
+/// named as the refusal names it, whether or not the client is essential (the
+/// FHIR server UI's is kept but not essential). A client with neither, such as
+/// a SMART app the migrations seed, carries both as `null`.
+#[tokio::test]
+async fn the_list_names_each_client_s_software_id_and_why_the_server_keeps_it() {
+    let (g, owner_token, _db) = spin_up();
+    let res = register(&g, &owner_token, &catalog_metadata(CATALOG_CLIENT_ID)).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+
+    let clients = listed_clients(&g, &owner_token).await;
+    let listed = |client_id: &str| {
+        find_client(&clients, client_id).unwrap_or_else(|| panic!("{client_id} is listed"))
+    };
+    let registered = listed(CATALOG_CLIENT_ID);
+    assert_eq!(
+        registered,
+        &serde_json::json!({
+            "clientId": CATALOG_CLIENT_ID,
+            "name": "Catalog App",
+            "kind": "public",
+            "redirectUris": ["https://app.example/cb"],
+            "allowedScopes": ["openid", "patient/*.rs"],
+            "allowedGrantTypes": ["authorization_code", "refresh_token"],
+            "registeredAt": registered["registeredAt"],
+            "disabledAt": null,
+            "softwareId": "catalog-entry-1",
+            "initiateLoginUri": "https://app.example/launch",
+            "logoUri": "https://app.example/logo.png",
+            "essential": false,
+            "kept": null,
+            "refreshPolicy": registered["refreshPolicy"],
+        }),
+    );
+    let launcher = listed(LAUNCHER_CLIENT_ID);
+    assert_eq!(
+        launcher,
+        &serde_json::json!({
+            "clientId": LAUNCHER_CLIENT_ID,
+            "name": "Wildflower Launcher",
+            "kind": "public",
+            "redirectUris": ["https://apps.test/"],
+            "allowedScopes": [
+                "launch",
+                "launch/patient",
+                "wildflower/launch",
+                "system/*.cruds",
+                "wildflower/*.cruds",
+            ],
+            "allowedGrantTypes": ["authorization_code", "refresh_token"],
+            "registeredAt": launcher["registeredAt"],
+            "disabledAt": null,
+            "softwareId": null,
+            "essential": true,
+            "kept": "host_ensured",
+            "refreshPolicy": {
+                "idleTtlSeconds": 7_200,
+                "maxTtlSeconds": null,
+                "endsWithBrowserSession": true,
+            },
+        }),
+    );
+    for (client_id, essential, kept) in [
+        (WILDFLOWER_HOST_APP_CLIENT_ID, true, "server_defined"),
+        (BROWSER_SESSION_CLIENT_ID, true, "server_defined"),
+        (FHIR_UI_CLIENT_ID, false, "server_defined"),
+        (LAUNCHER_CLIENT_ID, true, "host_ensured"),
+        (AUTHORIZATION_APP_CLIENT_ID, true, "host_ensured"),
+    ] {
+        let client = listed(client_id);
+        assert_eq!(
+            (
+                client.get("essential"),
+                client.get("kept"),
+                client.get("softwareId")
+            ),
+            (
+                Some(&Value::from(essential)),
+                Some(&Value::from(kept)),
+                Some(&Value::Null)
+            ),
+            "{client_id}"
+        );
+    }
+    let seeded_app = listed("41525769337d543d1206bfcca47f2e99");
+    assert_eq!(
+        (seeded_app.get("kept"), seeded_app.get("softwareId")),
+        (Some(&Value::Null), Some(&Value::Null))
+    );
+}
+
+/// A copy of the launcher served elsewhere, such as a PR preview, signs in
+/// under the same client: its new redirect reaches the Owner with a
+/// warning, and approving it adds the redirect to the row until the next
+/// boot. After a restart the preview gets the warning again, and no code
+/// without the Owner, though a standing grant for it remains. A restart
+/// with another launcher and Authorization app configured defines each row
+/// for the new page alone.
+#[tokio::test]
+async fn a_launcher_preview_is_approved_with_a_warning_until_the_next_boot() {
+    const PREVIEW_ROOT: &str = "https://apps.test/launcher/pr-7/";
+    let (g, owner_token, db) = spin_up();
+    let defined = stored_client(&db, LAUNCHER_CLIENT_ID).expect("the launcher's client");
+    let preview_sign_in = sign_in_query(LAUNCHER_CLIENT_ID, LAUNCHER_SCOPE_QUERY, PREVIEW_ROOT);
+    let preview_is_new = serde_json::json!({
+        "status": "changed",
+        "redirectUriIsNew": true,
+        "newScopes": [],
+    });
+
+    let res = get_authorize(&g.router, &db.paired_browser_token, &preview_sign_in).await;
+    let request_id = parked_request_id(&res);
+    let consent = get_oauth_consent(&g, &owner_token, &request_id).await;
+    assert_eq!(consent["registration"], preview_is_new);
+    let res = approve_oauth_consent(
+        &g,
+        &owner_token,
+        &request_id,
+        r#"{"approvedScopes":["launch","wildflower/launch","system/*.cruds"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":true,"acknowledgedPatientAccessWidening":false}"#
+            .to_owned(),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(stored_client(&db, LAUNCHER_CLIENT_ID)
+        .expect("the launcher's client")
+        .redirect_uris
+        .contains(&Url::parse(PREVIEW_ROOT).expect("a redirect")));
+
+    let g = restart(&db, &[]);
+    assert_eq!(
+        stored_client(&db, LAUNCHER_CLIENT_ID),
+        Some(defined),
+        "the boot drops the approved preview"
+    );
+    let preview_grant = store_handle(&db)
+        .read(|tx| {
+            tx.grant_by_client_and_redirect(
+                LAUNCHER_CLIENT_ID,
+                &Url::parse(PREVIEW_ROOT).expect("a redirect"),
+            )
+        })
+        .expect("read the grant");
+    assert!(preview_grant.is_some(), "the standing grant remains");
+    let res = get_authorize(&g.router, &db.paired_browser_token, &preview_sign_in).await;
+    assert_eq!(
+        registration_verdict(&g, &owner_token, &res).await,
+        preview_is_new,
+        "parked for the Owner again, with the warning"
+    );
+
+    restart_with_host_app_urls(
+        &db,
+        &[],
+        &HostAppUrls {
+            launcher_url: "https://other-launcher.test/",
+            authorization_url: "https://manage.test/team/authorization/index.html?iss=x",
+        },
+    );
+    for (client_id, root) in [
+        (LAUNCHER_CLIENT_ID, "https://other-launcher.test/"),
+        (
+            AUTHORIZATION_APP_CLIENT_ID,
+            "https://manage.test/team/authorization/",
+        ),
+    ] {
+        assert_eq!(
+            stored_client(&db, client_id).map(|client| client.redirect_uris),
+            Some(vec![Url::parse(root).expect("a redirect")]),
+            "{client_id}"
+        );
+    }
+}
+
+/// The Authorization app at a page under a sub-path, opened with a query,
+/// signs in from the folder of that page with no registration change.
+#[tokio::test]
+async fn the_authorization_app_signs_in_from_a_sub_path_with_no_change() {
+    const AUTHORIZATION_APP_PAGE: &str = "https://manage.test/team/authorization/?iss=x";
+    let (_g, owner_token, db) = spin_up();
+    let g = restart_with_host_app_urls(
+        &db,
+        &[],
+        &HostAppUrls {
+            launcher_url: LAUNCHER_URL,
+            authorization_url: AUTHORIZATION_APP_PAGE,
+        },
+    );
+
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &sign_in_query(
+            AUTHORIZATION_APP_CLIENT_ID,
+            "openid",
+            "https://manage.test/team/authorization/",
+        ),
+    )
+    .await;
+    assert_eq!(
+        registration_verdict(&g, &owner_token, &res).await,
+        serde_json::json!({ "status": "registered" })
+    );
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &sign_in_query(
+            AUTHORIZATION_APP_CLIENT_ID,
+            "openid",
+            AUTHORIZATION_APP_ROOT,
+        ),
+    )
+    .await;
+    assert_eq!(
+        registration_verdict(&g, &owner_token, &res).await["redirectUriIsNew"],
+        true,
+        "the app's earlier page is no longer registered"
+    );
 }
 
 /// Registering takes `wildflower/Client.c`, reading `wildflower/Client.r` and

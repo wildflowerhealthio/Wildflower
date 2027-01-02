@@ -68,29 +68,14 @@ each pull request that changes it previews the same build under
 
 ## Registration
 
-`src/config.ts`'s `clientId` is the `derivation` tile's client,
-`e21bfc2b2c812bad0a38c900e676f75f`, in a production build and the
-`derivation-dev` tile's, `c6b6223e362a805ae64852c76db544b9`, under the vite
-dev server (random ids, not the tile ids). Each must equal the `client_id` of
-the app row it is launched through — a launch checks the caller's grant against
-that client's scopes, and `/authorize` matches the redirect against that
-client's registered URIs — and its scope string, `DERIVATION_SCOPE`, must equal
-the client's allowed scopes; `authorization-server-rust`'s `seeding.rs` test
-reads `config.ts` to hold both clients to it.
+`src/config.ts` names the OAuth client each build signs in as and the scope
+string, `DERIVATION_SCOPE`. In a production build both are those of the app's
+entry in the [App Catalog](../../app-catalog/AGENTS.md), from which the launcher
+registers the app; `app-catalog-web`'s `catalog-registrations.test.ts` holds
+them to it. How a tile launches the app is in
+[Apps Explanation](../../../docs/Apps/Explanation.md#the-launchers-home-screen).
 
-- **`derivation`** is a row (apps migration `0027_seed_derivation_app`)
-  launching `https://derivation.wildflowerhealth.io/?launch={launch}&iss={origin}`.
-  Its public OAuth client (the authorization server migration
-  `0054_seed_derivation_client`) redirects to
-  `https://derivation.wildflowerhealth.io/`, with the data apps' refresh
-  policy: a week idle, 30 days at most, outliving the browser session.
-- **`derivation-dev`** is seeded in debug builds only, at runtime rather
-  than by a migration: a row on the dev server's port
-  (`apps-rust/src/dev_seed.rs`) and its client, redirecting to
-  `http://localhost:<port>/` (`authorization-server-rust/src/seeding.rs`).
-
-The App Catalog (`app-catalog-web/public/apps.json`) and the marketing site's
-`suggested_apps.json` publish the same client registration.
+The marketing site's `suggested_apps.json` publishes the same registration.
 
 ## Running locally
 
@@ -98,12 +83,11 @@ The App Catalog (`app-catalog-web/public/apps.json`) and the marketing site's
 vp run -F @wildflowerhealthio/derivation-web dev     # strictPort, from dev-app-ports.json
 ```
 
-**Standalone**: open the printed `http://localhost:<port>/`, pick a server on the
-connect menu, sign in, and choose a patient in the app.
+Open the printed `http://localhost:<port>/`, pick a server on the connect menu,
+sign in, and choose a patient in the app.
 
-**From a Wildflower host**: debug builds of the host seed a `derivation-dev`
-row on that port plus its own OAuth client (`apps-rust`'s `seed_dev_apps` /
-`authorization-server-rust`'s `seed_dev_app_clients`), so the homescreen
-carries a "Wildflower Derivation (Dev)" tile that launches whatever is serving
-that port. A launch with a patient in context opens on that patient. The port
-has a single source, `dev-app-ports.json`.
+A dev build signs in as its own client, which no Wildflower server holds in
+advance: its first sign-in there asks the Owner, with a warning.
+
+The port has a single source, `dev-app-ports.json`, which `vite.config.ts` reads
+through the shared `devAppServer` helper in the root `vite.config.base.ts`.

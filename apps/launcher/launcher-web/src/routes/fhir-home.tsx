@@ -29,8 +29,9 @@ interface FhirServerHomeProps {
  * for one of its servers, and a standalone launch for any other.
  *
  * @remarks
- * The list is static, so nothing here calls the server. The tiles are the apps
- * home's (`apps-react`'s `appTileStyles`), as plain links: a click opens the
+ * The list is static, so nothing here calls the server. The tiles are rows of
+ * `apps-react`'s `appTileStyles`, each an app's name over a line about it,
+ * as plain links: a click opens the
  * app in this tab, and a modified click or the context menu opens a new one.
  *
  * Presentational and prop-driven, like `settings/index.tsx`'s `SettingsIndex`,

@@ -67,12 +67,10 @@ plots-react          the Plot chart, table, scatter, series panel, controls and 
   [AGENTS.md](./plots-react/AGENTS.md).
 
 The app is [`plots-web`](./plots-web/AGENTS.md), published at
-<https://plots.wildflowerhealth.io/> (tile `plots`), which
-composes core and react around a SMART shell. A
-new kind of record is a new package beside
-`plots-observations` that exports a
-`SeriesSource` and joins `SERIES_SOURCES` (and `RecordResources`), plus
-the app's paged read for it in `useRecordRead`.
+<https://plots.wildflowerhealth.io/>, which composes core and react around a
+SMART shell. A new kind of record is a new package beside `plots-observations`
+that exports a `SeriesSource` and joins `SERIES_SOURCES` (and
+`RecordResources`), plus the app's paged read for it in `useRecordRead`.
 
 ## Rules
 
@@ -97,9 +95,11 @@ the app's paged read for it in `useRecordRead`.
   `mmol/L` and in `mg/dL` is two series, and so are one drug's doses per
   administration and per day. One line that silently changes scale mid-plot is
   a clinical hazard, not a convenience.
-- **Nothing disappears silently.** Every source's `read` returns `undated` and
-  `dropped` counts alongside its series, every input moves at most one of them,
-  and `readRecord` carries them up, so the UI can say what it could not plot.
+- **Nothing disappears silently.** Every source's `read` returns `undated`,
+  `retracted` and `dropped` counts alongside its series, every input moves at
+  most one of them, and `readRecord` carries them up, so the UI can say what it
+  could not plot. A retracted record was read and says it is not data, so no
+  note counts it.
 - **`ValueAxis.CAP` and `SpanSeries.LANE_CAP` are rendering limits.**
   `ValueAxis.assign` throws past four value series and the chart past two
   lanes, rather than truncating, so a selection UI caps against the constants

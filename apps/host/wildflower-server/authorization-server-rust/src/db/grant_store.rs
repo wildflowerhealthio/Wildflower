@@ -205,8 +205,7 @@ mod tests {
 
     /// [`MIGRATIONS`] narrowed to the versions at or below `.0` — it drives a
     /// database to the state an install was in *before* a later migration ran,
-    /// so a test can observe what that migration actually changes. Mirrors the
-    /// harness of the same name in `apps-rust`'s `db/apps_store.rs`.
+    /// so a test can observe what that migration actually changes.
     struct MigrationsThrough(&'static str);
 
     impl MigrationSource<Sqlite> for MigrationsThrough {
@@ -262,6 +261,259 @@ mod tests {
             upgraded[0].name,
             r#"["/","https://wildflowerhealth.io/ohif-viewer/fhir-viewer"]"#,
         );
+    }
+
+    /// `0056` keeps a `software_id` to one client: on a store at `0055` that
+    /// holds one twice, the first holder by `client_id` keeps it and the
+    /// other loses it, and afterwards the store refuses a second holder.
+    #[test]
+    fn an_install_already_at_0055_keeps_each_software_id_to_one_client() {
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0055"),
+        )
+        .expect("migrate to 0055");
+        let first_two: Vec<Name> =
+            diesel::sql_query("SELECT client_id AS name FROM clients ORDER BY client_id LIMIT 2")
+                .load(&mut conn)
+                .expect("0055 has seeded clients");
+        let [first, second] = [&first_two[0].name, &first_two[1].name];
+        for client_id in [first, second] {
+            diesel::sql_query("UPDATE clients SET software_id = 'entry' WHERE client_id = ?")
+                .bind::<diesel::sql_types::Text, _>(client_id)
+                .execute(&mut conn)
+                .expect("0055 lets two clients hold one software_id");
+        }
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0056"),
+        )
+        .expect("upgrade through 0056");
+
+        let software_id_of = |conn: &mut SqliteConnection, client_id: &str| {
+            let rows: Vec<OptionalName> =
+                diesel::sql_query("SELECT software_id AS name FROM clients WHERE client_id = ?")
+                    .bind::<diesel::sql_types::Text, _>(client_id)
+                    .load(conn)
+                    .expect("read software_id");
+            rows[0].name.clone()
+        };
+        assert_eq!(
+            [
+                software_id_of(&mut conn, first),
+                software_id_of(&mut conn, second)
+            ],
+            [Some("entry".to_owned()), None]
+        );
+        assert!(
+            diesel::sql_query("UPDATE clients SET software_id = 'entry' WHERE client_id = ?")
+                .bind::<diesel::sql_types::Text, _>(second)
+                .execute(&mut conn)
+                .is_err(),
+            "a second holder of a software_id is refused"
+        );
+    }
+
+    /// `0059` gives an existing server the App Catalog's client and makes
+    /// Server Docs' launchable, keeping the Owner's disable; a server whose
+    /// Owner removed Server Docs doesn't get it back.
+    #[test]
+    fn an_install_already_at_0058_is_given_the_app_catalog_and_keeps_its_choices() {
+        use diesel::connection::SimpleConnection as _;
+
+        use crate::db::clients::clients;
+        use crate::domain::client::Client;
+
+        const APP_CATALOG: &str = "bd9c825b55b0b3e30e798f0831c8596b";
+        const SERVER_DOCS: &str = "664a01e8614050cd82ffe90350b81413";
+        for (owner_did, expected) in [
+            (
+                format!("UPDATE clients SET disabled_at = registered_at WHERE client_id = '{SERVER_DOCS}'"),
+                vec![(SERVER_DOCS, true), (APP_CATALOG, false)],
+            ),
+            (
+                format!("DELETE FROM clients WHERE client_id = '{SERVER_DOCS}'"),
+                vec![(APP_CATALOG, false)],
+            ),
+        ] {
+            let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+            wildflowerhealthio_persistence::run_diesel_migrations(
+                &mut conn,
+                MIGRATION_NAMESPACE,
+                MigrationsThrough("0058"),
+            )
+            .expect("migrate to 0058");
+            conn.batch_execute(&owner_did).expect("what the Owner did");
+            wildflowerhealthio_persistence::run_diesel_migrations(
+                &mut conn,
+                MIGRATION_NAMESPACE,
+                MigrationsThrough("0059"),
+            )
+            .expect("upgrade through 0059");
+
+            let launchable: Vec<Client> = clients::table
+                .filter(clients::initiate_login_uri.is_not_null())
+                .order(clients::client_id)
+                .select(Client::as_select())
+                .load(&mut conn)
+                .expect("the rows read back");
+            let launchable: Vec<(&str, bool)> = launchable
+                .iter()
+                .map(|client| (client.client_id.as_str(), client.disabled_at.is_some()))
+                .collect();
+            assert_eq!(launchable, expected, "{owner_did}");
+        }
+    }
+
+    /// `0059` works on a server where the App Catalog already signed in, and
+    /// where other clients hold the two catalog entries: the App Catalog's row
+    /// gets its full registration, keeping the Owner's disable, and the others
+    /// lose the entries.
+    #[test]
+    fn an_install_already_at_0058_that_met_the_app_catalog_is_still_upgraded() {
+        use crate::db::clients::clients;
+        use crate::domain::client::{Client, RefreshPolicy};
+
+        const APP_CATALOG: &str = "bd9c825b55b0b3e30e798f0831c8596b";
+        const APP_CATALOG_ENTRY: &str = "06aca74c-62ff-491a-a66f-400c23e5e945";
+        const SERVER_DOCS_ENTRY: &str = "36a8d5fb-cb9e-4353-b0b8-42d98632216a";
+        let migrate_through = |conn: &mut SqliteConnection, version| {
+            wildflowerhealthio_persistence::run_diesel_migrations(
+                conn,
+                MIGRATION_NAMESPACE,
+                MigrationsThrough(version),
+            )
+            .expect("migrate");
+        };
+        let holder_of = |client_id: &str, software_id: &str| Client {
+            software_id: Some(software_id.to_owned()),
+            ..crate::domain::test_fake::client(client_id, &["openid"])
+        };
+        let approved = Client {
+            disabled_at: chrono::DateTime::from_timestamp(2_000, 0),
+            ..crate::domain::test_fake::client(APP_CATALOG, &["openid"])
+        };
+
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        migrate_through(&mut conn, "0058");
+        for row in [
+            approved.clone(),
+            holder_of("first-holder", APP_CATALOG_ENTRY),
+            holder_of("second-holder", SERVER_DOCS_ENTRY),
+        ] {
+            diesel::insert_into(clients::table)
+                .values(row)
+                .execute(&mut conn)
+                .expect("a client at 0058");
+        }
+        migrate_through(&mut conn, "0059");
+
+        let mut stored = |client_id: &str| -> Client {
+            clients::table
+                .find(client_id)
+                .select(Client::as_select())
+                .first(&mut conn)
+                .expect("the row reads back")
+        };
+        let app_catalog = stored(APP_CATALOG);
+        assert_eq!(
+            app_catalog.allowed_scopes,
+            ["openid", "launch", "wildflower/Client.crd"]
+        );
+        assert_eq!(
+            app_catalog.refresh_policy,
+            RefreshPolicy::trusted_on_first_use(&app_catalog.allowed_scopes)
+        );
+        assert_eq!(app_catalog.software_id.as_deref(), Some(APP_CATALOG_ENTRY));
+        assert_eq!(
+            (app_catalog.registered_at, app_catalog.disabled_at),
+            (approved.registered_at, approved.disabled_at)
+        );
+        for holder in ["first-holder", "second-holder"] {
+            assert_eq!(stored(holder).software_id, None, "{holder}");
+        }
+        assert_eq!(
+            stored("664a01e8614050cd82ffe90350b81413")
+                .software_id
+                .as_deref(),
+            Some(SERVER_DOCS_ENTRY)
+        );
+    }
+
+    /// `0060` moves a client on an earlier data-app default, a day and a week
+    /// or a week and thirty days, to ten and thirty days, and leaves every
+    /// other policy as it was.
+    #[test]
+    fn an_install_already_at_0059_keeps_a_data_app_signed_in_for_ten_days() {
+        use chrono::Duration;
+
+        use crate::db::clients::clients;
+        use crate::domain::client::{Client, RefreshPolicy};
+
+        let policy = |idle_ttl, max_ttl, ends_with_browser_session| RefreshPolicy {
+            idle_ttl,
+            max_ttl,
+            ends_with_browser_session,
+        };
+        let days = |days| Some(Duration::days(days));
+        let ten_and_thirty = policy(days(10), days(30), false);
+        assert_eq!(RefreshPolicy::trusted_on_first_use(&[]), ten_and_thirty);
+
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0059"),
+        )
+        .expect("migrate to 0059");
+        let cases = [
+            ("first-use", policy(days(1), days(7), false), ten_and_thirty),
+            ("seeded", policy(days(7), days(30), false), ten_and_thirty),
+            (
+                "fhir-sync-pebble",
+                policy(days(30), days(365), false),
+                policy(days(30), days(365), false),
+            ),
+            (
+                "owner-chosen",
+                policy(days(1), days(30), false),
+                policy(days(1), days(30), false),
+            ),
+            (
+                "session-bound",
+                policy(days(1), days(7), true),
+                policy(days(1), days(7), true),
+            ),
+        ];
+        for (client_id, before, _) in cases {
+            diesel::insert_into(clients::table)
+                .values(Client {
+                    refresh_policy: before,
+                    ..crate::domain::test_fake::client(client_id, &["openid"])
+                })
+                .execute(&mut conn)
+                .expect("a client at 0059");
+        }
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0060"),
+        )
+        .expect("upgrade through 0060");
+
+        for (client_id, _, after) in cases {
+            let stored: RefreshPolicy = clients::table
+                .find(client_id)
+                .select(RefreshPolicy::as_select())
+                .first(&mut conn)
+                .expect("the row reads back");
+            assert_eq!(stored, after, "{client_id}");
+        }
     }
 
     /// [`MIGRATIONS`] through `0009`, keeping only the one `0009` directory named
@@ -2622,9 +2874,7 @@ mod tests {
     /// migrations seeded, the same policy boot-time seeding writes for the
     /// clients it owns (so an install where those rows already exist and a
     /// fresh one agree), and the trust-on-first-use defaults by scope for every
-    /// other row. Reverting `0050` drops the columns. Debug builds only, as
-    /// the dev clients' rows and policies are.
-    #[cfg(debug_assertions)]
+    /// other row. Reverting `0050` drops the columns.
     #[test]
     fn an_install_already_at_0049_gives_every_client_a_refresh_policy() {
         use std::collections::BTreeMap;
@@ -2635,14 +2885,26 @@ mod tests {
         use crate::db::clients::clients;
         use crate::domain::client::RefreshPolicy;
         use crate::seeding::{
-            BROWSER_SESSION_CLIENT_REFRESH_POLICY, DATA_APP_REFRESH_POLICY,
-            FHIR_SYNC_PEBBLE_REFRESH_POLICY, FHIR_UI_REFRESH_POLICY, HOST_APP_REFRESH_POLICY,
+            BROWSER_SESSION_CLIENT_REFRESH_POLICY, FHIR_UI_REFRESH_POLICY, HOST_APP_REFRESH_POLICY,
+        };
+
+        /// The data apps' policy: a week unused, thirty days at most.
+        const DATA_APP_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
+            idle_ttl: Some(Duration::days(7)),
+            max_ttl: Some(Duration::days(30)),
+            ends_with_browser_session: false,
+        };
+        /// FHIR Sync for Pebble's: thirty days unused and a year at most.
+        const FHIR_SYNC_PEBBLE_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
+            idle_ttl: Some(Duration::days(30)),
+            max_ttl: Some(Duration::days(365)),
+            ends_with_browser_session: false,
         };
 
         /// `FHIR_UI_CLIENT_ID` in `wildflower-server-rust`, which seeds the row.
         const FHIR_UI: &str = "5ea43272eba5e825c50de39032f96bf0";
         // The clients boot-time seeding owns, keyed by id, with the policy it
-        // inserts each one with.
+        // inserts each one with, and the dev twins a debug build seeded.
         let seeded_at_boot = [
             (
                 crate::WILDFLOWER_HOST_APP_CLIENT_ID,
@@ -2653,29 +2915,14 @@ mod tests {
                 BROWSER_SESSION_CLIENT_REFRESH_POLICY,
             ),
             (FHIR_UI, FHIR_UI_REFRESH_POLICY),
+            ("4be2ee91360733fdcb99b43a3822de5f", DATA_APP_REFRESH_POLICY),
+            ("57268ff88aea38d6a22de56ae53e2c28", DATA_APP_REFRESH_POLICY),
+            ("e7efc7c805f5f8f640bb3b3d48a2d7aa", DATA_APP_REFRESH_POLICY),
+            ("07a31e58db3367afda5c6480e03ed993", DATA_APP_REFRESH_POLICY),
+            ("8467e680a05f1e92e22864e923144e5a", DATA_APP_REFRESH_POLICY),
+            ("f9866f7b1d0d8505dc65ef4f749664b5", DATA_APP_REFRESH_POLICY),
             (
-                crate::seeding::MEDICATIONS_DEV_CLIENT_ID,
-                DATA_APP_REFRESH_POLICY,
-            ),
-            (
-                crate::seeding::IMPORTER_DEV_CLIENT_ID,
-                DATA_APP_REFRESH_POLICY,
-            ),
-            (crate::seeding::PLOTS_DEV_CLIENT_ID, DATA_APP_REFRESH_POLICY),
-            (
-                crate::seeding::SYNTHETIC_DATA_DEV_CLIENT_ID,
-                DATA_APP_REFRESH_POLICY,
-            ),
-            (
-                crate::seeding::STRENGTH_DEV_CLIENT_ID,
-                DATA_APP_REFRESH_POLICY,
-            ),
-            (
-                crate::seeding::OHIF_VIEWER_DEV_CLIENT_ID,
-                DATA_APP_REFRESH_POLICY,
-            ),
-            (
-                crate::seeding::FHIR_SYNC_PEBBLE_DEV_CLIENT_ID,
+                "61e195d6b08bab6bf2cedb1ef3831fa7",
                 FHIR_SYNC_PEBBLE_REFRESH_POLICY,
             ),
         ];
@@ -2736,7 +2983,7 @@ mod tests {
                 "7277e898bee8ac81ea44788236e619a5",
                 policy(Some(Duration::minutes(30)), None, true),
             ),
-            // The Launcher and the Server API Console.
+            // The Launcher and Server Docs.
             ("03a513940b52f8c2649a5366d1a26d19", session_bound_two_hours),
             ("664a01e8614050cd82ffe90350b81413", session_bound_two_hours),
             // Medications, Plots, Strength, Importer, Synthetic Data, OHIF.
@@ -2767,14 +3014,6 @@ mod tests {
         .map(|(client_id, policy)| (client_id.to_owned(), policy))
         .collect();
         assert_eq!(policies, expected);
-        assert_eq!(
-            FHIR_SYNC_PEBBLE_REFRESH_POLICY,
-            policy(Some(Duration::days(30)), Some(Duration::days(365)), false)
-        );
-        assert_eq!(
-            DATA_APP_REFRESH_POLICY,
-            policy(Some(Duration::days(7)), Some(Duration::days(30)), false)
-        );
 
         let migration_0050 = MIGRATIONS
             .migrations()
@@ -3047,6 +3286,217 @@ mod tests {
             .expect("0054 is embedded");
         migration_0054.revert(&mut conn).expect("revert 0054");
         assert!(column_for_client(&mut conn, "client_id", DERIVATION).is_empty());
+    }
+
+    /// An install already at `0056` loses the seeded client of each catalog
+    /// app the Owner never acted on when `0057` runs, with what still named
+    /// it, and keeps the others: one added from the catalog, one with a
+    /// browser's or a device's grant, and one disabled. Clients no catalog
+    /// entry registers stay.
+    #[test]
+    fn an_install_already_at_0056_keeps_only_the_seeded_clients_the_owner_acted_on() {
+        use diesel::connection::SimpleConnection as _;
+
+        const UNTOUCHED: &str = "474e103de61f9141c4b640d59bfa130e";
+        const ADDED: &str = "9769f8b274370708d0d3ebb2e3e59b7c";
+        const APPROVED_IN_A_BROWSER: &str = "bdf9fc5cb5a28c6683b49896b0ef8a75";
+        const APPROVED_ON_A_DEVICE: &str = "6847df97d54c31936d54ca1b36b3bb09";
+        const DISABLED: &str = "941de68e6b59eb9dcc32df8ede89e636";
+        const WATCH_LIFTS: &str = "41525769337d543d1206bfcca47f2e99";
+
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0056"),
+        )
+        .expect("migrate to 0056");
+        conn.batch_execute(&format!(
+            "UPDATE clients SET software_id = 'medications-entry' WHERE client_id = '{ADDED}'; \
+             UPDATE clients SET disabled_at = '2026-12-01 00:00:00+00:00' \
+              WHERE client_id = '{DISABLED}'; \
+             INSERT INTO authorization_code_grants \
+             (id, client_id, scopes, granted_at, redirect_uri) \
+             VALUES ('grant', '{APPROVED_IN_A_BROWSER}', '[]', '2026-12-01T00:00:00Z', \
+                     'https://example/'); \
+             INSERT INTO device_grants (id, client_id, scopes, granted_at, device_name) \
+             VALUES ('watch', '{APPROVED_ON_A_DEVICE}', '[]', '2026-12-01T00:00:00Z', 'A watch'); \
+             INSERT INTO launch_contexts (nonce, client_id, created_at, expires_at) \
+             VALUES ('untouched', '{UNTOUCHED}', '2026-12-01 00:00:00+00:00', \
+                     '2026-12-01 00:05:00+00:00'), \
+                    ('added', '{ADDED}', '2026-12-01 00:00:00+00:00', \
+                     '2026-12-01 00:05:00+00:00')"
+        ))
+        .expect("what the Owner did at 0056");
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0057"),
+        )
+        .expect("upgrade through 0057");
+
+        let names = |conn: &mut SqliteConnection, query: &str| -> Vec<String> {
+            diesel::sql_query(query)
+                .load::<Name>(conn)
+                .expect("read the names")
+                .into_iter()
+                .map(|row| row.name)
+                .collect()
+        };
+        let mut kept = vec![
+            crate::LAUNCHER_CLIENT_ID,
+            crate::AUTHORIZATION_APP_CLIENT_ID,
+            "664a01e8614050cd82ffe90350b81413",
+            WATCH_LIFTS,
+            ADDED,
+            APPROVED_IN_A_BROWSER,
+            APPROVED_ON_A_DEVICE,
+            DISABLED,
+        ];
+        kept.sort_unstable();
+        assert_eq!(
+            names(
+                &mut conn,
+                "SELECT client_id AS name FROM clients ORDER BY client_id"
+            ),
+            kept
+        );
+        assert_eq!(
+            names(&mut conn, "SELECT nonce AS name FROM launch_contexts"),
+            ["added"]
+        );
+    }
+
+    /// An install already at `0060` keeps its grants when `0061` runs, each
+    /// one's patient a limit of that patient, or of nobody where it named
+    /// none, and reads them back by kind and through the `grants` view.
+    /// Reverting `0061` restores the patient of a limit holding exactly one,
+    /// and names nobody for a wider one.
+    #[test]
+    fn an_install_already_at_0060_turns_each_grant_s_patient_into_its_limit() {
+        use diesel::connection::SimpleConnection as _;
+
+        use crate::db::grant_store::SqliteGrantTx;
+        use crate::domain::grant::{Grant, PatientLimit};
+        use crate::domain::grant_store::GrantsTx as _;
+        use crate::domain::test_fake::patients;
+
+        /// A grant's id and its patient column, `NULL` read as `nobody`.
+        #[derive(diesel::QueryableByName, Debug, PartialEq, Eq)]
+        struct GrantPatient {
+            /// The grant's id.
+            #[diesel(sql_type = diesel::sql_types::Text)]
+            id: String,
+            /// Its patient, or `nobody`.
+            #[diesel(sql_type = diesel::sql_types::Text)]
+            patient: String,
+        }
+
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0060"),
+        )
+        .expect("migrate to 0060");
+        // A quote in an id, since the migration writes ids into JSON.
+        conn.batch_execute(
+            "INSERT INTO authorization_code_grants \
+             (id, client_id, scopes, granted_at, patient, redirect_uri) \
+             VALUES ('code-ada', 'app', '[\"patient/*.rs\"]', '2026-12-01 00:00:01+00:00', \
+                     'ada', 'https://example/a'), \
+                    ('code-nobody', 'app', '[\"openid\"]', '2026-12-01 00:00:02+00:00', \
+                     NULL, 'https://example/b'); \
+             INSERT INTO device_grants \
+             (id, client_id, scopes, granted_at, patient, device_name) \
+             VALUES ('device-quoted', 'app', '[\"patient/*.rs\"]', '2026-12-01 00:00:03+00:00', \
+                     'gr\"ace', 'Watch'), \
+                    ('device-nobody', 'app', '[\"system/*.rs\"]', '2026-12-01 00:00:04+00:00', \
+                     NULL, 'Phone')",
+        )
+        .expect("grants at 0060");
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0061"),
+        )
+        .expect("upgrade through 0061");
+
+        let mut tx = SqliteGrantTx { conn: &mut conn };
+        let upgraded: Vec<(String, Vec<String>, PatientLimit)> = tx
+            .all_grants()
+            .expect("read the grants")
+            .into_iter()
+            .map(|grant| match grant {
+                Grant::AuthorizationCode(grant) => (grant.id, grant.scopes, grant.patient_limit),
+                Grant::DeviceCode(grant) => (grant.id, grant.scopes, grant.patient_limit),
+            })
+            .collect();
+        let scopes = |scope: &str| vec![scope.to_owned()];
+        assert_eq!(
+            upgraded,
+            [
+                (
+                    "code-ada".to_owned(),
+                    scopes("patient/*.rs"),
+                    patients(&["ada"])
+                ),
+                (
+                    "code-nobody".to_owned(),
+                    scopes("openid"),
+                    PatientLimit::nobody()
+                ),
+                (
+                    "device-quoted".to_owned(),
+                    scopes("patient/*.rs"),
+                    patients(&["gr\"ace"])
+                ),
+                (
+                    "device-nobody".to_owned(),
+                    scopes("system/*.rs"),
+                    PatientLimit::nobody()
+                ),
+            ]
+        );
+        for (redirect_uri, widened_limit) in [
+            ("https://example/a", PatientLimit::Anyone),
+            ("https://example/b", patients(&["ada", "grace"])),
+        ] {
+            let mut grant = tx
+                .grant_by_client_and_redirect("app", &url::Url::parse(redirect_uri).unwrap())
+                .expect("read the grant")
+                .expect("present");
+            grant.patient_limit = widened_limit;
+            tx.update_authorization_code_grant(&grant)
+                .expect("widen the grant");
+        }
+
+        let migration_0061 = MIGRATIONS
+            .migrations()
+            .expect("embedded migrations")
+            .into_iter()
+            .find(|migration| migration.name().version() == MigrationVersion::from("0061"))
+            .expect("0061 is embedded");
+        migration_0061.revert(&mut conn).expect("revert 0061");
+        assert_eq!(
+            diesel::sql_query(
+                "SELECT id, coalesce(patient, 'nobody') AS patient FROM grants ORDER BY granted_at"
+            )
+            .load::<GrantPatient>(&mut conn)
+            .expect("the view at 0060"),
+            [
+                ("code-ada", "nobody"),
+                ("code-nobody", "nobody"),
+                ("device-quoted", "gr\"ace"),
+                ("device-nobody", "nobody"),
+            ]
+            .map(|(id, patient)| GrantPatient {
+                id: id.to_owned(),
+                patient: patient.to_owned(),
+            })
+        );
     }
 
     /// Running the migrations twice is a no-op the second time (the namespaced

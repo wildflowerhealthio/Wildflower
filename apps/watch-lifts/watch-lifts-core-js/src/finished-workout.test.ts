@@ -59,6 +59,7 @@ const decodedWorkout = (
     [],
     [],
   ],
+  warmUpTimesByExerciseIndex: [null, null, null, null, null, null],
   heartRate: { everySeconds: 5, samplesHex: '5a5f0068' },
 })
 
@@ -67,6 +68,7 @@ const keptWorkout = (decoded: FinishedWorkout.Type): FinishedWorkout.Type => ({
   ...decoded,
   setRepsByExerciseIndex: decoded.setRepsByExerciseIndex.slice(0, 2),
   setTimesByExerciseIndex: decoded.setTimesByExerciseIndex.slice(0, 2),
+  warmUpTimesByExerciseIndex: decoded.warmUpTimesByExerciseIndex.slice(0, 2),
 })
 
 const waitingOf = (
@@ -131,6 +133,7 @@ describe('decodeWatchMessage', () => {
     startedAt: STARTED_AT,
     endedAt: STARTED_AT + 2940,
     setRepsByExerciseIndex: [[5, 4], [5], [], [], [], []],
+    warmUpTimesByExerciseIndex: [null, null, null, null, null, null],
     heartRate: null,
   }
   /** Version 2's bytes, then the heart rate: a sample every 5 seconds, `sampleCount` of them low byte first. */
@@ -191,6 +194,37 @@ describe('decodeWatchMessage', () => {
         (message) => FinishedWorkout.decodeWatchMessage(message)?.heartRate
       )
     ).toEqual([null, null])
+  })
+
+  it('should read each warm-up before the heart rate, and none where it is not timed', () => {
+    const withWarmUps = [
+      4,
+      ...withSetTimes.slice(1),
+      // Deadlift's warm-up ended 2,900 seconds in, 0x0b54, having taken 600, 0x0258.
+      ...exercisesBytes(4, [[], [0x54, 0x0b, 0x58, 0x02]]),
+      5,
+      2,
+      0,
+      90,
+      91,
+    ]
+    const { setTimesByExerciseIndex } = FinishedWorkout.decodeWatchMessage(withSetTimes) ?? {}
+
+    expect(withWarmUps).toHaveLength(216 + 24 + 3 + 2)
+    expect(FinishedWorkout.decodeWatchMessage(withWarmUps)).toEqual({
+      ...salks,
+      setTimesByExerciseIndex,
+      warmUpTimesByExerciseIndex: [
+        null,
+        { enteredAt: STARTED_AT + 2900, tookSeconds: 600 },
+        null,
+        null,
+        null,
+        null,
+      ],
+      heartRate: { everySeconds: 5, samplesHex: '5a5b' },
+    })
+    expect(FinishedWorkout.decodeWatchMessage(withWarmUps.slice(0, -1))).toBeNull()
   })
 
   it('should refuse a message with more or fewer heart rate samples than it says', () => {
@@ -435,6 +469,56 @@ describe('the times of a waiting workout', () => {
       readBackWith({ setTimesByExerciseIndex: times }).waiting[0]?.finishedWorkout
         .setTimesByExerciseIndex
     ).toEqual([[setTimesByExerciseIndex[0]?.[0], null], [null]])
+  })
+})
+
+describe('the warm-ups of a waiting workout', () => {
+  const warmUpTimesByExerciseIndex = [{ enteredAt: STARTED_AT + 50, tookSeconds: 600 }, null]
+  const waiting = waitingOf(MONDAY, {
+    ...decodedWorkout(MONDAY, 0),
+    warmUpTimesByExerciseIndex,
+  })
+  const { warmUpTimesByExerciseIndex: _warmUps, ...withoutWarmUps } = waiting.finishedWorkout
+
+  /** `waiting` read back from JSON with `warmUps` where its warm-ups were. */
+  const readBackWith = (warmUps: object): FinishedWorkout.DecodedWaiting =>
+    FinishedWorkout.decodeWaitingJson(
+      JSON.stringify([{ session: MONDAY, finishedWorkout: { ...withoutWarmUps, ...warmUps } }])
+    )
+
+  it('should be read back as kept, and each be null in a workout kept before warm-ups were', () => {
+    expect(readBackWith({ warmUpTimesByExerciseIndex })).toEqual({
+      waiting: [waiting],
+      undecodable: [],
+    })
+    expect(readBackWith({}).waiting[0]?.finishedWorkout.warmUpTimesByExerciseIndex).toEqual([
+      null,
+      null,
+    ])
+  })
+
+  it('should never cost the workout its reps, whatever stands in their place', () => {
+    fc.assert(
+      fc.property(fc.jsonValue(), (warmUps) => {
+        const readBack = readBackWith({ warmUpTimesByExerciseIndex: warmUps })
+
+        expect(readBack.undecodable).toEqual([])
+        expect(readBack.waiting).toMatchObject([{ finishedWorkout: withoutWarmUps }])
+        expect(readBack.waiting[0]?.finishedWorkout.warmUpTimesByExerciseIndex).toHaveLength(2)
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it('should be read one by one, a warm-up of no seconds as none', () => {
+    expect(
+      readBackWith({
+        warmUpTimesByExerciseIndex: [
+          warmUpTimesByExerciseIndex[0],
+          { enteredAt: STARTED_AT, tookSeconds: 0 },
+        ],
+      }).waiting[0]?.finishedWorkout.warmUpTimesByExerciseIndex
+    ).toEqual(warmUpTimesByExerciseIndex)
   })
 })
 

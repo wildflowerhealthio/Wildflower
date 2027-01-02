@@ -1,0 +1,10 @@
+/* ResetHomeScreen: why a reset failed, full width, a line, then its button beneath, sized to its text. */
+.reset-home-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.reset-home-screen__button {
+  align-self: flex-start;
+}

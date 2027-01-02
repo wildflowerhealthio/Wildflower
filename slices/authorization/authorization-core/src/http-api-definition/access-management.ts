@@ -2,7 +2,7 @@ import { HttpApiEndpoint, HttpApiGroup } from '@effect/platform'
 import { InsufficientScopeSchema } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Schema } from 'effect'
 
-import { Client, RefreshPolicy } from '../domain/index.ts'
+import { Client, PatientLimit, RefreshPolicy } from '../domain/index.ts'
 import { RequireAuthMiddleware } from './require-auth.ts'
 /**
  * A `Grant` is a materialized consent decision — the Owner approved a client for
@@ -19,7 +19,8 @@ import { RequireAuthMiddleware } from './require-auth.ts'
  * A consumer narrows on `grantType` to read `redirectUri` (code) or `deviceName`
  * (device). `lastUsedAt` is null until the grant is first used: a code grant
  * when it lets a code be issued without asking the Owner, a device grant when
- * a refresh token it earned is rotated.
+ * a refresh token it earned is rotated. `patientLimit` is who the grant's
+ * `patient/` scopes may reach, across every approval.
  */
 const sharedGrantFields = {
   id: Schema.String,
@@ -27,7 +28,7 @@ const sharedGrantFields = {
   scopes: Schema.Array(Schema.String),
   grantedAt: Schema.DateTimeUtc,
   lastUsedAt: Schema.NullOr(Schema.DateTimeUtc),
-  patient: Schema.NullOr(Schema.String),
+  patientLimit: PatientLimit.Schema,
 } as const
 
 /** A code-flow grant — carries the exact `redirectUri` the consent covers. */

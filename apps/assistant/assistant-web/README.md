@@ -74,32 +74,18 @@ device.
 
 ## Registration
 
-`src/config.ts`'s `clientId` is the `assistant` tile's client,
-`9883d102933b1561e343cae5fd9f26eb`, in a production build and the
-`assistant-dev` tile's, `17613ed083c9fded0178ed0c5ebf7cfe`, under the vite
-dev server (random ids, not the tile ids). Each must equal the `client_id` of
-the app row it is launched through — a launch checks the caller's grant against
-that client's scopes, and `/authorize` matches the redirect against that
-client's registered URIs — and its scope string, `ASSISTANT_SCOPE`
-(`launch openid fhirUser system/*.cruds`), must equal the client's allowed
-scopes; `authorization-server-rust`'s `seeding.rs` test reads `config.ts` to
-hold both clients to it. The scope asks for everything; the Owner narrows it
-on the consent prompt, and the grant, not the string, decides what the agent
-can do.
+`src/config.ts` names the OAuth client each build signs in as and the scope
+string, `ASSISTANT_SCOPE` (`launch openid fhirUser system/*.cruds`). In a
+production build both are those of the app's entry in the
+[App Catalog](../../app-catalog/AGENTS.md), from which the launcher registers
+the app; `app-catalog-web`'s `catalog-registrations.test.ts` holds them to it.
+How a tile launches the app is in
+[Apps Explanation](../../../docs/Apps/Explanation.md#the-launchers-home-screen).
 
-- **`assistant`** is a row (apps migration `0026_seed_assistant_app`)
-  launching `https://assistant.wildflowerhealth.io/?launch={launch}&iss={origin}`.
-  Its public OAuth client (the authorization server migration
-  `0051_seed_assistant_client`) redirects to
-  `https://assistant.wildflowerhealth.io/`, with the data apps' refresh
-  policy: a week idle, 30 days at most, outliving the browser session.
-- **`assistant-dev`** is seeded in debug builds only, at runtime rather
-  than by a migration: a row on the dev server's port
-  (`apps-rust/src/dev_seed.rs`) and its client, redirecting to
-  `http://localhost:<port>/` (`authorization-server-rust/src/seeding.rs`).
+The scope asks for everything; the Owner narrows it on the consent prompt, and
+the grant, not the string, decides what the agent can do.
 
-The App Catalog (`app-catalog-web/public/apps.json`) and the marketing site's
-`suggested_apps.json` publish the same client registration.
+The marketing site's `suggested_apps.json` publishes the same registration.
 
 ## Running locally
 
@@ -107,20 +93,12 @@ The App Catalog (`app-catalog-web/public/apps.json`) and the marketing site's
 vp run -F @wildflowerhealthio/assistant-web dev     # strictPort, from dev-app-ports.json
 ```
 
-**Standalone**: open the printed `http://localhost:<port>/`, pick a server on the
-connect menu (the SMART Health IT sandbox works), sign in, and choose a patient
-(or All patients) in the app.
+Open the printed `http://localhost:<port>/`, pick a server on the connect menu
+(a Wildflower server, or the SMART Health IT sandbox), sign in, and choose a
+patient (or All patients) in the app.
 
-**From a Wildflower host**: debug builds of the host seed an
-`assistant-dev` row on that port plus its own OAuth client
-(`apps-rust`'s `seed_dev_apps` / `authorization-server-rust`'s `seed_dev_app_clients`),
-so the homescreen carries a "Wildflower Assistant (Dev)" tile that launches
-whatever is serving that port — the vite dev server when it is up, nothing
-when it is down. A launch with a patient in context opens on that patient. The
-port has a single source, `dev-app-ports.json`: `vite.config.ts` reads it
-through the shared `devAppServer` helper in the root `vite.config.base.ts` and
-`apps-rust` embeds it, so the dev server and the row cannot drift.
+A dev build signs in as its own client, which no Wildflower server holds in
+advance: its first sign-in there asks the Owner, with a warning.
 
-The seed only ever writes rows it owns. If an app you uploaded already holds the
-`assistant-dev` id, the seed logs a warning and leaves it untouched
-rather than adopting it — you get no dev tile until that app is renamed.
+The port has a single source, `dev-app-ports.json`, which `vite.config.ts` reads
+through the shared `devAppServer` helper in the root `vite.config.base.ts`.

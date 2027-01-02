@@ -34,6 +34,8 @@ Asking the Owner raises a request for the Owner's attention, so that route alone
 
 ### `OAuthConsent`
 
+**The card is told whom a launch names**, as `launchBoundPatient`, since an approval must name that patient or is [refused](<../../Capabilities/Access/OAuth Consents Explanation.md#item-ConsentDecider--approve_oauth_in>).
+
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth_consents/get.rs OAuthConsent}}
 
 ### `ClientRegistrationBody`
@@ -46,11 +48,21 @@ The [presented client change](<../../Domain/Client Explanation.md#item-Presented
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth_consents/get.rs ClientRegistrationBody::from}}
 
+### `StandingPatientAccessBody`
+
+The FHIR scopes the app's [standing grant](<../../Domain/Grant Explanation.md#one-set-of-scopes-one-patient-limit>) already holds and its limit, from which the card says what an approval gives beyond what it names.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth_consents/get.rs StandingPatientAccessBody}}
+
+#### From a standing grant
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth_consents/get.rs StandingPatientAccessBody::from}}
+
 ## `http::routes::oauth_consents::approve`
 
 ### `ApproveOAuthConsentBody`
 
-It has its own shape rather than the device page's [`ApproveBody`](<../Errors and Wire Shapes Explanation.md#item-ApproveBody>), because only this surface carries a registration warning.
+It has its own shape rather than the device page's [`ApproveBody`](<../Errors and Wire Shapes Explanation.md#item-ApproveBody>), because only this surface carries a registration warning and what the app's standing grant already gives.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth_consents/approve.rs ApproveOAuthConsentBody}}
 

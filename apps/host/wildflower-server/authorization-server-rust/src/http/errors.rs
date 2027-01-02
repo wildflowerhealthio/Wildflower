@@ -140,8 +140,8 @@ pub(crate) struct ClientNotFoundBody {
 pub(crate) struct EssentialClientBody {
     /// Always `"EssentialClient"`.
     pub(crate) error: &'static str,
-    /// The essential client the caller tried to disable: the host app's or
-    /// the browser-session client.
+    /// The essential client the caller tried to disable: the host app's, the
+    /// browser-session client, the Launcher's or the Authorization app's.
     pub(crate) client_id: String,
 }
 
@@ -155,6 +155,19 @@ pub(crate) struct ServerDefinedClientBody {
     pub(crate) error: &'static str,
     /// The server-defined client the caller named: the host app's, the
     /// browser-session client or the FHIR server UI's.
+    pub(crate) client_id: String,
+}
+
+/// Wire shape for `HostEnsuredClient` (403) — the named client is one the
+/// host ensures at every boot, which the registration endpoint can't register
+/// over or delete.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct HostEnsuredClientBody {
+    /// Always `"HostEnsuredClient"`.
+    pub(crate) error: &'static str,
+    /// The host-ensured client the caller named: the Launcher's or the
+    /// Authorization app's.
     pub(crate) client_id: String,
 }
 
@@ -189,6 +202,52 @@ pub(crate) struct RegistrationNotAcknowledgedBody {
     pub(crate) error: &'static str,
     /// The id of the request whose approval was refused; nothing was written.
     pub(crate) id: String,
+}
+
+/// Wire shape for `PatientAccessWideningNotAcknowledged` (409) — the approval
+/// would give somebody `patient/` access beyond what it names, and did not
+/// carry the Owner's acknowledgement.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct PatientAccessWideningNotAcknowledgedBody {
+    /// Always `"PatientAccessWideningNotAcknowledged"`.
+    pub(crate) error: &'static str,
+    /// The id of the request whose approval was refused; nothing was written.
+    pub(crate) id: String,
+}
+
+/// Wire shape for `PatientOutsideApprovedLimit` (409) — the approval's token
+/// is for a patient the limit it approves doesn't admit.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct PatientOutsideApprovedLimitBody {
+    /// Always `"PatientOutsideApprovedLimit"`.
+    pub(crate) error: &'static str,
+    /// The patient the approval named its token for; nothing was written.
+    pub(crate) patient: String,
+}
+
+/// Wire shape for `PatientNotNamed` (409) — the approval granted a `patient/`
+/// scope and named no patient for its token.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PatientNotNamedBody {
+    /// Always `"PatientNotNamed"`.
+    pub(crate) error: &'static str,
+    /// The `patient/` scopes the approval would grant; nothing was written.
+    pub(crate) patient_scopes: Vec<String>,
+}
+
+/// The `409` a device-page approval is refused with, writing nothing: either
+/// body, told apart by its `error`. Only the spec reads it; each is rendered
+/// from its own [`AuthorizationServerError`] variant.
+#[derive(ToSchema)]
+#[serde(untagged)]
+#[allow(dead_code)]
+pub(crate) enum DeviceConsentApprovalConflictBody {
+    /// The approval's token is for a patient outside the limit it approves.
+    PatientOutsideApprovedLimit(PatientOutsideApprovedLimitBody),
+    /// The approval grants a `patient/` scope and names no patient for its
+    /// token.
+    PatientNotNamed(PatientNotNamedBody),
 }
 
 /// Wire shape for `LaunchPatientMismatch` (409) — the approval named a patient
@@ -238,7 +297,8 @@ pub(crate) struct SessionWideningNotFoundBody {
 impl IntoResponse for AuthorizationServerError {
     /// Render the domain's failure vocabulary onto the wire, the same way from
     /// every `/authorization` route. Every JSON body carries `error`, the
-    /// variant's name, and one key, the identifier the caller sent:
+    /// variant's name, and one key, the identifier the caller sent unless
+    /// noted:
     ///
     /// - each `*NotFound` variant is a `404` naming what wasn't found: `id` for an
     ///   OAuth consent, an authorization request, a session widening or a
@@ -247,16 +307,21 @@ impl IntoResponse for AuthorizationServerError {
     /// - a refusal of an otherwise valid request is a `409` of the same shape:
     ///   `EssentialClient` (`clientId`), a request to disable a client the Owner
     ///   needs to get in; `RegistrationNotAcknowledged` (`id`), an approval
-    ///   outside the app's registration without the Owner's acknowledgement; and
+    ///   outside the app's registration without the Owner's acknowledgement;
     ///   `LaunchPatientMismatch` (`id`), an approval naming a patient other than
-    ///   the one the app's launch binds;
+    ///   the one the app's launch binds; `PatientAccessWideningNotAcknowledged`
+    ///   (`id`), an approval giving somebody `patient/` access beyond what it
+    ///   names without the Owner's acknowledgement; `PatientOutsideApprovedLimit`
+    ///   (`patient`), an approval whose token is for a patient outside its own
+    ///   limit; and `PatientNotNamed` (`patientScopes`, the scopes that take
+    ///   one), an approval of a `patient/` scope naming no patient for its token;
     /// - a missing scope, the caller's (`InsufficientScope`) or on an approval the
     ///   approver's (`InsufficientApproverScope`), is the shared `403` listing the
     ///   scopes lacking;
     /// - a registration naming a client the server defines
-    ///   (`ServerDefinedClient`, `clientId`), or a caller deleting its own
-    ///   client (`OwnClient`, `clientId`), is a `403` of the same shape as the
-    ///   `404`s;
+    ///   (`ServerDefinedClient`, `clientId`) or the host ensures
+    ///   (`HostEnsuredClient`, `clientId`), or a caller deleting its own client
+    ///   (`OwnClient`, `clientId`), is a `403` of the same shape as the `404`s;
     /// - registration metadata the endpoint refuses (`InvalidRedirectUri`,
     ///   `InvalidClientMetadata`) is a `400` with RFC 7591 §3.2.2's body: the
     ///   `error` code and an `error_description`;
@@ -325,6 +390,14 @@ impl IntoResponse for AuthorizationServerError {
                 }),
             )
                 .into_response(),
+            AuthorizationServerError::HostEnsuredClient { client_id } => (
+                StatusCode::FORBIDDEN,
+                Json(HostEnsuredClientBody {
+                    error: "HostEnsuredClient",
+                    client_id,
+                }),
+            )
+                .into_response(),
             AuthorizationServerError::OwnClient { client_id } => (
                 StatusCode::FORBIDDEN,
                 Json(OwnClientBody {
@@ -381,6 +454,30 @@ impl IntoResponse for AuthorizationServerError {
                 }),
             )
                 .into_response(),
+            AuthorizationServerError::PatientAccessWideningNotAcknowledged { id } => (
+                StatusCode::CONFLICT,
+                Json(PatientAccessWideningNotAcknowledgedBody {
+                    error: "PatientAccessWideningNotAcknowledged",
+                    id,
+                }),
+            )
+                .into_response(),
+            AuthorizationServerError::PatientOutsideApprovedLimit { patient } => (
+                StatusCode::CONFLICT,
+                Json(PatientOutsideApprovedLimitBody {
+                    error: "PatientOutsideApprovedLimit",
+                    patient,
+                }),
+            )
+                .into_response(),
+            AuthorizationServerError::PatientNotNamed { patient_scopes } => (
+                StatusCode::CONFLICT,
+                Json(PatientNotNamedBody {
+                    error: "PatientNotNamed",
+                    patient_scopes,
+                }),
+            )
+                .into_response(),
             AuthorizationServerError::InsufficientScope { missing_scopes } => {
                 insufficient_scope(missing_scopes)
             }
@@ -401,6 +498,7 @@ fn title(kind: AuthorizeRefusal) -> &'static str {
     match kind {
         AuthorizeRefusal::InvalidRedirectUri => "Invalid redirect URI",
         AuthorizeRefusal::InvalidScheme => "Invalid redirect URI scheme",
+        AuthorizeRefusal::InvalidClientId => "Invalid client ID",
         AuthorizeRefusal::DisabledClient => "Disabled client",
         AuthorizeRefusal::RedirectUriNotAllowed => "Redirect URI not allowed",
         AuthorizeRefusal::UnsupportedResponseType => "Unsupported response type",
@@ -570,5 +668,59 @@ mod tests {
             serde_json::from_slice::<serde_json::Value>(&body).expect("json"),
             serde_json::json!({ "error": "LaunchPatientMismatch", "id": "consent-1" }),
         );
+    }
+
+    /// An unacknowledged widening of patient access is a `409` carrying the
+    /// `PatientAccessWideningNotAcknowledged` tag and the consent id — the shape
+    /// `authorization-core`'s `PatientAccessWideningNotAcknowledgedSchema` decodes.
+    #[tokio::test]
+    async fn patient_access_widening_not_acknowledged_maps_to_a_tagged_409() {
+        let response = AuthorizationServerError::PatientAccessWideningNotAcknowledged {
+            id: "consent-1".to_owned(),
+        }
+        .into_response();
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&body).expect("json"),
+            serde_json::json!({ "error": "PatientAccessWideningNotAcknowledged", "id": "consent-1" }),
+        );
+    }
+
+    /// An approval whose patients don't hold together is a `409` naming the
+    /// patient outside the limit, or the scopes that take a patient — the
+    /// shapes `authorization-core`'s `PatientOutsideApprovedLimitSchema` and
+    /// `PatientNotNamedSchema` decode.
+    #[tokio::test]
+    async fn an_approval_whose_patients_do_not_hold_together_maps_to_a_tagged_409() {
+        for (error, expected_body) in [
+            (
+                AuthorizationServerError::PatientOutsideApprovedLimit {
+                    patient: "ada".to_owned(),
+                },
+                serde_json::json!({ "error": "PatientOutsideApprovedLimit", "patient": "ada" }),
+            ),
+            (
+                AuthorizationServerError::PatientNotNamed {
+                    patient_scopes: vec!["patient/*.rs".to_owned()],
+                },
+                serde_json::json!({
+                    "error": "PatientNotNamed",
+                    "patientScopes": ["patient/*.rs"],
+                }),
+            ),
+        ] {
+            let response = error.into_response();
+            assert_eq!(response.status(), StatusCode::CONFLICT);
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .expect("body");
+            assert_eq!(
+                serde_json::from_slice::<serde_json::Value>(&body).expect("json"),
+                expected_body,
+            );
+        }
     }
 }

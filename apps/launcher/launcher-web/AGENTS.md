@@ -5,9 +5,10 @@ The launcher: the web app that manages a Wildflower server, published at
 `session/consented-entry-root.tsx`'s `ConsentedEntryRoot` a `bootApp` that
 redeems any sign-in, or opens a server inside the page, and then calls
 `app-root.tsx`'s `buildAppTree`
-(`RenderAppOptions`). It runs cross-origin to its API server and signs in by
-SMART redirect (`sign-in.ts`), including when opened with a SMART launch, as
-the base opens a server's launcher.
+(`RenderAppOptions`), which resolves once the first route has loaded. It runs
+cross-origin to its API server and signs in by SMART redirect (`sign-in.ts`),
+including when opened with a SMART launch, as the base opens a server's
+launcher.
 
 ## Guardrails
 
@@ -41,10 +42,10 @@ the base opens a server's launcher.
   (`web-entry.ts`'s `chosenServerUrl`): the landing signs in to it, or boot
   opens it when it is inside the page. The settings screen's Logout row
   (`web-entry.ts`'s `logoutSettingsItem`) revokes the bearer at the session's
-  server and clears the tab's `sessionStorage`. A 403 renders in place
-  (`scope-error-surface.tsx`); one for `wildflower/Apps.r` alone, which a
-  browser paired with less than the launcher asks for gets on Home, leads
-  with "This browser isn't allowed to list apps", under Home's header. A
+  server and clears the tab's `sessionStorage`. The session's server is also
+  the FHIR base the home screen names its Owner by and a launched app is sent
+  as `iss` (`apps-core-js`'s `SignedInFhirBase`, read off the session per
+  request). A 403 renders in place (`scope-error-surface.tsx`). A
   401, or a 403's "Request access", signs in again
   (`session/sign-in-again.ts`): the session goes
   `Unauthed`, keeping its server, and the landing signs back in to it with
@@ -60,10 +61,11 @@ the base opens a server's launcher.
   out of the URL and points `?server=` at the server `iss` names
   (`normalizeServerUrl`), over any `?server=` already there. The landing then
   signs in to that server on arrival, as it does for any `?server=`, through
-  `ConnectMenu`'s `autoConnect`, so the insecure-target refusal and the
-  one-sign-in-at-a-time guard apply. Boot holds the launch once per page load
-  (`ehrLaunchIn`, then `sign-in.ts`'s `unsentEhrLaunch`, as
-  `RouterContext.ehrLaunch`), and the first sign-in to its server takes it, so
+  `smart-app-react`'s `ConnectProvider`, so the insecure-target refusal and the
+  one-sign-in-at-a-time guard apply and the loading screen stays up meanwhile.
+  Coming Back to the landing waits for the reader instead.
+  Boot holds the launch once per page load (`ehrLaunchIn`, then `sign-in.ts`'s
+  `unsentEhrLaunch`, as `RouterContext.ehrLaunch`), and the first sign-in to its server takes it, so
   no other sign-in carries it, even from a landing that mounts again:
   the authorization server accepts a launch once. A sign-in
   that fails on its return leg (a rejected launch among them) points

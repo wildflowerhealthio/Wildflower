@@ -5,7 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 # The Wildflower server: `serve` composes every server slice (the authorization server, FHIR R4,
-# OHIF, tunnel, request log, apps, databases) into the API and serves
+# OHIF, tunnel, request log, databases) into the API and serves
 # it on the tunnel listener, its only listener, over TLS with a certificate
 # it orders itself, until its shutdown token is cancelled, with its `/health` and the reachability monitor that reads it
 # through the public origin. No `tauri` dependency —
@@ -45,8 +45,9 @@ tokio = { workspace = true, features = ["rt", "sync", "time", "macros", "io-util
 # The PROXY protocol v2 header ahead of a tunnel connection (see
 # `src/http/tunnel_listener/proxy_header.rs`).
 ppp.workspace = true
-# `CancellationToken`, the shutdown signal `serve` takes.
-tokio-util = "0.7"
+# `CancellationToken`, the shutdown signal `serve` takes, and `TaskTracker`
+# (`rt`), which the tunnel listener waits on for its open connections.
+tokio-util = { version = "0.7", features = ["rt"] }
 # The tunnel listener's certificate for the server's domain, ordered over
 # TLS-ALPN-01 and renewed while the server runs, cached on disk (see
 # `src/adapters/acme_certificate.rs`). `ring` instead of the default
@@ -65,6 +66,15 @@ rustls = { version = "0.23", default-features = false, features = [
   "ring",
 ] }
 tokio-rustls = { version = "0.26", default-features = false }
+# The tunnel listener's HTTP/1.1 connections, with hyper's header read timeout
+# as their idle bound (see `src/http/tunnel_listener.rs`). Already in the tree
+# via axum.
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio", "service"] }
+# `ServiceExt::map_request`, which hands each request its connection's
+# `TunnelVisitor`, and `ServiceExt::oneshot`, which drives the API CORS layer
+# with a preflight in tests. Already in the tree via axum.
+tower = { version = "0.5", features = ["util"] }
 # `StreamExt::next` on rustls-acme's state stream.
 futures-util = { version = "0.3", default-features = false }
 # A certificate's validity, read from its leaf (see
@@ -99,7 +109,8 @@ async-trait = "0.1"
 chrono = { workspace = true, features = ["clock", "serde"] }
 # The `server` `/health` check's `SELECT 1` on the shared diesel pool.
 diesel.workspace = true
-wildflowerhealthio-apps = { path = "../apps-rust" }
+# The migrations that drop retired slices' tables (see `src/retired_tables.rs`).
+diesel_migrations.workspace = true
 wildflowerhealthio-databases = { path = "../databases-rust" }
 wildflowerhealthio-fhir-r4 = { path = "../fhir-r4-rust" }
 wildflowerhealthio-authorization-server = { path = "../authorization-server-rust" }
@@ -148,8 +159,6 @@ rcgen = { version = "0.13", default-features = false, features = ["crypto", "rin
 # `test-util` drives the reachability monitor on virtual time; `signal` is the
 # loopback runner's Ctrl-C.
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "sync", "time", "test-util", "signal"] }
-# `ServiceExt::oneshot`, to drive the API CORS layer with a preflight in tests.
-tower = { version = "0.5", features = ["util"] }
 # The forwarded-request path reducer's and the PROXY header reader's property
 # tests.
 proptest = "1"

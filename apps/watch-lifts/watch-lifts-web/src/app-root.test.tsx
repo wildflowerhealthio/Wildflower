@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { APP_DESCRIPTIONS, TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
 import { writeConsent } from '@wildflowerhealthio/telemetry-core'
@@ -32,8 +32,19 @@ vi.mock('@wildflowerhealthio/telemetry-web', async (importOriginal) => ({
 // `smart-app-root.test.tsx`, the consent gate included; this pins that the app
 // mounts it as itself, reporting to its own Sentry project, where a sign-in's
 // return lands, and that the weights table stays one press away.
+// The mock keeps what the app is told to report a save under way to.
+const { reportedTo } = vi.hoisted(() => ({
+  reportedTo: { onSaveUnderWayChange: (_isSaveUnderWay: boolean): void => undefined },
+}))
 vi.mock('./app.tsx', () => ({
-  App: () => <div data-testid="app" />,
+  App: ({
+    onSaveUnderWayChange,
+  }: {
+    readonly onSaveUnderWayChange: (isSaveUnderWay: boolean) => void
+  }) => {
+    reportedTo.onSaveUnderWayChange = onSaveUnderWayChange
+    return <div data-testid="app" />
+  },
 }))
 
 const page: PageServices = {
@@ -110,5 +121,35 @@ describe('AppRoot', { timeout: 30_000 }, () => {
 
     // Assert
     expect(screen.queryByRole('textbox', { name: "Curie's Deadlift weight, lbs" })).toBeNull()
+  })
+
+  it('should not open the weights table while a save on the signed-in page is under way', () => {
+    // Arrange
+    render(<AppRoot page={page} search="?code=abc&state=xyz" />)
+    const saving = 'A workout is being saved. Typing the weights waits until it is done.'
+
+    // Act
+    act(() => {
+      reportedTo.onSaveUnderWayChange(true)
+    })
+
+    // Assert — said above the switch, which can't be pressed
+    expect(screen.getByRole('status').textContent).toBe(saving)
+    expect(screen.getByRole('button', { name: 'Type the weights instead' })).toHaveProperty(
+      'disabled',
+      true
+    )
+
+    // Act
+    act(() => {
+      reportedTo.onSaveUnderWayChange(false)
+    })
+
+    // Assert
+    expect(screen.queryByText(saving)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Type the weights instead' })).toHaveProperty(
+      'disabled',
+      false
+    )
   })
 })

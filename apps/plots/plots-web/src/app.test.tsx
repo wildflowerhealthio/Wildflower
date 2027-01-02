@@ -449,6 +449,37 @@ describe('App', () => {
     expect(screen.queryByRole('checkbox', { name: /Lisinopril/ })).toBeNull()
   })
 
+  it('should leave retracted records out of the note on what could not be read', async () => {
+    // Arrange — one record of each type is retracted, and one truly can't be read
+    launchWith(
+      stubLaunch(
+        'p1',
+        recordResponses({
+          'Observation?': answerJson(
+            bundleOf([glucoseWire, { ...potassiumWire, status: 'entered-in-error' }])
+          ),
+          'MedicationRequest?': answerJson(
+            bundleOf([
+              metforminWire,
+              {
+                ...medicationRequestWire('mr-cancelled', 'Warfarin 5 mg tablet'),
+                status: 'cancelled',
+              },
+              medicationRequestWire(undefined, 'Lisinopril 10 mg tablet'),
+            ])
+          ),
+        })
+      )
+    )
+
+    // Act
+    renderApp()
+
+    // Assert
+    expect(await screen.findByText("1 record couldn't be read")).toBeDefined()
+    expect(screen.queryByRole('checkbox', { name: /Potassium|Warfarin/ })).toBeNull()
+  })
+
   it('should keep every loaded series listed when a later page of either read fails', async () => {
     // Arrange
     launchWith(

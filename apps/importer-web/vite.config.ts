@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite-plus'
 
 import base, { devAppServer } from '../../vite.config.base.ts'
+import { launchPageFirstPaint } from '../../vite.launch-page-first-paint.ts'
 
 /**
  * Node's `events`, which Vite externalizes to a stub that warns and yields
@@ -51,6 +52,7 @@ export default defineConfig({
       routeFileIgnorePattern: '\\.(test|spec)\\.',
     }),
     react(),
+    launchPageFirstPaint({ arrivals: 'launch-arrivals' }),
   ],
   resolve: { ...base.resolve, alias: { events: eventsShim } },
   /**
@@ -70,9 +72,8 @@ export default defineConfig({
     ],
   },
   worker: { format: 'es' },
-  // The homescreen's "Importer (Dev)" tile launches this port's
-  // root, so the dev server must hold exactly it. Run with
-  // `vp run -F @wildflowerhealthio/importer-web dev`.
+  // The port `dev-app-ports.json` pins, so the address the Owner approves at
+  // the dev server's first sign-in stays the same.
   server: devAppServer('importer-dev'),
   build: {
     // Published beside the bundle and referenced from it, so devtools show the

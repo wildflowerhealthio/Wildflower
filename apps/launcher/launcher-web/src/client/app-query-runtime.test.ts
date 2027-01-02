@@ -1,8 +1,18 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
+import {
+  HomeScreen,
+  HomeScreenText,
+  launchSetUpApp,
+  readHomeScreen,
+  readServerSupport,
+  readSetUpApps,
+  saveHomeScreen,
+  SignedInFhirBase,
+} from '@wildflowerhealthio/apps-core-js'
 import { makeBearerAuthStateStore } from '@wildflowerhealthio/authorization-react'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, FastCheck as fc, Layer } from 'effect'
+import { Effect, FastCheck as fc, Layer, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { buildRunAuthed } from '../runtime-layer.ts'
@@ -103,6 +113,65 @@ describe('apiTransport', () => {
     ])
   })
 
+  it("should read the apps set up on the session's server from its list of clients, with its bearer", async () => {
+    // Arrange
+    const { runAuthed, recorded } = runnerOver('https://lovelace.relay.example', 'owner-token')
+
+    // Act — the stub answers no list; only where the read went matters.
+    await runAuthed(Effect.either(readSetUpApps))
+
+    // Assert
+    expect(recorded).toEqual([
+      {
+        url: 'https://lovelace.relay.example/authorization/clients',
+        authorization: 'Bearer owner-token',
+      },
+    ])
+  })
+
+  it("should send every home-screen read and write, and each launch, to the session's server with its bearer", async () => {
+    // Arrange
+    const { runAuthed, recorded } = runnerOver('https://lovelace.relay.example', 'owner-token')
+    const homeScreen = HomeScreen.make([])
+    const storedHomeScreen = {
+      id: 'home',
+      versionId: '1',
+      text: HomeScreenText.Readable({ homeScreen }),
+      resource: { resourceType: 'Basic', id: 'home' },
+    }
+
+    // Act — the stub answers each with an empty searchset; only where they went matters.
+    await runAuthed(Effect.either(readHomeScreen))
+    await runAuthed(Effect.either(saveHomeScreen(Option.none(), homeScreen)))
+    await runAuthed(Effect.either(saveHomeScreen(Option.some(storedHomeScreen), homeScreen)))
+    await runAuthed(
+      Effect.either(
+        launchSetUpApp({ softwareId: 'an-app', launchPage: 'https://app.example/launch' })
+      )
+    )
+    await runAuthed(Effect.either(readServerSupport))
+
+    // Assert
+    // Each write here answers no stored resource, so the launcher reads the home screen again.
+    expect(
+      recorded
+        .map(({ url, authorization }) => ({ url: url.split('?')[0], authorization }))
+        .toSorted((left, right) => (left.url ?? '').localeCompare(right.url ?? ''))
+    ).toEqual([
+      {
+        url: 'https://lovelace.relay.example/.well-known/smart-configuration',
+        authorization: 'Bearer owner-token',
+      },
+      { url: 'https://lovelace.relay.example/$set-context', authorization: 'Bearer owner-token' },
+      { url: 'https://lovelace.relay.example/Basic', authorization: 'Bearer owner-token' },
+      { url: 'https://lovelace.relay.example/Basic', authorization: 'Bearer owner-token' },
+      { url: 'https://lovelace.relay.example/Basic', authorization: 'Bearer owner-token' },
+      { url: 'https://lovelace.relay.example/Basic', authorization: 'Bearer owner-token' },
+      { url: 'https://lovelace.relay.example/Basic/home', authorization: 'Bearer owner-token' },
+      { url: 'https://lovelace.relay.example/metadata', authorization: 'Bearer owner-token' },
+    ])
+  })
+
   it("should always send FHIR reads to the origin's root, whatever the origin", async () => {
     await fc.assert(
       fc.asyncProperty(originArb, async (origin) => {
@@ -171,7 +240,11 @@ const runnerOverSession = (
       )
     })
   )
-  const { runAuthed } = buildRunAuthed(apiTransport(transport, session), Layer.empty)
+  const { runAuthed } = buildRunAuthed(
+    apiTransport(transport, session),
+    SignedInFhirBase.layerOf(session.serverUrl),
+    Layer.empty
+  )
   return { runAuthed, recorded }
 }
 

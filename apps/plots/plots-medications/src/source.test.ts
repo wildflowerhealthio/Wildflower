@@ -77,7 +77,8 @@ describe('medicationSource', () => {
     expect(reading).toEqual({
       series: doseRegimensToSeries(regimenBatch.regimens),
       undated: 1,
-      dropped: 2,
+      retracted: 1,
+      dropped: 1,
     })
     expect(reading.series.map((series) => series.id)).toEqual([
       'm:metformin tablet|mg|administration',

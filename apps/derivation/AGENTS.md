@@ -9,10 +9,9 @@ is in the state it is in.
 
 ## Packages
 
-- **[`derivation-web`](./derivation-web/AGENTS.md)** — the app: the SMART
-  shell (`SmartAppRoot`, its router, `config.ts`) at
-  <https://derivation.wildflowerhealth.io/> (tile `derivation`), and the
-  three pages below.
+- **[`derivation-web`](./derivation-web/AGENTS.md)** — the app: the SMART shell
+  (`SmartAppRoot`, its router, `config.ts`) at
+  <https://derivation.wildflowerhealth.io/>, and the three pages below.
 
 ## Pages
 
@@ -22,11 +21,20 @@ patients opens `/rules`, which says a rule works on one person's record and
 shows no plan.
 
 - **Rules** (`/patients/$patientId`): each rule in `src/rules.tsx`'s `RULES`
-  (today `SleepPerDay`), its title linking to its page, its version, and the
-  patient's counts of values: new, updated, withdrawn, current, and of the
-  rule's sources "left out or unreadable" (the patient's own that did not
-  decode, and entries that did not decode at all). The counts are dimmed and
-  busy while Generate saves or the record is read again. Under them,
+  (today `SleepPerDay`), its title linking to its page, its version, the
+  rule's newest day in words (`-latest-day.tsx`): the newest day on which
+  the rule makes its leading value now (the night's sleep), else its newest
+  day with any value it makes now, never one withdrawn; "Night's sleep:
+  7 h 12 min" over its period, then whether it is saved ("Saved in the
+  record.", "Found, not saved yet.", not found while a saved entry that may
+  be it could not be read, or "Found; saved differently."), and a link to
+  the day; with nothing made, "Nothing is worked out for any day yet.",
+  never a zero. What to do, and whether Generate can, is left to the
+  notice. Then the patient's counts of values: new, updated, withdrawn,
+  current, and of the rule's sources "left out or unreadable" (the
+  patient's own that did not decode, and entries that did not decode at
+  all). The newest day and the counts are dimmed and busy while Generate
+  saves or the record is read again. Under them,
   `derivation-react`'s `DerivationNotice` with `titleShownAbove`, so Generate,
   the reasons it is withheld and what it did (saved, stopped part-way,
   crashed) are the notice's own words.
@@ -128,14 +136,18 @@ and every time a value on no day shows ("Sun 20 Dec 2026 03:02").
 A day's state is the worst of its values' states: withdrawn, then updated,
 then new, then current (`-value-state.ts`'s `worstStateOf`).
 
-Neither a page nor the notice says a value is not saved while an entry on the
-server that could be it could not be read: one that did not decode at all,
-which could be of any day, or one of the patient's own values left out on
-that day or on no day. `derivation-react`'s `unreadStoredCountOf` is the one
-count of them and `unreadEntriesOf` the one wording, which the notice and the
-pages share. The notice says it once, beside the counts: "4 new values were
-not found on the server. 1 entry there could not be read; if it is one of
-them, saving replaces it." `-unread-saved.ts` words what a page says then: a
+Neither a page nor the notice says a new value is not saved while an entry on
+the server that could be it could not be read: one that names the value's id,
+or one that names no Observation id. Generate writes each value at its own id, so
+an entry at another id is never it. `derivation-react`'s
+`unreadStoredAtCountOf` is the one count of them, and `unreadEntriesOf` the
+one wording, which the notice and the pages share. A day with no value asks
+instead which entries could be of that day (`unreadStoredCountOf`): one that
+did not decode at all, which could be of any day, or one of the patient's own
+values left out on that day or on no day. The notice says it once, beside the
+counts: "1 new value was not found on the server. 1 entry there could not be
+read; if it is that value, saving replaces it. 3 new values are not yet saved
+to the server." `-unread-saved.ts` words what a page says then: a
 new value's line reads "Not found on the server; 1 entry there could not be
 read and may be this value. Made now: …"; a day with nothing, "Nothing is
 worked out for this day, and nothing this rule saved was found on the server

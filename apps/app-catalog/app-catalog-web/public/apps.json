@@ -8,9 +8,11 @@
     "contentLanguage": "en-CA",
     "tags": ["medications"],
     "helpUrl": "https://medications.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/medications.png",
     "screenshots": [
-      "https://wildflowerhealthio.github.io/assets/marketing-site/medications-app/interactions_home.png"
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/medications/refill-calendar.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/medications/interactions-between-medications.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/medications/interactions-with-over-the-counter-drugs.png"
     ],
     "privacyPolicyUrl": "https://wildflowerhealth.io/privacy-policy/",
     "termsOfServiceUrl": "https://wildflowerhealth.io/terms/",
@@ -57,7 +59,12 @@
     "contentLanguage": "en-CA",
     "tags": ["charts", "lab-results", "vitals", "medications"],
     "helpUrl": "https://plots.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/plots.png",
+    "screenshots": [
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/plots/inr-beside-warfarin-dose.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/plots/a1c-beside-metformin-dose.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/plots/choosing-series.png"
+    ],
     "privacyPolicyUrl": "https://wildflowerhealth.io/privacy-policy/",
     "termsOfServiceUrl": "https://wildflowerhealth.io/terms/",
     "launchUrl": "https://plots.wildflowerhealth.io/",
@@ -103,7 +110,12 @@
     "contentLanguage": "en-CA",
     "tags": ["medications", "lab-results", "vitals"],
     "helpUrl": "https://assistant.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/assistant.png",
+    "screenshots": [
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/assistant/asking-about-a-result.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/assistant/asking-about-prescriptions.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/assistant/approving-a-new-record.png"
+    ],
     "privacyPolicyUrl": "https://wildflowerhealth.io/privacy-policy/",
     "termsOfServiceUrl": "https://wildflowerhealth.io/terms/",
     "launchUrl": "https://assistant.wildflowerhealth.io/",
@@ -142,7 +154,12 @@
     "contentLanguage": "en-CA",
     "tags": ["fitness", "developer"],
     "helpUrl": "https://derivation.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/derivation.png",
+    "screenshots": [
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/derivation/sleep-each-day.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/derivation/what-one-night-came-from.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/derivation/values-ready-to-generate.png"
+    ],
     "privacyPolicyUrl": "https://wildflowerhealth.io/privacy-policy/",
     "termsOfServiceUrl": "https://wildflowerhealth.io/terms/",
     "launchUrl": "https://derivation.wildflowerhealth.io/",
@@ -189,7 +206,11 @@
     "contentLanguage": "en-CA",
     "tags": ["fitness", "vitals"],
     "helpUrl": "https://fhir-sync-pebble.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/fhir-sync-pebble.png",
+    "screenshots": [
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/fhir-sync-pebble/choosing-the-record-to-sync-to.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/fhir-sync-pebble/choosing-a-patient.png"
+    ],
     "privacyPolicyUrl": "https://wildflowerhealth.io/privacy-policy/",
     "termsOfServiceUrl": "https://wildflowerhealth.io/terms/",
     "launchUrl": "https://fhir-sync-pebble.wildflowerhealth.io/",
@@ -228,7 +249,12 @@
     "contentLanguage": "en-CA",
     "tags": ["fitness"],
     "helpUrl": "https://strength.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/strength.png",
+    "screenshots": [
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/strength/workout-in-progress.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/strength/after-a-workout.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/strength/squat-progress.png"
+    ],
     "privacyPolicyUrl": "https://wildflowerhealth.io/privacy-policy/",
     "termsOfServiceUrl": "https://wildflowerhealth.io/terms/",
     "launchUrl": "https://strength.wildflowerhealth.io/",
@@ -276,7 +302,11 @@
     "contentLanguage": "en-CA",
     "tags": ["data-import", "medications", "lab-results"],
     "helpUrl": "https://importer.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/importer.png",
+    "screenshots": [
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/importer/reviewing-pharmacy-records.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/importer/import-complete.png"
+    ],
     "privacyPolicyUrl": "https://wildflowerhealth.io/privacy-policy/",
     "termsOfServiceUrl": "https://wildflowerhealth.io/terms/",
     "launchUrl": "https://importer.wildflowerhealth.io/",
@@ -329,7 +359,11 @@
     "contentLanguage": "en-CA",
     "tags": ["test-data", "developer"],
     "helpUrl": "https://synthetic-data.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/synthetic-data.png",
+    "screenshots": [
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/synthetic-data/choosing-people-to-load.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/synthetic-data/people-loaded.png"
+    ],
     "privacyPolicyUrl": "https://wildflowerhealth.io/privacy-policy/",
     "termsOfServiceUrl": "https://wildflowerhealth.io/terms/",
     "launchUrl": "https://synthetic-data.wildflowerhealth.io/",
@@ -382,7 +416,11 @@
     "contentLanguage": "en-CA",
     "tags": ["imaging"],
     "helpUrl": "https://ohif-viewer.wildflowerhealth.io/",
-    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/ohif-viewer.png",
+    "screenshots": [
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/ohif-viewer/imaging-study.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/ohif-viewer/measuring-on-a-slice.png"
+    ],
     "privacyPolicyUrl": "https://wildflowerhealth.io/privacy-policy/",
     "termsOfServiceUrl": "https://wildflowerhealth.io/terms/",
     "launchUrl": "https://ohif-viewer.wildflowerhealth.io/fhir-viewer",
@@ -414,9 +452,9 @@
       "launch",
       "openid",
       "fhirUser",
-      "system/Patient.rs",
-      "system/ImagingStudy.rs",
-      "system/DocumentReference.rs"
+      "patient/Patient.rs",
+      "patient/ImagingStudy.rs",
+      "patient/DocumentReference.rs"
     ]
   },
   {
@@ -428,7 +466,11 @@
     "contentLanguage": "en-CA",
     "tags": ["cardiology", "risk-calculator"],
     "helpUrl": "https://hbr.alumicoin.cloud/docs",
-    "iconUrl": "https://hbr.alumicoin.cloud/static/favicon.ico",
+    "iconUrl": "https://app-catalog.wildflowerhealth.io/images/icons/precise-hbr.png",
+    "screenshots": [
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/precise-hbr/bleeding-risk-score.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/precise-hbr/score-reference-and-citation.png"
+    ],
     "privacyPolicyUrl": "https://hbr.alumicoin.cloud/docs",
     "termsOfServiceUrl": "https://hbr.alumicoin.cloud/docs",
     "launchUrl": "https://hbr.alumicoin.cloud/launch",
@@ -477,6 +519,10 @@
     "tags": ["medications", "developer"],
     "helpUrl": "https://github.com/mitre/smart-on-fhir-demo",
     "iconUrl": "https://avatars.githubusercontent.com/u/44968?v=4",
+    "screenshots": [
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/medication-viewer/patient-and-prescriptions-as-fhir.png",
+      "https://app-catalog.wildflowerhealth.io/images/screenshots/medication-viewer/one-prescription-as-fhir.png"
+    ],
     "privacyPolicyUrl": "https://github.com/mitre/smart-on-fhir-demo",
     "termsOfServiceUrl": "https://github.com/mitre/smart-on-fhir-demo/blob/main/LICENSE",
     "launchUrl": "https://mitre.github.io/smart-on-fhir-demo/launch.html",

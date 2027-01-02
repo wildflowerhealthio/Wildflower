@@ -11,7 +11,7 @@ here; the chart math it feeds lives in `plots-fundamentals`.
   `read`): decoded `Observation`s → `ObservationSeries`, an
   `ObservationPointSeries` (a `PointSeries` plus its `key` and `category`) or
   an `ObservationSpanSeries` (the same over a `SpanSeries`), with `undated` /
-  `dropped` counts. Also the value presentation: a boolean steps on a
+  `retracted` / `dropped` counts. Also the value presentation: a boolean steps on a
   `'zero-to-one'` axis, every other value type is a linear line on a
   `'fitted'` one.
 - `src/observation-series-key.ts` — `ObservationSeriesKey`, discriminated on
@@ -61,9 +61,11 @@ here; the chart math it feeds lives in `plots-fundamentals`.
   code is neutral); `observation-span-series.test.ts` builds its fixtures with
   `fhir-sync-pebble-core`'s own writer (a dev dependency), so a renamed code
   fails there.
-- **Nothing disappears silently.** `observationsToSeries` returns `undated` and
-  `dropped` counts alongside the series, and every input moves at most one of
-  them, so the UI can say what it could not plot.
+- **Nothing disappears silently.** `observationsToSeries` returns `undated`,
+  `retracted` and `dropped` counts alongside the series, and every input moves
+  at most one of them, so the UI can say what it could not plot. An observation
+  with one of fhir-r4's `Observation.RETRACTED_STATUSES` counts as `retracted`
+  before its value or date is looked at.
 - **The category grouping is domain knowledge.** Which `Observation.category`
   codes get their own heading, in what order, and that anything else files
   under `other` is decided here; the core only lays out the groups a source

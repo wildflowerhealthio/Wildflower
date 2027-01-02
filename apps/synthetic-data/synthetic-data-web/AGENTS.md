@@ -1,8 +1,7 @@
 # AGENTS.md — apps/synthetic-data/synthetic-data-web
 
 The Synthetic Data Loader, a SMART-on-FHIR app published to
-<https://synthetic-data.wildflowerhealth.io/> (package
-`synthetic-data-web`), with a `synthetic-data-dev` row in debug builds. It
+<https://synthetic-data.wildflowerhealth.io/> (package `synthetic-data-web`). It
 loads a published synthetic data snapshot — by default the one
 [`wildflowerhealthio/synthetic-data`](https://github.com/wildflowerhealthio/synthetic-data)
 deploys to <https://wildflowerhealthio.github.io/synthetic-data/> — into the
@@ -52,32 +51,18 @@ its authed runner from route context. Like the Importer, **this app writes.**
   `SYNTHETIC_DATA_SCOPE` is `launch openid fhirUser` plus `system/<Type>.cu`
   for each type the importers write. A type the scope string leaves out is
   rejected per entry, and shows in the results.
-- **`clientId` equals the `client_id` of the app row it is launched through**
-  (the `synthetic-data` tile's, or the `synthetic-data-dev` tile's in a vite
-  dev build; random ids, not the tile ids): a
-  launch checks the caller's grant against that client's scopes, and
-  `/authorize` matches the redirect against that client's registered URIs.
 - **The session never reaches the snapshot's host.** The screen fetches the
   snapshot's files itself, without credentials; the bearer token rides only on
   requests to the FHIR base.
 
 ## Registration
 
-The production `synthetic-data` registry row (apps migration
-`0019_rekey_site_apps`) launches
-`https://synthetic-data.wildflowerhealth.io/?launch={launch}&iss={origin}`,
-and its public OAuth client,
-`225ba6af034a3acec6be7ff8010df67f` (the authorization server migration
-`0028_rekey_site_app_clients`), redirects to
-`https://synthetic-data.wildflowerhealth.io/` and allows exactly
-`SYNTHETIC_DATA_SCOPE`. In development, debug builds of the host seed a
-`synthetic-data-dev` row on the port
-`dev-app-ports.json` pins (5198) and its OAuth client
-(`apps-rust`'s `seed_dev_apps`, `authorization-server-rust`'s `seed_dev_app_clients`),
-so the homescreen carries a "Synthetic Data (Dev)" tile that launches whatever
-is serving that port. The dev client's scopes are
-`SYNTHETIC_DATA_DEV_SCOPES`; a `seeding.rs` test reads `config.ts` and fails
-unless it requests exactly them and launches as both clients.
+`src/config.ts` names the OAuth client each build signs in as and the scope
+string, `SYNTHETIC_DATA_SCOPE`. In a production build both are those of the
+app's entry in the [App Catalog](../../app-catalog/AGENTS.md), from which the
+launcher registers the app; `app-catalog-web`'s `catalog-registrations.test.ts`
+holds them to it. How a tile launches the app is in
+[Apps Explanation](../../../docs/Apps/Explanation.md#the-launchers-home-screen).
 
 ## Running locally
 
@@ -86,9 +71,10 @@ vp run -F @wildflowerhealthio/synthetic-data-web dev     # strictPort, from dev-
 ```
 
 Open the printed `http://localhost:5198/`, connect to a FHIR server (a
-Wildflower host, or the SMART Health IT sandbox), and load the snapshot. To
-load a snapshot built locally in the data repo, serve its `site/` folder and
-enter that address.
+Wildflower server, or the SMART Health IT sandbox), and load the snapshot. A dev
+build signs in as its own client, which no Wildflower server holds in advance:
+its first sign-in there asks the Owner, with a warning. To load a snapshot built
+locally in the data repo, serve its `site/` folder and enter that address.
 
 ## Testing
 

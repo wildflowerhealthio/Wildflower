@@ -64,7 +64,6 @@ const SHARDS: readonly ShardDefinition[] = [
   {
     name: 'wildflower-server',
     crates: [
-      'wildflowerhealthio-apps',
       'wildflowerhealthio-databases',
       'wildflowerhealthio-fhir-r4',
       'wildflowerhealthio-kitchen-sink',
@@ -125,9 +124,12 @@ const OUTSIDE_INPUTS: ReadonlyMap<string, string> = new Map([
   // The Recorder's wire golden file, which wildflowerhealthio-browser-sniffer-tauri
   // reads from beside the recorder crates.
   ['apps/host/recorder/recorder-wire-golden.json', 'wildflowerhealthio-browser-sniffer-tauri'],
-  // The App Catalog, whose preassigned clients wildflowerhealthio-authorization-server
-  // holds to the rows its migrations seed.
-  ['apps/app-catalog/app-catalog-web/public/apps.json', 'wildflowerhealthio-authorization-server'],
+  // The cases wildflowerhealthio-authorization-server's patient-access widening
+  // rule is held to along with the consent card's.
+  [
+    'slices/authorization/patient-access-widening-test-vectors.json',
+    'wildflowerhealthio-authorization-server',
+  ],
   // The recordings of HFS that wildflowerhealthio-fhir-r4 holds HFS to.
   [
     'slices/in-process-fhir/fhir-r4-in-process-server/src/test/snapshots/hfs/',

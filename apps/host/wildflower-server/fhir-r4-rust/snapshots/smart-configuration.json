@@ -33,6 +33,7 @@
   "code_challenge_methods_supported": [
     "S256"
   ],
+  "authorization_response_iss_parameter_supported": true,
   "capabilities": [
     "launch-ehr",
     "permission-patient",
@@ -41,7 +42,6 @@
     "client-public",
     "client-confidential-symmetric",
     "context-ehr-patient",
-    "sso-openid-connect",
     "wildflower-server"
   ],
   "associated_endpoints": []

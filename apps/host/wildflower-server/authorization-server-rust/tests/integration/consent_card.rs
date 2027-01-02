@@ -228,7 +228,7 @@ async fn approving_on_the_owner_s_bearer_sends_the_code_to_the_client_and_settle
         &same_device_session_token,
         &request_id,
         "approve",
-        r#"{"approvedScopes":["patient/Observation.rs","openid"],"patient":null,"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["patient/Observation.rs","openid"],"patient":"ada","patientLimit":{"kind":"patients","ids":["ada"]},"acknowledgedRegistrationChange":false,"acknowledgedPatientAccessWidening":false}"#,
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);
@@ -269,7 +269,7 @@ async fn a_scope_that_was_not_requested_is_not_granted() {
         &same_device_session_token,
         &request_id,
         "approve",
-        r#"{"approvedScopes":["patient/Observation.rs","patient/Condition.rs"],"patient":null,"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["patient/Observation.rs","patient/Condition.rs"],"patient":"ada","patientLimit":{"kind":"patients","ids":["ada"]},"acknowledgedRegistrationChange":false,"acknowledgedPatientAccessWidening":false}"#,
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);
@@ -313,7 +313,7 @@ async fn an_unacknowledged_new_registration_is_refused() {
         &same_device_session_token,
         &request_id,
         "approve",
-        r#"{"approvedScopes":["patient/Observation.rs"],"patient":null,"acknowledgedRegistrationChange":false}"#,
+        r#"{"approvedScopes":["patient/Observation.rs"],"patient":"ada","patientLimit":{"kind":"patients","ids":["ada"]},"acknowledgedRegistrationChange":false,"acknowledgedPatientAccessWidening":false}"#,
     )
     .await;
     assert_eq!(res.status(), StatusCode::CONFLICT);
@@ -348,7 +348,8 @@ async fn denying_sends_access_denied_to_the_client_and_settles_the_wait_page() {
     assert_eq!(
         decision["redirect"],
         "https://app.example/cb?error=access_denied\
-         &error_description=The+request+was+declined.&state=xyz"
+         &error_description=The+request+was+declined.&state=xyz\
+         &iss=https%3A%2F%2Fhopper.relay.example"
     );
 
     let status = status_of(&g, &same_device_session_token, &request_id).await;

@@ -202,19 +202,36 @@ mod tests {
     #[tokio::test]
     async fn read_403_without_the_document_reference_read_scope() {
         let st = state();
-        let (status, body) =
-            send_scoped(&st, get("/api/dicom/files/doc-1"), "wildflower/Apps.r").await;
+        let (status, body) = send_scoped(
+            &st,
+            get("/api/dicom/files/doc-1"),
+            "wildflower/RequestLog.r",
+        )
+        .await;
         assert_eq!(status, StatusCode::FORBIDDEN);
         let json: serde_json::Value = serde_json::from_slice(&body).expect("json");
         assert_eq!(json["error"], "InsufficientScope");
         assert_eq!(
             json["missingScopes"],
-            serde_json::json!(["user/DocumentReference.r"]),
+            serde_json::json!(["patient/DocumentReference.r", "user/DocumentReference.r"]),
         );
     }
 
     #[tokio::test]
-    async fn system_wildcard_scope_covers_the_user_document_reference_scope() {
+    async fn a_patient_document_reference_read_scope_reads_the_file() {
+        let st = state();
+        let (status, body) = send_scoped(
+            &st,
+            get("/api/dicom/files/doc-1"),
+            "patient/DocumentReference.rs",
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, vec![0xDE, 0xAD, 0xBE, 0xEF]);
+    }
+
+    #[tokio::test]
+    async fn system_wildcard_scope_reads_the_file() {
         let st = state();
         let (status, body) =
             send_scoped(&st, get("/api/dicom/files/doc-1"), "system/*.cruds").await;

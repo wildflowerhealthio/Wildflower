@@ -1,9 +1,8 @@
 # AGENTS.md — apps/derivation/derivation-web
 
 Derivation, a SMART-on-FHIR app published to
-<https://derivation.wildflowerhealth.io/> (package `derivation-web`), with a
-`derivation-dev` row in debug builds. See [README.md](./README.md) for the boot
-structure, the page and how to run it.
+<https://derivation.wildflowerhealth.io/> (package `derivation-web`). See
+[README.md](./README.md) for the boot structure, the page and how to run it.
 
 `apps/strength/strength-web` is the template: the same one HTML entry,
 relative `base`, build into the package's own `dist/`, `SmartAppRoot` shell,
@@ -25,10 +24,9 @@ and TanStack file routes under `src/routes`, the patient in the path.
 - **Route-only files sit beside their route**, `-` prefixed; what two routes
   share sits in their nearest common folder (`-left-out.ts` under
   `$patientId`, the plan by day and the value text under `rules/$rule`).
-- **`config.ts` is the registration's one TypeScript home.**
-  `DERIVATION_SCOPE` and both client ids are read by
-  `authorization-server-rust`'s `seeding.rs` test, which holds the seeded
-  clients to them.
+- **`config.ts` matches the App Catalog entry.** `DERIVATION_SCOPE` and the
+  production client id are the entry's
+  ([Registration](./README.md#registration)).
 
 ## Testing
 

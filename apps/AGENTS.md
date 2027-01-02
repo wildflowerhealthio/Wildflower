@@ -65,9 +65,8 @@ depends on its Rust half.
   `rathole-settings-rust`, which the relay shares, stayed when `tunnel-rust`
   moved.
 - Either way, a cross-language contract then reads across folders by relative
-  path, such as `apps-core-js`'s OpenAPI drift test reading
-  `apps/host/wildflower-server/apps-rust/openapi/apps.openapi.json`, or `request-log-core-js`'s
-  reading `apps/host/wildflower-server/request-log-rust/openapi/request-log.openapi.json`.
+  path, such as `request-log-core-js`'s OpenAPI drift test reading
+  `apps/host/wildflower-server/request-log-rust/openapi/request-log.openapi.json`.
 - **Shared packages never fold in.** Anything two products use stays in
   `slices/` or `global/` (`branding`, `telemetry`, `smart-app-react`,
   `authorization-core`, `global/pebble`, and `slices/strength`, which Strength
@@ -89,15 +88,14 @@ unscoped name:
 | A folded `-core` package                   | `<name>-core-js`                                                                                                                         | `medication-interaction-core-js`      |
 | Other folded packages                      | keep their names (`-react`, `-pkjs`, `-test`)                                                                                            | `medication-calendar-react`           |
 | Published origin                           | `https://<product>.wildflowerhealth.io/` (`APP_SLUGS` in `branding-core`)                                                                | `medications.wildflowerhealth.io`     |
-| Homescreen tile id                         | `<product>`                                                                                                                              | `medications`                         |
-| Dev tile id and `dev-app-ports.json` key   | `<product>-dev`                                                                                                                          | `medications-dev`                     |
+| `dev-app-ports.json` key                   | `<product>-dev`                                                                                                                          | `medications-dev`                     |
 | OAuth client id                            | random, from `openssl rand -hex 16`                                                                                                      | `9769f8b2…`                           |
 | Sentry DSN build variable                  | `VITE_SENTRY_DSN_<PACKAGE>`                                                                                                              | `VITE_SENTRY_DSN_MEDICATIONS_WEB`     |
 | Sentry `app` tag and OpenTelemetry service | the unscoped package name                                                                                                                | `medications-web`                     |
 
 A client id is never a name: the consent prompts show the client's registered
-`name`, and nothing looks an app up by its client id, so a tile id and its
-client id are independent.
+`name`, and nothing looks an app up by its client id. An app's catalog `id` is
+a UUID, independent of both.
 
 A crate's name carries the `wildflowerhealthio-` prefix because crates.io has
 no namespaces; it stands in for the npm scope. The folder keeps `-rust`, which
@@ -136,18 +134,18 @@ Two are off the pattern: Plots' is `/health-viewer/` and Strength's
 3. The slice's AGENTS.md becomes the folder's umbrella `apps/<product>/AGENTS.md`,
    with a `CLAUDE.md` symlink beside it; `slices/AGENTS.md` notes that the
    product is not a slice.
-4. Re-key what installs already hold with new migrations, never edits to
-   shipped ones: an apps-rust migration for the tile and dev tile
-   (`0017_rekey_lifting_app`) and a authorization-server-rust migration for the clients
-   and every table that names them (`0025_rekey_lifting_app_clients`).
+4. A client id a server already holds changes only with a new
+   authorization-server-rust migration, never an edit to a shipped one, over
+   the clients and every table that names them
+   (`0025_rekey_lifting_app_clients`), and with the app's catalog entry.
 
 ## Dev-server ports
 
 The first-party apps pin their vite dev server to a port from
-`dev-app-ports.json`, keyed `<product>-dev`. For the apps that get
-a debug-only "(Dev)" homescreen tile, `apps-rust/src/dev_seed.rs` embeds it to
-seed the matching row; the launcher has no tile, and `host-app`'s `build.rs`
-reads its `launcher-dev` port instead. `devAppServer(id)`
+`dev-app-ports.json`, keyed `<product>-dev`. `host-app`'s `build.rs` reads its
+`launcher-dev` port, the launcher a debug build links to. A dev server's app
+signs in to a server like any app it doesn't know: the Owner approves it at its
+first sign-in. `devAppServer(id)`
 in the root [`vite.config.base.ts`](../vite.config.base.ts) is the **only**
 TypeScript reader of that file — spread it into `server` (or `preview`) instead
 of parsing the JSON again:
@@ -162,7 +160,18 @@ export default defineConfig({
 ```
 
 The helper narrows `id` to the file's own keys, so a new app gets its port by
-adding a row to the JSON (and to `dev_seed.rs`), not by hand-rolling a reader.
+adding a row to the JSON, not by hand-rolling a reader.
+
+## The first paint
+
+An app whose first screen is `smart-app-react`'s launch page adds
+`launchPageFirstPaint` from the root
+[`vite.launch-page-first-paint.ts`](../vite.launch-page-first-paint.ts) to its
+Vite plugins, so its `index.html` already draws that page while its script
+loads: `{ arrivals: 'launch-arrivals' }` for a SMART app under `SmartAppRoot`,
+`'every-arrival'` for a page that always boots through the launch page.
+An app that draws something of its own above `SmartAppRoot`, as WatchLifts
+does, leaves it out: React's first commit would move the page.
 
 ## References
 

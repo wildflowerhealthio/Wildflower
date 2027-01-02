@@ -52,16 +52,18 @@ own script URL. The same build therefore serves its own origin's root,
 `ohif-viewer.wildflowerhealth.io/`, and a PR preview under
 `ohif-viewer.wildflowerhealth.io/pr-N/`.
 
-The worklist at the basename is the launch entry point. An EHR launches
+An EHR launches the `fhir-viewer` route under the basename, the launch URL of
+the viewer's App Catalog entry ([Client and scopes](#client-and-scopes)):
 
 ```text
-https://ohif-viewer.wildflowerhealth.io/?iss=<FHIR base URL>&launch=<launch id>
+https://ohif-viewer.wildflowerhealth.io/fhir-viewer?iss=<FHIR base URL>&launch=<launch id>
 ```
 
 The FHIR data source (the default, per `app-config.js`) discovers the server's
-SMART configuration, redirects to authorize, and the server redirects back to
-`https://ohif-viewer.wildflowerhealth.io/` with the code. Picking a study on the
-worklist then navigates client-side into the `fhir-viewer` mode.
+SMART configuration and redirects to authorize. It derives its redirect URI from
+the page it was launched on, so the server redirects back to
+`https://ohif-viewer.wildflowerhealth.io/fhir-viewer` with the code, the
+redirect the entry registers.
 
 GitHub Pages serves a site-wide `404.html` for unknown paths. That page probes
 ancestor directories for an `index.html`, finds the viewer's (`/index.html` on
@@ -79,47 +81,38 @@ block here is a hand-rolled copy of those steps and has to track them.
 `?iss=` without `launch` sets the FHIR server without an OAuth redirect, for
 standalone testing.
 
-### Client, scopes and the Wildflower server
+### Client and scopes
 
-The Wildflower server seeds what the viewer needs:
+The launcher registers the viewer from its entry in the
+[App Catalog](../app-catalog/AGENTS.md), whose launch URL and redirect are both
+`https://ohif-viewer.wildflowerhealth.io/fhir-viewer`
+([Apps Explanation](../../docs/Apps/Explanation.md#the-launchers-home-screen)).
+`app-config.js` sends the entry's client ID as `smartClientId` and its scopes as
+`smartScope`; `app-catalog-web`'s `catalog-registrations.test.ts` holds the two
+together. `?client_id=` on the launch URL or a value saved from the SMART
+Preferences panel still overrides the client ID, for launching from another FHIR
+server.
 
-- apps migration `0007_seed_ohif_viewer_app` registers the `ohif-viewer`
-  app row whose launch URL is the worklist launch above;
-- The authorization server migration `0009_seed_ohif_viewer_client` registers the
-  viewer's public PKCE client with `https://wildflowerhealth.io/ohif-viewer/` as its
-  redirect URI and the read-only scopes the viewer requests;
-  `0010_ohif_viewer_client_fhir_viewer_redirect` repoints that redirect at the
-  `/fhir-viewer` route, and `0016_repair_ohif_viewer_client` seeds the client in
-  that end state on an install that skipped `0009` (it shares its version with
-  another migration). `0029_rekey_ohif_viewer_clients` re-keys it to a
-  random id (`941de68e6b59eb9dcc32df8ede89e636`) and the dev client to another,
-  and apps migration `0020_rekey_ohif_viewer_clients` points the tiles and their
-  launch URLs' `clientId` at them. `0037_add_app_origin_redirect_uris` adds
-  `https://ohif-viewer.wildflowerhealth.io/fhir-viewer` in front of that
-  redirect, and apps migration `0024_launch_apps_from_their_own_origins`
-  moves the tile's launch URL to the viewer's origin.
+The scopes are `patient/` reads of `Patient`, `ImagingStudy` and
+`DocumentReference`, because the viewer shows one person: the token reaches
+only the patient it names, and when the launch names nobody the consent card
+asks who it is for. The image download, `GET /api/dicom/files/{id}`
+(`slices/ohif-server-rust`), takes a `patient/` or `user/` read of
+`DocumentReference` and reads the file with the caller's own token, so the FHIR
+server refuses another patient's file.
 
-`app-config.js` sends that client ID as `smartClientId` and a `smartScope` that
-must stay equal, element for element, to that client's `allowed_scopes` (and to
-the dev client's in `authorization-server-rust/src/seeding.rs`). `?client_id=` on the
-launch URL or a value saved from the SMART Preferences panel still overrides
-the client ID, for launching from another FHIR server.
+A study or file filed under no patient is not shown. The viewer finds studies by
+`ImagingStudy?patient=…` and files by `DocumentReference?patient=…`, so it never
+lists them, and a `patient/` scope could not read them either: a resource with
+no `subject` is in no patient's compartment. The DICOM importer leaves `subject`
+unset when a file's header names no patient.
 
-### Dev row
+### Dev build
 
-A debug build of the host also seeds an `ohif-viewer-dev` row and client
-(`apps-rust/src/dev_seed.rs`, `authorization-server-rust/src/seeding.rs`) on the port
-`dev-app-ports.json` names. `vp run -F @wildflowerhealthio/ohif-viewer-web dev` previews
-`dist/` on that port, and `app-config.js` sends the dev client's ID
-(`f9866f7b1d0d8505dc65ef4f749664b5`) when served from a loopback origin.
-
-Like the other first-party apps' dev rows, this one launches
-`http://localhost:<port>/fhir-viewer?…`, the production launch template against
-the preview origin. The preview server is the sole origin, so the viewer's
-cross-origin behaviour in dev matches production. The dev client's
-`http://localhost:<port>/fhir-viewer` redirect URI is what matches the launch —
-exact-URL, hence the route rather than the root. The tile serves nothing until
-the preview is running.
+`vp run -F @wildflowerhealthio/ohif-viewer-web dev` previews `dist/` on the port
+`dev-app-ports.json` names. Served from a loopback origin, `app-config.js` sends
+a client ID no server holds in advance, so its first sign-in asks the Owner,
+with a warning.
 
 ## Updating the viewer
 

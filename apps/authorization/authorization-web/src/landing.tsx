@@ -2,7 +2,11 @@ import { insecureTargetReason } from '@wildflowerhealthio/authorization-core/sma
 import { AppLandingPage } from '@wildflowerhealthio/branding-react'
 import { withLocalNetworkAccessHint } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { serverPresetGroupsFor } from '@wildflowerhealthio/smart-app-core'
-import { ConnectMenu, IN_PROCESS_SERVER_PRESET_GROUPS } from '@wildflowerhealthio/smart-app-react'
+import {
+  ConnectMenu,
+  ConnectProvider,
+  IN_PROCESS_SERVER_PRESET_GROUPS,
+} from '@wildflowerhealthio/smart-app-react'
 import type { JSX, ReactNode } from 'react'
 
 import type { SignInProblem, SignInStep } from './sign-in.ts'
@@ -43,7 +47,8 @@ const PRESET_GROUPS = [...IN_PROCESS_SERVER_PRESET_GROUPS, ...serverPresetGroups
 
 /**
  * Whether the landing signs in as soon as it opens: `?iss=` names a server
- * this page can reach, and no sign-in to it has just failed.
+ * this page can reach, and no sign-in to it has just failed. `ConnectProvider`
+ * still waits when the reader came Back to this page.
  */
 const shouldSignInOnArrival = (arrival: {
   readonly hasChosenServer: boolean
@@ -82,7 +87,7 @@ function Landing({
         }
 
   /**
-   * The menu's `connect`, for a pick and for the chosen server alike: point
+   * How the page signs in, for a pick and for the chosen server alike: point
    * `?iss=` at the server and leave for its authorization endpoint. Resolves to
    * the problem to show if the sign-in could not start, or `undefined` once the
    * page is leaving.
@@ -107,24 +112,29 @@ function Landing({
       : withLocalNetworkAccessHint(problem.reason, problem.serverUrl, { pageIsSecure })
 
   return (
-    <AppLandingPage app="authorization" aboveFooter={aboveFooter}>
-      <ConnectMenu
-        target="wildflower"
-        presetGroups={PRESET_GROUPS}
-        connect={connect}
-        arrivalProblem={
-          bootSignInProblem === undefined ? undefined : arrivalProblemFor(bootSignInProblem)
-        }
-        chosenServer={chosenServer}
-        // Read once, when the menu mounts: a pick's `?iss=` must not make
-        // the page look newly arrived and start a second sign-in.
-        autoConnect={shouldSignInOnArrival({
+    <ConnectProvider
+      connect={connect}
+      signInOnArrivalTo={
+        shouldSignInOnArrival({
           hasChosenServer: chosenServer !== undefined,
           blockedReason: chosenServer?.blockedReason,
           bootSignInProblem: bootSignInProblem?.reason,
-        })}
-      />
-    </AppLandingPage>
+        })
+          ? arrivalServerUrl
+          : undefined
+      }
+    >
+      <AppLandingPage app="authorization" aboveFooter={aboveFooter}>
+        <ConnectMenu
+          target="wildflower"
+          presetGroups={PRESET_GROUPS}
+          arrivalProblem={
+            bootSignInProblem === undefined ? undefined : arrivalProblemFor(bootSignInProblem)
+          }
+          chosenServer={chosenServer}
+        />
+      </AppLandingPage>
+    </ConnectProvider>
   )
 }
 

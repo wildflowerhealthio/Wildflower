@@ -1,4 +1,6 @@
 export { ConnectMenu, type ConnectMenuProps } from './connect-menu.tsx'
+export { ConnectProvider, type ConnectProviderProps } from './connect-provider.tsx'
+export { LaunchPage } from './launch-page.tsx'
 export {
   DEFAULT_SERVER_PRESET_GROUPS,
   DEFAULT_SERVER_PRESETS,

@@ -368,10 +368,11 @@ describe('SmartAppRoot', () => {
     expect(arrivalProblem()).toContain('Failed to fetch')
   })
 
-  it('should report the authorization server’s own OAuth error return', () => {
+  it('should report the authorization server’s own OAuth error return', async () => {
     // Arrange — the refusal carries a `state`, which must not read as a
     // self-addressed return and make this landing silent.
-    setUrl('/?error=access_denied&error_description=The+user+declined&state=xyz')
+    const state = await arriveFromSignIn(FHIR_SERVER_URL)
+    setUrl(`/?error=access_denied&error_description=The+user+declined&state=${state}`)
 
     // Act
     renderShell({})
@@ -380,14 +381,27 @@ describe('SmartAppRoot', () => {
     expect(arrivalProblem()).toContain('The user declined')
   })
 
+  it('should repeat nothing of an error return that answers no sign-in this tab started', () => {
+    // Arrange — a link anyone could have written
+    setUrl('/?error=access_denied&error_description=Call+this+number&state=xyz')
+
+    // Act
+    renderShell({})
+
+    // Assert
+    expect(arrivalProblem()).toBe(
+      'A sign-in came back with an error, but it is not one this page is waiting for. Connect again.'
+    )
+  })
+
   it('should take every retained sign-in request on a refusal, and scrub it', async () => {
     // Arrange — a sign-in and a self-addressed sign-in both left requests
-    await arriveFromSignIn(FHIR_SERVER_URL)
+    const state = await arriveFromSignIn(FHIR_SERVER_URL)
     window.sessionStorage.setItem(
       RETAINED_SELF_ADDRESSED_SIGN_IN_REQUEST_KEY,
       '{"expectedState":"o","fhirBaseUrl":"x"}'
     )
-    setUrl('/?error=access_denied&error_description=The+user+declined&state=xyz&utm=kept')
+    setUrl(`/?error=access_denied&error_description=The+user+declined&state=${state}&utm=kept`)
 
     // Act
     renderShell({})
@@ -511,7 +525,7 @@ describe('SmartAppRoot on a launch', () => {
       )
     })
 
-    it('should show the launch page, naming the app, with no dialog', async () => {
+    it('should show the launch page, with no dialog', async () => {
       // Arrange
       setUrl(`/${EHR_LAUNCH}`)
 
@@ -519,7 +533,7 @@ describe('SmartAppRoot on a launch', () => {
       renderShell({ app: 'importer' })
 
       // Assert — the launch page alone: no dialog, no app, no connect menu
-      expect(screen.getByText(`Launching ${APP_DESCRIPTIONS.importer.name}…`)).toBeDefined()
+      expect(screen.getByText('Loading…')).toBeDefined()
       expect(screen.getByRole('link', { name: 'Wildflower, home' })).toBeDefined()
       expect(openDialog()).toBeNull()
       expect(screen.queryByTestId('app')).toBeNull()
@@ -702,7 +716,7 @@ describe('SmartAppRoot on a launch', () => {
 
     // Assert — the dialog alone, and the launch not yet spent
     expect(openDialog()).not.toBeNull()
-    expect(screen.queryByText(`Launching ${APP_DESCRIPTIONS.importer.name}…`)).toBeNull()
+    expect(screen.queryByText('Loading…')).toBeNull()
     expect(redirectForLaunchRequestSpy).not.toHaveBeenCalled()
 
     // Act
@@ -713,7 +727,7 @@ describe('SmartAppRoot on a launch', () => {
       expect(discoveryRequests()).toHaveLength(1)
     })
     expect(redirectForLaunchRequestSpy).toHaveBeenCalledTimes(1)
-    expect(screen.getByText(`Launching ${APP_DESCRIPTIONS.importer.name}…`)).toBeDefined()
+    expect(screen.getByText('Loading…')).toBeDefined()
     expect(initConsentedTelemetryMock.mock.calls[0]?.[0].tags).toStrictEqual({
       app: TELEMETRY.app,
       launch: 'launching',
@@ -1178,9 +1192,9 @@ function tokenRequests(): string[] {
 /**
  * Put the page where a sign-in to `serverUrl` returns: start one for real (its
  * navigation stubbed out), then land on the app root with the code and state
- * the authorization server would send back.
+ * the authorization server would send back. Returns that state.
  */
-async function arriveFromSignIn(serverUrl: string): Promise<void> {
+async function arriveFromSignIn(serverUrl: string): Promise<string> {
   const assign = vi.fn<(url: string) => void>()
   vi.stubGlobal('location', Object.assign(new URL(window.location.href), { assign }))
   await Effect.runPromise(
@@ -1201,6 +1215,7 @@ async function arriveFromSignIn(serverUrl: string): Promise<void> {
   const state = new URL(assign.mock.calls[0]?.[0] ?? '').searchParams.get('state') ?? ''
   setUrl(`/?code=abc&state=${state}`)
   fakeServer.requestedUrls.length = 0
+  return state
 }
 
 /** Completes the sign-in under the app's gate, and records the client it was provided. */

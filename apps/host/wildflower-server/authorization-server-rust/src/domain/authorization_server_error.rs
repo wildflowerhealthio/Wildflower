@@ -68,6 +68,14 @@ pub enum AuthorizationServerError {
         /// The server-defined client the caller named.
         client_id: String,
     },
+    /// The client is one the host ensures at every boot (the Launcher's, the
+    /// Authorization app's) — the registration endpoint's **403**: it can't
+    /// register over one or delete one, so the Owner's way in stays. Nothing
+    /// is written when it is raised.
+    HostEnsuredClient {
+        /// The host-ensured client the caller named.
+        client_id: String,
+    },
     /// The caller asked the registration endpoint to delete its own client —
     /// a **403**: an app can't delete itself into a "new app" warning.
     /// Nothing is written when it is raised.
@@ -148,6 +156,31 @@ pub enum AuthorizationServerError {
         /// The authorization request the Owner approved.
         id: String,
     },
+    /// The Owner approved an authorization-code consent that would give
+    /// somebody `patient/` access beyond what the approval names (see
+    /// [`would_widen_patient_access`](crate::domain::grant::AuthorizationCodeGrant::would_widen_patient_access)),
+    /// without acknowledging it — the consent approve surface's **409**. The
+    /// card must show who would receive what and send
+    /// `acknowledgedPatientAccessWidening: true`. Nothing is written when it
+    /// is raised.
+    PatientAccessWideningNotAcknowledged {
+        /// The authorization request the Owner approved.
+        id: String,
+    },
+    /// The Owner approved a consent, in either flow, whose token is for a
+    /// patient outside the limit the same approval names — the approve
+    /// surfaces' **409**. Nothing is written when it is raised.
+    PatientOutsideApprovedLimit {
+        /// The patient the approval names its token for.
+        patient: String,
+    },
+    /// The Owner approved a `patient/` scope, in either flow, without naming
+    /// the patient the token is for, so it would reach nobody — the approve
+    /// surfaces' **409**. Nothing is written when it is raised.
+    PatientNotNamed {
+        /// The `patient/` scopes the approval would grant.
+        patient_scopes: Vec<String>,
+    },
     /// An infrastructure failure in the backing store (a lock, query, or
     /// mapping error) — opaque to clients: the HTTP layer logs `context` +
     /// `source` and answers an empty 500. The cause is captured as text so
@@ -188,6 +221,12 @@ impl std::fmt::Display for AuthorizationServerError {
                 write!(
                     f,
                     "the server-defined client {client_id} cannot be registered over or deleted"
+                )
+            }
+            AuthorizationServerError::HostEnsuredClient { client_id } => {
+                write!(
+                    f,
+                    "the host-ensured client {client_id} cannot be registered over or deleted"
                 )
             }
             AuthorizationServerError::OwnClient { client_id } => {
@@ -233,6 +272,23 @@ impl std::fmt::Display for AuthorizationServerError {
                 write!(
                     f,
                     "consent {id} was approved for a patient other than the one its launch binds"
+                )
+            }
+            AuthorizationServerError::PatientAccessWideningNotAcknowledged { id } => {
+                write!(
+                    f,
+                    "consent {id} would give patients beyond those it was approved for more \
+                     access, without acknowledging it"
+                )
+            }
+            AuthorizationServerError::PatientOutsideApprovedLimit { .. } => {
+                f.write_str("the approval's token is for a patient outside the limit it approves")
+            }
+            AuthorizationServerError::PatientNotNamed { patient_scopes } => {
+                write!(
+                    f,
+                    "the approval grants {} and names no patient for its token",
+                    patient_scopes.join(" ")
                 )
             }
             AuthorizationServerError::Infrastructure { context, source } => {

@@ -132,7 +132,7 @@ The DS is **tundra-css**-styled. Token + utility-class source: `node_modules/tun
 - Text: `text-body-{1..4}`, `text-label-{1..4}`.
 - Inputs: `input-{1..4}` (apps use `input-2`). Checkboxes/radios: `checkbox-{1..4}`, `radio-{1..4}` on the `<input>`.
 - Buttons: `.button`, filled/outline variants; accents `accent-{red,blue,green,…}` / `app-{color}` to repoint the `--app-accent-*` chain.
-- Dark mode: `:root[data-color-scheme='dark']` attribute (set in JS), not `prefers-color-scheme`.
+- Dark mode: `:root[data-color-scheme='dark']` attribute (set in JS), not `prefers-color-scheme`, which picks only the page canvas until the attribute is set.
 - *(Superseded — the DS now ships Atkinson Hyperlegible; see the top section.)* No custom `@font-face` anywhere — tundra uses system font stacks + `--font-size-*`/`--font-weight-*` tokens. No fonts to ship; `fonts/` is empty by design (not a `[FONT_MISSING]` to chase).
 
 ## Component-specific findings

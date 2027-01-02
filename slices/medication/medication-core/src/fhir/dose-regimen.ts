@@ -15,13 +15,22 @@ import { regimenEndOf, regimenStartOf } from './regimen-period.ts'
  */
 
 /**
- * `MedicationRequest.status` codes that never yield a regimen: the order was
- * never in effect (`cancelled`, `entered-in-error`), is not yet one (`draft`),
- * or cannot be placed in time (`unknown`).
+ * `MedicationRequest.status` codes meaning the order is to be disregarded: it
+ * was withdrawn before it took effect (`cancelled`) or should not have been
+ * recorded (`entered-in-error`).
  */
-const EXCLUDED_REGIMEN_STATUSES: ReadonlySet<MedicationRequest.Type['status']> = new Set([
+const RETRACTED_REQUEST_STATUSES: ReadonlySet<MedicationRequest.Type['status']> = new Set([
   'cancelled',
   'entered-in-error',
+])
+
+/**
+ * `MedicationRequest.status` codes that never yield a regimen: the order is
+ * retracted ({@link RETRACTED_REQUEST_STATUSES}), is not yet one (`draft`), or
+ * cannot be placed in time (`unknown`).
+ */
+const EXCLUDED_REGIMEN_STATUSES: ReadonlySet<MedicationRequest.Type['status']> = new Set([
+  ...RETRACTED_REQUEST_STATUSES,
   'draft',
   'unknown',
 ])
@@ -58,16 +67,19 @@ interface DoseRegimen extends Dose {
 
 /**
  * Where one request lands in {@link medicationRequestsToDoseRegimens}: a
- * `Regimen`, `Undated` (a usable status and dose but no start), or `Dropped`
- * (an excluded status, or no readable dose).
+ * `Regimen`, `Undated` (a usable status and dose but no start), `Retracted` (a
+ * status in {@link RETRACTED_REQUEST_STATUSES}), or `Dropped` (any other
+ * excluded status, or no readable dose).
  */
 type RegimenDisposition =
   | { readonly _tag: 'Regimen'; readonly regimen: DoseRegimen }
   | { readonly _tag: 'Undated' }
+  | { readonly _tag: 'Retracted' }
   | { readonly _tag: 'Dropped' }
 
 /** Sort one request into a regimen or the counter it moves — see {@link RegimenDisposition}. */
 const regimenDispositionOf = (request: MedicationRequestWithId): RegimenDisposition => {
+  if (RETRACTED_REQUEST_STATUSES.has(request.status)) return { _tag: 'Retracted' }
   if (EXCLUDED_REGIMEN_STATUSES.has(request.status)) return { _tag: 'Dropped' }
   const regimenDose = regimenDoseOf(request)
   if (regimenDose === null) return { _tag: 'Dropped' }
@@ -106,16 +118,18 @@ interface DoseRegimenBatch {
   readonly regimens: readonly DoseRegimen[]
   /** Requests with a plottable status and dose but no start to place them at. */
   readonly undated: number
+  /** Requests whose own status says to disregard them: cancelled, or entered in error. */
+  readonly retracted: number
   /**
-   * Requests that contribute nothing: an excluded status, or no readable dose —
-   * none stated and no supply to amortize.
+   * The other requests that contribute nothing: a draft or unknown status, or
+   * no readable dose — none stated and no supply to amortize.
    */
   readonly dropped: number
 }
 
 /**
  * Read a bundle's worth of requests as {@link DoseRegimen}s, counting what
- * cannot be read so the UI can say so rather than silently shrinking. Every
+ * yields none so the UI can say so rather than silently shrinking. Every
  * request moves at most one counter.
  */
 const medicationRequestsToDoseRegimens = (
@@ -123,6 +137,7 @@ const medicationRequestsToDoseRegimens = (
 ): DoseRegimenBatch => {
   const regimens: DoseRegimen[] = []
   let undated = 0
+  let retracted = 0
   let dropped = 0
   for (const request of requests) {
     const disposition = regimenDispositionOf(request)
@@ -133,12 +148,15 @@ const medicationRequestsToDoseRegimens = (
       case 'Undated':
         undated += 1
         break
+      case 'Retracted':
+        retracted += 1
+        break
       case 'Dropped':
         dropped += 1
         break
     }
   }
-  return { regimens, undated, dropped }
+  return { regimens, undated, retracted, dropped }
 }
 
 export {

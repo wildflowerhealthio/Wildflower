@@ -2,17 +2,21 @@
 //! as the FHIR R4 backend. It opens a sqlite store, serves HFS's Axum router
 //! at the server's root (FHIR base = origin), overrides the SMART discovery doc with a
 //! SMART-App-Launch-shaped one, serves its own instance-level `$everything`,
-//! mounts HFS's web UI at `/ui` with its sign-in against the authorization server,
+//! adds HALO's `$set-context`, which mints a SMART App Launch, and lists it in
+//! the CapabilityStatement, mounts HFS's web UI at `/ui` with its sign-in against the authorization server,
 //! (optionally) wires HFS's bearer-JWT auth + SMART v2 scope policy through
 //! the host's access-token verifier, run in process, and stores the Owner
 //! `Person` when the host asks.
 
 mod auth;
 mod bulk_export;
+mod capability_statement;
 mod config;
 mod delegate;
 mod owner_person;
 mod patient_everything;
+mod patientless_read;
+mod set_context;
 mod smart_configuration;
 
 use std::convert::Infallible;
@@ -23,7 +27,7 @@ use anyhow::Context;
 use axum::extract::{DefaultBodyLimit, Request};
 use axum::http::Method;
 use axum::response::IntoResponse;
-use axum::routing::{get, Route, Router};
+use axum::routing::{get, post, Route, Router};
 use helios_auth::{LoginConfig, SessionStore};
 use helios_persistence::backends::local_fs::LocalFsOutputStore;
 use helios_persistence::backends::sqlite::{SqliteBackend, SqliteBackendConfig};
@@ -32,17 +36,27 @@ use helios_persistence::tenant::{TenantContext, TenantId, TenantPermissions};
 use helios_rest::fhir_types::is_valid_resource_type;
 use helios_rest::{create_app_with_auth_bulk_and_settings, ServerConfig};
 use tower::{Layer, Service};
+use tower_http::compression::CompressionLayer;
 use wildflowerhealthio_scopes::{Permission, Scope};
 
 use crate::auth::{build_auth, ui_session_token_provider};
 use crate::bulk_export::bulk_export_bundle;
+use crate::capability_statement::{capability_statement_handler, CapabilityStatementState};
 use crate::patient_everything::{patient_everything_handler, EverythingState};
+use crate::patientless_read::mark_patientless_read;
+use crate::set_context::{
+    set_context_handler, set_context_method_not_allowed, SetContextState,
+    MAX_SET_CONTEXT_BODY_BYTES,
+};
 use crate::smart_configuration::{smart_configuration_handler, SmartConfigState};
 
 pub use crate::auth::{AccessTokenVerifier, AccessTokenVerifyError, VerifiedAccessToken};
 pub use crate::bulk_export::BulkExportWorker;
 pub use crate::config::FhirR4Config;
 pub use crate::owner_person::OWNER_PERSON_ID;
+pub use crate::set_context::software_id_launch_minter::{
+    SoftwareIdLaunchMinter, SoftwareIdLaunchRefusal,
+};
 
 const MAX_FHIR_BODY_BYTES: usize = 1024 * 1024 * 1024; // 1 GiB
 
@@ -154,7 +168,7 @@ fn sql_export_dir(bulk_export_dir: &Path) -> anyhow::Result<String> {
 /// Build the FHIR R4 [`Router`], opening the sqlite backend and initializing
 /// its schema.
 ///
-/// The router serves HFS at the root with two overrides mounted ahead of it:
+/// The router serves HFS at the root with four overrides mounted ahead of it:
 /// - `/.well-known/smart-configuration` is handled locally so we can
 ///   advertise the SMART App Launch grant + the authorization server's authorize/token URLs,
 ///   which HFS's built-in (Backend-Services-shaped) discovery doc doesn't.
@@ -162,18 +176,28 @@ fn sql_export_dir(bulk_export_dir: &Path) -> anyhow::Result<String> {
 ///   `$everything` operation in place of HFS's, by delegating back into HFS's
 ///   `read` + indexed `subject=` searches in-process (see
 ///   [`patient_everything`]).
+/// - `POST /$set-context` implements HALO's `$set-context`, minting each
+///   launch through `software_id_launch_minter` (see [`set_context`]).
+/// - `GET /metadata` is HFS's CapabilityStatement, read from HFS in-process,
+///   with `$set-context` added to its operations (see
+///   [`capability_statement`]). Any other method, and `/metadata/`, still
+///   reach HFS.
+///
+/// Every other request goes to HFS as it came, one that reads a medicine,
+/// practitioner or organization by id being marked on the way so that a
+/// `patient/` scope can read it (see [`patientless_read`]).
 ///
 /// When `access_token_verifier` is `Some`, HFS auth is enabled: each bearer
 /// is verified through it, in process (signature, expiry, `iss` and `aud`,
 /// revocation), its SMART v2 scopes are parsed, and each FHIR operation is
 /// gated against them.
 /// `None` leaves HFS open, relying on whatever wraps this router from outside
-/// (e.g. the host's bearer gate). The discovery override and
-/// HFS's `/metadata` remain unauthenticated per the SMART spec — see
+/// (e.g. the host's bearer gate). The discovery and CapabilityStatement
+/// overrides remain unauthenticated per the SMART spec — see
 /// [`UNAUTHENTICATED_FHIR_PATHS`].
 ///
 /// `fhir_api_gate` is the host's bearer gate, layered over the FHIR API (HFS
-/// and both overrides) and not over the web UI: HFS sends a visitor without a
+/// and the four overrides) and not over the web UI: HFS sends a visitor without a
 /// session to its sign-in, which a bearer gate would refuse outright. The UI
 /// is mounted over the gated API, so every `/ui/…` path (an unknown one gets
 /// the UI's not-found page) passes by route, behind HFS's own session check,
@@ -184,6 +208,10 @@ fn sql_export_dir(bulk_export_dir: &Path) -> anyhow::Result<String> {
 /// front of this router): the UI's login runs against it, and HFS takes a
 /// request from the server's origin carrying its session cookie and no
 /// `Authorization` as the session's bearer.
+///
+/// `software_id_launch_minter` mints the launches `$set-context` answers: in
+/// the app, the host's adapter over the authorization server's launch
+/// contexts.
 ///
 /// HFS's `base_url`, the prefix of every URL it emits (Bundle links,
 /// `fullUrl`s, `Location`), is [`FhirR4Config::public_origin`]'s FHIR base, so a
@@ -198,6 +226,7 @@ fn sql_export_dir(bulk_export_dir: &Path) -> anyhow::Result<String> {
 pub fn setup_fhir_r4<Gate>(
     config: &FhirR4Config,
     access_token_verifier: Option<Arc<dyn AccessTokenVerifier>>,
+    software_id_launch_minter: Arc<dyn SoftwareIdLaunchMinter>,
     ui_sessions: Arc<SessionStore>,
     fhir_api_gate: Gate,
 ) -> anyhow::Result<FhirR4Routers>
@@ -296,9 +325,10 @@ where
         Some(ui_settings_store.clone()),
     );
 
-    // Specific routes win over fallback: our SMART App Launch discovery doc and
-    // the `$everything` operation intercept their paths; every other FHIR path
-    // falls through to HFS.
+    // Specific routes win over fallback: our SMART App Launch discovery doc,
+    // the `$everything` and `$set-context` operations and the
+    // CapabilityStatement intercept their paths; every other FHIR path falls
+    // through to HFS.
     let smart_config_route = Router::new()
         .route(
             "/.well-known/smart-configuration",
@@ -319,10 +349,39 @@ where
             fhir_base: server_origin.clone(),
         });
 
+    // `$set-context` reads a small `Parameters`, so it takes a small body,
+    // not the API's bulk-sized one, and answers any method but `POST` `405`.
+    let set_context_route = Router::new()
+        .route(
+            "/$set-context",
+            post(set_context_handler).fallback(set_context_method_not_allowed),
+        )
+        .layer(DefaultBodyLimit::max(MAX_SET_CONTEXT_BODY_BYTES))
+        .with_state(SetContextState {
+            software_id_launch_minter,
+            fhir_base: server_origin.clone(),
+        });
+
+    // The CapabilityStatement is HFS's, read in-process, so it holds a clone
+    // of `hfs_router` too; any method but `GET` (and `HEAD`) is HFS's still.
+    // HFS compresses what it answers; the override reads HFS's statement
+    // uncompressed, so it compresses its own answer the same way.
+    let capability_statement_route = Router::new()
+        .route(
+            "/metadata",
+            get(capability_statement_handler).fallback_service(hfs_router.clone()),
+        )
+        .layer(CompressionLayer::new())
+        .with_state(CapabilityStatementState {
+            hfs_router: hfs_router.clone(),
+        });
+
     let hfs_router_for_delegation = hfs_router.clone();
     let fhir_api = smart_config_route
         .merge(patient_everything_route)
-        .fallback_service(hfs_router)
+        .merge(set_context_route)
+        .merge(capability_statement_route)
+        .fallback_service(hfs_router.layer(axum::middleware::from_fn(mark_patientless_read)))
         .layer(DefaultBodyLimit::max(MAX_FHIR_BODY_BYTES))
         .layer(fhir_api_gate);
 

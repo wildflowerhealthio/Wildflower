@@ -10,6 +10,8 @@
 //!
 //! [SMART App State]: https://hl7.org/fhir/smart-app-launch/STU2.1/app-state.html
 
+mod support;
+
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -24,6 +26,8 @@ use wildflowerhealthio_fhir_r4::{
     setup_fhir_r4, ui_login_config, AccessTokenVerifier, AccessTokenVerifyError, FhirR4Config,
     FhirR4Routers, VerifiedAccessToken, OWNER_PERSON_ID,
 };
+
+use support::NoRegisteredApps;
 
 /// The base HFS answers as.
 const FHIR_BASE: &str = "https://fhir.example";
@@ -79,6 +83,7 @@ fn build_routers(
     let routers = setup_fhir_r4(
         &config,
         access_token_verifier,
+        Arc::new(NoRegisteredApps),
         ui_sessions,
         tower::layer::util::Identity::new(),
     )
@@ -939,6 +944,7 @@ impl AccessTokenVerifier for ClientAndScopeAsToken {
             jti: None,
             expires_at: chrono::DateTime::from_timestamp(4_000_000_000, 0).expect("a time"),
             scope: Some(scope.to_owned()),
+            patient: None,
         })
     }
 }
@@ -1051,7 +1057,7 @@ async fn reach_of(router: &Router, scope: &str) -> Reach {
 /// HFS gates `Basic` by SMART v2 scope like any other type, and nothing else
 /// stands in front of it: state one client stored is reached by another
 /// client's token on its scope alone, so a wildcard scope reaches every app's
-/// state. The tokens name no patient, so a `patient/` scope reaches nothing,
+/// state. These tokens name no patient, so a `patient/` scope reaches nothing,
 /// and HFS refuses a scope narrowed to one state code (`?code=`) outright.
 #[tokio::test]
 async fn what_each_scope_reaches_of_another_client_s_state() {

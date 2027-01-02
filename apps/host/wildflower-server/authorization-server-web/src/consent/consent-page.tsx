@@ -1,9 +1,9 @@
 import { HttpApiError, HttpClientError } from '@effect/platform'
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
 import { OAuthConsent } from '@wildflowerhealthio/authorization-core/http-api-definition'
 import {
-  consentAsksForPatient,
+  consentListsPatients,
   oauthConsentMutationOptions,
   OAuthConsentCard,
   type AuthorizationRouterContext,
@@ -11,7 +11,6 @@ import {
   type OAuthConsentResource,
   type OAuthConsentResult,
 } from '@wildflowerhealthio/authorization-react'
-import { useDebouncedCallback } from '@wildflowerhealthio/react-kitchen-sink'
 import { ErrorBanner, PageLoading } from '@wildflowerhealthio/react-tundraish'
 import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Effect, Match, Option, Schema } from 'effect'
@@ -19,11 +18,9 @@ import { useEffect, useState, type JSX } from 'react'
 
 import { followableClientCallback } from '../client-callback.ts'
 import { DecidedThenBack } from '../decided-then-back.tsx'
-import { searchPatientsByName } from './patient-search.ts'
+import { useLaunchPatientNameRead } from '../use-launch-patient-name-read.ts'
+import { usePatientSearch } from '../use-patient-search.ts'
 import styles from './consent-page.module.css'
-
-/** How long the name search waits after the last keystroke before it asks the server. */
-const PATIENT_SEARCH_DELAY_MS = 300
 
 /** What the page says when reading the request failed some other way. */
 const REQUEST_UNREADABLE =
@@ -135,8 +132,9 @@ const askOwner = (
  * @remarks
  * Everything goes through `runAuthed` on the browser session: the
  * consent read and the decision through the authorization API, and the
- * patient search through FHIR `GET /Patient`, so the search lists exactly the
- * patients the Owner's token may read.
+ * patients through FHIR: the search through `GET /Patient`, so it lists
+ * exactly the patients the Owner's token may read, and the patient a launch
+ * names through `GET /Patient/{id}`.
  */
 const ConsentPage = ({
   requestId,
@@ -240,8 +238,10 @@ interface DecidableConsentProps {
 }
 
 /**
- * The card for a consent this browser can decide, with the patient search the
- * card shows when the request asks for a patient.
+ * The card for a consent this browser can decide. When the launch names the
+ * patient, the card is given their name, read by id; and, when it can list
+ * them (`consentListsPatients`), the server's patients. A reader who can't
+ * allow the request is shown no patient, so none is read.
  */
 const DecidableConsent = ({
   consent,
@@ -250,33 +250,26 @@ const DecidableConsent = ({
   onDone,
   onAskOwner,
 }: DecidableConsentProps): JSX.Element => {
-  const asksForPatient = consentAsksForPatient(consent)
-  const [patientName, setPatientName] = useState('')
-  const [searchedName, setSearchedName] = useState('')
-  const searchName = useDebouncedCallback(setSearchedName, PATIENT_SEARCH_DELAY_MS)
-  const patientsQuery = useQuery({
-    queryKey: ['consent-page', 'patients', searchedName],
-    queryFn: () => runAuthed(searchPatientsByName(searchedName)),
-    enabled: asksForPatient,
-    // Keep the last matches on screen while the next search is in flight.
-    placeholderData: keepPreviousData,
+  const { launchBoundPatient } = consent
+  // The card shows a patient, listed or named, only to a reader who can
+  // allow the request; for any other, no patient is read.
+  const showsPatient = consent.missingApprovalScopes.length === 0
+  const { patients, patientSearch } = usePatientSearch({
+    runAuthed,
+    enabled: showsPatient && consentListsPatients(consent),
+  })
+  const launchPatientName = useLaunchPatientNameRead({
+    runAuthed,
+    launchBoundPatient,
+    enabled: showsPatient,
   })
   return (
     <OAuthConsentCard
       consent={consent}
       consentMutation={consentMutation}
-      patients={{
-        options: patientsQuery.data ?? [],
-        loading: asksForPatient && patientsQuery.isLoading,
-        error: patientsQuery.error,
-      }}
-      patientSearch={{
-        name: patientName,
-        onNameChange: (name) => {
-          setPatientName(name)
-          searchName.call(name)
-        },
-      }}
+      patients={patients}
+      patientSearch={patientSearch}
+      launchPatientName={launchPatientName}
       onDone={onDone}
       onAskOwner={onAskOwner}
     />

@@ -118,6 +118,16 @@ The first-party apps' clients are written by SQL migrations, and every later cha
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/grant_store.rs tests::an_install_already_at_0053_gains_the_derivation_client}}
 
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/grant_store.rs tests::an_install_already_at_0055_keeps_each_software_id_to_one_client}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/grant_store.rs tests::an_install_already_at_0058_is_given_the_app_catalog_and_keeps_its_choices}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/grant_store.rs tests::an_install_already_at_0058_that_met_the_app_catalog_is_still_upgraded}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/grant_store.rs tests::an_install_already_at_0059_keeps_a_data_app_signed_in_for_ten_days}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/grant_store.rs tests::an_install_already_at_0060_turns_each_grant_s_patient_into_its_limit}}
+
 #### Reshaping tables
 
 A table whose shape changes is rebuilt, and every row an install could hold is carried across. The last three of these shape what the [Authorization Requests](<Authorization Requests Explanation.md>) and [Browser Sessions](<Browser Sessions Explanation.md>) pages describe: the session kinds' names, the limited page's own status, and the split of one request table into one per flow.

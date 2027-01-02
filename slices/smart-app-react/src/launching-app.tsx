@@ -1,4 +1,3 @@
-import { APP_DESCRIPTIONS, type AppSectionId } from '@wildflowerhealthio/branding-core'
 import {
   appRootRedirectUri,
   type RootArrival,
@@ -29,14 +28,11 @@ const isLoadedByBackOrForward = (): boolean =>
  * restores it from the back-forward cache or loads it afresh.
  */
 function LaunchingApp({
-  app,
   registration,
   launchRequest,
   basepath,
   replaceLocation,
 }: {
-  /** Which app this is, named on the launch page. */
-  readonly app: AppSectionId
   /** The app's SMART registration, which the launch signs in as. */
   readonly registration: SmartRegistration
   readonly launchRequest: Data.TaggedEnum.Value<RootArrival, 'LaunchRequest'>
@@ -70,7 +66,7 @@ function LaunchingApp({
     }
   }, [basepath, replaceLocation])
 
-  return <LaunchPage message={`Launching ${APP_DESCRIPTIONS[app].name}…`} />
+  return <LaunchPage />
 }
 
 export { LaunchingApp }

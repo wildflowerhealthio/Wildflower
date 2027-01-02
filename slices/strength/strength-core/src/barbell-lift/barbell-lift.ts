@@ -58,27 +58,23 @@ const isBarbellLift = (
   )
 }
 
-// Each `Either.getOrThrow` below unwraps a make over the common bar and plates
-// of the load's own unit, which it refuses only in another unit, so it can
-// only fire if those constants are broken: a defect, not an input error.
+// `Either.getOrThrow` here unwraps a make over the common bar of the load's
+// own unit, which it refuses only in another unit, so it can only fire if
+// that constant is broken: a defect, not an input error.
 
-/** How the common bar is loaded to `load` with the common plates of its unit. */
+/** How the common bar of `load`'s unit is loaded to `load`. */
 const commonBarLoadingOf = (load: Load.Type): BarLoading.Type =>
-  Either.getOrThrow(
-    BarLoading.make({
-      availablePlates: BarLoading.AvailablePlates.COMMON[Load.unitOf(load)],
-      bar: BarLoading.COMMON_BAR[Load.unitOf(load)],
-      load,
-    })
-  )
-
-/** The smallest change the common plates of `unit` make to a load: a pair of the lightest. */
-const commonLoadStepOf = (unit: Load.Unit): number =>
-  2 * Math.min(...BarLoading.AvailablePlates.COMMON[unit].plates.map(({ weight }) => weight))
+  Either.getOrThrow(BarLoading.make({ bar: BarLoading.COMMON_BAR[Load.unitOf(load)], load }))
 
 /**
- * How the bar is loaded for a planned exercise's load, from the common bar
- * and plates of its unit; `None` for an exercise that is not a barbell lift.
+ * The step each unit's warm-up loads are rounded down to: 5 lb and 2.5 kg,
+ * a pair of the lightest plates a gym commonly has.
+ */
+const WARM_UP_LOAD_STEP: { readonly [U in Load.Unit]: number } = { '[lb_av]': 5, kg: 2.5 }
+
+/**
+ * How the bar is loaded for a planned exercise's load, on the common bar of
+ * its unit; `None` for an exercise that is not a barbell lift.
  */
 const barLoadingOf = ({
   exerciseRequest,
@@ -90,8 +86,8 @@ const barLoadingOf = ({
 
 /**
  * The warm-up sets before a planned exercise's work sets, lightest first, on
- * the common bar with the common plates of its unit: {@link WarmUpSet.before}
- * in steps of their lightest pair, so the plates make every one exactly.
+ * the common bar of its unit: {@link WarmUpSet.before} in steps of
+ * {@link WARM_UP_LOAD_STEP}.
  *
  * @returns The sets; none when the load is near the bar, and none for an
  *   exercise not known to warm up from the empty bar, which is the
@@ -116,7 +112,7 @@ const warmUpSetsOf = ({
     Either.getOrThrow(
       WarmUpSet.before({
         bar: BarLoading.COMMON_BAR[unit],
-        loadStep: commonLoadStepOf(unit),
+        loadStep: WARM_UP_LOAD_STEP[unit],
         workLoad,
       })
     ),

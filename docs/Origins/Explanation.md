@@ -46,7 +46,7 @@ Every request is served at the server's origin, `https://<domain>`, the
 public origin the server builds from its domain at startup
 (`wildflower_server.rs`). Each consumer is handed it in its config and reads
 it from there, never from the request: the authorization server's redirects
-and device verification URI, FHIR R4's links, the apps slice's launch URLs,
+and device verification URI, FHIR R4's links, each launched app's `iss`,
 and the unmatched-route `404`'s link to the launcher. A request's `Host`
 names no origin, and the tunnel front drops any `Forwarded` it carries. A
 slice's router driven directly, as its tests do, is answered the same way.
@@ -129,8 +129,8 @@ tunnel.
 
 ### Every launch names the public origin
 
-The apps slice resolves every app's `{origin}` to the same public origin, from
-its config, whoever asked for the launch: the app reaches the FHIR server from
+The launcher sends every app the FHIR base it is signed in to, the public
+origin, as `iss`, whoever asked for the launch: the app reaches the FHIR server from
 off the device. The launch doesn't consult the tunnel.
 
 ### Reachability is checked at the public origin

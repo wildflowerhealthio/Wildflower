@@ -33,8 +33,7 @@ type Row<K extends Scope.MultiScope.Kind> = {
 type Options = {
   /**
    * Offer the `*` wildcard row where the mode allows it: always in open mode, and in
-   * request mode only when the app itself requested a wildcard scope at this exact
-   * context (`patient/*.…` shows the `*` row in the patient section only).
+   * request mode only when a wildcard scope is grantable at this context, or granted there.
    */
   readonly includeWildcard?: boolean
 }
@@ -77,11 +76,13 @@ const build = <K extends Scope.MultiScope.Kind>(
   // (granting it stays within the envelope — without it, a requested wildcard could
   // never be granted as such). Measured against the grantable `available` envelope
   // (= `requested` in clamped mode) with context *coverage*, so a `system/*` allowance
-  // also offers the `*` row in the patient section it covers.
+  // also offers the `*` row in the patient section it covers. A `*` scope already
+  // granted here always has its row, so that it can be seen and turned off.
   const wildcardOffered =
     includeWildcard &&
     wildcardResource !== undefined &&
     (scopeRequest === null ||
+      stored.has(wildcardResource.serialize()) ||
       Scope.MultiScope.partition(ScopeRequest.availableOf(scopeRequest), configuration.id).some(
         (scope) => scope.context.covers(context) && scope.hasResource(wildcardResource)
       ))

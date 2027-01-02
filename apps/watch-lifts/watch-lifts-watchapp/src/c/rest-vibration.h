@@ -5,7 +5,7 @@
 #include "session.h"
 #include "workouts.h"
 
-// The one vibration, two short pulses, at the moment the lifter whose turn it
+// The one vibration, three long pulses, at the moment the lifter whose turn it
 // is has rested enough (rest_vibration_at): from a timer while the app runs,
 // and from a wakeup, which starts the app again, when it was left.
 

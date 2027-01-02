@@ -16,15 +16,6 @@ interface RegistrationWarningProps {
   readonly onAcknowledgeChange: (acknowledged: boolean) => void
 }
 
-/** `redirectUri`'s origin, or the raw string if it doesn't parse as a URL. */
-const originOf = (redirectUri: string): string => {
-  try {
-    return new URL(redirectUri).origin
-  } catch {
-    return redirectUri
-  }
-}
-
 /**
  * A scope's plain-language label when it's a known (flag) scope — the same copy
  * `ScopePicker` shows — falling back to the raw wire string for resource and
@@ -34,13 +25,6 @@ const scopeLabel = (raw: string): string => {
   const parsed = Scope.parse(raw)
   return parsed.kind === 'known' ? parsed.plainExplanation() : raw
 }
-
-const RedirectDetail = ({ redirectUri }: { readonly redirectUri: string }): JSX.Element => (
-  <>
-    <code className={styles['origin']}>{originOf(redirectUri)}</code>
-    <code className={styles['fullUri']}>{redirectUri}</code>
-  </>
-)
 
 /**
  * The trust-on-first-use warning callout shown above the `ScopePicker` when a
@@ -72,15 +56,15 @@ const RegistrationWarning = ({
       {registration.status === 'new' ? (
         <p className={styles['body']}>
           <code>{clientId}</code> is not a registered app. Approving will register it, along with
-          the redirect address <RedirectDetail redirectUri={redirectUri} />, using the scopes you
-          grant below.
+          the redirect address <code className={styles['redirectAddress']}>{redirectUri}</code>,
+          using the scopes you grant below.
         </p>
       ) : (
         <>
           {registration.redirectUriIsNew ? (
             <p className={styles['body']}>
               This app is asking to redirect to a new address it hasn't used before:{' '}
-              <RedirectDetail redirectUri={redirectUri} />
+              <code className={styles['redirectAddress']}>{redirectUri}</code>
             </p>
           ) : null}
           {registration.newScopes.length > 0 ? (

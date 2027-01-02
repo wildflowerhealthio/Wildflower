@@ -1,3 +1,9 @@
+/*
+ * A list of apps as full-width rows, each its name over a line about it: the
+ * plain SMART server's Home (`launcher-web`'s `fhir-home.tsx`), through
+ * `appTileStyles`. A Wildflower server's Home draws a grid of icons instead
+ * (`routes/_auth/home/-tiles.module.css`).
+ */
 .app-tiles {
   list-style: none;
   margin: 0;
@@ -12,29 +18,13 @@
   background: var(--card-color-background);
   border: 1px solid var(--card-color-border);
   border-radius: var(--radius-4);
-  /* Launches on click in view mode. */
   cursor: pointer;
 }
 
-/* Edit mode: the whole tile becomes the drag handle — show the grab cursor and
- * stop the browser's native touch-scroll from stealing the drag gesture. */
-.app-tile--editing {
-  cursor: grab;
-  touch-action: none;
-}
-
-.app-tile--dragging {
-  opacity: 0.6;
-  /* Lift the dragged tile above its siblings while it's mid-move. */
-  z-index: 1;
-  cursor: grabbing;
-}
-
-/* Shared content box for both the launch link (view mode) and the plain
- * display wrapper (edit mode) — one padding/layout source. `border-box` keeps
- * the padding inside the tile's width: with `width: 100%` and the default
- * `content-box`, the padding pushed every tile past the page's right edge and
- * the page scrolled sideways on a phone. */
+/* A row's content box. `border-box` keeps the padding inside the row's
+ * width: with `width: 100%` and the default `content-box`, the padding
+ * pushed every row past the page's right edge and the page scrolled
+ * sideways on a phone. */
 .app-tile__body {
   box-sizing: border-box;
   display: flex;
@@ -45,9 +35,9 @@
   padding: var(--space-5) var(--space-7);
 }
 
-/* Anchor reset layered over `.app-tile__body` for the view-mode launch link
- * (`-tiles.tsx`, and the plain SMART home's tiles). `text-decoration: none`
- * strips the anchor's default underline; `color: inherit` its link color. */
+/* Anchor reset layered over `.app-tile__body` for a row's link:
+ * `text-decoration: none` strips the anchor's default underline;
+ * `color: inherit` its link color. */
 .app-tile__launch {
   background: transparent;
   border: none;
@@ -56,55 +46,6 @@
   font: inherit;
   cursor: inherit;
   text-decoration: none;
-}
-
-/* iOS-style gentle wiggle while editing. Lives on the inner content wrapper so
- * it composes with dnd-kit's drag transform on the <li>. Suppressed for
- * reduced-motion. */
-@keyframes app-tile-wiggle {
-  0% {
-    transform: rotate(-0.55deg);
-  }
-  50% {
-    transform: rotate(0.55deg);
-  }
-  100% {
-    transform: rotate(-0.55deg);
-  }
-}
-
-.app-tile--wiggle {
-  transform-origin: center;
-  animation: app-tile-wiggle 0.3s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-tile--wiggle {
-    animation: none;
-  }
-}
-
-/* Stationary "×" badge pinned to the tile's top-right corner (cribbing the iOS
- * home-screen delete affordance). Sits outside the wiggling wrapper so it stays
- * still, and overflows the corner via negative offsets. */
-.app-tile__disable {
-  position: absolute;
-  top: calc(-1 * var(--space-3));
-  right: calc(-1 * var(--space-3));
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  padding: 0;
-  border: 1px solid var(--card-color-border);
-  border-radius: 999px;
-  background: var(--color-foreground);
-  color: var(--color-background);
-  font-size: var(--font-size-4);
-  line-height: 1;
-  cursor: pointer;
 }
 
 .app-tile__head {
@@ -132,7 +73,7 @@
   text-overflow: ellipsis;
   white-space: normal;
   /* A long unbroken run (a URL) breaks rather than being clipped at the
-   * tile's edge. */
+   * row's edge. */
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   display: -webkit-box;

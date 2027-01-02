@@ -121,7 +121,7 @@ functions read in the namespace's context (`ValueAxis.assign`, not
   `SourceDescriptor`: `name`, `idPrefix`, catalogue `groups`, `read`,
   `seriesIdOf` / `parseSeriesId`, `groupIdOf`, and `seriesKindOf` (the kind a
   key names, so a URL's ids are capped by kind before any series is read). `read` returns a `Reading` —
-  the series plus `undated` / `dropped` counts. `make` clones and deep-freezes.
+  the series plus `undated` / `retracted` / `dropped` counts. `make` clones and deep-freezes.
 
 ## Why `read` is on the descriptor
 

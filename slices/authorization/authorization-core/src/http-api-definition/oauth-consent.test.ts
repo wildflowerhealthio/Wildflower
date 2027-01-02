@@ -8,6 +8,9 @@ import {
   OAuthConsentRegistrationSchema,
   OAuthConsentResultSchema,
   OAuthConsentSchema,
+  PatientAccessWideningNotAcknowledgedSchema,
+  PatientNotNamedSchema,
+  PatientOutsideApprovedLimitSchema,
   RegistrationNotAcknowledgedSchema,
 } from './oauth-consent.ts'
 
@@ -93,7 +96,7 @@ describe('OAuthConsentSchema', () => {
       scopes: ['patient/Observation.r'],
       redirectUri: 'https://app.example/cb',
       preApprovedScopes: [],
-      patient: null,
+      launchBoundPatient: null,
     }
 
     // Act / Assert — decoding without `registration` fails now that it's required.
@@ -109,9 +112,13 @@ describe('OAuthConsentSchema', () => {
       scopes: ['patient/Observation.r'],
       redirectUri: 'https://app.example/cb',
       preApprovedScopes: [],
-      patient: null,
+      launchBoundPatient: null,
       registration: { status: 'changed', redirectUriIsNew: false, newScopes: [] },
       missingApprovalScopes: ['wildflower/Client.u'],
+      standingPatientAccess: {
+        patientLimit: { kind: 'patients', ids: ['ada'] },
+        scopes: ['patient/*.cruds'],
+      },
     }
 
     // Act
@@ -124,6 +131,10 @@ describe('OAuthConsentSchema', () => {
       newScopes: [],
     })
     expect(decoded.missingApprovalScopes).toEqual(['wildflower/Client.u'])
+    expect(decoded.standingPatientAccess).toEqual({
+      patientLimit: { kind: 'patients', ids: ['ada'] },
+      scopes: ['patient/*.cruds'],
+    })
   })
 
   it('requires missingApprovalScopes', () => {
@@ -135,38 +146,90 @@ describe('OAuthConsentSchema', () => {
       scopes: ['patient/Observation.r'],
       redirectUri: 'https://app.example/cb',
       preApprovedScopes: [],
-      patient: null,
+      launchBoundPatient: null,
       registration: { status: 'registered' },
+      standingPatientAccess: null,
     }
 
     // Act / Assert
     expect(() => Schema.decodeUnknownSync(OAuthConsentSchema)(wire)).toThrow()
   })
+
+  it('requires standingPatientAccess, which is null for an app with no standing grant', () => {
+    // Arrange
+    const withoutIt = {
+      id: 'consent-1',
+      clientId: 'app.example',
+      clientName: 'App Example',
+      scopes: ['patient/Observation.r'],
+      redirectUri: 'https://app.example/cb',
+      preApprovedScopes: [],
+      launchBoundPatient: null,
+      registration: { status: 'registered' },
+      missingApprovalScopes: [],
+    }
+
+    // Act / Assert
+    expect(() => Schema.decodeUnknownSync(OAuthConsentSchema)(withoutIt)).toThrow()
+    expect(
+      Schema.decodeUnknownSync(OAuthConsentSchema)({ ...withoutIt, standingPatientAccess: null })
+        .standingPatientAccess
+    ).toBeNull()
+  })
+})
+
+describe('OAuthConsentSchema launchBoundPatient', () => {
+  const consent = {
+    id: 'consent-1',
+    clientId: 'app.example',
+    clientName: 'App Example',
+    scopes: ['patient/Observation.r'],
+    redirectUri: 'https://app.example/cb',
+    preApprovedScopes: [],
+    registration: { status: 'registered' },
+    missingApprovalScopes: [],
+    standingPatientAccess: null,
+  }
+
+  it('decodes the patient a launch names', () => {
+    const decoded = Schema.decodeUnknownSync(OAuthConsentSchema)({
+      ...consent,
+      launchBoundPatient: 'grace',
+    })
+
+    expect(decoded.launchBoundPatient).toBe('grace')
+  })
+
+  it('is required, and null when no launch names a patient', () => {
+    expect(() => Schema.decodeUnknownSync(OAuthConsentSchema)(consent)).toThrow()
+    expect(
+      Schema.decodeUnknownSync(OAuthConsentSchema)({ ...consent, launchBoundPatient: null })
+        .launchBoundPatient
+    ).toBeNull()
+  })
 })
 
 describe('ApproveOAuthConsentBody', () => {
-  it('requires acknowledgedRegistrationChange', () => {
-    // Arrange
-    const wire = { approvedScopes: ['patient/Observation.r'], patient: null }
+  const body = {
+    approvedScopes: ['patient/Observation.r'],
+    patient: 'grace',
+    patientLimit: { kind: 'patients', ids: ['grace'] },
+    acknowledgedRegistrationChange: true,
+    acknowledgedPatientAccessWidening: false,
+  }
 
-    // Act / Assert
-    expect(() => Schema.decodeUnknownSync(ApproveOAuthConsentBody)(wire)).toThrow()
+  it('decodes a whole body', () => {
+    expect(Schema.decodeUnknownSync(ApproveOAuthConsentBody)(body)).toEqual(body)
   })
 
-  it('decodes with acknowledgedRegistrationChange set', () => {
-    // Arrange
-    const wire = {
-      approvedScopes: ['patient/Observation.r'],
-      patient: null,
-      acknowledgedRegistrationChange: true,
+  it.each(['patientLimit', 'acknowledgedRegistrationChange', 'acknowledgedPatientAccessWidening'])(
+    'requires %s',
+    (field) => {
+      const { [field]: _omitted, ...withoutField }: Record<string, unknown> = body
+
+      expect(() => Schema.decodeUnknownSync(ApproveOAuthConsentBody)(withoutField)).toThrow()
     }
-
-    // Act
-    const decoded = Schema.decodeUnknownSync(ApproveOAuthConsentBody)(wire)
-
-    // Assert
-    expect(decoded.acknowledgedRegistrationChange).toBe(true)
-  })
+  )
 })
 
 describe('RegistrationNotAcknowledgedSchema', () => {
@@ -179,6 +242,33 @@ describe('RegistrationNotAcknowledgedSchema', () => {
 
     // Assert
     expect(decoded).toEqual({ error: 'RegistrationNotAcknowledged', id: 'consent-1' })
+  })
+})
+
+describe('PatientAccessWideningNotAcknowledgedSchema', () => {
+  it('decodes the tagged error shape', () => {
+    // Arrange
+    const wire = { error: 'PatientAccessWideningNotAcknowledged', id: 'consent-1' }
+
+    // Act
+    const decoded = Schema.decodeUnknownSync(PatientAccessWideningNotAcknowledgedSchema)(wire)
+
+    // Assert
+    expect(decoded).toEqual({ error: 'PatientAccessWideningNotAcknowledged', id: 'consent-1' })
+  })
+})
+
+describe('the refusals of an approval whose patients do not hold together', () => {
+  it('decodes the patient outside the approved limit', () => {
+    const wire = { error: 'PatientOutsideApprovedLimit', patient: 'grace' }
+
+    expect(Schema.decodeUnknownSync(PatientOutsideApprovedLimitSchema)(wire)).toEqual(wire)
+  })
+
+  it('decodes the scopes that take a patient', () => {
+    const wire = { error: 'PatientNotNamed', patientScopes: ['patient/Observation.r'] }
+
+    expect(Schema.decodeUnknownSync(PatientNotNamedSchema)(wire)).toEqual(wire)
   })
 })
 

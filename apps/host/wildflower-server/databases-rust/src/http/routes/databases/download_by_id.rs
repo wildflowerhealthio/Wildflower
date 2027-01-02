@@ -1,15 +1,10 @@
 //! `GET /databases/{id}` — download a database as a consistent SQLite snapshot.
 
-use std::path::PathBuf;
-use std::pin::Pin;
-use std::task::{Context, Poll};
-
-use axum::body::{Body, Bytes};
+use axum::body::Body;
 use axum::extract::Path;
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::http::HeaderValue;
 use axum::response::{IntoResponse, Response};
-use futures_core::Stream;
 use tokio::fs::File;
 use tokio_util::io::ReaderStream;
 
@@ -56,21 +51,8 @@ pub(crate) async fn handle_download_database(
 ) -> Result<Response, DatabaseError> {
     let DownloadSnapshot {
         filename,
-        temp_path,
+        snapshot_file,
     } = reader.download(&id).await?;
-
-    let file = match File::open(&temp_path).await {
-        Ok(file) => file,
-        Err(error) => {
-            // The snapshot exists but can't be opened: until `TempFileStream`
-            // takes ownership below, nothing else deletes it — unlink it here
-            // (best-effort) so a failing download doesn't strand a full copy of
-            // the database next to the original.
-            let _ = std::fs::remove_file(&temp_path);
-            return Err(DatabaseError::infrastructure("open snapshot", error));
-        }
-    };
-    let body = Body::from_stream(TempFileStream::new(file, temp_path));
 
     // The filename is a catalogue id, enforced header-safe (ASCII alphanumeric
     // plus `.-_`, non-empty) at `DatabasesState::new`, so it never needs quote
@@ -84,45 +66,6 @@ pub(crate) async fn handle_download_database(
         ),
         (CONTENT_DISPOSITION, disposition),
     ];
+    let body = Body::from_stream(ReaderStream::new(File::from_std(snapshot_file)));
     Ok((headers, body).into_response())
-}
-
-/// A response-body stream over the temporary snapshot file that unlinks it once
-/// the stream is dropped — after the body drains, or when the client disconnects
-/// mid-download. Lives here because [`handle_download_database`] is its only
-/// consumer.
-struct TempFileStream {
-    inner: Option<ReaderStream<File>>,
-    temp_path: PathBuf,
-}
-
-impl TempFileStream {
-    fn new(file: File, temp_path: PathBuf) -> Self {
-        Self {
-            inner: Some(ReaderStream::new(file)),
-            temp_path,
-        }
-    }
-}
-
-impl Stream for TempFileStream {
-    type Item = std::io::Result<Bytes>;
-
-    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        // `Self` is `Unpin` (every field is), so `get_mut` is sound.
-        let this = self.get_mut();
-        match this.inner.as_mut() {
-            Some(inner) => Pin::new(inner).poll_next(cx),
-            None => Poll::Ready(None),
-        }
-    }
-}
-
-impl Drop for TempFileStream {
-    fn drop(&mut self) {
-        // Drop the reader (closing the OS file handle) before unlinking — required
-        // on Windows, harmless on Unix.
-        self.inner = None;
-        let _ = std::fs::remove_file(&self.temp_path);
-    }
 }

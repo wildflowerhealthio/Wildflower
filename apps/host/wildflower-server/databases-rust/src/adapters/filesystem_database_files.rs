@@ -10,6 +10,7 @@
 //! `DatabaseFiles` port, and `crate::setup_databases` injects one of these — so
 //! `domain/` never touches the filesystem and stays stubbable.
 
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -71,14 +72,14 @@ impl DatabaseFiles for FilesystemDatabaseFiles {
     async fn temp_download_for_descriptor(
         &self,
         descriptor: DatabaseDescriptor,
-    ) -> Result<PathBuf, DatabaseError> {
+    ) -> Result<File, DatabaseError> {
         let path = self.path_for(&descriptor);
         tokio::task::spawn_blocking(move || {
             // Prove existence before the (blocking) snapshot, so an
             // absent-but-catalogued database is a `404` rather than an opaque
             // open failure.
             if path.exists() {
-                crate::files::snapshot_to_temp(&path).map(Some)
+                crate::files::snapshot_database(&path).map(Some)
             } else {
                 Ok(None)
             }
@@ -131,7 +132,7 @@ fn read_metadata(descriptor: &DatabaseDescriptor, path: &Path) -> DatabaseMetada
         size_bytes,
         table_count,
         modified_at,
-        pending_deletion: crate::files::is_deletion_pending(path),
+        pending_deletion: crate::files::is_deletion_pending(path).unwrap_or(false),
     }
 }
 

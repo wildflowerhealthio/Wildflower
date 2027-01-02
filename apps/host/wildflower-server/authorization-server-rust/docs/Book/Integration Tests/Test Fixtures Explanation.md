@@ -26,6 +26,14 @@ Sets the server up again over the same databases, as a start of a new run does, 
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs restart}}
 
+### `restart_with_host_app_urls`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs restart_with_host_app_urls}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs HostAppUrls}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs HOST_APP_URLS}}
+
 ### `set_up_over`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs set_up_over}}
@@ -205,6 +213,18 @@ These walk an authorization-code request through the pages a browser and the Own
 ### `owner_revocation_request`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs owner_revocation_request}}
+
+### `list_clients`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs list_clients}}
+
+### `listed_clients`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs listed_clients}}
+
+### `find_client`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs find_client}}
 
 ### `patch_client`
 
@@ -386,18 +406,6 @@ The helpers of [Same-Device Sign-In](<Same Device Sign In Explanation.md>).
 
 The helpers of [Client Management](<Client Management Explanation.md>).
 
-### `list_clients`
-
-{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_management.rs list_clients}}
-
-### `listed_clients`
-
-{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_management.rs listed_clients}}
-
-### `find_client`
-
-{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_management.rs find_client}}
-
 ### `stored_disabled_at`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_management.rs stored_disabled_at}}
@@ -565,6 +573,60 @@ The helpers of [Consent Card](<Consent Card Explanation.md>).
 ### `parked_on_the_card`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/consent_card.rs parked_on_the_card}}
+
+## `integration::standing_grant_patient`
+
+The helpers of [Standing Grant Patient](<Standing Grant Patient Explanation.md>).
+
+### `APP`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs APP}}
+
+### `seed_app`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs seed_app}}
+
+### `patients` and `anyone`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs patients}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs anyone}}
+
+### `park_request`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs park_request}}
+
+### `authorize_launched_for`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs authorize_launched_for}}
+
+### `assert_launch_is_covered`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs assert_launch_is_covered}}
+
+### `approve`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs approve}}
+
+### `park_and_approve`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs park_and_approve}}
+
+### `approve_everything_for_ada`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs approve_everything_for_ada}}
+
+### `token_response`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs token_response}}
+
+### `redeem`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs redeem}}
+
+### `standing_grant`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/standing_grant_patient.rs standing_grant}}
 
 ## `integration::approval_scopes`
 

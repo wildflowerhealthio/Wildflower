@@ -78,7 +78,7 @@
 /apps/app-catalog/**/*.md
 
 # The launcher, the web app that manages a Wildflower server, and the packages
-# only it uses: the app registry, databases and the request log. Their server
+# only it uses: its apps, databases and the request log. Their server
 # halves, and everything that decides who may do what, live under `apps/host/`
 # and stay the maintainer's.
 /apps/launcher/**/src/

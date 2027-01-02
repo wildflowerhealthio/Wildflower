@@ -5,13 +5,25 @@ import {
 } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Equivalence, Option, pipe, Record as EffectRecord } from 'effect'
 
+import type { EnteredSet } from '../planned-workout/entered-sets.ts'
+
 /**
- * One set of an exercise as the correction has it: the reps now entered, and
- * beside them its span as the record held it when the exercise was seeded.
+ * One set of an exercise as the correction has it: the reps now entered and
+ * whether it was clean, and beside them its span as the record held it when
+ * the exercise was seeded.
  */
 interface CorrectionSet {
   /** `None` for a set not done. */
   readonly reps: Option.Option<number>
+  /**
+   * The recorded set's own, until the lifter marks it otherwise; a set the
+   * record holds none of, one the correction adds, and one marked not done
+   * are clean. Unlike the span, the mark does not stay through "Not done":
+   * the span is when the set was done, which entering it again does not
+   * change, while the mark is the lifter's word on reps they enter afresh
+   * (`enteredSetWithReps`).
+   */
+  readonly isClean: PlannedWorkout.PerformedSet['isClean']
   /**
    * The recorded set's own; `None` when the record holds none of it, or the
    * set is one the correction adds. It stays while the set is marked not done,
@@ -19,6 +31,20 @@ interface CorrectionSet {
    */
   readonly span: PlannedWorkout.PerformedSet['span']
 }
+
+/** The set as the set buttons and reps row show it; `None` for one not done. */
+const enteredSetOf = ({ reps, isClean }: CorrectionSet): Option.Option<EnteredSet> =>
+  Option.map(reps, (setReps) => ({ reps: setReps, isClean }))
+
+/** `correctionSet` holding `enteredSet` (`None`: not done, and so clean), its span as it was. */
+const withEnteredSet = (
+  correctionSet: CorrectionSet,
+  enteredSet: Option.Option<EnteredSet>
+): CorrectionSet => ({
+  ...correctionSet,
+  reps: Option.map(enteredSet, ({ reps }) => reps),
+  isClean: Option.match(enteredSet, { onNone: () => true, onSome: ({ isClean }) => isClean }),
+})
 
 /** The sets of each exercise of a workout, by exercise id, in set order. */
 type CorrectionSetsByExerciseId = EffectRecord.ReadonlyRecord<string, readonly CorrectionSet[]>
@@ -39,9 +65,10 @@ interface CorrectionEntry {
 /** The set as `SubmittedWorkout.correct` takes it; `None` for one not done. */
 const performedSetOf = ({
   reps,
+  isClean,
   span,
 }: CorrectionSet): Option.Option<PlannedWorkout.PerformedSet> =>
-  Option.map(reps, (setReps) => ({ reps: setReps, span }))
+  Option.map(reps, (setReps) => ({ reps: setReps, isClean, span }))
 
 /** The sets done, in order, as `SubmittedWorkout.correct` takes them. */
 const performedSetsOf = (
@@ -72,7 +99,11 @@ const recordedSetsByExerciseIdOf = (
       const exerciseId = SubmittedWorkout.exerciseIdOf(submittedWorkoutExercise)
       const recorded = pipe(
         Option.getOrElse(EffectRecord.get(performedSetsByExerciseId, exerciseId), () => []),
-        Arr.map(({ reps, span }): CorrectionSet => ({ reps: Option.some(reps), span }))
+        Arr.map(({ reps, isClean, span }): CorrectionSet => ({
+          reps: Option.some(reps),
+          isClean,
+          span,
+        }))
       )
       // `Arr.replicate` never makes fewer than one, and there may be none past those recorded.
       const setsNotRecorded = Math.max(
@@ -85,6 +116,7 @@ const recordedSetsByExerciseIdOf = (
           ...recorded,
           ...Array.from({ length: setsNotRecorded }, (): CorrectionSet => ({
             reps: Option.none(),
+            isClean: true,
             span: Option.none(),
           })),
         ],
@@ -161,5 +193,13 @@ const correctionEntryAfterRead = (
   }
 }
 
-export { correctionEntryAfterRead, correctionEntryOpenedOn, performedSetsOf, sameSets, setsAt }
+export {
+  correctionEntryAfterRead,
+  correctionEntryOpenedOn,
+  enteredSetOf,
+  performedSetsOf,
+  sameSets,
+  setsAt,
+  withEnteredSet,
+}
 export type { CorrectionEntry, CorrectionSet, CorrectionSetsByExerciseId }

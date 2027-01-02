@@ -40,7 +40,12 @@ Most capabilities are gated by one fixed scope — `GET /authorization/grants` a
 `wildflower/Grant.r`. A few are **data-dependent**: which scope a database
 download needs depends on _which_ database. The data-dependent flavour can't state
 its scope up front, so its static gate is "authenticated only" and the real check
-moves inside the methods, against the caller's stored `Grant`.
+moves inside the methods, against the caller's stored `Grant`. A capability that
+any one of several scopes unlocks takes the same shape for another reason: a
+static gate demands every scope it lists, so it cannot say "any one of". The OHIF
+server's DICOM file reader accepts a `patient/` or a `user/` read of
+`DocumentReference`, and checks inside its read that the stored `Grant` covers
+one of them.
 
 That inside-the-method check quietly reintroduces the "remember to call it"
 problem one level down. Two design choices contain it:
@@ -51,10 +56,12 @@ problem one level down. Two design choices contain it:
   You cannot mistake a forgotten scope declaration for a deliberate data-dependent
   one — they are different `impl` lines, and a `FixedScopeCapability` with no
   scopes is a debug-assert failure.
-- The per-resource lookup is itself the gate. A data-dependent capability resolves
-  a resource id to its record only through one accessor that also proves the scope,
-  so a method cannot look a resource up without the check riding along — the same
-  "price of admission" property, pushed down to the data lookup.
+- One way to the data is itself the gate. A data-dependent capability resolves a
+  resource id to its record only through one accessor that also proves the scope,
+  and an any-one-of capability reaches its store only through one place that first
+  proves one of its scopes (the DICOM file reader's single method, `get_file`), so
+  a method cannot reach the data without the check riding along — the same "price
+  of admission" property, pushed down to the data access.
 
 ## Where it lives, and the claims seam
 

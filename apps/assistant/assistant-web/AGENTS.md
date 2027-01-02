@@ -1,9 +1,8 @@
 # AGENTS.md — apps/assistant/assistant-web
 
 The Assistant, a SMART-on-FHIR app published to
-<https://assistant.wildflowerhealth.io/> (package `assistant-web`), with an
-`assistant-dev` row in debug builds. See [README.md](./README.md) for the boot
-structure, the page and how to run it.
+<https://assistant.wildflowerhealth.io/> (package `assistant-web`). See
+[README.md](./README.md) for the boot structure, the page and how to run it.
 
 `apps/plots/plots-web` is the template: the same one HTML entry, relative
 `base`, build into the package's own `dist/`, `SmartAppRoot` shell, and patient
@@ -23,10 +22,10 @@ choice.
   patient, once the `Patient` read `PatientChoiceLine` also makes has landed
   (`smart-app-react`'s `patientQuery`, the same cache entry), so the chat
   holds the patient's `Patient` record; for All patients, at once.
-- **`config.ts` is the registration's one TypeScript home.** `ASSISTANT_SCOPE`
-  and both client ids are read by `authorization-server-rust`'s `seeding.rs`
-  test, which holds the seeded clients to them. The scope asks for everything;
-  the grant, not the string, decides what the agent can do.
+- **`config.ts` matches the App Catalog entry.** `ASSISTANT_SCOPE` and the
+  production client id are the entry's
+  ([Registration](./README.md#registration)). The scope asks for everything; the
+  grant, not the string, decides what the agent can do.
 
 ## Testing
 

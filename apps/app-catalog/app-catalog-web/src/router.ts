@@ -14,7 +14,13 @@ const buildRouter = (options: {
   readonly history: RouterHistory
   readonly basepath: string
 }): CatalogRouter =>
-  createRouter({ routeTree, history: options.history, basepath: options.basepath })
+  createRouter({
+    routeTree,
+    history: options.history,
+    basepath: options.basepath,
+    // Back from an app's page returns to the same place in the list.
+    scrollRestoration: true,
+  })
 
 // The site's is the only router on the page, so registering it types every
 // `<Link to>` and `navigate` against its routes.

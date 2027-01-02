@@ -11,36 +11,6 @@ use chrono::DateTime;
 
 use crate::common::*;
 
-/// `GET /authorization/clients` as `token`.
-async fn list_clients(g: &AuthorizationServer, token: &str) -> axum::response::Response {
-    g.router
-        .clone()
-        .oneshot(build_request(
-            Request::get("/authorization/clients")
-                .header("host", "127.0.0.1")
-                .header("authorization", format!("Bearer {token}")),
-            Body::empty(),
-        ))
-        .await
-        .expect("oneshot")
-}
-
-/// The `GET /authorization/clients` rows, asserting the list itself succeeded.
-async fn listed_clients(g: &AuthorizationServer, token: &str) -> Vec<Value> {
-    let res = list_clients(g, token).await;
-    assert_eq!(res.status(), StatusCode::OK);
-    body_json(res.into_body())
-        .await
-        .as_array()
-        .expect("a JSON array")
-        .clone()
-}
-
-/// The row for `client_id` in a `GET /authorization/clients` listing, if listed.
-fn find_client<'a>(clients: &'a [Value], client_id: &str) -> Option<&'a Value> {
-    clients.iter().find(|c| c["clientId"] == client_id)
-}
-
 /// The stored `disabled_at` of `client_id`.
 fn stored_disabled_at(db: &TestDb, client_id: &str) -> Option<DateTime<Utc>> {
     store_handle(db)
@@ -89,21 +59,21 @@ async fn list_shows_seeded_and_trusted_on_first_use_clients_without_secrets() {
         &g,
         &owner_token,
         &request_id,
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true}"#.to_string(),
+        r#"{"approvedScopes":["read"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":true,"acknowledgedPatientAccessWidening":false}"#.to_string(),
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);
 
     let clients = listed_clients(&g, &owner_token).await;
 
-    // Seeded by boot (the host) and by migration (a SMART app).
+    // Seeded by boot (the host) and by migration (WatchLifts' settings page).
     let host =
         find_client(&clients, WILDFLOWER_HOST_APP_CLIENT_ID).expect("the host client is listed");
     assert_eq!(host["essential"], true);
     let browser_session_client = find_client(&clients, BROWSER_SESSION_CLIENT_ID)
         .expect("the browser-session client is listed");
     assert_eq!(browser_session_client["essential"], true);
-    assert!(find_client(&clients, "941de68e6b59eb9dcc32df8ede89e636").is_some());
+    assert!(find_client(&clients, "41525769337d543d1206bfcca47f2e99").is_some());
 
     // Created by the TOFU approval, exactly as it was registered.
     let tofu = find_client(&clients, "brand-new-app").expect("the TOFU client is listed");
@@ -122,10 +92,12 @@ async fn list_shows_seeded_and_trusted_on_first_use_clients_without_secrets() {
             ],
             "registeredAt": tofu["registeredAt"],
             "disabledAt": null,
+            "softwareId": null,
             "essential": false,
+            "kept": null,
             "refreshPolicy": {
-                "idleTtlSeconds": 86_400,
-                "maxTtlSeconds": 604_800,
+                "idleTtlSeconds": 864_000,
+                "maxTtlSeconds": 2_592_000,
                 "endsWithBrowserSession": false,
             },
         }),

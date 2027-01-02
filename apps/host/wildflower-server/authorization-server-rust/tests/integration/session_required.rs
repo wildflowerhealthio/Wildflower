@@ -30,12 +30,12 @@ fn fhir_ui_query() -> String {
     )
 }
 
-/// `test-app`'s query for `patient/Patient.rs patient/Observation.rs
+/// `test-app`'s query for `system/Patient.rs system/Observation.rs
 /// offline_access`, registered at `https://app.example/cb`.
 fn app_query() -> String {
     authorize_query(
         "test-app",
-        "patient%2FPatient.rs%20patient%2FObservation.rs%20offline_access",
+        "system%2FPatient.rs%20system%2FObservation.rs%20offline_access",
     )
 }
 
@@ -46,8 +46,8 @@ fn seed_app(db: &TestDb) {
         "test-app",
         "https://app.example/cb",
         &[
-            "patient/Patient.rs",
-            "patient/Observation.rs",
+            "system/Patient.rs",
+            "system/Observation.rs",
             "offline_access",
         ],
     );
@@ -70,11 +70,10 @@ async fn park_and_approve(
 }
 
 /// The approval of `app_query`'s scopes.
-const APPROVE_APP: &str = r#"{"approvedScopes":["patient/Patient.rs","patient/Observation.rs","offline_access"],"acknowledgedRegistrationChange":true}"#;
+const APPROVE_APP: &str = r#"{"approvedScopes":["system/Patient.rs","system/Observation.rs","offline_access"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":true,"acknowledgedPatientAccessWidening":false}"#;
 
 /// The approval of `fhir_ui_query`'s scope.
-const APPROVE_FHIR_UI: &str =
-    r#"{"approvedScopes":["user/*.cruds"],"acknowledgedRegistrationChange":true}"#;
+const APPROVE_FHIR_UI: &str = r#"{"approvedScopes":["user/*.cruds"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":true,"acknowledgedPatientAccessWidening":false}"#;
 
 /// The `next` a pairing-page `Location` (`pair?next=…`, relative to
 /// `/oauth/authorize`) carries, decoded.
@@ -233,13 +232,13 @@ async fn a_paired_browser_takes_the_fast_path_under_its_own_session_until_it_is_
     )
     .await;
     let (sid, session_token) =
-        paired_browser_session_holding(&db, &["wildflower/launch", "patient/Patient.rs"]);
+        paired_browser_session_holding(&db, &["wildflower/launch", "system/Patient.rs"]);
 
     let request_id =
         limited_request_id(&get_authorize(&g.router, &session_token, &app_query()).await);
     let callback = continue_past_session_shortfall(&g.router, &session_token, &request_id).await;
     let issued = redeem(&g, &code_of(&callback)).await;
-    assert_eq!(issued["scope"], "patient/Patient.rs offline_access");
+    assert_eq!(issued["scope"], "system/Patient.rs offline_access");
     let access_token = issued["access_token"].as_str().expect("an access token");
     let refresh_token = issued["refresh_token"].as_str().expect("a refresh token");
     assert_eq!(sid_of(access_token), sid);
@@ -255,7 +254,7 @@ async fn a_paired_browser_takes_the_fast_path_under_its_own_session_until_it_is_
     assert_eq!(res.status(), StatusCode::OK);
     let refreshed = body_json(res.into_body()).await;
     assert_eq!(
-        refreshed["scope"], "patient/Patient.rs offline_access",
+        refreshed["scope"], "system/Patient.rs offline_access",
         "the refresh family keeps the code's bounded scopes"
     );
     let refresh_token = refreshed["refresh_token"]
@@ -316,7 +315,7 @@ async fn the_code_names_the_requesting_browser_s_session_not_the_approver_s() {
 
 /// The Owner approving from another browser grants the request as asked,
 /// but the code carries only what the requesting browser's session also
-/// holds: a browser paired without `patient/Observation.rs` goes on past the
+/// holds: a browser paired without `system/Observation.rs` goes on past the
 /// limited page and gets a code without it. A request the Owner's own session makes later takes the fast
 /// path on that grant with everything, the same-device session bounding nothing.
 #[tokio::test]
@@ -325,7 +324,7 @@ async fn an_owner_approval_from_another_browser_is_bounded_by_the_requesting_ses
     seed_app(&db);
     let same_device_session_token = signed_in_same_device_session_token(&g).await;
     let (_, paired_token) =
-        paired_browser_session_holding(&db, &["wildflower/launch", "patient/Patient.rs"]);
+        paired_browser_session_holding(&db, &["wildflower/launch", "system/Patient.rs"]);
     let request_id =
         limited_request_id(&get_authorize(&g.router, &paired_token, &app_query()).await);
     assert_eq!(
@@ -344,14 +343,14 @@ async fn an_owner_approval_from_another_browser_is_bounded_by_the_requesting_ses
     let res = get_authorization_status(&g.router, &paired_token, &request_id).await;
     let status = body_json(res.into_body()).await;
     let issued = redeem(&g, &code_of(status["redirect"].as_str().expect("redirect"))).await;
-    assert_eq!(issued["scope"], "patient/Patient.rs offline_access");
+    assert_eq!(issued["scope"], "system/Patient.rs offline_access");
 
     let res = get_authorize(&g.router, &same_device_session_token, &app_query()).await;
     assert_eq!(res.status(), StatusCode::FOUND);
     let issued = redeem(&g, &code_of(&location_of(&res))).await;
     assert_eq!(
         issued["scope"],
-        "patient/Patient.rs patient/Observation.rs offline_access"
+        "system/Patient.rs system/Observation.rs offline_access"
     );
 }
 
@@ -503,7 +502,8 @@ async fn an_expired_launch_and_an_unknown_one_go_back_to_the_app_saying_why() {
     assert_eq!(
         location_of(&res),
         "https://app.example/cb?error=invalid_request\
-         &error_description=This+launch+has+expired.+Open+the+app+again.&state=xyz"
+         &error_description=This+launch+has+expired.+Open+the+app+again.&state=xyz\
+         &iss=https%3A%2F%2Fhopper.relay.example"
     );
 
     let res = get_authorize(
@@ -516,6 +516,7 @@ async fn an_expired_launch_and_an_unknown_one_go_back_to_the_app_saying_why() {
     assert_eq!(
         location_of(&res),
         "https://app.example/cb?error=invalid_request&error_description=\
-         This+launch+isn%27t+recognized.+Open+the+app+again.&state=xyz"
+         This+launch+isn%27t+recognized.+Open+the+app+again.&state=xyz\
+         &iss=https%3A%2F%2Fhopper.relay.example"
     );
 }

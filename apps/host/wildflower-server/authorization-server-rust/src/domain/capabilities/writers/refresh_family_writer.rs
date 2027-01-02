@@ -302,7 +302,7 @@ mod tests {
     /// rotation's instant; a code-flow family leaves its code grant alone.
     #[test]
     fn rotate_stamps_the_device_grant_that_earned_the_family() {
-        use crate::domain::grant::{DeviceGrant, Grant};
+        use crate::domain::grant::{DeviceGrant, Grant, PatientLimit};
 
         let store = FakeGrantStore::default();
         let issued_at = Utc::now() - chrono::Duration::hours(1);
@@ -314,7 +314,7 @@ mod tests {
                 scopes: vec!["offline_access".to_owned()],
                 granted_at: issued_at,
                 last_used_at: None,
-                patient: None,
+                patient_limit: PatientLimit::nobody(),
                 device_name: "Reception iPad".to_owned(),
             })
             .unwrap();

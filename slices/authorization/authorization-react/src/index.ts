@@ -50,18 +50,23 @@ export { TrustedAppsSection } from './components/TrustedAppsSection.tsx'
 // The consent card, for a surface that sends the decision and reads the
 // patients on its own session: the authorization server's consent page
 // (`apps/host/wildflower-server/authorization-server-web`).
-export { consentAsksForPatient } from './screens/oauth-consent/consent-asks-for-patient.ts'
+export { consentListsPatients } from './screens/oauth-consent/consent-lists-patients.ts'
 export {
   OAuthConsentCard,
   type OAuthConsentCardProps,
   type OAuthConsentMutation,
-  type PatientNameSearch,
-  type PatientOptionsState,
 } from './screens/oauth-consent/oauth-consent-card.tsx'
 
+// The patients and name search either card's patient bar takes from the
+// surface that reads them.
+export { LaunchPatientNameRead } from './screens/patient-bar/index.ts'
+export type { PatientNameSearch, PatientOptionsState } from './screens/patient-bar/index.ts'
+
 // The device-consent card and the code entry before it, for a surface that
-// sends the decision on its own session: the authorization server's device
-// page (`apps/host/wildflower-server/authorization-server-web`).
+// sends the decision and reads the patients on its own session: the
+// authorization server's device page
+// (`apps/host/wildflower-server/authorization-server-web`).
+export { deviceConsentAsksForPatient } from './screens/pending-consent/device-consent-asks-for-patient.ts'
 export {
   DeviceConsentCard,
   type DeviceConsentCardProps,

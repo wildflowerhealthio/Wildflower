@@ -149,6 +149,7 @@ describe('observationsToSeries — spans', () => {
       expect(observationsToSeries([decodeObservation(wire)])).toEqual({
         series: [],
         undated: 0,
+        retracted: 0,
         dropped: 1,
       })
     })

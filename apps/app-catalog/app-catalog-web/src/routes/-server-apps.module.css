@@ -1,0 +1,8 @@
+.server-apps {
+  margin: var(--space-6) 0;
+}
+
+.server-apps__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-4);
+}

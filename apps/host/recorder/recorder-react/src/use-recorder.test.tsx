@@ -152,6 +152,52 @@ describe('useRecorder', () => {
     ])
   })
 
+  it('should save what was recorded when the host disposes the recorder window', async () => {
+    // Arrange
+    const harness = makeHarness()
+    const { result } = renderRecorder(harness)
+    await act(async () => {
+      result.current.start(START_URL)
+    })
+    await deliver(harness, responseStart('r1'))
+    await deliver(harness, responseData('r1', '{"resourceType":"Patient"}'))
+    await deliver(harness, { _tag: 'ResponseFinished', id: 'r1' })
+
+    // Act
+    await deliver(harness, { _tag: 'SnifferDisposed' })
+
+    // Assert
+    const saved = savedArchives(harness)
+    expect(saved).toHaveLength(1)
+    const har = await Effect.runPromise(harFromJson(saved[0]?.text))
+    expect(har.log.entries.map((entry) => entry.request.url)).toEqual([
+      'https://example.com/Patient',
+    ])
+    expect(result.current.state).toEqual({ _tag: 'Saving', fileName: saved[0]?.fileName })
+  })
+
+  it('should save once when the window it closed reports its disposal', async () => {
+    // Arrange
+    const harness = makeHarness()
+    const { result } = renderRecorder(harness)
+    await act(async () => {
+      result.current.start(START_URL)
+    })
+
+    // Act — `SniffingComplete` disposes the window, which the host reports.
+    await act(async () => {
+      result.current.stop()
+    })
+    await deliver(harness, { _tag: 'SnifferDisposed' })
+
+    // Assert
+    expect(savedArchives(harness)).toHaveLength(1)
+    expect(harness.log.slice(2)).toEqual([
+      { kind: 'send', tag: 'SaveHar' },
+      { kind: 'send', tag: 'SniffingComplete' },
+    ])
+  })
+
   it('should never save twice when stopped again', async () => {
     // Arrange
     const harness = makeHarness()

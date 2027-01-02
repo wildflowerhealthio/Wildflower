@@ -15,7 +15,7 @@ use tauri_plugin_log::log;
 use wildflowerhealthio_recorder::bookmarks::JsonBookmarks;
 use wildflowerhealthio_recorder::bridge::{RecorderHostToWeb, RecorderWebToHost, SAVE_HAR, TAGS};
 use wildflowerhealthio_recorder::recordings_folder::{Platform, RecordingsLocation};
-use wildflowerhealthio_recorder::save::save_har;
+use wildflowerhealthio_recorder::save::{create_recordings_dir, save_har};
 use wildflowerhealthio_shared_structures::bridge::{BridgeEnvelope, BRIDGE_EVENT};
 
 mod commands;
@@ -80,7 +80,7 @@ fn resolve_recordings_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, Str
         // A later location is the fallback for one the app can't write to,
         // such as Android's shared Documents before Android 11 or a desktop
         // Documents folder the app can't create the folder in.
-        match std::fs::create_dir_all(&directory) {
+        match create_recordings_dir(&directory) {
             Ok(()) => return Ok(directory),
             Err(error) => {
                 log::warn!(

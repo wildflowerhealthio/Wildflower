@@ -626,13 +626,35 @@ const isShortSet = (
   ExerciseSetObservation.repsOf(exerciseSetObservation) < repsOf(exerciseRequest)
 
 /**
+ * Whether a set logged against the `ExerciseRequest` failed it: one of the
+ * first sets it asks for that fell short ({@link isShortSet}) or was not
+ * clean (`ExerciseSetObservation.isClean`), whatever its reps.
+ *
+ * @param set - The set, and its place in the workout's attempt, from 0
+ *
+ * @remarks
+ * A set made in full but not clean fails as one that fell short does: there
+ * is no third outcome. Sets past the ones asked for are extra work and never
+ * fail.
+ */
+const isFailedSet = (
+  exerciseRequest: Type,
+  set: {
+    readonly exerciseSetObservation: ExerciseSetObservation.Type
+    readonly setIndex: number
+  }
+): boolean =>
+  set.setIndex < setsOf(exerciseRequest) &&
+  (isShortSet(exerciseRequest, set) || !ExerciseSetObservation.isClean(set.exerciseSetObservation))
+
+/**
  * Whether an attempt met the `ExerciseRequest`: at least its sets performed,
- * and none of them short ({@link isShortSet}).
+ * and none of them failed ({@link isFailedSet}).
  */
 const isMetBy = (exerciseRequest: Type, attempt: Attempt): boolean =>
   attempt.exerciseSetObservations.length >= setsOf(exerciseRequest) &&
   !attempt.exerciseSetObservations.some((exerciseSetObservation, setIndex) =>
-    isShortSet(exerciseRequest, { exerciseSetObservation, setIndex })
+    isFailedSet(exerciseRequest, { exerciseSetObservation, setIndex })
   )
 
 /**
@@ -956,6 +978,7 @@ export {
   ExerciseWithoutStartingLoad,
   exerciseOf,
   forExercise,
+  isFailedSet,
   isMetBy,
   isShortSet,
   loadOf,

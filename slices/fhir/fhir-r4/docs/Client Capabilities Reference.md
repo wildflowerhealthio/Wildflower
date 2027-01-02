@@ -139,6 +139,8 @@ Implication: a client that looks a patient up by `_id` through the typed client 
 
 The SMART apps do not hit this gap, because they do not use the typed client: `fhir-r4-react/smart`'s `fetchPatientPage` / `fetchPatient` issue raw SMART client requests (`Patient?_sort=family&_count=200`, `Patient/{id}`) and decode the answer with `Patient.Schema`. Anything they need beyond what the `HttpApi` declares — here `_sort` — is expressible there without touching this description. The gap above is still real for every consumer that does go through the typed client.
 
+The typed client's search also decodes the whole searchset through `Patient.Schema`: one stored patient the schema refuses, or an `outcome` entry, fails the search for every patient. A page that lists patients for picking reads the search's answer with `fhir-r4/patient-minimal`'s `LoosePatientSearchset.Schema` instead, over its own transport: each entry is read on its own; a match (`search.mode` `match`, or absent) is decoded as a `PatientMinimal`; an `outcome` or `include` entry is left out; and a match that doesn't read, or an entry that is none, is left out and counted (`droppedEntryCount`).
+
 ## Observation search parameters (subset declared)
 
 Per FHIR R4 § Observation.search, the standard parameters include `_id`, `_lastUpdated`, `code`, `subject`, `patient`, `encounter`, `date` (with prefixes), `status`, `category`, `identifier`, `performer`, `based-on`, `part-of`, `value-quantity`, `value-string`, `value-concept`, `code-value-quantity`, `component-code`, `component-value-quantity`, etc. The `HttpApi` description declares: `_count`, `_cursor`, `_id`, `identifier`, `status`, `category`, `code`, `subject`, `patient`, `date`, `based-on`, `part-of`.

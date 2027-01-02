@@ -28,7 +28,7 @@ use crate::domain::client::{
     AllowedGrantType, Client, ClientKind, RefreshPolicy, RegistrationSource,
 };
 use crate::domain::client_credentials::ClientCredentials;
-use crate::domain::grant::AuthorizationCodeGrant;
+use crate::domain::grant::{AuthorizationCodeGrant, PatientLimit};
 use crate::domain::grant_store::*;
 use crate::domain::signing_key::SigningKey;
 use crate::ports::{OwnerApproval, RevocationCheck};
@@ -289,6 +289,8 @@ pub(crate) fn client(client_id: &str, registered_client_scopes: &[&str]) -> Clie
         disabled_at: None,
         registration_source: RegistrationSource::TrustedOnFirstUse,
         software_id: None,
+        initiate_login_uri: None,
+        logo_uri: None,
         refresh_policy: CEILING_ONLY_REFRESH_POLICY,
     }
 }
@@ -301,9 +303,14 @@ pub(crate) fn code_grant(id: &str, client_id: &str) -> AuthorizationCodeGrant {
         scopes: vec!["read".to_owned()],
         granted_at: Utc::now(),
         last_used_at: None,
-        patient: None,
+        patient_limit: PatientLimit::nobody(),
         redirect_uri: Url::parse("https://example.com/cb").unwrap(),
     }
+}
+
+/// The limit admitting `patients` and nobody else.
+pub(crate) fn patients(patients: &[&str]) -> PatientLimit {
+    PatientLimit::Patients(patients.iter().map(|id| (*id).to_owned()).collect())
 }
 
 /// Owned scope strings from literals.

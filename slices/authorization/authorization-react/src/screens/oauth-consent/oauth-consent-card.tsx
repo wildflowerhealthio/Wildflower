@@ -1,14 +1,10 @@
 import type { UseMutationResult } from '@tanstack/react-query'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import {
-  ErrorBanner,
-  pageLayoutStyles,
-  StatusBadge,
-  TextField,
-} from '@wildflowerhealthio/react-tundraish'
-import { GrantDraft, Scope, ScopeRequest } from '@wildflowerhealthio/scopes-core'
+import { ErrorBanner, StatusBadge } from '@wildflowerhealthio/react-tundraish'
+import { GrantDraft, ScopeRequest } from '@wildflowerhealthio/scopes-core'
 import type { GrantDraft as GrantDraftModel } from '@wildflowerhealthio/scopes-core'
-import { ScopePicker, type PatientOption } from '@wildflowerhealthio/scopes-react'
+import { ScopePicker } from '@wildflowerhealthio/scopes-react'
+import { Equal, Option } from 'effect'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -17,9 +13,18 @@ import type {
   OAuthConsentResource,
   OAuthConsentResult,
 } from '../../queries/index.ts'
+import {
+  approvalTakesPatient,
+  type LaunchPatientNameRead,
+  type PatientNameSearch,
+  type PatientOptionsState,
+} from '../patient-bar/index.ts'
 import { AppAvatar } from './app-avatar.tsx'
-import { PatientChoice } from './patient-choice.tsx'
+import { ApprovalPatientsSection } from './approval-patients-section.tsx'
+import { makePatientAccessWidening } from './patient-access-widening.ts'
+import type { PatientAccessWidening } from './patient-access-widening.ts'
 import { RegistrationWarning } from './registration-warning.tsx'
+import { useApprovalPatients } from './use-approval-patients.ts'
 import styles from '../../styles/consent-card.module.css'
 
 /**
@@ -32,31 +37,30 @@ type OAuthConsentMutation = Pick<
   'mutate' | 'isPending' | 'error'
 >
 
-/** The patients the patient bar offers, as its composer read them. */
-interface PatientOptionsState {
-  readonly options: readonly PatientOption[]
-  readonly loading: boolean
-  /** Why the patient list could not be read, or `null` when it was (or was not asked for). */
-  readonly error: Error | null
-}
-
-/** The patient bar's search of the server's patients by name. */
-interface PatientNameSearch {
-  /** The name typed so far. */
-  readonly name: string
-  readonly onNameChange: (name: string) => void
-}
-
 interface OAuthConsentCardProps {
   readonly consent: OAuthConsentResource
   readonly consentMutation: OAuthConsentMutation
   /**
-   * The patients the patient bar offers. Read by the composing surface, which
-   * asks for them only when `consentAsksForPatient` says the bar shows.
+   * The server's patients, which the patient limit's checklist and the
+   * patient bar offer. Read by the composing surface, which asks for them
+   * only when `consentListsPatients` says the card can list them and the
+   * reader can allow the request.
    */
   readonly patients: PatientOptionsState
-  /** A name search above the patient picker. Absent ⇒ the picker lists `patients` alone. */
+  /**
+   * A name search beside the optional patient's picker. Absent ⇒ the picker
+   * lists `patients` alone. The checklist has no search: the card clears the
+   * name when an edit brings the patient limit back, so `patients` are the
+   * server's again.
+   */
   readonly patientSearch?: PatientNameSearch
+  /**
+   * How far the composing surface has read the name of the patient the
+   * consent's launch names (its `launchBoundPatient`). The card names that
+   * patient in place of the patient bar, and its approval's token is for
+   * them. Unused when the launch names nobody.
+   */
+  readonly launchPatientName: LaunchPatientNameRead
   readonly onDone: (result: OAuthConsentResult) => void
   /**
    * Hand the request to the server's Owner, for a reader whose token lacks
@@ -88,10 +92,11 @@ const DECIDING_SCOPE = 'wildflower/AuthorizationRequest.u'
 
 /**
  * The OAuth consent card: the app-identity header with where it sends the
- * browser back to, the launch-patient bar, the shared {@link ScopePicker}
+ * browser back to, whom the approval is for
+ * ({@link ApprovalPatientsSection}), the shared {@link ScopePicker}
  * editing surface, and the approve/deny decision wiring. A reader lacking
- * some of the consent's `missingApprovalScopes` gets none of the patient bar,
- * registration warning or scope editing, and "Ask the server's owner" in place
+ * some of the consent's `missingApprovalScopes` gets none of the patient
+ * choices, registration warning or scope editing, and "Ask the server's owner" in place
  * of Allow, with no Deny when what it lacks includes deciding the request at
  * all. The scope editing
  * itself (statements ⇄ grid, exclusions, flags) is `scopes-react`'s; this card
@@ -104,6 +109,7 @@ const OAuthConsentCard = ({
   consentMutation,
   patients: patientOptions,
   patientSearch,
+  launchPatientName,
   onDone,
   onAskOwner,
 }: OAuthConsentCardProps): JSX.Element => {
@@ -117,13 +123,13 @@ const OAuthConsentCard = ({
   // subject when registration didn't carry a name).
   const appName = consent.clientName === '' ? consent.clientId : consent.clientName
 
+  const launchPatientId = consent.launchBoundPatient
   // Deliberate behavior change: seed every *requested* scope as granted (not just the
   // pre-approved subset) — the user prunes rather than builds.
   const [draft, setDraft] = useState<GrantDraftModel.GrantDraft>(() =>
-    GrantDraft.fromScopes(consent.scopes, consent.patient ?? null)
+    GrantDraft.fromScopes(consent.scopes, launchPatientId)
   )
   const [resultError, setResultError] = useState<string | null>(null)
-  const [patientError, setPatientError] = useState<string | null>(null)
   // The trust-on-first-use acknowledgment: required before Approve is enabled
   // whenever `registration.status` is `new`/`changed`; irrelevant (and never
   // shown) for `registered`, so it always sends `false` in that case.
@@ -135,36 +141,31 @@ const OAuthConsentCard = ({
   // can't decide the request at all can't deny it either.
   const canAllow = consent.missingApprovalScopes.length === 0
   const canDeny = !consent.missingApprovalScopes.includes(DECIDING_SCOPE)
-  const { options: patients, loading: patientsLoading, error: patientsError } = patientOptions
-  // The patient the Owner picked, kept so the picker still names them once a
-  // later name search no longer lists them.
-  const [pickedPatient, setPickedPatient] = useState<PatientOption | null>(null)
-  const pickablePatients =
-    pickedPatient !== null &&
-    pickedPatient.id === draft.patient &&
-    !patients.some((patient) => patient.id === pickedPatient.id)
-      ? [pickedPatient, ...patients]
-      : patients
 
-  // Whether a FHIR patient-context scope is still granted in the *current draft*.
-  // The requirement to supply a launch patient tracks this, not the original
-  // request: while any patient-context scope remains, a patient must be chosen —
-  // so the picker offers no "No patient" escape hatch.
-  const draftHasPatientContextScope = useMemo(
-    () =>
-      Scope.MultiScope.fhirScopes(draft).some((scope) =>
-        scope.hasContext(Scope.Contexts.Fhir.patient)
-      ),
-    [draft]
+  const approvalPatients = useApprovalPatients({
+    draft,
+    setDraft,
+    launchPatientId,
+    launchPatientName,
+    listedPatients: patientOptions.options,
+    standingPatientLimit: consent.standingPatientAccess?.patientLimit ?? null,
+  })
+  // What approving gives a patient beyond what the card names. The Owner
+  // acknowledges it first; the server refuses the approval otherwise. Their
+  // tick is for exactly what the callout said, so a change of the limit or of
+  // the added scopes takes another.
+  const patientAccessWidening = makePatientAccessWidening(
+    consent,
+    draft,
+    approvalPatients.approvedLimit
   )
-  // Whether the current draft asks for a launch patient at all: a patient-context
-  // scope, or `launch/patient`. With `launch/patient` alone the patient is
-  // optional — the picker offers "No patient". If the user prunes both, the
-  // picker disappears and no patient is sent.
-  const draftHasPatientScope =
-    draftHasPatientContextScope || draft.known.some((known) => known.name === 'launch/patient')
+  const [acknowledgedWidening, setAcknowledgedWidening] = useState<
+    Option.Option<PatientAccessWidening>
+  >(Option.none())
+  const wideningAcknowledged =
+    Option.isSome(patientAccessWidening) &&
+    Equal.equals(patientAccessWidening, acknowledgedWidening)
 
-  const patientBarRef = useRef<HTMLDivElement>(null)
   const errorRef = useRef<HTMLDivElement>(null)
 
   const submitting = consentMutation.isPending
@@ -190,28 +191,19 @@ const OAuthConsentCard = ({
 
   const handleApprove = (): void => {
     setResultError(null)
-    // A patient-context grant needs a launch patient — surface the miss beside
-    // the patient bar instead of sending a patientless approval. This holds even
-    // when there is no patient to pick (an empty or unreadable list): the way
-    // forward then is to prune the patient-context scopes, not to approve without one.
-    if (draftHasPatientContextScope && draft.patient === null) {
-      setPatientError('Select a patient to continue.')
-      patientBarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      return
-    }
     consentMutation.mutate(
       {
         kind: 'approve',
         id: consent.id,
         payload: {
           approvedScopes: GrantDraft.serializeAll(draft),
-          // Only bind a launch patient when the draft still grants a patient-context
-          // scope or `launch/patient`; a patient chosen before pruning both is dropped.
-          patient: draftHasPatientScope ? draft.patient : null,
+          patient: approvalPatients.approvalPatientId,
+          patientLimit: approvalPatients.approvedLimit,
           // `registered` shows no checkbox and always sends `false`; the server
           // ignores the flag for that status anyway.
           acknowledgedRegistrationChange:
             registrationNeedsAcknowledgment && registrationAcknowledged,
+          acknowledgedPatientAccessWidening: wideningAcknowledged,
         },
       },
       {
@@ -268,42 +260,21 @@ const OAuthConsentCard = ({
 
       {/* A reader who can't allow gets none of the decision's controls: they
           only shape an approval it can't make. */}
-      {canAllow && draftHasPatientScope ? (
-        <div className={styles['patient-bar']} ref={patientBarRef}>
-          <p className={styles['eyebrow']}>Patient</p>
-          {patientSearch !== undefined ? (
-            <TextField
-              className={styles['patient-search']}
-              label="Find a patient"
-              type="search"
-              inputMode="search"
-              placeholder="Name"
-              value={patientSearch.name}
-              onChange={patientSearch.onNameChange}
-            />
-          ) : null}
-          <PatientChoice
-            patients={pickablePatients}
-            loading={patientsLoading}
-            error={patientsError}
-            value={draft.patient}
-            optional={!draftHasPatientContextScope}
-            searchedName={patientSearch?.name.trim() ?? ''}
-            onChange={(patientId) => {
-              setPatientError(null)
-              setPickedPatient(pickablePatients.find((patient) => patient.id === patientId) ?? null)
-              setDraft((previous) => ({ ...previous, patient: patientId }))
-            }}
-          />
-          {patientError !== null && draftHasPatientContextScope ? (
-            <p
-              className={cn(pageLayoutStyles['error'], styles['patient-error'], 'text-body-3')}
-              role="alert"
-            >
-              {patientError}
-            </p>
-          ) : null}
-        </div>
+      {canAllow ? (
+        <ApprovalPatientsSection
+          appName={appName}
+          approvalPatients={approvalPatients}
+          launchPatientId={launchPatientId}
+          launchPatientName={launchPatientName}
+          patients={patientOptions}
+          patientSearch={patientSearch}
+          patientAccessWidening={patientAccessWidening}
+          wideningAcknowledged={wideningAcknowledged}
+          onWideningAcknowledgeChange={(acknowledged) => {
+            setAcknowledgedWidening(acknowledged ? patientAccessWidening : Option.none())
+          }}
+          partClassName={styles['patient-bar']}
+        />
       ) : null}
 
       {canAllow ? (
@@ -319,26 +290,34 @@ const OAuthConsentCard = ({
             subjectName={appName}
             request={request}
             draft={draft}
-            onDraftChange={setDraft}
+            onDraftChange={(nextDraft) => {
+              setDraft(nextDraft)
+              // The limit's checklist lists the server's patients, so a name
+              // searched for the optional patient goes with its search field.
+              if (patientSearch !== undefined && approvalTakesPatient(nextDraft)) {
+                patientSearch.onNameChange('')
+              }
+            }}
+            // The callout above, or the limit chosen, says the app's access
+            // isn't the approval's patient's alone.
+            reachesOtherPatients={
+              Option.isSome(patientAccessWidening) || approvalPatients.reachesBeyondApprovalPatient
+            }
           />
         </>
       ) : null}
 
       <div className={styles['footer']}>
-        {/* Stopgap until the FHIR server enforces patient compartments (#416):
-            a patient-context scope is checked like a system one. Tracks the
-            draft, so it goes once every patient-context scope is unticked. */}
-        {canAllow && draftHasPatientContextScope ? (
-          <p role="note" className={styles['patient-scope-warning']}>
-            This server can't yet limit an app to one patient. If you allow this, the app can read
-            the records it asks for for every patient on this server.
-          </p>
-        ) : null}
         {canAllow ? null : (
-          <p role="note" className={styles['ask-owner-reason']}>
+          <p role="note" className={styles['footer-note']}>
             {CANNOT_ALLOW}
           </p>
         )}
+        {canAllow && approvalPatients.missingPatientNote !== null ? (
+          <p role="note" className={styles['footer-note']}>
+            {approvalPatients.missingPatientNote}
+          </p>
+        ) : null}
         <div className={styles['buttons']}>
           {canDeny ? (
             <button
@@ -357,11 +336,15 @@ const OAuthConsentCard = ({
               // A fully-pruned draft serializes to no scopes, which the backend
               // treats as a deny — block the approve action rather than let an
               // empty grant submit as an accidental denial. A `new`/`changed`
-              // registration additionally gates on the acknowledgment checkbox.
+              // registration additionally gates on the acknowledgment checkbox,
+              // as does giving a patient more than the card names. A
+              // `patient/` scope waits for the patient its token is for.
               disabled={
                 submitting ||
                 !GrantDraft.hasScopes(draft) ||
-                (registrationNeedsAcknowledgment && !registrationAcknowledged)
+                approvalPatients.approvalPatientMissing ||
+                (registrationNeedsAcknowledgment && !registrationAcknowledged) ||
+                (Option.isSome(patientAccessWidening) && !wideningAcknowledged)
               }
               onClick={handleApprove}
             >
@@ -384,4 +367,4 @@ const OAuthConsentCard = ({
 }
 
 export { OAuthConsentCard }
-export type { OAuthConsentCardProps, OAuthConsentMutation, PatientNameSearch, PatientOptionsState }
+export type { OAuthConsentCardProps, OAuthConsentMutation }

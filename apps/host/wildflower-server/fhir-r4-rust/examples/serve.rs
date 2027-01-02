@@ -6,8 +6,11 @@
 use anyhow::Context;
 use axum::Router;
 use std::net::SocketAddr;
+use std::sync::Arc;
 use tokio::net::TcpListener;
-use wildflowerhealthio_fhir_r4::{setup_fhir_r4, ui_login_config, FhirR4Config};
+use wildflowerhealthio_fhir_r4::{
+    setup_fhir_r4, ui_login_config, FhirR4Config, SoftwareIdLaunchMinter, SoftwareIdLaunchRefusal,
+};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -37,6 +40,8 @@ async fn main() -> anyhow::Result<()> {
         // ever; anything that would normally require auth (Patient, etc.) is
         // open.
         None,
+        // No authorization server: `$set-context` finds no app to launch.
+        Arc::new(NoRegisteredApps),
         ui_sessions(&config),
         // No host gate in front: these drive HFS and the UI directly.
         tower::layer::util::Identity::new(),
@@ -62,6 +67,20 @@ async fn main() -> anyhow::Result<()> {
     eprintln!("fhir-r4-rust serve (dev): http://{addr}");
     axum::serve(listener, router).await?;
     Ok(())
+}
+
+/// The dev binary's [`SoftwareIdLaunchMinter`]: with no authorization server, no
+/// client is registered, so every `$set-context` launch is refused.
+struct NoRegisteredApps;
+
+impl SoftwareIdLaunchMinter for NoRegisteredApps {
+    fn mint_launch_for_software_id(
+        &self,
+        _software_id: &str,
+        _patient: Option<&str>,
+    ) -> Result<String, SoftwareIdLaunchRefusal> {
+        Err(SoftwareIdLaunchRefusal::NoClient)
+    }
 }
 
 /// The web UI's session store `setup_fhir_r4` takes, as the host builds it.

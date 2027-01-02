@@ -34,9 +34,11 @@ use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::authorize_refusal::AuthorizeRefusal;
 use crate::domain::browser_session::StaleSessionCutoff;
 use crate::domain::capabilities::writers::{CodeApproval, CodeAuthority, RequestApprover};
+use crate::domain::client::registration::is_registrable_client_id;
 use crate::domain::client_redirect::{
     parse_redirect_uri, BROWSER_SIGNED_OUT_DESCRIPTION, SCOPES_NOT_REGISTERED_DESCRIPTION,
 };
+use crate::domain::grant::patient_context_scopes;
 use crate::domain::launch_context::LaunchRefusal;
 use crate::domain::oauth_error_code::OAuthErrorCode;
 use crate::domain::{GrantStore, GrantTx};
@@ -240,6 +242,12 @@ impl<S: GrantStore> CodeAuthorizationStarter<S> {
         }
     }
 
+    /// The issuer the client callback of every request this starter answers
+    /// names (RFC 9207): the server's origin, the `iss` its tokens carry.
+    pub(crate) fn issuer(&self) -> &str {
+        &self.server_origin
+    }
+
     /// Validate `authorize_query` (client and redirect first, then the redirectable
     /// params), park it, and decide: a fully pre-approved request is issued a
     /// code under the standing grant's authority and sent back to the client;
@@ -249,9 +257,11 @@ impl<S: GrantStore> CodeAuthorizationStarter<S> {
     /// committed.
     ///
     /// The request is resolved against its client's registration
-    /// ([`ResolvedCodeRequest`]). A disabled client is refused. A fixed
-    /// (server-defined) registration holds the request to its redirects and
-    /// scopes. Any other client is trusted on first use: a request outside the
+    /// ([`ResolvedCodeRequest`]). A `client_id` that names no client and is
+    /// not one a client can be registered under
+    /// ([`is_registrable_client_id`]) is refused, as is a disabled client. A
+    /// fixed (server-defined) registration holds the request to its redirects
+    /// and scopes. Any other client is trusted on first use: a request outside the
     /// registration is parked with a warning rather than rejected, never takes
     /// the fast path, and — while its redirect is untrusted — renders every
     /// failure locally rather than risk an open redirect.
@@ -263,8 +273,10 @@ impl<S: GrantStore> CodeAuthorizationStarter<S> {
     /// `invalid_request`, and its description says why: a client sees its own
     /// launch's state (not recognized, already used, expired), and another
     /// app's launch looks unknown. A request with no `launch` is plain
-    /// OAuth. When the launch binds a patient, the fast path applies only if
-    /// the standing grant names the same one; otherwise the Owner decides.
+    /// OAuth. A request for a `patient/` scope takes the fast path only when
+    /// its launch binds a patient the standing grant's limit admits;
+    /// otherwise the Owner decides, and names one. A code carries the launch's
+    /// patient, or none.
     ///
     /// A request whose browser session holds less than it asks for (see
     /// [`session_shortfall`], against the session's row) is parked, once
@@ -352,7 +364,13 @@ impl<S: GrantStore> CodeAuthorizationStarter<S> {
             return Err(AuthorizationStartError::NoActiveSigningKey);
         }
         let maybe_existing_client = tx.client_by_id(authorize_query.client_id)?;
-        // Either refusal is an unconditional local page.
+        if maybe_existing_client.is_none() && !is_registrable_client_id(authorize_query.client_id) {
+            return Err(AuthorizationStartError::LocalPage(
+                AuthorizeRefusal::InvalidClientId,
+            ));
+        }
+        // Either of `parse_redirect_uri`'s refusals is an unconditional local
+        // page.
         let requested_redirect_uri = parse_redirect_uri(authorize_query.redirect_uri)
             .map_err(AuthorizationStartError::LocalPage)?;
         let requested_scopes: Vec<String> = authorize_query
@@ -621,15 +639,25 @@ fn refuse_waiting_request(
 }
 
 /// The standing grant's coverage of `request` when it can take the fast
-/// path: `coverage` is full, and the standing grant's patient is one the
-/// launch admits.
+/// path: `coverage` is full, and either the request has no `patient/` scope,
+/// which is all the grant's limit bounds, or its launch binds a patient the
+/// limit admits. A request for a `patient/` scope whose launch binds nobody
+/// goes to the Owner, who names one: its token would otherwise reach nobody.
 fn fast_path_coverage(
     request: &CodeRequest,
     coverage: GrantCoverage,
 ) -> Option<StandingGrantCoverage> {
     match coverage {
         GrantCoverage::Full(standing_grant_coverage)
-            if request.admits_patient(standing_grant_coverage.patient()) =>
+            if patient_context_scopes(&request.requested_scopes)
+                .next()
+                .is_none()
+                || request
+                    .launch_bound_patient
+                    .as_deref()
+                    .is_some_and(|patient| {
+                        standing_grant_coverage.patient_limit().admits(patient)
+                    }) =>
         {
             Some(standing_grant_coverage)
         }
@@ -710,7 +738,7 @@ fn issue_under_standing_grant(
     match RequestApprover::within(tx).approve_for_code(
         CodeAuthority::StandingGrant(standing_grant_coverage),
         parked_request,
-        standing_grant_coverage.patient(),
+        parked_request.launch_bound_patient.as_deref(),
         code,
         stale_session_cutoff,
         now,
@@ -826,11 +854,11 @@ mod tests {
     use crate::domain::authorization_request::RequestStatus;
     use crate::domain::browser_session::BrowserSession;
     use crate::domain::client::{Client, ClientKind, RegistrationSource};
-    use crate::domain::grant::AuthorizationCodeGrant;
+    use crate::domain::grant::{AuthorizationCodeGrant, PatientLimit};
     use crate::domain::launch_context::{LaunchContext, LaunchRefusal, LAUNCH_CONTEXT_TTL};
 
     use crate::domain::test_fake::{
-        client, code_grant, fixture_code_args, owned_scopes, seed_active_signing_key,
+        client, code_grant, fixture_code_args, owned_scopes, patients, seed_active_signing_key,
         FakeGrantStore, RecordingOwnerApproval, FIXTURE_SID,
     };
 
@@ -925,9 +953,26 @@ mod tests {
             .unwrap());
     }
 
+    /// Plant a launch of "app" bound to `patient`, as `launch-for-<patient>`.
+    fn plant_launch_for(
+        code_authorization_starter: &CodeAuthorizationStarter<FakeGrantStore>,
+        patient: &str,
+    ) {
+        code_authorization_starter
+            .store
+            .tx()
+            .insert_launch_context(&LaunchContext::for_client(
+                format!("launch-for-{patient}"),
+                "app",
+                Some(patient.to_owned()),
+                Utc::now(),
+            ))
+            .unwrap();
+    }
+
     /// A registered client with a standing grant covering every requested
     /// scope takes the fast path: the request is parked and approved, a code
-    /// is issued under the grant's authority (with its patient) and the
+    /// is issued under the grant's authority, for the launch's patient, in the
     /// requesting browser's session, and the Owner prompt is republished.
     #[test]
     fn a_fully_covered_registered_request_is_issued_a_code_without_a_human() {
@@ -940,14 +985,18 @@ mod tests {
             .tx()
             .create_authorization_code_grant(&AuthorizationCodeGrant {
                 scopes: vec!["patient/*.cruds".to_owned(), "openid".to_owned()],
-                patient: Some("pat-1".to_owned()),
+                patient_limit: patients(&["pat-1", "pat-2"]),
                 ..code_grant("g1", "app")
             })
             .unwrap();
         let (code_authorization_starter, owner_approval) = starter(store);
+        plant_launch_for(&code_authorization_starter, "pat-1");
         let outcome = code_authorization_starter
             .start(
-                &request("app", "patient/Patient.r openid"),
+                &AuthorizeRequest {
+                    launch: Some("launch-for-pat-1"),
+                    ..request("app", "patient/Patient.r openid")
+                },
                 ids(),
                 Utc::now(),
             )
@@ -997,12 +1046,12 @@ mod tests {
         let store = FakeGrantStore::default();
         store
             .tx()
-            .upsert_client(&client("app", &["patient/Patient.r"]))
+            .upsert_client(&client("app", &["system/Patient.r"]))
             .unwrap();
         store
             .tx()
             .create_authorization_code_grant(&AuthorizationCodeGrant {
-                scopes: vec!["patient/*.cruds".to_owned()],
+                scopes: vec!["system/*.cruds".to_owned()],
                 ..code_grant("g1", "app")
             })
             .unwrap();
@@ -1010,7 +1059,7 @@ mod tests {
         let outcome = code_authorization_starter.start(
             &AuthorizeRequest {
                 sid: "no-such-sid",
-                ..request("app", "patient/Patient.r")
+                ..request("app", "system/Patient.r")
             },
             ids(),
             Utc::now(),
@@ -1119,6 +1168,46 @@ mod tests {
             Err(AuthorizationStartError::LocalPage(
                 AuthorizeRefusal::RedirectUriNotAllowed
             ))
+        ));
+    }
+
+    /// Trust on first use takes a new client only under an id it could be
+    /// registered under: a blank one, `.`, `..` or one with a control
+    /// character renders the local page and parks nothing, while an existing
+    /// client goes on under whatever id its row holds.
+    #[test]
+    fn an_unknown_client_id_of_an_unregistrable_shape_fails_locally() {
+        let store = FakeGrantStore::default();
+        store.tx().upsert_client(&client(".", &["openid"])).unwrap();
+        let (code_authorization_starter, owner_approval) = starter(store);
+        for client_id in ["", " ", "..", "app\u{7}"] {
+            assert!(
+                matches!(
+                    code_authorization_starter.start(
+                        &request(client_id, "openid"),
+                        ids(),
+                        Utc::now()
+                    ),
+                    Err(AuthorizationStartError::LocalPage(
+                        AuthorizeRefusal::InvalidClientId
+                    ))
+                ),
+                "{client_id:?}"
+            );
+        }
+        assert_eq!(
+            code_authorization_starter
+                .store
+                .tx()
+                .code_request_by_id("req-1")
+                .unwrap(),
+            None
+        );
+        assert_eq!(owner_approval.count(), 0);
+
+        assert!(matches!(
+            code_authorization_starter.start(&request(".", "openid"), ids(), Utc::now()),
+            Ok(AuthorizeNextStep::AwaitOwner { .. })
         ));
     }
 
@@ -1491,60 +1580,144 @@ mod tests {
             .is_ok());
     }
 
-    /// When the launch binds a patient, a standing grant for a different
-    /// patient doesn't take the fast path: the Owner decides, and the request
-    /// carries the launch's patient.
-    #[test]
-    fn a_launch_bound_patient_the_grant_does_not_name_waits_for_the_owner() {
+    /// What "app" is answered, and whom its code is for, when it asks for
+    /// `scope`, launched for `maybe_launch_patient`, over a standing grant of
+    /// `patient/*.cruds system/*.rs launch/patient openid` holding
+    /// `patient_limit`. With `past_limited_page`, the request waits on its
+    /// browser's limited page first, and the answer is its Continue's.
+    fn answer_under_limit(
+        patient_limit: PatientLimit,
+        scope: &str,
+        maybe_launch_patient: Option<&str>,
+        past_limited_page: bool,
+    ) -> (AuthorizeNextStep, Option<String>) {
+        let granted = ["patient/*.cruds", "system/*.rs", "launch/patient", "openid"];
         let store = FakeGrantStore::default();
-        store
-            .tx()
-            .upsert_client(&client("app", &["openid"]))
-            .unwrap();
+        store.tx().upsert_client(&client("app", &granted)).unwrap();
         store
             .tx()
             .create_authorization_code_grant(&AuthorizationCodeGrant {
-                scopes: vec!["openid".to_owned()],
-                patient: Some("pat-1".to_owned()),
+                scopes: owned_scopes(&granted),
+                patient_limit,
                 ..code_grant("g1", "app")
             })
             .unwrap();
-        let now = Utc::now();
-        store
-            .write(|tx| {
-                tx.insert_launch_context(&LaunchContext::for_client(
-                    "launch-1".to_owned(),
-                    "app",
-                    Some("pat-2".to_owned()),
-                    now,
-                ))
-            })
-            .unwrap();
         let (code_authorization_starter, _) = starter(store);
-        let authorize_query = AuthorizeRequest {
-            launch: Some("launch-1"),
-            ..request("app", "openid")
-        };
-        assert_eq!(
+        if let Some(patient) = maybe_launch_patient {
+            plant_launch_for(&code_authorization_starter, patient);
+        }
+        if past_limited_page {
+            narrow_requesting_session(&code_authorization_starter, &["wildflower/Grant.r"]);
+        }
+        let launch = maybe_launch_patient.map(|patient| format!("launch-for-{patient}"));
+        let started = code_authorization_starter
+            .start(
+                &AuthorizeRequest {
+                    launch: launch.as_deref(),
+                    ..request("app", scope)
+                },
+                ids(),
+                Utc::now(),
+            )
+            .expect("starts");
+        let next_step = if past_limited_page {
+            assert!(matches!(
+                started,
+                AuthorizeNextStep::ConfirmSessionShortfall { .. }
+            ));
             code_authorization_starter
-                .start(&authorize_query, ids(), now)
-                .expect("starts"),
-            AuthorizeNextStep::AwaitOwner {
-                request_id: "req-1".to_owned(),
-                decidable_in_requesting_browser: false,
-            }
-        );
-        let parked_request = code_authorization_starter
+                .continue_past_session_shortfall(
+                    "req-1",
+                    REQUESTING_SID,
+                    "the-code".to_owned(),
+                    Utc::now(),
+                )
+                .expect("continues")
+        } else {
+            started
+        };
+        let code_patient = code_authorization_starter
             .store
             .tx()
-            .code_request_by_id("req-1")
+            .authorization_code_by_request_id("req-1")
             .unwrap()
-            .expect("parked");
-        assert_eq!(parked_request.state.status(), RequestStatus::Pending);
-        assert_eq!(
-            parked_request.launch_bound_patient.as_deref(),
-            Some("pat-2")
-        );
+            .and_then(|code| code.patient);
+        (next_step, code_patient)
+    }
+
+    /// The fast path's answer: the code, in the app's callback.
+    fn redirected_to_client() -> AuthorizeNextStep {
+        AuthorizeNextStep::RedirectToClient {
+            redirect_uri: Url::parse("https://example.com/cb").unwrap(),
+            code: "the-code".to_owned(),
+            client_state: "xyz".to_owned(),
+        }
+    }
+
+    /// A covered request for a `patient/` scope takes the fast path only when
+    /// its launch binds a patient the grant's limit admits, and its code is
+    /// for that patient. Launched for anybody else, or for nobody even under
+    /// a limit of anyone, it waits for the Owner. The start and the limited
+    /// page's Continue hold it to the same rule.
+    #[test]
+    fn a_patient_scope_is_fast_pathed_only_for_a_launch_patient_in_the_limit() {
+        for past_limited_page in [false, true] {
+            for (patient_limit, maybe_launch_patient, is_fast_pathed) in [
+                (patients(&["ada", "alan"]), Some("ada"), true),
+                (PatientLimit::Anyone, Some("grace"), true),
+                (patients(&["ada", "alan"]), Some("grace"), false),
+                (PatientLimit::nobody(), Some("grace"), false),
+                (patients(&["ada"]), None, false),
+                (PatientLimit::Anyone, None, false),
+            ] {
+                let case = format!("{patient_limit:?}, launched for {maybe_launch_patient:?}");
+                let (next_step, code_patient) = answer_under_limit(
+                    patient_limit,
+                    "patient/Observation.rs launch/patient",
+                    maybe_launch_patient,
+                    past_limited_page,
+                );
+                if is_fast_pathed {
+                    assert_eq!(next_step, redirected_to_client(), "{case}");
+                    assert_eq!(code_patient.as_deref(), maybe_launch_patient, "{case}");
+                } else {
+                    assert!(
+                        matches!(next_step, AuthorizeNextStep::AwaitOwner { .. }),
+                        "{case}"
+                    );
+                    assert_eq!(code_patient, None, "{case}");
+                }
+            }
+        }
+    }
+
+    /// The limit bounds only `patient/` scopes, so a covered request with
+    /// none takes the fast path whoever its launch names: the launcher, which
+    /// asks for `launch/patient` and `system/` scopes at every sign-in, isn't
+    /// sent to the consent card. The code is for the launch's patient, or for
+    /// nobody, and never for one read from the grant.
+    #[test]
+    fn a_request_without_a_patient_scope_is_not_held_to_the_limit() {
+        for patient_limit in [
+            PatientLimit::nobody(),
+            patients(&["ada"]),
+            PatientLimit::Anyone,
+        ] {
+            for maybe_launch_patient in [None, Some("grace")] {
+                assert_eq!(
+                    answer_under_limit(
+                        patient_limit.clone(),
+                        "system/Observation.rs launch/patient openid",
+                        maybe_launch_patient,
+                        false,
+                    ),
+                    (
+                        redirected_to_client(),
+                        maybe_launch_patient.map(str::to_owned)
+                    )
+                );
+            }
+        }
     }
 
     /// Whether the requesting browser decides a request turns on the
@@ -1640,21 +1813,21 @@ mod tests {
     }
 
     /// A store holding a registered "app" with a standing grant that covers
-    /// `patient/Patient.r patient/Observation.r openid`, so a request for them
-    /// would take the fast path.
+    /// `system/Patient.r system/Observation.r openid`, so a request for them
+    /// would take the fast path whatever its launch.
     fn covered_app_store() -> FakeGrantStore {
         let store = FakeGrantStore::default();
         store
             .tx()
             .upsert_client(&client(
                 "app",
-                &["patient/Patient.r", "patient/Observation.r", "openid"],
+                &["system/Patient.r", "system/Observation.r", "openid"],
             ))
             .unwrap();
         store
             .tx()
             .create_authorization_code_grant(&AuthorizationCodeGrant {
-                scopes: vec!["patient/*.cruds".to_owned(), "openid".to_owned()],
+                scopes: vec!["system/*.cruds".to_owned(), "openid".to_owned()],
                 ..code_grant("g1", "app")
             })
             .unwrap();
@@ -1662,7 +1835,7 @@ mod tests {
     }
 
     /// The scopes [`covered_app_store`]'s grant covers.
-    const COVERED_SCOPES: &str = "patient/Patient.r patient/Observation.r openid";
+    const COVERED_SCOPES: &str = "system/Patient.r system/Observation.r openid";
 
     /// A request whose browser session falls short of it parks for the
     /// limited page, once its launch is spent, before the fast path and the
@@ -1674,7 +1847,7 @@ mod tests {
         launch_contexts_of(&code_authorization_starter)
             .mint("app", "launch-1".to_owned(), now)
             .unwrap();
-        narrow_requesting_session(&code_authorization_starter, &["patient/Patient.rs"]);
+        narrow_requesting_session(&code_authorization_starter, &["system/Patient.rs"]);
         let outcome = code_authorization_starter
             .start(
                 &AuthorizeRequest {
@@ -1730,7 +1903,7 @@ mod tests {
         launch_contexts_of(&code_authorization_starter)
             .mint("app", "launch-1".to_owned(), now)
             .unwrap();
-        narrow_requesting_session(&code_authorization_starter, &["patient/Patient.rs"]);
+        narrow_requesting_session(&code_authorization_starter, &["system/Patient.rs"]);
         let refused = code_authorization_starter.start(
             &AuthorizeRequest {
                 launch: Some("launch-1"),
@@ -1760,11 +1933,11 @@ mod tests {
     }
 
     /// Start `COVERED_SCOPES` for "app" in a session holding only
-    /// `patient/Patient.rs`, so it waits on the limited page as "req-1".
+    /// `system/Patient.rs`, so it waits on the limited page as "req-1".
     fn park_for_the_limited_page(
         code_authorization_starter: &CodeAuthorizationStarter<FakeGrantStore>,
     ) {
-        narrow_requesting_session(code_authorization_starter, &["patient/Patient.rs"]);
+        narrow_requesting_session(code_authorization_starter, &["system/Patient.rs"]);
         let outcome = code_authorization_starter
             .start(&request("app", COVERED_SCOPES), ids(), Utc::now())
             .expect("starts");
@@ -1812,8 +1985,8 @@ mod tests {
                 .unwrap()
                 .expect("the code")
                 .granted_scopes,
-            ["patient/Patient.r", "openid"],
-            "the requesting session holds only patient/Patient.rs"
+            ["system/Patient.r", "openid"],
+            "the requesting session holds only system/Patient.rs"
         );
         assert_eq!(owner_approval.count(), 1);
     }
@@ -1871,7 +2044,7 @@ mod tests {
         let store = FakeGrantStore::default();
         store
             .tx()
-            .upsert_client(&client("app", &["patient/Patient.r", "openid"]))
+            .upsert_client(&client("app", &["system/Patient.r", "openid"]))
             .unwrap();
         store
             .tx()
@@ -1883,7 +2056,7 @@ mod tests {
         let (code_authorization_starter, _) = starter(store);
         let outcome = code_authorization_starter
             .start(
-                &request("app", "patient/Patient.r openid"),
+                &request("app", "system/Patient.r openid"),
                 ids(),
                 Utc::now(),
             )
@@ -1902,7 +2075,7 @@ mod tests {
             .tx()
             .upsert_client(&client(
                 "app",
-                &["patient/Patient.r", "patient/Observation.r", "openid"],
+                &["system/Patient.r", "system/Observation.r", "openid"],
             ))
             .unwrap();
         let (code_authorization_starter, owner_approval) = starter(store);
@@ -1954,7 +2127,7 @@ mod tests {
     #[test]
     fn a_session_gone_on_for_a_client_skips_the_limited_page_for_it() {
         let (code_authorization_starter, _) = starter(covered_app_store());
-        narrow_requesting_session(&code_authorization_starter, &["patient/Patient.rs"]);
+        narrow_requesting_session(&code_authorization_starter, &["system/Patient.rs"]);
         code_authorization_starter
             .store
             .tx()
@@ -1962,7 +2135,7 @@ mod tests {
                 sid: "another-sid".to_owned(),
                 ..BrowserSession::new_paired_session(
                     "Safari on iOS".to_owned(),
-                    owned_scopes(&["patient/Patient.rs"]),
+                    owned_scopes(&["system/Patient.rs"]),
                     Duration::hours(24),
                     Utc::now(),
                 )
@@ -2006,7 +2179,7 @@ mod tests {
             "req-2",
             REQUESTING_SID,
             "app",
-            "patient/Patient.r patient/Observation.r patient/Condition.r openid",
+            "system/Patient.r system/Observation.r system/Condition.r openid",
         );
         assert!(
             matches!(again, AuthorizeNextStep::AwaitOwner { .. }),
@@ -2028,7 +2201,7 @@ mod tests {
                 code_authorization_starter.start(
                     &AuthorizeRequest {
                         may_raise_for_owner: &|| false,
-                        ..request("app", "patient/Condition.r")
+                        ..request("app", "system/Condition.r")
                     },
                     FreshIds {
                         request_id: "req-limited".to_owned(),
@@ -2063,9 +2236,9 @@ mod tests {
         park_for_the_limited_page(&code_authorization_starter);
         narrow_requesting_session(
             &code_authorization_starter,
-            &["patient/Patient.rs", "patient/Observation.rs"],
+            &["system/Patient.rs", "system/Observation.rs"],
         );
-        let narrow_token_grant = Grant::parse(["patient/Patient.rs"]);
+        let narrow_token_grant = Grant::parse(["system/Patient.rs"]);
         let outcome = code_authorization_starter
             .start(
                 &AuthorizeRequest {
@@ -2122,7 +2295,7 @@ mod tests {
             }
         );
         assert!(matches!(
-            start("req-3", "patient/Patient.r openid"),
+            start("req-3", "system/Patient.r openid"),
             AuthorizeNextStep::RedirectToClient { .. }
         ));
     }

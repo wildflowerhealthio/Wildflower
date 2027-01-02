@@ -86,6 +86,14 @@ The registration:
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/consents/mod.rs tests::approve_oauth_consent_may_grant_a_scope_outside_the_registration}}
 
+Patients that hold together, for a code and for a device:
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/consents/mod.rs tests::an_approval_whose_patients_do_not_hold_together_writes_nothing}}
+
+Access beyond what the approval names:
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/consents/mod.rs tests::approve_oauth_consent_rejects_an_unacknowledged_patient_access_widening}}
+
 The launch's patient, and a prompt that isn't there:
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/consents/mod.rs tests::approve_oauth_consent_requires_the_launch_bound_patient}}

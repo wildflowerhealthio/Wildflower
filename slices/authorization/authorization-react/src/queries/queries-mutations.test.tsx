@@ -2,6 +2,7 @@ import { HttpClient, HttpClientResponse } from '@effect/platform'
 import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
+import { PatientLimit } from '@wildflowerhealthio/authorization-core/domain'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   Cause,
@@ -455,7 +456,9 @@ describe('oauthConsentMutationOptions approve', () => {
       payload: {
         approvedScopes: ['patient/Observation.rs', 'patient/Condition.rs'],
         patient: null,
+        patientLimit: PatientLimit.nobody,
         acknowledgedRegistrationChange: false,
+        acknowledgedPatientAccessWidening: false,
       },
     })
 
@@ -485,7 +488,9 @@ const respondedClient = {
   allowedGrantTypes: ['authorization_code'],
   registeredAt: '2026-01-15T09:30:00.000Z',
   disabledAt: null,
+  softwareId: null,
   essential: false,
+  kept: null,
   refreshPolicy: { idleTtlSeconds: 604800, maxTtlSeconds: 2592000, endsWithBrowserSession: false },
 }
 

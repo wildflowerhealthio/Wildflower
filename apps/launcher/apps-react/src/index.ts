@@ -4,12 +4,4 @@ export * as AppsRouterContext from './router-context.ts'
 
 export { appTileStyles } from './styles/app-tile-styles.ts'
 
-export {
-  APPS_LIST_QUERY_KEY,
-  appsListQueryOptions,
-  useAppDeleteMutation,
-  useAppsListQuery,
-  useReplaceHomeScreenMutation,
-  type AppRegistration,
-  type HomeScreenPayload,
-} from './queries.ts'
+export { homeScreenQueryOptions } from './home-screen/home-screen-query.ts'

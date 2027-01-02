@@ -39,6 +39,7 @@ impl AccessTokenVerifier for AuthorizationServerAccessTokenVerifier {
             jti: claims.jti,
             expires_at,
             scope: claims.scope,
+            patient: claims.patient,
         })
     }
 }

@@ -14,7 +14,7 @@ use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::client::{
     AllowedGrantType, Client, ClientKind, RefreshPolicy, RegistrationSource,
 };
-use crate::domain::grant::{AuthorizationCodeGrant, CumulativeConsent, DeviceGrant};
+use crate::domain::grant::{AuthorizationCodeGrant, CumulativeConsent, DeviceGrant, PatientLimit};
 use crate::domain::GrantTx;
 
 /// Create or widen standing grants and, for a client trusted on first use,
@@ -53,7 +53,9 @@ impl<'a, T: GrantTx> GrantRecorder<'a, T> {
     /// row at all.
     ///
     /// The grant (and any widened registration) records exactly the proof's
-    /// scopes, so a scope the approver pruned is never added to either.
+    /// scopes, so a scope the approver pruned is never added to either. Its
+    /// limit gains `approved_limit`, who this approval's `patient/` scopes may
+    /// reach.
     ///
     /// # Errors
     ///
@@ -64,7 +66,7 @@ impl<'a, T: GrantTx> GrantRecorder<'a, T> {
         client_id: &str,
         redirect_uri: &Url,
         delegated_scopes: &DelegatedScopes,
-        patient: Option<&str>,
+        approved_limit: &PatientLimit,
         now: DateTime<Utc>,
     ) -> Result<(), AuthorizationServerError> {
         let delegated = delegated_scopes.scopes();
@@ -76,7 +78,7 @@ impl<'a, T: GrantTx> GrantRecorder<'a, T> {
             .grant_by_client_and_redirect(client_id, redirect_uri)?
         {
             Some(mut grant) => {
-                grant.absorb_reapproval(delegated, patient, now);
+                grant.absorb_reapproval(delegated, approved_limit, now);
                 self.tx.update_authorization_code_grant(&grant)
             }
             None => self
@@ -87,7 +89,7 @@ impl<'a, T: GrantTx> GrantRecorder<'a, T> {
                     scopes: delegated.to_vec(),
                     granted_at: now,
                     last_used_at: None,
-                    patient: patient.map(str::to_owned),
+                    patient_limit: approved_limit.clone(),
                     redirect_uri: redirect_uri.clone(),
                 }),
         }
@@ -107,7 +109,7 @@ impl<'a, T: GrantTx> GrantRecorder<'a, T> {
         client_id: &str,
         device_name: &str,
         delegated_scopes: &DelegatedScopes,
-        patient: Option<&str>,
+        approved_limit: &PatientLimit,
         now: DateTime<Utc>,
     ) -> Result<(), AuthorizationServerError> {
         let delegated = delegated_scopes.scopes();
@@ -116,7 +118,7 @@ impl<'a, T: GrantTx> GrantRecorder<'a, T> {
             .device_grant_by_client_and_device_name(client_id, device_name)?
         {
             Some(mut grant) => {
-                grant.absorb_reapproval(delegated, patient, now);
+                grant.absorb_reapproval(delegated, approved_limit, now);
                 self.tx.update_device_grant(&grant)
             }
             None => self.tx.create_device_grant(&DeviceGrant {
@@ -125,7 +127,7 @@ impl<'a, T: GrantTx> GrantRecorder<'a, T> {
                 scopes: delegated.to_vec(),
                 granted_at: now,
                 last_used_at: None,
-                patient: patient.map(str::to_owned),
+                patient_limit: approved_limit.clone(),
                 device_name: device_name.to_owned(),
             }),
         }
@@ -190,6 +192,8 @@ fn new_registration(
         disabled_at: None,
         registration_source: RegistrationSource::TrustedOnFirstUse,
         software_id: None,
+        initiate_login_uri: None,
+        logo_uri: None,
     }
 }
 
@@ -233,7 +237,7 @@ mod tests {
     use super::*;
     use crate::domain::client::presented_change::uncovered_scopes;
     use crate::domain::test_fake::{
-        client, delegated_scopes, registering_delegated_scopes, FakeGrantStore,
+        client, delegated_scopes, patients, registering_delegated_scopes, FakeGrantStore,
     };
 
     /// The redirect each test approves, matching the fixture client's
@@ -243,8 +247,8 @@ mod tests {
     }
 
     /// A first record inserts the grant; a second on the same `(client,
-    /// redirect)` updates that same row, unioning the scopes and taking the
-    /// latest patient — never a duplicate.
+    /// redirect)` updates that same row, unioning the scopes and the patients —
+    /// never a duplicate.
     #[test]
     fn record_code_grant_inserts_then_unions_scopes() {
         let store = FakeGrantStore::default();
@@ -255,7 +259,7 @@ mod tests {
                 "client-a",
                 &redirect(),
                 &delegated_scopes(&["patient/Patient.r"]),
-                Some("pat-1"),
+                &patients(&["pat-1"]),
                 Utc::now(),
             )
             .unwrap();
@@ -271,7 +275,7 @@ mod tests {
                 "client-a",
                 &redirect(),
                 &delegated_scopes(&["patient/Patient.r", "patient/Observation.r"]),
-                Some("pat-2"),
+                &patients(&["pat-2"]),
                 Utc::now(),
             )
             .unwrap();
@@ -288,7 +292,7 @@ mod tests {
             merged.scopes,
             ["patient/Patient.r", "patient/Observation.r"]
         );
-        assert_eq!(merged.patient.as_deref(), Some("pat-2"));
+        assert_eq!(merged.patient_limit, patients(&["pat-1", "pat-2"]));
     }
 
     /// A proof that writes no registration writes no client row at all, even
@@ -302,7 +306,7 @@ mod tests {
                 "host",
                 &redirect(),
                 &delegated_scopes(&["openid"]),
-                None,
+                &PatientLimit::nobody(),
                 Utc::now(),
             )
             .unwrap();
@@ -320,7 +324,7 @@ mod tests {
                 "newcomer",
                 &redirect(),
                 &registering_delegated_scopes(&["patient/Patient.r", "openid"]),
-                None,
+                &PatientLimit::nobody(),
                 Utc::now(),
             )
             .unwrap();
@@ -352,7 +356,7 @@ mod tests {
                     "newcomer",
                     &redirect(),
                     &registering_delegated_scopes(scopes),
-                    None,
+                    &PatientLimit::nobody(),
                     Utc::now(),
                 )
                 .unwrap();
@@ -396,7 +400,7 @@ mod tests {
                     "app",
                     &approved_redirect,
                     &registering_delegated_scopes(&["patient/Patient.r"]),
-                    None,
+                    &PatientLimit::nobody(),
                     Utc::now(),
                 )
                 .unwrap();
@@ -418,7 +422,7 @@ mod tests {
                 "client-a",
                 "Kitchen iPad",
                 &delegated_scopes(&["patient/Patient.r"]),
-                None,
+                &PatientLimit::nobody(),
                 Utc::now(),
             )
             .unwrap();
@@ -427,7 +431,7 @@ mod tests {
                 "client-a",
                 "Kitchen iPad",
                 &delegated_scopes(&["patient/Observation.r"]),
-                None,
+                &PatientLimit::nobody(),
                 Utc::now(),
             )
             .unwrap();
@@ -452,7 +456,7 @@ mod tests {
                     "client-a",
                     &redirect(),
                     &delegated_scopes(&["openid"]),
-                    None,
+                    &PatientLimit::nobody(),
                     Utc::now(),
                 )
                 .unwrap();
@@ -461,7 +465,7 @@ mod tests {
                     "client-a",
                     "Kitchen iPad",
                     &delegated_scopes(&["openid"]),
-                    None,
+                    &PatientLimit::nobody(),
                     Utc::now(),
                 )
                 .unwrap();

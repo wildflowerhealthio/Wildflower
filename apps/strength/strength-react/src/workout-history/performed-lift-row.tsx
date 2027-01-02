@@ -6,11 +6,11 @@ import {
   PerformedWorkout,
   type WorkoutHeartRate,
 } from '@wildflowerhealthio/strength-core'
-import { Match, Option } from 'effect'
+import { Array as Arr, Match, Option, pipe } from 'effect'
 import { Fragment, type JSX } from 'react'
 
 import { formatRest } from '../duration-format.ts'
-import { formatLoad } from '../load-format.ts'
+import { formatLoad, notCleanSetsInWords } from '../load-format.ts'
 import { FewSetsTimedLine } from './few-sets-timed-line.tsx'
 import { LiftHeartRate } from './lift-heart-rate.tsx'
 import { SetTimesTable } from './set-times-table.tsx'
@@ -25,7 +25,7 @@ const OutcomeBadge = ({ outcome }: { readonly outcome: PerformedWorkout.Outcome 
     Match.exhaustive
   )
 
-/** The reps of each set, those that fell short in red: "5/5/5/4/3". */
+/** The reps of each set, those that fell short in red and those not clean dotted under: "5/5/5/4/3". */
 const SetReps = ({
   performedSets,
 }: {
@@ -40,9 +40,12 @@ const SetReps = ({
               <span className={styles['performed-lift-row__slash']}>/</span>
             ) : null}
             <span
-              className={
-                performedSet.isShort ? styles['performed-lift-row__short-reps'] : undefined
-              }
+              className={cn(
+                performedSet.isShort ? styles['performed-lift-row__short-reps'] : null,
+                PerformedWorkout.isClean(performedSet)
+                  ? null
+                  : styles['performed-lift-row__not-clean-reps']
+              )}
             >
               {PerformedWorkout.repsOf(performedSet)}
             </span>
@@ -70,12 +73,34 @@ const ShortSetNote = ({
     Option.getOrNull
   )
 
+/** Which sets were not clean, in a line under the reps: "set 4 not clean". */
+const NotCleanNote = ({
+  performedSets,
+}: {
+  readonly performedSets: readonly PerformedWorkout.PerformedSet[]
+}): JSX.Element | null => {
+  const notCleanSetNumbers: readonly number[] = performedSets
+    .filter((performedSet) => !PerformedWorkout.isClean(performedSet))
+    .map(({ setNumber }) => setNumber)
+  return pipe(
+    notCleanSetNumbers,
+    Option.liftPredicate(Arr.isNonEmptyReadonlyArray),
+    Option.map((setNumbers) => (
+      <p key="not-clean" className={styles['performed-lift-row__not-clean-note']}>
+        {notCleanSetsInWords(setNumbers)}
+      </p>
+    )),
+    Option.getOrNull
+  )
+}
+
 /**
  * One lift of a workout in the history: its name, load, reps and outcome. With
  * two timed sets or more its reps are drawn on a line of time under its name
- * ({@link TimeStrip}); `expanded`, the drawing stays and how long each set
- * took and the rest before it come under it, and the heart rate of the sets
- * that have one ({@link LiftHeartRate}).
+ * ({@link TimeStrip}). Under the reps, a line says which sets were not clean.
+ * `expanded`, the drawing stays and how long each set took and the rest
+ * before it come under it, and the heart rate of the sets that have one
+ * ({@link LiftHeartRate}).
  */
 const PerformedLiftRow = ({
   performedLift,
@@ -119,14 +144,13 @@ const PerformedLiftRow = ({
         )}
       </div>
       {isDrawn ? (
-        <>
-          <div className={styles['performed-lift-row__drawing']}>
-            <TimeStrip performedSets={performedSets} />
-            {expanded ? null : <ShortSetNote performedLift={performedLift} />}
-          </div>
-          {expanded ? <SetTimesTable performedLift={performedLift} /> : null}
-        </>
+        <div className={styles['performed-lift-row__drawing']}>
+          <TimeStrip performedSets={performedSets} />
+          {expanded ? null : <ShortSetNote performedLift={performedLift} />}
+        </div>
       ) : null}
+      <NotCleanNote performedSets={performedSets} />
+      {isDrawn && expanded ? <SetTimesTable performedLift={performedLift} /> : null}
       {expanded && !isDrawn ? <FewSetsTimedLine performedSets={performedSets} /> : null}
       {expanded ? (
         <LiftHeartRate performedLift={performedLift} setHeartRates={setHeartRates} />

@@ -1,10 +1,11 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { StrictMode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { type JSX, StrictMode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 
 import {
   type DiscoveredSmartServer,
+  ResponseIssuerUnbound,
   RetainedRequestUnusable,
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import type * as Smart from '@wildflowerhealthio/fhir-r4-react/smart'
@@ -15,7 +16,8 @@ import {
   serverPresetGroupsFor,
 } from '@wildflowerhealthio/smart-app-core'
 import { Effect, Option } from 'effect'
-import { ConnectMenu } from './connect-menu.tsx'
+import { ConnectMenu, type ConnectMenuProps } from './connect-menu.tsx'
+import { ConnectProvider } from './connect-provider.tsx'
 import { IN_PROCESS_SERVER_PRESET_GROUPS } from './in-process-servers.ts'
 
 // Stub only the launch seam; keep the real `normalizeServerUrl` so the
@@ -40,10 +42,17 @@ const LOOPBACK_ORIGIN = 'http://127.0.0.1:8123'
 // is leaving for the authorization server, so there is nothing to show.
 const connectMock = vi.fn<(url: string) => Promise<string | undefined>>()
 
-const WILDFLOWER_PROPS = {
-  target: 'wildflower',
-  connect: connectMock,
-} as const
+/** The menu as a Wildflower landing renders it: under the page's provider. */
+const WildflowerMenu = ({
+  signInOnArrivalTo,
+  ...menu
+}: Omit<Extract<ConnectMenuProps, { target: 'wildflower' }>, 'target'> & {
+  readonly signInOnArrivalTo?: string
+}): JSX.Element => (
+  <ConnectProvider connect={connectMock} signInOnArrivalTo={signInOnArrivalTo}>
+    <ConnectMenu target="wildflower" {...menu} />
+  </ConnectProvider>
+)
 
 /** What a probe of a SMART server discovered, which the menu only forwards. */
 const DISCOVERED: DiscoveredSmartServer = {
@@ -52,6 +61,7 @@ const DISCOVERED: DiscoveredSmartServer = {
     authorizationEndpoint: 'https://ehr.example/authorize',
     tokenEndpoint: 'https://ehr.example/token',
   },
+  responseIssuer: ResponseIssuerUnbound.make({}),
   managementEndpoint: Option.none(),
   wildflowerAuthorizationApi: Option.none(),
 }
@@ -162,11 +172,7 @@ describe('ConnectMenu', () => {
 
   it.each([
     ['fhir-r4', <ConnectMenu key="fhir-r4" {...PROPS} />, 'Another FHIR R4 server'],
-    [
-      'wildflower',
-      <ConnectMenu key="wildflower" {...WILDFLOWER_PROPS} />,
-      'Another Wildflower server',
-    ],
+    ['wildflower', <WildflowerMenu key="wildflower" />, 'Another Wildflower server'],
   ])(
     'lists the relay entry, then the presets, then free entry (%s)',
     (_target, menu, freeEntryName) => {
@@ -337,7 +343,7 @@ describe('ConnectMenu', () => {
 describe('ConnectMenu, signing in to a Wildflower server', () => {
   it('signs in to a relay name’s origin', async () => {
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await connectToRelayName(user, 'banting')
 
@@ -347,7 +353,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
 
   it('signs in to the demo server at its FHIR base, under its notice', async () => {
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     const demo = screen.getByRole('region', { name: 'Smart Health IT Demo Server' })
     expect(
@@ -368,8 +374,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
     async (group) => {
       const user = userEvent.setup()
       render(
-        <ConnectMenu
-          {...WILDFLOWER_PROPS}
+        <WildflowerMenu
           presetGroups={[
             ...IN_PROCESS_SERVER_PRESET_GROUPS,
             ...serverPresetGroupsFor('wildflower'),
@@ -391,9 +396,16 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
     }
   )
 
+  it('offers no demo server to a caller that passes no preset groups', () => {
+    render(<WildflowerMenu presetGroups={[]} />)
+
+    expect(screen.queryByRole('region', { name: 'Smart Health IT Demo Server' })).toBeNull()
+    expect(screen.getByRole('form', { name: 'Another Wildflower server' })).toBeDefined()
+  })
+
   it('signs in to the normalized form of a free-entry URL', async () => {
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     const freeEntry = within(screen.getByRole('form', { name: 'Another Wildflower server' }))
     await user.type(freeEntry.getByLabelText('Server URL'), 'https://my-server.example.com/')
@@ -404,7 +416,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
 
   it('shows a validation message worded for a server URL on an invalid free entry', async () => {
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     const freeEntry = within(screen.getByRole('form', { name: 'Another Wildflower server' }))
     await user.type(freeEntry.getByLabelText('Server URL'), 'not-a-real-url')
@@ -416,7 +428,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
 
   it('does not sign in to an invalid relay name', async () => {
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await connectToRelayName(user, 'banting/evil.example')
 
@@ -426,7 +438,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
 
   it('clears a relay name’s validation message once a valid one connects', async () => {
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await connectToRelayName(user, '-banting')
     expect(within(relayForm()).queryByText(/Enter your server's relay name/)).not.toBeNull()
@@ -442,7 +454,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
   it('shows the problem the sign-in reports, with the menu re-enabled for a retry', async () => {
     connectMock.mockResolvedValue('This server does not allow sign-in from this page.')
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await user.click(demoPresetButton())
 
@@ -457,7 +469,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
       throw new Error('connect threw')
     })
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await user.click(demoPresetButton())
 
@@ -470,7 +482,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
   it('shows a rejected sign-in’s message', async () => {
     connectMock.mockRejectedValue(new Error('discovery failed'))
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await user.click(demoPresetButton())
 
@@ -481,7 +493,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
 
   it('stays disabled once the sign-in is leaving the page, so a second click cannot start another', async () => {
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await user.click(demoPresetButton())
     // Let the sign-in settle, and the menu handle its `undefined`, before looking.
@@ -495,7 +507,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
 
   it('comes back usable when the browser restores the page from its back-forward cache', async () => {
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
     await user.click(demoPresetButton())
     await act(async () => {
       await connectMock.mock.results[0]?.value
@@ -521,6 +533,25 @@ describe('ConnectMenu, what the page arrived with', () => {
   const chosenServerButton = (): HTMLElement =>
     screen.getByRole('button', { name: /^(Sign in to |Taking you to sign in)/ })
 
+  /** Make the browser's own record of this page's load say it was a `type`, of the address `name`. */
+  const browserRecordsPageLoadAs = (
+    type: NavigationTimingType,
+    name = window.location.href
+  ): void => {
+    const pageLoad = {
+      name,
+      entryType: 'navigation',
+      startTime: 0,
+      duration: 0,
+      toJSON: () => ({}),
+      type,
+    }
+    const pageLoadsRead = vi.spyOn(performance, 'getEntriesByType').mockReturnValue([pageLoad])
+    onTestFinished(() => {
+      pageLoadsRead.mockRestore()
+    })
+  }
+
   it('shows a SMART app’s arrival problem until a pick starts another launch', async () => {
     const user = userEvent.setup()
     render(<ConnectMenu {...PROPS} arrivalProblem={new Error('Failed to fetch')} />)
@@ -534,7 +565,7 @@ describe('ConnectMenu, what the page arrived with', () => {
 
   it('shows a Wildflower arrival problem until a pick starts another sign-in', async () => {
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} arrivalProblem="The token request was rejected." />)
+    render(<WildflowerMenu arrivalProblem="The token request was rejected." />)
 
     expect(screen.getByText('The token request was rejected.')).toBeDefined()
 
@@ -545,7 +576,7 @@ describe('ConnectMenu, what the page arrived with', () => {
 
   it('signs in to the chosen server from its row, through the same connect', async () => {
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} chosenServer={CHOSEN} />)
+    render(<WildflowerMenu chosenServer={CHOSEN} />)
 
     await user.click(screen.getByRole('button', { name: `Sign in to ${CHOSEN.url}` }))
 
@@ -555,10 +586,7 @@ describe('ConnectMenu, what the page arrived with', () => {
 
   it('shows why the chosen server cannot be reached, with its row disabled', () => {
     render(
-      <ConnectMenu
-        {...WILDFLOWER_PROPS}
-        chosenServer={{ ...CHOSEN, blockedReason: 'The browser will block it.' }}
-      />
+      <WildflowerMenu chosenServer={{ ...CHOSEN, blockedReason: 'The browser will block it.' }} />
     )
 
     expect(screen.getByText('The browser will block it.')).toBeDefined()
@@ -568,7 +596,7 @@ describe('ConnectMenu, what the page arrived with', () => {
   it('shows a failed sign-in to the chosen server beside its row, once', async () => {
     connectMock.mockResolvedValue('Could not reach the server.')
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} chosenServer={CHOSEN} />)
+    render(<WildflowerMenu chosenServer={CHOSEN} />)
 
     await user.click(chosenServerButton())
 
@@ -585,7 +613,7 @@ describe('ConnectMenu, what the page arrived with', () => {
 
   it('disables the chosen server’s row while any connect is in flight', async () => {
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} chosenServer={CHOSEN} />)
+    render(<WildflowerMenu chosenServer={CHOSEN} />)
 
     await user.click(demoPresetButton())
 
@@ -594,10 +622,10 @@ describe('ConnectMenu, what the page arrived with', () => {
     expect(chosenServerButton().textContent).toBe(`Sign in to ${CHOSEN.url}`)
   })
 
-  it('connects to the chosen server once on mount, under StrictMode too', async () => {
+  it('signs in to the arrival server once, behind the loading screen, under StrictMode too', async () => {
     render(
       <StrictMode>
-        <ConnectMenu {...WILDFLOWER_PROPS} chosenServer={CHOSEN} autoConnect />
+        <WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />
       </StrictMode>
     )
 
@@ -605,13 +633,27 @@ describe('ConnectMenu, what the page arrived with', () => {
       expect(connectMock).toHaveBeenCalledTimes(1)
     })
     expect(connectMock).toHaveBeenCalledWith(CHOSEN.url)
-    expect(demoPresetButton().hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText('Loading…')).toBeDefined()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('draws the menu with the reason beside the chosen server when the sign-in on arrival fails', async () => {
+    connectMock.mockResolvedValue('Could not reach the server.')
+    render(<WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />)
+
+    const reason = await screen.findByText('Could not reach the server.')
+    // Beside the chosen server's row: ahead of it, and so of every pick.
+    expect(
+      reason.compareDocumentPosition(chosenServerButton()) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(chosenServerButton().hasAttribute('disabled')).toBe(false)
+    expect(connectMock).toHaveBeenCalledTimes(1)
   })
 
   it('does not connect on a later render that names another server', async () => {
-    const { rerender } = render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    const { rerender } = render(<WildflowerMenu />)
 
-    rerender(<ConnectMenu {...WILDFLOWER_PROPS} chosenServer={CHOSEN} autoConnect />)
+    rerender(<WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />)
 
     await act(async () => {
       await Promise.resolve()
@@ -619,14 +661,60 @@ describe('ConnectMenu, what the page arrived with', () => {
     expect(connectMock).not.toHaveBeenCalled()
   })
 
+  it.each(['navigate', 'reload'] as const)(
+    'signs in on arrival on a page loaded by a %s',
+    async (loadType) => {
+      browserRecordsPageLoadAs(loadType)
+      render(<WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />)
+
+      await waitFor(() => {
+        expect(connectMock).toHaveBeenCalledWith(CHOSEN.url)
+      })
+      expect(screen.getByText('Loading…')).toBeDefined()
+    }
+  )
+
+  it('signs in on arrival when Back was to another page, which sent the reader here', async () => {
+    browserRecordsPageLoadAs('back_forward', new URL('/home', window.location.href).href)
+    render(<WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />)
+
+    await waitFor(() => {
+      expect(connectMock).toHaveBeenCalledWith(CHOSEN.url)
+    })
+  })
+
+  it('waits for the reader on a page loaded by Back or Forward, the chosen server one press away', async () => {
+    browserRecordsPageLoadAs('back_forward')
+    const user = userEvent.setup()
+    render(
+      <StrictMode>
+        <WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />
+      </StrictMode>
+    )
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(connectMock).not.toHaveBeenCalled()
+    expect(screen.queryByText('Loading…')).toBeNull()
+
+    await user.click(chosenServerButton())
+
+    expect(connectMock).toHaveBeenCalledTimes(1)
+    expect(connectMock).toHaveBeenCalledWith(CHOSEN.url)
+  })
+
   it('comes back usable, chosen server’s row included, when restored from the back-forward cache', async () => {
-    render(<ConnectMenu {...WILDFLOWER_PROPS} chosenServer={CHOSEN} autoConnect />)
+    render(<WildflowerMenu chosenServer={CHOSEN} signInOnArrivalTo={CHOSEN.url} />)
     await act(async () => {
       await connectMock.mock.results[0]?.value
     })
-    // Leaving for the authorization server: everything is disabled.
-    expect(chosenServerButton().hasAttribute('disabled')).toBe(true)
-    expect(demoPresetButton().hasAttribute('disabled')).toBe(true)
+    // Leaving for the authorization server, and an ordinary `pageshow` (a fresh
+    // load) is not a restore: the loading screen stays.
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }))
+    })
+    expect(screen.getByText('Loading…')).toBeDefined()
 
     act(() => {
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
@@ -668,7 +756,7 @@ describe('ConnectMenu, the Local Network Access hint', () => {
     onPublishedSite()
     connectMock.mockResolvedValue('Could not reach the server.')
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await connectToLoopback(user)
 
@@ -681,7 +769,7 @@ describe('ConnectMenu, the Local Network Access hint', () => {
     onPublishedSite()
     connectMock.mockRejectedValue(new Error('discovery failed'))
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await connectToLoopback(user)
 
@@ -694,7 +782,7 @@ describe('ConnectMenu, the Local Network Access hint', () => {
     onPublishedSite()
     connectMock.mockResolvedValue('Could not reach the server.')
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await connectToRelayName(user, 'banting')
 
@@ -707,7 +795,7 @@ describe('ConnectMenu, the Local Network Access hint', () => {
   it('is left out on a plain-http page, which is not reaching from public into local', async () => {
     connectMock.mockResolvedValue('Could not reach the server.')
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await connectToLoopback(user)
 
@@ -739,7 +827,7 @@ describe('ConnectMenu, a plain-http server from an https page', () => {
   it('refuses a Wildflower sign-in to it, saying why, on the published site', async () => {
     vi.stubGlobal('location', new URL('https://launcher.wildflowerhealth.io/'))
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await enterFreeUrl(
       user,
@@ -755,7 +843,7 @@ describe('ConnectMenu, a plain-http server from an https page', () => {
   it('still connects to a loopback server, which the browser allows', async () => {
     vi.stubGlobal('location', new URL('https://launcher.wildflowerhealth.io/'))
     const user = userEvent.setup()
-    render(<ConnectMenu {...WILDFLOWER_PROPS} />)
+    render(<WildflowerMenu />)
 
     await connectToLoopback(user)
 

@@ -34,8 +34,11 @@ pub struct LaunchContext {
     /// can't consume it. `None` for a launch minted for the server launcher,
     /// which any client may consume.
     client_id: Option<String>,
-    /// The patient the launch binds, if any. When set, the request it starts
-    /// records that patient, and the consent approval must name the same one.
+    /// The patient the launch binds, if any. It must be a bare `Patient` id
+    /// (`pat-1`, not `Patient/pat-1`), as the token's `patient` carries it;
+    /// whatever mints a launch that binds a patient must check that. When
+    /// set, the request it starts records that patient, and the consent
+    /// approval must name the same one.
     /// Set only alongside `client_id`.
     patient: Option<String>,
     /// When the launch was minted.
@@ -122,6 +125,21 @@ pub enum LaunchRefusal {
     AlreadyUsed,
     /// The launch is past its expiry.
     Expired,
+}
+
+/// Why no launch was minted for the client registered with a
+/// `software_id`: a launch is for one client, so it is minted only when
+/// exactly one client has that `software_id`, and that client isn't
+/// disabled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SoftwareIdRefusal {
+    /// No client is registered with the `software_id`.
+    NoClient,
+    /// More than one client is registered with the `software_id`, which
+    /// registration refuses; only a store written some other way holds it.
+    SeveralClients,
+    /// The one client registered with the `software_id` is disabled.
+    ClientDisabled,
 }
 
 #[cfg(test)]

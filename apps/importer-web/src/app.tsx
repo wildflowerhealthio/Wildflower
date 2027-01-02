@@ -1,8 +1,11 @@
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { buildSmartRouterContext, type SmartRuntime } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { PageLoading } from '@wildflowerhealthio/react-tundraish'
-import { type SmartAppPage, SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
+import {
+  LoadingLine,
+  type SmartAppPage,
+  SmartHandshakeGate,
+} from '@wildflowerhealthio/smart-app-react'
 import { useMemo, type JSX } from 'react'
 
 import { buildRouter, type RouterContext } from './router.ts'
@@ -93,7 +96,7 @@ const LaunchedImporter = ({ page, runtime }: LaunchedImporterProps): JSX.Element
  */
 const App = ({ page }: AppProps): JSX.Element => (
   <main className={styles['app']}>
-    <SmartHandshakeGate connecting={<PageLoading message="Connecting…" />}>
+    <SmartHandshakeGate connecting={<LoadingLine />}>
       {(runtime) => <LaunchedImporter page={page} runtime={runtime} />}
     </SmartHandshakeGate>
   </main>

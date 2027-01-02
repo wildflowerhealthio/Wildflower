@@ -80,8 +80,12 @@ impl<S: GrantStore> ConsentDecider<S> {
     /// [`ApprovableScopes::missing_approval_scopes`]: `wildflower/Grant.c` for a
     /// device's standing grant, which a browser pairing doesn't record), and
     /// [`InsufficientApproverScope`](AuthorizationServerError::InsufficientApproverScope)
-    /// for a resource scope beyond the approver's own authority, both writing
-    /// nothing; [`DeviceConsentNotFound`](AuthorizationServerError::DeviceConsentNotFound)
+    /// for a resource scope beyond the approver's own authority;
+    /// [`PatientOutsideApprovedLimit`](AuthorizationServerError::PatientOutsideApprovedLimit)
+    /// and [`PatientNotNamed`](AuthorizationServerError::PatientNotNamed), for
+    /// a device, as the code flow's approval refuses them
+    /// ([`PatientLimit::check_token_patient`](crate::domain::grant::PatientLimit::check_token_patient)).
+    /// Each of these writes nothing. [`DeviceConsentNotFound`](AuthorizationServerError::DeviceConsentNotFound)
     /// when `user_code` names no live prompt, names a device request whose
     /// client has no row (its envelope), or another surface decided it first.
     pub(crate) fn approve_device_consent(
@@ -149,6 +153,9 @@ impl<S: GrantStore> ConsentDecider<S> {
             deny_device_request(tx, request, user_code, now)?;
             return Ok(ConsentOutcome::Denied { redirect: None });
         };
+        input
+            .patient_limit
+            .check_token_patient(input.patient.as_deref(), delegated_scopes.scopes())?;
         if !RequestApprover::within(tx).approve_for_device(
             &delegated_scopes,
             request,
@@ -167,7 +174,7 @@ impl<S: GrantStore> ConsentDecider<S> {
             &request.client_id,
             grant_name,
             &delegated_scopes,
-            input.patient.as_deref(),
+            &input.patient_limit,
             now,
         )?;
         Ok(ConsentOutcome::Approved { redirect: None })

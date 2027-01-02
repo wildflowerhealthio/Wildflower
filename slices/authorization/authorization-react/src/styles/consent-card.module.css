@@ -111,40 +111,8 @@
 /* ── the sunken patient-context bar ───────────────────────────────────────── */
 
 .patient-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-5);
   padding: var(--space-6) var(--space-9);
-  background: var(--color-sunken);
   border-bottom: 1.5px solid var(--color-divider);
-}
-
-/* The name search, on its own row above the picker. */
-.patient-search {
-  flex-basis: 100%;
-}
-
-/* Why there is no picker: still loading, an unreadable list, or no patients. */
-.patient-note {
-  flex: 1;
-  margin: 0;
-  color: var(--color-neutral-5);
-}
-
-/* The "select a patient" validation message, on its own row under the pill. */
-.patient-error {
-  flex-basis: 100%;
-  margin: 0;
-}
-
-.eyebrow {
-  margin: 0 0 var(--space-2);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-1);
-  letter-spacing: var(--letter-spacing-4);
-  text-transform: uppercase;
-  color: var(--color-neutral-5);
 }
 
 /* ── footer: actions ──────────────────────────────────────────────────────── */
@@ -158,13 +126,7 @@
   border-top: 1.5px solid var(--color-divider);
 }
 
-/* The patient-scope stopgap warning (#416), above the actions. */
-.patient-scope-warning {
-  margin: 0;
-  color: var(--color-neutral-5);
-}
-
-.ask-owner-reason {
+.footer-note {
   margin: 0;
 }
 

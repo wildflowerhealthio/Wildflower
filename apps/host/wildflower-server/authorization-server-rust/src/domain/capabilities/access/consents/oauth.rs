@@ -24,14 +24,15 @@ use crate::domain::client_redirect::{
     build_client_error_redirect_url, build_client_redirect_url, BROWSER_SIGNED_OUT_DESCRIPTION,
     REQUEST_DECLINED_DESCRIPTION,
 };
-use crate::domain::grant_store::{AuthorizationRequestsTx, ClientsTx};
+use crate::domain::grant_store::{AuthorizationRequestsTx, ClientsTx, GrantsTx};
 use crate::domain::oauth_error_code::OAuthErrorCode;
 use crate::domain::{GrantStore, GrantTx};
 
 impl<S: GrantStore> ConsentReader<S> {
     /// Load a pending authorization-code consent prompt for the launcher, with
     /// the client's display name and its presented client change resolved against
-    /// the current row, and the approval scopes the reader lacks.
+    /// the current row, the approval scopes the reader lacks, and the standing
+    /// grant an approval would fold into.
     ///
     /// # Errors
     ///
@@ -54,6 +55,10 @@ impl<S: GrantStore> ConsentReader<S> {
                     .missing_approval_scopes(&self.reader_grant),
                 client_name: resolved.client_name().to_owned(),
                 presented_client_change: resolved.presented_client_change().clone(),
+                maybe_standing_grant: tx.grant_by_client_and_redirect(
+                    &pending_request.client_id,
+                    &pending_request.redirect_uri,
+                )?,
                 pending_request,
             })
         })
@@ -131,6 +136,14 @@ impl<S: GrantStore> ConsentDecider<S> {
     /// [acknowledge](ApproveOAuthConsentInput::acknowledged_registration_change) it;
     /// [`LaunchPatientMismatch`](AuthorizationServerError::LaunchPatientMismatch)
     /// when the request's SMART launch bound another patient;
+    /// [`PatientOutsideApprovedLimit`](AuthorizationServerError::PatientOutsideApprovedLimit)
+    /// and [`PatientNotNamed`](AuthorizationServerError::PatientNotNamed) when
+    /// the patient it names, its limit and its scopes don't hold together
+    /// ([`PatientLimit::check_token_patient`](crate::domain::grant::PatientLimit::check_token_patient));
+    /// [`PatientAccessWideningNotAcknowledged`](AuthorizationServerError::PatientAccessWideningNotAcknowledged)
+    /// when the approval would give somebody `patient/` access beyond what it
+    /// names and the Owner didn't
+    /// [acknowledge](ApproveOAuthConsentInput::acknowledged_patient_access_widening) it;
     /// [`OAuthConsentNotFound`](AuthorizationServerError::OAuthConsentNotFound)
     /// when `id` names no live code-flow prompt.
     pub(crate) fn approve_oauth_consent(
@@ -159,6 +172,7 @@ impl<S: GrantStore> ConsentDecider<S> {
             let pending_request = load_pending_code_request(tx, id, now)?;
             deny_pending_request(tx, &pending_request, now, id)?;
             Ok(denial_outcome(
+                &self.server_origin,
                 &pending_request,
                 REQUEST_DECLINED_DESCRIPTION,
             ))
@@ -170,8 +184,10 @@ impl<S: GrantStore> ConsentDecider<S> {
     /// the [`DelegatedScopes`] proof comes first after that, so an approver
     /// lacking an approval scope is refused before anything else; then the
     /// acknowledgement of a registration change; then the launch's patient.
-    /// Each refusal is an error that writes nothing, and only then does a
-    /// clamp that left nothing become a deny.
+    /// A clamp that left nothing is then a deny, and what is granted is held
+    /// to its patients: the one its code is for, then the acknowledgement of
+    /// access it gives anybody else. Each refusal is an error that writes
+    /// nothing.
     fn approve_oauth_in(
         &self,
         tx: &mut impl GrantTx,
@@ -188,6 +204,7 @@ impl<S: GrantStore> ConsentDecider<S> {
         if resolved.is_client_disabled() {
             deny_pending_request(tx, &pending_request, now, id)?;
             return Ok(denial_outcome(
+                &self.server_origin,
                 &pending_request,
                 AuthorizeRefusal::DisabledClient.description(),
             ));
@@ -217,10 +234,31 @@ impl<S: GrantStore> ConsentDecider<S> {
         let Some(delegated_scopes) = maybe_delegated_scopes else {
             deny_pending_request(tx, &pending_request, now, id)?;
             return Ok(denial_outcome(
+                &self.server_origin,
                 &pending_request,
                 REQUEST_DECLINED_DESCRIPTION,
             ));
         };
+        input
+            .patient_limit
+            .check_token_patient(input.patient.as_deref(), delegated_scopes.scopes())?;
+        // The grant this approval folds into holds one set of scopes for
+        // everyone in its limit, so what one of them gains all of them do:
+        // the approver says they were shown who else gains what.
+        let maybe_standing_grant =
+            tx.grant_by_client_and_redirect(&pending_request.client_id, requested_redirect_uri)?;
+        if !input.acknowledged_patient_access_widening
+            && maybe_standing_grant.is_some_and(|standing_grant| {
+                standing_grant
+                    .would_widen_patient_access(delegated_scopes.scopes(), &input.patient_limit)
+            })
+        {
+            return Err(
+                AuthorizationServerError::PatientAccessWideningNotAcknowledged {
+                    id: id.to_owned(),
+                },
+            );
+        }
 
         let issued_code = match RequestApprover::within(tx).approve_for_code(
             CodeAuthority::OwnerDelegated(&delegated_scopes),
@@ -235,6 +273,7 @@ impl<S: GrantStore> ConsentDecider<S> {
             // The approver denied the request instead: tell the client so.
             CodeApproval::BrowserSessionEnded => {
                 return Ok(denial_outcome(
+                    &self.server_origin,
                     &pending_request,
                     BROWSER_SIGNED_OUT_DESCRIPTION,
                 ));
@@ -244,11 +283,12 @@ impl<S: GrantStore> ConsentDecider<S> {
             &pending_request.client_id,
             requested_redirect_uri,
             &delegated_scopes,
-            input.patient.as_deref(),
+            &input.patient_limit,
             now,
         )?;
         Ok(ConsentOutcome::Approved {
             redirect: Some(build_client_redirect_url(
+                &self.server_origin,
                 requested_redirect_uri,
                 &issued_code.code,
                 &pending_request.client_state,
@@ -314,11 +354,17 @@ fn consent_not_found(id: &str) -> AuthorizationServerError {
 }
 
 /// The outcome of denying `pending_request`: the client callback carrying
-/// `error=access_denied`, `description` as its `error_description`, and the
-/// client's `state` (RFC 6749 §4.1.2.1).
-fn denial_outcome(pending_request: &CodeRequest, description: &str) -> ConsentOutcome {
+/// `error=access_denied`, `description` as its `error_description`, the
+/// client's `state` (RFC 6749 §4.1.2.1) and the server's origin `issuer` as
+/// its `iss` (RFC 9207).
+fn denial_outcome(
+    issuer: &str,
+    pending_request: &CodeRequest,
+    description: &str,
+) -> ConsentOutcome {
     ConsentOutcome::Denied {
         redirect: Some(build_client_error_redirect_url(
+            issuer,
             &pending_request.redirect_uri,
             OAuthErrorCode::AccessDenied,
             description,

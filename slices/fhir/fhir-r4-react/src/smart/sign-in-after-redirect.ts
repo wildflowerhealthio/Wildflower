@@ -1,7 +1,9 @@
 import type { HttpClient } from '@effect/platform'
 import {
+  answersRetainedRequest,
   type ClientRegistration,
   completeSignIn,
+  peekRetainedSignInRequest,
   retainedRequestUnrecognisedFromAnotherVersion,
   type RetainedRequestUnrecognised,
   type RetainedRequestUnusable,
@@ -12,6 +14,7 @@ import {
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import { Data, Effect, Match, Option } from 'effect'
 
+import type { LaunchErrorBody } from './launch-error.ts'
 import {
   decodeRetainedSelfAddressedSignInRequest,
   type RetainedSelfAddressedSignInRequestStore,
@@ -50,23 +53,38 @@ const NO_SIGN_IN_IN_PROGRESS_REASON =
   'This page has no sign-in in progress to complete. Connect again.'
 
 /**
+ * The query string `signInReturn` came back on, as far as the authorization
+ * response goes: its `code`, its `state` and, when it named one, its `iss`.
+ */
+const authorizationResponseSearchOf = ({
+  code,
+  state,
+  iss,
+}: Data.TaggedEnum.Value<RootArrival, 'SignInReturn'>): string => {
+  const parameters = new URLSearchParams({ code, state })
+  if (Option.isSome(iss)) parameters.set('iss', iss.value)
+  return `?${parameters.toString()}`
+}
+
+/**
  * Redeem the code `signInReturn` carries for the sign-in the app at
  * `registration` started.
  *
  * @remarks
  * `completeSignIn` reads the return from a query string, so the arrival is
- * written back as one. Its `None`, no return to complete, fails as
- * {@link NoSignInInProgress}.
+ * written back as one ({@link authorizationResponseSearchOf}), its `iss`
+ * included, which `completeSignIn` holds to the server the sign-in was sent
+ * to. Its `None`, no return to complete, fails as {@link NoSignInInProgress}.
  */
 const redeemSignIn = (
-  { code, state }: Data.TaggedEnum.Value<RootArrival, 'SignInReturn'>,
+  signInReturn: Data.TaggedEnum.Value<RootArrival, 'SignInReturn'>,
   registration: ClientRegistration
 ): Effect.Effect<
   SmartConnection,
   SignInError | NoSignInInProgress,
   HttpClient.HttpClient | RetainedSignInRequestStore
 > =>
-  completeSignIn(`?${new URLSearchParams({ code, state }).toString()}`, registration).pipe(
+  completeSignIn(authorizationResponseSearchOf(signInReturn), registration).pipe(
     Effect.flatMap(
       Option.match({
         onNone: () =>
@@ -201,6 +219,33 @@ const completeSignInAfterRedirectHere = (
   })
 
 /**
+ * What the app root shows for the sign-in `refused`: the server's own refusal
+ * when it answers the sign-in request this tab retained, and otherwise a
+ * failure that repeats none of it, since anyone who can make a link to the page
+ * could have written it.
+ *
+ * @remarks
+ * It only reads the retained request, so it runs before
+ * {@link discardRefusedSignInAfterRedirectHere} drops it. A request that can't
+ * be read counts as none. A self-addressed sign-in goes to no authorization
+ * server, so no refusal answers one.
+ */
+const refusalToShow = ({
+  refusal,
+  origin,
+}: Data.TaggedEnum.Value<RootArrival, 'SignInRefused'>): Effect.Effect<
+  LaunchErrorBody,
+  never,
+  RetainedSignInRequestStore
+> =>
+  peekRetainedSignInRequest.pipe(
+    Effect.orElseSucceed(Option.none),
+    Effect.map((retained) =>
+      answersRetainedRequest(origin, retained) ? refusal : { error: 'UnmatchedRefusal' }
+    )
+  )
+
+/**
  * Drop every retained sign-in request and scrub the callback, for the
  * authorization server's refusal, which the root shows on the connect menu.
  *
@@ -224,6 +269,7 @@ export {
   completeSignInAfterRedirectHere,
   discardRefusedSignInAfterRedirectHere,
   NoSignInInProgress,
+  refusalToShow,
   type SignInAfterRedirectError,
   type SignInLanding,
 }

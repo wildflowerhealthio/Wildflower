@@ -1,104 +1,137 @@
+import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
+import type { HomeScreen } from '@wildflowerhealthio/apps-core-js'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { pageLayoutStyles, TextField } from '@wildflowerhealthio/react-tundraish'
+import { Option, Schema, String } from 'effect'
 import type { JSX } from 'react'
 
-import type { AppBody } from '../../../queries.ts'
-
 /**
- * Shared form pieces for the apps settings pages. The `-` prefix keeps this
+ * Shared form pieces for the bookmark pages. The `-` prefix keeps this
  * module out of the route tree the TanStack plugin generates from this
  * directory (the `index.tsx` / `new.tsx` / `$id.tsx` files are the real routes).
  */
 
-/** Controlled state for an app's editable fields, shared by create + edit. */
-interface AppFields {
+/** What the Owner has typed into a bookmark's fields so far. */
+interface BookmarkInput {
   readonly name: string
   readonly subtitle: string
   readonly url: string
 }
 
-interface AppFieldInputsProps {
-  readonly fields: AppFields
-  readonly onChange: (fields: AppFields) => void
-  /** Whether each field shows its own error, such as a required one left blank. */
-  readonly showsFieldErrors: boolean
+/** A bookmark's fields as a form starts out: blank, or as `bookmark` holds them. */
+const bookmarkInputOf = (bookmark: Option.Option<HomeScreen.Bookmark>): BookmarkInput =>
+  bookmark.pipe(
+    Option.map(({ name, subtitle, url }) => ({
+      name,
+      subtitle: Option.getOrElse(subtitle, () => ''),
+      url,
+    })),
+    Option.getOrElse(() => ({ name: '', subtitle: '', url: '' }))
+  )
+
+const decodeHttpsUrl = Schema.decodeUnknownOption(AppCatalog.HttpsUrl)
+
+/** The web address `text` is, written as the browser writes it, if it is an `https:` one. */
+const httpsUrlOf = (text: string): Option.Option<string> =>
+  Option.liftThrowable((written: string) => new URL(written).href)(String.trim(text)).pipe(
+    Option.flatMap(decodeHttpsUrl)
+  )
+
+/** What is wrong with the name typed, if anything. */
+const nameProblemOf = ({ name }: BookmarkInput): Option.Option<string> =>
+  String.isEmpty(String.trim(name)) ? Option.some('Enter a name.') : Option.none()
+
+/** What is wrong with the web address typed, if anything. */
+const urlProblemOf = ({ url }: BookmarkInput): Option.Option<string> =>
+  String.isEmpty(String.trim(url))
+    ? Option.some('Enter a web address.')
+    : Option.match(httpsUrlOf(url), {
+        onNone: () => Option.some('Enter a web address that starts with https://.'),
+        onSome: () => Option.none(),
+      })
+
+/**
+ * The bookmark `input` describes, trimmed, the address as the browser writes
+ * it, an empty subtitle as none; or `None` while a field has a problem.
+ */
+const bookmarkFieldsOf = (input: BookmarkInput): Option.Option<HomeScreen.BookmarkFields> =>
+  Option.all({
+    name: Option.liftPredicate(String.trim(input.name), String.isNonEmpty),
+    url: httpsUrlOf(input.url),
+  }).pipe(
+    Option.map(({ name, url }) => ({
+      name,
+      subtitle: Option.liftPredicate(String.trim(input.subtitle), String.isNonEmpty),
+      url,
+    }))
+  )
+
+/** Why the form wasn't sent, under the field it is about. */
+const FieldProblemLine = ({
+  problem,
+}: {
+  readonly problem: Option.Option<string>
+}): JSX.Element | null =>
+  problem.pipe(
+    Option.map((text) => (
+      <p key="problem" className={cn(pageLayoutStyles['error'], 'text-body-3')} role="alert">
+        {text}
+      </p>
+    )),
+    Option.getOrNull
+  )
+
+interface BookmarkFieldInputsProps {
+  readonly input: BookmarkInput
+  readonly changeInput: (input: BookmarkInput) => void
+  /** Whether each field shows its own problem: after a press the problems stopped. */
+  readonly showsProblems: boolean
   readonly disabled?: boolean
 }
 
-/** Whether a required field holds nothing the server would keep. */
-const isBlank = (value: string): boolean => value.trim() === ''
-
-/** Why the form wasn't sent, under the field that is blank. */
-const FieldErrorLine = ({ children }: { readonly children: string }): JSX.Element => (
-  <p className={cn(pageLayoutStyles['error'], 'text-body-3')} role="alert">
-    {children}
-  </p>
-)
-
 /**
- * The three controlled inputs an app carries (name / subtitle / launch URL),
- * used by both the create page and the per-app edit page. With
- * `showsFieldErrors`, a blank name or URL says under its field that it is
- * needed. The URL description spells out the `{origin}` / `{launch}` tokens the server
- * substitutes at launch (matching `apps-core-js/http-api-definition`'s
- * `Schemas.AppUrlSchema`).
+ * A bookmark's three fields — name, subtitle, web address — for adding one
+ * and editing one. With `showsProblems`, a field with a problem says so
+ * under it.
  */
-const AppFieldInputs = ({
-  fields,
-  onChange,
-  showsFieldErrors,
+const BookmarkFieldInputs = ({
+  input,
+  changeInput,
+  showsProblems,
   disabled,
-}: AppFieldInputsProps): JSX.Element => (
+}: BookmarkFieldInputsProps): JSX.Element => (
   <>
     <TextField
       label="Name"
-      value={fields.name}
+      value={input.name}
       disabled={disabled}
       onChange={(name) => {
-        onChange({ ...fields, name })
+        changeInput({ ...input, name })
       }}
     />
-    {showsFieldErrors && isBlank(fields.name) ? (
-      <FieldErrorLine>Enter a name.</FieldErrorLine>
-    ) : null}
+    <FieldProblemLine problem={showsProblems ? nameProblemOf(input) : Option.none()} />
     <TextField
       label="Subtitle"
-      value={fields.subtitle}
-      description="Optional — shown under the app name. Leave empty to clear it."
+      value={input.subtitle}
+      description="Optional — shown under the name."
       disabled={disabled}
       onChange={(subtitle) => {
-        onChange({ ...fields, subtitle })
+        changeInput({ ...input, subtitle })
       }}
     />
     <TextField
-      label="URL"
+      label="Web address"
       inputMode="url"
-      value={fields.url}
-      placeholder="https://example.com/launch"
-      description="Supports the {origin} and {launch} tokens, resolved at launch."
+      value={input.url}
+      placeholder="https://example.com/"
       disabled={disabled}
       onChange={(url) => {
-        onChange({ ...fields, url })
+        changeInput({ ...input, url })
       }}
     />
-    {showsFieldErrors && isBlank(fields.url) ? <FieldErrorLine>Enter a URL.</FieldErrorLine> : null}
+    <FieldProblemLine problem={showsProblems ? urlProblemOf(input) : Option.none()} />
   </>
 )
 
-/**
- * The JSON body the fields submit to `POST /apps` / `PUT /apps/:id`, or
- * `undefined` while a required field (name, URL) is blank. Every field is
- * trimmed, and an empty subtitle is omitted so the server stores "no subtitle".
- */
-const appBodyFrom = (fields: AppFields): AppBody | undefined => {
-  if (isBlank(fields.name) || isBlank(fields.url)) return undefined
-  const subtitle = fields.subtitle.trim()
-  return {
-    name: fields.name.trim(),
-    url: fields.url.trim(),
-    ...(subtitle === '' ? {} : { subtitle }),
-  }
-}
-
-export { AppFieldInputs, appBodyFrom }
-export type { AppFields }
+export { BookmarkFieldInputs, bookmarkFieldsOf, bookmarkInputOf }
+export type { BookmarkInput }

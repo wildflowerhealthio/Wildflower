@@ -61,6 +61,7 @@ const renderApp = (): void => {
             chosenLifters: chosenLiftersStarting(['ada']),
             navigate: (): void => undefined,
           }}
+          onSaveUnderWayChange={(): void => undefined}
         />
       </PendingConnectionContext>
     </QueryClientProvider>
@@ -76,7 +77,7 @@ describe('App', { timeout: 30_000 }, () => {
     renderApp()
 
     // Assert
-    expect(screen.getByText('Connecting…')).toBeDefined()
+    expect(screen.getByText('Loading…')).toBeDefined()
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
   })
 

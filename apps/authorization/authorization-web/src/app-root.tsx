@@ -3,7 +3,11 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, type RouterHistory } from '@tanstack/react-router'
 import { TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
 import { BrandBar } from '@wildflowerhealthio/branding-react'
-import { type InProcessServer, InProcessServerLine } from '@wildflowerhealthio/smart-app-react'
+import {
+  type InProcessServer,
+  InProcessServerLine,
+  LaunchPage,
+} from '@wildflowerhealthio/smart-app-react'
 import {
   CrashReportingBoundary,
   TelemetryConsentGate,
@@ -114,6 +118,7 @@ function BootedApp({ bootedApp }: { readonly bootedApp: Promise<ReactNode> }): R
  * `VITE_SENTRY_DSN_AUTHORIZATION_WEB` project, tagged
  * `app: authorization-web`) and then calls `bootApp`, once: StrictMode runs
  * the gate's layout effect twice, and the redemption spends a single-use code.
+ * Until the boot resolves, the page is `LaunchPage`.
  */
 function ConsentedEntryRoot({
   bootApp,
@@ -137,7 +142,7 @@ function ConsentedEntryRoot({
   return (
     <TelemetryConsentGate copy={TELEMETRY_CONSENT_COPY} onDecided={startTelemetryThenBoot}>
       {bootedApp === undefined ? null : (
-        <Suspense fallback={null}>
+        <Suspense fallback={<LaunchPage />}>
           <BootedApp bootedApp={bootedApp} />
         </Suspense>
       )}

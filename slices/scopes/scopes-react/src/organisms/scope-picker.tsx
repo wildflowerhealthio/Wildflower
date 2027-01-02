@@ -75,13 +75,18 @@ interface ScopePickerProps {
   readonly patients?: readonly PatientOption[]
   /**
    * Forces the FHIR subject that new rules target, hiding the one-patient / all-patients
-   * selector so the picker can't switch contexts. Device-auth surfaces pass `'system'` so a
-   * device grant targets all patients only — the FHIR server's `patient/` support is too weak
-   * to offer the one-patient subject there. Omitted ⇒ the user picks freely via the selector
-   * (the normal expandable behaviour); this prop scopes the restriction to the caller, leaving
-   * every other picker untouched.
+   * selector so the picker can't switch contexts. The device consent card passes `'system'`:
+   * it picks the patient for a device's `patient/` scopes itself. With no switch to leave it
+   * behind, a requested context stays shown once everything at it is turned off. Omitted ⇒ the user picks freely
+   * via the selector (the normal expandable behaviour); this prop scopes the restriction to the
+   * caller, leaving every other picker untouched.
    */
   readonly forcedSubject?: SubjectContext
+  /**
+   * Whether the app reaches other patients' records by access it holds beyond this draft.
+   * `true` ⇒ "It won't be able to" doesn't say it can't. Defaults to `false`.
+   */
+  readonly reachesOtherPatients?: boolean
 }
 
 /** Which projection is showing — plain-language statements or the resource×interaction grid. */
@@ -185,6 +190,7 @@ const ScopePicker = ({
   phrasing = 'can',
   patients,
   forcedSubject,
+  reachesOtherPatients = false,
 }: ScopePickerProps): JSX.Element => {
   const isExpandable = mode === 'expandable'
 
@@ -208,9 +214,12 @@ const ScopePicker = ({
   const sections = useMemo(
     () =>
       isExpandable
-        ? ResourceSection.listForDraft(request, draft, extra, activeContext)
+        ? ResourceSection.listForDraft(request, draft, extra, {
+            activeContext,
+            keepsRequestedContexts: forcedSubject !== undefined,
+          })
         : ResourceSection.listFromRequest(request),
-    [isExpandable, request, draft, extra, activeContext]
+    [isExpandable, request, draft, extra, activeContext, forcedSubject]
   )
   // Whether the shown FHIR sections span more than one context level — the section titles
   // then disambiguate ("this patient" / "your access").
@@ -225,7 +234,10 @@ const ScopePicker = ({
     [request]
   )
   // Derived from the live draft, so building the grant up retires covered statements.
-  const exclusions = useMemo(() => exclusionStatementsFrom(draft), [draft])
+  const exclusions = useMemo(
+    () => exclusionStatementsFrom(draft, { reachesOtherPatients }),
+    [draft, reachesOtherPatients]
+  )
 
   const grids = useMemo(
     () =>

@@ -97,6 +97,10 @@ jobs:
               # What HFS answers, which fhir-r4-in-process-server's tests
               # compare its own answers with.
               - 'slices/in-process-fhir/fhir-r4-in-process-server/src/test/snapshots/hfs/*.json'
+              # The App Catalog and the server's own catalog, which tests
+              # decode and hold to the apps they register.
+              - 'apps/app-catalog/app-catalog-web/public/apps.json'
+              - 'apps/host/wildflower-server/wildflower-server-rust/catalog/apps.json'
               # scripts/package-graph.test.ts checks the crates' dependencies
               # too, so a manifest-only Rust change must still run it.
               - 'Cargo.toml'
@@ -126,6 +130,9 @@ jobs:
               # Wire golden files the Rust tests `include_str!` alongside the
               # TS tests, so a golden-only change still runs the Rust side.
               - 'apps/host/**/*-wire-golden.json'
+              # The cases the authorization server and the consent card both test
+              # their patient-access widening rule on.
+              - 'slices/authorization/patient-access-widening-test-vectors.json'
               # Tauri bootstrap inputs (not *.rs): browser-sniffer-tauri
               # `include_str!`s a JS bundle generated from this TS package, and
               # the lockfiles affect that bootstrap build — a change to either
@@ -137,9 +144,9 @@ jobs:
               # admin UI's TypeScript signer committed here. (The UI itself
               # is stubbed for the Rust job, so its sources don't count.)
               - 'apps/relay/relay-core-js/src/signing/fixtures/*.json'
-              # wildflowerhealthio-authorization-server holds the App Catalog's
-              # preassigned clients to the rows its migrations seed.
-              - 'apps/app-catalog/app-catalog-web/public/apps.json'
+              # The server's own app catalog, which
+              # wildflowerhealthio-wildflower-server embeds and serves.
+              - 'apps/host/wildflower-server/wildflower-server-rust/catalog/apps.json'
               # wildflowerhealthio-fhir-r4 checks that HFS still answers as
               # recorded here.
               - 'slices/in-process-fhir/fhir-r4-in-process-server/src/test/snapshots/hfs/*.json'

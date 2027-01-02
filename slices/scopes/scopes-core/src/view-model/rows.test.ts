@@ -87,6 +87,15 @@ describe('Rows.build — wildcard-row policy (§2/§3)', () => {
     expect(rowKeys(rows)).toEqual(['Observation', 'Condition'])
   })
 
+  test('request mode: a granted wildcard has its * row, though none is grantable', () => {
+    const req = request([fhirV2('Observation', ['r'])])
+    const rows = Rows.build(section, Grant.make([fhirV2('*', ['r'])]), req, {
+      includeWildcard: true,
+    })
+    expect(rowKeys(rows)).toEqual(['*', 'Observation', 'Condition'])
+    expect(rows[0]?.stored?.serialize()).toBe('patient/*.r')
+  })
+
   test('request mode: a covering system wildcard offers the * row in the patient section', () => {
     // `system/*` can grant `patient/*` (context coverage), so the patient section
     // must offer the wildcard row — the expandable "allow any record type" path.

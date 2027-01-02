@@ -28,7 +28,6 @@ const RESOURCE_LABELS: Readonly<
   Grant: { label: 'Grant', plural: 'Grants' },
   Client: { label: 'Connected app', plural: 'Connected apps' },
   Token: { label: 'Token', plural: 'Tokens' },
-  Apps: { label: 'App', plural: 'Apps' },
   RequestLog: { label: 'Request log', plural: 'Request log' },
   BrowserSession: { label: 'Browser session', plural: 'Browser sessions' },
 }
@@ -97,7 +96,6 @@ namespace WildflowerResourceType {
     | 'Grant'
     | 'Client'
     | 'Token'
-    | 'Apps'
     | 'RequestLog'
     | 'BrowserSession'
 
@@ -107,7 +105,6 @@ namespace WildflowerResourceType {
       'Grant',
       'Client',
       'Token',
-      'Apps',
       'RequestLog',
       'BrowserSession',
     ]

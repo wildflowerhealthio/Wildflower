@@ -1,10 +1,16 @@
 import { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
-import { LiftSettings, PhoneSettings, Session } from '@wildflowerhealthio/watch-lifts-core-js'
+import {
+  type FinishedWorkout,
+  LiftSettings,
+  PhoneSettings,
+  Session,
+} from '@wildflowerhealthio/watch-lifts-core-js'
 import { Array, Either, ParseResult, Schema } from 'effect'
 import { useState, type SubmitEvent, type JSX } from 'react'
 
+import { FinishedWorkoutsOnPhone } from './finished-workouts-on-phone.tsx'
 import { mintSessionId } from './session-id.ts'
 import styles from './weights-page.module.css'
 
@@ -213,6 +219,8 @@ const WeightsForm = ({ settings, returnTarget, navigate }: WeightsFormProps): JS
 interface WeightsPageProps {
   /** The names and weights the page was opened with, or the defaults. */
   readonly settings: LiftSettings.Type
+  /** The finished workouts waiting on the phone. */
+  readonly waitingWorkouts: FinishedWorkout.DecodedWaiting
   /** The Pebble phone app's `return_to`, or why the page will not hand off to it. */
   readonly returnTarget: Either.Either<ReturnTarget.Type, ReturnTarget.ForeignReturnTargetError>
   /** Leaves the page for the hand-off URL. */
@@ -222,10 +230,16 @@ interface WeightsPageProps {
 /**
  * The settings page the Pebble phone app shows for WatchLifts: the two
  * lifters' names, each one's weight at every exercise, and the save that sends
- * them to the watch as today's session — or, when the page was opened with a
- * `return_to` that is not the Pebble app, a refusal and no save.
+ * them to the watch as today's session, under the finished workouts on the
+ * phone to remove — or, when the page was opened with a `return_to` that is
+ * not the Pebble app, a refusal and no save.
  */
-const WeightsPage = ({ settings, returnTarget, navigate }: WeightsPageProps): JSX.Element => (
+const WeightsPage = ({
+  settings,
+  waitingWorkouts,
+  returnTarget,
+  navigate,
+}: WeightsPageProps): JSX.Element => (
   <main className={styles['page']}>
     <header className={styles['header']}>
       <h1 className="text-heading-3">WatchLifts weights</h1>
@@ -242,7 +256,14 @@ const WeightsPage = ({ settings, returnTarget, navigate }: WeightsPageProps): JS
       onLeft: () => <ErrorBanner error={FOREIGN_RETURN_TARGET_MESSAGE} />,
       // oxlint-disable-next-line react/no-unstable-nested-components
       onRight: (target) => (
-        <WeightsForm settings={settings} returnTarget={target} navigate={navigate} />
+        <>
+          <FinishedWorkoutsOnPhone
+            waitingWorkouts={waitingWorkouts}
+            returnTarget={target}
+            navigate={navigate}
+          />
+          <WeightsForm settings={settings} returnTarget={target} navigate={navigate} />
+        </>
       ),
     })}
   </main>

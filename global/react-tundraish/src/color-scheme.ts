@@ -2,7 +2,8 @@
  * Colour scheme type: the two values `data-color-scheme` can take. The
  * stylesheet keys its dark palette solely off
  * `:root[data-color-scheme='dark']`, so this attribute is the single
- * trigger for dark mode — there is no `prefers-color-scheme` fallback rule.
+ * trigger for it. Until it is written, `prefers-color-scheme` picks the page
+ * canvas alone, so a page load doesn't flash the light one.
  */
 type ColorScheme = 'light' | 'dark'
 
@@ -10,7 +11,7 @@ type ColorScheme = 'light' | 'dark'
  * Write a colour scheme onto the document root as the authoritative
  * `data-color-scheme` attribute. The stylesheet keys its dark palette solely
  * off `:root[data-color-scheme='dark']`, so this attribute is the single
- * trigger for dark mode — there is no `prefers-color-scheme` fallback rule.
+ * trigger for it.
  *
  * Both runtimes funnel through here: the embedded WebView relays the device
  * scheme over the Navigation bridge (WKWebView reports `light` for
@@ -28,12 +29,12 @@ const applyColorScheme = (scheme: ColorScheme): void => {
  * preference changes.
  *
  * The stylesheet keys its dark palette solely off
- * `:root[data-color-scheme='dark']`; there is no `prefers-color-scheme`
- * fallback rule. The plain web build therefore has to translate the OS media
- * query into the attribute itself, which is what this does:
- * `matchMedia('(prefers-color-scheme: dark)')` gives the current preference
- * and fires on change. The embedded WebView never calls this — its host
- * relays the real scheme over the Navigation bridge instead (WKWebView
+ * `:root[data-color-scheme='dark']`; `prefers-color-scheme` picks only the
+ * page canvas, and only until this runs. The plain web build therefore has to
+ * translate the OS media query into the attribute itself, which is what this
+ * does: `matchMedia('(prefers-color-scheme: dark)')` gives the current
+ * preference and fires on change. The embedded WebView never calls this — its
+ * host relays the real scheme over the Navigation bridge instead (WKWebView
  * reports `light` for `loadHTMLString` content regardless of device
  * appearance), so the two paths converge on the same attribute writer.
  *

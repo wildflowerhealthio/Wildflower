@@ -10,12 +10,15 @@ interface SeriesGroup {
 
 /**
  * What a domain source makes of a patient's record: the series it can plot,
- * and how many of its inputs it could not.
+ * and how many of its inputs it did not.
  *
  * - `undated`: inputs that carried a plottable value but no time to place it
  *   at.
- * - `dropped`: inputs that contributed nothing — no plottable value, or a
- *   status the domain never plots.
+ * - `retracted`: inputs whose own status says to disregard them, such as
+ *   `entered-in-error`, whatever else they carry. Nothing failed to be read,
+ *   so a UI leaves them out of what it says it could not plot.
+ * - `dropped`: every other input that contributed nothing — no plottable
+ *   value, or a status the domain never plots.
  *
  * Every input moves at most one counter, so nothing disappears silently: a UI
  * can say "12 results could not be dated" rather than silently plot fewer.
@@ -23,6 +26,7 @@ interface SeriesGroup {
 interface Reading<TSeries extends Series.Series> {
   readonly series: readonly TSeries[]
   readonly undated: number
+  readonly retracted: number
   readonly dropped: number
 }
 

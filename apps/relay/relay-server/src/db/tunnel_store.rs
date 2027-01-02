@@ -7,7 +7,7 @@
 //! [`ClaimCodeStore`] port by delegating to those in `claim_codes`, and the
 //! [`ConnectionTotalsStore`] port by delegating to those in
 //! `connection_totals`. Mirrors
-//! `apps-rust`'s `SqliteAppsStore`.
+//! `request-log-rust`'s `SqliteRequestLogStore`.
 //!
 //! Tokens are stored in plain text, since rathole and the HMAC check both
 //! need them, so the file is created readable by the owner only. Every call

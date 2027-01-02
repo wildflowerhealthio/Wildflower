@@ -50,10 +50,12 @@ Security Policy (below).
   the request id from its path (`src/request-path.ts`) and `then` from its
   query (`src/then-query.ts`), and mounts `ConsentPage`, with `SessionFooter` under
   it, over `browserSessionRunner(location.origin, FetchHttpClient.layer)`.
-- `src/consent/consent-page.tsx` — reads the consent, renders the card with a
-  patient search (`patient-search.ts`, FHIR `GET /Patient?name=`, each hit
-  read as a `PatientMinimal`), and leaves
-  for the callback the decision's answer carries, only an http(s) one
+- `src/consent/consent-page.tsx` — reads the consent and renders the card.
+  It gives the card the server's patients (`src/use-patient-search.ts`), read
+  only when `consentListsPatients` says the card can list them. When the
+  launch names the patient, it gives the card their name too
+  (`src/use-launch-patient-name-read.ts`). Once decided, it leaves for the
+  callback the decision's answer carries, only an http(s) one
   (`src/client-callback.ts`). With `then=back` it leaves for no callback (the
   wait page in the browser that made the request finishes the flow): it shows
   the done message, then steps back out. A browser that can't read the
@@ -109,7 +111,8 @@ Security Policy (below).
   it fills the code box from `user_code` but reads no request until the Owner
   presses Continue (RFC 8628 §5.4), then reads
   `GET /authorization/devices/{userCode}` and shows the card, which posts
-  `/approve` or `/deny`. A `404` keeps the code box with an error; a `401` or
+  `/approve` or `/deny` and has a search of the server's patients by name
+  (`src/use-patient-search.ts`) when a device asks for a `patient/` scope. A `404` keeps the code box with an error; a `401` or
   `403` on the read or the decision (the session ended or changed since load)
   says to approve on the server too. The request stays pending in both cases.
   A request that expires before the decision shows `ExpiredDeviceConsent`'s
@@ -157,6 +160,19 @@ Security Policy (below).
   `/oauth/sign-out`, which revokes the session, clears its cookie and
   redirects to the launcher. A browser with no session (`401`), or a token
   under none, gets no footer.
+- `src/use-patient-search.ts` — `usePatientSearch`: the patients the consent
+  card and the device card offer, searched as the Owner types through
+  `src/patient-reads.ts` (FHIR `GET /Patient?name=`, its answer read with
+  `fhir-r4/patient-minimal`'s `LoosePatientSearchset.Schema`: each hit a
+  `PatientMinimal`, an entry that doesn't read left out). With no name typed it lists the server's first 20, which
+  is what the consent card's patient limit checklist shows. A card that asks
+  for no patient reads none.
+- `src/use-launch-patient-name-read.ts` — `useLaunchPatientNameRead`: the
+  name of the patient a consent's launch names, read by id through
+  `src/patient-reads.ts` (FHIR `GET /Patient/{id}`) as the card's
+  `LaunchPatientNameRead`. A read that got no answer, a `5xx`, a `408` or a `429` is
+  tried three more times; any other failure ends at once. Nothing is read for a reader
+  who can't allow the request.
 - `src/then-query.ts` — `goBackOnceDecidedOf`: the query's `then`, decoded at
   the entry into `Some` step back out of the window for `then=back` and
   `None` for anything else. The pages take it as the `goBackOnceDecided`
@@ -195,8 +211,8 @@ Security Policy (below).
 - **Mind the budget.** Anything that imports the FHIR datatype registry
   (`@wildflowerhealthio/fhir-r4/data-types`, `/resources`, `fhir-r4-react`)
   brings `fast-check` and the whole registry into the page: read patients
-  with `@wildflowerhealthio/fhir-r4/patient-minimal` (`PatientMinimal.Schema`
-  and `displayName`), as `patient-search.ts` does, which loads only `effect`.
+  with `@wildflowerhealthio/fhir-r4/patient-minimal` (`PatientMinimal.Schema`,
+  `LoosePatientSearchset.Schema` and `displayName`), as `src/patient-reads.ts` does, which loads only `effect`.
 - **`dist/` is embedded at compile time.** Building
   `wildflowerhealthio-authorization-server` (and so the server and the host
   app) needs it: run `vp run -F @wildflowerhealthio/authorization-server-web build`

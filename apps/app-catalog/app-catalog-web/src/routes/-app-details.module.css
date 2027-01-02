@@ -1,0 +1,77 @@
+.app-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.app-details__back,
+.app-details__text,
+.app-details__publisher,
+.app-details__lede {
+  margin: 0;
+}
+
+/* The icon beside the name, which wraps under itself rather than under the icon. */
+.app-details__header {
+  display: grid;
+  grid-template-columns: var(--space-12) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+}
+
+.app-details__icon {
+  width: 100%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  object-fit: contain;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-2);
+}
+
+.app-details__name {
+  margin: 0;
+  color: var(--color-neutral-1);
+  font-size: var(--font-size-6);
+  font-weight: var(--font-weight-4);
+  line-height: var(--line-height-2);
+}
+
+.app-details__publisher {
+  color: var(--color-neutral-3);
+  font-size: var(--font-size-2);
+}
+
+.app-details__lede {
+  color: var(--color-neutral-1);
+  font-size: var(--font-size-4);
+}
+
+/* Prose at a readable measure on a wide screen. */
+.app-details__lede,
+.app-details__section {
+  max-width: 44rem;
+}
+
+.app-details__section-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-3);
+}
+
+.app-details__phrases,
+.app-details__links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-7);
+}
+
+.app-details__phrase::first-letter {
+  text-transform: uppercase;
+}
+
+.app-details__sign-in {
+  margin-top: var(--space-4);
+  color: var(--color-neutral-3);
+}

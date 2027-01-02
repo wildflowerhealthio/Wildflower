@@ -7,10 +7,12 @@ use axum::extract::Path;
 use axum::Json;
 use serde::Serialize;
 use utoipa::ToSchema;
+use wildflowerhealthio_scopes::Scope;
 
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::capabilities::{OAuthConsentView, Scoped};
 use crate::domain::client::presented_change::PresentedClientChange;
+use crate::domain::grant::{AuthorizationCodeGrant, PatientLimit};
 use crate::http::errors::OAuthConsentNotFoundBody;
 use crate::live_bindings::LiveConsentReader;
 
@@ -37,11 +39,11 @@ pub(crate) struct OAuthConsent {
     /// The requested scopes a standing grant already covers, ticked to start
     /// with.
     pub(crate) pre_approved_scopes: Vec<String>,
-    /// The patient on the request's approval. A request the card can load is
-    /// pending, so it carries no approval and this is `null`; the patient a
-    /// SMART launch bound is not sent. The field stays on the wire so the card
-    /// can be told of a patient a request asks for, once a launch can.
-    pub(crate) patient: Option<String>,
+    /// The patient the request's SMART launch names. An approval must name
+    /// this patient, or it is refused with `409 LaunchPatientMismatch`.
+    /// `null` when no launch names one, as for a plain OAuth request.
+    #[schema(required = true)]
+    pub(crate) launch_bound_patient: Option<String>,
     /// How this request compares against the client's registration **right
     /// now** — the warning the consent UI leads with, and the flag that makes
     /// its acknowledgement checkbox mandatory.
@@ -52,6 +54,42 @@ pub(crate) struct OAuthConsent {
     /// client). Empty when it may approve; otherwise the consent UI asks the
     /// server's Owner in place of Allow.
     pub(crate) missing_approval_scopes: Vec<String>,
+    /// The health-record scopes the app's standing grant already holds, and
+    /// who its `patient/` ones reach; `null` when it has no standing grant.
+    /// Everyone those reach has the same scopes, so an approval that adds a
+    /// patient brings them its `patient/` ones, and one that adds such a
+    /// scope brings it to everyone already reached; the card says so and the
+    /// approval acknowledges it.
+    #[schema(required = true)]
+    pub(crate) standing_patient_access: Option<StandingPatientAccessBody>,
+}
+
+/// Wire shape of [`OAuthConsent::standing_patient_access`].
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StandingPatientAccessBody {
+    /// Who the `patient/` scopes reach today: anyone, or the patients the
+    /// Owner has approved.
+    pub(crate) patient_limit: PatientLimit,
+    /// The standing grant's FHIR scopes, in the grant's order; empty when it
+    /// holds none. A `system/` one is here because it covers the `patient/`
+    /// scopes an approval would otherwise add.
+    pub(crate) scopes: Vec<String>,
+}
+
+/// A standing grant's patient access, for the card.
+impl From<AuthorizationCodeGrant> for StandingPatientAccessBody {
+    /// Keep the FHIR scopes of `standing_grant`, and its limit.
+    fn from(standing_grant: AuthorizationCodeGrant) -> Self {
+        StandingPatientAccessBody {
+            scopes: standing_grant
+                .scopes
+                .into_iter()
+                .filter(|scope| matches!(Scope::from(scope.as_str()), Scope::FhirResource(_)))
+                .collect(),
+            patient_limit: standing_grant.patient_limit,
+        }
+    }
 }
 
 /// Wire shape of [`OAuthConsent::registration`] — the
@@ -123,13 +161,11 @@ pub(super) async fn handle_get_oauth_consent(
         client_name,
         presented_client_change,
         missing_approval_scopes,
+        maybe_standing_grant,
     } = consents.oauth_consent(&id, Utc::now())?;
     Ok(Json(OAuthConsent {
         id: id.clone(),
-        patient: pending_request
-            .state
-            .approval()
-            .and_then(|approval| approval.patient.clone()),
+        launch_bound_patient: pending_request.launch_bound_patient,
         client_id: pending_request.client_id,
         client_name,
         scopes: pending_request.requested_scopes,
@@ -137,5 +173,6 @@ pub(super) async fn handle_get_oauth_consent(
         pre_approved_scopes: pending_request.pre_approved_scopes,
         registration: presented_client_change.into(),
         missing_approval_scopes,
+        standing_patient_access: maybe_standing_grant.map(StandingPatientAccessBody::from),
     }))
 }

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite-plus'
 
 import base, { devAppServer } from '../../../vite.config.base.ts'
+import { launchPageFirstPaint } from '../../../vite.launch-page-first-paint.ts'
 
 /**
  * A SMART-on-FHIR app built as a static bundle into this package's default
@@ -32,9 +33,10 @@ export default defineConfig({
       routeFileIgnorePattern: '\\.(test|spec)\\.',
     }),
     react(),
+    launchPageFirstPaint({ arrivals: 'launch-arrivals' }),
   ],
-  // The homescreen's "Wildflower Strength (Dev)" tile launches this port's
-  // root, so the dev server must hold exactly it. Run with
+  // A dev build signs in with this port's root as its redirect, so the dev
+  // server must hold exactly it. Run with
   // `vp run -F @wildflowerhealthio/strength-web dev`.
   server: devAppServer('strength-dev'),
   build: {

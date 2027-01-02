@@ -1,8 +1,11 @@
 //! End-to-end tests for `/api/dicom/files/{id}` — real HFS routers + the
 //! `ohif-server-rust` handler, HFS auth off.
 
+mod support;
+
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
@@ -13,6 +16,8 @@ use serde_json::{json, Value};
 use tower::ServiceExt;
 use wildflowerhealthio_fhir_r4::{setup_fhir_r4, ui_login_config, FhirR4Config};
 use wildflowerhealthio_scope_capabilities::ScopeClaims;
+
+use support::NoRegisteredApps;
 
 static COUNTER: AtomicU32 = AtomicU32::new(0);
 
@@ -55,6 +60,7 @@ fn build_router() -> (Router, TempDb) {
         &config,
         // No verifier: HFS auth is off.
         None,
+        Arc::new(NoRegisteredApps),
         ui_sessions(&config),
         // No host gate in front: these drive HFS and the UI directly.
         tower::layer::util::Identity::new(),
@@ -98,8 +104,8 @@ async fn get_file(router: &Router, id: &str) -> (StatusCode, Vec<u8>, Option<Str
         .header("authorization", "Bearer test-token")
         .body(Body::empty())
         .expect("build request");
-    // The OHIF server slice is scope-gated: inject ScopeClaims covering the
-    // required `user/DocumentReference.r` scope.
+    // The OHIF server slice is scope-gated: inject ScopeClaims covering a
+    // `DocumentReference` read, which the download requires.
     request
         .extensions_mut()
         .insert(ScopeClaims::new(Some("system/*.cruds".to_owned())));

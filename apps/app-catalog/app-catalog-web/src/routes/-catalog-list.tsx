@@ -1,18 +1,36 @@
-import { useRouter } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Array, Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
+import type { IsAppSetUp } from '../set-up-apps/set-up-apps.ts'
 import styles from './-catalog-list.module.css'
 
-/** One app of the list: its icon, name, one-line description, tags and publisher. */
-function CatalogListApp({ app }: { readonly app: AppCatalog.App }): JSX.Element {
-  const { basepath } = useRouter()
+/** Props for {@link CatalogListApp}. */
+interface CatalogListAppProps {
+  readonly app: AppCatalog.App
+  /** Whether it is set up on the connected server. */
+  readonly isSetUp: boolean
+}
+
+/**
+ * One app of the list: its icon, name, one-line description, tags and
+ * publisher, marked when it is set up on the connected server.
+ */
+function CatalogListApp({ app, isSetUp }: CatalogListAppProps): JSX.Element {
   return (
     <li className={styles['catalog-list__app']}>
       <img className={styles['catalog-list__icon']} src={app.iconUrl} alt="" />
       <h2 className={styles['catalog-list__name']}>
-        <a href={`${basepath}app/${app.id}`}>{app.name}</a>
+        <Link to="/app/$id" params={{ id: app.id }}>
+          {app.name}
+        </Link>
+        {isSetUp ? (
+          <>
+            {' '}
+            <span className={styles['catalog-list__mark']}>Set up</span>
+          </>
+        ) : null}
       </h2>
       <p className={styles['catalog-list__description']}>{app.descriptionShort}</p>
       {pipe(
@@ -38,11 +56,13 @@ function CatalogListApp({ app }: { readonly app: AppCatalog.App }): JSX.Element 
 interface CatalogListProps {
   /** The apps the search and filters found, in the catalog's order. */
   readonly apps: AppCatalog.Catalog
+  /** Whether an app is set up on the connected server. */
+  readonly isAppSetUp: IsAppSetUp
   readonly clearSearchAndFilters: () => void
 }
 
 /** The apps found, or, when there are none, a way back to the whole catalog. */
-function CatalogList({ apps, clearSearchAndFilters }: CatalogListProps): JSX.Element {
+function CatalogList({ apps, isAppSetUp, clearSearchAndFilters }: CatalogListProps): JSX.Element {
   if (Array.isEmptyReadonlyArray(apps)) {
     return (
       <>
@@ -56,10 +76,10 @@ function CatalogList({ apps, clearSearchAndFilters }: CatalogListProps): JSX.Ele
   return (
     <ul className={styles['catalog-list']}>
       {apps.map((app) => (
-        <CatalogListApp key={app.id} app={app} />
+        <CatalogListApp key={app.id} app={app} isSetUp={isAppSetUp(app)} />
       ))}
     </ul>
   )
 }
 
-export { CatalogList }
+export { CatalogList, CatalogListApp }

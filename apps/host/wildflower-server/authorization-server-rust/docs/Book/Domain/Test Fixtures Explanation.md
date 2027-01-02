@@ -42,6 +42,8 @@ The presented-change tests judge a request at the fixture's redirect. Their prop
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/grant.rs tests::code_grant}}
 
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/grant.rs tests::arb_patient_limit}}
+
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/grant.rs tests::device_grant}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/grant.rs tests::to_json}}

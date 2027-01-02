@@ -21,6 +21,7 @@ export {
   completeSignInAfterRedirectHere,
   discardRefusedSignInAfterRedirectHere,
   NoSignInInProgress,
+  refusalToShow,
   type SignInAfterRedirectError,
   type SignInLanding,
 } from './sign-in-after-redirect.ts'

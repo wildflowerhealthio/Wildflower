@@ -417,6 +417,12 @@ const Catalog = Schema.Array(App).pipe(
 type Catalog = typeof Catalog.Type
 
 /**
+ * The `publisher.id` of Wildflower Health, which publishes Wildflower's own
+ * apps in the catalog.
+ */
+const WILDFLOWER_HEALTH_PUBLISHER_ID = '5a3385ad-9a2b-4dc6-85a0-5b874da0b019'
+
+/**
  * The catalog's origin, slash-terminated: the base a HALO client resolves
  * `apps` against.
  */
@@ -453,4 +459,5 @@ export {
   TAG_LABELS,
   Tag,
   TokenEndpointAuthMethod,
+  WILDFLOWER_HEALTH_PUBLISHER_ID,
 }

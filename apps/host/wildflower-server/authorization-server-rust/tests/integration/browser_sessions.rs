@@ -138,7 +138,7 @@ async fn an_app_authorized_in_a_session_is_ended_with_it() {
         &g,
         &owner_token,
         &request_id,
-        r#"{"approvedScopes":["read","offline_access"],"acknowledgedRegistrationChange":true}"#
+        r#"{"approvedScopes":["read","offline_access"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":true,"acknowledgedPatientAccessWidening":false}"#
             .to_string(),
     )
     .await;
@@ -261,7 +261,7 @@ async fn approving_a_request_whose_session_was_revoked_denies_it() {
         &g,
         &owner_token,
         &request_id,
-        r#"{"approvedScopes":["read"],"acknowledgedRegistrationChange":true}"#.to_string(),
+        r#"{"approvedScopes":["read"],"patientLimit":{"kind":"patients","ids":[]},"acknowledgedRegistrationChange":true,"acknowledgedPatientAccessWidening":false}"#.to_string(),
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);

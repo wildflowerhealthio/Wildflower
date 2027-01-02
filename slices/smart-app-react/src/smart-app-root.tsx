@@ -15,6 +15,7 @@ import {
   discardRefusedSignInAfterRedirectHere,
   isSmartHandshakeQuery,
   launchError,
+  refusalToShow,
   type RootArrival,
   rootArrivalFrom,
   smartSignInLayer,
@@ -60,12 +61,19 @@ const LAUNCH_TAGS = {
 
 /**
  * The launch failure `arrival` reports, for the connect menu's banner: the
- * authorization server's refusal, or our own `?launchError` a failed launch
- * came back with.
+ * authorization server's refusal (as far as `refusalToShow` lets it be shown,
+ * which reads the retained sign-in request, so this runs before an effect drops
+ * it), or our own `?launchError` a failed launch came back with.
  */
 const launchFailureOf = (arrival: RootArrival): Option.Option<Error> =>
   Match.value(arrival).pipe(
-    Match.tag('SignInRefused', ({ refusal }) => Option.some(launchError(Option.some(refusal)))),
+    Match.tag('SignInRefused', (refused) =>
+      refusalToShow(refused).pipe(
+        Effect.map((body) => Option.some(launchError(Option.some(body)))),
+        Effect.provide(smartSignInLayer(window)),
+        Effect.runSync
+      )
+    ),
     Match.tag('Visit', ({ launchError: failure }) =>
       Option.map(failure, (body) => launchError(Option.some(body)))
     ),
@@ -76,7 +84,7 @@ const launchFailureOf = (arrival: RootArrival): Option.Option<Error> =>
 interface SmartAppRootProps {
   /**
    * Which app this is: picks the `AppLanding` introduction on the standalone
-   * page, and names the app on the launch page.
+   * page.
    */
   readonly app: AppSectionId
   /**
@@ -309,7 +317,6 @@ function SmartAppRoot({
         Match.tag('LaunchRequest', (launchRequest) => (
           <CrashReportingBoundary extraContext={{ app: telemetry.app }}>
             <LaunchingApp
-              app={app}
               registration={registration}
               launchRequest={launchRequest}
               basepath={basepath}

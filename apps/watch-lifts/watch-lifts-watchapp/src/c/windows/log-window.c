@@ -311,7 +311,8 @@ static LogMove prv_move_after(LogPress press, LogActKind act, bool asks_somethin
   if (act == ActNone && !asks_something_else) {
     return MoveSlides;
   }
-  return press == PressBack || act == ActStartSet ? MoveNone : MoveRises;
+  bool starts = act == ActStartSet || act == ActStartWarmUp;
+  return press == PressBack || starts ? MoveNone : MoveRises;
 }
 
 static void prv_press(LogWindow *log_window, LogPress press) {

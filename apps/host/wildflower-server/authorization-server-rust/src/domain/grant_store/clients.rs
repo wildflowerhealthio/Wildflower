@@ -19,6 +19,19 @@ pub trait ClientsTx {
     fn client_by_id(&mut self, client_id: &str)
         -> Result<Option<Client>, AuthorizationServerError>;
 
+    /// The `client_id` of every client registered with `software_id`,
+    /// ordered by `client_id`. Registration and the store keep a
+    /// `software_id` to one client, so there is at most one; a caller that
+    /// needs exactly one still checks.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::Infrastructure`] if the read fails.
+    fn client_ids_with_software_id(
+        &mut self,
+        software_id: &str,
+    ) -> Result<Vec<String>, AuthorizationServerError>;
+
     /// Whether `client_id`'s client is disabled. A client with no row is not:
     /// one trusted on first use has none until the Owner approves it.
     ///
@@ -29,8 +42,8 @@ pub trait ClientsTx {
 
     /// Insert a client, or update its registration fields if one with the
     /// same `client_id` already exists (`ON CONFLICT … DO UPDATE`), preserving
-    /// `registered_at`, `disabled_at`, `software_id`, and the refresh policy,
-    /// which only [`set_client_refresh_policy`](Self::set_client_refresh_policy)
+    /// `registered_at`, `disabled_at`, `software_id`, the launch address, the
+    /// logo, and the refresh policy, which only [`set_client_refresh_policy`](Self::set_client_refresh_policy)
     /// changes. Used by the seeding every boot runs, so a seeded client's
     /// registration always matches the code, and by the grant recorder to
     /// create or widen a registration trusted on first use.
@@ -49,18 +62,15 @@ pub trait ClientsTx {
     /// with this `client_id` included.
     fn insert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError>;
 
-    /// Replace a client's name and `software_id`, touching no other column.
-    /// Returns whether a row with this `client_id` existed.
+    /// Replace what the row of `client`'s id says of the app with what
+    /// `client` says: its name, `software_id`, launch address and logo,
+    /// touching no other column. Returns whether there was such a row.
     ///
     /// # Errors
     ///
     /// [`AuthorizationServerError::Infrastructure`] if the update fails.
-    fn set_client_name_and_software_id(
-        &mut self,
-        client_id: &str,
-        name: &str,
-        software_id: Option<&str>,
-    ) -> Result<bool, AuthorizationServerError>;
+    fn set_client_description(&mut self, client: &Client)
+        -> Result<bool, AuthorizationServerError>;
 
     /// Delete a client's row. Returns whether one existed. Ending what the
     /// client holds (its grants, its refresh-token families) is the caller's

@@ -737,7 +737,7 @@ const medicationsGrant = {
   redirectUri: 'https://medications.wildflowerhealth.io/',
   grantedAt: '2026-09-01T12:00:00.000Z',
   lastUsedAt: null,
-  patient: null,
+  patientLimit: { kind: 'patients', ids: [] },
 } as const
 
 const hostGrant = {
@@ -763,7 +763,7 @@ const pebbleGrant = {
   deviceName: "Pavlov's Pebble",
   grantedAt: '2026-09-02T12:00:00.000Z',
   lastUsedAt: null,
-  patient: null,
+  patientLimit: { kind: 'patients', ids: [] },
 } as const
 
 /** The browser session this page is signed in through. */
@@ -803,7 +803,9 @@ const medicationsClient = {
   allowedGrantTypes: ['authorization_code', 'refresh_token'],
   registeredAt: '2026-01-15T09:30:00.000Z',
   disabledAt: null,
+  softwareId: null,
   essential: false,
+  kept: null,
   refreshPolicy: { idleTtlSeconds: 604800, maxTtlSeconds: 2592000, endsWithBrowserSession: false },
 } as const
 

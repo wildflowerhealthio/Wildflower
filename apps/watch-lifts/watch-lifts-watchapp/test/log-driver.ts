@@ -96,18 +96,26 @@ const ALONE: Session.Type = {
 
 /** Start, then Down to the first lifter, who has the watch on. */
 const wearerSaid: ReadonlyArray<Button> = ['select', 'down', 'select']
-/** Then the first exercise: the first lifter's set is on its card. */
-const started: ReadonlyArray<Button> = [...wearerSaid, 'select']
+/** Then the first exercise, at the first lifter's warm-up. */
+const arrived: ReadonlyArray<Button> = [...wearerSaid, 'select']
+/** Then Down past it: the first lifter's set is on its card. */
+const started: ReadonlyArray<Button> = [...arrived, 'down']
 /** Select starts the set, and ends it with the reps asked for. */
 const aSet: ReadonlyArray<Button> = ['select', 'select']
-/** Every set of `PAIR`, choosing each next exercise. */
+/** A lifter's first set at an exercise, the warm-up offered over it passed. */
+const aFirstSet: ReadonlyArray<Button> = ['down', ...aSet]
+/** Every set of `PAIR`, choosing each next exercise, and no warm-up. */
 const everySet: ReadonlyArray<Button> = [
   ...started,
-  ...times(4, ...aSet),
-  'select',
-  ...times(4, ...aSet),
-  'select',
+  ...aSet,
+  ...aFirstSet,
   ...times(2, ...aSet),
+  'select',
+  ...times(2, ...aFirstSet),
+  ...times(2, ...aSet),
+  'select',
+  ...aFirstSet,
+  ...aSet,
 ]
 
 const buttonsArbitrary: fc.Arbitrary<ReadonlyArray<Button>> = fc.array(
@@ -126,7 +134,9 @@ const startedAndPressedArbitrary = fc.record({
 })
 
 export {
+  aFirstSet,
   ALONE,
+  arrived,
   aSet,
   buildLogDriver,
   type Button,

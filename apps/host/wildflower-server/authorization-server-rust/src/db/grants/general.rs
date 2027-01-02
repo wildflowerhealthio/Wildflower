@@ -14,6 +14,7 @@ use diesel::sqlite::SqliteConnection;
 
 use super::authorization_code::authorization_code_grants;
 use super::device::device_grants;
+use super::JsonPatientLimit;
 use crate::db::shared::{JsonStrings, UrlText};
 use crate::domain::authorization_request::FlowType;
 use crate::domain::authorization_server_error::AuthorizationServerError;
@@ -28,7 +29,7 @@ diesel::table! {
         scopes -> Text,
         granted_at -> TimestamptzSqlite,
         last_used_at -> Nullable<TimestamptzSqlite>,
-        patient -> Nullable<Text>,
+        patient_limit -> Text,
         grant_type -> Text,
         redirect_uri -> Nullable<Text>,
         device_name -> Nullable<Text>,
@@ -50,8 +51,8 @@ struct GrantViewRow {
     granted_at: DateTime<Utc>,
     /// When the grant was last used; `NULL` until it first is.
     last_used_at: Option<DateTime<Utc>>,
-    /// The patient the latest approval named, if any.
-    patient: Option<String>,
+    /// Who the grant's `patient/` scopes may reach.
+    patient_limit: JsonPatientLimit,
     /// The kind tag, which says which payload column is the row's own.
     grant_type: FlowType,
     /// An authorization-code grant's redirect URI; `NULL` on a device grant.
@@ -83,7 +84,7 @@ impl TryFrom<GrantViewRow> for Grant {
                     scopes: row.scopes.0,
                     granted_at: row.granted_at,
                     last_used_at: row.last_used_at,
-                    patient: row.patient,
+                    patient_limit: row.patient_limit.0,
                     redirect_uri,
                 }))
             }
@@ -95,7 +96,7 @@ impl TryFrom<GrantViewRow> for Grant {
                     scopes: row.scopes.0,
                     granted_at: row.granted_at,
                     last_used_at: row.last_used_at,
-                    patient: row.patient,
+                    patient_limit: row.patient_limit.0,
                     device_name,
                 }))
             }
@@ -183,7 +184,7 @@ mod tests {
     use crate::db::test_support::{arb_opt_timestamp, arb_timestamp, arb_url};
     use crate::db::SqliteGrantStore;
     use crate::domain::authorization_server_error::AuthorizationServerError;
-    use crate::domain::grant::{AuthorizationCodeGrant, DeviceGrant, Grant};
+    use crate::domain::grant::{AuthorizationCodeGrant, DeviceGrant, Grant, PatientLimit};
 
     /// A test-only revoke cascade over the store primitives: deletes the grant
     /// of either kind and expires the client's refresh-token families in one
@@ -219,7 +220,7 @@ mod tests {
         Vec<String>,
         chrono::DateTime<Utc>,
         Option<chrono::DateTime<Utc>>,
-        Option<String>,
+        PatientLimit,
     );
 
     /// The shared columns, each drawn independently.
@@ -230,34 +231,38 @@ mod tests {
             prop::collection::vec("[a-z][a-z0-9_]{0,15}", 0..5),
             arb_timestamp(),
             arb_opt_timestamp(),
-            prop::option::of("[a-zA-Z0-9-]{1,32}"),
+            prop_oneof![
+                Just(PatientLimit::Anyone),
+                prop::collection::btree_set("[a-zA-Z0-9-]{1,32}", 0..4)
+                    .prop_map(PatientLimit::Patients),
+            ],
         )
     }
 
     /// A grant of either kind.
     fn arb_grant() -> impl Strategy<Value = Grant> {
         let code = (arb_shared(), arb_url()).prop_map(
-            |((id, client_id, scopes, granted_at, last_used_at, patient), redirect_uri)| {
+            |((id, client_id, scopes, granted_at, last_used_at, patient_limit), redirect_uri)| {
                 Grant::AuthorizationCode(AuthorizationCodeGrant {
                     id,
                     client_id,
                     scopes,
                     granted_at,
                     last_used_at,
-                    patient,
+                    patient_limit,
                     redirect_uri,
                 })
             },
         );
         let device = (arb_shared(), "[ -~]{1,40}").prop_map(
-            |((id, client_id, scopes, granted_at, last_used_at, patient), device_name)| {
+            |((id, client_id, scopes, granted_at, last_used_at, patient_limit), device_name)| {
                 Grant::DeviceCode(DeviceGrant {
                     id,
                     client_id,
                     scopes,
                     granted_at,
                     last_used_at,
-                    patient,
+                    patient_limit,
                     device_name,
                 })
             },
@@ -310,7 +315,7 @@ mod tests {
                     scopes: vec!["read".to_owned()],
                     granted_at: now,
                     last_used_at: None,
-                    patient: None,
+                    patient_limit: PatientLimit::nobody(),
                     redirect_uri: redirect.clone(),
                 })
             })
@@ -323,7 +328,7 @@ mod tests {
                     scopes: vec!["openid".to_owned()],
                     granted_at: now,
                     last_used_at: None,
-                    patient: None,
+                    patient_limit: PatientLimit::nobody(),
                     device_name: "Ada's laptop".to_owned(),
                 })
             })
@@ -365,7 +370,7 @@ mod tests {
                     scopes: vec!["openid".to_owned()],
                     granted_at: Utc::now(),
                     last_used_at: None,
-                    patient: None,
+                    patient_limit: PatientLimit::nobody(),
                     device_name: "Ada's laptop".to_owned(),
                 })
             })

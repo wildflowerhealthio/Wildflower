@@ -62,9 +62,82 @@ which this doc assumes rather than repeats.
   grant the Owner approved, and an approval still delegates nothing the
   approver lacks. A registration cannot change a stored one: metadata
   outside it is refused, and metadata within it fills only an empty
-  `software_id` and a name still equal to the `client_id`. It cannot write
-  over or delete a server-defined client, and no caller can delete its own
-  client.
+  `software_id`, `initiate_login_uri` or `logo_uri` and a name still equal to
+  the `client_id`. The registrant also chooses where a launcher sends the
+  browser to launch the app, and its icon. That page gets the server's address
+  and a `launch` value, never a token: only the client's own
+  `/oauth/authorize` can spend the launch, and its code goes only to a
+  registered redirect. It cannot write
+  over or delete a server-defined client or one the host ensures, and no
+  caller can delete its own client. A `software_id` is held by one client at most:
+  a registration that would give a client one another client holds is refused.
+- **A `client_id` has one shape wherever a client is created.** The
+  registration endpoint and trust on first use at `/oauth/authorize` hold a
+  `client_id` that names no client to the same rule: not blank, at most 255
+  characters, no control character (Unicode Cc) and none of the twelve
+  bidirectional formatting characters, and not `.` or `..`. So each client
+  they create can be disabled, read and deleted by its id, and its id can't
+  reorder itself on the consent card. It can still look like another
+  client's: other invisible format characters (such as U+200B), leading or
+  trailing whitespace, and a different Unicode normalisation of the same
+  letters all pass. A request under any other id that names no client
+  renders a local error page and reaches nobody.
+- **No `wildflower/Client.*` scope removes the Owner's way in.** The host
+  app's client and the browser-session client are server-defined; the
+  Launcher's and the Authorization app's are ensured by the host. All four
+  are essential. For the Launcher's and the Authorization app's:
+  - a holder of `wildflower/Client.c` can't register over either (`403
+    HostEnsuredClient`), whether or not a row holds it;
+  - a holder of `wildflower/Client.d` can't delete either (the same `403`),
+    with or without a row;
+  - a holder of `wildflower/Client.u` can't disable either (`409
+    EssentialClient`), and can change either's refresh policy, which no boot
+    resets;
+  - an Owner's approval of a request outside either's registration (a
+    preview's redirect, a phishing page under the trusted name) widens it
+    until the server next starts.
+
+  Every boot sets each registration to exactly what the host's
+  configuration and the build define: the folder of the configured page as
+  the one redirect, the app's own scopes and grant types. It drops what an
+  approval added and the redirect of a page configured before, enables a
+  disabled row, and inserts a missing one, so the device running the host
+  app sets both apps by configuring them. When a build's constants ask for
+  more scopes, that boot widens the row with no Owner approval, by design:
+  these apps are the server's own. A standing grant for a dropped redirect
+  stays but brings nothing back: a request to an unregistered redirect
+  always goes to the Owner with the warning. Only direct access to
+  `wildflower.sqlite` removes or disables one, until the next boot.
+
+- **What a launch minted by `$set-context` gives.** The FHIR server's
+  `$set-context` mints a SMART launch for the one client registered under a
+  `software_id`. It takes `wildflower/launch`, which no wildcard covers:
+  holders are the Owner's browser sessions, the Launcher, Server Docs, and any client the Owner granted it. A launch binds the
+  client and, when the caller names one, a patient, and nothing else: no
+  scopes, no approval. It is consumed once, by that client's
+  `/oauth/authorize`, within five minutes, and the request it starts still
+  needs the Owner's approval or a standing grant. A disabled client gets no
+  launch.
+- **Binding a patient at launch grants nothing by itself.** `$set-context`
+  takes a reference to a `Patient` on this server and binds its bare id; it
+  doesn't check that the patient exists or that the caller can read them.
+  Naming a patient gains no reach beyond what the app's grant already gives:
+  an approval must name that patient, and the token carries that patient and
+  no other. A request for a `patient/` scope skips the Owner only when the
+  grant's patient limit already admits that patient; otherwise the consent
+  card names them, and the Owner approves them or not. So a caller holding
+  `wildflower/launch`, the app itself included, can open the app on any
+  patient in its limit without a prompt, and on nobody else. A request with
+  no `patient/` scope isn't held to the limit: it carries the launch's
+  patient as context only, and its `user/` or `system/` scopes reach every
+  patient anyway. A patient who doesn't exist leaves the token's `patient/`
+  scopes reaching nobody until a `Patient` with that id is stored.
+- **The App Catalog can add and remove apps.** Migration `0059` sets up its
+  client with `wildflower/Client.crd`, trusted on first use, and its first
+  sign-in still needs the Owner's approval. Once approved it holds what every
+  bullet above says of `wildflower/Client.c` and `.d`, and nothing else: no
+  health data, no `wildflower/Client.u`. Its sign-in ends with the browser
+  session, or after two hours unused.
 - **Deleting a client ends everything it holds**: its grants, its
   authorization codes, its code, device and session-widening requests in
   any state, the launch contexts bound to it, its refresh-token families
@@ -78,6 +151,23 @@ which this doc assumes rather than repeats.
   use, an id with no row reaches the Owner as a new app's request, and gets
   nothing without their approval. `/oauth/token` refuses it as an unknown
   client.
+- **A grant's patient limit bounds `patient/` scopes, and nothing else.** A
+  standing grant holds one set of scopes and who its `patient/` scopes may
+  reach, anyone or a set of patients
+  ([Grant](./Book/Domain/Grant%20Explanation.md)). A request for such a scope
+  skips the Owner only when its launch names a patient in the limit, and its
+  token carries that patient and no other; the FHIR server is what confines
+  the scope to them, but for the records that name no patient (under "The FHIR
+  server's own authorization"). A `user/` or `system/` scope reaches every patient
+  whatever the limit says, so a request for only those isn't held to it.
+  When a launch's request reaches the consent card, the card is told whom
+  the launch names, and an approval naming anybody else is refused. An
+  approval only ever adds. In the code flow, one that would give a patient
+  more than it names is refused until the Owner acknowledges it; the
+  acknowledgement is a yes, not tied to the list the card showed, so a second
+  approval for the same app between the card loading and the tick can add to
+  what it covers. A device approval takes none, since nothing is issued on a
+  device grant without another approval.
 - **Codes carry no more than the browser's session.** An authorization code
   holds its approval's resource scopes narrowed to what the session of the
   browser that made the request holds, and `wildflower/launch` only if that
@@ -105,6 +195,8 @@ which this doc assumes rather than repeats.
   session's token, so revoking the session or the `jti` ends it.
 - **Untrusted redirects never receive errors.** While a client is `new` or
   `changed`, every failure renders locally.
+- **Every authorization response names the server** as `iss`, its origin
+  (RFC 9207), so a client can refuse a response from any other server.
 - **Consent pages are locked down.** `default-src 'none'`,
   `frame-ancestors 'none'`, no referrer leakage, cache suppressed.
 - **Authorization starts are rate-limited**, browser pairings included, per
@@ -121,29 +213,36 @@ which this doc assumes rather than repeats.
 - **The device's TLS.** The cookie's `Secure` and `__Host-` prefix, and the
   sign-in code travelling in a URL, assume the origin is only ever reached
   over the device-terminated TLS the tunnel provides.
-- **The FHIR server's own authorization.** HFS checks the token again, but it
-  does not enforce patient compartments (#416); `patient/` scopes read the
-  whole server.
+- **The FHIR server's own authorization.** HFS checks the token again, and
+  it is what confines a `patient/` scope to the patient the token names. The
+  exception is a `Medication`, `Practitioner` or `Organization`, which names
+  no patient: a `patient/` scope that reads the type reads any one of them by
+  id, whichever patient's record refers to it, and can't list them. A
+  `patient/` scope whose token names none reaches nothing, so an approval of
+  one must name a patient. Both the consent card and the device page's card
+  ask for one.
 - **The host app.** It mints sign-in codes in process; whoever can run code
   in that process is the Owner.
 
 ## Threats
 
-| Threat                                    | Outcome                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read of `wildflower.sqlite`               | The signing key: unlimited Owner-equivalent tokens until the key is replaced. Any token with `wildflower/*.r` can download the file over `/databases`.                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Stolen Owner cookie                       | 8 hours as the Owner from any origin that can send it: only the server's pages can, but an XSS on them or a browser compromise can. Revoke the session.                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Stolen launcher bearer                    | 15 minutes Owner-equivalent; the launcher keeps it in memory only ([Auth Token Storage Explanation](../../../../../slices/authorization/docs/Auth%20Token%20Storage%20Explanation.md)).                                                                                                                                                                                                                                                                                                                                                                         |
-| Sign-in code seen in transit or history   | 60-second window, spent on first use; the first presenter wins.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Phishing with a trusted `client_id`       | A `changed` prompt under a trusted name; the Owner must acknowledge the redirect.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Disabled client keeps calling             | Its live access tokens work until they expire (up to 15 min); the verifier does not consult the client row. Refresh and new grants are refused.                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Revoke one grant, lose another            | Revocation is per client: it bumps the client's epoch and expires all its refresh families.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Stolen launcher bearer registers a client | Within its 15 minutes, a `client_id` no row holds can be registered with the attacker's redirect and scopes, so a later code request under that id shows the Owner no "new app" warning, and a device card for it offers those scopes ticked; the prompt still shows the redirect's origin and still needs the Owner's approval. A `client_id` already registered can't be changed, but every holder of `wildflower/Client.d` can also delete it (see the next row), so the registration scope reaches any client but a server-defined one or the caller's own. |
-| Stolen launcher bearer deletes a client   | Within its 15 minutes, any client but a server-defined one or the caller's own can be deleted, signing that app out everywhere and forgetting any disable the Owner had set. The same bearer can then register the same `client_id` with its own redirect URI and scopes: later requests under that id carry the app's trusted name with no "new app" warning, and only the prompt's redirect origin shows the change.                                                                                                                                          |
-| Pairing spam                              | `/oauth/pair/start` shares the authorization start limit; within it, each pairing notifies the Owner.                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Request-id guessing on the wait page      | The status poll and the limited page answer only the request's own session; the code still needs the PKCE verifier.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Widening-id guessing                      | The widening's poll answers only the session it widens; the Owner's card needs `wildflower/AuthorizationRequest.r`.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Store read failure                        | Verification fails closed (500), never open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Threat                                     | Outcome                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read of `wildflower.sqlite`                | The signing key: unlimited Owner-equivalent tokens until the key is replaced. Any token with `wildflower/*.r` can download the file over `/databases`.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Stolen Owner cookie                        | 8 hours as the Owner from any origin that can send it: only the server's pages can, but an XSS on them or a browser compromise can. Revoke the session.                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Stolen launcher bearer                     | 15 minutes Owner-equivalent; the launcher keeps it in memory only ([Auth Token Storage Explanation](../../../../../slices/authorization/docs/Auth%20Token%20Storage%20Explanation.md)).                                                                                                                                                                                                                                                                                                                                                                                                |
+| Sign-in code seen in transit or history    | 60-second window, spent on first use; the first presenter wins.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Phishing with a trusted `client_id`        | A `changed` prompt under a trusted name; the Owner must acknowledge the redirect. Under the Launcher's or the Authorization app's name, an approved redirect lasts until the server next starts.                                                                                                                                                                                                                                                                                                                                                                                       |
+| Disabled client keeps calling              | Its live access tokens work until they expire (up to 15 min); the verifier does not consult the client row. Refresh and new grants are refused.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Revoke one grant, lose another             | Revocation is per client: it bumps the client's epoch and expires all its refresh families.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Stolen launcher bearer registers a client  | Within its 15 minutes, a `client_id` no row holds can be registered with the attacker's redirect and scopes, so a later code request under that id shows the Owner no "new app" warning, and a device card for it offers those scopes ticked; the prompt still shows the redirect's origin and still needs the Owner's approval. A `client_id` already registered can't be changed, but every holder of `wildflower/Client.d` can also delete it (see the next row), so the registration scope reaches any client but a server-defined one, one the host ensures, or the caller's own. |
+| Stolen launcher bearer deletes a client    | Within its 15 minutes, any client but a server-defined one, one the host ensures (the Launcher's, the Authorization app's) or the caller's own can be deleted, signing that app out everywhere and forgetting any disable the Owner had set. The same bearer can then register the same `client_id` with its own redirect URI and scopes: later requests under that id carry the app's trusted name with no "new app" warning, and only the prompt's redirect origin shows the change.                                                                                                 |
+| Stolen launcher bearer locks the Owner out | It can't delete, register over or disable the Launcher's, the Authorization app's, the host app's or the browser-session client (`403` or `409`). It can revoke grants and sign browsers out; the Owner signs in again from the host app on their device. A row removed or disabled by hand is back at the next boot.                                                                                                                                                                                                                                                                  |
+| Registrant takes a `software_id` first     | Any holder of `wildflower/Client.c` can register a client of its own under a `software_id` no client holds yet, such as a catalog app not yet added. `$set-context` for that app then launches the registrant's client, and the app's own registration is refused until that client is deleted. The launch still reaches the Owner's approval, which shows the registrant's redirect origin.                                                                                                                                                                                           |
+| Pairing spam                               | `/oauth/pair/start` shares the authorization start limit; within it, each pairing notifies the Owner.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Request-id guessing on the wait page       | The status poll and the limited page answer only the request's own session; the code still needs the PKCE verifier.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Widening-id guessing                       | The widening's poll answers only the session it widens; the Owner's card needs `wildflower/AuthorizationRequest.r`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Store read failure                         | Verification fails closed (500), never open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ## Not in scope here
 

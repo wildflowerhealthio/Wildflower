@@ -1,6 +1,5 @@
 import { TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
-import { BrandBar } from '@wildflowerhealthio/branding-react'
-import { PageLoading } from '@wildflowerhealthio/react-tundraish'
+import { LaunchPage } from '@wildflowerhealthio/smart-app-react'
 import {
   CrashReportingBoundary,
   TelemetryConsentGate,
@@ -12,9 +11,9 @@ import { Suspense, use, useRef, useState, type JSX, type ReactNode } from 'react
 /** Props for {@link ConsentedEntryRoot}. */
 interface ConsentedEntryRootProps {
   /**
-   * The page's boot: builds the app tree (`buildAppTree`) after redeeming the
-   * sign-in the page returned with, if any. Called once, after the user has
-   * answered the telemetry consent dialog.
+   * The page's boot: redeems the sign-in the page returned with, if any, then
+   * builds the app tree and loads its first route (`buildAppTree`). Called
+   * once, after the user has answered the telemetry consent dialog.
    */
   readonly bootApp: () => Promise<ReactNode>
 }
@@ -22,22 +21,6 @@ interface ConsentedEntryRootProps {
 /** Renders the app tree `bootedApp` resolves to, suspending until it does. */
 function BootedApp({ bootedApp }: { readonly bootedApp: Promise<ReactNode> }): ReactNode {
   return use(bootedApp)
-}
-
-/**
- * What the page shows while `bootApp` runs: the slim `BrandBar` over one
- * loading line, as on a SMART app's launch page. A return leg's sign-in is
- * redeemed over the network in that time.
- */
-function BootLoading(): JSX.Element {
-  return (
-    <>
-      <BrandBar />
-      <main>
-        <PageLoading />
-      </main>
-    </>
-  )
 }
 
 /**
@@ -52,8 +35,8 @@ function BootLoading(): JSX.Element {
  * (reporting to the `VITE_SENTRY_DSN_LAUNCHER_WEB` project, tagged
  * `app: launcher-web`) and only then calls `bootApp`, once,
  * so a persisted yes has Sentry and the tracer provider running before the
- * router and runtime are built. Until the boot resolves, the page is the brand
- * bar over a loading line. Later answers (the Telemetry row in settings
+ * router and runtime are built. Until the boot resolves, with the first
+ * route loaded, the page is `LaunchPage`. Later answers (the Telemetry row in settings
  * reopens the dialog) start or narrow telemetry and leave the app mounted. A
  * boot that fails is reported by the boundary around it.
  */
@@ -78,7 +61,7 @@ function ConsentedEntryRoot({ bootApp }: ConsentedEntryRootProps): JSX.Element {
     <TelemetryConsentGate copy={TELEMETRY_CONSENT_COPY} onDecided={startTelemetryThenBoot}>
       <CrashReportingBoundary extraContext={{ app: 'launcher-web' }}>
         {bootedApp === undefined ? null : (
-          <Suspense fallback={<BootLoading />}>
+          <Suspense fallback={<LaunchPage />}>
             <BootedApp bootedApp={bootedApp} />
           </Suspense>
         )}

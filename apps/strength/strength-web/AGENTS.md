@@ -1,9 +1,9 @@
 # AGENTS.md — apps/strength/strength-web
 
 Strength, a SMART-on-FHIR strength-training app published to
-<https://strength.wildflowerhealth.io/> (package `strength-web`), launched
-from the `strength-dev` tile under the vite dev server. See [README.md](./README.md)
-for the boot structure, the reads, the tabs, the writes and the scopes.
+<https://strength.wildflowerhealth.io/> (package `strength-web`). See
+[README.md](./README.md) for the boot structure, the reads, the tabs, the writes
+and the scopes.
 
 `apps/plots/plots-web` is the template: the same one HTML entry, relative
 `base`, build into the package's own `dist/`, `SmartAppRoot` shell with its own
@@ -150,7 +150,8 @@ they cover.
   `plannedWorkoutKeyOf` (the plan url, the day and the latest completed
   workout, so a workout at held loads is another one and a weight changed by
   hand is not; its sets are kept by `ExerciseRequest`, so the changed lift's
-  are let go). It is resumed within 12 hours of its start
+  are let go). Each set done is kept as its reps and whether it was clean.
+  It is resumed within 12 hours of its start
   (`WORKOUT_UNDER_WAY_FOR`, read against the `now` it is passed), and removed
   once the workout's write succeeds, by the write's own `onWritten`
   (`useStrengthTransactionWrite`), which runs even after Today unmounts. Past
@@ -163,14 +164,9 @@ they cover.
 - **Set ids sort in set order.** `exerciseSetObservationIdOf` zero-pads the
   set index and keeps the id within FHIR's grammar; change it only with its
   property tests.
-- **Scopes match the clients.** `STRENGTH_SCOPE` is the one string both
-  launches request — `system/` only, no `launch/patient`; the `strength` and
-  `strength-dev` tiles' OAuth clients' `allowed_scopes` must equal it
-  (authorization server migrations `0019_seed_lifting_app_client`,
-  `0020_first_party_apps_pick_the_patient` and
-  `0025_rekey_lifting_app_clients`, and `STRENGTH_DEV_SCOPES` in
-  `authorization-server-rust/src/seeding.rs`, whose test reads `src/config.ts`). A
-  change here is a new authorization server migration and a dev-scope edit too.
+- **Scopes match the App Catalog entry.** `STRENGTH_SCOPE` is the one string
+  both launches request — `system/` only, no `launch/patient` — and the
+  entry's scopes must equal it ([Registration](./README.md#registration)).
 
 ## Testing
 
@@ -203,8 +199,8 @@ they cover.
   tests: a draft reads back up to 12 hours from its start, and a read removes
   nothing; a draft is written over or removed for no other lifter or planned
   workout; one that does not decode reads as none; past drafts are removed,
-  whoever's, and no key but a draft's; and a store refusing every call reads
-  as no draft without failing. A page left open
+  whoever's, and no key but a draft's; a store refusing every call reads
+  as no draft without failing; and a set's mark of not clean is kept. A page left open
   overnight is driven in Today's `-route.test.tsx`.
 - `ids/*.test.ts` — property tests: set ids are FHIR ids and sort in set
   order, long exercise ids stay apart, and a minter names one resource with

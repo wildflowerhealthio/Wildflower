@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite-plus'
 
 import base, { devAppServer } from '../../../vite.config.base.ts'
+import { launchPageFirstPaint } from '../../../vite.launch-page-first-paint.ts'
 
 /**
  * A SMART-on-FHIR app built as a static bundle into this package's default
@@ -16,9 +17,9 @@ import base, { devAppServer } from '../../../vite.config.base.ts'
 export default defineConfig({
   ...base,
   base: './',
-  plugins: [react()],
-  // The homescreen's "Plots (Dev)" tile launches this port's
-  // root, so the dev server must hold exactly it. Run with
+  plugins: [react(), launchPageFirstPaint({ arrivals: 'launch-arrivals' })],
+  // A dev build signs in with this port's root as its redirect, so the dev
+  // server must hold exactly it. Run with
   // `vp run -F @wildflowerhealthio/plots-web dev`.
   server: devAppServer('plots-dev'),
   build: {
