@@ -214,7 +214,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   other an id `mintId` mints (a random UUID unless a test injects one), in
   record order. Each reference by a file-set-scoped literal
   (`DecodedRecord.literalTo`) of one of the set's records is then put on
-  that record's provisional literal (`withFileSetScopedLiteralsPlaced`). A record that names its patient by an identifier with no `type`
+  that record's provisional literal (`withFileSetScopedLiteralsPlaced`); one
+  naming no record of the set is a defect of its format, and throws. A record that names its patient by an identifier with no `type`
   is held naming a Patient by it (`fhir-r4/resources`'
   `withPatientReferenceTyped`), so the reference is a logical reference to
   every later step: it can call for an implied Patient, and the import plan
