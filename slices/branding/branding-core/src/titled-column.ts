@@ -18,7 +18,7 @@ type TitledAppSectionId = keyof typeof TITLED_COLUMN_MAX_WIDTHS
  * and the column's edges stay where the first paint put them.
  */
 interface TitledColumn {
-  /** The app's name, as its landing page and its launcher tile say it. */
+  /** The app's name, as its landing page says it: its `APP_DESCRIPTIONS` name. */
   readonly title: string
   /** The CSS `max-width` of the column. */
   readonly maxWidth: string
