@@ -29,7 +29,8 @@ import { dicomCalendarDate, dicomInstantOrStartOfDay } from './fhir/dates.ts'
 import type { IssuedIdentifier } from './fhir/issuer.ts'
 import {
   orderedInstances,
-  patientKeyOf,
+  patientNamingOf,
+  STUDY_FILE_SET_SCOPED_KEYS,
   studyIdentifiersOf,
   studyInstanceUidOf,
   toFhirResources,
@@ -42,20 +43,38 @@ import { DicomIdentifierSystem } from './source-system.ts'
 type StudyResource = Effect.Effect.Success<ReturnType<typeof toFhirResources>>[number]
 
 /**
- * Each study record's file-set-scoped key, fixed and unique within one study: a study
- * synthesizes at most one record of each type.
+ * The systems the synthesis identifies a patient in that say who a person
+ * is, not which record: a Patient ID whose issuer the files do not state as
+ * a URI, which every hospital's numbers share, and a name and birth date.
  */
-const STUDY_FILE_SET_SCOPED_KEYS = {
-  Patient: 'patient',
-  ServiceRequest: 'service-request',
-  ImagingStudy: 'imaging-study',
-} as const satisfies Record<StudyResource['resourceType'], string>
+const PATIENT_SYSTEMS_OF_NO_RECORD: ReadonlySet<string> = new Set([
+  DicomIdentifierSystem.PatientId,
+  DicomIdentifierSystem.PatientNameBirthDate,
+])
 
-/** A study record as a row of its section, under its type's fixed file-set-scoped key. */
+/**
+ * The source record id of a study record (`DecodedRecord.Type`'s
+ * `sourceRecordId`): its first identifier, the Study Instance UID of an
+ * `ImagingStudy` and the accession of a `ServiceRequest`; for a `Patient`,
+ * only a Patient ID under the URI its issuer names, that hospital's own
+ * number, and `None` for one identified in {@link PATIENT_SYSTEMS_OF_NO_RECORD}
+ * or not identified at all.
+ */
+const sourceRecordIdOf = (
+  resource: StudyResource
+): Option.Option<IdentifierAndReference.QualifiedIdentifierType> =>
+  Option.filter(
+    DecodedResource.firstIdentifierOf(resource),
+    ({ system }) =>
+      resource.resourceType !== 'Patient' || !PATIENT_SYSTEMS_OF_NO_RECORD.has(system.href)
+  )
+
+/** A study record as a row of its section, under its type's fixed file-set-scoped key (`STUDY_FILE_SET_SCOPED_KEYS`). */
 const studyRecordOf = (resource: StudyResource): DecodedRecord.Type => ({
   fileSetScopedKey: STUDY_FILE_SET_SCOPED_KEYS[resource.resourceType],
   resource,
   sourceUrl: Option.none(),
+  sourceRecordId: sourceRecordIdOf(resource),
 })
 
 /** One file of a study, as the synthesis sees it: its header and its name. */
@@ -99,15 +118,12 @@ const headerOf = (
  * instead, and the reviewer sees two sets with the same UID rather than one
  * silently merged. Both sets key one `ImagingStudy`, its Study Instance UID
  * (accepted), and {@link sharedStudyNotesOf} says so on each. The patient is
- * the key the synthesis gives the `Patient` (Patient ID under its issuer, else
- * name and birth date), not the raw tag, so two spellings that key one
- * `Patient` stay one set.
+ * who the synthesis says the `Patient` is (`patientNamingOf`: Patient ID under
+ * its issuer, else name and birth date, else name), not the raw tag, so two
+ * spellings that make one `Patient` stay one set.
  */
 const studyKey = (header: DicomHeader.Type): string =>
-  JSON.stringify([
-    header.studyInstanceUid,
-    Option.getOrNull(Option.map(patientKeyOf(header), ({ system, value }) => [system, value])),
-  ])
+  JSON.stringify([header.studyInstanceUid, Option.getOrNull(patientNamingOf(header))])
 
 /**
  * Which study a picked `.dcm` belongs to — the `groupBy` the DICOM importer
@@ -358,7 +374,7 @@ const decodeStudy = <P extends PickedFile.Type>(
     }
     const head = Arr.headNonEmpty(ordered)
 
-    if (Option.isNone(patientKeyOf(head.header))) {
+    if (Option.isNone(patientNamingOf(head.header))) {
       return {
         pickedFiles: identifiedPickedFiles,
         sectionedList: SectionedList.empty(),
@@ -406,7 +422,7 @@ const sharedStudyNote = (studyInstanceUid: string): FileSetNote.Type =>
 const studyInstanceUidsOf = (resources: readonly FhirResourceWithoutId[]): readonly string[] =>
   Arr.filterMap(resources, (resource) =>
     resource.resourceType === 'ImagingStudy'
-      ? Option.flatMap(DecodedResource.keyOf(resource), studyInstanceUidOf)
+      ? Option.flatMap(DecodedResource.firstIdentifierWireOf(resource), studyInstanceUidOf)
       : Option.none()
   )
 

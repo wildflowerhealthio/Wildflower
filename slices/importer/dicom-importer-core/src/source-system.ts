@@ -26,13 +26,16 @@ const DICOM_PRACTITIONER_NAME_SYSTEM = `${DICOM_SYSTEM}/practitioner-name`
  * Wildflower-minted system meaning just that.
  *
  * @remarks
- * **Persisted wire format.** A record's key, `identifier[0]`, is in one of
- * these or in the URI its issuer names (`issuer.ts`), and the id it is stored
- * under derives from it, so changing a system or the value written in it
- * re-keys every DICOM record of that type already imported. The minted
- * systems stand in for the identifier-domain registry IHE assumes (ITI TF-2
- * Appendix Z) and are not one: each says only "a DICOM number of this kind",
- * so a study re-imported from a second disc lands on the same records.
+ * **Persisted wire format.** A record's `identifier[0]` is in one of these
+ * or in the URI its issuer names (`issuer.ts`). An `ImagingStudy`'s and a
+ * `ServiceRequest`'s is its source record id, and the id it is stored under
+ * derives from it, so changing a system or the value written in it re-keys
+ * every DICOM record of that type already imported; a `Patient`'s is one
+ * only under its issuer's URI, and matching finds an imported `Patient` by
+ * it. The minted systems stand in for the identifier-domain registry IHE
+ * assumes (ITI TF-2 Appendix Z) and are not one: each says only "a DICOM
+ * number of this kind", so a study re-imported from a second disc lands on
+ * the same `ImagingStudy`, and its Patient is found by its number.
  */
 const DicomIdentifierSystem = {
   /**
@@ -42,9 +45,9 @@ const DicomIdentifierSystem = {
    */
   PatientId: `${DICOM_SYSTEM}/patient-id`,
   /**
-   * A patient the file names only by Patient Name and birth date,
-   * `<name>, <YYYY-MM-DD>` (the name alone when the file states no valid
-   * birth date): Wildflower-minted.
+   * A patient the file names only by Patient Name and a valid birth date,
+   * `<name>, <YYYY-MM-DD>`: Wildflower-minted. A name with no valid birth
+   * date is no identifier.
    */
   PatientNameBirthDate: `${DICOM_SYSTEM}/patient-name-birth-date`,
   /**
