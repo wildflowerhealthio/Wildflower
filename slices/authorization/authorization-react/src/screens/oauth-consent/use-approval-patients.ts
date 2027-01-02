@@ -72,9 +72,14 @@ interface ApprovalPatients {
    */
   readonly alreadyAllowedNamesUnreadable: boolean
   /**
+   * Whether a patient already allowed is still being read by id. Until that
+   * read answers, the card offers the sign-in for nobody.
+   */
+  readonly awaitsAlreadyAllowedRead: boolean
+  /**
    * The patients a sign-in no launch started can be for: the checklist's
-   * patients the chosen limit admits, but for {@link unfoundPatientIds} and
-   * any still being read by id.
+   * patients the chosen limit admits, but for {@link unfoundPatientIds};
+   * nobody while {@link awaitsAlreadyAllowedRead}.
    */
   readonly signInCandidates: readonly PatientOption[]
   /** The one of {@link signInCandidates} the sign-in is for: the only one, else the one picked. */
@@ -96,7 +101,8 @@ interface ApprovalPatients {
   readonly approvalPatientMissing: boolean
   /**
    * What to do about {@link approvalPatientMissing}, or `null` when nothing
-   * is missing or the limit's choice already says why nobody can be chosen.
+   * is missing or the limit's choice already says why nobody can be chosen
+   * yet.
    */
   readonly missingPatientNote: string | null
   /**
@@ -121,9 +127,9 @@ interface ApprovalPatients {
  * (`LaunchPatientMismatch`). A sign-in no launch started, granting a
  * `patient/` scope, is for the only listed patient its limit admits, or the
  * one picked among them; never one already allowed whom the server didn't
- * find. With `launch/patient` alone it is the optional
- * patient, if one is picked and the patient bar names them. A draft granting neither names nobody: a
- * patient picked before pruning both is dropped.
+ * find. With `launch/patient` alone it is the optional patient, if one is
+ * picked and the patient bar names them. A draft granting neither names
+ * nobody: a patient picked before pruning both is dropped.
  *
  * While the draft grants a `patient/` scope, the limit sent is what the
  * chosen one adds to the grant's, with the token's patient, whom the server
@@ -149,13 +155,6 @@ const useApprovalPatients = ({
   const asksForPatientLimit = useMemo(() => approvalTakesPatient(draft), [draft])
   const offersOptionalPatient =
     launchPatientId === null && !asksForPatientLimit && grantsLaunchPatient(draft)
-  const { pickablePatients, handlePatientChange } = useDraftPatient({
-    draft,
-    setDraft,
-    // Allow waits for a missing patient, so nothing asks for one on approving.
-    patientRequired: false,
-    listedPatients,
-  })
   const alreadyAllowedFor = standingPatientLimit ?? PatientLimit.nobody
   const fixedPatientIds = Array.dedupe([
     ...Array.fromNullable(launchPatientId),
@@ -177,10 +176,7 @@ const useApprovalPatients = ({
     alreadyAllowedPatients.error !== null && unnamedPatientIds.length > 0
   const unfoundPatientIds =
     alreadyAllowedPatients.loading || alreadyAllowedPatients.error !== null ? [] : unnamedPatientIds
-  // A sign-in isn't for somebody the server hasn't confirmed it holds: still
-  // being read, or unfound. When the read failed there is no telling, and
-  // the sign-in can be theirs by id.
-  const unconfirmedPatientIds = alreadyAllowedPatients.error === null ? unnamedPatientIds : []
+  const awaitsAlreadyAllowedRead = alreadyAllowedPatients.loading && unnamedPatientIds.length > 0
   // The launch's patient leads, as the server's list has them; where it
   // doesn't reach them, as their own read has them. A patient already
   // allowed whom the list doesn't reach goes last, as read by id, or under
@@ -202,6 +198,15 @@ const useApprovalPatients = ({
         }
     ),
   ]
+  const { pickablePatients, handlePatientChange } = useDraftPatient({
+    draft,
+    setDraft,
+    // Allow waits for a missing patient, so nothing asks for one on approving.
+    patientRequired: false,
+    // A sign-in can be picked for anybody on the checklist, so the patient
+    // bar keeps naming that pick if the `patient/` scope is turned off.
+    listedPatients: asksForPatientLimit ? checklistPatients : listedPatients,
+  })
   const chosenPatientLimit =
     alreadyAllowedFor.kind === 'anyone' || addedOnCard.kind === 'anyone'
       ? PatientLimit.anyone
@@ -213,11 +218,17 @@ const useApprovalPatients = ({
                 fixedPatientIds.includes(patientId) || addedOnCard.ids.includes(patientId)
             )
         )
-  const signInCandidates = checklistPatients.filter(
-    (patient) =>
-      PatientLimit.admits(chosenPatientLimit, patient.id) &&
-      !unconfirmedPatientIds.includes(patient.id)
-  )
+  // Whom the sign-in can be for isn't settled until the read by id has
+  // answered: offering the others meanwhile would make the only one of them
+  // the sign-in's patient unasked. Somebody it didn't find is never offered;
+  // when it failed there is no telling, and the sign-in can be theirs by id.
+  const signInCandidates = awaitsAlreadyAllowedRead
+    ? []
+    : checklistPatients.filter(
+        (patient) =>
+          PatientLimit.admits(chosenPatientLimit, patient.id) &&
+          !unfoundPatientIds.includes(patient.id)
+      )
   const signInPatientId = pipe(
     signInCandidates.length === 1
       ? Array.head(signInCandidates)
@@ -225,9 +236,8 @@ const useApprovalPatients = ({
     Option.map((patient) => patient.id),
     Option.getOrNull
   )
-  // A pick made as the sign-in's can be of a patient already allowed whom
-  // the server's list doesn't reach. The patient bar can't name them, so as
-  // the optional patient that pick doesn't count.
+  // As the optional patient a pick counts only while the patient bar names
+  // it, so what Allow sends is what the bar shows.
   const optionalPatientId = pickablePatients.some((patient) => patient.id === draft.patient)
     ? draft.patient
     : null
@@ -275,6 +285,7 @@ const useApprovalPatients = ({
     checklistPatients,
     unfoundPatientIds,
     alreadyAllowedNamesUnreadable,
+    awaitsAlreadyAllowedRead,
     signInCandidates,
     signInPatientId,
     offersOptionalPatient,
@@ -285,6 +296,7 @@ const useApprovalPatients = ({
     approvalPatientMissing,
     missingPatientNote:
       approvalPatientMissing &&
+      !awaitsAlreadyAllowedRead &&
       checklistPatients.some((patient) => !unfoundPatientIds.includes(patient.id))
         ? missingPatientNoteWhenListed
         : null,

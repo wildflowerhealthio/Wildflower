@@ -66,7 +66,11 @@ const ApprovalPatientsSection = ({
       <PatientLimitChoice
         className={partClassName}
         appName={appName}
-        patients={{ ...patients, options: approvalPatients.checklistPatients }}
+        patients={{
+          options: approvalPatients.checklistPatients,
+          loading: patients.loading || approvalPatients.awaitsAlreadyAllowedRead,
+          error: patients.error,
+        }}
         value={approvalPatients.chosenPatientLimit}
         launchPatientId={launchPatientId}
         alreadyAllowedFor={approvalPatients.alreadyAllowedFor}

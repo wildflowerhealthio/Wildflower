@@ -269,8 +269,9 @@ const DecidableConsent = ({
   // The patients the app's grant already admits have rows on the card's
   // checklist whether or not the list above reaches them, so they are read
   // by id. Until that read lands, and if it fails, the card names them by id.
-  // Like the list, it is read once for as long as the page is open, so a
-  // name on the card doesn't go back to an id under the Owner.
+  // Like the list, it is read once for as long as the page is open, failed
+  // or not: while it is out the card offers the sign-in for nobody, so a
+  // read started again behind the Owner would take their pick off the card.
   const standingLimit = consent.standingPatientAccess?.patientLimit
   const alreadyAllowedIds = standingLimit?.kind === 'patients' ? standingLimit.ids : []
   const readsAlreadyAllowed =
@@ -281,6 +282,8 @@ const DecidableConsent = ({
     enabled: readsAlreadyAllowed,
     staleTime: Infinity,
     gcTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
   return (
     <OAuthConsentCard
