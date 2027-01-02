@@ -130,9 +130,6 @@ const OUTSIDE_INPUTS: ReadonlyMap<string, string> = new Map([
     'slices/authorization/patient-access-widening-test-vectors.json',
     'wildflowerhealthio-authorization-server',
   ],
-  // The App Catalog, whose preassigned clients wildflowerhealthio-authorization-server
-  // holds to the rows its migrations seed.
-  ['apps/app-catalog/app-catalog-web/public/apps.json', 'wildflowerhealthio-authorization-server'],
   // The recordings of HFS that wildflowerhealthio-fhir-r4 holds HFS to.
   [
     'slices/in-process-fhir/fhir-r4-in-process-server/src/test/snapshots/hfs/',

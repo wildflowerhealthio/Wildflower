@@ -140,7 +140,7 @@ accepts the writes and the set has room to grow.
   import writes, plus the `Patient` and `Observation` resources the
   registered `fhir-r4` source extracts out of a capture. `Practitioner`,
   `DiagnosticReport`, `Medication`, `MedicationRequest`, `MedicationDispense`,
-  `ServiceRequest`, and `ImagingStudy` are also granted (`0009`): the `fhir-r4`
+  `ServiceRequest`, and `ImagingStudy` are also granted: the `fhir-r4`
   source does not recognize those from HAR traffic, but the pharmacy sources,
   the LifeLabs reports and the DICOM studies decode to them.
 - **Why `system/` and not `patient/`.** A HAR archive carries no `subject` — it
@@ -317,7 +317,6 @@ workspace `source` condition at bundle time.
   the screen this app mounts, and its traps.
 - [importer slice AGENTS.md](../../slices/importer/AGENTS.md) — the
   opt-in seam between reading files and writing them.
-- [Apps Explanation](../../docs/Apps/Explanation.md) — how a first-party app is
-  registered and launched from the published site, and how the debug-only `-dev`
-  rows work.
+- [Apps Explanation](../../docs/Apps/Explanation.md) — how the launcher adds an
+  app and launches it from its published site.
 - [apps/AGENTS.md](../../AGENTS.md) — the rules every app follows.
