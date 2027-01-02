@@ -45,8 +45,9 @@ const resetConsequences = (reset: AccessReset): string =>
  * server's access, each behind a confirm dialog that says what is lost.
  * Neither touches the records on the server.
  *
- * A reset ends this page's bearer with everything else, so once it lands the
- * page's next request is a `401` and the page signs in again; this browser's
+ * A reset ends this page's bearer with every other token issued to a client,
+ * so once it lands the page's next request is a `401` and the page signs in
+ * again; this browser's
  * session is kept, to approve that sign-in. One reset at a time: both
  * buttons are held while one is in flight. The dialog closes once the reset
  * settles either way, so a failure shows above the buttons rather than behind

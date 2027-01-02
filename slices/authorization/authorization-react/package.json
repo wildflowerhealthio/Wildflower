@@ -32,6 +32,7 @@
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "@wildflowerhealthio/scopes-core": "workspace:*",
     "@wildflowerhealthio/scopes-react": "workspace:*",
+    "@wildflowerhealthio/shared-structures-core": "workspace:*",
     "@wildflowerhealthio/shared-structures-react": "workspace:*",
     "effect": "catalog:",
     "jsdom": "catalog:",
@@ -52,6 +53,7 @@
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "@wildflowerhealthio/scopes-core": "workspace:*",
     "@wildflowerhealthio/scopes-react": "workspace:*",
+    "@wildflowerhealthio/shared-structures-core": "workspace:*",
     "@wildflowerhealthio/shared-structures-react": "workspace:*",
     "effect": "catalog:",
     "react": "catalog:"

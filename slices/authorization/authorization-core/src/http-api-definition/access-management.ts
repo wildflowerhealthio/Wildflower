@@ -127,8 +127,8 @@ const RevocationRejectedSchema = Schema.Struct({
  * `CreateReset`'s body: how far to start the server's access over.
  *
  * - `approvals` forgets every approval and signs everything out: every
- *   standing grant, token, refresh family, pending request, code and launch,
- *   and every browser session but the caller's. Every app stays set up, and
+ *   standing grant, token and refresh family issued to a client, pending
+ *   request, code and launch, and every browser session but the caller's. Every app stays set up, and
  *   asks the Owner again at its next sign-in.
  * - `approvals_and_apps` does that, and removes every app the server doesn't
  *   keep, whether the Owner added it or it came with the server.
@@ -209,8 +209,8 @@ const BrowserSessionNotFoundSchema = Schema.Struct({
  * - `ListBrowserSessions` / `RevokeBrowserSession`: see every browser the
  *   server has signed in and end one, which ends everything minted under it.
  *   Revoking the caller's own session is allowed, and signs that browser out.
- * - `CreateReset`: start the server's access over, ending the caller's own
- *   bearer with everything else.
+ * - `CreateReset`: start the server's access over, ending every bearer issued
+ *   to a client, the caller's own included.
  * - `GetSession`: the caller reading back *their own* token's scopes. The
  *   odd one out — self-service rather than operator, and deliberately
  *   ungated by any scope on the server, since the sessions that need it
@@ -267,7 +267,6 @@ const httpApiGroup = HttpApiGroup.make('access-management', { topLevel: false })
 export {
   httpApiGroup,
   AccessResetSchema,
-  InsufficientScopeSchema,
   BrowserSessionNotFoundSchema,
   BrowserSessionSchema,
   BrowserSessionsSchema,

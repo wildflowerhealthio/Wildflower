@@ -1,9 +1,10 @@
 //! Resetting the server's access (`POST /authorization/resets`), end to end:
 //! what the Authorization app holds is enough to start it, and afterwards no
-//! token issued before it is accepted or refreshed, the caller's own
-//! included, no other browser stays signed in, and an app that held a
-//! standing grant is asked about again, from the browser that asked for the
-//! reset. Resetting the apps too leaves only the clients the server keeps.
+//! token issued to a client before it is accepted or refreshed, the calling
+//! app's own included, no other browser stays signed in, and an app that
+//! held a standing grant is asked about again, from the browser that asked
+//! for the reset, whose session and its own token are kept. Resetting the
+//! apps too leaves only the clients the server keeps.
 
 use wildflowerhealthio_authorization_server::domain::grant::DeviceGrant;
 

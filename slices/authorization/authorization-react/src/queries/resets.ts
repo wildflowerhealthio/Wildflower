@@ -1,15 +1,13 @@
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query'
 import { AuthorizationServerHttpApiClient } from '@wildflowerhealthio/authorization-core/clients'
-import { AccessManagement } from '@wildflowerhealthio/authorization-core/http-api-definition'
-import { Data, Effect, Schema } from 'effect'
+import type { AccessManagement } from '@wildflowerhealthio/authorization-core/http-api-definition'
+import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
+import { Data, Effect, type Schema } from 'effect'
 
 import { useRunAuthed } from './use-run-authed.ts'
 
 /** `useResetAccessMutation`'s input: how far to start the server's access over. */
 type ResetAccessVariables = Schema.Schema.Type<typeof AccessManagement.AccessResetSchema>
-
-/** True for the `403 InsufficientScope` a token short of a reset's scopes gets. */
-const isInsufficientScope = Schema.is(AccessManagement.InsufficientScopeSchema)
 
 /**
  * A reset the server refused because the page's token lacks a scope it
@@ -40,7 +38,7 @@ const useResetAccessMutation = (): UseMutationResult<void, Error, ResetAccessVar
         Effect.flatMap(AuthorizationServerHttpApiClient, (c) =>
           c['access-management'].CreateReset({ payload: { reset } })
         ).pipe(
-          Effect.catchIf(isInsufficientScope, ({ missingScopes }) =>
+          Effect.catchIf(isInsufficientScopeBody, ({ missingScopes }) =>
             Effect.fail(new ResetNeedsWiderSignIn({ missingScopes }))
           )
         )
