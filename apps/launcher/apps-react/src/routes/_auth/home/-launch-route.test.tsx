@@ -129,6 +129,35 @@ describe('openEntry', () => {
     })
   })
 
+  it('launches an app for the patient picked', async () => {
+    const requests = stubServer(() =>
+      Response.json({
+        resourceType: 'Parameters',
+        parameter: [{ name: 'launchID', valueString: 'minted-launch' }],
+      })
+    )
+
+    await openEntry(
+      {
+        runAuthed: testRunAuthed,
+        launchPatient: pickableLaunchPatientOf({ id: 'lovelace', displayName: 'Ada Lovelace' }),
+        navigate: () => undefined,
+      },
+      { homeScreen, setUpApps, serverNeedsUpdate: false },
+      HomeScreen.entryKeyOf(serverDocs)
+    )
+
+    expect(requests.map(({ body }) => body)).toEqual([
+      {
+        resourceType: 'Parameters',
+        parameter: [
+          { name: 'appID', valueString: SERVER_DOCS.softwareId },
+          { name: 'patient', valueReference: { reference: 'Patient/lovelace' } },
+        ],
+      },
+    ])
+  })
+
   it('opens a bookmark’s page with no server call', async () => {
     expect(await open(HomeScreen.entryKeyOf(clinic))).toEqual({
       result: Either.void,

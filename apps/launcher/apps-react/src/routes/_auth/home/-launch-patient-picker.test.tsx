@@ -155,7 +155,7 @@ describe('<LaunchPatientPicker>', () => {
     })
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByRole('radiogroup', { name: 'Open apps for' })).toBeDefined()
-    expect(screen.queryByText(/couldn’t be read/u)).toBeNull()
+    expect(screen.queryByText(/can’t be listed/u)).toBeNull()
   })
 
   test('a pick goes out on the next launch, survives a reload of the tab, and "No patient" takes it back', async () => {
@@ -226,6 +226,31 @@ describe('<LaunchPatientPicker>', () => {
     expect(screen.queryByText(/Couldn’t read the patients/u)).toBeNull()
   })
 
+  test('keeps the list it read, with no banner, when a later read of it fails', async () => {
+    let readable = true
+    stubServer((request) =>
+      readable ? serverWith([lovelace])(request) : servingNothingElse(request)
+    )
+    const queryClient = renderPicker()
+    await screen.findByRole('radio', { name: 'Ada Lovelace · born 1815-12-10' })
+
+    readable = false
+    await queryClient.refetchQueries({ queryKey: ['launch-patients'] })
+
+    expect([
+      choices(),
+      screen.queryByText(/Couldn’t read the patients/u),
+      queryClient.getQueryState(['launch-patients', SERVER_ORIGIN])?.status,
+    ]).toEqual([
+      [
+        ['No patient', true],
+        ['Ada Lovelace · born 1815-12-10', false],
+      ],
+      null,
+      'error',
+    ])
+  })
+
   test('says a full page of patients is only the first, and nothing of the kind for fewer', async () => {
     const patientsNumbering = (count: number): readonly object[] =>
       globalThis.Array.from({ length: count }, (_, index) => ({
@@ -250,8 +275,8 @@ describe('<LaunchPatientPicker>', () => {
   })
 
   test.each([
-    [1, '1 patient on your server couldn’t be read and isn’t listed.'],
-    [3, '3 patients on your server couldn’t be read and aren’t listed.'],
+    [1, '1 patient on your server can’t be listed here.'],
+    [3, '3 patients on your server can’t be listed here.'],
   ])(
     'says so beneath the list when %i of the server’s patients can’t be read',
     async (count, line) => {
@@ -283,9 +308,7 @@ describe('<LaunchPatientPicker>', () => {
 
     renderPicker()
 
-    expect(
-      await screen.findByText('2 patients on your server couldn’t be read and aren’t listed.')
-    ).toBeDefined()
+    expect(await screen.findByText('2 patients on your server can’t be listed here.')).toBeDefined()
     expect(choices()).toEqual([
       ['No patient', true],
       ['Ada Lovelace · born 1815-12-10', false],
@@ -300,9 +323,7 @@ describe('<LaunchPatientPicker>', () => {
 
     renderPicker()
 
-    expect(
-      await screen.findByText('1 patient on your server couldn’t be read and isn’t listed.')
-    ).toBeDefined()
+    expect(await screen.findByText('1 patient on your server can’t be listed here.')).toBeDefined()
     expect([choices(), screen.queryByText(/No patients are on your server/u)]).toEqual([
       [['No patient', true]],
       null,
@@ -359,4 +380,22 @@ describe('launchPatientsQueryOptions', () => {
       expect(requests.filter(({ path }) => path === '/Patient')).toHaveLength(reads)
     }
   )
+
+  test.each([
+    { policy: 'retry: false', retry: false, reads: 1 },
+    { policy: 'retry: 0', retry: 0, reads: 1 },
+    { policy: 'retry: 3', retry: 3, reads: 2 },
+    { policy: 'no retry set', retry: undefined, reads: 2 },
+  ])('a failed read is sent $reads time(s) under $policy', async ({ retry, reads }) => {
+    const requests = stubServer(() => Response.json({ error: 'BadGateway' }, { status: 502 }))
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { ...(retry === undefined ? {} : { retry }), retryDelay: 0 } },
+    })
+
+    await expect(
+      queryClient.query(launchPatientsQueryOptions(testRunAuthed, queryClient, SERVER_ORIGIN))
+    ).rejects.toBeDefined()
+
+    expect(requests.filter(({ path }) => path === '/Patient')).toHaveLength(reads)
+  })
 })

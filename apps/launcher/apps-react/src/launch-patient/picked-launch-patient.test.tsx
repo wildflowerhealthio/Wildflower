@@ -46,7 +46,7 @@ const PickShown = (): JSX.Element => {
 /** The pick held for the server at `fhirBaseUrl`, shown. */
 const renderFor = (fhirBaseUrl: string): ReturnType<typeof render> =>
   render(
-    <PickedLaunchPatientProvider fhirBaseUrl={fhirBaseUrl}>
+    <PickedLaunchPatientProvider key={fhirBaseUrl} fhirBaseUrl={fhirBaseUrl}>
       <PickShown />
     </PickedLaunchPatientProvider>
   )
@@ -85,14 +85,15 @@ describe('<PickedLaunchPatientProvider>', () => {
     const { rerender } = renderFor(TURING_SERVER)
     fireEvent.click(screen.getByRole('button', { name: 'Pick Ada Lovelace' }))
 
+    // Keyed by server, as the home layout mounts it.
     rerender(
-      <PickedLaunchPatientProvider fhirBaseUrl={OSLER_SERVER}>
+      <PickedLaunchPatientProvider key={OSLER_SERVER} fhirBaseUrl={OSLER_SERVER}>
         <PickShown />
       </PickedLaunchPatientProvider>
     )
     expect(shownPick()).toBe('none')
     rerender(
-      <PickedLaunchPatientProvider fhirBaseUrl={TURING_SERVER}>
+      <PickedLaunchPatientProvider key={TURING_SERVER} fhirBaseUrl={TURING_SERVER}>
         <PickShown />
       </PickedLaunchPatientProvider>
     )
