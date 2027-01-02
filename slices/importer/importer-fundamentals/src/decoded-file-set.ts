@@ -185,8 +185,11 @@ const assignProvisionalIds = (
  * `recordsWithProvisionalIds` with each reference by a file-set-scoped
  * literal (`DecodedRecord.literalTo`) of one of them put on that record's
  * provisional literal (`ProvisionalId.literalReference`), keeping its
- * `type`, `identifier` and `display`. A literal that names no record of the
- * set is left as the decoder wrote it.
+ * `type`, `identifier` and `display`.
+ *
+ * @throws When a file-set-scoped literal names no record of the set. A
+ *   format writes one only for a record it writes too, so one naming none is
+ *   a defect of that format, and left in place it would reach the server.
  */
 const withFileSetScopedLiteralsPlaced = (
   recordsWithProvisionalIds: SectionedList.Type<RecordWithProvisionalId>
@@ -205,10 +208,16 @@ const withFileSetScopedLiteralsPlaced = (
     resource: ResourceReferences.mapReferences(record.resource, (heldReference) =>
       pipe(
         Option.fromNullable(heldReference.reference),
-        Option.flatMap((literal) => HashMap.get(provisionalLiteralByFileSetScopedLiteral, literal)),
+        Option.filter(DecodedRecord.isFileSetScopedLiteral),
         Option.match({
           onNone: () => heldReference,
-          onSome: (provisionalLiteral) => ({ ...heldReference, reference: provisionalLiteral }),
+          onSome: (literal) => ({
+            ...heldReference,
+            reference: Option.getOrThrowWith(
+              HashMap.get(provisionalLiteralByFileSetScopedLiteral, literal),
+              () => new Error(`No record of the file set is named by ${literal}`)
+            ),
+          }),
         })
       )
     ),
