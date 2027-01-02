@@ -2,7 +2,6 @@ import { PatientLimit } from '@wildflowerhealthio/authorization-core/domain'
 import { PatientChecklist } from '@wildflowerhealthio/patients-react'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ErrorBanner, RadioGroup } from '@wildflowerhealthio/react-tundraish'
-import { Array } from 'effect'
 import { useId, type JSX, type ReactNode } from 'react'
 
 import type { PatientOptionsState } from '../patient-bar/index.ts'
@@ -19,11 +18,22 @@ interface PatientLimitChoiceProps {
   /** The limit chosen so far. */
   readonly value: PatientLimit.Type
   /**
-   * The patient the launch names, whose tick can't be taken off: the
-   * approval's token is for them, so the limit has to admit them. `null` when
-   * the launch names nobody.
+   * The patient the launch names, whom the approval's token is for, so the
+   * limit has to admit them. `null` when the launch names nobody.
    */
   readonly launchPatientId: string | null
+  /**
+   * Whom the app is already allowed for. An approval only adds to that, so
+   * under anyone there is nothing to choose, and the patients among them
+   * can't be unticked.
+   */
+  readonly alreadyAllowedFor: PatientLimit.Type
+  /** Whether a patient already allowed goes by id because their names couldn't be read. */
+  readonly alreadyAllowedNamesUnreadable: boolean
+  /** The patients whose ticks can't be taken off: the launch's and those already allowed. */
+  readonly fixedPatientIds: readonly string[]
+  /** The patients already allowed whom the server didn't find. */
+  readonly unfoundPatientIds: readonly string[]
   readonly onChange: (limit: PatientLimit.Type) => void
   /** What else the card asks in the same frame, under the limit. */
   readonly children?: ReactNode
@@ -43,6 +53,10 @@ const PatientLimitChoice = ({
   patients,
   value,
   launchPatientId,
+  alreadyAllowedFor,
+  alreadyAllowedNamesUnreadable,
+  fixedPatientIds,
+  unfoundPatientIds,
   onChange,
   children,
   className,
@@ -51,8 +65,26 @@ const PatientLimitChoice = ({
   // Without a launch patient the approval's token is for a listed patient,
   // so the list matters under Anyone too.
   const showsListState = value.kind === 'patients' || launchPatientId === null
+  // A row for somebody the server didn't find is nobody to choose.
   const nobodyToChoose =
-    launchPatientId === null && !patients.loading && patients.options.length === 0
+    launchPatientId === null &&
+    !patients.loading &&
+    patients.options.every((patient) => unfoundPatientIds.includes(patient.id))
+  const alreadyAllowedForAnyone = alreadyAllowedFor.kind === 'anyone'
+  const alreadyAllowedForPatients = PatientLimit.admitsSomeoneOutside(
+    alreadyAllowedFor,
+    PatientLimit.nobody
+  )
+  // Each fixed row says its own reason: the launch's patient may be the one
+  // this approval adds, beside others already allowed.
+  const fixedReasonOf = (patientId: string): string => {
+    if (!PatientLimit.admits(alreadyAllowedFor, patientId)) {
+      return `${appName} is being opened for them`
+    }
+    return unfoundPatientIds.includes(patientId)
+      ? `${appName} is already allowed for them. They couldn't be found or read on this server.`
+      : `${appName} is already allowed for them`
+  }
   return (
     <div className={cn(styles['patient-limit-choice'], className)}>
       <RadioGroup
@@ -61,32 +93,45 @@ const PatientLimitChoice = ({
         value={value.kind}
         options={[
           { value: 'anyone', label: 'Anyone' },
-          { value: 'patients', label: 'Specific patients' },
+          // The app stays allowed for anyone whatever is approved.
+          { value: 'patients', label: 'Specific patients', disabled: alreadyAllowedForAnyone },
         ]}
         onChange={(kind) => {
-          // Specific patients starts again from the launch's patient alone.
+          // Specific patients starts again from the fixed ticks alone.
           onChange(
-            kind === 'anyone'
-              ? PatientLimit.anyone
-              : PatientLimit.onlyPatients(Array.fromNullable(launchPatientId))
+            kind === 'anyone' ? PatientLimit.anyone : PatientLimit.onlyPatients(fixedPatientIds)
           )
         }}
       />
+      {alreadyAllowedForPatients ? (
+        <p className={styles['patient-limit-choice__note']}>
+          {alreadyAllowedForAnyone
+            ? `${appName} is already allowed for anyone. Allowing this leaves that as it is.`
+            : `${appName} is already allowed for some patients, whose ticks can't be taken off. Allowing this only adds patients.`}
+        </p>
+      ) : null}
+      {alreadyAllowedNamesUnreadable ? (
+        <p className={styles['patient-limit-choice__note']}>
+          Couldn't read the names of the patients already allowed.
+        </p>
+      ) : null}
       {value.kind === 'patients' ? (
         <PatientChecklist
           className={styles['patient-limit-choice__checklist']}
           label="Specific patients"
           patients={patients.options}
           value={value.ids}
-          fixedPatientIds={Array.fromNullable(launchPatientId)}
-          fixedReason={`${appName} is being opened for them`}
+          fixedPatientIds={fixedPatientIds}
+          fixedReasonOf={fixedReasonOf}
           onChange={(patientIds) => {
             onChange(PatientLimit.onlyPatients(patientIds))
           }}
         />
       ) : null}
       {showsListState && patients.loading ? (
-        <p className={styles['patient-limit-choice__note']}>Loading patients…</p>
+        <p role="status" className={styles['patient-limit-choice__note']}>
+          Loading patients…
+        </p>
       ) : null}
       {showsListState ? <ErrorBanner error={patients.error} /> : null}
       {nobodyToChoose ? (

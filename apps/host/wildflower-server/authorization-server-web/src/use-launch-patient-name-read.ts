@@ -78,5 +78,5 @@ const useLaunchPatientNameRead = ({
   return nameReadOf(patientQuery)
 }
 
-export { useLaunchPatientNameRead }
+export { mightYetSucceed, NAME_READ_RETRIES, useLaunchPatientNameRead }
 export type { UseLaunchPatientNameReadOptions }

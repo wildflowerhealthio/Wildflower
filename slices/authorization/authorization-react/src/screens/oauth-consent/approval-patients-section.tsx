@@ -1,4 +1,4 @@
-import { PatientRadioGroup } from '@wildflowerhealthio/patients-react'
+import { patientOptionLineOf, PatientRadioGroup } from '@wildflowerhealthio/patients-react'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
@@ -13,6 +13,7 @@ import { PatientAccessWideningWarning } from './patient-access-widening-warning.
 import type { PatientAccessWidening } from './patient-access-widening.ts'
 import { PatientLimitChoice } from './patient-limit-choice.tsx'
 import type { ApprovalPatients } from './use-approval-patients.ts'
+import styles from './approval-patients-section.module.css'
 
 interface ApprovalPatientsSectionProps {
   /** The app's display name. */
@@ -65,9 +66,17 @@ const ApprovalPatientsSection = ({
       <PatientLimitChoice
         className={partClassName}
         appName={appName}
-        patients={{ ...patients, options: approvalPatients.checklistPatients }}
+        patients={{
+          options: approvalPatients.checklistPatients,
+          loading: patients.loading || approvalPatients.awaitsAlreadyAllowedRead,
+          error: patients.error,
+        }}
         value={approvalPatients.chosenPatientLimit}
         launchPatientId={launchPatientId}
+        alreadyAllowedFor={approvalPatients.alreadyAllowedFor}
+        alreadyAllowedNamesUnreadable={approvalPatients.alreadyAllowedNamesUnreadable}
+        fixedPatientIds={approvalPatients.fixedPatientIds}
+        unfoundPatientIds={approvalPatients.unfoundPatientIds}
         onChange={approvalPatients.choosePatientLimit}
       >
         {launchPatientId === null && approvalPatients.signInCandidates.length > 1 ? (
@@ -78,6 +87,14 @@ const ApprovalPatientsSection = ({
             onChange={approvalPatients.handlePatientChange}
           />
         ) : null}
+        {/* With one candidate the sign-in is theirs without asking, so say so. */}
+        {launchPatientId === null && approvalPatients.signInCandidates.length === 1
+          ? approvalPatients.signInCandidates.map((patient) => (
+              <p key={patient.id} className={styles['approval-patients-section__sign-in']}>
+                This sign-in is for {patientOptionLineOf(patient)}
+              </p>
+            ))
+          : null}
       </PatientLimitChoice>
     ) : null}
     {approvalPatients.offersOptionalPatient ? (

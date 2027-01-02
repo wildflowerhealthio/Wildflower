@@ -30,7 +30,9 @@ const renderChecklist = (
       patients={[lovelace, hopper, turing]}
       value={value}
       fixedPatientIds={fixedPatientIds}
-      fixedReason="Opened for them"
+      fixedReasonOf={(patientId) =>
+        patientId === 'hopper' ? 'Opened for them' : 'Already allowed for them'
+      }
       onChange={onChange}
     />
   )
@@ -56,14 +58,16 @@ describe('PatientChecklist', () => {
     expect(onChange.mock.calls).toEqual([[['lovelace']]])
   })
 
-  test("fixed patients' ticks are on, can't be taken off, say why, and are handed back with any other", async () => {
+  test("fixed patients' ticks are on, can't be taken off, each say their own reason, and are handed back with any other", async () => {
     const { onChange } = renderChecklist(['lovelace'], ['hopper', 'lovelace'])
 
     for (const fixedName of ['Ada Lovelace', 'Grace Hopper · born 1906-12-09']) {
       expect(tick(fixedName).checked).toBe(true)
       expect(tick(fixedName).disabled).toBe(true)
     }
-    expect(screen.getAllByTitle('Opened for them')).toHaveLength(2)
+    expect(screen.getAllByTitle('Opened for them')).toHaveLength(1)
+    expect(screen.getAllByTitle('Already allowed for them')).toHaveLength(1)
+    expect(tick('Alan Turing').closest('[title]')).toBeNull()
     await userEvent.setup().click(tick('Alan Turing'))
 
     expect(onChange.mock.calls).toEqual([[['lovelace', 'hopper', 'turing']]])
