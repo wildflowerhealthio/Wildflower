@@ -45,6 +45,12 @@ import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf }
  *   record under `key` to merge into.
  * - `SamePersonQuestionAnswered`: the same-person question that asks about
  *   the record under `key` answered `answer`, confirmed or not as it was.
+ * - SKETCH (#2254) `SamePersonQuestionStarted { recordKeys }`: the reviewer
+ *   asks about records the importer did not (`SamePersonQuestion.startedByReviewer`);
+ *   the plan gains the question, answered with nobody combined and not
+ *   confirmed. `SamePersonQuestionWithdrawn { key }` takes a reviewer's
+ *   question back, its answer with it; an importer's question cannot be
+ *   withdrawn.
  * - `SamePersonAnswerConfirmed`: that question's answer confirmed, which
  *   the write waits for.
  * - `RecordEditSet`: the record under `key` edited to `edit`, which
