@@ -39,7 +39,7 @@ python3 render.py plots --sheet        # one icon, and the contact sheet
 Copy a size to the site that ships it, from the repo root:
 
 ```sh
-python3 slices/branding/icons/render.py --sizes --copy 512 \
+python3 slices/branding/icons/render.py --sizes --copy 256 \
   apps/app-catalog/app-catalog-web/public/images/icons
 ```
 

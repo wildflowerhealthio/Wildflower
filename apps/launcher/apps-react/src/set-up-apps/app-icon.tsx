@@ -46,7 +46,6 @@ function AppIcon({ logo, name, className }: AppIconProps): JSX.Element {
         src={url}
         alt=""
         referrerPolicy="no-referrer"
-        loading="lazy"
         decoding="async"
         onError={() => {
           setFailedLogo(Option.some(url))

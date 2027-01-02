@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/tes
 
 /**
  * Regression guard for the provider tier that lives above the router.
- * `<RootShell>` renders ONLY an `<Outlet />` — no slice client providers
+ * `<RootShell>` renders the brand bar and an `<Outlet />`: no slice client providers
  * nest there. The stack lives above `<RouterProvider>`: `AuthStateProvider`
  * among it.
  *
@@ -81,6 +81,9 @@ vi.mock('@wildflowerhealthio/authorization-react', async (importOriginal) => {
 vi.mock('@wildflowerhealthio/fhir-r4-react', () => ({
   FhirR4ResourcesRouterContext: { sliceRuntimeLayer: Layer.empty },
 }))
+// The brand bar's telemetry control reads the consent gate, which this harness
+// doesn't mount.
+vi.mock('@wildflowerhealthio/telemetry-react', () => ({ ConsentStatusControl: () => null }))
 vi.mock('@wildflowerhealthio/apps-react', () => ({
   AppsRouterContext: { sliceRuntimeLayer: Layer.empty },
 }))

@@ -5,7 +5,7 @@
     python3 render.py plots strength  the same, for the icons named
     python3 render.py --sizes         only rescale the originals already here
     python3 render.py --sheet         also redraw contact-sheet.png
-    python3 render.py --sizes --copy 512 <folder>
+    python3 render.py --sizes --copy 256 <folder>
                                       also copy that size to where a site ships it
 """
 
@@ -30,7 +30,8 @@ ICONS = (
 )  # fmt: skip
 
 SIZES = {
-    512: 'catalog iconUrl, web manifest',
+    512: 'web manifest',
+    256: 'catalog iconUrl',
     192: 'web manifest, Android home screen',
     180: 'apple-touch-icon',
     128: 'page header, large favicon',
