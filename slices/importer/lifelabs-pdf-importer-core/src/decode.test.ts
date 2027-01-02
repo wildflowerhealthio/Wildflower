@@ -9,7 +9,16 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { PositionedTextExtractor, UnreadablePdf } from '@wildflowerhealthio/positioned-text'
-import { DateTime, Effect, Either, FastCheck as fc, Layer, Option, ParseResult } from 'effect'
+import {
+  Array as Arr,
+  DateTime,
+  Effect,
+  Either,
+  FastCheck as fc,
+  Layer,
+  Option,
+  ParseResult,
+} from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { decodeLifeLabsPdf, decodeLifeLabsPdfDocument } from './decode.ts'
@@ -66,13 +75,28 @@ const headerOnly: Report.Type = {
  */
 const KEY_SYSTEMS: readonly string[] = [
   ...Object.values(LifeLabsIdentifierSystem),
-  Effect.runSync(
-    patientKeyOf(
-      { ...headerOnly.patient, healthCardNumber: '9123456789' },
-      SETTINGS.healthCardProvince
+  Option.getOrThrow(
+    Effect.runSync(
+      patientKeyOf(
+        { ...headerOnly.patient, healthCardNumber: '9123456789' },
+        SETTINGS.healthCardProvince
+      )
     )
   ).system,
 ]
+
+/**
+ * What the synthesis keys the Patient of `report` by: its health card number,
+ * else the name and birth date it prints, `<name>, <date of birth>`, the name's
+ * whitespace collapsed.
+ */
+const patientKeyValueOf = (report: Report.Type): string =>
+  Effect.runSync(patientKeyOf(report.patient, SETTINGS.healthCardProvince)).pipe(
+    Option.map(({ value }) => value),
+    Option.getOrElse(
+      () => `${report.patient.name.trim().replaceAll(/\s+/g, ' ')}, ${report.patient.dateOfBirth}`
+    )
+  )
 
 type DocumentDecode = Omit<DecodedFileSet.Type, 'pickedFiles'>
 
@@ -122,34 +146,39 @@ describe('decodeLifeLabsPdfDocument', () => {
     )
   })
 
-  it("property: each file-set-scoped key is {resourceType}/{first identifier value}, a Patient's followed by its name and birth date when its identifier is printed for another patient too", () => {
+  it("property: each file-set-scoped key is {resourceType}/{first identifier value}, a Patient's its health card number, else its name and birth date, followed by its name and birth date when its number is printed for another patient too", () => {
     fc.assert(
       fc.property(reportsArbitrary, (reports) => {
         const document = layoutDocument(reports)
 
         const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
 
-        const records = recordsOf(decoded)
-        expect(
-          records.map(({ fileSetScopedKey, resource }) =>
-            resource.resourceType === 'Patient'
-              ? Option.some(fileSetScopedKey.replace(/ \(.*\)$/, ''))
-              : Option.some(fileSetScopedKey)
-          )
-        ).toEqual(
-          records.map(({ resource }) =>
+        const [patients, others] = Arr.partition(
+          recordsOf(decoded),
+          ({ resource }) => resource.resourceType !== 'Patient'
+        )
+        expect(others.map(({ fileSetScopedKey }) => Option.some(fileSetScopedKey))).toEqual(
+          others.map(({ resource }) =>
             Option.map(
               DecodedResource.firstIdentifierWireOf(resource),
               ({ value }) => `${resource.resourceType}/${value}`
             )
           )
         )
+        const patientKeys = reports.map((report) => `Patient/${patientKeyValueOf(report)}`)
+        for (const { fileSetScopedKey } of patients) {
+          expect(
+            patientKeys.some(
+              (key) => fileSetScopedKey === key || fileSetScopedKey.startsWith(`${key} (`)
+            )
+          ).toBe(true)
+        }
       }),
       { numRuns: numRunsFor({ base: 30 }) }
     )
   })
 
-  it('property: each record is detached and keyed in a LifeLabs identifier system', () => {
+  it('property: each record is detached and keyed in a LifeLabs identifier system, but a Patient printing no health card number, which has no identifier', () => {
     fc.assert(
       fc.property(reportsArbitrary, (reports) => {
         const document = layoutDocument(reports)
@@ -162,7 +191,12 @@ describe('decodeLifeLabsPdfDocument', () => {
             DecodedResource.firstIdentifierWireOf(resource),
             ({ system }) => system
           )
-          expect(Option.isSome(keySystem) && KEY_SYSTEMS.includes(keySystem.value)).toBe(true)
+          expect(
+            Option.match(keySystem, {
+              onNone: () => resource.resourceType === 'Patient',
+              onSome: (system) => KEY_SYSTEMS.includes(system),
+            })
+          ).toBe(true)
         }
       }),
       { numRuns: numRunsFor({ base: 30 }) }
@@ -213,14 +247,7 @@ describe('decodeLifeLabsPdfDocument', () => {
           .map((name) => name.trim())
           .filter((name) => name !== '')
         const expected = [
-          ...new Set(
-            reports.map((report) => {
-              const { system, value } = Effect.runSync(
-                patientKeyOf(report.patient, SETTINGS.healthCardProvince)
-              )
-              return `Patient|${system}|${value}`
-            })
-          ),
+          ...new Set(reports.map((report) => `Patient|${patientKeyValueOf(report)}`)),
           ...new Set(
             providerNames.map(
               (name) =>
@@ -256,12 +283,18 @@ describe('decodeLifeLabsPdfDocument', () => {
         expect(
           [
             ...new Set(
-              placed.flatMap(({ resource }) =>
-                resource.resourceType === 'Patient' || resource.resourceType === 'Practitioner'
+              placed.flatMap(({ resource, fileSetScopedKey }) =>
+                resource.resourceType === 'Patient'
                   ? [
-                      `${resource.resourceType}|${resource.identifier[0]?.system?.href}|${resource.identifier[0]?.value}`,
+                      `Patient|${resource.identifier[0]?.value ?? fileSetScopedKey.replace(/^Patient\//, '')}`,
                     ]
                   : []
+              )
+            ),
+            ...new Set(
+              practitioners.map(
+                ({ identifier }) =>
+                  `Practitioner|${identifier[0]?.system?.href}|${identifier[0]?.value}`
               )
             ),
           ].toSorted()

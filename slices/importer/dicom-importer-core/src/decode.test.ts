@@ -282,10 +282,13 @@ describe('decodeStudy', () => {
     ])
   })
 
-  it('places a Patient named by a name alone with no identifier, its ImagingStudy on it', async () => {
+  it.each([
+    ['a name and birth date', { PatientID: undefined, PatientBirthDate: '19800101' }],
+    ['a name alone', { PatientID: undefined }],
+  ])('places a Patient named by %s with no identifier, its ImagingStudy on it', async (_, tags) => {
     const placed = SectionedList.rows(
       recordsWithProvisionalIdsOf(
-        await Effect.runPromise(decodeStudy(sample({ PatientID: undefined }), defaultDicomSettings))
+        await Effect.runPromise(decodeStudy(sample(tags), defaultDicomSettings))
       )
     )
     const patient = placed.find(({ resource }) => resource.resourceType === 'Patient')
@@ -945,6 +948,27 @@ describe('the DICOM decode', () => {
     expect(of(result, 'Patient').map(({ name }) => name.map(({ text }) => text))).toEqual([
       ['Doe John'],
       ['Roe Jane'],
+    ])
+  })
+
+  // With no Patient ID, the printed name and a valid birth date say who the
+  // patient is: files alike in both are one set, files of one name and two
+  // birth dates two, as they write two Patients.
+  it('decodes one study whose files name one patient by a name and birth date as one set, and two birth dates as two', async () => {
+    const byNameAndBirthDate = { PatientID: undefined, PatientBirthDate: '19800101' }
+    const alike = await run([
+      file('1', { ...byNameAndBirthDate, SOPInstanceUID: 'I1' }),
+      file('2', { ...byNameAndBirthDate, SOPInstanceUID: 'I2' }),
+    ])
+    expect(studySections(alike)).toHaveLength(1)
+    const twoBirthDates = await run([
+      file('1', { ...byNameAndBirthDate, SOPInstanceUID: 'I1' }),
+      file('2', { ...byNameAndBirthDate, PatientBirthDate: '19810101', SOPInstanceUID: 'I2' }),
+    ])
+    expect(studySections(twoBirthDates)).toHaveLength(2)
+    expect(of(twoBirthDates, 'Patient').map(({ birthDate }) => birthDate)).toEqual([
+      '1980-01-01',
+      '1981-01-01',
     ])
   })
 
