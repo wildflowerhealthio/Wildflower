@@ -3,6 +3,7 @@ import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
+  DecodedResource,
   FileImporter,
   FileSetNote,
   type FormatDecode,
@@ -127,7 +128,7 @@ describe('fileSetsOf', () => {
         resourceType: 'Practitioner',
         id: null,
         isImplied: true,
-        provisionalId: 'Derived',
+        provisionalId: 'Minted',
       },
     ])
   })
@@ -186,7 +187,12 @@ describe('fileSetsOf', () => {
       pickedFiles: [DecodedFileSet.unidentified(pickedFile)],
       sectionedList: SectionedList.make([
         Section.make('records', [
-          { fileSetScopedKey, resource: detached(wire), sourceUrl: Option.none() },
+          {
+            fileSetScopedKey,
+            resource: detached(wire),
+            sourceUrl: Option.none(),
+            sourceRecordId: DecodedResource.firstIdentifierOf(detached(wire)),
+          },
         ]),
       ]),
       notes: [FileSetNote.routine(note)],

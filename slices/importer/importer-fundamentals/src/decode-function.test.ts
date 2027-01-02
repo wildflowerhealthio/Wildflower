@@ -47,7 +47,12 @@ const contentAnswersOf = (
   ContentDecodeDiagnostics.questions.map((question) =>
     DecodeDiagnosticQuestion.ask(
       question,
-      resources.map((resource) => ({ resource, sourceUrl: Option.none() }))
+      resources.map((resource, index) => ({
+        fileSetScopedKey: `${index}`,
+        resource,
+        sourceUrl: Option.none(),
+        sourceRecordId: Option.none(),
+      }))
     )
   )
 
@@ -78,6 +83,7 @@ const decode = DecodeFunction.make({
                 fileSetScopedKey: file.fileName,
                 resource: fakeResource(`${file.bytes[0]}`),
                 sourceUrl: Option.none(),
+                sourceRecordId: Option.none(),
               }))
             ),
           ]),
@@ -111,6 +117,7 @@ describe('DecodeFunction.make', () => {
                 fileSetScopedKey: file.fileName,
                 resource: fakeResource(`${file.bytes[0]}`),
                 sourceUrl: Option.none(),
+                sourceRecordId: Option.none(),
               }))
             ),
           ]),
@@ -129,6 +136,7 @@ describe('DecodeFunction.make', () => {
                 fileSetScopedKey: 'b-1.bin',
                 resource: fakeResource('2'),
                 sourceUrl: Option.none(),
+                sourceRecordId: Option.none(),
               },
             ]),
           ]),
@@ -159,7 +167,12 @@ describe('DecodeFunction.make', () => {
           pickedFiles: Arr.map(pickedFiles, DecodedFileSet.unidentified),
           sectionedList: SectionedList.make([
             Section.make('results', [
-              { fileSetScopedKey: 'result', resource: result, sourceUrl: Option.none() },
+              {
+                fileSetScopedKey: 'result',
+                resource: result,
+                sourceUrl: Option.none(),
+                sourceRecordId: Option.none(),
+              },
             ]),
           ]),
           notes: [],

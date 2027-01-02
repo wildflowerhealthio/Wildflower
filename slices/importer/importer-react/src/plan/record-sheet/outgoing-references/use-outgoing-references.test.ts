@@ -142,7 +142,7 @@ describe('outgoingReferencesOf', () => {
   })
 
   it('reads a reference by an identifier two records carry as naming neither, though one is keyed by it, and one by an identifier one record carries as naming it', () => {
-    // Arrange — Ann carries `bea`, Bea's key identifier, as her second; only Bea carries `bea-chart`
+    // Arrange — Ann carries `bea`, Bea's first identifier, as her second; only Bea carries `bea-chart`
     const review = reviewOfSharedIdentifier()
 
     expect(referencesShownOf(review, 'Weight')).toMatchObject([

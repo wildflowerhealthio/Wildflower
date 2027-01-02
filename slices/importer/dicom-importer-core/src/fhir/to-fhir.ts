@@ -13,14 +13,15 @@ import type { DicomHeader, PersonName } from '@wildflowerhealthio/dicom'
  * one study is `decode.ts`; what this module does with one is described on
  * {@link toFhirResources}.
  *
- * Every record is written detached: keyed (`identifier[0]`) by the identifier
- * the file itself carries for it, naming the others by logical reference — a
+ * Every record is written detached, its `identifier[0]` the identifier the
+ * file itself carries for it, naming the others by logical reference — a
  * Patient by its Patient ID under its issuer, a ServiceRequest by its
  * Accession Number under its issuer, an ImagingStudy by its Study Instance
  * UID, as FHIR R4's own DICOM mapping for `ImagingStudy.identifier` reads
- * them. Each reference also displays its target as the import plan titles
- * it, the Patient by name, the ServiceRequest by its procedure; a display is
- * no part of a key. The same study picked twice, or from two discs, keys the same
+ * them — or, for a Patient the files name by a name alone, by its
+ * file-set-scoped key. Each reference also displays its target as the import plan titles
+ * it, the Patient by name, the ServiceRequest by its procedure; a display
+ * identifies nothing. The same study picked twice, or from two discs, writes the same
  * records, and the order the files were picked in changes nothing (see
  * {@link compareInstances}). Each wire is validated through
  * `fhir-r4`'s `withForbiddenId`.
@@ -52,6 +53,8 @@ import {
   String as Str,
   Schema,
 } from 'effect'
+
+import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 
 import type { DicomSettings } from '../settings.ts'
 import { DICOM_PRACTITIONER_NAME_SYSTEM, DicomIdentifierSystem } from '../source-system.ts'
@@ -171,16 +174,17 @@ const naturalOrderName = (pn: PersonName.Type): string =>
 
 /**
  * The identifier a header gives its patient: the Patient ID under its issuer,
- * else the Patient Name and birth date, else `None` — a patient the header
- * does not name at all, whom no `subject` could reference.
+ * else the Patient Name and a valid birth date, else `None` — a patient the
+ * header names by a name alone, or not at all.
  *
  * @remarks
  * The issuer is Issuer of Patient ID Qualifiers Sequence (0010,0024)'s
  * Universal Entity ID; Issuer of Patient ID (0010,0021) is its local
- * namespace, displayed as the assigner. A patient named only by name is keyed
- * `<name>, <YYYY-MM-DD>` in `DicomIdentifierSystem.PatientNameBirthDate`, the
- * name alone when the header states no valid birth date, as LifeLabs keys a
- * report that prints no number.
+ * namespace, displayed as the assigner. A patient named only by name and
+ * birth date is identified `<name>, <YYYY-MM-DD>` in
+ * `DicomIdentifierSystem.PatientNameBirthDate`, as LifeLabs identifies a
+ * report that prints no number. A name alone is no identifier: two people
+ * share names, and matching takes a shared identifier as certain.
  */
 const patientIdentifierOf = (header: DicomHeader.Type): Option.Option<IssuedIdentifier> => {
   if (header.patientId !== undefined) {
@@ -196,35 +200,66 @@ const patientIdentifierOf = (header: DicomHeader.Type): Option.Option<IssuedIden
       )
     )
   }
-  return Option.map(Option.fromNullable(header.patientName), (name) => ({
-    key: {
-      system: DicomIdentifierSystem.PatientNameBirthDate,
-      value: Option.match(dicomCalendarDate(header.patientBirthDate), {
-        onNone: () => name.text,
-        onSome: (birthDate) => `${name.text}, ${birthDate}`,
-      }),
-    },
-    assignerDisplay: Option.none(),
-    unresolvedIssuer: Option.none(),
-  }))
+  return Option.all({
+    name: Option.fromNullable(header.patientName),
+    birthDate: dicomCalendarDate(header.patientBirthDate),
+  }).pipe(
+    Option.map(({ name, birthDate }) => ({
+      key: {
+        system: DicomIdentifierSystem.PatientNameBirthDate,
+        value: `${name.text}, ${birthDate}`,
+      },
+      assignerDisplay: Option.none(),
+      unresolvedIssuer: Option.none(),
+    }))
+  )
 }
 
-/** The key a header's `Patient` is stored under, `None` when the header names no patient. */
+/** The key of the identifier a header's `Patient` is written with ({@link patientIdentifierOf}); `None` when it has none. */
 const patientKeyOf = (
   header: DicomHeader.Type
 ): Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded> =>
   Option.map(patientIdentifierOf(header), (identifier) => identifier.key)
 
 /**
- * The reference to a study's `Patient` by its key, displayed as the name
- * `patient`, the record the decode synthesized, goes by
- * (`HumanName.displayName`); undisplayed when it states no name.
+ * Who a header says its patient is, as what tells two patients' files of one
+ * study apart: its `Patient`'s key ({@link patientKeyOf}), else the name it
+ * prints; `None` when it names no patient, whom no `subject` could reference.
+ */
+const patientNamingOf = (header: DicomHeader.Type): Option.Option<readonly [string, string]> =>
+  Option.orElse(
+    Option.map(patientKeyOf(header), ({ system, value }) => [system, value] as const),
+    () => Option.map(Option.fromNullable(header.patientName), ({ text }) => ['name', text] as const)
+  )
+
+/**
+ * Each study record's file-set-scoped key, fixed and unique within one study: a study
+ * synthesizes at most one record of each type.
+ */
+const STUDY_FILE_SET_SCOPED_KEYS = {
+  Patient: 'patient',
+  ServiceRequest: 'service-request',
+  ImagingStudy: 'imaging-study',
+} as const satisfies Record<DicomFhirResources['resourceType'], string>
+
+/**
+ * The reference to a study's `Patient`, displayed as the name `patient`, the
+ * record the decode synthesized, goes by (`HumanName.displayName`),
+ * undisplayed when it states no name: by its key, else, for a patient the
+ * header names by a name alone, by its file-set-scoped key
+ * (`DecodedRecord.literalTo`), as it has no identifier to be named by.
  */
 const patientReferenceWire = (
   patient: typeof Patient.Schema.Type,
-  patientKey: IdentifierAndReference.QualifiedIdentifierEncoded
+  patientKey: Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded>
 ): ReferenceWire => {
-  const reference = LogicalReference.makeEncodedReference('Patient', patientKey)
+  const reference: ReferenceWire = Option.match(patientKey, {
+    onSome: (key) => LogicalReference.makeEncodedReference('Patient', key),
+    onNone: () => ({
+      type: 'Patient',
+      reference: DecodedRecord.literalTo(STUDY_FILE_SET_SCOPED_KEYS.Patient),
+    }),
+  })
   return pipe(
     Option.fromNullable(HumanName.displayName(patient.name)),
     Option.map((display) => ({ ...reference, display })),
@@ -257,9 +292,12 @@ const patientDetailsWireOf = (header: DicomHeader.Type): Wire => {
   return wire
 }
 
-const patientWire = (header: DicomHeader.Type, identifier: IssuedIdentifier): Wire => ({
+const patientWire = (
+  header: DicomHeader.Type,
+  identifier: Option.Option<IssuedIdentifier>
+): Wire => ({
   resourceType: 'Patient',
-  identifier: [issuedIdentifierWire(identifier)],
+  identifier: Option.toArray(Option.map(identifier, issuedIdentifierWire)),
   ...patientDetailsWireOf(header),
 })
 
@@ -673,7 +711,8 @@ type DicomFhirResources = WithoutId<
  * @param settings - The import's settings; its `timeZone` is what
  *   `ImagingStudy.started` is resolved against (see `dates.ts`)
  * @returns The resources in write order: Patient first (when the headers name
- *   a patient, by Patient ID or by name), then ServiceRequest (when any file states an
+ *   a patient, by Patient ID or by name, with no identifier when by a name
+ *   alone), then ServiceRequest (when any file states an
  *   `AccessionNumber`), then the one ImagingStudy. Fails with a `ParseError`
  *   when a wire object does not satisfy its schema.
  *
@@ -702,11 +741,14 @@ const toFhirResources = (
     const head = representative.value
 
     const identifiers = studyIdentifiersOf(orderedInstances(instances))
+    if (Option.isNone(patientNamingOf(head.header))) return resources
     const patientIdentifier = identifiers.patient
-    if (Option.isNone(patientIdentifier)) return resources
-    const patient = yield* decodePatient(patientWire(head.header, patientIdentifier.value))
+    const patient = yield* decodePatient(patientWire(head.header, patientIdentifier))
     resources.push(patient)
-    const patientReference = patientReferenceWire(patient, patientIdentifier.value.key)
+    const patientReference = patientReferenceWire(
+      patient,
+      Option.map(patientIdentifier, ({ key }) => key)
+    )
 
     // The accession the request is built from: the first stated in study
     // order, under the issuer the file stating it gives, which is the same one
@@ -742,7 +784,9 @@ export {
   orderedInstances,
   patientDetailsWireOf,
   patientKeyOf,
+  patientNamingOf,
   representativeOf,
+  STUDY_FILE_SET_SCOPED_KEYS,
   seriesDetailsWireOf,
   seriesRepresentativeOf,
   studyIdentifiersOf,

@@ -19,7 +19,8 @@ import { DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as DecodedFileSet from './decoded-file-set.ts'
-import type * as DecodedRecord from './decoded-record.ts'
+import * as DecodedRecord from './decoded-record.ts'
+import * as DecodedResource from './decoded-resource.ts'
 import type * as PickedFile from './picked-file.ts'
 import * as Section from './section.ts'
 import * as SectionedList from './sectioned-list.ts'
@@ -58,7 +59,7 @@ const decodePatient = Schema.decodeUnknownSync(withForbiddenId(Patient.Schema))
 const decodeObservation = Schema.decodeUnknownSync(withForbiddenId(Observation.Schema))
 const decodeBinary = Schema.decodeUnknownSync(withForbiddenId(Binary.Schema))
 
-/** The Patient with `id` on the source, keyed by it; keyless when the source gave it none. */
+/** The Patient with `id` on the source, identified by it; with no identifier when the source gave it none. */
 const patient = (id: string | null): FhirResourceWithoutId =>
   decodePatient({
     resourceType: 'Patient',
@@ -106,7 +107,11 @@ const observationOn = (subject: Record<string, unknown>): FhirResourceWithoutId 
     subject,
   })
 
-/** A section of `resources`, each under a file-set-scoped key that is its position. */
+/**
+ * A section of `resources`, each under a file-set-scoped key that is its
+ * position, its source record id its first identifier, as the source at
+ * {@link BASE_URL} lists its own id first.
+ */
 const sectionOf = (
   title: string,
   resources: readonly FhirResourceWithoutId[]
@@ -117,6 +122,7 @@ const sectionOf = (
       fileSetScopedKey: `${title}:${index}`,
       resource,
       sourceUrl: Option.none(),
+      sourceRecordId: DecodedResource.firstIdentifierOf(resource),
     }))
   )
 
@@ -148,7 +154,7 @@ const countingMinter = (): (() => string) => {
 
 /**
  * The records of the set of `sections` with their provisional ids, read from {@link PICKED_FILE}:
- * each beside its provisional id, keyless ids counted.
+ * each beside its provisional id, minted ids counted.
  */
 const sectionsWithProvisionalIdsIn = (
   sections: readonly Section.Type<DecodedRecord.Type>[]
@@ -208,7 +214,7 @@ describe('DecodedFileSet.asOf', () => {
 })
 
 describe('DecodedFileSet.recordsWithProvisionalIdsOf, provisional ids', () => {
-  it('gives a keyed record the id its key derives', () => {
+  it('gives a record with a source record id the id it derives', () => {
     const [placed] = recordsWithProvisionalIdsIn([sectionOf('people', [patient('pat-7')])])
     expect(placed?.provisionalId).toEqual({
       _tag: 'Derived',
@@ -216,7 +222,7 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, provisional ids', () => {
     })
   })
 
-  it('gives each keyless record an id the injected minter mints, in review order', () => {
+  it('gives each record with no source record id an id the injected minter mints, in review order', () => {
     const binary = decodeBinary({ resourceType: 'Binary', contentType: 'text/plain' })
     expect(
       recordsWithProvisionalIdsIn([sectionOf('a', [patient(null)]), sectionOf('b', [binary])]).map(
@@ -226,6 +232,108 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, provisional ids', () => {
       { _tag: 'Minted', id: 'minted-1' },
       { _tag: 'Minted', id: 'minted-2' },
     ])
+  })
+
+  it('mints the id of a record that carries identifiers but no source record id, and a reference by them names it', () => {
+    const result = observationOn(tyraByHealthCard)
+    const rows = recordsWithProvisionalIdsIn([
+      Section.make('people', [
+        {
+          fileSetScopedKey: 'tyra',
+          resource: decodePatient({
+            resourceType: 'Patient',
+            identifier: [byHealthCard('1234')['identifier']],
+          }),
+          sourceUrl: Option.none(),
+          sourceRecordId: Option.none(),
+        },
+        {
+          fileSetScopedKey: 'result',
+          resource: result,
+          sourceUrl: Option.none(),
+          sourceRecordId: DecodedResource.firstIdentifierOf(result),
+        },
+      ]),
+    ])
+    expect(
+      rows.map(({ resource, provisionalId }) => [resource.resourceType, provisionalId._tag])
+    ).toEqual([
+      ['Patient', 'Minted'],
+      ['Observation', 'Derived'],
+    ])
+  })
+})
+
+describe('DecodedFileSet.recordsWithProvisionalIdsOf, people with no source record id', () => {
+  // A health card number says who a person is, not which record: two
+  // Patients that share one are two records, so two ids, and neither is
+  // derived from the number.
+  it('gives two Patients that share a health card number two minted ids', () => {
+    const byCard = decodePatient({
+      resourceType: 'Patient',
+      identifier: [byHealthCard('1234')['identifier']],
+    })
+    const rows = recordsWithProvisionalIdsIn([
+      Section.make(
+        'people',
+        ['tyra', 'tyrone'].map((fileSetScopedKey) => ({
+          fileSetScopedKey,
+          resource: byCard,
+          sourceUrl: Option.none(),
+          sourceRecordId: Option.none(),
+        }))
+      ),
+    ])
+    expect(rows.map(({ provisionalId }) => provisionalId)).toEqual([
+      { _tag: 'Minted', id: 'minted-1' },
+      { _tag: 'Minted', id: 'minted-2' },
+    ])
+  })
+})
+
+describe('DecodedFileSet.recordsWithProvisionalIdsOf, file-set-scoped literals', () => {
+  it("puts a reference by a file-set-scoped literal on its record's provisional literal, keeping the rest of it", () => {
+    const nameless = decodePatient({ resourceType: 'Patient', name: [{ text: 'Tyra Banks' }] })
+    const onNameless = observationOn({
+      reference: DecodedRecord.literalTo('study/patient'),
+      type: 'Patient',
+      display: 'Tyra Banks',
+    })
+    const rows = recordsWithProvisionalIdsIn([
+      Section.make('study', [
+        {
+          fileSetScopedKey: 'study/patient',
+          resource: nameless,
+          sourceUrl: Option.none(),
+          sourceRecordId: Option.none(),
+        },
+        {
+          fileSetScopedKey: 'study/observation',
+          resource: onNameless,
+          sourceUrl: Option.none(),
+          sourceRecordId: DecodedResource.firstIdentifierOf(onNameless),
+        },
+      ]),
+    ])
+
+    const [placedPatient, placedObservation] = rows
+    expect(
+      placedObservation?.resource.resourceType === 'Observation'
+        ? [
+            namingOf(placedObservation.resource.subject),
+            placedObservation.resource.subject?.display,
+          ]
+        : null
+    ).toEqual([
+      {
+        reference: `Patient/${placedPatient?.provisionalId.id}`,
+        type: 'Patient',
+        system: null,
+        value: null,
+      },
+      'Tyra Banks',
+    ])
+    expect(rows).toHaveLength(2)
   })
 })
 
@@ -282,7 +390,6 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
       ]),
     ])
 
-    const practitionerId = localResourceId(NAME_SYSTEM, 'Practitioner', 'Dr. A Smith')
     const [implied] = practitionersIn(rows)
     const impliedRow = rows.find(({ resource }) => resource.resourceType === 'Practitioner')
     expect(practitionersIn(rows)).toHaveLength(1)
@@ -293,9 +400,14 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
       identifier: [[NAME_SYSTEM, 'Dr. A Smith']],
       name: [{ text: 'Dr. A Smith', family: 'Smith', given: ['A'] }],
     })
-    expect([impliedRow?.fileSetScopedKey, impliedRow?.provisionalId]).toEqual([
+    expect([
+      impliedRow?.fileSetScopedKey,
+      impliedRow?.sourceRecordId,
+      impliedRow?.provisionalId,
+    ]).toEqual([
       `prescriptions:1#placeholder:Practitioner|${NAME_SYSTEM}|Dr. A Smith`,
-      { _tag: 'Derived', id: practitionerId },
+      Option.none(),
+      { _tag: 'Minted', id: 'minted-1' },
     ])
     expect(
       rows.flatMap(({ resource }) =>

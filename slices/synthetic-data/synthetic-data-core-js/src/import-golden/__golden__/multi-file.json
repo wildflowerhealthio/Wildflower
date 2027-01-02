@@ -193,14 +193,14 @@
       "written": "DocumentReference/wf-89e4c7db009f133c432d0620f5c076e1"
     },
     {
-      "designation": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
+      "designation": "Patient (3:lifelabs-report.pdf/Patient/3648223849)",
       "isImplied": false,
       "keys": [
         "3:lifelabs-report.pdf/Patient/3648223849"
       ],
       "label": "Create",
       "reason": "AskedWhetherSamePerson",
-      "written": "Patient/wf-e228b627f40a6955c6e07aa14f07612a"
+      "written": "Patient/00000000-0000-4000-8000-000000000002"
     },
     {
       "designation": "Observation/wf-55898962516ff63010257b19082a04f9",
@@ -253,24 +253,24 @@
       "written": "DiagnosticReport/wf-6e6d2d373433481f7c09b7c537483184"
     },
     {
-      "designation": "Practitioner/wf-80ba24ff7137298b01b47eb3d87d11ba",
+      "designation": "Practitioner (3:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#placeholder:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|ROY DR. ANNE)",
       "isImplied": true,
       "keys": [
         "3:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#placeholder:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|ROY DR. ANNE"
       ],
       "label": "Create",
       "reason": "NoMatch",
-      "written": "Practitioner/wf-80ba24ff7137298b01b47eb3d87d11ba"
+      "written": "Practitioner/00000000-0000-4000-8000-000000000003"
     },
     {
-      "designation": "Practitioner/wf-73e25200c0e79e7282a9d7a406660c77",
+      "designation": "Practitioner (3:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#placeholder:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|OSEI DR. KWAME)",
       "isImplied": true,
       "keys": [
         "3:lifelabs-report.pdf/DiagnosticReport/2026-PF2780400#placeholder:Practitioner|https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name|OSEI DR. KWAME"
       ],
       "label": "Create",
       "reason": "NoMatch",
-      "written": "Practitioner/wf-73e25200c0e79e7282a9d7a406660c77"
+      "written": "Practitioner/00000000-0000-4000-8000-000000000004"
     },
     {
       "designation": "chest-x-ray.dcm",
@@ -283,14 +283,14 @@
       "written": "DocumentReference/wf-11213b67ef664dc2deed2557c3585185"
     },
     {
-      "designation": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524",
+      "designation": "Patient (4:chest-x-ray.dcm/patient)",
       "isImplied": false,
       "keys": [
         "4:chest-x-ray.dcm/patient"
       ],
       "label": "Create",
       "reason": "AskedWhetherSamePerson",
-      "written": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524"
+      "written": "Patient/00000000-0000-4000-8000-000000000001"
     },
     {
       "designation": "ServiceRequest/wf-b00c3a0ae723d30921e15d659e32746a",
@@ -434,7 +434,7 @@
             "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name",
             "value": "ROY DR. ANNE"
           },
-          "reference": "Practitioner/wf-80ba24ff7137298b01b47eb3d87d11ba",
+          "reference": "Practitioner/00000000-0000-4000-8000-000000000003",
           "type": "Practitioner"
         },
         {
@@ -445,7 +445,7 @@
             "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name",
             "value": "OSEI DR. KWAME"
           },
-          "reference": "Practitioner/wf-73e25200c0e79e7282a9d7a406660c77",
+          "reference": "Practitioner/00000000-0000-4000-8000-000000000004",
           "type": "Practitioner"
         }
       ],
@@ -458,7 +458,7 @@
           "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
           "value": "3648223849"
         },
-        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
+        "reference": "Patient/00000000-0000-4000-8000-000000000002",
         "type": "Patient"
       }
     },
@@ -540,7 +540,7 @@
             "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name",
             "value": "ROY DR. ANNE"
           },
-          "reference": "Practitioner/wf-80ba24ff7137298b01b47eb3d87d11ba",
+          "reference": "Practitioner/00000000-0000-4000-8000-000000000003",
           "type": "Practitioner"
         },
         {
@@ -551,7 +551,7 @@
             "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name",
             "value": "OSEI DR. KWAME"
           },
-          "reference": "Practitioner/wf-73e25200c0e79e7282a9d7a406660c77",
+          "reference": "Practitioner/00000000-0000-4000-8000-000000000004",
           "type": "Practitioner"
         }
       ],
@@ -564,7 +564,7 @@
           "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
           "value": "3648223849"
         },
-        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
+        "reference": "Patient/00000000-0000-4000-8000-000000000002",
         "type": "Patient"
       }
     },
@@ -626,7 +626,7 @@
       "status": "current",
       "subject": {
         "extension": [],
-        "reference": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524"
+        "reference": "Patient/00000000-0000-4000-8000-000000000001"
       },
       "type": {
         "coding": [
@@ -966,7 +966,7 @@
           "system": "https://wildflowerhealth.io/fhir/sid/dicom/patient-id",
           "value": "MRN1"
         },
-        "reference": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524",
+        "reference": "Patient/00000000-0000-4000-8000-000000000001",
         "type": "Patient"
       }
     },
@@ -2187,7 +2187,7 @@
           "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
           "value": "3648223849"
         },
-        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
+        "reference": "Patient/00000000-0000-4000-8000-000000000002",
         "type": "Patient"
       },
       "valueQuantity": {
@@ -2282,7 +2282,7 @@
           "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
           "value": "3648223849"
         },
-        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
+        "reference": "Patient/00000000-0000-4000-8000-000000000002",
         "type": "Patient"
       },
       "valueQuantity": {
@@ -2395,7 +2395,7 @@
           "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
           "value": "3648223849"
         },
-        "reference": "Patient/wf-e228b627f40a6955c6e07aa14f07612a",
+        "reference": "Patient/00000000-0000-4000-8000-000000000002",
         "type": "Patient"
       },
       "valueQuantity": {
@@ -2415,7 +2415,7 @@
       "extension": [],
       "gender": "female",
       "generalPractitioner": [],
-      "id": "wf-1663f041018c0f6bb4bbdc67ce94f524",
+      "id": "00000000-0000-4000-8000-000000000001",
       "identifier": [
         {
           "extension": [],
@@ -2441,6 +2441,53 @@
           "prefix": [],
           "suffix": [],
           "text": "Okafor Avery"
+        }
+      ],
+      "photo": [],
+      "resourceType": "Patient",
+      "telecom": []
+    },
+    {
+      "address": [],
+      "birthDate": "1974-09-21",
+      "communication": [],
+      "contact": [],
+      "contained": [],
+      "extension": [],
+      "gender": "female",
+      "generalPractitioner": [],
+      "id": "00000000-0000-4000-8000-000000000002",
+      "identifier": [
+        {
+          "extension": [
+            {
+              "extension": [],
+              "url": "http://hl7.org/fhir/ca/baseline/StructureDefinition/ext-identifierversion",
+              "valueString": "TS"
+            }
+          ],
+          "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
+          "value": "3648223849"
+        }
+      ],
+      "link": [],
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-89e4c7db009f133c432d0620f5c076e1",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "name": [
+        {
+          "extension": [],
+          "family": "OKAFOR",
+          "given": [
+            "AVERY"
+          ],
+          "prefix": [],
+          "suffix": [],
+          "text": "OKAFOR, AVERY"
         }
       ],
       "photo": [],
@@ -2539,96 +2586,10 @@
     },
     {
       "address": [],
-      "birthDate": "1974-09-21",
-      "communication": [],
-      "contact": [],
-      "contained": [],
-      "extension": [],
-      "gender": "female",
-      "generalPractitioner": [],
-      "id": "wf-e228b627f40a6955c6e07aa14f07612a",
-      "identifier": [
-        {
-          "extension": [
-            {
-              "extension": [],
-              "url": "http://hl7.org/fhir/ca/baseline/StructureDefinition/ext-identifierversion",
-              "valueString": "TS"
-            }
-          ],
-          "system": "https://fhir.infoway-inforoute.ca/NamingSystem/ca-on-patient-hcn",
-          "value": "3648223849"
-        }
-      ],
-      "link": [],
-      "meta": {
-        "profile": [],
-        "security": [],
-        "source": "DocumentReference/wf-89e4c7db009f133c432d0620f5c076e1",
-        "tag": []
-      },
-      "modifierExtension": [],
-      "name": [
-        {
-          "extension": [],
-          "family": "OKAFOR",
-          "given": [
-            "AVERY"
-          ],
-          "prefix": [],
-          "suffix": [],
-          "text": "OKAFOR, AVERY"
-        }
-      ],
-      "photo": [],
-      "resourceType": "Patient",
-      "telecom": []
-    },
-    {
-      "address": [],
       "communication": [],
       "contained": [],
       "extension": [],
-      "id": "wf-73e25200c0e79e7282a9d7a406660c77",
-      "identifier": [
-        {
-          "extension": [],
-          "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name",
-          "value": "OSEI DR. KWAME"
-        }
-      ],
-      "meta": {
-        "profile": [],
-        "security": [],
-        "source": "DocumentReference/wf-89e4c7db009f133c432d0620f5c076e1",
-        "tag": []
-      },
-      "modifierExtension": [],
-      "name": [
-        {
-          "extension": [],
-          "family": "OSEI",
-          "given": [
-            "KWAME"
-          ],
-          "prefix": [
-            "DR."
-          ],
-          "suffix": [],
-          "text": "OSEI DR. KWAME"
-        }
-      ],
-      "photo": [],
-      "qualification": [],
-      "resourceType": "Practitioner",
-      "telecom": []
-    },
-    {
-      "address": [],
-      "communication": [],
-      "contained": [],
-      "extension": [],
-      "id": "wf-80ba24ff7137298b01b47eb3d87d11ba",
+      "id": "00000000-0000-4000-8000-000000000003",
       "identifier": [
         {
           "extension": [],
@@ -2655,6 +2616,45 @@
           ],
           "suffix": [],
           "text": "ROY DR. ANNE"
+        }
+      ],
+      "photo": [],
+      "qualification": [],
+      "resourceType": "Practitioner",
+      "telecom": []
+    },
+    {
+      "address": [],
+      "communication": [],
+      "contained": [],
+      "extension": [],
+      "id": "00000000-0000-4000-8000-000000000004",
+      "identifier": [
+        {
+          "extension": [],
+          "system": "https://wildflowerhealth.io/fhir/sid/lifelabs/practitioner-name",
+          "value": "OSEI DR. KWAME"
+        }
+      ],
+      "meta": {
+        "profile": [],
+        "security": [],
+        "source": "DocumentReference/wf-89e4c7db009f133c432d0620f5c076e1",
+        "tag": []
+      },
+      "modifierExtension": [],
+      "name": [
+        {
+          "extension": [],
+          "family": "OSEI",
+          "given": [
+            "KWAME"
+          ],
+          "prefix": [
+            "DR."
+          ],
+          "suffix": [],
+          "text": "OSEI DR. KWAME"
         }
       ],
       "photo": [],
@@ -2760,7 +2760,7 @@
           "system": "https://wildflowerhealth.io/fhir/sid/dicom/patient-id",
           "value": "MRN1"
         },
-        "reference": "Patient/wf-1663f041018c0f6bb4bbdc67ce94f524",
+        "reference": "Patient/00000000-0000-4000-8000-000000000001",
         "type": "Patient"
       },
       "supportingInfo": []

@@ -181,14 +181,14 @@
       "written": "Patient/wf-ccb700654cb9cf0ca2fab03a4b96b209"
     },
     {
-      "designation": "Practitioner/wf-a9dfcfafef24c975c196ce750003dfe6",
+      "designation": "Practitioner (0:shoppers.har/har-entry-3:0#placeholder:Practitioner|https://mypharmacy.shoppersdrugmart.ca/fhir/identifier/practitioner-name|Dr. Lee Nguyen)",
       "isImplied": true,
       "keys": [
         "0:shoppers.har/har-entry-3:0#placeholder:Practitioner|https://mypharmacy.shoppersdrugmart.ca/fhir/identifier/practitioner-name|Dr. Lee Nguyen"
       ],
       "label": "Create",
       "reason": "NoMatch",
-      "written": "Practitioner/wf-a9dfcfafef24c975c196ce750003dfe6"
+      "written": "Practitioner/00000000-0000-4000-8000-000000000001"
     }
   ],
   "sourceFileRePicks": [
@@ -1174,7 +1174,7 @@
           "system": "https://mypharmacy.shoppersdrugmart.ca/fhir/identifier/practitioner-name",
           "value": "Dr. Lee Nguyen"
         },
-        "reference": "Practitioner/wf-a9dfcfafef24c975c196ce750003dfe6",
+        "reference": "Practitioner/00000000-0000-4000-8000-000000000001",
         "type": "Practitioner"
       },
       "resourceType": "MedicationRequest",
@@ -1294,7 +1294,7 @@
           "system": "https://mypharmacy.shoppersdrugmart.ca/fhir/identifier/practitioner-name",
           "value": "Dr. Lee Nguyen"
         },
-        "reference": "Practitioner/wf-a9dfcfafef24c975c196ce750003dfe6",
+        "reference": "Practitioner/00000000-0000-4000-8000-000000000001",
         "type": "Practitioner"
       },
       "resourceType": "MedicationRequest",
@@ -1414,7 +1414,7 @@
           "system": "https://mypharmacy.shoppersdrugmart.ca/fhir/identifier/practitioner-name",
           "value": "Dr. Lee Nguyen"
         },
-        "reference": "Practitioner/wf-a9dfcfafef24c975c196ce750003dfe6",
+        "reference": "Practitioner/00000000-0000-4000-8000-000000000001",
         "type": "Practitioner"
       },
       "resourceType": "MedicationRequest",
@@ -1512,7 +1512,7 @@
       "communication": [],
       "contained": [],
       "extension": [],
-      "id": "wf-a9dfcfafef24c975c196ce750003dfe6",
+      "id": "00000000-0000-4000-8000-000000000001",
       "identifier": [
         {
           "extension": [],

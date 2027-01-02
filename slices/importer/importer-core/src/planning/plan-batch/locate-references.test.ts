@@ -86,7 +86,7 @@ describe('groupFileSetRecords, the references between records', () => {
     const fileSetRecords = [prescription, drBrown]
     const tyraReference = LogicalReference.make(
       'Patient',
-      Option.getOrThrow(DecodedResource.keyIdentifierOf(detached(tyraWire('tyra'))))
+      Option.getOrThrow(DecodedResource.firstIdentifierOf(detached(tyraWire('tyra'))))
     )
 
     // Act
@@ -325,6 +325,85 @@ const observationAbout = (value: string, subject: object, fileName = 'a.har'): F
     fileName
   )
 
+/** A lab file's Patient with no source record id, as LifeLabs writes one: named by her health card number alone. */
+const labPatientOf = (fileName: string): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({ resourceType: 'Patient', identifier: [hcn], name: [{ text: 'Tyra Ashford' }] }),
+    'patient',
+    fileName,
+    { sourceRecordId: Option.none() }
+  )
+
+/** A lab file's result, under its own Lab No, naming its Patient by her health card number alone. */
+const labResultOf = (fileName: string): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({
+      resourceType: 'Observation',
+      identifier: [{ system: SOURCE, value: `a1c-${fileName}` }],
+      status: 'final',
+      code: { text: 'A1c' },
+      subject: { type: 'Patient', identifier: hcn },
+    }),
+    'a1c',
+    fileName
+  )
+
+describe('groupFileSetRecords, the references to a Patient with no source record id', () => {
+  it('should land a reference by her health card number on the one Patient carrying it, keyed by her batch-scoped key', () => {
+    // Arrange
+    const patient = labPatientOf('lab.pdf')
+
+    // Act
+    const references = referencesOf([patient, labResultOf('lab.pdf')])
+
+    // Assert
+    expect({ key: RecordKeyed.keyOf(patient)._tag, references }).toEqual({
+      key: 'ByBatchScopedKey',
+      references: { referenced: ['lab.pdf/patient'], external: 0 },
+    })
+  })
+
+  it('should keep two such Patients of one number apart, each file’s result on its own file’s Patient, in either pick order', () => {
+    // Arrange
+    const fileSetRecords = ['a.pdf', 'b.pdf'].flatMap((fileName) => [
+      labPatientOf(fileName),
+      labResultOf(fileName),
+    ])
+
+    /** Each Patient's first file-set record, beside those of the records that reference it. */
+    const referrersByPatientOf = (
+      inPickOrder: readonly FileSetRecord.Type[]
+    ): readonly (readonly [string, readonly string[]])[] => {
+      const { records, recordReferences } = groupFileSetRecords(inPickOrder)
+      const firstBatchScopedKeyOf = (key: RecordKey.Type): string =>
+        Option.getOrThrow(Arr.findFirst(records, (record) => Equal.equals(record.key, key)))
+          .batchScopedKeys[0]
+      return records
+        .filter(({ resource }) => resource.resourceType === 'Patient')
+        .map(
+          ({ key }) =>
+            [
+              firstBatchScopedKeyOf(key),
+              RecordReferences.referrersOf(recordReferences, key).map(firstBatchScopedKeyOf),
+            ] as const
+        )
+        .toSorted(([left], [right]) => left.localeCompare(right))
+    }
+
+    // Act
+    const [inPickOrder, reversed] = [fileSetRecords, fileSetRecords.toReversed()].map(
+      referrersByPatientOf
+    )
+
+    // Assert
+    expect(inPickOrder).toEqual([
+      ['a.pdf/patient', ['a.pdf/a1c']],
+      ['b.pdf/patient', ['b.pdf/a1c']],
+    ])
+    expect(reversed).toEqual(inPickOrder)
+  })
+})
+
 describe('groupFileSetRecords, the references between records, by outcome', () => {
   it('should link a reference in the import, leave an ambiguous one alone, and ask about an external one', () => {
     // Arrange
@@ -550,7 +629,7 @@ describe('groupFileSetRecords, the references between records, from the copy tha
   })
 })
 
-/** Tyra naming herself by her own key identifier, in a `link`. */
+/** Tyra naming herself by her own first identifier, in a `link`. */
 const selfNamingTyra = fileSetRecordOf(
   detached(
     tyraWire('tyra', {
@@ -805,7 +884,7 @@ const fileSetRecordsCarriedKeysOf = (
 
 const tyraKeyIdentifier = { system: SOURCE, value: 'tyra' }
 
-/** Tyra as a reference to her implies her from `fileName`: her key identifier alone, as Place builds an implied record. */
+/** Tyra as a reference to her implies her from `fileName`: her first identifier alone, as Place builds an implied record. */
 const impliedTyraFrom = (fileName: string): FileSetRecord.Type =>
   fileSetRecordOf(
     detached({
@@ -834,7 +913,7 @@ const binaryFrom = (fileName: string): FileSetRecord.Type =>
  * decoded with other identifiers in each (one twice, one twice with
  * another `use`, one with no system), Tyra and Dr. Brown implied from
  * several file sets, and a `Binary` by its source URL. Every implied one
- * carries its key identifier alone, as Place builds it.
+ * carries its first identifier alone, as Place builds it.
  */
 const FILE_SET_RECORDS_OF_SHARED_RECORDS: readonly FileSetRecord.Type[] = [
   ehrTyra,
@@ -860,7 +939,7 @@ const FILE_SET_RECORDS_OF_SHARED_RECORDS: readonly FileSetRecord.Type[] = [
 ]
 
 describe('groupFileSetRecords, the identifiers a record’s resource carries beside those its file-set records carry', () => {
-  it('should give each record a resource carrying exactly the qualified identifiers its file-set records carry, when every implied one carries its key identifier alone', () => {
+  it('should give each record a resource carrying exactly the qualified identifiers its file-set records carry, when every implied one carries its reference’s identifier alone', () => {
     fc.assert(
       fc.property(
         fc.shuffledSubarray([...FILE_SET_RECORDS_OF_SHARED_RECORDS]),

@@ -70,8 +70,11 @@ interface Type {
    * (`settleSharedIdentifierReferences`).
    */
   readonly ambiguousLogicalReferences: HashSet.HashSet<LogicalReference.Key>
-  /** Each record's key identifier, by its key; a record with none is absent. */
-  readonly keyIdentifiers: HashMap.HashMap<
+  /**
+   * Each record's first identifier (`IncomingResource.firstIdentifierOf`),
+   * what a stub to it names it by, by its key; a record with none is absent.
+   */
+  readonly firstIdentifiers: HashMap.HashMap<
     RecordKey.Type,
     IdentifierAndReference.QualifiedIdentifierType
   >
@@ -148,7 +151,7 @@ const sourceUrlTextOf = ({ href }: URL): string => href
  * `named`, the record each logical reference by an identifier names
  * (`RecordReferences.Type`'s): the keys of the records by each
  * provisional literal, identifier and source URL that names them, and each
- * record's key identifier.
+ * record's first identifier.
  *
  * @param ambiguousLogicalReferences - The logical references by an
  *   identifier several records share
@@ -180,10 +183,10 @@ const make = (
     named.map(({ logicalReference, key }) => [LogicalReference.key(logicalReference), key] as const)
   ),
   ambiguousLogicalReferences,
-  keyIdentifiers: HashMap.fromIterable(
+  firstIdentifiers: HashMap.fromIterable(
     Arr.filterMap(records, (record) =>
       Option.map(
-        IncomingResource.keyIdentifierOf(record),
+        IncomingResource.firstIdentifierOf(record),
         (identifier) => [RecordKeyed.keyOf(record), identifier] as const
       )
     )
@@ -227,7 +230,7 @@ const recordKeyNamedByLogicalReference = (
  *
  * - A reference's literal can be a record's provisional literal or its
  *   source URL. A provisional literal also reaches the records its
- *   record's key identifier names, whatever their type: a reference that
+ *   record's first identifier names, whatever their type: a reference that
  *   lands on that record's stub is looked up again by that identifier,
  *   under the reference's own type.
  * - A reference's identifier, when qualified, can name records.
@@ -244,7 +247,7 @@ const recordKeyNamedByLogicalReference = (
  * can be more than the ones it names (`RecordReferences.Type`'s `named`).
  */
 const reachableFrom = (
-  { byProvisionalLiteral, byIdentifier, bySourceUrl, keyIdentifiers }: Type,
+  { byProvisionalLiteral, byIdentifier, bySourceUrl, firstIdentifiers }: Type,
   resource: FhirResource
 ): readonly RecordKey.Type[] => {
   const references = ResourceReferences.collect(resource).map(({ reference }) => reference)
@@ -262,16 +265,16 @@ const reachableFrom = (
     [...referenceLiterals, ...ResourceAttachments.collectUrls(resource)],
     (text) => Option.fromNullable(URL.parse(text))
   )
-  /** `key`, then the keys of the records its record's key identifier names. */
-  const withKeyIdentifierNames = (key: RecordKey.Type): readonly RecordKey.Type[] => [
+  /** `key`, then the keys of the records its record's first identifier names. */
+  const withFirstIdentifierNames = (key: RecordKey.Type): readonly RecordKey.Type[] => [
     key,
-    ...recordKeysUnderEach(byIdentifier, Option.toArray(HashMap.get(keyIdentifiers, key))),
+    ...recordKeysUnderEach(byIdentifier, Option.toArray(HashMap.get(firstIdentifiers, key))),
   ]
   return dedupeInOrderBy(
     [
       ...Arr.filterMap(possibleProvisionalLiterals, (provisionalLiteral) =>
         HashMap.get(byProvisionalLiteral, provisionalLiteral)
-      ).flatMap(withKeyIdentifierNames),
+      ).flatMap(withFirstIdentifierNames),
       ...recordKeysUnderEach(byIdentifier, referenceIdentifiers),
       ...recordKeysUnderEach(bySourceUrl, possibleSourceUrls),
     ],

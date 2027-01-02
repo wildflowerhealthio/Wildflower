@@ -2,7 +2,6 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { detached } from '../../testing/import-plan.test-helpers.ts'
 import * as OnePerRecord from './one-per-record.ts'
 import * as RecordKey from './record-key.ts'
 
@@ -14,10 +13,11 @@ import * as RecordKey from './record-key.ts'
  * record keys, each record keyed and answering with itself.
  */
 
-/** The key of a record with no key identifier and no source URL, keyed by `batchScopedKey`. */
+/** The key of a record with no source record id and no source URL, keyed by `batchScopedKey`. */
 const keyedBy = (batchScopedKey: string): RecordKey.Type =>
   RecordKey.make({
-    resource: detached({ resourceType: 'Binary', contentType: 'text/plain' }),
+    resourceType: 'Binary',
+    sourceRecordId: Option.none(),
     sourceUrl: Option.none(),
     batchScopedKey,
   })

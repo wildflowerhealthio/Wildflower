@@ -47,12 +47,5 @@ const keyOf = (keyed: Type): RecordKey.Type => keyed[symbol]()
 /** Whether `left` and `right` are of the same record: their keys are equal. */
 const sameKey = (left: Type, right: Type): boolean => Equal.equals(keyOf(left), keyOf(right))
 
-/**
- * Whether the record `keyed` is of is keyed by identifier, one with a key
- * identifier (`RecordKey.ByIdentifier`): the one kind of record a logical
- * reference can name.
- */
-const isKeyedByIdentifier = (keyed: Type): boolean => keyOf(keyed)._tag === 'ByIdentifier'
-
-export { isKeyedByIdentifier, keyOf, sameKey, symbol }
+export { keyOf, sameKey, symbol }
 export type { Type }

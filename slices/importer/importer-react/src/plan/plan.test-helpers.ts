@@ -49,6 +49,7 @@ import {
   type FileSetNote,
   type PickedFile,
   FileSetId,
+  DecodedResource,
   sha256Base64,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
@@ -163,6 +164,7 @@ const incomingRecordOf = (
     isImplied: false,
     resource,
     sourceUrl: Option.none(),
+    sourceRecordId: DecodedResource.firstIdentifierOf(resource),
     provisionalId,
   })
   return recordOfFileSetRecords([fileSetRecord])

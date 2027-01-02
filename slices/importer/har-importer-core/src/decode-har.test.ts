@@ -121,7 +121,7 @@ const keysOfType = (
   extraction: ExtractionResult<FhirResourceWithoutId>,
   resourceType: string
 ): readonly IdentifierAndReference.QualifiedIdentifierEncoded[] =>
-  Arr.filterMap(ofType(extraction, resourceType), DecodedResource.keyOf)
+  Arr.filterMap(ofType(extraction, resourceType), DecodedResource.firstIdentifierWireOf)
 
 /** How many decoded resources of each `resourceType` the extraction holds. */
 const countsByType = (
@@ -321,7 +321,7 @@ describe('decodeHar + runExtraction', () => {
             .filter(({ url }) => urls.includes(url))
             .flatMap(({ resources }) => resources)
             .filter(({ resourceType }) => resourceType === 'MedicationDispense'),
-          DecodedResource.keyOf
+          DecodedResource.firstIdentifierWireOf
         )
       const statusKeys = dispenseKeysFrom(
         xhrUrls.filter((url) => url.endsWith('/prescription-status'))

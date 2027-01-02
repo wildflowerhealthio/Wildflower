@@ -14,6 +14,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { FileSetRecord, type PlannedBatch } from '@wildflowerhealthio/importer-core/domain'
 import { planOf } from '@wildflowerhealthio/importer-core/testing'
+import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Option, Schema } from 'effect'
 
 import {
@@ -35,17 +36,20 @@ const fileSetRecordOf = (
   id: string,
   designation: string,
   isImplied = false
-): FileSetRecord.Type =>
-  FileSetRecord.fromParts({
+): FileSetRecord.Type => {
+  const resource = { ...Schema.decodeUnknownSync(FhirResourceSchema)({ id, ...fields }), id: null }
+  return FileSetRecord.fromParts({
     fileSetId: fileSetIdOf('har', [PICKED_FILE]),
     fileSetAsOf: Option.none(),
     batchScopedKey: `0:a.har/${String(fields['resourceType'])}/${id}`,
     designation,
     isImplied,
-    resource: { ...Schema.decodeUnknownSync(FhirResourceSchema)({ id, ...fields }), id: null },
+    resource,
     sourceUrl: Option.none(),
+    sourceRecordId: DecodedResource.firstIdentifierOf(resource),
     provisionalId: { _tag: 'Minted', id },
   })
+}
 
 /** A stored resource of the wire `fields`, decoded. */
 const storedOf = (fields: object): FhirResourceWithId =>

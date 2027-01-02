@@ -27,8 +27,17 @@ import {
   DecodedResource,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import type { Array as Arr } from 'effect'
-import { DateTime, Effect, Either, FastCheck as fc, Option, pipe, Schema } from 'effect'
+import {
+  Array as Arr,
+  DateTime,
+  Effect,
+  Either,
+  FastCheck as fc,
+  Option,
+  Order,
+  pipe,
+  Schema,
+} from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -102,17 +111,26 @@ const sample = (overrides: DicomTagMap = {}): Arr.NonEmptyReadonlyArray<PickedFi
 /**
  * A decode's records placed as Place places them
  * (`DecodedFileSet.recordsWithProvisionalIdsOf`): each record detached, beside its
- * provisional id, its references as decoded.
+ * provisional id, its references as decoded. A minted id is the least of
+ * the set's picked files' names and a count afresh on each call, so a set
+ * placed twice, its files in any order, mints the same ids, and two sets
+ * different ones.
  */
 const recordsWithProvisionalIdsOf = (
   decoded: DecodedFileSet.Type
-): SectionedList.Type<DecodedFileSet.RecordWithProvisionalId> =>
-  Effect.runSync(
-    DecodedFileSet.recordsWithProvisionalIdsOf(
-      decoded.sectionedList,
-      ProvisionalId.randomResourceId
-    )
+): SectionedList.Type<DecodedFileSet.RecordWithProvisionalId> => {
+  let minted = 0
+  return Effect.runSync(
+    DecodedFileSet.recordsWithProvisionalIdsOf(decoded.sectionedList, () => {
+      minted += 1
+      const leastFileName = Arr.min(
+        Arr.map(decoded.pickedFiles, ({ pickedFile }) => pickedFile.fileName),
+        Order.string
+      )
+      return `${leastFileName}-minted-${minted}`
+    })
   )
+}
 
 /** The resource of a record under its provisional id, as a format's hooks are given it. */
 const underProvisionalId = ({
@@ -146,17 +164,17 @@ const logicalKeyOfHeld = (heldReference: ReferenceType | null | undefined): stri
   )
 
 /**
- * The key of the logical reference naming `resource` by its key identifier
- * (`DecodedResource.keyIdentifierOf`); throws for no resource or a keyless
- * one, so a comparison with {@link logicalKeyOfHeld} cannot pass empty.
+ * The key of the logical reference naming `resource` by its first identifier
+ * (`DecodedResource.firstIdentifierOf`); throws for no resource or one with
+ * none, so a comparison with {@link logicalKeyOfHeld} cannot pass empty.
  */
 const logicalKeyOfResource = (resource: FhirResource | undefined): string => {
   if (resource === undefined) throw new Error('expected a resource')
-  const keyIdentifier = Option.getOrThrowWith(
-    DecodedResource.keyIdentifierOf({ ...resource, id: null }),
-    () => new Error(`expected a ${resource.resourceType} keyed by identifier`)
+  const firstIdentifier = Option.getOrThrowWith(
+    DecodedResource.firstIdentifierOf({ ...resource, id: null }),
+    () => new Error(`expected a ${resource.resourceType} with an identifier`)
   )
-  return LogicalReference.key(LogicalReference.make(resource.resourceType, keyIdentifier))
+  return LogicalReference.key(LogicalReference.make(resource.resourceType, firstIdentifier))
 }
 
 /** The file-set-scoped keys of a decode's records, in order. */
@@ -213,11 +231,75 @@ describe('decodeStudy', () => {
     const [section] = result.sectionedList.sections
     if (section === undefined) throw expect.fail('expected a section')
     expect(section.rows.map(({ resource }) => resource.id)).toEqual([null, null, null])
-    expect(section.rows.map(({ resource }) => DecodedResource.keyOf(resource))).toEqual([
+    expect(
+      section.rows.map(({ resource }) => DecodedResource.firstIdentifierWireOf(resource))
+    ).toEqual([
       Option.some({ system: DicomIdentifierSystem.PatientId, value: 'P001' }),
       Option.some({ system: DicomIdentifierSystem.AccessionNumber, value: 'ACC001' }),
       Option.some({ system: 'urn:dicom:uid', value: 'urn:oid:1.2.3.4.5' }),
     ])
+  })
+
+  it('gives a Patient a source record id only for a Patient ID under the URI its issuer names', async () => {
+    const patientSourceRecordIdOf = async (overrides: DicomTagMap): Promise<unknown> => {
+      const result = await Effect.runPromise(decodeStudy(sample(overrides), defaultDicomSettings))
+      return Option.map(
+        Option.fromNullable(
+          SectionedList.rows(result.sectionedList).find(
+            ({ resource }) => resource.resourceType === 'Patient'
+          )?.sourceRecordId
+        ).pipe(Option.flatten),
+        ({ system, value }) => [system.href, value]
+      )
+    }
+    expect(
+      await patientSourceRecordIdOf({
+        IssuerOfPatientIDQualifiersSequence: {
+          localNamespaceEntityId: undefined,
+          universalEntityId: '2.16.840.1.113883.3.42',
+          universalEntityIdType: 'ISO',
+        },
+      })
+    ).toEqual(Option.some(['urn:oid:2.16.840.1.113883.3.42', 'P001']))
+    expect(await patientSourceRecordIdOf({})).toEqual(Option.none())
+    expect(
+      await patientSourceRecordIdOf({ PatientID: undefined, PatientBirthDate: '19800101' })
+    ).toEqual(Option.none())
+    expect(await patientSourceRecordIdOf({ PatientID: undefined })).toEqual(Option.none())
+  })
+
+  it('gives its ServiceRequest and ImagingStudy their accession and Study Instance UID as source record ids', async () => {
+    const result = await Effect.runPromise(decodeStudy(sample(), defaultDicomSettings))
+    expect(
+      SectionedList.rows(result.sectionedList).map(({ resource, sourceRecordId }) => [
+        resource.resourceType,
+        Option.map(sourceRecordId, ({ value }) => value),
+      ])
+    ).toEqual([
+      ['Patient', Option.none()],
+      ['ServiceRequest', Option.some('ACC001')],
+      ['ImagingStudy', Option.some('urn:oid:1.2.3.4.5')],
+    ])
+  })
+
+  it('places a Patient named by a name alone with no identifier, its ImagingStudy on it', async () => {
+    const placed = SectionedList.rows(
+      recordsWithProvisionalIdsOf(
+        await Effect.runPromise(decodeStudy(sample({ PatientID: undefined }), defaultDicomSettings))
+      )
+    )
+    const patient = placed.find(({ resource }) => resource.resourceType === 'Patient')
+    const study = placed.find(({ resource }) => resource.resourceType === 'ImagingStudy')
+    expect(
+      patient?.resource.resourceType === 'Patient' ? patient.resource.identifier : null
+    ).toEqual([])
+    expect(
+      study?.resource.resourceType === 'ImagingStudy' ? study.resource.subject?.reference : null
+    ).toBe(
+      patient === undefined
+        ? 'no Patient'
+        : ProvisionalId.literalReference('Patient', patient.provisionalId)
+    )
   })
 
   it('notes a stated issuer that names no URI, keying its number under the fallback', async () => {
@@ -248,7 +330,7 @@ describe('decodeStudy', () => {
     ])
     expect(
       result.sectionedList.sections[0]?.rows.map(({ resource }) =>
-        Option.map(DecodedResource.keyOf(resource), ({ system }) => system)
+        Option.map(DecodedResource.firstIdentifierWireOf(resource), ({ system }) => system)
       )
     ).toEqual([
       Option.some(DicomIdentifierSystem.PatientId),
@@ -274,7 +356,7 @@ describe('decodeStudy', () => {
       ({ resource }) => resource.resourceType === 'ServiceRequest'
     )?.resource
     if (request?.resourceType !== 'ServiceRequest') throw expect.fail('expected a ServiceRequest')
-    expect(DecodedResource.keyOf(request)).toEqual(
+    expect(DecodedResource.firstIdentifierWireOf(request)).toEqual(
       Option.some({ system: 'urn:oid:2.16.840.1.113883.3.42', value: 'ACC001' })
     )
     expect(request.identifier[0]?.assigner?.display).toBe('RADIOLOGY')
@@ -850,6 +932,22 @@ describe('the DICOM decode', () => {
     }
   })
 
+  it('decodes one study whose files name two patients by a name alone as two sets', async () => {
+    const result = await run([
+      file('1', { PatientID: undefined, SOPInstanceUID: 'I1' }),
+      file('2', {
+        PatientID: undefined,
+        PatientName: { family: 'Roe', given: 'Jane', text: 'Roe Jane' },
+        SOPInstanceUID: 'I2',
+      }),
+    ])
+    expect(studySections(result)).toHaveLength(2)
+    expect(of(result, 'Patient').map(({ name }) => name.map(({ text }) => text))).toEqual([
+      ['Doe John'],
+      ['Roe Jane'],
+    ])
+  })
+
   it('places the same study picked twice, or from two discs, under the same ids', async () => {
     const idsOf = async (
       files: readonly PickedFile.NamedBytes[]
@@ -861,13 +959,23 @@ describe('the DICOM decode', () => {
           .map(({ id }) => id)
       )
     }
+    // The Patient ID's issuer is stated as a URI, so the Patient is that
+    // hospital's record, and its id is derived too.
+    const issued = {
+      AccessionNumber: 'ACC001',
+      IssuerOfPatientIDQualifiersSequence: {
+        localNamespaceEntityId: undefined,
+        universalEntityId: '2.16.840.1.113883.3.42',
+        universalEntityIdType: 'ISO',
+      },
+    }
     const firstDisc = [
-      file('1', { SOPInstanceUID: 'I1', AccessionNumber: 'ACC001' }),
-      file('2', { SOPInstanceUID: 'I2', AccessionNumber: 'ACC001' }),
+      file('1', { SOPInstanceUID: 'I1', ...issued }),
+      file('2', { SOPInstanceUID: 'I2', ...issued }),
     ]
     const secondDisc = [
-      { ...file('2', { SOPInstanceUID: 'I2', AccessionNumber: 'ACC001' }), fileName: 'IM0001' },
-      { ...file('1', { SOPInstanceUID: 'I1', AccessionNumber: 'ACC001' }), fileName: 'IM0002' },
+      { ...file('2', { SOPInstanceUID: 'I2', ...issued }), fileName: 'IM0001' },
+      { ...file('1', { SOPInstanceUID: 'I1', ...issued }), fileName: 'IM0002' },
     ]
     const first = await idsOf(firstDisc)
     expect(first.map((ids) => ids.length)).toEqual([1, 1, 1])

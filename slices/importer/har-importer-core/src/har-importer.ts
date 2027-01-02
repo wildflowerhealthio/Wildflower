@@ -12,6 +12,7 @@ import {
   type FileImporter,
   FileSetNote,
   type DecodedRecord,
+  DecodedResource,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
 
@@ -99,7 +100,15 @@ const withRepeatedRecordsAsDuplicates = (
 /**
  * The previews' records as one section per response URL, in the order each
  * URL first appears in the archive, each record's file-set-scoped key its preview key
- * (`<response id>:<index>`) and its source URL from {@link sourceUrlOf}.
+ * (`<response id>:<index>`), its source URL from {@link sourceUrlOf} and its
+ * source record id its first identifier (`DecodedResource.firstIdentifierOf`).
+ *
+ * @remarks
+ * Every source the archive is read through lists the id it keeps a record
+ * under first: a FHIR server's id (`fhir-r4-source`'s `ServerRecord`), a
+ * Rexall profile's `uid`, a Shoppers `patientId` or prescription id. A
+ * provider they know only by a printed name is never a record here, only a
+ * reference, so its implied record has none (`ImpliedRecord.sourceRecordIdOf`).
  */
 const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<DecodedRecord.Type> =>
   SectionedList.map(
@@ -112,6 +121,7 @@ const sectionsByUrl = (previews: readonly FhirPreview[]): SectionedList.Type<Dec
                 fileSetScopedKey: key,
                 resource,
                 sourceUrl: sourceUrlOf(url, resource),
+                sourceRecordId: DecodedResource.firstIdentifierOf(resource),
               },
             }))
           : []

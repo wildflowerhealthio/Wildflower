@@ -1,5 +1,6 @@
 import {
   DecodedFileSet,
+  DecodedResource,
   type DecodedRecord,
   type FormatDecode,
   PickedFile,
@@ -25,7 +26,9 @@ import { PlanResolution, possibleMergeIntoPicked } from '../../review/index.ts'
 import {
   derivedId,
   detached,
+  NAMES,
   observationWire,
+  prescriptionWire,
   samplePrescriptionWire,
   sampleTyraWire,
   SOURCE,
@@ -113,6 +116,7 @@ const recordOf = (fileSetScopedKey: string, fields: object): DecodedRecord.Type 
   fileSetScopedKey,
   resource: detached(fields),
   sourceUrl: Option.none(),
+  sourceRecordId: DecodedResource.firstIdentifierOf(detached(fields)),
 })
 
 /**
@@ -317,6 +321,90 @@ describe('planImport', () => {
     ).toEqual([
       { isImplied: false, isReferenced: false },
       { isImplied: true, isReferenced: true },
+    ])
+  })
+
+  it('should join what two files read from one source record, a prescriber named by its id too, and ask nobody', async () => {
+    // Arrange
+    const capture = (fileName: string): TestFileSet => ({
+      fileName,
+      records: [
+        recordOf('tyra', sampleTyraWire),
+        recordOf('rx-1', prescriptionWire('rx-1', { system: SOURCE, value: 'dr-brown' })),
+      ],
+    })
+    const fileSetRecords = await Effect.runPromise(
+      placedFileSetRecordsOf(
+        { sourceFileFormat },
+        await decodedOfFileSets([capture('first.test'), capture('second.test')])
+      )
+    )
+
+    // Act
+    const { result } = await runAgainst(
+      planImport(
+        fileSetRecords,
+        FindCandidates.findCandidatesOnServer,
+        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+      ),
+      []
+    )
+
+    // Assert
+    expect({
+      records: result.entries
+        .map((entry) => ({
+          resourceType: IncomingResource.resourceTypeOf(entry),
+          fileSetRecords: entry.record.batchScopedKeys.length,
+        }))
+        .filter(({ resourceType }) => resourceType !== 'DocumentReference'),
+      questions: result.samePersonQuestions.length,
+    }).toEqual({
+      records: [
+        { resourceType: 'Patient', fileSetRecords: 2 },
+        { resourceType: 'MedicationRequest', fileSetRecords: 2 },
+        { resourceType: 'Practitioner', fileSetRecords: 2 },
+      ],
+      questions: 0,
+    })
+  })
+
+  it('should keep a doctor two files name by one printed name as two records, and ask once whether they are one person', async () => {
+    // Arrange
+    const fileSetRecords = await Effect.runPromise(
+      placedFileSetRecordsOf(
+        { sourceFileFormat },
+        await decodedOfFileSets(
+          ['rx-1', 'rx-2'].map((prescriptionId) => ({
+            fileName: `${prescriptionId}.test`,
+            records: [
+              recordOf(
+                prescriptionId,
+                prescriptionWire(prescriptionId, { system: NAMES, value: 'Dr. Brown' })
+              ),
+            ],
+          }))
+        )
+      )
+    )
+
+    // Act
+    const { result } = await runAgainst(
+      planImport(
+        fileSetRecords,
+        FindCandidates.findCandidatesOnServer,
+        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+      ),
+      []
+    )
+
+    // Assert
+    const practitionerKeys = result.entries
+      .filter((entry) => IncomingResource.resourceTypeOf(entry) === 'Practitioner')
+      .map(RecordKeyed.keyOf)
+    expect(practitionerKeys).toHaveLength(2)
+    expect(result.samePersonQuestions.map(({ question }) => question.recordKeys)).toEqual([
+      practitionerKeys,
     ])
   })
 

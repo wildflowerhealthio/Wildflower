@@ -140,7 +140,7 @@ describe('ReferenceTable.resolve', () => {
     })
   })
 
-  it('should make a provisional literal a stub by the record’s type and key, by its type and display alone with no key identifier, and leave a source URL and meta.source with a stub target as they are', () => {
+  it('should make a provisional literal a stub by the record’s type and first identifier, by its type and display alone with none, and leave a source URL and meta.source with a stub target as they are', () => {
     // Arrange
     const table = tableOf(notAdding([tyra, binary, sourceFile]))
 
