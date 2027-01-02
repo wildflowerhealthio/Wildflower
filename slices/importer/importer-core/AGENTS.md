@@ -2578,8 +2578,11 @@ read through the import's record key index (`RecordKeyIndex`,
   **`recordsOf`** (their sum) and how many are open the count under `Open`:
   the records waiting on a decision.
   A record nothing is written for though its choice would write something
-  counts under `Unneeded`, never `Create` or `Update`. **`makeCounts`** holds
-  a count under every label, in `PlanResolution.labels` order. **`FileSetCounts`** `{ fileSetId, counts }`,
+  counts under `Unneeded`, never `Create` or `Update`. **`makeCounts`** takes
+  the counts under each label and those of them listed under Needs a
+  decision, each a record with every label present; **`ZERO_BY_LABEL`**
+  counts zero under every label, in `PlanResolution.labels` order, and
+  counts by label are built over it (`Record.map`, or a spread). **`FileSetCounts`** `{ fileSetId, counts }`,
   the counts of the file set of that id, built by **`makeFileSetCounts`**; **`Type`** `{ overall, fileSets }`,
   built by **`make`**.
 - **`landReferences(memo, plan, entries)`**
