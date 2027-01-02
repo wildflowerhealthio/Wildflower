@@ -14,7 +14,9 @@ The Owner can start the server's access over, at one of the two depths an [acces
 
 ### `access_resetter_scopes`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/resets.rs access_resetter_scopes}}
+The Authorization app's client has to hold all four, and a test holds its scope list to them.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/resets.rs access_resetter_scopes tests="tests::the_authorization_app_s_scopes_cover_a_reset"}}
 
 ### `AccessResetter`
 
