@@ -49,7 +49,7 @@ const samePersonQuestionCardDomIdOf = (
 const recordKeyText = (key: RecordKey.Type): string =>
   Match.value(key).pipe(
     Match.tagsExhaustive({
-      ByIdentifier: ({ logicalReferenceKey }) => `identifier:${logicalReferenceKey}`,
+      BySourceRecordId: ({ logicalReferenceKey }) => `source-record-id:${logicalReferenceKey}`,
       BySourceUrl: ({ sourceUrl }) => `source-url:${sourceUrl}`,
       ByBatchScopedKey: ({ batchScopedKey }) => `importer:${batchScopedKey}`,
     })

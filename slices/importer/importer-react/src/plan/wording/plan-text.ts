@@ -448,14 +448,14 @@ const dontAddOutcome = ({
     ? Option.none()
     : Option.some(
         Match.value({
-          isKeyed: Option.isSome(stub.keyIdentifier),
+          hasIdentifier: Option.isSome(stub.identifier),
           quoted: Option.map(stub.display, (display) => `“${display}”`),
         }).pipe(
           Match.when(
-            { isKeyed: true, quoted: Option.isSome },
+            { hasIdentifier: true, quoted: Option.isSome },
             ({ quoted }) => `${keep} a reference to ${quoted.value} by identifier only`
           ),
-          Match.when({ isKeyed: true }, () => `${keep} a reference by identifier only`),
+          Match.when({ hasIdentifier: true }, () => `${keep} a reference by identifier only`),
           Match.when(
             { quoted: Option.isSome },
             ({ quoted }) => `${keep} the display ${quoted.value} with no reference`
