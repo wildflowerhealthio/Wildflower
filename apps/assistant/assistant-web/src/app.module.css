@@ -46,8 +46,8 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  box-sizing: border-box;
-  width: 100%;
+  /* As wide as outside a flex column: the window, less the inline padding. */
+  width: calc(100% - 2 * var(--space-7));
   min-height: 0;
   padding-bottom: var(--space-7);
 }
