@@ -15,7 +15,6 @@ import { parsePrintedDateTime } from './dates.ts'
 import { diagnosticReportWire, reportKeyOf } from './wire/diagnostic-report.ts'
 import { observationKeyOf, observationWire } from './wire/observation.ts'
 import { patientKeyOf, patientWire } from './wire/patient.ts'
-import type { Wire } from './wire/shared.ts'
 
 /** The per-import inputs the synthesis needs beyond the reports themselves. */
 interface SynthesisOptions {
@@ -73,18 +72,19 @@ const recordKeyedBy = (
 
 /**
  * One patient of the document: the identifier the reports print for them
- * (`patientKeyOf`) and the name and birth date they print, whitespace
- * collapsed, `<name>, <date of birth>`. Reports that print all three alike
- * are of one patient.
+ * (`patientKeyOf`), and what tells them from another patient printed under
+ * the same identifier (`distinguishingText`: the name and birth date they
+ * print, whitespace collapsed, `<name>, <date of birth>`). Reports that
+ * print all three alike are of one patient.
  */
 interface DocumentPatient {
   readonly patientKey: IdentifierAndReference.QualifiedIdentifierEncoded
-  readonly nameAndBirthDate: string
+  readonly distinguishingText: string
 }
 
-/** What tells two patients of the document apart: their identifier, name and birth date. */
-const documentPatientText = ({ patientKey, nameAndBirthDate }: DocumentPatient): string =>
-  `${keyText(patientKey)}|${nameAndBirthDate}`
+/** What tells two patients of the document apart: their identifier, then their distinguishing text. */
+const documentPatientText = ({ patientKey, distinguishingText }: DocumentPatient): string =>
+  `${keyText(patientKey)}|${distinguishingText}`
 
 /** The patient of the document `report` is of, keyed by `patientKey`. */
 const documentPatientOf = (
@@ -92,7 +92,7 @@ const documentPatientOf = (
   patientKey: IdentifierAndReference.QualifiedIdentifierEncoded
 ): DocumentPatient => ({
   patientKey,
-  nameAndBirthDate: `${report.patient.name.trim().replaceAll(/\s+/g, ' ')}, ${report.patient.dateOfBirth}`,
+  distinguishingText: `${report.patient.name.trim().replaceAll(/\s+/g, ' ')}, ${report.patient.dateOfBirth}`,
 })
 
 /**
@@ -111,9 +111,14 @@ const latestReportByPatient = (
     ([report]: readonly [Report.Type, DocumentPatient]): Option.Option<DateTime.Utc> =>
       parsePrintedDateTime(report.reportedOn, timeZone)
   )
-  const naming = Arr.groupBy(reportsWithPatients, ([, patient]) => documentPatientText(patient))
+  const reportsByPatient = Arr.groupBy(reportsWithPatients, ([, patient]) =>
+    documentPatientText(patient)
+  )
   return Object.fromEntries(
-    Object.entries(naming).map(([key, group]) => [key, Arr.max(group, byReportedOn)[0]])
+    Object.entries(reportsByPatient).map(([patientText, reportsOfPatient]) => [
+      patientText,
+      Arr.max(reportsOfPatient, byReportedOn)[0],
+    ])
   )
 }
 
@@ -162,11 +167,43 @@ const patientNamingOf = (
   if (!identifiersOfSeveral.has(keyText(patient.patientKey))) {
     return { fileSetScopedKey: `Patient/${patient.patientKey.value}`, reference: byIdentifier }
   }
-  const fileSetScopedKey = `Patient/${patient.patientKey.value} (${patient.nameAndBirthDate})`
+  const fileSetScopedKey = `Patient/${patient.patientKey.value} (${patient.distinguishingText})`
   return {
     fileSetScopedKey,
     reference: { ...byIdentifier, reference: DecodedRecord.literalTo(fileSetScopedKey) },
   }
+}
+
+/** One printed result of a report: the key its `Observation` is read under, and its record. */
+interface ResultRecord {
+  readonly key: IdentifierAndReference.QualifiedIdentifierEncoded
+  readonly record: DecodedRecord.Type
+}
+
+/**
+ * `report`'s results, in the order it prints them, each an `Observation`
+ * keyed by its ordinal among the report's rows (`observationKeyOf`), naming
+ * its Patient by `patientReference`.
+ */
+const resultRecordsOf = (
+  report: Report.Type,
+  patientReference: PatientNaming['reference'],
+  timeZone: DateTime.TimeZone.Named
+): Effect.Effect<readonly ResultRecord[], ParseResult.ParseError> => {
+  const printedRows = report.sections.flatMap((section) =>
+    section.groups.flatMap((group) =>
+      group.rows.map((row) => ({ section: section.name, group: group.name, row }))
+    )
+  )
+  return Effect.forEach(printedRows, ({ section, group, row }, ordinal) => {
+    const key = observationKeyOf(report, section, row, ordinal)
+    return decodeObservation(
+      observationWire({ report, row, section, group, key, patientReference, timeZone })
+    ).pipe(
+      Effect.flatMap((observation) => recordKeyedBy(key, observation)),
+      Effect.map((record): ResultRecord => ({ key, record }))
+    )
+  })
 }
 
 /**
@@ -207,67 +244,51 @@ const toFhirResources = (
     const patientKeys = yield* Effect.forEach(reports, (report) =>
       patientKeyOf(report.patient, healthCardProvince)
     )
-    const reportsWithPatients = Arr.map(
-      Arr.zip(reports, patientKeys),
-      ([report, patientKey]) => [report, documentPatientOf(report, patientKey)] as const
-    )
-    const latestReportNaming = latestReportByPatient(reportsWithPatients, timeZone)
-    const identifiersOfSeveral = identifiersOfSeveralPatients(
-      reportsWithPatients.map(([, patient]) => patient)
-    )
-    const seenPatients = new Set<string>()
-    const groups: ReportResources[] = []
-    for (const [report, patient] of reportsWithPatients) {
-      const records: DecodedRecord.Type[] = []
-      const patientNaming = patientNamingOf(patient, identifiersOfSeveral)
-      if (!seenPatients.has(documentPatientText(patient))) {
-        seenPatients.add(documentPatientText(patient))
-        const latest = latestReportNaming[documentPatientText(patient)] ?? report
-        records.push({
-          fileSetScopedKey: patientNaming.fileSetScopedKey,
-          resource: yield* decodePatient(yield* patientWire(latest, healthCardProvince)),
-          sourceUrl: Option.none(),
-          sourceRecordId: Option.none(),
-        })
-      }
-
-      const observations: Wire[] = []
-      const observationKeys: IdentifierAndReference.QualifiedIdentifierEncoded[] = []
-      let ordinal = 0
-      for (const section of report.sections) {
-        for (const group of section.groups) {
-          for (const row of group.rows) {
-            const key = observationKeyOf(report, section.name, row, ordinal)
-            ordinal += 1
-            observationKeys.push(key)
-            observations.push(
-              observationWire({
-                report,
-                row,
-                section: section.name,
-                group: group.name,
-                key,
-                patientReference: patientNaming.reference,
-                timeZone,
-              })
-            )
-          }
-        }
-      }
-      for (const [key, wire] of Arr.zip(observationKeys, observations)) {
-        records.push(yield* recordKeyedBy(key, yield* decodeObservation(wire)))
-      }
-      records.push(
-        yield* recordKeyedBy(
+    const patients = Arr.zipWith(reports, patientKeys, documentPatientOf)
+    const reportsWithPatients = Arr.zip(reports, patients)
+    const latestReports = latestReportByPatient(reportsWithPatients, timeZone)
+    const identifiersOfSeveral = identifiersOfSeveralPatients(patients)
+    const isFirstToName = (patient: DocumentPatient, index: number): boolean =>
+      Arr.findFirstIndex(
+        patients,
+        (other) => documentPatientText(other) === documentPatientText(patient)
+      ).pipe(Option.contains(index))
+    return yield* Effect.forEach(reportsWithPatients, ([report, patient], index) =>
+      Effect.gen(function* () {
+        const { fileSetScopedKey, reference } = patientNamingOf(patient, identifiersOfSeveral)
+        const patientRecords = isFirstToName(patient, index)
+          ? [
+              {
+                fileSetScopedKey,
+                resource: yield* decodePatient(
+                  yield* patientWire(
+                    latestReports[documentPatientText(patient)] ?? report,
+                    healthCardProvince
+                  )
+                ),
+                sourceUrl: Option.none(),
+                sourceRecordId: Option.none(),
+              },
+            ]
+          : []
+        const results = yield* resultRecordsOf(report, reference, timeZone)
+        const reportRecord = yield* recordKeyedBy(
           reportKeyOf(report),
           yield* decodeDiagnosticReport(
-            diagnosticReportWire(report, patientNaming.reference, observationKeys, timeZone)
+            diagnosticReportWire(
+              report,
+              reference,
+              results.map(({ key }) => key),
+              timeZone
+            )
           )
         )
-      )
-      groups.push({ report, records })
-    }
-    return groups
+        return {
+          report,
+          records: [...patientRecords, ...results.map(({ record }) => record), reportRecord],
+        }
+      })
+    )
   })
 
 export { observationKeyOf, patientKeyOf, reportKeyOf, toFhirResources }
