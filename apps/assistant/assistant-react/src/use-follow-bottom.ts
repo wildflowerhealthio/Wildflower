@@ -22,24 +22,33 @@ const isAboveBottom = ({ scrollTop, scrollHeight, clientHeight }: ScrollPosition
 interface FollowBottom {
   /** The scrolling region, the element whose overflow scrolls. */
   readonly regionRef: RefObject<HTMLElement | null>
-  /** Scroll the region to its bottom and follow it again, wherever the reader had scrolled to. */
+  /**
+   * Scroll the region to its bottom and follow it again, wherever the reader
+   * had scrolled to.
+   */
   readonly returnToBottom: () => void
 }
 
 /**
- * A scrolling region that follows its bottom, as a chat does. While it
+ * A scrolling region that follows its bottom, as a chat does. Following
+ * means the region was at its bottom as the reader last saw it. While it
  * follows, the region scrolls to its bottom whenever one of `shown`, the
- * values it shows, is new since the last render, and whenever the region itself changes size (the window,
- * the on-screen keyboard). What grows without a new `shown`, a fold the
- * reader opens, stays where they opened it. It starts following; any scroll
- * up that leaves the bottom stops it, and scrolling back to the bottom or
- * `returnToBottom` starts it again.
+ * values it shows, is new since the last render, and whenever the region
+ * itself changes size (the window, the on-screen keyboard). When its
+ * children change size with nothing new shown (a fold the reader opens or
+ * closes), nothing scrolls, and whether it follows is read again from where
+ * the region now is: a fold opened at the bottom leaves it above the bottom,
+ * so it stops following, and what was opened stays put. It starts following;
+ * a scroll up that leaves the bottom stops it, and scrolling back to the
+ * bottom or `returnToBottom` starts it again.
  *
  * @remarks
- * Only a scroll upwards stops it. The region's own scroll to the bottom can
- * be reported after more content has arrived beneath it, and then no longer
- * reads as at the bottom, but it never moves up. Whether it follows is a
- * ref, not state: nothing renders from it.
+ * A scroll down never stops it: the region's own scroll to the bottom can be
+ * reported after more content has arrived beneath it. A scroll up stops it
+ * only if it leaves the bottom, so content shrinking beneath the reader,
+ * which moves `scrollTop` up to the new bottom, keeps it following. Whether
+ * it follows is a ref, not state: nothing renders from it. The children
+ * watched are the ones the region holds as it mounts.
  */
 const useFollowBottom = (shown: readonly unknown[]): FollowBottom => {
   const regionRef = useRef<HTMLElement>(null)
@@ -65,11 +74,16 @@ const useFollowBottom = (shown: readonly unknown[]): FollowBottom => {
       following.current =
         scrolledUp && isAboveBottom(region) ? false : following.current || isNearBottom(region)
     }
-    const observer = new ResizeObserver(() => {
-      if (following.current) region.scrollTop = region.scrollHeight
+    const observer = new ResizeObserver((entries) => {
+      const regionResized = entries.some(({ target }) => target === region)
+      if (regionResized && following.current) region.scrollTop = region.scrollHeight
+      // Content shown new was already followed, in the render that showed it.
+      if (entries.some(({ target }) => target !== region)) {
+        following.current = !isAboveBottom(region)
+      }
     })
     region.addEventListener('scroll', readFollowing, { passive: true })
-    observer.observe(region)
+    for (const watched of [region, ...region.children]) observer.observe(watched)
     return (): void => {
       region.removeEventListener('scroll', readFollowing)
       observer.disconnect()
