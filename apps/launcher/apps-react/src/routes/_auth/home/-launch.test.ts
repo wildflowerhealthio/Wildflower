@@ -3,6 +3,10 @@ import { Either, Option } from 'effect'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import {
+  type PickableLaunchPatient,
+  pickableLaunchPatientOf,
+} from '../../../launch-patient/picked-launch-patient.ts'
+import {
   SERVER_DOCS,
   type ServerRequest,
   stubServer,
@@ -26,13 +30,14 @@ const answering = (status: number, body?: object) => (): Response =>
 const minted = answering(200, parametersOf({ name: 'launchID', valueString: 'minted-launch' }))
 
 /**
- * Launches the Server Docs, at `launchPage`, against a server answering with
- * `answer`, and gives what it answered, every URL it navigated to and every
- * request it sent.
+ * Launches the Server Docs, at `launchPage`, for `launchPatient`, against a
+ * server answering with `answer`, and gives what it answered, every URL it
+ * navigated to and every request it sent.
  */
 const launchAgainst = async (
   answer: () => Response,
-  launchPage: string = SERVER_DOCS.launchPage
+  launchPage: string = SERVER_DOCS.launchPage,
+  launchPatient: Option.Option<PickableLaunchPatient> = Option.none()
 ): Promise<{
   readonly result: Either.Either<void, LaunchProblem>
   readonly navigatedTo: readonly string[]
@@ -43,6 +48,7 @@ const launchAgainst = async (
   const result = await launchApp(
     {
       runAuthed: testRunAuthed,
+      launchPatient,
       navigate: (url) => {
         navigatedTo.push(url)
       },
@@ -58,7 +64,7 @@ afterEach(() => {
 })
 
 describe('launchApp', () => {
-  test('asks $set-context for the app’s softwareId as appID, then goes to its launch page with iss and launch', async () => {
+  test('with no patient picked, asks $set-context for the app’s softwareId as appID alone, then goes to its launch page with iss and launch', async () => {
     const { result, navigatedTo, requests } = await launchAgainst(minted)
 
     expect(result).toEqual(Either.void)
@@ -80,6 +86,31 @@ describe('launchApp', () => {
         body: parametersOf({ name: 'appID', valueString: SERVER_DOCS.softwareId }),
       },
     ])
+  })
+
+  test('sends the patient picked to $set-context as patient, and keeps it out of the app’s launch URL', async () => {
+    const { result, navigatedTo, requests } = await launchAgainst(
+      minted,
+      SERVER_DOCS.launchPage,
+      pickableLaunchPatientOf({
+        id: 'lovelace',
+        displayName: 'Ada Lovelace',
+        birthDate: '1815-12-10',
+      })
+    )
+
+    expect({ result, navigatedTo, bodies: requests.map(({ body }) => body) }).toEqual({
+      result: Either.void,
+      navigatedTo: [
+        'https://server-docs.wildflowerhealth.io/?iss=https%3A%2F%2Fserver.example&launch=minted-launch',
+      ],
+      bodies: [
+        parametersOf(
+          { name: 'appID', valueString: SERVER_DOCS.softwareId },
+          { name: 'patient', valueReference: { reference: 'Patient/lovelace' } }
+        ),
+      ],
+    })
   })
 
   test('keeps a query the launch page already has', async () => {

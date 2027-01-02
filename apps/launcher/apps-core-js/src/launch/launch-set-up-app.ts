@@ -4,7 +4,7 @@
  * `softwareId`, and the Owner is sent to the app's launch page with it.
  */
 
-import { Effect } from 'effect'
+import { Effect, type Option } from 'effect'
 
 import { SetContextHttpApiClient } from '../clients/index.ts'
 import type { SetUpApp } from '../set-up-apps/set-up-app.ts'
@@ -20,24 +20,21 @@ type SetContext = (typeof SetContextHttpApiClient.Service)['set-context']['SetCo
 type SetContextFailure = Effect.Effect.Error<ReturnType<SetContext>>
 
 /**
- * Mints a launch of `setUpApp`, its `softwareId` sent as `appID`, and
- * answers the URL that opens it: its launch page with the signed-in server
- * as `iss` and the launch as `launch`. A refusal fails with what the server
- * answered, decoded; nothing navigates.
+ * Mints a launch of `setUpApp`, its `softwareId` sent as `appID`, for the
+ * patient `launchPatientId` names, sent as `patient`, or for no patient,
+ * and answers the URL that opens it: its launch page with the signed-in
+ * server as `iss` and the launch as `launch`, the patient nowhere in it. A
+ * refusal fails with what the server answered, decoded; nothing navigates.
  */
-const launchSetUpApp = ({
-  softwareId,
-  launchPage,
-}: Pick<SetUpApp, 'softwareId' | 'launchPage'>): Effect.Effect<
-  string,
-  SetContextFailure,
-  SetContextHttpApiClient | SignedInFhirBase
-> =>
+const launchSetUpApp = (
+  launchPatientId: Option.Option<string>,
+  { softwareId, launchPage }: Pick<SetUpApp, 'softwareId' | 'launchPage'>
+): Effect.Effect<string, SetContextFailure, SetContextHttpApiClient | SignedInFhirBase> =>
   Effect.gen(function* () {
     const fhirBaseUrl = yield* signedInFhirBaseUrl
     const client = yield* SetContextHttpApiClient
     const { launchId } = yield* client['set-context'].SetContext({
-      payload: { appId: softwareId },
+      payload: { appId: softwareId, patientId: launchPatientId },
     })
     return makeLaunchTarget({ launchPage, fhirBaseUrl, launchId })
   })

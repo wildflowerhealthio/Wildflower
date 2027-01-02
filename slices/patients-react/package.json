@@ -23,6 +23,7 @@
     "@testing-library/user-event": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "jsdom": "catalog:",
     "react": "catalog:",
@@ -32,6 +33,7 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "react": "catalog:"
   }

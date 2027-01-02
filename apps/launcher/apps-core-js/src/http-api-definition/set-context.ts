@@ -1,9 +1,10 @@
 /**
  * HALO's `$set-context` as the Wildflower server serves it, at its FHIR
  * base, the origin's root: `POST /$set-context` with a `Parameters` naming
- * the app by the `softwareId` its client was registered for (`appID`),
- * answered with a `Parameters` holding the launch it minted (`launchID`), or
- * the `outcome` saying why not. Gated on `wildflower/launch`.
+ * the app by the `softwareId` its client was registered for (`appID`) and,
+ * when the launch is for one, the patient (`patient`), answered with a
+ * `Parameters` holding the launch it minted (`launchID`), or the `outcome`
+ * saying why not. Gated on `wildflower/launch`.
  *
  * Namespace module (`import { SetContext } from '@wildflowerhealthio/apps-core-js/http-api-definition'`).
  * The statuses are the server's: `400` for the request, `403` for a disabled
@@ -32,22 +33,60 @@ const ParametersJson = Schema.Struct({
   ),
 })
 
-/** The request: the app to launch, by its `softwareId`, sent as `appID`, HALO's spelling. */
+/** The `resourceType/` a `patient` reference to a patient on the server starts with. */
+const PATIENT_REFERENCE_PREFIX = 'Patient/'
+
+/**
+ * The request: the app to launch, by its `softwareId`, sent as `appID`,
+ * HALO's spelling, then the patient the launch is for, when it is for one,
+ * sent as `patient`, a reference to `Patient/<id>` on the server.
+ */
 const SetContextRequestSchema = Schema.transform(
   Schema.Struct({
     resourceType: Schema.Literal('Parameters'),
     parameter: Schema.Tuple(
-      Schema.Struct({ name: Schema.Literal('appID'), valueString: Schema.NonEmptyString })
+      Schema.Struct({ name: Schema.Literal('appID'), valueString: Schema.NonEmptyString }),
+      Schema.optionalElement(
+        Schema.Struct({
+          name: Schema.Literal('patient'),
+          valueReference: Schema.Struct({
+            reference: Schema.TemplateLiteral(PATIENT_REFERENCE_PREFIX, Schema.String),
+          }),
+        })
+      )
     ),
   }),
-  Schema.Struct({ appId: Schema.NonEmptyString }),
+  Schema.Struct({
+    appId: Schema.NonEmptyString,
+    patientId: Schema.OptionFromSelf(Schema.String),
+  }),
   {
     strict: true,
-    decode: ({ parameter: [{ valueString }] }) => ({ appId: valueString }),
-    encode: ({ appId }) => ({
-      resourceType: 'Parameters' as const,
-      parameter: [{ name: 'appID' as const, valueString: appId }] as const,
+    decode: ({ parameter: [{ valueString }, patient] }) => ({
+      appId: valueString,
+      patientId: Option.fromNullable(patient).pipe(
+        Option.map(({ valueReference }) =>
+          valueReference.reference.slice(PATIENT_REFERENCE_PREFIX.length)
+        )
+      ),
     }),
+    encode: ({ appId, patientId }) => {
+      const app = { name: 'appID' as const, valueString: appId }
+      return {
+        resourceType: 'Parameters' as const,
+        parameter: Option.match(patientId, {
+          onNone: () => [app] as const,
+          onSome: (id) =>
+            [
+              app,
+              {
+                name: 'patient' as const,
+                valueReference: { reference: `${PATIENT_REFERENCE_PREFIX}${id}` as const },
+              },
+            ] as const,
+        }),
+      }
+    },
   }
 ).pipe(HttpApiSchema.withEncoding({ kind: 'Json', contentType: 'application/fhir+json' }))
 

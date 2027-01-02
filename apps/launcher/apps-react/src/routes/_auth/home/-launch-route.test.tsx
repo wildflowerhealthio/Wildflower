@@ -4,6 +4,10 @@ import { Either, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
+  type PickableLaunchPatient,
+  pickableLaunchPatientOf,
+} from '../../../launch-patient/picked-launch-patient.ts'
+import {
   APP_CATALOG,
   SERVER_DOCS,
   stubServer,
@@ -71,11 +75,15 @@ describe('openEntry', () => {
   const homeScreen = Option.some(HomeScreen.make([clinic, serverDocs, gone]))
   const setUpApps = Option.some([APP_CATALOG, SERVER_DOCS, lister])
 
-  /** Opens `entryId` against a server minting `minted-launch`, giving the result, where it went and what was sent. */
+  /**
+   * Opens `entryId` for `launchPatient` against a server minting
+   * `minted-launch`, giving the result, where it went and what was sent.
+   */
   const open = async (
     entryId: string,
     readSetUpApps: Option.Option<readonly SetUpApp[]> = setUpApps,
-    serverNeedsUpdate = false
+    serverNeedsUpdate = false,
+    launchPatient: Option.Option<PickableLaunchPatient> = Option.none()
   ): Promise<{
     readonly result: Either.Either<void, LaunchProblem>
     readonly navigatedTo: readonly string[]
@@ -91,6 +99,7 @@ describe('openEntry', () => {
     const result = await openEntry(
       {
         runAuthed: testRunAuthed,
+        launchPatient,
         navigate: (url) => {
           navigatedTo.push(url)
         },
@@ -103,6 +112,50 @@ describe('openEntry', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('opens a bookmark’s page as it is, with no server call, whoever is picked', async () => {
+    expect(
+      await open(
+        HomeScreen.entryKeyOf(clinic),
+        setUpApps,
+        false,
+        pickableLaunchPatientOf({ id: 'lovelace', displayName: 'Ada Lovelace' })
+      )
+    ).toEqual({
+      result: Either.void,
+      navigatedTo: ['https://clinic.example/book'],
+      sent: [],
+    })
+  })
+
+  it('launches an app for the patient picked', async () => {
+    const requests = stubServer(() =>
+      Response.json({
+        resourceType: 'Parameters',
+        parameter: [{ name: 'launchID', valueString: 'minted-launch' }],
+      })
+    )
+
+    await openEntry(
+      {
+        runAuthed: testRunAuthed,
+        launchPatient: pickableLaunchPatientOf({ id: 'lovelace', displayName: 'Ada Lovelace' }),
+        navigate: () => undefined,
+      },
+      { homeScreen, setUpApps, serverNeedsUpdate: false },
+      HomeScreen.entryKeyOf(serverDocs)
+    )
+
+    expect(requests.map(({ body }) => body)).toEqual([
+      {
+        resourceType: 'Parameters',
+        parameter: [
+          { name: 'appID', valueString: SERVER_DOCS.softwareId },
+          { name: 'patient', valueReference: { reference: 'Patient/lovelace' } },
+        ],
+      },
+    ])
   })
 
   it('opens a bookmark’s page with no server call', async () => {

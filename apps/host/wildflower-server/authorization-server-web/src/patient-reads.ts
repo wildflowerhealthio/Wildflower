@@ -1,26 +1,12 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
 import type { HttpClientError } from '@effect/platform'
-import {
-  LoosePatientSearchset,
-  PatientMinimal,
-  displayName,
-} from '@wildflowerhealthio/fhir-r4/patient-minimal'
-import type { PatientOption } from '@wildflowerhealthio/patients-react'
+import { LoosePatientSearchset, PatientMinimal } from '@wildflowerhealthio/fhir-r4/patient-minimal'
+import { patientOptionOf, type PatientOption } from '@wildflowerhealthio/patients-react'
 import { Effect } from 'effect'
 import type { ParseResult } from 'effect'
 
 /** How many patients one search lists: enough to pick from, few enough to read. */
 const PATIENT_SEARCH_PAGE_SIZE = 20
-
-/**
- * The option a card shows `patient` as: its display name, else its id, and
- * its birth date when the record has one.
- */
-const patientOptionOf = (patient: PatientMinimal.Type): PatientOption => ({
-  id: patient.id,
-  displayName: displayName(patient.name) ?? patient.id,
-  ...(patient.birthDate === null ? {} : { birthDate: patient.birthDate }),
-})
 
 /**
  * The server's patients whose name matches `name` (FHIR `GET /Patient?name=`),
