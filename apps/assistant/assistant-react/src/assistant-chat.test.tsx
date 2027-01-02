@@ -26,6 +26,7 @@ import {
   type RenderedChat,
   renderChat,
   stubDialogMethods,
+  type ScrollLayout,
   stubResizeObservers,
   type StubResizeObservers,
 } from './assistant-chat.test-helpers.ts'
@@ -306,25 +307,38 @@ describe('AssistantChat conversation', () => {
     return screen.getByRole('region', { name: 'Conversation' })
   }
 
-  /** The transcript the conversation scrolls, which grows as content arrives. */
+  /** The transcript `conversation` scrolls: the first list in it, as a write card holds lists of its own. */
   const transcriptIn = (conversation: HTMLElement): HTMLElement =>
-    within(conversation).getByRole('list')
+    within(conversation).getAllByRole('list')[0]
 
-  /** Send a message whose reply is still streaming, with `conversation` laid out 400 tall over 1000. */
-  const streamingInto = async (
-    conversation: HTMLElement
-  ): Promise<ReturnType<typeof layOutScrolling>> => {
+  /** `conversation` laid out 400 tall over 1000, then a message sent: it is at the bottom, at 600. */
+  const sentInto = async (conversation: HTMLElement): Promise<ScrollLayout> => {
     const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
     await ask(userEvent.setup(), 'How are my labs?')
     return layout
   }
+
+  /** A reply proposing a new weight, which holds the turn on its write card. */
+  const weightProposal = messageOf({
+    content: [
+      toolUseBlock('call-1', 'create_record', {
+        resource: {
+          resourceType: 'Observation',
+          status: 'final',
+          code: { text: 'Weight' },
+          subject: { reference: 'Patient/p1' },
+        },
+      }),
+    ],
+    stopReason: 'tool_use',
+  })
 
   it('should hold the transcript in a labelled, focusable region, before the notices and the composer', async () => {
     renderChat({ keptKey })
 
     const conversation = await conversationRegion()
 
-    expect(transcriptIn(conversation)).toBeDefined()
+    expect(within(conversation).getByRole('list')).toBeDefined()
     expect(conversation.tabIndex).toBe(0)
     expect(
       conversation.compareDocumentPosition(screen.getByLabelText('Message')) &
@@ -346,24 +360,72 @@ describe('AssistantChat conversation', () => {
   })
 
   it('should follow a reply as it streams in', async () => {
-    renderChat({ keptKey, replies: [heldReply()] })
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
     const conversation = await conversationRegion()
-    const layout = await streamingInto(conversation)
+    const layout = await sentInto(conversation)
 
     layout.growTo(1500)
-    resizeObservers.resize(transcriptIn(conversation))
+    reply.send(textDelta('Your labs '))
+    await screen.findByText('Your labs')
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should follow the last text when it arrives with the end of the reply', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+
+    layout.growTo(1500)
+    reply.send(textDelta('Steady.'))
+    reply.finish(messageOf({ content: [textBlock('Steady.')], stopReason: 'end_turn' }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Send' })).toBeDefined()
+    })
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should follow the note a reply cut off at its output limit ends with', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+    reply.send(textDelta('Your labs '))
+    await screen.findByText('Your labs')
+
+    layout.growTo(1500)
+    reply.finish(messageOf({ content: [textBlock('Your labs')], stopReason: 'max_tokens' }))
+    await screen.findByText('Claude reached its output limit and stopped partway.')
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should follow a proposed change as its card arrives', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+
+    layout.growTo(1500)
+    reply.finish(weightProposal)
+    await screen.findByRole('region', { name: 'Create Observation' })
 
     expect(conversation.scrollTop).toBe(1100)
   })
 
   it('should keep following when its own scroll is reported after more content arrived', async () => {
-    renderChat({ keptKey, replies: [heldReply()] })
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
     const conversation = await conversationRegion()
-    const layout = await streamingInto(conversation)
+    const layout = await sentInto(conversation)
 
     layout.growTo(1500)
     conversation.dispatchEvent(new Event('scroll'))
-    resizeObservers.resize(transcriptIn(conversation))
+    reply.send(textDelta('Your labs '))
+    await screen.findByText('Your labs')
 
     expect(conversation.scrollTop).toBe(1100)
   })
@@ -374,38 +436,73 @@ describe('AssistantChat conversation', () => {
   ])(
     'should stay where the reader scrolled up to, $by, as a reply streams in',
     async ({ scrolledTo }) => {
-      renderChat({ keptKey, replies: [heldReply()] })
+      const reply = heldReply()
+      renderChat({ keptKey, replies: [reply] })
       const conversation = await conversationRegion()
-      const layout = await streamingInto(conversation)
+      const layout = await sentInto(conversation)
 
       layout.readerScrollsTo(scrolledTo)
       layout.growTo(1500)
-      resizeObservers.resize(transcriptIn(conversation))
+      reply.send(textDelta('Your labs '))
+      await screen.findByText('Your labs')
 
       expect(conversation.scrollTop).toBe(scrolledTo)
     }
   )
 
   it('should follow again once the reader scrolls back near the bottom', async () => {
-    renderChat({ keptKey, replies: [heldReply()] })
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
     const conversation = await conversationRegion()
-    const layout = await streamingInto(conversation)
+    const layout = await sentInto(conversation)
     layout.readerScrollsTo(200)
 
     layout.readerScrollsTo(590)
     layout.growTo(1500)
-    resizeObservers.resize(transcriptIn(conversation))
+    reply.send(textDelta('Your labs '))
+    await screen.findByText('Your labs')
 
     expect(conversation.scrollTop).toBe(1100)
   })
 
   it('should stay put when the reader opens a fold at the bottom between turns', async () => {
-    renderChat({ keptKey })
+    const user = userEvent.setup()
+    renderChat({
+      keptKey,
+      replies: [
+        scriptedReply(
+          [thinkingDelta('Checking.'), textDelta('Steady.')],
+          messageOf({
+            content: [thinkingBlock('Checking.'), textBlock('Steady.')],
+            stopReason: 'end_turn',
+          })
+        ),
+      ],
+    })
     const conversation = await conversationRegion()
+    await sentInto(conversation)
+    await screen.findByText('Steady.')
+
     const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
     resizeObservers.resize(conversation)
-
     layout.growTo(1500)
+    await user.click(screen.getByText('Thinking'))
+    resizeObservers.resize(transcriptIn(conversation))
+
+    expect(conversation.scrollTop).toBe(600)
+  })
+
+  it('should stay put when the reader opens a fold on a change waiting for their decision', async () => {
+    const user = userEvent.setup()
+    renderChat({ keptKey, replies: [scriptedReply([], weightProposal)] })
+    const conversation = await conversationRegion()
+    await ask(user, 'Record my weight')
+    const card = await screen.findByRole('region', { name: 'Create Observation' })
+
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    resizeObservers.resize(conversation)
+    layout.growTo(1500)
+    await user.click(within(card).getByText('JSON'))
     resizeObservers.resize(transcriptIn(conversation))
 
     expect(conversation.scrollTop).toBe(600)
@@ -417,10 +514,11 @@ describe('AssistantChat conversation', () => {
     const conversation = await conversationRegion()
     const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
     layout.readerScrollsTo(200)
+    layout.growTo(1500)
 
     await ask(user, 'How are my labs?')
 
-    expect(conversation.scrollTop).toBe(600)
+    expect(conversation.scrollTop).toBe(1100)
   })
 })
 
