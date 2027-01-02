@@ -506,7 +506,7 @@ describe('existingRecordOutcome', () => {
 const stubOfRecord = (record: IncomingRecord.Type): ReferenceTarget.StubTarget =>
   ReferenceTarget.stubOf(READ_AT, record)
 
-/** A Patient keyed by identifier, whose stub shows her name. */
+/** A Patient with an identifier, whose stub shows her name. */
 const keyedTyra = stubOfRecord(
   incomingRecordOf(
     tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
@@ -514,7 +514,7 @@ const keyedTyra = stubOfRecord(
   )
 )
 
-/** A prescription keyed by identifier, whose stub shows nothing. */
+/** A prescription with an identifier, whose stub shows nothing. */
 const keyedPrescription = stubOfRecord(
   incomingRecordOf(
     {

@@ -90,7 +90,7 @@ describe('referrersOf', () => {
   })
 
   it('gives each field the display its reference keeps once resolved, none where it keeps none', () => {
-    // Arrange — a stub to a person keeps the name; a stub to a record that is no person, keyed by identifier, keeps no display
+    // Arrange — a stub to a person keeps the name; a stub to a record that is no person, named by its identifier, keeps no display
     const person = reviewOfReferenced(
       'Practitioner',
       { name: [{ family: 'Bell', given: ['Bo'] }] },

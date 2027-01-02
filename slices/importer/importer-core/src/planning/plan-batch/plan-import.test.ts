@@ -324,7 +324,7 @@ describe('planImport', () => {
     ])
   })
 
-  it('should join the copies two files bring of one source record, a prescriber named by its id too, and ask nobody', async () => {
+  it('should join what two files read from one source record, a prescriber named by its id too, and ask nobody', async () => {
     // Arrange
     const capture = (fileName: string): TestFileSet => ({
       fileName,

@@ -325,6 +325,85 @@ const observationAbout = (value: string, subject: object, fileName = 'a.har'): F
     fileName
   )
 
+/** A lab file's Patient with no source record id, as LifeLabs writes one: named by her health card number alone. */
+const labPatientOf = (fileName: string): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({ resourceType: 'Patient', identifier: [hcn], name: [{ text: 'Tyra Ashford' }] }),
+    'patient',
+    fileName,
+    { sourceRecordId: Option.none() }
+  )
+
+/** A lab file's result, under its own Lab No, naming its Patient by her health card number alone. */
+const labResultOf = (fileName: string): FileSetRecord.Type =>
+  fileSetRecordOf(
+    detached({
+      resourceType: 'Observation',
+      identifier: [{ system: SOURCE, value: `a1c-${fileName}` }],
+      status: 'final',
+      code: { text: 'A1c' },
+      subject: { type: 'Patient', identifier: hcn },
+    }),
+    'a1c',
+    fileName
+  )
+
+describe('groupFileSetRecords, the references to a Patient with no source record id', () => {
+  it('should land a reference by her health card number on the one Patient carrying it, keyed by her batch-scoped key', () => {
+    // Arrange
+    const patient = labPatientOf('lab.pdf')
+
+    // Act
+    const references = referencesOf([patient, labResultOf('lab.pdf')])
+
+    // Assert
+    expect({ key: RecordKeyed.keyOf(patient)._tag, references }).toEqual({
+      key: 'ByBatchScopedKey',
+      references: { referenced: ['lab.pdf/patient'], external: 0 },
+    })
+  })
+
+  it('should keep two such Patients of one number apart, each file’s result on its own file’s Patient, in either pick order', () => {
+    // Arrange
+    const fileSetRecords = ['a.pdf', 'b.pdf'].flatMap((fileName) => [
+      labPatientOf(fileName),
+      labResultOf(fileName),
+    ])
+
+    /** Each Patient's first file-set record, beside those of the records that reference it. */
+    const referrersByPatientOf = (
+      inPickOrder: readonly FileSetRecord.Type[]
+    ): readonly (readonly [string, readonly string[]])[] => {
+      const { records, recordReferences } = groupFileSetRecords(inPickOrder)
+      const firstBatchScopedKeyOf = (key: RecordKey.Type): string =>
+        Option.getOrThrow(Arr.findFirst(records, (record) => Equal.equals(record.key, key)))
+          .batchScopedKeys[0]
+      return records
+        .filter(({ resource }) => resource.resourceType === 'Patient')
+        .map(
+          ({ key }) =>
+            [
+              firstBatchScopedKeyOf(key),
+              RecordReferences.referrersOf(recordReferences, key).map(firstBatchScopedKeyOf),
+            ] as const
+        )
+        .toSorted(([left], [right]) => left.localeCompare(right))
+    }
+
+    // Act
+    const [inPickOrder, reversed] = [fileSetRecords, fileSetRecords.toReversed()].map(
+      referrersByPatientOf
+    )
+
+    // Assert
+    expect(inPickOrder).toEqual([
+      ['a.pdf/patient', ['a.pdf/a1c']],
+      ['b.pdf/patient', ['b.pdf/a1c']],
+    ])
+    expect(reversed).toEqual(inPickOrder)
+  })
+})
+
 describe('groupFileSetRecords, the references between records, by outcome', () => {
   it('should link a reference in the import, leave an ambiguous one alone, and ask about an external one', () => {
     // Arrange

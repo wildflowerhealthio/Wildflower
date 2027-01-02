@@ -98,11 +98,9 @@ function zoneIdentifierOf(
   system: string,
   value: string
 ): Option.Option<IdentifierAndReference.QualifiedIdentifierType> {
-  return Option.some({
-    ...IdentifierAndReference.makeIdentifier(new URL(system), value),
-    system: new URL(system),
-    value,
-  })
+  return Option.some(
+    Schema.decodeSync(IdentifierAndReference.QualifiedIdentifierSchema)({ system, value })
+  )
 }
 
 /**

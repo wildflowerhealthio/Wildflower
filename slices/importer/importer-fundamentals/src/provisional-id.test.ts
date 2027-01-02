@@ -1,7 +1,7 @@
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import type * as Identity from '@wildflowerhealthio/fhir-r4/identity'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
-import { Option } from 'effect'
+import { Option, Schema } from 'effect'
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import * as ProvisionalId from './provisional-id.ts'
@@ -23,11 +23,9 @@ beforeEach(() => {
   vi.mocked(localResourceId).mockClear()
 })
 
-const SOURCE_RECORD_ID: IdentifierAndReference.QualifiedIdentifierType = {
-  ...IdentifierAndReference.makeIdentifier(new URL('https://portal.example/patient-id'), 'pat-7'),
-  system: new URL('https://portal.example/patient-id'),
-  value: 'pat-7',
-}
+const SOURCE_RECORD_ID: IdentifierAndReference.QualifiedIdentifierType = Schema.decodeSync(
+  IdentifierAndReference.QualifiedIdentifierSchema
+)({ system: 'https://portal.example/patient-id', value: 'pat-7' })
 
 /** A minter that counts: `minted-1`, `minted-2`, …. */
 const countingMinter = (): (() => string) => {

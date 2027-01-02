@@ -1,6 +1,6 @@
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { Equal, Option } from 'effect'
+import { Equal, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { OTHER_SOURCE, SOURCE } from '../../testing/import-plan.test-helpers.ts'
@@ -15,11 +15,8 @@ import * as RecordKey from './record-key.ts'
 const sourceRecordIdOf = (
   value: string,
   system: string = SOURCE
-): IdentifierAndReference.QualifiedIdentifierType => ({
-  ...IdentifierAndReference.makeIdentifier(new URL(system), value),
-  system: new URL(system),
-  value,
-})
+): IdentifierAndReference.QualifiedIdentifierType =>
+  Schema.decodeSync(IdentifierAndReference.QualifiedIdentifierSchema)({ system, value })
 const binaryUrl = new URL('https://fhir.example/r4/Binary/report-1')
 
 describe('RecordKey.make', () => {
@@ -86,7 +83,7 @@ describe('RecordKey.make', () => {
 })
 
 describe('RecordKey equality', () => {
-  it('should take two file-set records to be copies of one source record when their source record ids agree, whatever their batch-scoped keys', () => {
+  it('should take two file-set records to be read from one source record when their source record ids agree, whatever their batch-scoped keys', () => {
     // Arrange
     const [fromHar, fromPdf] = ['a.har/tyra', 'b.pdf/tyra'].map((batchScopedKey) =>
       RecordKey.make({
@@ -144,7 +141,7 @@ describe('RecordKey equality', () => {
 })
 
 describe('RecordKey equality by source URL', () => {
-  it('should take two file-set records to be copies of one source record when a source served both at one URL, whatever their batch-scoped keys', () => {
+  it('should take two file-set records to be read from one source record when a source served both at one URL, whatever their batch-scoped keys', () => {
     // Arrange
     const [fromFirstCapture, fromSecondCapture] = [
       { batchScopedKey: 'a.har/binary', sourceUrl: binaryUrl },
