@@ -8,9 +8,7 @@ import {
 } from '@wildflowerhealthio/smart-app-react'
 import { type JSX, useState } from 'react'
 
-import { AppTitle } from './app-title.tsx'
 import { buildRouter } from './router.ts'
-import styles from './app.module.css'
 
 /** Props for {@link App}. */
 interface AppProps {
@@ -50,18 +48,9 @@ function DerivationRouter({ page, runtime }: DerivationRouterProps): JSX.Element
  * else its patient's rules, else the picker.
  */
 const App = ({ page }: AppProps): JSX.Element => (
-  <main className={styles['app']}>
-    <SmartHandshakeGate
-      connecting={
-        <>
-          <AppTitle />
-          <LoadingLine />
-        </>
-      }
-    >
-      {(runtime) => <DerivationRouter page={page} runtime={runtime} />}
-    </SmartHandshakeGate>
-  </main>
+  <SmartHandshakeGate connecting={<LoadingLine />}>
+    {(runtime) => <DerivationRouter page={page} runtime={runtime} />}
+  </SmartHandshakeGate>
 )
 
 export { App, type AppProps, DerivationRouter, type DerivationRouterProps }

@@ -30,14 +30,14 @@ const LoaderRoute = (): JSX.Element => (
 interface SyntheticDataAppProps {
   /** The router context built from a completed SMART handshake. */
   readonly context: RouterContext
-  /** The FHIR server the handshake connected to, named under the title. */
+  /** The FHIR server the handshake connected to, named under the app's title. */
   readonly serverUrl: string
 }
 
 /**
  * The loader, mounted against an already-authenticated router context: the
- * title, the server it loads into, and `synthetic-data-react`'s screen, which
- * owns everything below.
+ * server it loads into, close under the app's title, and
+ * `synthetic-data-react`'s screen, which owns everything below.
  *
  * @remarks
  * A router exists because the screen reads its authed runner out of route
@@ -66,12 +66,9 @@ const SyntheticDataApp = ({ context, serverUrl }: SyntheticDataAppProps): JSX.El
 
   return (
     <>
-      <header className={styles.header}>
-        <h1 className="text-heading-3">Synthetic Data Loader</h1>
-        <p className={styles.server}>
-          Loads into <code>{serverUrl}</code>
-        </p>
-      </header>
+      <p className={styles['app__server']}>
+        Loads into <code>{serverUrl}</code>
+      </p>
       <QueryClientProvider client={context.queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
@@ -96,11 +93,9 @@ const SyntheticDataApp = ({ context, serverUrl }: SyntheticDataAppProps): JSX.El
  * env without asking.
  */
 const App = (): JSX.Element => (
-  <main className={styles.app}>
-    <SmartHandshakeGate connecting={<LoadingLine />}>
-      {(runtime) => <ConnectedSyntheticDataApp runtime={runtime} />}
-    </SmartHandshakeGate>
-  </main>
+  <SmartHandshakeGate connecting={<LoadingLine />}>
+    {(runtime) => <ConnectedSyntheticDataApp runtime={runtime} />}
+  </SmartHandshakeGate>
 )
 
 /** {@link SyntheticDataApp} over a completed handshake's `runtime`, on the page's one `QueryClient`. */

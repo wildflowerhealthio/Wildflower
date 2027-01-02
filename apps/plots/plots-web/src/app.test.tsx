@@ -257,19 +257,21 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('should say Loading… under the title while the handshake is still connecting', () => {
+  it('should draw the loading line alone while the handshake is still connecting', () => {
     // Arrange
     handshakeMock.mockReturnValue(SmartHandshake.Connecting())
 
     // Act
     renderApp()
 
-    // Assert
-    expect(screen.getByRole('heading', { level: 1, name: 'Plots' })).toBeDefined()
-    expect(screen.getByText('Loading…')).toBeDefined()
+    // Assert — no title or wrapper of its own: those are the app root's
+    // titled column, where the launch page's line already was
+    const loadingLine = screen.getByText('Loading…')
+    expect(loadingLine.parentElement?.childElementCount).toBe(1)
+    expect(loadingLine.parentElement?.parentElement).toBe(document.body)
   })
 
-  it('should surface a failed token exchange under the title and carry it to the app root', () => {
+  it('should surface a failed token exchange and carry it to the app root', () => {
     // Arrange
     handshakeMock.mockReturnValue(
       SmartHandshake.Failed({
@@ -281,7 +283,6 @@ describe('App', () => {
     renderApp()
 
     // Assert
-    expect(screen.getByRole('heading', { level: 1, name: 'Plots' })).toBeDefined()
     expect(screen.getByRole('alert').textContent).toContain('token exchange failed')
     const [carried] = launchFailureRedirectMock.mock.calls[0] ?? []
     expect(carried?._tag).toBe('Failed')

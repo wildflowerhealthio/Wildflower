@@ -84,16 +84,18 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('should show the connecting state while the handshake is in flight', () => {
+  it('should draw the loading line alone while the handshake is in flight', () => {
     // Arrange
     handshakeMock.mockReturnValue(SmartHandshakeOf.Connecting())
 
     // Act
     renderApp()
 
-    // Assert
-    expect(screen.getByText('Loading…')).toBeDefined()
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    // Assert — no title or wrapper of its own: those are the app root's
+    // titled column, where the launch page's line already was
+    const loadingLine = screen.getByText('Loading…')
+    expect(loadingLine.parentElement?.childElementCount).toBe(1)
+    expect(loadingLine.parentElement?.parentElement).toBe(document.body)
   })
 
   it("should take the settings page's refusal from what the grant lacked", async () => {
@@ -105,10 +107,8 @@ describe('App', () => {
     // Act
     renderApp()
 
-    // Assert
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'FHIR Sync for Pebble' })
-    ).toBeDefined()
+    // Assert — the settings page, saying why
+    expect(await screen.findByText(/^Pick the patient/)).toBeDefined()
     expect(screen.getByText(/did not grant an access token/)).toBeDefined()
   })
 })

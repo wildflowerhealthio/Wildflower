@@ -26,10 +26,11 @@ its authed runner from route context. Like the Importer, **this app writes.**
   `synthetic-data-web` as its `app` tag. A bare visit shows
   `APP_DESCRIPTIONS.syntheticData`'s landing beside the `ConnectMenu`.
 - `src/app.tsx` — `App` completes the handshake under `smart-app-react`'s
-  `SmartHandshakeGate` (a failure goes back to the app root) and
-  builds the router context with `buildSmartRouterContext` over the plain
+  `SmartHandshakeGate` (a failure goes back to the app root) and builds the
+  router context with `buildSmartRouterContext` over the plain
   `FetchHttpClient.layer` and the shell's `QueryClient`. `SyntheticDataApp`
-  renders the title and the server it loads into, and mounts
+  renders the server it loads into, under the title of the titled column
+  `SmartAppRoot` draws the app in, and mounts
   `synthetic-data-react`'s `SyntheticDataScreen` at
   `PUBLISHED_SNAPSHOT_ADDRESS` under a memory router.
 - `src/config.ts` — the scope string, the client id, the published snapshot's
@@ -77,7 +78,9 @@ locally in the data repo, serve its `site/` folder and enter that address.
   and a stubbed `fetch`: the page starts at the published snapshot, its files
   are fetched without credentials or a token, every write goes to the FHIR
   base with the bearer token, in reference order, and every type written is
-  one the scope string may create and update.
+  one the scope string may create and update. And `App` under a handshake
+  stubbed as connecting: it draws the loading line alone, the title and the
+  column being `SmartAppRoot`'s.
 - `app-root.test.tsx` — `AppRoot` mounts the shell as the loader and starts
   telemetry with this app's DSN and name.
 - `main.test.tsx` — the Pages 404 redirect is completed before anything reads

@@ -169,7 +169,7 @@ describe('The strength routes', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(server.searches).toEqual([])
   })
 
-  it('should name the lifter under the title', async () => {
+  it('should name the lifter over their page', async () => {
     // Act
     mountStrengthApp(server)
 

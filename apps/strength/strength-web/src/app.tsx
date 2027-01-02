@@ -8,10 +8,8 @@ import {
 } from '@wildflowerhealthio/smart-app-react'
 import { type JSX, useState } from 'react'
 
-import { AppTitle } from './app-title.tsx'
 import { strongLiftsPlanDefinitionIdMinter } from './ids/strong-lifts-plan-definition-id-minter.ts'
 import { buildRouter } from './router.ts'
-import styles from './app.module.css'
 
 /** Props for {@link App}. */
 interface AppProps {
@@ -64,18 +62,9 @@ function StrengthRouter({ page, runtime }: StrengthRouterProps): JSX.Element {
  * client, and read and write through the runtime the handshake builds.
  */
 const App = ({ page }: AppProps): JSX.Element => (
-  <main className={styles['app']}>
-    <SmartHandshakeGate
-      connecting={
-        <>
-          <AppTitle />
-          <LoadingLine />
-        </>
-      }
-    >
-      {(runtime) => <StrengthRouter page={page} runtime={runtime} />}
-    </SmartHandshakeGate>
-  </main>
+  <SmartHandshakeGate connecting={<LoadingLine />}>
+    {(runtime) => <StrengthRouter page={page} runtime={runtime} />}
+  </SmartHandshakeGate>
 )
 
 export { App, type AppProps, StrengthRouter, type StrengthRouterProps }

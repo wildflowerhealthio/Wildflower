@@ -17,7 +17,6 @@ import { useMemo, useState, type JSX } from 'react'
 
 import { RETURN_TO_STORAGE_KEY } from './config.ts'
 import { SettingsPage, type SettingsPageProps } from './settings-page.tsx'
-import styles from './app.module.css'
 
 /**
  * The router context: what the patient search reads its authed runner from
@@ -107,11 +106,9 @@ const SettingsApp = ({
  * once the visitor consents in `SmartAppRoot`'s dialog, Sentry.
  */
 const App = (): JSX.Element => (
-  <main className={styles['app']}>
-    <SmartHandshakeGate connecting={<LoadingLine />}>
-      {(runtime) => <ConnectedSettingsApp runtime={runtime} />}
-    </SmartHandshakeGate>
-  </main>
+  <SmartHandshakeGate connecting={<LoadingLine />}>
+    {(runtime) => <ConnectedSettingsApp runtime={runtime} />}
+  </SmartHandshakeGate>
 )
 
 /** {@link SettingsApp} over a completed handshake's `runtime`, on the page's one `QueryClient`. */

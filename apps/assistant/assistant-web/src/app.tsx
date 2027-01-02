@@ -33,18 +33,13 @@ import styles from './app.module.css'
  * `?patient=`, else the launch's patient (`connection.launchPatientId`); with
  * neither the page is the `PatientPicker`, "All patients" first. The
  * `PatientChoiceLine` under the title names the choice and goes back to the
- * picker. The title sits above the gate, so it shows while the handshake
- * connects and when it fails.
+ * picker. The title is the titled column's, which `SmartAppRoot` draws the
+ * app in, so it shows while the handshake connects and when it fails.
  */
 export const App = (): JSX.Element => (
-  <main className={styles.app}>
-    <header className={styles.header}>
-      <h1 className="text-heading-3">Wildflower Assistant</h1>
-    </header>
-    <SmartHandshakeGate connecting={<LoadingLine />}>
-      {({ connection }) => <AssistantPage connection={connection} />}
-    </SmartHandshakeGate>
-  </main>
+  <SmartHandshakeGate connecting={<LoadingLine />}>
+    {({ connection }) => <AssistantPage connection={connection} />}
+  </SmartHandshakeGate>
 )
 
 /**
