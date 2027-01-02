@@ -104,6 +104,7 @@ import {
   fileSetLine,
   IMPORT_THESE_RECORDS_HEADING,
   IMPORT_THESE_RECORDS_LINE,
+  outsideSummaryCountsLine,
   WRITE_BUTTON_LABEL,
   refusalMessagesOf,
   saveAsNewConsequence,
@@ -158,6 +159,26 @@ const arbitraryCounts = fc
     )
   )
 
+/** Counts of up to 200 records under each label, some of them listed under Needs a decision, every `Open` one among them. */
+const arbitraryCountsSomeNeedingDecision = fc
+  .array(
+    fc
+      .nat({ max: 200 })
+      .chain((labelled) =>
+        fc.record({ labelled: fc.constant(labelled), needing: fc.nat({ max: labelled }) })
+      ),
+    { minLength: PlanResolution.labels.length, maxLength: PlanResolution.labels.length }
+  )
+  .map((counted) =>
+    PlanTotals.makeCounts(
+      (label) => counted[PlanResolution.labels.indexOf(label)]?.labelled ?? 0,
+      (label) =>
+        (label === 'Open'
+          ? counted[PlanResolution.labels.indexOf(label)]?.labelled
+          : counted[PlanResolution.labels.indexOf(label)]?.needing) ?? 0
+    )
+  )
+
 /** An outcome of a refused write, with the issue `texts` and `status` given. */
 const refusedOutcome = (status: string, texts: readonly string[]): EntryOutcome.Type => ({
   target: { label: 'Patient/p-1', id: 'p-1' },
@@ -203,6 +224,40 @@ describe('summaryHeadingOf', () => {
     expect(
       Arr.filter(Struct.keys(LABEL_WORDING), isCountedOnSummaryCard).map(summaryHeadingOf)
     ).toEqual(['New', 'Updated', 'Linked'])
+  })
+})
+
+describe('outsideSummaryCountsLine', () => {
+  it('says the records outside the summary card’s counts, only the parts that count a record, a record needing a decision left out', () => {
+    expect([
+      outsideSummaryCountsLine(
+        countsOf(
+          { Create: 4, DontAdd: 2, CombinedIntoNewRecord: 3, Unneeded: 0, Open: 1 },
+          { DontAdd: 1, Open: 1 }
+        )
+      ),
+      outsideSummaryCountsLine(countsOf({ Create: 4, Update: 1, Open: 1 }, { Open: 1 })),
+    ]).toEqual([Option.some('1 not added, 3 combined'), Option.none()])
+  })
+
+  it('with the summary card’s counts, counts every record once', () => {
+    fc.assert(
+      fc.property(arbitraryCountsSomeNeedingDecision, (counts) => {
+        const onTiles =
+          Arr.filter(Struct.keys(LABEL_WORDING), isCountedOnSummaryCard).reduce(
+            (sum, label) => sum + counts.byLabelOutsideNeedsDecision[label],
+            0
+          ) + counts.needsDecision
+        const inLine = outsideSummaryCountsLine(counts).pipe(
+          Option.map((line) =>
+            line.split(', ').reduce((sum, part) => sum + Number.parseInt(part, 10), 0)
+          ),
+          Option.getOrElse(() => 0)
+        )
+        expect(onTiles + inLine).toBe(PlanTotals.recordsOf(counts))
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
   })
 })
 

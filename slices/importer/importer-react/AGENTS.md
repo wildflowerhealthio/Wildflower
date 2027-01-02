@@ -753,7 +753,14 @@ The importer has no HTTP wire union to derive, so there is no separate
     (New, Updated, Linked, each the count word of its label in
     `LABEL_WORDING` capitalised, `summaryHeadingOf`, then Needs a decision, the last
     warning-coloured with "N open" while a decision is waited on; two
-    columns below 768px, four from it), one line per file set
+    columns below 768px, four from it), each record counted once: under
+    Needs a decision alone when it is listed there, else under its label's
+    count (`byLabelOutsideNeedsDecision`); the records none of the four
+    counts are in one muted line under them, "1 not added, 2 not needed, 1
+    combined" (`outsideSummaryCountsLine`), each part only when it counts a
+    record and the line only when one does, so the four and the line add up
+    to the title's count; Updated counts imported records, as the rows and
+    file lines do, not the server records they update; one line per file set
     (`file-set-lines.ts`' `fileSetLinesOf`: each count's file set, looked
     up in the batch by its id (`fileSetWithId`), titled, beside
     `fileSetLine`, which Import complete lists too; the card shows the
@@ -1330,11 +1337,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     the mono `<textarea>` a resource's JSON is edited in.
   - A record combined into another counts as "combined" in a line of counts
     (`labelPartsOf`) and in the line under the summary card's counts, not in
-    what is written. The summary card counts each record once: under Needs a
-    decision alone when it is listed there, else under New, Updated or
-    Linked, else in the line under them, "1 not added, 2 not needed, 1
-    combined" (`outsideSummaryCountsLine`), shown only when it counts a
-    record. The
+    what is written. The
     records a same-person question asks about are one decision
     (`ImportPlan.keysToDecide`), which the write bar and the summary card's
     "N open" count; the card's Needs a decision count is of records.
