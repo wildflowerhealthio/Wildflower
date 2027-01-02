@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
+import { type RefObject, useLayoutEffect, useRef } from 'react'
 
 /**
  * How far above the bottom, in CSS pixels, a reader scrolling down still
@@ -18,7 +18,7 @@ const isNearBottom = ({ scrollTop, scrollHeight, clientHeight }: ScrollPosition)
 const isAboveBottom = ({ scrollTop, scrollHeight, clientHeight }: ScrollPosition): boolean =>
   scrollTop < scrollHeight - clientHeight - 1
 
-/** What {@link useFollowBottom} gives: the region it watches, and the way back to its bottom. */
+/** What {@link useFollowBottom} gives: the region it scrolls, and the way back to its bottom. */
 interface FollowBottom {
   /** The scrolling region, the element whose overflow scrolls. */
   readonly regionRef: RefObject<HTMLElement | null>
@@ -28,10 +28,10 @@ interface FollowBottom {
 
 /**
  * A scrolling region that follows its bottom, as a chat does. While it
- * follows, the region scrolls to its bottom when it changes size itself
- * (the window, the on-screen keyboard), and when its children grow while
- * `contentArriving`; growth at other times is the reader's own (a fold they
- * opened), and stays where they opened it. It starts following; any scroll
+ * follows, the region scrolls to its bottom whenever one of `shown`, the
+ * values it shows, is new since the last render, and whenever the region itself changes size (the window,
+ * the on-screen keyboard). What grows without a new `shown`, a fold the
+ * reader opens, stays where they opened it. It starts following; any scroll
  * up that leaves the bottom stops it, and scrolling back to the bottom or
  * `returnToBottom` starts it again.
  *
@@ -39,20 +39,23 @@ interface FollowBottom {
  * Only a scroll upwards stops it. The region's own scroll to the bottom can
  * be reported after more content has arrived beneath it, and then no longer
  * reads as at the bottom, but it never moves up. Whether it follows is a
- * ref, not state: nothing renders from it. The children watched are the ones
- * the region holds as it mounts.
+ * ref, not state: nothing renders from it.
  */
-const useFollowBottom = (contentArriving: boolean): FollowBottom => {
+const useFollowBottom = (shown: readonly unknown[]): FollowBottom => {
   const regionRef = useRef<HTMLElement>(null)
   const following = useRef(true)
-  const followsContent = useRef(contentArriving)
+  const lastShown = useRef(shown)
 
-  // Before layout, so the resize the same render causes reads it.
+  // Each render, after the new content is in the DOM and before it is painted.
   useLayoutEffect(() => {
-    followsContent.current = contentArriving
-  }, [contentArriving])
+    const arrived = shown.some((value, index) => value !== lastShown.current[index])
+    lastShown.current = shown
+    const region = regionRef.current
+    if (arrived && following.current && region !== null) region.scrollTop = region.scrollHeight
+  })
 
-  useEffect(() => {
+  // At commit, so the first resize the browser reports already finds it.
+  useLayoutEffect(() => {
     const region = regionRef.current
     if (region === null) return undefined
     let lastScrollTop = region.scrollTop
@@ -62,12 +65,11 @@ const useFollowBottom = (contentArriving: boolean): FollowBottom => {
       following.current =
         scrolledUp && isAboveBottom(region) ? false : following.current || isNearBottom(region)
     }
-    const observer = new ResizeObserver((entries) => {
-      const followed = entries.some(({ target }) => target === region || followsContent.current)
-      if (following.current && followed) region.scrollTop = region.scrollHeight
+    const observer = new ResizeObserver(() => {
+      if (following.current) region.scrollTop = region.scrollHeight
     })
     region.addEventListener('scroll', readFollowing, { passive: true })
-    for (const watched of [region, ...region.children]) observer.observe(watched)
+    observer.observe(region)
     return (): void => {
       region.removeEventListener('scroll', readFollowing)
       observer.disconnect()

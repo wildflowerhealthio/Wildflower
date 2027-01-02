@@ -48,7 +48,7 @@ const ChatView = ({
   ready,
 }: ChatViewProps): JSX.Element => {
   const chat = useChat(environment, place, records)
-  const conversation = useFollowBottom(chat.turnRunning)
+  const conversation = useFollowBottom([chat.chat.entries, chat.streamingReply, chat.pendingWrites])
   const [settingsOpen, setSettingsOpen] = useState(false)
   return (
     <>
