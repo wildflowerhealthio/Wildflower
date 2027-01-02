@@ -43,11 +43,15 @@ it under `PatientChoiceLine`; its props are in the
   one `aria-live="polite"` line announcing a finished reply, `ChatNotices`,
   the `Composer`, and the academic `ConfirmDialog` and `SettingsDialog`.
 - `src/use-follow-bottom.ts` — `useFollowBottom`, the conversation's
-  scrolling: it keeps to the bottom whenever what the transcript shows is
-  new (the entries, the reply streaming in, the changes waiting on the
-  person) and whenever the region resizes, but not when the reader opens a
-  fold; it stops at any scroll up, starts again when the reader scrolls
-  back down, and `returnToBottom` (on every send) brings it back.
+  scrolling. Following means the view was at the bottom as the reader last
+  saw it. While it follows, the view keeps to the bottom whenever what the
+  transcript shows is new (the entries, the reply streaming in, the changes
+  waiting on the person) and whenever the region resizes. A fold opened or
+  closed shows nothing new: nothing scrolls, and following is read again
+  from where the view is, so a fold opened at the bottom stays put through
+  later replies. A scroll up that leaves the bottom stops it, scrolling back
+  to the bottom starts it again, and `returnToBottom` (on every send)
+  brings it back.
 - `src/key-setup.tsx` — `KeySetup`: the password field, the line saying the
   key stays in this browser and only goes to Anthropic, "This key wasn't
   accepted", then "Save key".
