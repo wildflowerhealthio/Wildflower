@@ -12,8 +12,8 @@ import { Data, Option, pipe } from 'effect'
 import * as RecordKeyed from './record-keyed.ts'
 
 /**
- * File-set records with equal keys are copies of one source record, read
- * more than once, and become one incoming record. That record's plan entry,
+ * File-set records with equal keys were read from one source record, in one
+ * file or several, and become one incoming record. That record's plan entry,
  * its final id and the references that name it are all looked up by its key.
  *
  * The two kinds the source supplies, then the importer's own. A record with
@@ -29,7 +29,7 @@ import * as RecordKeyed from './record-keyed.ts'
  * outside it, and no other file-set record shares it: a record of its own in
  * every file set.
  *
- * So Group joins copies of one record, and nothing else. A record's
+ * So Group joins the file-set records of one source record, and nothing else. A record's
  * identifiers never key it: whether records that share a health card
  * number, a name or a birth date are one person is asked, in one place
  * (`SamePersonQuestion`), on what matching says of them. An implied record

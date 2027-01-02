@@ -47,7 +47,7 @@ type StudyResource = Effect.Effect.Success<ReturnType<typeof toFhirResources>>[n
  * is, not which record: a Patient ID whose issuer the files do not state as
  * a URI, which every hospital's numbers share, and a name and birth date.
  */
-const PATIENT_SYSTEMS_OF_NO_RECORD: ReadonlySet<string> = new Set([
+const PATIENT_SYSTEMS_SAYING_WHO: ReadonlySet<string> = new Set([
   DicomIdentifierSystem.PatientId,
   DicomIdentifierSystem.PatientNameBirthDate,
 ])
@@ -57,7 +57,7 @@ const PATIENT_SYSTEMS_OF_NO_RECORD: ReadonlySet<string> = new Set([
  * `sourceRecordId`): its first identifier, the Study Instance UID of an
  * `ImagingStudy` and the accession of a `ServiceRequest`; for a `Patient`,
  * only a Patient ID under the URI its issuer names, that hospital's own
- * number, and `None` for one identified in {@link PATIENT_SYSTEMS_OF_NO_RECORD}
+ * number, and `None` for one identified in {@link PATIENT_SYSTEMS_SAYING_WHO}
  * or not identified at all.
  */
 const sourceRecordIdOf = (
@@ -66,7 +66,7 @@ const sourceRecordIdOf = (
   Option.filter(
     DecodedResource.firstIdentifierOf(resource),
     ({ system }) =>
-      resource.resourceType !== 'Patient' || !PATIENT_SYSTEMS_OF_NO_RECORD.has(system.href)
+      resource.resourceType !== 'Patient' || !PATIENT_SYSTEMS_SAYING_WHO.has(system.href)
   )
 
 /** A study record as a row of its section, under its type's fixed file-set-scoped key (`STUDY_FILE_SET_SCOPED_KEYS`). */

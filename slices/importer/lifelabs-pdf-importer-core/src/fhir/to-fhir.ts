@@ -1,8 +1,5 @@
 import type { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import {
-  withForbiddenId,
-  type IdentifierAndReference,
-} from '@wildflowerhealthio/fhir-r4/data-types'
+import { withForbiddenId, IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   DiagnosticReport,
   LogicalReference,
@@ -10,7 +7,7 @@ import {
   Patient,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { DecodedRecord, DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
+import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, DateTime, Effect, Option, Order, type ParseResult, Schema } from 'effect'
 
 import type * as Report from '../models/report.ts'
@@ -63,12 +60,16 @@ const keyText = ({ system, value }: IdentifierAndReference.QualifiedIdentifierEn
 const recordKeyedBy = (
   key: IdentifierAndReference.QualifiedIdentifierEncoded,
   resource: FhirResourceWithoutId
-): DecodedRecord.Type => ({
-  fileSetScopedKey: `${resource.resourceType}/${key.value}`,
-  resource,
-  sourceUrl: Option.none(),
-  sourceRecordId: DecodedResource.firstIdentifierOf(resource),
-})
+): Effect.Effect<DecodedRecord.Type, ParseResult.ParseError> =>
+  Effect.map(
+    Schema.decode(IdentifierAndReference.QualifiedIdentifierSchema)(key),
+    (sourceRecordId): DecodedRecord.Type => ({
+      fileSetScopedKey: `${resource.resourceType}/${key.value}`,
+      resource,
+      sourceUrl: Option.none(),
+      sourceRecordId: Option.some(sourceRecordId),
+    })
+  )
 
 /**
  * One patient of the document: the identifier the reports print for them
@@ -254,10 +255,10 @@ const toFhirResources = (
         }
       }
       for (const [key, wire] of Arr.zip(observationKeys, observations)) {
-        records.push(recordKeyedBy(key, yield* decodeObservation(wire)))
+        records.push(yield* recordKeyedBy(key, yield* decodeObservation(wire)))
       }
       records.push(
-        recordKeyedBy(
+        yield* recordKeyedBy(
           reportKeyOf(report),
           yield* decodeDiagnosticReport(
             diagnosticReportWire(report, patientNaming.reference, observationKeys, timeZone)
