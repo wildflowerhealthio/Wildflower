@@ -884,15 +884,17 @@ and can't be unticked, with a line saying so and each row's own reason, and
 one the server's list doesn't reach has a row too: the page reads them by id
 (FHIR `GET /Patient?_id=…`), and the row is under their id until that read
 lands, or if it fails, when the card also says their names couldn't be read.
-One that read answers without is marked "not found on this server", and no
+One that read answers without is marked "couldn't be found or read", and no
 sign-in is for them; while it is still out, the sign-in is offered for
 nobody and the choice says it is loading. A grant already for anyone opens on
 Anyone, with Specific patients not offered. Otherwise it opens on Specific
 patients. The approval sends what the Owner added and its token's patient,
 not the patients already admitted. The card keeps only what the Owner chose
 on it and takes the grant's limit from the consent as last read, so a grant
-revoked while the card is open takes its patients, or its Anyone, with it:
-Allow then gives only what the card shows. When the request's launch names the
+revoked while the card is open takes its patients, or its Anyone, with it
+once the page has read the consent again (on window focus). Until then the
+card still shows them ticked; Allow never sends them either way, so it gives
+no more than the card shows. When the request's launch names the
 patient, a fixed line says whom the app was opened for, their tick is on and
 can't be taken off, and the approval's token is for them, whatever the draft
 grants. A `patient/` scope reaches nothing unless the token names a patient,
