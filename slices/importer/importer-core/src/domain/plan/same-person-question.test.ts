@@ -237,9 +237,10 @@ describe('SamePersonQuestion.questionsAbout', () => {
     [['Dr. Smith', 'Anna Smith', 'Ben Smith'], []],
     [['J. Smith', 'John Smith', 'Jane Smith'], []],
     [['John Smith Jr', 'John Smith Sr'], []],
+    [['Dr. Smith', 'J. Smith', 'John Smith'], []],
     [
-      ['Dr. Smith', 'J. Smith', 'John Smith'],
-      ['Dr. Smith', 'J. Smith', 'John Smith'],
+      ['Dr. Smith', 'John Smith', 'Dr. John Smith'],
+      ['John Smith', 'Dr. John Smith'],
     ],
   ])('should tick, of doctors named only as text %j, %j', (names, ticked) => {
     // Act & Assert
@@ -278,7 +279,7 @@ describe('SamePersonQuestion.questionsAbout', () => {
     expect(questions).toMatchObject([{ presumedOnePerson: [] }])
   })
 
-  it('should tick doctors who share a family name and could be one', () => {
+  it('should tick doctors whose family and given names agree, and not one who shares the family name alone', () => {
     // Arrange
     const doctor = { resourceType: 'Practitioner', family: 'Smith' } as const
 
@@ -287,8 +288,32 @@ describe('SamePersonQuestion.questionsAbout', () => {
       questionsAbout([
         { ...doctor, fileName: 'j', given: ['J.'] },
         { ...doctor, fileName: 'john', given: ['John'] },
+        { ...doctor, fileName: 'john again', given: ['John'] },
       ])
-    ).toMatchObject([{ askedAbout: ['j', 'john'], ticked: ['j', 'john'] }])
+    ).toMatchObject([{ askedAbout: ['j', 'john', 'john again'], ticked: ['john', 'john again'] }])
+  })
+
+  it('should ask once about every doctor of one last name, ticking only those named alike, and not about a doctor whose family name shares only initials', () => {
+    // Arrange
+    const inFull = {
+      resourceType: 'Practitioner',
+      family: 'CHAN',
+      given: ['ALEX', 'MIN', 'HO'],
+    } as const
+    const doctor = { resourceType: 'Practitioner', given: ['ALEX'] } as const
+
+    // Act & Assert
+    expect(
+      questionsAbout([
+        { ...inFull, fileName: 'lab' },
+        { ...inFull, fileName: 'imaging' },
+        { ...doctor, fileName: 'pharmacy', family: 'M.H. CHAN' },
+        { ...doctor, fileName: 'ben', family: 'CHAN', given: ['BEN'] },
+        { ...doctor, fileName: 'wong', family: 'M.H. WONG' },
+      ])
+    ).toMatchObject([
+      { askedAbout: ['lab', 'imaging', 'pharmacy', 'ben'], ticked: ['lab', 'imaging'] },
+    ])
   })
 
   it('should ask about each record once at most, tick only those asked about, and ask the same whatever order the files are in', () => {

@@ -233,7 +233,12 @@ const rulesByType: {
     searchNameCandidates: (queryResources) => searchByFamily('Practitioner', queryResources),
     canCompareByName: ({ name }) => HumanName.hasComparable(name),
     nameAgreement: Practitioner.nameAgreementBetween,
-    candidateLookupKeysOf: comparableFamilyNamesOf,
+    // Practitioners agree on nothing unless their family names share a word.
+    candidateLookupKeysOf: (practitioner) =>
+      Array.dedupe([
+        ...comparableFamilyNamesOf(practitioner),
+        ...HumanName.familySearchWordsOf(practitioner.name),
+      ]),
   }),
 }
 

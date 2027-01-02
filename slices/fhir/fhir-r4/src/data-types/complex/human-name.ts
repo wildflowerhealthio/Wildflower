@@ -48,11 +48,11 @@ const HumanNameSchema: Schema.Schema<typeof HumanNameStruct.Type, FhirR4.HumanNa
 registerDatatypeSchema('HumanName', HumanNameSchema)
 
 export {
+  anyFamilyWordShared,
   anyGivenNameShared,
   comparableOf,
   comparablesOf,
   familySearchWordsOf,
-  firstInitialsAgree,
   givenNamesCovered,
   hasComparable,
 } from './human-name-comparable.ts'

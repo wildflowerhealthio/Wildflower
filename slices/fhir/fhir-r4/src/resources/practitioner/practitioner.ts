@@ -1,4 +1,4 @@
-import { Array as Arr, Match, Option, Schema } from 'effect'
+import { Match, Option, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -229,22 +229,29 @@ type WithId = Type & { readonly id: string }
 /**
  * What a practitioner's name agrees with a stored one on: `FamilyAndGiven`
  * when the family names are equal and the stored name has every given name
- * the query's has (at least one); `FamilyOnly` when the family names are
- * equal and the query has no given name ("Dr. Smith"), or the first given
- * names share their initial (`J` and `Jonathan`); `None` when they agree on
+ * the query's has (at least one); else `FamilyOnly` when the family names
+ * are equal, or a word of one is a word of the other's
+ * (`HumanName.anyFamilyWordShared`): "Dr. Smith" and "John Smith", "Anna
+ * Lee" and "Ben Lee", "M.H. CHAN" and "CHAN"; `None` when they agree on
  * nothing.
+ *
+ * @remarks
+ * For a provider a shared last name is worth offering, whatever the given
+ * names say. A source can print a doctor's initials, or a second family
+ * name, in the family name; it is compared as the source gives it, a word
+ * at a time, and not read apart.
  */
 const agreementOfNames: HumanNameAgreement.AgreementOfNames = (queryName, storedName) =>
   Match.value({
     familyNamesEqual: queryName.family === storedName.family,
     givenNamesCovered: HumanName.givenNamesCovered(queryName, storedName),
-    queryHasNoGivenName: Arr.isEmptyReadonlyArray(queryName.given),
-    firstInitialsAgree: HumanName.firstInitialsAgree(queryName, storedName),
+    anyFamilyWordShared: HumanName.anyFamilyWordShared(queryName, storedName),
   }).pipe(
-    Match.when({ familyNamesEqual: false }, () => Option.none()),
-    Match.when({ givenNamesCovered: true }, () => Option.some(HumanNameAgreement.FamilyAndGiven())),
-    Match.when({ queryHasNoGivenName: true }, () => Option.some(HumanNameAgreement.FamilyOnly())),
-    Match.when({ firstInitialsAgree: true }, () => Option.some(HumanNameAgreement.FamilyOnly())),
+    Match.when({ familyNamesEqual: true, givenNamesCovered: true }, () =>
+      Option.some(HumanNameAgreement.FamilyAndGiven())
+    ),
+    Match.when({ familyNamesEqual: true }, () => Option.some(HumanNameAgreement.FamilyOnly())),
+    Match.when({ anyFamilyWordShared: true }, () => Option.some(HumanNameAgreement.FamilyOnly())),
     Match.orElse(() => Option.none())
   )
 

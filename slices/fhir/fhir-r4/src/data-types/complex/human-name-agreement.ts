@@ -19,8 +19,8 @@ import { type Comparable, comparablesOf, type Named } from './human-name-compara
  *   either states no birth date, by a type's rule that compares birth dates:
  *   nothing but their names says they are one. A rule for two names gives it
  *   to none; a rule for two resources does.
- * - `FamilyOnly`: the family names are equal and the given names are not so
- *   covered.
+ * - `FamilyOnly`: the family names are equal, or by a Practitioner's rule
+ *   share a word, and the given names are not so covered.
  * - `GivenOnly`: the family names differ and a given name is shared.
  */
 type Type = Data.TaggedEnum<{

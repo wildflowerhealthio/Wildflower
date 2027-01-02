@@ -194,7 +194,7 @@ describe('SamePersonQuestionCard', () => {
         fileName
       )
 
-    renderCard(askedPlanOf([smithFrom('a.har', ['Jo']), smithFrom('b.har', [])]))
+    renderCard(askedPlanOf([smithFrom('a.har', ['Jo']), smithFrom('b.har', ['Jo'])]))
 
     expect({
       ticked: tickedFiles(),

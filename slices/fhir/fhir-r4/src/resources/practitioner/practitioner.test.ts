@@ -270,21 +270,37 @@ describe('Practitioner.nameAgreementBetween', () => {
       agreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
     },
     {
-      rule: 'family equal and first initials agreeing agree on the family only',
+      rule: 'family equal and an initial for the given name agree on the family only',
       query: [{ text: 'DR J BROWN' }],
       stored: [{ family: 'Brown', given: ['Jonathan'] }],
       agreement: Option.some(HumanNameAgreement.FamilyOnly()),
     },
     {
-      rule: 'first initials agree the other way round too',
+      rule: 'family equal with other given names agrees on the family only: a last name is worth offering',
       query: [{ family: 'Brown', given: ['Jonathan'] }],
-      stored: [{ text: 'DR J BROWN' }],
+      stored: [{ family: 'Brown', given: ['Mary'] }],
       agreement: Option.some(HumanNameAgreement.FamilyOnly()),
     },
     {
-      rule: 'family equal with first initials differing agrees on nothing',
-      query: [{ family: 'Brown', given: ['Jonathan'] }],
-      stored: [{ family: 'Brown', given: ['Mary'] }],
+      rule: 'a family name that is a word of the other, which holds initials too, agrees on the family only',
+      query: [{ family: 'CHAN', given: ['ALEX', 'MIN', 'HO'], text: 'ALEX MIN HO CHAN' }],
+      stored: [
+        { family: 'M.H. CHAN', given: ['ALEX'], prefix: ['DR.'], text: 'M.H. CHAN DR. ALEX' },
+      ],
+      agreement: Option.some(HumanNameAgreement.FamilyOnly()),
+    },
+    {
+      rule: 'and the other way round',
+      query: [
+        { family: 'M.H. CHAN', given: ['ALEX'], prefix: ['DR.'], text: 'M.H. CHAN DR. ALEX' },
+      ],
+      stored: [{ family: 'CHAN', given: ['ALEX', 'MIN', 'HO'], text: 'ALEX MIN HO CHAN' }],
+      agreement: Option.some(HumanNameAgreement.FamilyOnly()),
+    },
+    {
+      rule: 'family names sharing only an initial agree on nothing',
+      query: [{ family: 'M.H. CHAN', given: ['ALEX'] }],
+      stored: [{ family: 'M.H. WONG', given: ['ALEX'] }],
       agreement: Option.none(),
     },
     {
