@@ -19,6 +19,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { App, SyntheticDataApp } from './app.tsx'
 import { PUBLISHED_SNAPSHOT_ADDRESS, SYNTHETIC_DATA_SCOPE } from './config.ts'
 
+// `App` alone is shown connecting: its exchange needs a browser redirect.
+vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
+  const actual = await importOriginal<typeof SmartModule>()
+  return {
+    ...actual,
+    useSmartHandshake: () => actual.SmartHandshake.Connecting(),
+    useRedirectToRootOnFailure: (): void => undefined,
+  }
+})
+
 /**
  * The app's own wiring, end to end: the real SMART runtime and router context over a
  * stub transport, the real screen over a stubbed `fetch` serving a small
@@ -95,16 +105,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
-})
-
-// `App` alone is shown connecting: its exchange needs a browser redirect.
-vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
-  const actual = await importOriginal<typeof SmartModule>()
-  return {
-    ...actual,
-    useSmartHandshake: () => actual.SmartHandshake.Connecting(),
-    useRedirectToRootOnFailure: (): void => undefined,
-  }
 })
 
 describe('App', () => {
