@@ -9,7 +9,8 @@ the generic [`PageHeader`](../../global/react-tundraish/src/page-header.tsx) in
 - **Exactly one `<PageHeader>` per page**, rendered as the **first child** of the
   page shell. A page never stacks two headings — `PageHeader` owns the page's
   single `<h1>`, so a child screen must not render its own `<h1>` on top of a
-  layout that already renders one.
+  layout that already renders one. The brand bar above it belongs to the app's
+  shell (`RootShell`), not to a page, and holds no heading.
 - **Only a top-level page omits the back link.** The apps home (`/home`) and a
   plain SMART server's home (`/fhir-home`) render a `PageHeader` with **no**
   `backHref`, because there is nowhere to go

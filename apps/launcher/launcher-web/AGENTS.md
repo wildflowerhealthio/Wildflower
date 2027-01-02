@@ -20,6 +20,13 @@ launcher.
   answer no code is redeemed and no router, `QueryClient` or runtime exists,
   and a stored yes has Sentry running before the router is built. Tests:
   `session/consented-entry-root.test.tsx`.
+- **The brand bar is drawn once, in `RootShell`** (`session/root-shell.tsx`):
+  `BrandBar`, with the telemetry status control at its end, over every route but
+  the landing, which has chrome of its own. It takes the place of the bar the
+  HTML's first paint and `LaunchPage` draw, so the bar doesn't move from the
+  first paint to Home; a page brings only its `PageHeader`. `global.css` clears
+  the screen's top and side insets for all of them. Tests:
+  `session/root-shell-brand-bar.test.tsx`.
 - **Telemetry never starts from the build's env.** The runtime's
   `effectTelemetryLayer` is `telemetry-web`'s `consentedTelemetryLayer`. The
   `Sentry.*` calls in `app-root.tsx` run unconditionally; they do nothing

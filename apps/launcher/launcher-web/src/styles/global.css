@@ -9,10 +9,18 @@
  *   - the `--app-accent` token chain and `.app-{color}` accent classes
  *
  * So this file only carries what those upstream stylesheets can't provide:
- * the font-family stack. The page's sizing is `<RootShell>`'s
+ * the font-family stack, and the insets of a screen's top and sides, which
+ * every screen from the HTML's first paint on is kept clear of here, so the
+ * brand bar stays in one place from one to the next. The page's sizing is `<RootShell>`'s
  * (`session/root-shell.module.css`): the document scrolls, so nothing here
  * pins `html`/`body`/`#root` to the viewport's height.
  */
 body {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0
+    env(safe-area-inset-left, 0px);
+  /* The top inset is taken above, so `<PageHeader>` doesn't pad itself by it
+   * again. Under a browser's own top chrome it is 0; where it isn't, a header
+   * the page has scrolled to the top sits under the status bar. */
+  --safe-area-inset-top: 0px;
 }
