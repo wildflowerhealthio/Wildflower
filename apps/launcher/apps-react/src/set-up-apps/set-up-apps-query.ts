@@ -1,6 +1,7 @@
 import { HttpApiError, HttpClientError } from '@effect/platform'
 import {
   type QueryClient,
+  type QueryKey,
   queryOptions,
   useQuery,
   type UseQueryOptions,
@@ -108,21 +109,29 @@ const readSetUpAppsUnlessServerNeedsUpdate = async (
  */
 const FIRST_READ_WAIT = Duration.seconds(1)
 
+/** Whether a read of the query `queryKey` has answered or failed, on this page load. */
+const hasAnsweredOrFailed = (queryClient: QueryClient, queryKey: QueryKey): boolean =>
+  Option.exists(
+    Option.fromNullable(queryClient.getQueryState(queryKey)),
+    ({ dataUpdatedAt, errorUpdatedAt }) => dataUpdatedAt > 0 || errorUpdatedAt > 0
+  )
+
 /**
  * For Home's loader: {@link readSetUpAppsUnlessServerNeedsUpdate}, waited on
- * for at most {@link FIRST_READ_WAIT} the first time, and not at all once
- * a read has answered or failed: a later visit shows the apps already read
- * while it reads them again, and after a failure says it is reading them.
+ * for at most {@link FIRST_READ_WAIT} the first time: until both the apps and
+ * what the server advertises have answered or failed once, since no page shows
+ * the apps before then ({@link useSetUpAppsReading}), even when another page's
+ * loader has read them. After that it isn't waited on at all: a later visit
+ * shows the apps already read while it reads them again, and after a failure
+ * says it is reading them.
  */
 const readSetUpAppsWaitingTheFirstTime = async (
   queryClient: QueryClient,
   runAuthed: RunAuthed
 ): Promise<void> => {
-  const earlierRead = Option.fromNullable(queryClient.getQueryState(SET_UP_APPS_QUERY_KEY))
-  const isFirstRead = !Option.exists(
-    earlierRead,
-    ({ dataUpdatedAt, errorUpdatedAt }) => dataUpdatedAt > 0 || errorUpdatedAt > 0
-  )
+  const isFirstRead =
+    !hasAnsweredOrFailed(queryClient, SET_UP_APPS_QUERY_KEY) ||
+    !hasAnsweredOrFailed(queryClient, serverSupportQueryOptions(runAuthed).queryKey)
   const read = readSetUpAppsUnlessServerNeedsUpdate(queryClient, runAuthed)
   if (!isFirstRead) return
   await Effect.promise(() => read).pipe(Effect.timeoutOption(FIRST_READ_WAIT), Effect.runPromise)

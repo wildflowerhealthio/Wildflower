@@ -125,8 +125,8 @@ the host runs, in
     (`readSetUpAppsUnlessServerNeedsUpdate`): what the server advertises
     (remembered for the tab once it is a yes) and, alongside, the set-up
     apps, which no page shows, nor says it couldn't read, until the first has
-    answered. Home's loader alone also waits on that read, the first time (until one has
-    answered or failed) and for at most a second (`readSetUpAppsWaitingTheFirstTime`), so the loading screen gives way to the
+    answered. Home's loader alone also waits on that read, the first time (until it and what the
+    server advertises have each answered or failed once) and for at most a second (`readSetUpAppsWaitingTheFirstTime`), so the loading screen gives way to the
     tiles and not to a Home that is still reading. A read
     that fails after one succeeded keeps the apps already read. A server that
     doesn't advertise what the launcher needs gets one state saying it needs
