@@ -18,6 +18,11 @@ interface LaunchingEntry {
   ) => Promise<Option.Option<Either.Either<void, LaunchProblem>>>
 }
 
+/** Ends the loading of the page this tab is moving to, and this page's other requests. */
+const stopLoading = (): void => {
+  window.stop()
+}
+
 /**
  * The home-screen entry whose app this tab is opening, and the way to open
  * one. This tab opens one app at a time, for the patient Home shows as
@@ -32,8 +37,11 @@ interface LaunchingEntry {
  * @remarks
  * Once the launch has answered, its app's page is loading, and would replace
  * Home even while a later launch waits on the server; only `window.stop()`
- * ends that. It also ends every other request of this page, as the page's
- * leaving would have.
+ * ends that, and in WebKit (Safari) only for a page on the launcher's own
+ * site, so there an app on another site can still open after its launch is
+ * dropped. The stop also ends every other request of this page, a launch
+ * into a new tab still waiting on the server included, as the page's leaving
+ * would have.
  *
  * Nothing tells the page that it isn't leaving after all: the reader pressed
  * Stop, or a phone opened the app's launch page in an app of its own. The
@@ -83,9 +91,15 @@ const useLaunchingEntry = ({
           navigate: (url) => {
             if (launch.signal.aborted) return
             window.location.assign(url)
-            launch.signal.addEventListener('abort', () => {
-              window.stop()
-            })
+            launch.signal.addEventListener('abort', stopLoading)
+            // Once the page has left, a return to it has only its own requests to stop.
+            window.addEventListener(
+              'pagehide',
+              () => {
+                launch.signal.removeEventListener('abort', stopLoading)
+              },
+              { once: true, signal: launch.signal }
+            )
           },
         },
         setUpApp
