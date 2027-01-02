@@ -143,7 +143,7 @@ const firstPaintInto = (
       tags: [headScript, { tag: 'style', children: FIRST_PAINT_STYLE, injectTo: 'head' }],
     }
   }
-  if (html.includes('<title>')) {
+  if (/<title[\s>]/i.test(html)) {
     throw new Error(`launchPageFirstPaint: ${app}'s index.html has a <title>; the plugin writes it`)
   }
   return {
