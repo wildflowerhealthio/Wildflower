@@ -56,14 +56,14 @@ const findOnServer = (
     buildExternalReferenceTargetQueries(externalReferences)
   )
 
-/** The logical reference naming the `resourceType` record of `wire` by its key identifier. */
+/** The logical reference naming the `resourceType` record of `wire` by its first identifier. */
 const referenceTo = (
   resourceType: 'Patient' | 'Practitioner',
   wire: object
 ): LogicalReference.Type =>
   LogicalReference.make(
     resourceType,
-    Option.getOrThrow(DecodedResource.keyIdentifierOf(detached(wire)))
+    Option.getOrThrow(DecodedResource.firstIdentifierOf(detached(wire)))
   )
 
 const BROWN_WIRE = {

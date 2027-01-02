@@ -2,6 +2,7 @@ import { withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { DocumentReference, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
+  DecodedResource,
   MetaSource,
   type PickedFile,
   Section,
@@ -33,7 +34,7 @@ const FILE_SET_AS_OF = Option.some(DateTime.unsafeMake('2026-10-31T15:00:00Z'))
 
 const KEY_PREFIX = FileSet.keyPrefixOf([PICKED_FILE])
 
-/** The records `resources` with their provisional ids, each keyless one's id minted `minted-<n>`. */
+/** The records `resources` with their provisional ids, each id of one with no source record id minted `minted-<n>`. */
 const recordsWithProvisionalIdsOf = (
   resources: readonly ReturnType<typeof detached>[]
 ): readonly DecodedFileSet.RecordWithProvisionalId[] => {
@@ -47,6 +48,7 @@ const recordsWithProvisionalIdsOf = (
             fileSetScopedKey: `record-${index}`,
             resource,
             sourceUrl: Option.none(),
+            sourceRecordId: DecodedResource.firstIdentifierOf(resource),
           }))
         ),
       ]),
@@ -92,11 +94,12 @@ describe('FileSetRecord.fromRecordWithProvisionalId', () => {
       isImplied: false,
       resource: placed.resource,
       sourceUrl: Option.none(),
+      sourceRecordId: DecodedResource.firstIdentifierOf(placed.resource),
       provisionalId: { _tag: 'Derived', id: placed.provisionalId.id },
     })
   })
 
-  it('should give a record with no key identifier a minted id, designated by its type and batch-scoped key', () => {
+  it('should give a record with no source record id a minted id, designated by its type and batch-scoped key', () => {
     // Arrange
     const [placed] = recordsWithProvisionalIdsOf([
       detached({ resourceType: 'Binary', contentType: 'text/plain' }),
@@ -174,6 +177,7 @@ describe('FileSetRecord.fromSourceFile', () => {
       isImplied: false,
       resource: { ...sourceFile, id: null },
       sourceUrl: Option.none(),
+      sourceRecordId: DecodedResource.firstIdentifierOf({ ...sourceFile, id: null }),
       provisionalId: { _tag: 'Derived', id: 'content-hash' },
     })
   })

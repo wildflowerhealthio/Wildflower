@@ -121,7 +121,7 @@ describe('referrersOf', () => {
   })
 
   it('counts no referrer by an identifier two records carry, for the record keyed by it or the other', () => {
-    // Arrange — Ann carries `bea`, Bea's key identifier, as her second; the weight's focus names `bea`, its other references `bea-chart`
+    // Arrange — Ann carries `bea`, Bea's first identifier, as her second; the weight's focus names `bea`, its other references `bea-chart`
     const review = reviewOfSharedIdentifier()
 
     expect({

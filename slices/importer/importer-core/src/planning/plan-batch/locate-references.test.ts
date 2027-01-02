@@ -86,7 +86,7 @@ describe('groupFileSetRecords, the references between records', () => {
     const fileSetRecords = [prescription, drBrown]
     const tyraReference = LogicalReference.make(
       'Patient',
-      Option.getOrThrow(DecodedResource.keyIdentifierOf(detached(tyraWire('tyra'))))
+      Option.getOrThrow(DecodedResource.firstIdentifierOf(detached(tyraWire('tyra'))))
     )
 
     // Act
@@ -550,7 +550,7 @@ describe('groupFileSetRecords, the references between records, from the copy tha
   })
 })
 
-/** Tyra naming herself by her own key identifier, in a `link`. */
+/** Tyra naming herself by her own first identifier, in a `link`. */
 const selfNamingTyra = fileSetRecordOf(
   detached(
     tyraWire('tyra', {
@@ -805,7 +805,7 @@ const fileSetRecordsCarriedKeysOf = (
 
 const tyraKeyIdentifier = { system: SOURCE, value: 'tyra' }
 
-/** Tyra as a reference to her implies her from `fileName`: her key identifier alone, as Place builds an implied record. */
+/** Tyra as a reference to her implies her from `fileName`: her first identifier alone, as Place builds an implied record. */
 const impliedTyraFrom = (fileName: string): FileSetRecord.Type =>
   fileSetRecordOf(
     detached({
@@ -834,7 +834,7 @@ const binaryFrom = (fileName: string): FileSetRecord.Type =>
  * decoded with other identifiers in each (one twice, one twice with
  * another `use`, one with no system), Tyra and Dr. Brown implied from
  * several file sets, and a `Binary` by its source URL. Every implied one
- * carries its key identifier alone, as Place builds it.
+ * carries its first identifier alone, as Place builds it.
  */
 const FILE_SET_RECORDS_OF_SHARED_RECORDS: readonly FileSetRecord.Type[] = [
   ehrTyra,
@@ -860,7 +860,7 @@ const FILE_SET_RECORDS_OF_SHARED_RECORDS: readonly FileSetRecord.Type[] = [
 ]
 
 describe('groupFileSetRecords, the identifiers a record’s resource carries beside those its file-set records carry', () => {
-  it('should give each record a resource carrying exactly the qualified identifiers its file-set records carry, when every implied one carries its key identifier alone', () => {
+  it('should give each record a resource carrying exactly the qualified identifiers its file-set records carry, when every implied one carries its reference’s identifier alone', () => {
     fc.assert(
       fc.property(
         fc.shuffledSubarray([...FILE_SET_RECORDS_OF_SHARED_RECORDS]),

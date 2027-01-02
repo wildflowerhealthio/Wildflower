@@ -1,10 +1,12 @@
-import { writeDicom } from '@wildflowerhealthio/dicom/test-helpers'
+import { type DicomTagMap, writeDicom } from '@wildflowerhealthio/dicom/test-helpers'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
+  DecodedResource,
   DecodeFunction,
   FileSetNote,
   type PickedFile,
+  ProvisionalId,
   Section,
   SectionedList,
 } from '@wildflowerhealthio/importer-fundamentals'
@@ -16,6 +18,7 @@ import {
   DateTime,
   Effect,
   FastCheck as fc,
+  HashSet,
   Layer,
   Option,
   ParseResult,
@@ -29,6 +32,7 @@ import {
   fileSetRecordsOf,
   FileSet,
   type FileSetRecord,
+  RecordKeyed,
 } from '../../domain/index.ts'
 import {
   formatKinds,
@@ -82,6 +86,7 @@ const decodeOneEach = <K extends FormatKind>(kind: K): DecodeFunction.Type<unkno
                   fileSetScopedKey: 'patient',
                   resource: patientKeyedBy(file.fileName),
                   sourceUrl: Option.none(),
+                  sourceRecordId: DecodedResource.firstIdentifierOf(patientKeyedBy(file.fileName)),
                 },
               ]),
             ]),
@@ -151,6 +156,7 @@ const decodeInZone = DecodeFunction.make({
                 fileSetScopedKey: 'patient',
                 resource: patientKeyedBy(file.fileName),
                 sourceUrl: Option.none(),
+                sourceRecordId: DecodedResource.firstIdentifierOf(patientKeyedBy(file.fileName)),
               },
             ]),
           ]),
@@ -483,14 +489,73 @@ describe('a DICOM study read over the real registry', () => {
         unreadable: [],
         read: [true],
       })
+      // A Patient whose ID names no issuer by a URI has no source record id,
+      // so its id is minted afresh on each read: only a derived id is compared.
       return nonSourceFileRecordsOf(dicom).map(({ resource, provisionalId }) => ({
         ...resource,
-        id: provisionalId.id,
+        id: ProvisionalId.match(provisionalId, {
+          Derived: ({ id }) => id,
+          Minted: () => 'minted',
+        }),
       }))
     }
     expect(await recordsOf([studyFile(2), studyFile(1)])).toEqual(
       await recordsOf([studyFile(1), studyFile(2)])
     )
+  })
+})
+
+/** One file of a study of its own, `study`, of patient `P001`, its ID's issuer as `issuer` says. */
+const studyOfPatientFile = (study: number, issuer: DicomTagMap): PickedFile.NamedBytes => ({
+  fileName: `study-${study}.dcm`,
+  bytes: writeDicom({
+    StudyInstanceUID: `1.2.3.${study}`,
+    SeriesInstanceUID: `1.2.3.${study}.1`,
+    SOPInstanceUID: `1.2.3.${study}.1.1`,
+    InstanceNumber: 1,
+    SOPClassUID: '1.2.840.10008.5.1.4.1.1.2',
+    PatientName: { family: 'Doe', given: 'John', text: 'Doe John' },
+    PatientID: 'P001',
+    Modality: 'CT',
+    ...issuer,
+  }),
+  lastModified: Option.none(),
+})
+
+describe('two DICOM studies of one Patient ID, read over the real registry', () => {
+  /** How many records the Patients of two studies, each with `issuer`, are: their distinct record keys. */
+  const patientRecordsOf = async (issuer: DicomTagMap): Promise<number> => {
+    const batch = await Effect.runPromise(
+      readPickedFiles(formatRegistry, [
+        studyOfPatientFile(1, issuer),
+        studyOfPatientFile(2, issuer),
+      ]).pipe(Effect.provide(extractorReadingBlankPage))
+    )
+    return HashSet.size(
+      HashSet.fromIterable(
+        nonSourceFileRecordsOf(fileSetsOfFormat(batch, 'dicom'))
+          .filter(({ resource }) => resource.resourceType === 'Patient')
+          .map(RecordKeyed.keyOf)
+      )
+    )
+  }
+
+  it('should key both Patients as one record when the ID’s issuer is named by a URI, and as two when it is not named, or only by a local name', async () => {
+    expect([
+      await patientRecordsOf({
+        IssuerOfPatientIDQualifiersSequence: {
+          localNamespaceEntityId: undefined,
+          universalEntityId: '2.16.840.1.113883.3.42',
+          universalEntityIdType: 'ISO',
+        },
+      }),
+      await patientRecordsOf({}),
+      await patientRecordsOf({ IssuerOfPatientID: 'GENERAL' }),
+    ]).toEqual([1, 2, 2])
+  })
+
+  it('should key the Patients of two studies naming them by a name alone as two records', async () => {
+    expect(await patientRecordsOf({ PatientID: undefined })).toEqual(2)
   })
 })
 

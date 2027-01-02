@@ -9,6 +9,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   DecodedFileSet,
+  DecodedResource,
   DecodeFunction,
   type DecodedRecord,
   type PickedFile,
@@ -89,11 +90,17 @@ const decodeHar = DecodeFunction.make({
       pickedFiles: [DecodedFileSet.unidentified(file)],
       sectionedList: SectionedList.make([
         Section.make('records', [
-          { fileSetScopedKey: 'tyra', resource: tyra, sourceUrl: Option.none() },
+          {
+            fileSetScopedKey: 'tyra',
+            resource: tyra,
+            sourceUrl: Option.none(),
+            sourceRecordId: DecodedResource.firstIdentifierOf(tyra),
+          },
           {
             fileSetScopedKey: 'result',
             resource: resultFor(file.fileName),
             sourceUrl: Option.none(),
+            sourceRecordId: DecodedResource.firstIdentifierOf(resultFor(file.fileName)),
           },
         ]),
       ]),
@@ -401,6 +408,7 @@ const recordOf = (
   fileSetScopedKey,
   resource: detached(fields),
   sourceUrl: Option.map(Option.fromNullable(sourceUrl), (url) => new URL(url)),
+  sourceRecordId: DecodedResource.firstIdentifierOf(detached(fields)),
 })
 
 /**
@@ -535,7 +543,7 @@ describe('importFileSetRecordsWithSuggestions over one file set Place finished, 
     ]).toEqual([tyraLiteral, tyraLiteral])
   })
 
-  it('should leave a reference to a record with no key identifier logical, whatever identifiers it carries', async () => {
+  it('should land a reference by identifier on a record with no source record id that carries it', async () => {
     // Arrange
     const records = [
       recordOf('tyra', tyraCarrying([{ value: 'unqualified' }, { system: SOURCE, value: 'tyra' }])),
@@ -549,11 +557,7 @@ describe('importFileSetRecordsWithSuggestions over one file set Place finished, 
     const written = await writtenOf(records)
 
     // Assert
-    expect(subjectOfResult(written, 'a1c')).toMatchObject({
-      reference: null,
-      type: 'Patient',
-      identifier: { value: 'tyra' },
-    })
+    expect(subjectOfResult(written, 'a1c')?.reference).toBe(literalOfWritten(written, 'Patient'))
   })
 
   it('should land a reference on the implied record it calls for, written with the name it shows', async () => {
@@ -610,7 +614,7 @@ describe('importFileSetRecordsWithSuggestions over one file set Place finished, 
     expect(binaryLinksOf(written)).toEqual([otherUrl, otherUrl])
   })
 
-  it('should land nothing on a record with no key identifier and no source URL', async () => {
+  it('should land nothing on a record with no identifier and no source URL', async () => {
     // Arrange
     const records = [
       recordOf('document', documentNaming(BINARY_URL)),

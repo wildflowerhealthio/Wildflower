@@ -20,7 +20,11 @@ import {
   nameBasisGraded,
   recordWithMatches,
 } from '@wildflowerhealthio/importer-core/testing'
-import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import {
+  DecodedResource,
+  FileSetNote,
+  type PickedFile,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Equal, FastCheck as fc, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -148,6 +152,7 @@ const recordOf = (
       isImplied: isImpliedInFile,
       resource,
       sourceUrl: Option.none(),
+      sourceRecordId: DecodedResource.firstIdentifierOf(resource),
       provisionalId: { _tag: 'Minted', id: provisionalId },
     })
   return recordOfFileSetRecords([
@@ -535,6 +540,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
         id: null,
       },
       sourceUrl: Option.none(),
+      sourceRecordId: Option.none(),
       provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     })
     const storedObservation = storedOf({

@@ -529,8 +529,8 @@ const keyedPrescription = stubOfRecord(
   )
 )
 
-/** An Observation with no key identifier, whose stub shows its designation. */
-const keylessWeight = stubOfRecord(
+/** An Observation with no first identifier, whose stub shows its designation. */
+const weightWithNoIdentifier = stubOfRecord(
   incomingRecordOf(
     { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
     'Weight'
@@ -543,10 +543,10 @@ describe('dontAddOutcome', () => {
       dontAddOutcome({ referrers: 22, stub: keyedTyra }),
       dontAddOutcome({ referrers: 1, stub: keyedTyra }),
       dontAddOutcome({ referrers: 2, stub: keyedPrescription }),
-      dontAddOutcome({ referrers: 1, stub: keylessWeight }),
+      dontAddOutcome({ referrers: 1, stub: weightWithNoIdentifier }),
       dontAddOutcome({
         referrers: 1,
-        stub: ReferenceTarget.Stub({ ...keylessWeight, display: Option.none() }),
+        stub: ReferenceTarget.Stub({ ...weightWithNoIdentifier, display: Option.none() }),
       }),
       dontAddOutcome({ referrers: 0, stub: keyedTyra }),
     ]).toEqual([
@@ -600,9 +600,9 @@ describe('dontAddConsequence', () => {
   it('says the record is not written, and what the written records that reference it keep', () => {
     expect([
       dontAddConsequence({ referrers: 22, stub: keyedTyra, isUnneeded: false }),
-      dontAddConsequence({ referrers: 1, stub: keylessWeight, isUnneeded: false }),
+      dontAddConsequence({ referrers: 1, stub: weightWithNoIdentifier, isUnneeded: false }),
       dontAddConsequence({ referrers: 0, stub: keyedTyra, isUnneeded: false }),
-      dontAddConsequence({ referrers: 1, stub: keylessWeight, isUnneeded: true }),
+      dontAddConsequence({ referrers: 1, stub: weightWithNoIdentifier, isUnneeded: true }),
     ]).toEqual([
       'Not written. 22 records keep a reference to “Tyra Banks” by identifier only.',
       'Not written. 1 record keeps the display “Weight” with no reference.',

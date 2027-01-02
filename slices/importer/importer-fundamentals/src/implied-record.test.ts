@@ -5,12 +5,11 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as DecodedResource from './decoded-resource.ts'
 import * as ImpliedRecord from './implied-record.ts'
-import * as ProvisionalId from './provisional-id.ts'
 
 /**
  * Covers the implied record a logical reference and its display call for
- * for each type, that each is keyed by the reference's identifier, and the
- * file-set-scoped key its row is reviewed under.
+ * for each type, that each carries the reference's identifier, its source
+ * record id, and the file-set-scoped key its row is reviewed under.
  */
 
 const SYSTEM = 'https://pharmacy.example/practitioner-name'
@@ -134,22 +133,30 @@ describe('ImpliedRecord.tryFromLogicalReference, over every type a reference cal
     expect(implied.length).toBeGreaterThan(0)
   })
 
-  // Place gives an implied record its provisional id from the reference that calls for
-  // it (`ProvisionalId.derived`), so the record has to be keyed by exactly
-  // that reference's identifier.
+  // Matching and the references of its file set find an implied record by
+  // the identifier of the reference that calls for it, so it has to carry
+  // exactly that identifier.
   it.each(implied.map(({ resourceType, record }) => [resourceType, record] as const))(
-    'keys the implied %s by the identifier of the reference that calls for it',
+    'identifies the implied %s by the identifier of the reference that calls for it',
     (resourceType, record) => {
-      const key = DecodedResource.keyIdentifierOf(record)
+      const identifier = DecodedResource.firstIdentifierOf(record)
       expect(record.resourceType).toBe(resourceType)
-      expect(Option.map(key, ({ system, value }) => [system.href, value])).toEqual(
+      expect(Option.map(identifier, ({ system, value }) => [system.href, value])).toEqual(
         Option.some([SMITH.system.href, SMITH.value])
-      )
-      expect(ProvisionalId.make(record, () => 'unused')).toEqual(
-        ProvisionalId.derived(record.resourceType, SMITH)
       )
     }
   )
+})
+
+describe('ImpliedRecord.sourceRecordIdOf', () => {
+  it('is none for a provider named by a printed name, and the identifier of one named by a source id', () => {
+    const byId = qualified('https://pharmacy.example/prescriber-id', 'dr-9')
+    expect([
+      ImpliedRecord.sourceRecordIdOf(LogicalReference.make('Practitioner', SMITH)),
+      ImpliedRecord.sourceRecordIdOf(LogicalReference.make('Practitioner', byId)),
+      ImpliedRecord.sourceRecordIdOf(LogicalReference.make('Patient', byId)),
+    ]).toEqual([Option.none(), Option.some(byId), Option.some(byId)])
+  })
 })
 
 describe('ImpliedRecord.fileSetScopedKeyOf', () => {

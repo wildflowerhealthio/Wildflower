@@ -28,8 +28,9 @@ const goldenTextFor = (
   )
 
 describe('an import with every suggestion taken onto an empty server', () => {
-  // A keyless record's id is a random UUID outside tests. Each case mints
-  // them in order from one, so its golden is the same on every run.
+  // A record with no source record id is stored under a random UUID outside
+  // tests. Each case mints them in order from one, so its golden is the same
+  // on every run.
   beforeEach(() => {
     let minted = 0
     vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {

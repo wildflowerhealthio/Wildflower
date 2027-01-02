@@ -125,7 +125,7 @@ describe('mergeSharedResources', () => {
     expect(mergeSharedResources([mergingSource, plainSource], previews)).toEqual(previews)
   })
 
-  it('should never merge two keyless records, which are each their own', () => {
+  it('should never merge two records with no qualified first identifier, which are each their own', () => {
     const previews = [
       previewOf('req-0', 'MergingKind', [patientNamed(null, 'first')]),
       previewOf('req-1', 'MergingKind', [patientNamed(null, 'second')]),
