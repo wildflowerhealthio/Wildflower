@@ -72,26 +72,30 @@ const readSetUpAppsOnPage = (
 
 /**
  * For a route's loader: whether the signed-in server has what the launcher
- * needs, then, unless it is known not to, the apps set up on it. A server
- * known to need an update is read nothing of its apps, so its page shows
- * that it needs one. Resolves once the read has answered or failed, and
- * never rejects: the page's own queries hold each failure. A loader starts
- * this without waiting on it, so its page shows the home screen at once and
- * the apps once read; only Home's waits, a moment, the first time
- * ({@link readSetUpAppsWaitingTheFirstTime}).
+ * needs and, alongside, the apps set up on it. A server known to need an
+ * update is read nothing of its apps, and one found to need it stops their
+ * read, retry and all: its page shows only that it needs one
+ * ({@link useSetUpAppsReading}). Resolves once the apps are read, or their
+ * read has failed or stopped, and never rejects: the page's own queries hold
+ * each failure. A loader starts this without waiting on it, so its page shows
+ * the home screen at once and the apps once read; only Home's waits, a
+ * moment, the first time ({@link readSetUpAppsWaitingTheFirstTime}).
  */
 const readSetUpAppsUnlessServerNeedsUpdate = async (
   queryClient: QueryClient,
   runAuthed: RunAuthed
 ): Promise<void> => {
-  const serverHasWhatTheLauncherNeeds = await queryClient
-    .query(serverSupportQueryOptions(runAuthed))
-    .then(
-      (hasIt): boolean | undefined => hasIt,
-      () => undefined
-    )
-  if (serverHasWhatTheLauncherNeeds === false) return
-  await queryClient.query(setUpAppsQueryOptions(runAuthed)).catch(() => undefined)
+  const serverSupport = serverSupportQueryOptions(runAuthed)
+  if (queryClient.getQueryData(serverSupport.queryKey) === false) return
+  const setUpAppsRead = queryClient.query(setUpAppsQueryOptions(runAuthed)).catch(() => undefined)
+  const serverHasWhatTheLauncherNeeds = await queryClient.query(serverSupport).then(
+    (hasIt): boolean | undefined => hasIt,
+    () => undefined
+  )
+  if (serverHasWhatTheLauncherNeeds === false) {
+    await queryClient.cancelQueries({ queryKey: SET_UP_APPS_QUERY_KEY })
+  }
+  await setUpAppsRead
 }
 
 /**
@@ -99,6 +103,7 @@ const readSetUpAppsUnlessServerNeedsUpdate = async (
  * tiles need that read, so a Home drawn before it is a header over "Reading
  * the apps set up on your server…" that the tiles replace a moment later;
  * waiting this long keeps the loading screen up until the tiles can be drawn.
+ * Going to Home first from Settings holds Settings up for that second instead.
  * A read slower than this gets that line after all, with Settings in reach.
  */
 const FIRST_READ_WAIT = Duration.seconds(1)
@@ -131,6 +136,9 @@ type SetUpAppsReading = Data.TaggedEnum<{
   Unread: { readonly failure: Option.Option<unknown> }
 }>
 const SetUpAppsReading = Data.taggedEnum<SetUpAppsReading>()
+
+/** The apps, still being read. */
+const STILL_UNREAD = SetUpAppsReading.Unread({ failure: Option.none() })
 
 /** The apps set up, when they have been read. */
 const setUpAppsOf: (reading: SetUpAppsReading) => Option.Option<readonly SetUpApp[]> =
@@ -170,16 +178,18 @@ interface SetUpAppsOnPage {
 
 /**
  * The apps set up on the signed-in server, as far as they are read: none,
- * read nothing, on a server known to need an update, and unread while
- * whether it does is still being read. A read that fails after one
- * succeeded keeps what that one read.
+ * read nothing, on a server known to need an update. Until whether it does
+ * is first read, they are unread, whatever their own read has answered: a
+ * server that turns out to need an update must not be said to have failed,
+ * nor have apps its list doesn't name taken off its home screen. A read that
+ * fails after one succeeded keeps what that one read.
  */
 const useSetUpAppsReading = (): SetUpAppsOnPage => {
   const serverSupport = useServerHasWhatTheLauncherNeeds()
   const needsUpdate = serverSupport.data === false
   const query = useQuery({
     ...setUpAppsQueryOptions(useRunAuthed()),
-    enabled: !serverSupport.isPending && !needsUpdate,
+    enabled: !needsUpdate,
   })
   // A read again after a failure clears the failure while it reads: the
   // last one stays on the page until a read answers. Once one has, a later
@@ -187,11 +197,13 @@ const useSetUpAppsReading = (): SetUpAppsOnPage => {
   const [lastFailure, setLastFailure] = useState<unknown>(null)
   const failureToKeep = query.data === undefined ? (query.error ?? lastFailure) : null
   if (failureToKeep !== lastFailure) setLastFailure(failureToKeep)
-  const reading = setUpAppsReadingOf({
-    needsUpdate,
-    setUpApps: Option.fromNullable(query.data),
-    failure: Option.fromNullable(failureToKeep),
-  })
+  const reading = serverSupport.isFetched
+    ? setUpAppsReadingOf({
+        needsUpdate,
+        setUpApps: Option.fromNullable(query.data),
+        failure: Option.fromNullable(failureToKeep),
+      })
+    : STILL_UNREAD
   return {
     reading,
     isReading: query.isFetching,
