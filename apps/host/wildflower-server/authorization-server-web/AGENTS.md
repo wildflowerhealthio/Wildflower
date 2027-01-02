@@ -60,8 +60,8 @@ Security Policy (below).
   `GET /Patient?_id=a,b&_count=2`), once for as long as the page is open, so
   each has a named row on the checklist even beyond the first 20. One the
   search answers without is marked "not found on this server" and no sign-in
-  is for them; when the search fails the card says it couldn't read the
-  names. The consent itself is read again on window focus: the card keeps
+  is for them, nor for one the search hasn't answered for yet; when the
+  search fails the card says it couldn't read the names. The consent itself is read again on window focus: the card keeps
   only what was chosen on it, so a grant revoked meanwhile takes its patients
   out of what Allow sends. Once decided, it leaves for the
   callback the decision's answer carries, only an http(s) one
