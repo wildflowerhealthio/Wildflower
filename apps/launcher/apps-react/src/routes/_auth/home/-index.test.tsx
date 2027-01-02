@@ -1382,6 +1382,14 @@ describe('opening an app in this tab', () => {
     fireEvent.click(screen.getByRole('link', { name }), click)
   }
 
+  /** The page leaves into the back-forward cache, then is brought back from it. */
+  const leaveAndComeBack = (): void => {
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    })
+  }
+
   /** Waits until Home has done all it does with an answer already given. */
   const answersTaken = (): Promise<void> =>
     act(async () => {
@@ -1631,6 +1639,39 @@ describe('opening an app in this tab', () => {
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
     })
     expect(isPressed('Wildflower Server Docs')).toBe(false)
+  })
+
+  test('leaves Home’s own requests alone when Home is back from the back-forward cache, its app’s page having loaded', async () => {
+    const { answerLaunch, tabLog } = await homeWithLaunchesPending()
+    tap(SERVER_DOCS.name)
+    await answerLaunch(mintedLaunch('first'))
+    await waitFor(() => {
+      expect(tabLog).toHaveLength(2)
+    })
+
+    leaveAndComeBack()
+
+    expect([tabLog, isPressed(SERVER_DOCS.name)]).toEqual([
+      ['launch Wildflower Server Docs for no patient', `go ${launchUrlOf(SERVER_DOCS, 'first')}`],
+      false,
+    ])
+  })
+
+  test('opens nothing for a launch still waiting on the server when Home was left and come back to', async () => {
+    const { answerLaunch, tabLog } = await homeWithLaunchesPending()
+    tap(SERVER_DOCS.name)
+    await waitFor(() => {
+      expect(tabLog).toHaveLength(1)
+    })
+
+    leaveAndComeBack()
+    await answerLaunch(mintedLaunch())
+    await answersTaken()
+
+    expect([tabLog, isPressed(SERVER_DOCS.name)]).toEqual([
+      ['launch Wildflower Server Docs for no patient'],
+      false,
+    ])
   })
 
   test('is not pressed when the app opens in a new tab, nor is a bookmark’s', async () => {

@@ -167,9 +167,12 @@ the host runs, in
     its tab, for the patient it shows as picked (`-launching-entry.ts`):
     another launch here, another pick, leaving Home, or its return from the
     back-forward cache drops the launch on its way, which then neither moves
-    the tab nor says anything; a page already loading is stopped, and the
-    page's other requests with it. A launch into a new tab neither drops one
-    here nor is dropped. Should the page not leave after all (Stop, or a phone
+    the tab nor says anything. Unless Home has left and come back, an app's page
+    already loading is stopped, and Home's other requests with it; Safari stops
+    only a page on the launcher's own site, so an app on another site can still
+    open there. A launch into a new tab neither drops one here nor is dropped
+    with it, but fails if it is still waiting on the server at such a stop.
+    Should the page not leave after all (Stop, or a phone
     opening the page in its own app), the tile stays pressed, and can be
     tapped again. A bookmark is a plain link. Above the tiles, unless
     arranging, Home asks who apps are opened for (`-launch-patient-picker.tsx`,
