@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { type FhirR4ResourcesRouterContext } from '@wildflowerhealthio/fhir-r4-react'
 import { buildSmartRouterContext, type SmartRuntime } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { LoadingLine, SmartHandshakeGate, TitledColumn } from '@wildflowerhealthio/smart-app-react'
+import { LoadingLine, SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
 import { SyntheticDataScreen } from '@wildflowerhealthio/synthetic-data-react'
 import { type JSX, useMemo } from 'react'
 
@@ -77,9 +77,8 @@ const SyntheticDataApp = ({ context, serverUrl }: SyntheticDataAppProps): JSX.El
 }
 
 /**
- * The redirect-target app, in its titled column: completes the SMART
- * handshake, then mounts the loader against the FHIR server it was granted a
- * token for.
+ * The redirect-target app: completes the SMART handshake, then mounts the
+ * loader against the FHIR server it was granted a token for.
  *
  * @remarks
  * The handshake finishes before the router is built, because the router
@@ -94,11 +93,9 @@ const SyntheticDataApp = ({ context, serverUrl }: SyntheticDataAppProps): JSX.El
  * env without asking.
  */
 const App = (): JSX.Element => (
-  <TitledColumn app="syntheticData">
-    <SmartHandshakeGate connecting={<LoadingLine />}>
-      {(runtime) => <ConnectedSyntheticDataApp runtime={runtime} />}
-    </SmartHandshakeGate>
-  </TitledColumn>
+  <SmartHandshakeGate connecting={<LoadingLine />}>
+    {(runtime) => <ConnectedSyntheticDataApp runtime={runtime} />}
+  </SmartHandshakeGate>
 )
 
 /** {@link SyntheticDataApp} over a completed handshake's `runtime`, on the page's one `QueryClient`. */

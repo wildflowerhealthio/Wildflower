@@ -94,6 +94,20 @@ afterEach(() => {
 })
 
 describe('App', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
+  it('should draw the loading line alone while the handshake is still connecting', () => {
+    // Arrange
+    handshakeMock.mockReturnValue(SmartHandshake.Connecting())
+
+    // Act
+    renderApp()
+
+    // Assert — no title or wrapper of its own: those are the app root's
+    // titled column, where the launch page's line already was
+    const loadingLine = screen.getByText('Loading…')
+    expect(loadingLine.parentElement?.childElementCount).toBe(1)
+    expect(loadingLine.parentElement?.parentElement).toBe(document.body)
+  })
+
   it('should open the patient picker when the launch names no patient, reading no record', async () => {
     // Arrange
     handshakeMock.mockReturnValue(SmartHandshake.Ready({ connection: server.connectionFor(null) }))
@@ -137,7 +151,6 @@ describe('App', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     // Assert
     expect(await screen.findByRole('heading', { name: 'Workout A' })).toBeDefined()
-    expect(screen.getByRole('heading', { name: 'Wildflower Strength', level: 1 })).toBeDefined()
     expect(currentRoute()).toBe(`patients/${PATIENT_ID}/today`)
     expect(window.history.length).toBe(historyLength)
   })

@@ -2,12 +2,12 @@
  * The page under the app's title. Colours and spacing read from the Tundra
  * design tokens (`--color-*`, `--space-*`) that `tundra-css` +
  * `react-tundraish` define globally; the column and the title are
- * `smart-app-react`'s `TitledColumn`. The viewer's own layout (panel beside
- * the chart from 900px) is `plots-react`'s `PlotsLayout`. Dark mode needs no
- * rule here — every token flips with `:root[data-color-scheme='dark']`.
+ * `SmartAppRoot`'s. The viewer's own layout (panel beside the chart from
+ * 900px) is `plots-react`'s `PlotsLayout`. Dark mode needs no rule here —
+ * every token flips with `:root[data-color-scheme='dark']`.
  */
 
-/* Whose record is open, close under the title. */
+/* Whose record is open, close under the title, with the page below it. */
 .patient-line {
   margin-bottom: var(--space-9);
 }

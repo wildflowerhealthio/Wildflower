@@ -5,7 +5,6 @@ import {
   LoadingLine,
   type SmartAppPage,
   SmartHandshakeGate,
-  TitledColumn,
 } from '@wildflowerhealthio/smart-app-react'
 import { type JSX, useState } from 'react'
 
@@ -50,12 +49,11 @@ function StrengthRouter({ page, runtime }: StrengthRouterProps): JSX.Element {
 }
 
 /**
- * The redirect-target app, in its titled column: completes the SMART
- * handshake and then hands the page to its router: the patient picker at
- * `/patients`, one lifter's Today, Plan and Workouts under
- * `/patients/$patientId`, and every patient's workouts at `/workouts`. The
- * callback lands on `/`, which opens the route the launch started on, else
- * its patient's page, else the picker.
+ * The redirect-target app: completes the SMART handshake and then hands the
+ * page to its router: the patient picker at `/patients`, one lifter's
+ * Today, Plan and Workouts under `/patients/$patientId`, and every patient's
+ * workouts at `/workouts`. The callback lands on `/`, which opens the route
+ * the launch started on, else its patient's page, else the picker.
  *
  * @remarks
  * The token exchange (`useSmartHandshake`) is a TanStack Query on the page's
@@ -64,11 +62,9 @@ function StrengthRouter({ page, runtime }: StrengthRouterProps): JSX.Element {
  * client, and read and write through the runtime the handshake builds.
  */
 const App = ({ page }: AppProps): JSX.Element => (
-  <TitledColumn app="strength">
-    <SmartHandshakeGate connecting={<LoadingLine />}>
-      {(runtime) => <StrengthRouter page={page} runtime={runtime} />}
-    </SmartHandshakeGate>
-  </TitledColumn>
+  <SmartHandshakeGate connecting={<LoadingLine />}>
+    {(runtime) => <StrengthRouter page={page} runtime={runtime} />}
+  </SmartHandshakeGate>
 )
 
 export { App, type AppProps, StrengthRouter, type StrengthRouterProps }

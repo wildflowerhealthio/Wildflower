@@ -7,7 +7,7 @@ import { NoPageCard } from '@wildflowerhealthio/smart-app-react'
  * one patient's rules, a rule's days and a day's values under
  * `/patients/$patientId`, every patient's `/rules`, and for a path none of
  * them names, the no-page card. Every page is drawn under the app's title,
- * which `App`'s `TitledColumn` holds.
+ * in the titled column `SmartAppRoot` draws the app in.
  */
 const Route = createRootRouteWithContext<SmartRouterContext>()({
   notFoundComponent: NoPageCard,

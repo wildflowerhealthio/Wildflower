@@ -1,19 +1,22 @@
 import { HttpClient, HttpClientResponse } from '@effect/platform'
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import type * as SmartModule from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
   buildSmartRouterContext,
   decodeFhirBaseUrl,
+  RootArrival,
   SmartConnection,
   smartRuntimeFor,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import { SignInLandingContext } from '@wildflowerhealthio/smart-app-react'
 import { Snapshot, type SnapshotFile } from '@wildflowerhealthio/synthetic-data-core-js'
 import { DateTime, Effect, Either, Layer, Option, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { SyntheticDataApp } from './app.tsx'
+import { App, SyntheticDataApp } from './app.tsx'
 import { PUBLISHED_SNAPSHOT_ADDRESS, SYNTHETIC_DATA_SCOPE } from './config.ts'
 
 /**
@@ -92,6 +95,42 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+// `App` alone is shown connecting: its exchange needs a browser redirect.
+vi.mock('@wildflowerhealthio/fhir-r4-react/smart', async (importOriginal) => {
+  const actual = await importOriginal<typeof SmartModule>()
+  return {
+    ...actual,
+    useSmartHandshake: () => actual.SmartHandshake.Connecting(),
+    useRedirectToRootOnFailure: (): void => undefined,
+  }
+})
+
+describe('App', () => {
+  it('should draw the loading line alone while the handshake is still connecting', () => {
+    // Act
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SignInLandingContext
+          value={{
+            arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz', iss: Option.none() }),
+            registration: { clientId: 'synthetic-data', scope: SYNTHETIC_DATA_SCOPE },
+            appRootRedirectUri: `${window.location.origin}/`,
+            onSignedIn: () => undefined,
+          }}
+        >
+          <App />
+        </SignInLandingContext>
+      </QueryClientProvider>
+    )
+
+    // Assert — no title or wrapper of its own: those are the app root's
+    // titled column, where the launch page's line already was
+    const loadingLine = screen.getByText('Loading…')
+    expect(loadingLine.parentElement?.childElementCount).toBe(1)
+    expect(loadingLine.parentElement?.parentElement).toBe(document.body)
+  })
 })
 
 describe('SyntheticDataApp', () => {

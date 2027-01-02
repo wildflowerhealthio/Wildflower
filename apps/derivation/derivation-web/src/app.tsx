@@ -5,7 +5,6 @@ import {
   LoadingLine,
   type SmartAppPage,
   SmartHandshakeGate,
-  TitledColumn,
 } from '@wildflowerhealthio/smart-app-react'
 import { type JSX, useState } from 'react'
 
@@ -40,20 +39,18 @@ function DerivationRouter({ page, runtime }: DerivationRouterProps): JSX.Element
 }
 
 /**
- * The redirect-target app, in its titled column: completes the SMART
- * handshake and then hands the page to its router: the patient picker at
- * `/patients`, one patient's rules under `/patients/$patientId`, a rule's
- * days under `/patients/$patientId/rules/$rule` and one day's values under
+ * The redirect-target app: completes the SMART handshake and then hands the
+ * page to its router: the patient picker at `/patients`, one patient's rules
+ * under `/patients/$patientId`, a rule's days under
+ * `/patients/$patientId/rules/$rule` and one day's values under
  * `/patients/$patientId/rules/$rule/$day`, and every patient's at `/rules`.
  * The callback lands on `/`, which opens the route the launch started on,
  * else its patient's rules, else the picker.
  */
 const App = ({ page }: AppProps): JSX.Element => (
-  <TitledColumn app="derivation">
-    <SmartHandshakeGate connecting={<LoadingLine />}>
-      {(runtime) => <DerivationRouter page={page} runtime={runtime} />}
-    </SmartHandshakeGate>
-  </TitledColumn>
+  <SmartHandshakeGate connecting={<LoadingLine />}>
+    {(runtime) => <DerivationRouter page={page} runtime={runtime} />}
+  </SmartHandshakeGate>
 )
 
 export { App, type AppProps, DerivationRouter, type DerivationRouterProps }

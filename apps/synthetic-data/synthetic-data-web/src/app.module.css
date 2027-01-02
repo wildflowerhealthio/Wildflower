@@ -1,7 +1,7 @@
 /*
  * The loader's page, under the app's title. Colours and spacing read from the
  * Tundra design tokens that `tundra-css` + `react-tundraish` define globally;
- * the column and the title are `smart-app-react`'s `TitledColumn`, and the
+ * the column and the title are `SmartAppRoot`'s, and the
  * loader's own layout is `synthetic-data-react`'s. Dark mode needs no rule
  * here — every token flips with `:root[data-color-scheme='dark']`.
  */

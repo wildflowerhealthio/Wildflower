@@ -15,7 +15,6 @@ import {
   patientQuery,
   ReadFailureLine,
   SmartHandshakeGate,
-  TitledColumn,
   useGrantedScopes,
   usePatientChoice,
 } from '@wildflowerhealthio/smart-app-react'
@@ -34,15 +33,13 @@ import styles from './app.module.css'
  * `?patient=`, else the launch's patient (`connection.launchPatientId`); with
  * neither the page is the `PatientPicker`, "All patients" first. The
  * `PatientChoiceLine` under the title names the choice and goes back to the
- * picker. The title is the `TitledColumn`'s, above the gate, so it shows
- * while the handshake connects and when it fails.
+ * picker. The title is the titled column's, which `SmartAppRoot` draws the
+ * app in, so it shows while the handshake connects and when it fails.
  */
 export const App = (): JSX.Element => (
-  <TitledColumn app="assistant">
-    <SmartHandshakeGate connecting={<LoadingLine />}>
-      {({ connection }) => <AssistantPage connection={connection} />}
-    </SmartHandshakeGate>
-  </TitledColumn>
+  <SmartHandshakeGate connecting={<LoadingLine />}>
+    {({ connection }) => <AssistantPage connection={connection} />}
+  </SmartHandshakeGate>
 )
 
 /**

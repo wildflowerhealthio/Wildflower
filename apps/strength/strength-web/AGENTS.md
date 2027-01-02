@@ -21,7 +21,7 @@ screen or concern:
 - `routes/` — the TanStack file routes (the tree is generated into the
   git-ignored `src/routeTree.gen.ts`). `__root.tsx` holds the no-page card
   (`smart-app-react`'s `NoPageCard`) for a path no route names, and every
-  page sits under the app's title, in `app.tsx`'s `TitledColumn`;
+  page sits under the app's title, in the titled column `SmartAppRoot` draws;
   `index.tsx` is `/`'s redirect; `patients/index.tsx` the picker;
   `workouts/` every patient's workouts. `patients/$patientId/route.tsx` is
   one lifter's page (the patient line, `-patient-status.tsx`, over

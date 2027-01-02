@@ -100,13 +100,26 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('should open the patient picker under the title when the launch names no patient', async () => {
+  it('should draw the loading line alone while the handshake is still connecting', () => {
+    // Arrange
+    handshakeMock.mockReturnValue(SmartHandshake.Connecting())
+
+    // Act
+    renderApp()
+
+    // Assert — no title or wrapper of its own: those are the app root's
+    // titled column, where the launch page's line already was
+    const loadingLine = screen.getByText('Loading…')
+    expect(loadingLine.parentElement?.childElementCount).toBe(1)
+    expect(loadingLine.parentElement?.parentElement).toBe(document.body)
+  })
+
+  it('should open the patient picker when the launch names no patient', async () => {
     launchWithoutPatient()
 
     renderApp()
 
     expect(await screen.findByRole('button', { name: /Ada Lovelace/ })).toBeDefined()
-    expect(screen.getByRole('heading', { level: 1, name: 'Derivation' })).toBeDefined()
     expect(window.location.pathname).toBe('/patients')
   })
 

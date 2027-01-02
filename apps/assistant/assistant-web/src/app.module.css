@@ -1,10 +1,10 @@
 /*
  * The page under the app's title. Spacing reads from the Tundra design tokens
  * (`--space-*`) that `tundra-css` + `react-tundraish` define globally; the
- * column and the title are `smart-app-react`'s `TitledColumn`.
+ * column and the title are `SmartAppRoot`'s.
  */
 
-/* Whose record is open, close under the title. */
+/* Whose record is open, close under the title, with the page below it. */
 .patient-line {
   margin-bottom: var(--space-9);
 }
