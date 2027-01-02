@@ -70,24 +70,32 @@ const sharedReferenceOf = (
   )
 
 /**
- * The record each shared reference the copies of one record hold is settled
- * on, by `LogicalReference.key`: the one record its copies mean by it
- * ({@link contenderMeantBy}). A copy that means none has no say. A reference
- * its copies mean different records by, or none of them means any by, is
- * absent.
+ * The record each shared reference the copy of `fileSetId` holds is settled
+ * on, by `LogicalReference.key`: the one record the copies of its record
+ * mean by it ({@link contenderMeantBy}). A copy that means none has no say.
+ * A reference none of them means any by is absent. So is one they mean
+ * different records by, unless no file set holds any of those
+ * (`FileSetMember.isImplied`): the copies are one source record naming one
+ * person, each file set has its own record of whom it names, and the copy
+ * is settled on its own.
  *
  * @param copies - The file-set records of one record
  */
 const settledByLogicalReference = (
   contendersByLogicalReference: ContendersByLogicalReference,
-  copies: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
+  copies: Arr.NonEmptyReadonlyArray<FileSetRecord.Type>,
+  fileSetId: FileSetId.Type<FormatKind>
 ): HashMap.HashMap<LogicalReference.Key, IncomingRecord.Type> => {
   const meantByCopies = copies.flatMap((copy) =>
     Arr.filterMap(ResourceReferences.collect(IncomingResource.resourceOf(copy)), ({ reference }) =>
       Option.flatMap(
         sharedReferenceOf(contendersByLogicalReference, reference),
         ({ key, contenders }) =>
-          Option.map(contenderMeantBy(copy.fileSetId, contenders), (meant) => ({ key, meant }))
+          Option.map(contenderMeantBy(copy.fileSetId, contenders), (meant) => ({
+            key,
+            meant,
+            isOfThisCopy: copy.fileSetId === fileSetId,
+          }))
       )
     )
   )
@@ -95,14 +103,22 @@ const settledByLogicalReference = (
     Arr.filterMap(
       groupInOrder(meantByCopies, ({ key }) => key),
       ({ key, items }) =>
-        Option.map(
+        pipe(
           onlyElement(
             Arr.dedupeWith(
               Arr.map(items, ({ meant }) => meant),
               RecordKeyed.sameKey
             )
           ),
-          (settledOn) => [key, settledOn] as const
+          Option.orElse(() =>
+            items.every(({ meant }) => FileSetMember.isImplied(meant))
+              ? Option.map(
+                  Arr.findFirst(items, ({ isOfThisCopy }) => isOfThisCopy),
+                  ({ meant }) => meant
+                )
+              : Option.none()
+          ),
+          Option.map((settledOn) => [key, settledOn] as const)
         )
     )
   )
@@ -115,7 +131,8 @@ const settledByLogicalReference = (
  * literal, and keeps its `type`, `identifier` and `display`. A record
  * several file sets bring is put on the one record its copies mean, a copy
  * that means none having no say. A reference no copy means any record by is
- * left as it is, and so is one they mean different records by.
+ * left as it is, and so is one they mean different records by when a file
+ * set holds any of those ({@link settledByLogicalReference}).
  *
  * @param sharedIdentifiers - The identifiers several records of the import
  *   share (`sharedIdentifiersAmong`)
@@ -132,6 +149,11 @@ const settledByLogicalReference = (
  *
  * Every copy of a record is asked, not the one that prevails alone, so
  * which files are newer, or picked first, never decides whose a record is.
+ * Two captures of one prescription that each name its prescriber by a
+ * printed name are the exception: each has an implied Practitioner of its
+ * own, both are the one doctor the prescription names, and the record
+ * references the one its prevailing copy names. Left unsettled, it
+ * referenced neither, so neither doctor was written.
  *
  * It is done here, on each file set's own record and before anything reads
  * a reference, since only here is it known which file set states a
@@ -149,17 +171,19 @@ const settleSharedIdentifierReferences = (
         [LogicalReference.key(logicalReference), contenders] as const
     )
   )
-  const settledByRecord: HashMap.HashMap<
+  const copiesByRecord: HashMap.HashMap<
     RecordKey.Type,
-    HashMap.HashMap<LogicalReference.Key, IncomingRecord.Type>
+    Arr.NonEmptyReadonlyArray<FileSetRecord.Type>
   > = HashMap.fromIterable(
     groupInOrder(fileSetRecords, RecordKeyed.keyOf).map(
-      ({ key, items: copies }) =>
-        [key, settledByLogicalReference(contendersByLogicalReference, copies)] as const
+      ({ key, items: copies }) => [key, copies] as const
     )
   )
   return fileSetRecords.map((fileSetRecord) => {
-    const settled = HashMap.get(settledByRecord, RecordKeyed.keyOf(fileSetRecord)).pipe(
+    const settled = HashMap.get(copiesByRecord, RecordKeyed.keyOf(fileSetRecord)).pipe(
+      Option.map((copies) =>
+        settledByLogicalReference(contendersByLogicalReference, copies, fileSetRecord.fileSetId)
+      ),
       Option.getOrElse(() => HashMap.empty<LogicalReference.Key, IncomingRecord.Type>())
     )
     return HashMap.isEmpty(settled)

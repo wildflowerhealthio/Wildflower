@@ -1487,7 +1487,12 @@ each candidate graded once. Suggest gives each record its plan entry.
   named, leaves its reference as it is, naming none. Every file-set record
   of a record is asked, one that means none having no say: a reference
   they mean different records by is left as it is in them all, so which
-  file is newer or picked first never decides whose a record is.
+  file is newer or picked first never decides whose a record is. Unless no
+  file set holds any of those records: two captures of one prescription
+  that each name its prescriber by a printed name each have an implied
+  Practitioner, both the one doctor the prescription names, and each
+  file-set record is settled on its own, so the record references the one
+  its prevailing file-set record names and the other is not written.
 - **`locateReferences(carriedIdentifiers, recordKeyIndex, records)`** (`locate-references.ts`) —
   the `RecordReferences` of an import, in one pass, from its records;
   only `groupFileSetRecords` calls it. **`carriedIdentifiersAmong(records)`** decides once per

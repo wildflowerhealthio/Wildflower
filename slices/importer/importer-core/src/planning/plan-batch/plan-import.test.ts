@@ -408,6 +408,63 @@ describe('planImport', () => {
     ])
   })
 
+  it('should write a prescription two captures bring on the doctor one of them names by a printed name, and leave the other capture’s doctor unreferenced, asking nobody', async () => {
+    // Arrange
+    const fileSetRecords = await Effect.runPromise(
+      placedFileSetRecordsOf(
+        { sourceFileFormat },
+        await decodedOfFileSets(
+          ['first.test', 'second.test'].map((fileName) => ({
+            fileName,
+            records: [
+              recordOf('rx-1', prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' })),
+            ],
+          }))
+        )
+      )
+    )
+
+    // Act
+    const { result } = await runAgainst(
+      planImport(
+        fileSetRecords,
+        FindCandidates.findCandidatesOnServer,
+        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+      ),
+      []
+    )
+
+    // Assert
+    const practitioners = result.entries.filter(
+      (entry) => IncomingResource.resourceTypeOf(entry) === 'Practitioner'
+    )
+    const referrersOf = (entry: PlanEntry.Type): number =>
+      RecordReferences.referrersOf(result.recordReferences, RecordKeyed.keyOf(entry)).length
+    const { resources: written } = await Effect.runPromise(
+      importFileSetRecordsWithSuggestions(
+        fileSetRecords,
+        FindCandidates.nothingFound,
+        FindExternalReferenceTargets.nothingFound
+      )
+    )
+    const writtenDoctorLiterals = written
+      .filter(({ resourceType }) => resourceType === 'Practitioner')
+      .map(({ id }) => `Practitioner/${id}`)
+    expect({
+      referrersOfEachDoctor: practitioners.map(referrersOf),
+      questions: result.samePersonQuestions.length,
+      writtenDoctors: writtenDoctorLiterals.length,
+      requestersWritten: written.flatMap((resource) =>
+        resource.resourceType === 'MedicationRequest' ? [resource.requester?.reference] : []
+      ),
+    }).toEqual({
+      referrersOfEachDoctor: [0, 1],
+      questions: 0,
+      writtenDoctors: 1,
+      requestersWritten: writtenDoctorLiterals,
+    })
+  })
+
   it('should find everything a first import wrote the same as existing on a re-import, references and all', async () => {
     // Arrange
     const decoded = decodedOf([

@@ -14,8 +14,10 @@ import { patientsWrittenBy, writtenBy } from '../../testing/combined-records.tes
 import {
   detached,
   fileSetRecordOf,
+  NAMES,
   observationWire,
   OTHER_SOURCE,
+  prescriptionWire,
   SOURCE,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
@@ -98,8 +100,8 @@ const resultByHealthCard = (
 const labResult = resultByHealthCard('a1c', LAB)
 const clinicResult = resultByHealthCard('ferritin', CLINIC)
 
-/** The batch-scoped key of the record each of `holders`' `subject` names among `fileSetRecords`; `null` for one that names none. */
-const subjectsNamedAmong = (
+/** The batch-scoped key of the record each of `holders` names among `fileSetRecords`, by its `subject` or its `requester`; `null` for one that names none. */
+const recordsNamedAmong = (
   fileSetRecords: readonly FileSetRecord.Type[],
   holders: readonly FileSetRecord.Type[]
 ): readonly (string | null)[] => {
@@ -154,7 +156,7 @@ describe('groupFileSetRecords, a reference by an identifier several records shar
     const fileSetRecords = [labTyra, clinicTyra, labResult, clinicResult]
 
     // Act
-    const named = subjectsNamedAmong(fileSetRecords, [labResult, clinicResult])
+    const named = recordsNamedAmong(fileSetRecords, [labResult, clinicResult])
 
     // Assert
     expect(named).toEqual([`${LAB}/tyra`, `${CLINIC}/tyra`])
@@ -165,7 +167,7 @@ describe('groupFileSetRecords, a reference by an identifier several records shar
     const fileSetRecords = [impliedTyra, clinicNadia, labResult]
 
     // Act
-    const named = subjectsNamedAmong(fileSetRecords, [labResult])
+    const named = recordsNamedAmong(fileSetRecords, [labResult])
 
     // Assert
     expect(named).toEqual([`${LAB}/a1c#placeholder`])
@@ -177,7 +179,7 @@ describe('groupFileSetRecords, a reference by an identifier several records shar
     const fileSetRecords = [clinicTyra, impliedTyra, labResult, elsewhere]
 
     // Act
-    const named = subjectsNamedAmong(fileSetRecords, [labResult, elsewhere])
+    const named = recordsNamedAmong(fileSetRecords, [labResult, elsewhere])
 
     // Assert
     expect(named).toEqual([`${LAB}/a1c#placeholder`, `${CLINIC}/tyra`])
@@ -204,7 +206,7 @@ describe('groupFileSetRecords, a reference by an identifier several records shar
     const fileSetRecords = [labTyraKeyedByHealthCard, clinicNadia, impliedElsewhere, elsewhere]
 
     // Act
-    const named = subjectsNamedAmong(fileSetRecords, [elsewhere])
+    const named = recordsNamedAmong(fileSetRecords, [elsewhere])
 
     // Assert
     expect(named).toEqual([null])
@@ -217,8 +219,8 @@ describe('groupFileSetRecords, a reference by an identifier several records shar
 
     // Act
     const named = [
-      subjectsNamedAmong([labTyra, clinicNadia, inLab, inOther], [inLab]),
-      subjectsNamedAmong([inOther, clinicNadia, labTyra, inLab], [inLab]),
+      recordsNamedAmong([labTyra, clinicNadia, inLab, inOther], [inLab]),
+      recordsNamedAmong([inOther, clinicNadia, labTyra, inLab], [inLab]),
     ]
 
     // Assert
@@ -232,8 +234,8 @@ describe('groupFileSetRecords, a reference by an identifier several records shar
 
     // Act
     const named = [
-      subjectsNamedAmong([labTyra, clinicNadia, inLab, inClinic], [inLab]),
-      subjectsNamedAmong([clinicNadia, labTyra, inClinic, inLab], [inLab]),
+      recordsNamedAmong([labTyra, clinicNadia, inLab, inClinic], [inLab]),
+      recordsNamedAmong([clinicNadia, labTyra, inClinic, inLab], [inLab]),
     ]
 
     // Assert
@@ -247,7 +249,7 @@ describe('groupFileSetRecords, a reference by an identifier several records shar
     const fileSetRecords = [labTyra, clinicTyra, clinicNadia, elsewhere, secondInClinic]
 
     // Act
-    const named = subjectsNamedAmong(fileSetRecords, [elsewhere, secondInClinic])
+    const named = recordsNamedAmong(fileSetRecords, [elsewhere, secondInClinic])
 
     // Assert
     expect(named).toEqual([null, null])
@@ -283,7 +285,7 @@ describe('groupFileSetRecords, a reference by an identifier several records shar
     const fileSetRecords = [labTyra, clinicTyra, prescription, fill]
 
     // Act
-    const named = subjectsNamedAmong(fileSetRecords, [prescription, fill])
+    const named = recordsNamedAmong(fileSetRecords, [prescription, fill])
 
     // Assert
     expect(named).toEqual([`${CLINIC}/tyra`, `${CLINIC}/tyra`])
@@ -319,6 +321,63 @@ describe('groupFileSetRecords, a reference by an identifier several records shar
     expect(records.map(IncomingResource.resourceOf)).toEqual(
       fileSetRecords.map(IncomingResource.resourceOf)
     )
+  })
+})
+
+describe('groupFileSetRecords, a prescription two captures bring, each naming its prescriber by a printed name', () => {
+  const OLDER = 'older.har'
+  const NEWER = 'newer.har'
+  const PRINTED_NAME = { system: NAMES, value: 'Dr. Brown' }
+
+  /** The Practitioner the capture `fileName` implies for Dr. Brown's printed name: no source record id, so each capture has its own. */
+  const doctorNamedIn = (fileName: string): FileSetRecord.Type =>
+    fileSetRecordOf(
+      detached({
+        resourceType: 'Practitioner',
+        identifier: [PRINTED_NAME],
+        name: [{ text: 'Dr. Brown' }],
+      }),
+      'dr-brown#placeholder',
+      fileName,
+      { isImplied: true, sourceRecordId: Option.none() }
+    )
+
+  /** The prescription keyed by `value` as the capture `fileName` brings it, its requester Dr. Brown by printed name. */
+  const prescriptionIn = (value: string, fileName: string): FileSetRecord.Type =>
+    fileSetRecordOf(detached(prescriptionWire(value, PRINTED_NAME)), value, fileName)
+
+  it('should name, from both copies, the doctor the capture of the copy that prevails names', () => {
+    // Arrange
+    const inOlder = prescriptionIn('rx-1', OLDER)
+    const inNewer = prescriptionIn('rx-1', NEWER)
+    const doctors = [doctorNamedIn(OLDER), doctorNamedIn(NEWER)]
+
+    // Act
+    const named = [
+      recordsNamedAmong([...doctors, inOlder, inNewer], [inOlder, inNewer]),
+      recordsNamedAmong([...doctors.toReversed(), inNewer, inOlder], [inOlder, inNewer]),
+    ]
+
+    // Assert
+    expect(named).toEqual([
+      [`${NEWER}/dr-brown#placeholder`, `${NEWER}/dr-brown#placeholder`],
+      [`${OLDER}/dr-brown#placeholder`, `${OLDER}/dr-brown#placeholder`],
+    ])
+  })
+
+  it('should keep a prescription only one capture brings on that capture’s doctor', () => {
+    // Arrange
+    const shared = [prescriptionIn('rx-1', OLDER), prescriptionIn('rx-1', NEWER)]
+    const onlyInOlder = prescriptionIn('rx-2', OLDER)
+
+    // Act
+    const named = recordsNamedAmong(
+      [doctorNamedIn(OLDER), doctorNamedIn(NEWER), ...shared, onlyInOlder],
+      [onlyInOlder]
+    )
+
+    // Assert
+    expect(named).toEqual([`${OLDER}/dr-brown#placeholder`])
   })
 })
 
