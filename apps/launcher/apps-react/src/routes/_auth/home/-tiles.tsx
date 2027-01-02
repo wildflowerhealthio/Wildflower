@@ -84,11 +84,13 @@ const tileLabelOf: (homeTile: HomeTile) => string = HomeTile.$match({
 const LaunchLink = ({
   entryKey,
   setUpApp,
+  launching,
   launchApp,
   children,
 }: {
   readonly entryKey: string
   readonly setUpApp: SetUpApp
+  readonly launching: boolean
   readonly launchApp: (setUpApp: SetUpApp, place: LaunchPlace) => void
   readonly children: ReactNode
 }): JSX.Element => {
@@ -102,7 +104,10 @@ const LaunchLink = ({
     <Link
       to="/home/launch/$id"
       params={{ id: entryKey }}
-      className={tileStyles['tiles__face']}
+      className={cn(
+        tileStyles['tiles__face'],
+        launching ? tileStyles['tiles__face--launching'] : null
+      )}
       aria-label={setUpApp.name}
       title={setUpApp.name}
       rel="nofollow noreferrer"
@@ -124,6 +129,13 @@ interface SortableHomeTileProps {
    * and a "×" badge removes the tile from the home screen.
    */
   readonly editing: boolean
+  /**
+   * Whether this tab is opening the tile's app, which keeps the tile pressed.
+   * Never so for a bookmark: the browser follows its link, and may leave Home
+   * on screen (a download, a page a phone opens in its own app) without
+   * telling the page.
+   */
+  readonly launching: boolean
   /** Opens an app here or in a new tab, per the click (see {@link launchPlaceFor}). */
   readonly launchApp: (setUpApp: SetUpApp, place: LaunchPlace) => void
   /** Takes the entry found by `entryKey` off the home screen; an app stays set up on the server. */
@@ -149,6 +161,7 @@ interface SortableHomeTileProps {
 const SortableHomeTile = ({
   homeTile,
   editing,
+  launching,
   launchApp,
   removeFromHomeScreen,
 }: SortableHomeTileProps): JSX.Element => {
@@ -182,7 +195,12 @@ const SortableHomeTile = ({
       </a>
     )),
     Match.tag('AppTile', ({ setUpApp }) => (
-      <LaunchLink entryKey={entryKey} setUpApp={setUpApp} launchApp={launchApp}>
+      <LaunchLink
+        entryKey={entryKey}
+        setUpApp={setUpApp}
+        launching={launching}
+        launchApp={launchApp}
+      >
         <HomeTileFace homeTile={homeTile} />
       </LaunchLink>
     )),

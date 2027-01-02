@@ -89,6 +89,7 @@ import {
 } from './-launch-error.ts'
 import { LaunchPatientPicker } from './-launch-patient-picker.tsx'
 import { launchApp, type LaunchContext } from './-launch.ts'
+import { useLaunchingEntry } from './-launching-entry.ts'
 import { focusNextOffer, OfferedApps } from './-offered-apps.tsx'
 import { type LaunchPlace, SortableHomeTile, tileNameOf } from './-tiles.tsx'
 import homeStyles from '../../../styles/apps-home.module.css'
@@ -473,11 +474,15 @@ const HomeTiles = ({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
 
+  const { launchingEntryKey, onLaunchStarted, onLaunchFailed } = useLaunchingEntry()
+
   // A launch goes out for the patient picked above the tiles. One the server
   // refuses as not set up reads the server's list of clients again, which
   // takes the app off the home screen.
   const launchTile = (setUpApp: SetUpApp, place: LaunchPlace): void => {
     const entryKey = HomeScreen.appKeyOf(setUpApp.softwareId)
+    // Home stays on screen over a launch into a new tab, so only one here keeps its tile pressed.
+    if (place === 'here') onLaunchStarted(entryKey)
     const launching =
       place === 'newTab'
         ? launchInNewTab({ runAuthed, launchPatient: pickedPatient }, setUpApp)
@@ -492,6 +497,7 @@ const HomeTiles = ({
           if (problem._tag === 'NotSetUp') {
             void queryClient.invalidateQueries({ queryKey: SET_UP_APPS_QUERY_KEY })
           }
+          onLaunchFailed(entryKey)
           onLaunchResult(Option.some(entryKey))
         },
         onRight: () => {
@@ -634,6 +640,7 @@ const HomeTiles = ({
                   key={entryKeyOfHomeTile(homeTile)}
                   homeTile={homeTile}
                   editing={editing}
+                  launching={Option.contains(launchingEntryKey, entryKeyOfHomeTile(homeTile))}
                   launchApp={launchTile}
                   removeFromHomeScreen={removeFromHomeScreen}
                 />
