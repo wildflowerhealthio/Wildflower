@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { AuthorizationRejected } from '@wildflowerhealthio/authorization-core/smart-client'
-import { Effect, Option } from 'effect'
+import { Effect } from 'effect'
 import { StrictMode, type JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 

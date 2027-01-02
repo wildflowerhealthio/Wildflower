@@ -2,7 +2,11 @@ import { insecureTargetReason } from '@wildflowerhealthio/authorization-core/sma
 import { AppLandingPage } from '@wildflowerhealthio/branding-react'
 import { withLocalNetworkAccessHint } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { serverPresetGroupsFor } from '@wildflowerhealthio/smart-app-core'
-import { ConnectMenu, IN_PROCESS_SERVER_PRESET_GROUPS } from '@wildflowerhealthio/smart-app-react'
+import {
+  ConnectMenu,
+  ConnectProvider,
+  IN_PROCESS_SERVER_PRESET_GROUPS,
+} from '@wildflowerhealthio/smart-app-react'
 import type { JSX, ReactNode } from 'react'
 
 import type { SignInProblem, SignInStep } from './sign-in.ts'
@@ -108,18 +112,10 @@ function Landing({
       : withLocalNetworkAccessHint(problem.reason, problem.serverUrl, { pageIsSecure })
 
   return (
-    <AppLandingPage app="authorization" aboveFooter={aboveFooter}>
-      <ConnectMenu
-        target="wildflower"
-        presetGroups={PRESET_GROUPS}
-        connect={connect}
-        arrivalProblem={
-          bootSignInProblem === undefined ? undefined : arrivalProblemFor(bootSignInProblem)
-        }
-        chosenServer={chosenServer}
-        // Read once, when the menu mounts: a pick's `?iss=` must not make
-        // the page look newly arrived and start a second sign-in.
-        autoConnect={shouldSignInOnArrival({
+    <ConnectProvider
+      connect={connect}
+      signInOnArrivalTo={
+        shouldSignInOnArrival({
           hasChosenServer: chosenServer !== undefined,
           blockedReason: chosenServer?.blockedReason,
           bootSignInProblem: bootSignInProblem?.reason,
@@ -131,6 +127,7 @@ function Landing({
       <AppLandingPage app="authorization" aboveFooter={aboveFooter}>
         <ConnectMenu
           target="wildflower"
+          presetGroups={PRESET_GROUPS}
           arrivalProblem={
             bootSignInProblem === undefined ? undefined : arrivalProblemFor(bootSignInProblem)
           }

@@ -7,7 +7,7 @@ import {
   type SmartRuntime,
   useRunSmart,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { Effect, Option } from 'effect'
+import { Effect } from 'effect'
 import { StrictMode, useEffect, useState, type JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 

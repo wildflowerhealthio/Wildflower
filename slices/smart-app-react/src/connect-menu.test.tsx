@@ -16,7 +16,8 @@ import {
   serverPresetGroupsFor,
 } from '@wildflowerhealthio/smart-app-core'
 import { Effect, Option } from 'effect'
-import { ConnectMenu } from './connect-menu.tsx'
+import { ConnectMenu, type ConnectMenuProps } from './connect-menu.tsx'
+import { ConnectProvider } from './connect-provider.tsx'
 import { IN_PROCESS_SERVER_PRESET_GROUPS } from './in-process-servers.ts'
 
 // Stub only the launch seam; keep the real `normalizeServerUrl` so the
@@ -373,8 +374,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
     async (group) => {
       const user = userEvent.setup()
       render(
-        <ConnectMenu
-          {...WILDFLOWER_PROPS}
+        <WildflowerMenu
           presetGroups={[
             ...IN_PROCESS_SERVER_PRESET_GROUPS,
             ...serverPresetGroupsFor('wildflower'),
@@ -395,6 +395,13 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
       expect(connectMock.mock.calls).toEqual([[group.address]])
     }
   )
+
+  it('offers no demo server to a caller that passes no preset groups', () => {
+    render(<WildflowerMenu presetGroups={[]} />)
+
+    expect(screen.queryByRole('region', { name: 'Smart Health IT Demo Server' })).toBeNull()
+    expect(screen.getByRole('form', { name: 'Another Wildflower server' })).toBeDefined()
+  })
 
   it('signs in to the normalized form of a free-entry URL', async () => {
     const user = userEvent.setup()

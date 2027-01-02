@@ -3,7 +3,11 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, type RouterHistory } from '@tanstack/react-router'
 import { TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
 import { BrandBar } from '@wildflowerhealthio/branding-react'
-import { type InProcessServer, InProcessServerLine } from '@wildflowerhealthio/smart-app-react'
+import {
+  type InProcessServer,
+  InProcessServerLine,
+  LaunchPage,
+} from '@wildflowerhealthio/smart-app-react'
 import {
   ConsentStatusControl,
   CrashReportingBoundary,

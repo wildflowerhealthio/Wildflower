@@ -5,9 +5,10 @@ The launcher: the web app that manages a Wildflower server, published at
 `session/consented-entry-root.tsx`'s `ConsentedEntryRoot` a `bootApp` that
 redeems any sign-in, or opens a server inside the page, and then calls
 `app-root.tsx`'s `buildAppTree`
-(`RenderAppOptions`). It runs cross-origin to its API server and signs in by
-SMART redirect (`sign-in.ts`), including when opened with a SMART launch, as
-the base opens a server's launcher.
+(`RenderAppOptions`), which resolves once the first route has loaded. It runs
+cross-origin to its API server and signs in by SMART redirect (`sign-in.ts`),
+including when opened with a SMART launch, as the base opens a server's
+launcher.
 
 ## Guardrails
 

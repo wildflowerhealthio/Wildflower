@@ -60,7 +60,7 @@ describe('makeBearerAuthStateStore', () => {
   test('a session on a server that issued no bearer holds the server alone', () => {
     // Arrange — an earlier session's bearer is still held.
     const store = freshStore()
-    store.writeSession({ serverUrl: RUTH_SERVER_URL, bearer: 'tok_earlier' })
+    store.writeSession({ serverUrl: HOPPER_SERVER_URL, bearer: 'tok_earlier' })
 
     // Act
     store.writeSession({ serverUrl: OPEN_SERVER_URL, bearer: undefined })

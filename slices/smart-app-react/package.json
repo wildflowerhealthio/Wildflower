@@ -13,6 +13,10 @@
       "source": "./src/test-helpers.ts",
       "default": "./dist/test-helpers.js"
     },
+    "./connect-menu": {
+      "source": "./src/connect-menu-entry.ts",
+      "default": "./dist/connect-menu.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

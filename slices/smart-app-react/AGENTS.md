@@ -32,11 +32,14 @@ offers the same choices; this package re-exports its preset groups.
   [The servers inside the page](#the-servers-inside-the-page).
 - `ConnectMenu({ target, … })` and its `DEFAULT_SERVER_PRESET_GROUPS` — the
   standalone connect flow. `target: 'fhir-r4'` signs a SMART app in to a FHIR R4
-  base with `redirectToSignIn`; `target: 'wildflower'` hands the Wildflower
-  launcher's own sign-in (`connect`) the picked URL (a Wildflower server's
-  API base, or a preset's URL), and also runs the
-  page's "Sign in to …" row (`chosenServer`) and sign-in on arrival
-  (`autoConnect`). Either target shows the problem the page arrived with
+  base with `redirectToSignIn`; `target: 'wildflower'` hands the picked URL
+  (a Wildflower server's API base, or a preset's URL) to the
+  `ConnectProvider` above it, and also offers the page's "Sign in to …" row
+  (`chosenServer`). Either takes its own `presetGroups`, none for a caller no
+  demo server suits. Also exported with `ConnectProvider`, and nothing else, as
+  the `./connect-menu` subpath, for a page that sends no telemetry: the
+  package's index brings `SmartAppRoot`, and its crash reporter, into a bundle.
+  Either target shows the problem the page arrived with
   (`arrivalProblem`), and takes the preset groups to show (`presetGroups`) in
   place of its own.
 - `IN_PROCESS_SERVER_PRESET_GROUPS`, `inProcessServerAt(fhirBaseUrl)`,
@@ -46,6 +49,16 @@ offers the same choices; this package re-exports its preset groups.
   of it from `SmartAppRoot`; they are exported for a page
   that mounts `ConnectMenu` itself. See
   [The servers inside the page](#the-servers-inside-the-page).
+- `ConnectProvider({ connect, signInOnArrivalTo })` — wraps a page with a
+  `wildflower` menu on it and runs its sign-ins, by the page's own `connect`,
+  the one on arrival included.
+- `LaunchPage` — the brand bar over `Loading…`: what `SmartAppRoot` shows for a
+  launch and `ConnectProvider` for a sign-in on arrival, and what a page can
+  show while it boots. Each app's `index.html` already holds it when it
+  arrives (`launchPageFirstPaint` in `vite.launch-page-first-paint.ts`, a
+  plugin in the app's Vite config), so the page is never blank while its
+  script loads; a SMART app keeps it hidden on a visit that is no launch.
+  `launch-page-first-paint.test.tsx` fails when the two are styled apart.
 - `openSmartAppPage(import.meta.url)`, its `SmartAppPage` (`history`,
   `basepath`), `SmartHandshakeGate({ connecting, children })`,
   `PendingConnectionContext` (the `PendingConnection` the root provides the
@@ -104,13 +117,17 @@ Consumers: `apps/medications/medications-web`, `apps/plots/plots-web`, `apps/str
 `apps/importer-web` and `apps/synthetic-data/synthetic-data-web` mount
 `SmartAppRoot`, which an EHR launches at the app root; the first three speak
 the read-status lines, as does `synthetic-data-react`'s screen, and they and
-the Assistant pick the patient with the patient choice; `apps/fhir-sync-pebble/fhir-sync-pebble-web` mounts
-`SmartAppRoot` too, but is only ever opened standalone;
-`apps/launcher/launcher-web`'s landing uses only `ConnectMenu`, with
-`target: 'wildflower'` and `IN_PROCESS_SERVER_PRESET_GROUPS`. It runs neither
-server inside the page: `inProcessServerAt` tells its boot which one was picked.
-`apps/authorization/authorization-web` mounts `ConnectMenu` the same way, but
-its boot opens a server of its own inside the page.
+the Assistant and Derivation pick the patient with the patient choice; `apps/fhir-sync-pebble/fhir-sync-pebble-web` and
+`apps/watch-lifts/watch-lifts-web` mount
+`SmartAppRoot` too, but are only ever opened standalone, and the latter speaks
+the read-status lines;
+`apps/launcher/launcher-web`, `apps/authorization/authorization-web` and
+`apps/app-catalog/app-catalog-web` use only `ConnectProvider` and `ConnectMenu`,
+with `target: 'wildflower'`; the boots of the first two also show `LaunchPage`.
+The launcher and Authorization give the menu `IN_PROCESS_SERVER_PRESET_GROUPS`
+too. The launcher runs neither server inside the page: `inProcessServerAt` tells
+its boot which one was picked. Authorization's boot opens a server of its own
+inside the page.
 
 ## Booting an app
 
@@ -235,7 +252,7 @@ package, in an order that is load-bearing:
   already parsed, so the URL is read for a launch once. A returning visitor's stored answer skips the dialog, so their
   launch starts at once. A launch older than 5 minutes is refused, and the
   failure lands on the connect menu. A ref guards the authorize, as
-  `ConnectMenu`'s `autoConnect` is guarded, so StrictMode's second effect run
+  `ConnectProvider`'s sign-in on arrival is guarded, so StrictMode's second effect run
   cannot spend the launch twice. A page reached again by Back or Forward
   after leaving to sign in, restored from the back-forward cache or loaded
   afresh, does not re-run the authorize: it replaces itself with the bare
@@ -272,7 +289,10 @@ package, in an order that is load-bearing:
   `SelfAddressedSignInReturn` render the app under the `PendingConnection`
   their gate completes (`pendingSignIn`), `SignInRefused` and `Visit` the
   connect menu with the failure either carries, `LaunchRequest` the launch
-  page. Every sign-in
+  page. A `SignInRefused`'s
+  own words are shown only when it answers the sign-in this tab retained
+  (`refusalToShow`), read in the same first render, before an effect drops the
+  request: anyone can write the `?error=` of a link. Every sign-in
   arrival has its retained sign-in requests taken and the callback scrubbed
   from the URL before anything is redeemed: by
   `completeSignInAfterRedirectHere` for a return, and by

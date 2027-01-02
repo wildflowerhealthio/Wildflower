@@ -15,8 +15,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { PebbleSettings } from '@wildflowerhealthio/fhir-sync-pebble-core'
 import { ReturnTargetStore } from '@wildflowerhealthio/pebble-configuration'
-import { PageLoading } from '@wildflowerhealthio/react-tundraish'
-import { SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
+import { LoadingLine, SmartHandshakeGate } from '@wildflowerhealthio/smart-app-react'
 import { Either, Option } from 'effect'
 import { useMemo, useState, type JSX } from 'react'
 

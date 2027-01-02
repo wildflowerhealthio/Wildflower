@@ -12,7 +12,11 @@ import {
   useAuthStateSubscribable,
 } from '@wildflowerhealthio/react-kitchen-sink'
 import { serverPresetGroupsFor } from '@wildflowerhealthio/smart-app-core'
-import { ConnectMenu, IN_PROCESS_SERVER_PRESET_GROUPS } from '@wildflowerhealthio/smart-app-react'
+import {
+  ConnectMenu,
+  ConnectProvider,
+  IN_PROCESS_SERVER_PRESET_GROUPS,
+} from '@wildflowerhealthio/smart-app-react'
 import { redactServerHost } from '@wildflowerhealthio/telemetry-web'
 import { type JSX, useEffect } from 'react'
 
@@ -243,27 +247,10 @@ function Landing({
   }
 
   return (
-    <AppLandingPage app="launcher">
-      <ConnectMenu
-        target="wildflower"
-        presetGroups={PRESET_GROUPS}
-        connect={connect}
-        // The boot failure was about the server that sign-in was to, which
-        // `main-web`'s boot points `?server=` back at, so it is the chosen
-        // server below and its Local Network Access hint is for that
-        // server; the menu adds the hint to the problems of the sign-ins it
-        // runs itself.
-        arrivalProblem={
-          bootSignInProblem === undefined ? undefined : arrivalProblemFor(bootSignInProblem)
-        }
-        // Only when one is chosen: the sign-in on arrival is for it, and
-        // this is the way back in when that couldn't run or failed.
-        // Picking a server signs in on its own, so this would be a dead
-        // second step otherwise.
-        chosenServer={chosenServer}
-        // Read once, when the menu mounts: a pick's `?server=` must not
-        // make this page look newly arrived and start a second sign-in.
-        autoConnect={shouldSignInOnArrival({
+    <ConnectProvider
+      connect={connect}
+      signInOnArrivalTo={
+        shouldSignInOnArrival({
           hasChosenServer: chosenServer !== undefined,
           blockedReason: chosenServer?.blockedReason,
           bootSignInProblem: bootSignInProblem?.reason,
@@ -275,6 +262,7 @@ function Landing({
       <AppLandingPage app="launcher">
         <ConnectMenu
           target="wildflower"
+          presetGroups={PRESET_GROUPS}
           // The boot failure was about the server that sign-in was to, which
           // `main-web`'s boot points `?server=` back at, so it is the chosen
           // server below and its Local Network Access hint is for that
