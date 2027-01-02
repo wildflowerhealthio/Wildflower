@@ -138,7 +138,9 @@ the Patient by its health card number in the
 province's health card system the import's settings name (`fhir-ca-infoway`'s
 `HealthCardIdentifier.FromPrinted`, spaces and hyphens stripped: Ontario's ten
 digits less its version code, British Columbia's ten-digit PHN, any other
-province's number in a Wildflower-minted system), else its name and date of birth; the `DiagnosticReport` by its
+province's number in a Wildflower-minted system); a Patient printing no health
+card number carries no identifier, and its reports and results name it by its
+file-set-scoped key; the `DiagnosticReport` by its
 `Lab No` (a page printing none is skipped, and of two reports printing one
 only the latest is kept); each result row and each provider in a
 Wildflower-minted system over the printed facts. Where a record has no
@@ -149,7 +151,9 @@ Patient ID and the ServiceRequest by its Accession Number, each under the URI
 its issuer's Universal Entity ID names (as IHE ITI TF-2 Appendix Z maps an
 assigning authority) or, since Wildflower keeps no identifier-domain
 registry, a Wildflower-minted system for an issuer naming no URI, and the ImagingStudy by its Study Instance UID in
-`urn:dicom:uid`.
+`urn:dicom:uid`. A Patient the files state no Patient ID for has no
+identifier, whatever name and birth date they state, and the study's records
+name it by its file-set-scoped key.
 
 ## Detaching a server's record
 
