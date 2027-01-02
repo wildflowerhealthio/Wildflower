@@ -4465,6 +4465,9 @@ importers:
       '@wildflowerhealthio/authorization-core':
         specifier: workspace:*
         version: link:../authorization-core
+      '@wildflowerhealthio/fhir-r4':
+        specifier: workspace:*
+        version: link:../../fhir/fhir-r4
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink

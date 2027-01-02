@@ -10,8 +10,9 @@ import {
 
 /**
  * Holds who apps are opened for on the server at `fhirBaseUrl`, starting
- * from the pick the tab keeps for it, and keeps each new pick there. A
- * different `fhirBaseUrl` starts from that server's kept pick.
+ * from the pick the tab keeps for it, and keeps each new pick there. Keyed
+ * by `fhirBaseUrl` where it is mounted, so another server starts from its
+ * own kept pick.
  */
 const PickedLaunchPatientProvider = ({
   fhirBaseUrl,
@@ -20,15 +21,10 @@ const PickedLaunchPatientProvider = ({
   readonly fhirBaseUrl: string
   readonly children: ReactNode
 }): JSX.Element => {
-  const [held, setHeld] = useState(() => ({
-    fhirBaseUrl,
-    pickedPatient: keptLaunchPatientAt(fhirBaseUrl),
-  }))
-  const pickedPatient =
-    held.fhirBaseUrl === fhirBaseUrl ? held.pickedPatient : keptLaunchPatientAt(fhirBaseUrl)
+  const [pickedPatient, setPickedPatient] = useState(() => keptLaunchPatientAt(fhirBaseUrl))
   const pick = (patient: Option.Option<PickableLaunchPatient>): void => {
     keepLaunchPatientAt(fhirBaseUrl, patient)
-    setHeld({ fhirBaseUrl, pickedPatient: patient })
+    setPickedPatient(patient)
   }
   return (
     <PickedLaunchPatientContext value={{ fhirBaseUrl, pickedPatient, pick }}>

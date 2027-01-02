@@ -26,7 +26,7 @@ function AppsHomeLayout(): JSX.Element {
   })
   return (
     <div className={pageLayoutStyles['page']}>
-      <PickedLaunchPatientProvider fhirBaseUrl={fhirBaseUrl}>
+      <PickedLaunchPatientProvider key={fhirBaseUrl} fhirBaseUrl={fhirBaseUrl}>
         <Outlet />
       </PickedLaunchPatientProvider>
     </div>

@@ -8,6 +8,7 @@
  * screen the server stores.
  */
 
+import { IdSchema } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type PatientOption } from '@wildflowerhealthio/patients-react'
 import { useContextOrThrow } from '@wildflowerhealthio/react-kitchen-sink'
 import { Option, Schema } from 'effect'
@@ -17,8 +18,8 @@ import { createContext } from 'react'
  * An id a launch can name its patient by: FHIR's grammar for an id, and not
  * dots alone, as the server takes in a launch's `Patient/<id>` reference.
  */
-const LaunchPatientId = Schema.String.pipe(
-  Schema.pattern(/^(?!\.+$)[A-Za-z0-9\-.]{1,64}$/),
+const LaunchPatientId = IdSchema.pipe(
+  Schema.filter((id) => !/^\.+$/u.test(id)),
   Schema.brand('LaunchPatientId')
 )
 

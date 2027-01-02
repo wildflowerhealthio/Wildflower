@@ -26,8 +26,8 @@ const patientsUnreadMessageOf = (pickedPatient: Option.Option<PickableLaunchPati
 /** What Home says of the patients its server listed that it can't offer: unread, or with no id a launch can send. */
 const patientsUnlistedMessageOf = (unlistedCount: number): string =>
   unlistedCount === 1
-    ? '1 patient on your server couldn’t be read and isn’t listed.'
-    : `${unlistedCount} patients on your server couldn’t be read and aren’t listed.`
+    ? '1 patient on your server can’t be listed here.'
+    : `${unlistedCount} patients on your server can’t be listed here.`
 
 /**
  * Who apps are opened for, on Home: the choice of the signed-in server's
@@ -58,7 +58,8 @@ const LaunchPatientPicker = (): JSX.Element => {
           Reading the patients on your server…
         </p>
       ) : null}
-      {serverPatients.isError ? (
+      {/* A failed refresh of patients already read leaves the list as it was. */}
+      {serverPatients.isError && serverPatients.data === undefined ? (
         <>
           <ErrorBanner error={patientsUnreadMessageOf(pickedPatient)} />
           <button
