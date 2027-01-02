@@ -1,4 +1,4 @@
-import type { Client } from '@wildflowerhealthio/authorization-core/domain'
+import { type Client, PatientLimit } from '@wildflowerhealthio/authorization-core/domain'
 import { DateTime, Duration, Option } from 'effect'
 
 import type { AccessRecords } from './in-process-authorization-server.ts'
@@ -15,7 +15,11 @@ const demoAccessRecordsAt = (now: DateTime.Utc): AccessRecords => {
   const demoClientDefaults = {
     kind: 'public',
     disabledAt: null,
+    softwareId: null,
+    initiateLoginUri: null,
+    logoUri: null,
     essential: false,
+    kept: null,
     refreshPolicy: {
       idleTtl: Option.some(Duration.days(7)),
       maxTtl: Option.some(Duration.days(30)),
@@ -83,7 +87,7 @@ const demoAccessRecordsAt = (now: DateTime.Utc): AccessRecords => {
         redirectUri: 'https://medication-reminders.example/',
         grantedAt: ago({ days: 60 }),
         lastUsedAt: ago({ hours: 3 }),
-        patient: null,
+        patientLimit: PatientLimit.nobody,
       },
       {
         id: 'demo-grant-lab-result-charts',
@@ -93,7 +97,7 @@ const demoAccessRecordsAt = (now: DateTime.Utc): AccessRecords => {
         redirectUri: 'https://lab-result-charts.example/',
         grantedAt: ago({ days: 12 }),
         lastUsedAt: null,
-        patient: null,
+        patientLimit: PatientLimit.nobody,
       },
       {
         id: 'demo-grant-watch',
@@ -103,7 +107,7 @@ const demoAccessRecordsAt = (now: DateTime.Utc): AccessRecords => {
         deviceName: 'My watch',
         grantedAt: ago({ days: 30 }),
         lastUsedAt: ago({ hours: 1 }),
-        patient: null,
+        patientLimit: PatientLimit.nobody,
       },
     ],
     clients: [wildflowerHost, medicationReminders, symptomDiary, watchSync, labResultCharts],

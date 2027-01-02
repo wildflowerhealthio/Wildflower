@@ -112,7 +112,7 @@ const grant = {
   redirectUri: 'https://medications.example/',
   grantedAt: DateTime.unsafeMake('2026-09-01T12:00:00.000Z'),
   lastUsedAt: null,
-  patient: null,
+  patientLimit: { kind: 'patients', ids: [] },
 } as const
 
 /** What a `TelemetryConsentGate` gives a page whose reader turned both switches off. */
