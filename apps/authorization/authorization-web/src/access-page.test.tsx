@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { Effect, Layer } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { signInAgainToAllowMore } from './boot.ts'
 import { AUTHORIZATION_CLIENT_ID } from './config.ts'
 import { buildRouterContext } from './router-context.ts'
 import { buildRouter } from './router.ts'
@@ -407,16 +408,27 @@ describe('the access page', () => {
     expect(server.writes()).toHaveLength(1)
   })
 
-  it('offers to sign in again when the page’s token predates the reset’s scopes', async () => {
-    // Arrange — a token from before the app asked for `wildflower/Client.d`.
+  it('offers a sign-in again that asks to be allowed more when the page’s token is short of the reset’s scopes', async () => {
+    // Arrange — a token without `wildflower/Client.d`.
     const server = stubServer(undefined, undefined, undefined, undefined, () =>
       Response.json(
         { error: 'InsufficientScope', missingScopes: ['wildflower/Client.d'] },
         { status: 403 }
       )
     )
-    const signInAgain = vi.fn()
-    mountAccessPages(server, undefined, signInAgain)
+    const leftFor: string[] = []
+    const page = {
+      location: {
+        pathname: '/',
+        search: `?iss=${encodeURIComponent(SERVER_URL)}`,
+        assign: (address: string | URL) => {
+          leftFor.push(String(address))
+        },
+      },
+    }
+    mountAccessPages(server, undefined, () => {
+      signInAgainToAllowMore(page)
+    })
     const startOver = await sectionTitled('Start over')
     fireEvent.click(within(startOver).getByRole('button', { name: 'Reset approvals and apps' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset' }))
@@ -425,7 +437,9 @@ describe('the access page', () => {
     fireEvent.click(await within(startOver).findByRole('button', { name: 'Sign in again' }))
 
     // Assert
-    expect(signInAgain).toHaveBeenCalledOnce()
+    // The page leaves for its own address, asking its sign-in to show the
+    // server's limited page again.
+    expect(leftFor).toEqual([`/?iss=${encodeURIComponent(SERVER_URL)}&prompt=consent`])
     const notice = within(startOver).getByRole('alert')
     expect(within(notice).getByText(/needs to sign in again/)).toBeTruthy()
     expect(

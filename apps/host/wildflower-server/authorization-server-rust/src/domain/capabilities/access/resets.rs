@@ -691,6 +691,18 @@ mod tests {
         assert_eq!(owner_approval.count(), 0);
     }
 
+    /// The Authorization app's own scopes, the ones boot and migration `0062`
+    /// give its client, cover every scope a reset takes: the app is where the
+    /// Owner starts one.
+    #[test]
+    fn the_authorization_app_s_scopes_cover_a_reset() {
+        use crate::domain::host_ensured_client::AUTHORIZATION_APP_SCOPES;
+
+        let app = wildflowerhealthio_scopes::Grant::parse(AUTHORIZATION_APP_SCOPES);
+
+        assert_eq!(app.missing_scopes(&access_resetter_scopes()), vec![]);
+    }
+
     /// A store whose write scopes run and then fail to commit, so everything
     /// they wrote is rolled back.
     struct CommitFails {
