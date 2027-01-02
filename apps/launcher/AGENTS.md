@@ -123,14 +123,16 @@ the host runs, in
     sign-in that is over, or without the scope, not at all. Each page's loader
     but Home's waits only on the home screen, and starts the rest without waiting on it
     (`readSetUpAppsUnlessServerNeedsUpdate`): what the server advertises
-    (remembered for the tab once it is a yes), then the set-up apps. Home's
-    loader alone also waits on that read, the first time (until one has
+    (remembered for the tab once it is a yes) and, alongside, the set-up
+    apps, which no page shows, nor says it couldn't read, until the first has
+    answered. Home's loader alone also waits on that read, the first time (until one has
     answered or failed) and for at most a second (`readSetUpAppsWaitingTheFirstTime`), so the loading screen gives way to the
     tiles and not to a Home that is still reading. A read
     that fails after one succeeded keeps the apps already read. A server that
     doesn't advertise what the launcher needs gets one state saying it needs
-    an update, the same on Settings → Apps, and nothing is read of its apps or
-    written (`useSetUpAppsReading`). No page depends on the list of clients
+    an update, the same on Settings → Apps, and nothing is shown of its apps or
+    written (`useSetUpAppsReading`); once that is known their read stops, and
+    isn't made again. No page depends on the list of clients
     as a whole: while it is unread, or its read failed, Home and Settings → Apps show the home screen's
     bookmarks, no app (nothing names one) and nothing offered to add, and say
     above them "Couldn’t read the apps set up on your server. Try again in a
@@ -160,7 +162,9 @@ the host runs, in
     (`-launch.ts`, here or in a new tab, or through
     `/home/launch/$id` keyed by the entry's key, which opens an entry on the
     home screen, or the App Catalog for Settings' link, and says which case
-    any other key is). A bookmark is a plain link. Above the tiles, unless
+    any other key is). Opened here, its tile stays pressed until the page
+    leaves, the launch fails, or Home comes back from the back-forward cache
+    (`-launching-entry.ts`). A bookmark is a plain link. Above the tiles, unless
     arranging, Home asks who apps are opened for (`-launch-patient-picker.tsx`,
     `patients-react`'s `PatientRadioGroup` under "Open apps for"): "No
     patient", which a tab starts with, or one of the server's patients, by

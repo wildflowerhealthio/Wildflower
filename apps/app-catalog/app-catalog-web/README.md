@@ -47,9 +47,11 @@ expectations go unmet:
    than FHIR or Wildflower. Another publisher's app takes its fields from what
    its own project publishes.
 3. Give it an icon, as `iconUrl`. A Wildflower app has its own, published at
-   `https://app-catalog.wildflowerhealth.io/images/icons/<app>.png`: a 512×512
-   PNG under 150 KB, on flat cream that fills the square, since the pages that
-   show it round the corners. It is drawn in
+   `https://app-catalog.wildflowerhealth.io/images/icons/<app>.png`: a 256×256
+   PNG under 50 KB, on flat cream that fills the square, since the pages that
+   show it round the corners. That is enough for the largest it is drawn, 72
+   CSS pixels on the launcher's home screen, on a screen of three device pixels
+   to one. It is drawn in
    [`slices/branding/icons`](../../../slices/branding/icons/README.md), which
    says how to draw one that belongs with the rest, and copied to
    `public/images/icons/`, never edited here. Another publisher's app keeps the

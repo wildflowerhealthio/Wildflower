@@ -120,7 +120,7 @@ credential.
 
 A server whose SMART configuration advertises no `registration_endpoint`, or
 whose CapabilityStatement lists no `set-context` operation, is told it needs an
-update, and nothing is read of its apps or written to it. Apps are set up on a
+update, and nothing is shown of its apps or written to it. Apps are set up on a
 server through its registration endpoint, by the App Catalog, so a server
 without one can hold no app for the launcher to show. `apps-core-js` and `apps-react` in
 `apps/launcher/` hold the details.
