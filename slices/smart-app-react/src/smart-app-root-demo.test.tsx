@@ -226,7 +226,7 @@ describe('SmartAppRoot’s servers inside the page', () => {
 
     it('opens from a launch link that names it', async () => {
       loadPage(`/strength/?iss=${encodeURIComponent(picked.address)}`, { openDemo })
-      expect(screen.queryByText(/^Launching /u)).not.toBeNull()
+      expect(screen.queryByText('Loading…')).not.toBeNull()
 
       loadPage(await whereThePageWasSent(), { openDemo })
 
