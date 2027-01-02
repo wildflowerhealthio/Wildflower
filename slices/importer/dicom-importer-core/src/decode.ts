@@ -43,22 +43,13 @@ import { DicomIdentifierSystem } from './source-system.ts'
 type StudyResource = Effect.Effect.Success<ReturnType<typeof toFhirResources>>[number]
 
 /**
- * The systems the synthesis identifies a patient in that say who a person
- * is, not which record: a Patient ID whose issuer the files do not state as
- * a URI, which every hospital's numbers share, and a name and birth date.
- */
-const PATIENT_SYSTEMS_SAYING_WHO: ReadonlySet<string> = new Set([
-  DicomIdentifierSystem.PatientId,
-  DicomIdentifierSystem.PatientNameBirthDate,
-])
-
-/**
  * The source record id of a study record (`DecodedRecord.Type`'s
  * `sourceRecordId`): its first identifier, the Study Instance UID of an
  * `ImagingStudy` and the accession of a `ServiceRequest`; for a `Patient`,
  * only a Patient ID under the URI its issuer names, that hospital's own
- * number, and `None` for one identified in {@link PATIENT_SYSTEMS_SAYING_WHO}
- * or not identified at all.
+ * number, and `None` for one in `DicomIdentifierSystem.PatientId`, whose
+ * issuer the files do not state as a URI, which says who a person is, not
+ * which record, or one not identified at all.
  */
 const sourceRecordIdOf = (
   resource: StudyResource
@@ -66,7 +57,7 @@ const sourceRecordIdOf = (
   Option.filter(
     DecodedResource.firstIdentifierOf(resource),
     ({ system }) =>
-      resource.resourceType !== 'Patient' || !PATIENT_SYSTEMS_SAYING_WHO.has(system.href)
+      resource.resourceType !== 'Patient' || system.href !== DicomIdentifierSystem.PatientId
   )
 
 /** A study record as a row of its section, under its type's fixed file-set-scoped key (`STUDY_FILE_SET_SCOPED_KEYS`). */

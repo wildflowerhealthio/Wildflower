@@ -69,13 +69,6 @@ const patientIdIssuerWordOf = ({ key, assignerDisplay }: IssuedIdentifier): stri
     Match.orElse(() => PatientIdIssuerWord.none)
   )
 
-/** The Patient ID a study's `Patient` is keyed by, under its issuer; `None` when it is keyed by name. */
-const issuedPatientIdOf = (files: readonly StudyInstance[]): Option.Option<IssuedIdentifier> =>
-  Option.filter(
-    studyIdentifiersOf(files).patient,
-    ({ key }) => key.system !== DicomIdentifierSystem.PatientNameBirthDate
-  )
-
 /**
  * Whether each file writes the same `Patient` details as the study's
  * representative, the file they are written from.
@@ -205,7 +198,7 @@ const questions: readonly DecodeDiagnosticQuestion.Answerable<StudyAndSettings>[
     }),
     ({ files }) =>
       DecodeDiagnosticQuestion.countByWord(
-        Option.toArray(issuedPatientIdOf(files)),
+        Option.toArray(studyIdentifiersOf(files).patient),
         patientIdIssuerWordOf
       )
   ),
