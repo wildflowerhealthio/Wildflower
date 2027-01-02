@@ -28,11 +28,11 @@ const OPTIONS: SynthesisOptions = {
 
 const ONTARIO_HEALTH_CARD = HealthCardIdentifier.HealthCardNumberSystem.ON
 
-/** The key `patient` is given with its card from `province`, for a card of that province's shape. */
+/** The key `patient` is given with its card from `province`, for a card of that province's shape; `None` for no card. */
 const patientKeyIn = (
   patient: Report.Type['patient'],
   province: SynthesisOptions['healthCardProvince']
-): IdentifierAndReference.QualifiedIdentifierEncoded =>
+): Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded> =>
   Effect.runSync(patientKeyOf(patient, province))
 
 /** A group's resources, in order; none for no group. */
@@ -258,7 +258,9 @@ describe('toFhirResources', () => {
     const [patient] = ofType(synthesize([sample]), 'Patient')
 
     expect(patient?.id).toBeNull()
-    expect(idOf(patient)).toBe(keyText(patientKeyIn(sample.patient, 'ON')))
+    expect(Option.some(idOf(patient))).toEqual(
+      Option.map(patientKeyIn(sample.patient, 'ON'), keyText)
+    )
     expect(patient?.name[0]).toMatchObject({
       family: 'OKAFOR',
       given: ['DANA', 'MARIE'],
@@ -287,17 +289,45 @@ describe('toFhirResources', () => {
     expect(patient?.generalPractitioner).toEqual([])
   })
 
-  it('keys a patient by health card number, else name and birth date', () => {
-    expect(patientKeyIn(sample.patient, 'ON')).toEqual({
-      system: ONTARIO_HEALTH_CARD,
-      value: '1234567890',
-    })
+  it('keys a patient by health card number, and gives one with none no key', () => {
+    expect(patientKeyIn(sample.patient, 'ON')).toEqual(
+      Option.some({ system: ONTARIO_HEALTH_CARD, value: '1234567890' })
+    )
+    expect(patientKeyIn({ ...sample.patient, healthCardNumber: '' }, 'ON')).toEqual(Option.none())
+  })
+
+  // A name and birth date are no identifier: matching takes a shared one as
+  // certain, so a namesake born the same day would be linked with nobody asked.
+  it('writes a Patient with no health card number with no identifier, its reports and results naming it by its file-set-scoped key', () => {
+    const uncarded: Report.Type = {
+      ...sample,
+      patient: { ...sample.patient, name: ' OKAFOR,  DANA MARIE ', healthCardNumber: '' },
+    }
+    const records = synthesizedRecords([
+      uncarded,
+      { ...uncarded, labNo: LabNumber.make('2024-JJ0000001') },
+    ])
+
+    const patients = records.filter(({ resource }) => resource.resourceType === 'Patient')
+    expect(patients.map(({ fileSetScopedKey }) => fileSetScopedKey)).toEqual([
+      'Patient/OKAFOR, DANA MARIE, Aug 13 1981',
+    ])
     expect(
-      patientKeyIn({ ...sample.patient, name: ' OKAFOR,  DANA MARIE ', healthCardNumber: '' }, 'ON')
-    ).toEqual({
-      system: LifeLabsIdentifierSystem.PatientNameBirthDate,
-      value: 'OKAFOR, DANA MARIE, Aug 13 1981',
-    })
+      ofType(
+        patients.map(({ resource }) => resource),
+        'Patient'
+      )[0]?.identifier
+    ).toEqual([])
+    const resources = records.map(({ resource }) => resource)
+    const subjects = [
+      ...ofType(resources, 'DiagnosticReport'),
+      ...ofType(resources, 'Observation'),
+    ].map(({ subject }) => [subject?.reference, subject?.identifier])
+    expect(subjects.length).toBeGreaterThan(2)
+    expect(new Set(subjects.map(([reference]) => reference))).toEqual(
+      new Set([DecodedRecord.literalTo('Patient/OKAFOR, DANA MARIE, Aug 13 1981')])
+    )
+    expect(subjects.every(([, identifier]) => identifier === null)).toBe(true)
   })
 
   it('keys one Patient for two version codes of one health card number, however it is spaced', () => {
@@ -313,8 +343,11 @@ describe('toFhirResources', () => {
       [`${ONTARIO_HEALTH_CARD}|1234567890`, `${ONTARIO_HEALTH_CARD}|1234567890`]
     )
     expect(
-      patientKeyIn({ ...sample.patient, healthCardNumber: '1234-567-890 A' }, 'ON').value
-    ).toBe('1234567890')
+      Option.map(
+        patientKeyIn({ ...sample.patient, healthCardNumber: '1234-567-890 A' }, 'ON'),
+        ({ value }) => value
+      )
+    ).toEqual(Option.some('1234567890'))
   })
 
   it("writes a shared Patient's version code from the latest report naming it", () => {
@@ -345,10 +378,9 @@ describe('toFhirResources', () => {
       'Patient'
     )
 
-    expect(patientKeyIn(british, 'BC')).toEqual({
-      system: HealthCardIdentifier.HealthCardNumberSystem.BC,
-      value: '9123456789',
-    })
+    expect(patientKeyIn(british, 'BC')).toEqual(
+      Option.some({ system: HealthCardIdentifier.HealthCardNumberSystem.BC, value: '9123456789' })
+    )
     expect(patient?.identifier).toEqual([
       expect.objectContaining({
         system: new URL(HealthCardIdentifier.HealthCardNumberSystem.BC),
@@ -551,11 +583,8 @@ describe('toFhirResources', () => {
     expect(patient?.birthDate).toBeNull()
     expect(patient?.gender).toBeNull()
     expect(patient?.telecom).toEqual([])
-    // Only the key, by name and the birth date as printed: no identifier the
-    // header masked.
-    expect(patient?.identifier.map(identifierText)).toEqual([
-      `${LifeLabsIdentifierSystem.PatientNameBirthDate}|OKAFOR, DANA MARIE, Xxx 00 0000`,
-    ])
+    // No identifier: the header masked none, and a name and birth date are none.
+    expect(patient?.identifier).toEqual([])
     expect(patient?.generalPractitioner).toEqual([])
     expect(report?.resultsInterpreter).toEqual([])
     expect(report?.effectiveDateTime).toBeNull()

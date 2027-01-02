@@ -45,12 +45,6 @@ const DicomIdentifierSystem = {
    */
   PatientId: `${DICOM_SYSTEM}/patient-id`,
   /**
-   * A patient the file names only by Patient Name and a valid birth date,
-   * `<name>, <YYYY-MM-DD>`: Wildflower-minted. A name with no valid birth
-   * date is no identifier.
-   */
-  PatientNameBirthDate: `${DICOM_SYSTEM}/patient-name-birth-date`,
-  /**
    * An Accession Number (0008,0050) whose file states no universal issuer for
    * it: Wildflower-minted.
    */

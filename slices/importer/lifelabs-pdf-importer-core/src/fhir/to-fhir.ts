@@ -8,7 +8,16 @@ import {
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { DecodedRecord } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, DateTime, Effect, Option, Order, type ParseResult, Schema } from 'effect'
+import {
+  Array as Arr,
+  DateTime,
+  Effect,
+  identity,
+  Option,
+  Order,
+  type ParseResult,
+  Schema,
+} from 'effect'
 
 import type * as Report from '../models/report.ts'
 import { parsePrintedDateTime } from './dates.ts'
@@ -33,7 +42,9 @@ interface SynthesisOptions {
  * Each resource is a record whose file-set-scoped key is its type and its
  * key's value, `<Type>/<value>`, which a settings re-decode keeps; a
  * `Patient` whose identifier names another patient of the document too adds
- * the name and birth date it prints (`Patient/<value> (<name>, <birth date>)`).
+ * the name and birth date it prints (`Patient/<value> (<name>, <birth date>)`),
+ * and one with no identifier is keyed by them alone
+ * (`Patient/<name>, <birth date>`).
  * A `Patient` several reports share appears once, in the group of the first
  * report that names it. A provider is no record: each report names its
  * providers by printed name, and Place adds their implied Practitioners.
@@ -72,24 +83,25 @@ const recordKeyedBy = (
 
 /**
  * One patient of the document: the identifier the reports print for them
- * (`patientKeyOf`), and what tells them from another patient printed under
- * the same identifier (`distinguishingText`: the name and birth date they
- * print, whitespace collapsed, `<name>, <date of birth>`). Reports that
- * print all three alike are of one patient.
+ * (`patientKeyOf`), `None` for a report that prints no health card number,
+ * and what tells them from another patient printed under the same identifier,
+ * or under none (`distinguishingText`: the name and birth date they print,
+ * whitespace collapsed, `<name>, <date of birth>`). Reports that print all
+ * three alike are of one patient.
  */
 interface DocumentPatient {
-  readonly patientKey: IdentifierAndReference.QualifiedIdentifierEncoded
+  readonly patientKey: Option.Option<IdentifierAndReference.QualifiedIdentifierEncoded>
   readonly distinguishingText: string
 }
 
-/** What tells two patients of the document apart: their identifier, then their distinguishing text. */
+/** What tells two patients of the document apart: their identifier, if any, then their distinguishing text. */
 const documentPatientText = ({ patientKey, distinguishingText }: DocumentPatient): string =>
-  `${keyText(patientKey)}|${distinguishingText}`
+  [...Option.toArray(Option.map(patientKey, keyText)), distinguishingText].join('|')
 
 /** The patient of the document `report` is of, keyed by `patientKey`. */
 const documentPatientOf = (
   report: Report.Type,
-  patientKey: IdentifierAndReference.QualifiedIdentifierEncoded
+  patientKey: DocumentPatient['patientKey']
 ): DocumentPatient => ({
   patientKey,
   distinguishingText: `${report.patient.name.trim().replaceAll(/\s+/g, ' ')}, ${report.patient.dateOfBirth}`,
@@ -131,11 +143,14 @@ const identifiersOfSeveralPatients = (patients: readonly DocumentPatient[]): Rea
   new Set(
     Object.entries(
       Arr.groupBy(
-        Arr.dedupeWith(
-          patients,
-          (left, right) => documentPatientText(left) === documentPatientText(right)
+        Arr.filterMap(
+          Arr.dedupeWith(
+            patients,
+            (left, right) => documentPatientText(left) === documentPatientText(right)
+          ),
+          ({ patientKey }) => Option.map(patientKey, keyText)
         ),
-        ({ patientKey }) => keyText(patientKey)
+        identity
       )
     )
       .filter(([, samePatientKey]) => samePatientKey.length > 1)
@@ -153,26 +168,37 @@ interface PatientNaming {
 
 /**
  * How the records of `patient`'s reports name their Patient: by its
- * identifier, its file-set-scoped key `Patient/<value>`; and when that
+ * identifier, its file-set-scoped key `Patient/<value>`; when that
  * identifier is one of `identifiersOfSeveral`, printed for another patient
  * of the document too, under `Patient/<value> (<name>, <birth date>)`, by
  * that key as well (`DecodedRecord.literalTo`), so each report's records are
- * on the right one.
+ * on the right one; and with no identifier, under
+ * `Patient/<name>, <birth date>`, by that key alone.
  */
 const patientNamingOf = (
-  patient: DocumentPatient,
+  { patientKey, distinguishingText }: DocumentPatient,
   identifiersOfSeveral: ReadonlySet<string>
-): PatientNaming => {
-  const byIdentifier = LogicalReference.makeEncodedReference('Patient', patient.patientKey)
-  if (!identifiersOfSeveral.has(keyText(patient.patientKey))) {
-    return { fileSetScopedKey: `Patient/${patient.patientKey.value}`, reference: byIdentifier }
-  }
-  const fileSetScopedKey = `Patient/${patient.patientKey.value} (${patient.distinguishingText})`
-  return {
-    fileSetScopedKey,
-    reference: { ...byIdentifier, reference: DecodedRecord.literalTo(fileSetScopedKey) },
-  }
-}
+): PatientNaming =>
+  Option.match(patientKey, {
+    onNone: () => {
+      const fileSetScopedKey = `Patient/${distinguishingText}`
+      return {
+        fileSetScopedKey,
+        reference: { type: 'Patient', reference: DecodedRecord.literalTo(fileSetScopedKey) },
+      }
+    },
+    onSome: (identifier) => {
+      const byIdentifier = LogicalReference.makeEncodedReference('Patient', identifier)
+      if (!identifiersOfSeveral.has(keyText(identifier))) {
+        return { fileSetScopedKey: `Patient/${identifier.value}`, reference: byIdentifier }
+      }
+      const fileSetScopedKey = `Patient/${identifier.value} (${distinguishingText})`
+      return {
+        fileSetScopedKey,
+        reference: { ...byIdentifier, reference: DecodedRecord.literalTo(fileSetScopedKey) },
+      }
+    },
+  })
 
 /** One printed result of a report: the key its `Observation` is read under, and its record. */
 interface ResultRecord {
@@ -227,13 +253,15 @@ const resultRecordsOf = (
  * The reports handed in print distinct `Lab No`s — the parse reads one report
  * per `Lab No` — so every record has its own key, and so its own file-set-scoped key.
  *
- * A `Patient` has no source record id, whether keyed by a health card number
- * or by a printed name and birth date: those say who a person is, not which
- * record, so two documents' Patients are two records, and the import plan
- * asks whether they are one person. Within one document, reports that print
- * one identifier, name and birth date are of one `Patient`; one identifier
- * under another name or birth date is another `Patient`, and its reports and
- * results name their own by its file-set-scoped key ({@link patientNamingOf}).
+ * A `Patient` has no source record id: a health card number says who a
+ * person is, not which record, so two documents' Patients are two records,
+ * and the import plan asks whether they are one person. One printing no
+ * health card number has no identifier at all (`patientKeyOf`). Within one
+ * document, reports that print one identifier, or none, and one name and
+ * birth date are of one `Patient`; one identifier under another name or
+ * birth date is another `Patient`, and its reports and results name their
+ * own by its file-set-scoped key ({@link patientNamingOf}), as do those of a
+ * `Patient` with no identifier.
  */
 const toFhirResources = (
   reports: readonly Report.Type[],

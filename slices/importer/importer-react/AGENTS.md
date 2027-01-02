@@ -1969,7 +1969,14 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   two sources number alike or a study stored with a literal subject alone,
   imported again once her Patient is merged into a stored one asking nothing
   (`plan-again-on-server.test.ts` plans a LifeLabs report again under another
-  health card province: its Patient and each of her records are asked about), the Decided
+  health card province: its Patient and each of her records are asked about;
+  `people-by-name-and-birth-date.test.ts` plans a LifeLabs report printing no
+  health card number and a DICOM study stating no Patient ID against a stored
+  namesake born the same day and against their own earlier import: the Patient
+  is asked about each time, with no identifier to be certain by; linked by
+  hand, nothing is written twice and every record is on the stored Patient;
+  a blank-named LifeLabs Patient is saved as new again, nobody asked, its
+  records asked about), the Decided
   automatically rows (a re-import with every row folded behind "N same as
   existing", each tagged the same as existing once shown, nothing written;
   a person changed to Don't add, its Changed chip, the counts moving, its

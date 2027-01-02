@@ -18,10 +18,10 @@ import type { DicomHeader, PersonName } from '@wildflowerhealthio/dicom'
  * Patient by its Patient ID under its issuer, a ServiceRequest by its
  * Accession Number under its issuer, an ImagingStudy by its Study Instance
  * UID, as FHIR R4's own DICOM mapping for `ImagingStudy.identifier` reads
- * them — or, for a Patient the files name by a name alone, by its
- * file-set-scoped key. Each reference also displays its target as the import plan titles
- * it, the Patient by name, the ServiceRequest by its procedure; a display
- * identifies nothing. The same study picked twice, or from two discs, writes the same
+ * them — or, for a Patient the files name by a name and birth date or a
+ * name alone, by its file-set-scoped key. Each reference also displays its
+ * target as the import plan titles it, the Patient by name, the
+ * ServiceRequest by its procedure; a display identifies nothing. The same study picked twice, or from two discs, writes the same
  * records, and the order the files were picked in changes nothing (see
  * {@link compareInstances}). Each wire is validated through
  * `fhir-r4`'s `withForbiddenId`.
@@ -174,46 +174,28 @@ const naturalOrderName = (pn: PersonName.Type): string =>
 
 /**
  * The identifier a header gives its patient: the Patient ID under its issuer,
- * else the Patient Name and a valid birth date, else `None` — a patient the
- * header names by a name alone, or not at all.
+ * else `None` — a patient the header names by a name and birth date, a name
+ * alone, or not at all.
  *
  * @remarks
  * The issuer is Issuer of Patient ID Qualifiers Sequence (0010,0024)'s
  * Universal Entity ID; Issuer of Patient ID (0010,0021) is its local
- * namespace, displayed as the assigner. A patient named only by name and
- * birth date is identified `<name>, <YYYY-MM-DD>` in
- * `DicomIdentifierSystem.PatientNameBirthDate`, as LifeLabs identifies a
- * report that prints no number. A name alone is no identifier: two people
- * share names, and matching takes a shared identifier as certain.
+ * namespace, displayed as the assigner. A name is no identifier, with a
+ * birth date or without: two people share names, some are born on one day,
+ * and matching takes a shared identifier as certain.
  */
-const patientIdentifierOf = (header: DicomHeader.Type): Option.Option<IssuedIdentifier> => {
-  if (header.patientId !== undefined) {
-    return Option.some(
-      issuedIdentifierOf(
-        header.patientId,
-        {
-          localNamespaceEntityId: header.issuerOfPatientId,
-          universalEntityId: header.issuerOfPatientIdQualifiers?.universalEntityId,
-          universalEntityIdType: header.issuerOfPatientIdQualifiers?.universalEntityIdType,
-        },
-        DicomIdentifierSystem.PatientId
-      )
-    )
-  }
-  return Option.all({
-    name: Option.fromNullable(header.patientName),
-    birthDate: dicomCalendarDate(header.patientBirthDate),
-  }).pipe(
-    Option.map(({ name, birthDate }) => ({
-      key: {
-        system: DicomIdentifierSystem.PatientNameBirthDate,
-        value: `${name.text}, ${birthDate}`,
+const patientIdentifierOf = (header: DicomHeader.Type): Option.Option<IssuedIdentifier> =>
+  Option.map(Option.fromNullable(header.patientId), (patientId) =>
+    issuedIdentifierOf(
+      patientId,
+      {
+        localNamespaceEntityId: header.issuerOfPatientId,
+        universalEntityId: header.issuerOfPatientIdQualifiers?.universalEntityId,
+        universalEntityIdType: header.issuerOfPatientIdQualifiers?.universalEntityIdType,
       },
-      assignerDisplay: Option.none(),
-      unresolvedIssuer: Option.none(),
-    }))
+      DicomIdentifierSystem.PatientId
+    )
   )
-}
 
 /** The key of the identifier a header's `Patient` is written with ({@link patientIdentifierOf}); `None` when it has none. */
 const patientKeyOf = (
@@ -224,12 +206,18 @@ const patientKeyOf = (
 /**
  * Who a header says its patient is, as what tells two patients' files of one
  * study apart: its `Patient`'s key ({@link patientKeyOf}), else the name it
- * prints; `None` when it names no patient, whom no `subject` could reference.
+ * prints and the birth date, when it states a valid one; `None` when it names
+ * no patient, whom no `subject` could reference.
  */
-const patientNamingOf = (header: DicomHeader.Type): Option.Option<readonly [string, string]> =>
+const patientNamingOf = (header: DicomHeader.Type): Option.Option<readonly string[]> =>
   Option.orElse(
-    Option.map(patientKeyOf(header), ({ system, value }) => [system, value] as const),
-    () => Option.map(Option.fromNullable(header.patientName), ({ text }) => ['name', text] as const)
+    Option.map(patientKeyOf(header), ({ system, value }) => [system, value]),
+    () =>
+      Option.map(Option.fromNullable(header.patientName), ({ text }) => [
+        'name',
+        text,
+        ...Option.toArray(dicomCalendarDate(header.patientBirthDate)),
+      ])
   )
 
 /**
@@ -246,8 +234,9 @@ const STUDY_FILE_SET_SCOPED_KEYS = {
  * The reference to a study's `Patient`, displayed as the name `patient`, the
  * record the decode synthesized, goes by (`HumanName.displayName`),
  * undisplayed when it states no name: by its key, else, for a patient the
- * header names by a name alone, by its file-set-scoped key
- * (`DecodedRecord.literalTo`), as it has no identifier to be named by.
+ * header names by a name, with a birth date or without, by its
+ * file-set-scoped key (`DecodedRecord.literalTo`), as it has no identifier
+ * to be named by.
  */
 const patientReferenceWire = (
   patient: typeof Patient.Schema.Type,
@@ -711,8 +700,8 @@ type DicomFhirResources = WithoutId<
  * @param settings - The import's settings; its `timeZone` is what
  *   `ImagingStudy.started` is resolved against (see `dates.ts`)
  * @returns The resources in write order: Patient first (when the headers name
- *   a patient, by Patient ID or by name, with no identifier when by a name
- *   alone), then ServiceRequest (when any file states an
+ *   a patient, by Patient ID or by name, with no identifier when they state
+ *   no Patient ID), then ServiceRequest (when any file states an
  *   `AccessionNumber`), then the one ImagingStudy. Fails with a `ParseError`
  *   when a wire object does not satisfy its schema.
  *

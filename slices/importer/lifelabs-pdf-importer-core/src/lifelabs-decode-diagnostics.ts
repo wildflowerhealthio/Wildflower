@@ -440,7 +440,7 @@ const birthDatesByCard = (read: Read): readonly ReadonlySet<string>[] =>
     (sharing) => new Set(sharing.map(({ dateOfBirth }) => dateOfBirth))
   )
 
-/** Whether the name and birth date that key a patient with no health card number are both there to tell people apart. */
+/** Whether the name and birth date that tell apart the patients with no health card number are both there. */
 const hasNameAndBirthDate = ({ patient }: Report.Type): boolean =>
   patient.name !== '' && Option.isSome(parsePrintedDate(patient.dateOfBirth))
 
@@ -537,13 +537,13 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
     ({ reports }) =>
       DecodeDiagnosticQuestion.countYesOrNo(reports, (report) => reportStatus(report) === 'final')
   ),
-  // `fhir/wire/patient.ts` keys a patient with no health card number by printed name and birth date.
+  // `fhir/to-fhir.ts` tells apart patients with no health card number by printed name and birth date.
   DecodeDiagnosticQuestion.answerable(
     DecodeDiagnosticQuestion.make({
       id: 'lifelabs/patients-are-identified',
       asks: 'Does each report print a health card number?',
       tells:
-        'A patient without one is keyed by printed name and birth date, so two people whose details are blank or masked alike, or of one name with no birth date printed, become one, and a person with one on some reports only becomes two.',
+        'Patients without one are told apart by printed name and birth date, so two people whose details are blank or masked alike, or of one name with no birth date printed, become one, and a person with one on some reports only becomes two.',
       expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
     ({ reports }) =>
@@ -552,7 +552,7 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
         ({ patient }) => patient.healthCardNumber !== ''
       )
   ),
-  // `fhir/wire/patient.ts` keys a patient by whatever of the two is printed, even neither.
+  // `fhir/to-fhir.ts` tells apart patients with no card by whatever of the two is printed, even neither.
   DecodeDiagnosticQuestion.answerable(
     DecodeDiagnosticQuestion.make({
       id: 'lifelabs/patients-without-a-card-have-name-and-birth-date',
