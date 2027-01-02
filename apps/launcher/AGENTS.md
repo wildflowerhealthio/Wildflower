@@ -168,7 +168,7 @@ the host runs, in
     `PickedLaunchPatientProvider` (`launch-patient/`), which
     `launcher-web`'s `/_auth/home` layout puts over Home and
     `/home/launch/$id` for the signed-in server, whose FHIR base its loader
-    reads. Pages read and change it with `usePickedLaunchPatient`, and a
+    reads, keyed by that base. Pages read and change it with `usePickedLaunchPatient`, and a
     launch is handed it (`LaunchContext`'s `launchPatient`) and sends its id.
     Underneath, the provider keeps it in the tab's `sessionStorage` for that
     FHIR base, as the option it was shown as, only so a reload or a sign-in
@@ -177,20 +177,19 @@ the host runs, in
     closes or signs out. Kept text whose `id` is no FHIR id, or is dots
     alone, reads as no pick. A tab that starts with storage of its own
     (right-click → "Open in new tab") starts with "No patient". Only a
-    patient whose id a launch can send is offered (`PickableLaunchPatient`):
-    one whose id is no FHIR id is counted with the patients that couldn't
-    be read. The patients read are cached by FHIR base, and a failed read
+    patient whose id a launch can send is offered (`PickableLaunchPatient`,
+    `fhir-r4`'s `IdSchema` and not dots alone). The patients read are cached by FHIR base, and a failed read
     is tried once more, as far as the launcher's query client would try it
     at all (never for a 401 or a 403 missing a scope). While
     they are being read Home says so; when they can't be read it says
     "Couldn’t read the patients on your server. Apps still open for …." (the
-    patient picked, or "with no patient") with Read the patients again;
-    either way the choice still offers "No patient" and the patient already
+    patient picked, or "with no patient") with Read the patients again,
+    unless an earlier read is still shown; either way the choice still offers "No patient" and the patient already
     picked. A long list scrolls within itself, so the tiles stay in reach,
     and a full page says "Only the first 50 patients on your server are
-    listed." Patients the server listed that couldn't be read are counted
-    beneath the list ("1 patient on your server couldn’t be read and isn’t
-    listed."), never left out unsaid. A server with no
+    listed." Patients the server listed that don't read as a patient, or
+    whose id a launch can't send, are counted beneath the list ("1 patient
+    on your server can’t be listed here."), never left out unsaid. A server with no
     patient gets a sentence in place of the choice. A bookmark gets no
     patient: nothing is launched for it. Above the tiles, Home
     offers each app set up on the server that the home screen neither shows
