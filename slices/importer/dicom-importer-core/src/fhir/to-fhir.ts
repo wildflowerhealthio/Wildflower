@@ -20,8 +20,8 @@ import type { DicomHeader, PersonName } from '@wildflowerhealthio/dicom'
  * UID, as FHIR R4's own DICOM mapping for `ImagingStudy.identifier` reads
  * them — or, for a Patient the files name by a name and birth date or a
  * name alone, by its file-set-scoped key. Each reference also displays its
- * target as the import plan titles it, the Patient by name, the ServiceRequest by its procedure; a display
- * identifies nothing. The same study picked twice, or from two discs, writes the same
+ * target as the import plan titles it, the Patient by name, the
+ * ServiceRequest by its procedure; a display identifies nothing. The same study picked twice, or from two discs, writes the same
  * records, and the order the files were picked in changes nothing (see
  * {@link compareInstances}). Each wire is validated through
  * `fhir-r4`'s `withForbiddenId`.
@@ -700,8 +700,8 @@ type DicomFhirResources = WithoutId<
  * @param settings - The import's settings; its `timeZone` is what
  *   `ImagingStudy.started` is resolved against (see `dates.ts`)
  * @returns The resources in write order: Patient first (when the headers name
- *   a patient, by Patient ID or by name, with no identifier when by a name
- *   alone), then ServiceRequest (when any file states an
+ *   a patient, by Patient ID or by name, with no identifier when they state
+ *   no Patient ID), then ServiceRequest (when any file states an
  *   `AccessionNumber`), then the one ImagingStudy. Fails with a `ParseError`
  *   when a wire object does not satisfy its schema.
  *

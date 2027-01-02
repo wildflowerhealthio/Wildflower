@@ -47,9 +47,10 @@ type StudyResource = Effect.Effect.Success<ReturnType<typeof toFhirResources>>[n
  * `sourceRecordId`): its first identifier, the Study Instance UID of an
  * `ImagingStudy` and the accession of a `ServiceRequest`; for a `Patient`,
  * only a Patient ID under the URI its issuer names, that hospital's own
- * number, and `None` for one in `DicomIdentifierSystem.PatientId`, whose
- * issuer the files do not state as a URI, which says who a person is, not
- * which record, or one not identified at all.
+ * number. A `Patient` has `None` when it has no Patient ID, or when its
+ * Patient ID is in `DicomIdentifierSystem.PatientId` because the files
+ * state its issuer by no URI: such a number says who a person is, not which
+ * record.
  */
 const sourceRecordIdOf = (
   resource: StudyResource
