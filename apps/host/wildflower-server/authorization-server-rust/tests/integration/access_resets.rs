@@ -5,6 +5,8 @@
 //! standing grant is asked about again, from the browser that asked for the
 //! reset. Resetting the apps too leaves only the clients the server keeps.
 
+use wildflowerhealthio_authorization_server::domain::grant::DeviceGrant;
+
 use crate::common::*;
 
 /// What the Authorization app asks for (its `AUTHORIZATION_SCOPE`).
@@ -21,6 +23,11 @@ const APPROVE_READ: &str = r#"{"approvedScopes":["read"],"patientLimit":{"kind":
 
 /// `POST /authorization/resets` with `reset` as `token`.
 async fn post_reset(g: &AuthorizationServer, token: &str, reset: &str) -> StatusCode {
+    post_reset_body(g, token, &serde_json::json!({ "reset": reset }).to_string()).await
+}
+
+/// `POST /authorization/resets` with the raw JSON `body` as `token`.
+async fn post_reset_body(g: &AuthorizationServer, token: &str, body: &str) -> StatusCode {
     g.router
         .clone()
         .oneshot(build_request(
@@ -28,7 +35,7 @@ async fn post_reset(g: &AuthorizationServer, token: &str, reset: &str) -> Status
                 .header("host", "127.0.0.1")
                 .header("authorization", format!("Bearer {token}"))
                 .header("content-type", "application/json"),
-            Body::from(serde_json::json!({ "reset": reset }).to_string()),
+            Body::from(body.to_owned()),
         ))
         .await
         .expect("oneshot")
@@ -68,7 +75,8 @@ async fn authorization_app_signed_in(
 }
 
 /// After the Authorization app resets the approvals, its own bearer and an
-/// app's access token are refused at the gate, the app's refresh token at
+/// app's access token are refused at the gate while the Owner's browser
+/// session's own token still works, the app's refresh token at
 /// `/oauth/token`, the paired browser's session is revoked and the Owner's
 /// kept, and the app's next sign-in from the Owner's browser shows the Owner
 /// the consent card instead of taking the standing grant the paired browser's
@@ -107,6 +115,11 @@ async fn a_reset_refuses_every_old_token_and_asks_the_owner_again() {
     );
 
     assert_eq!(gate_status(&g, &app_token).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        gate_status(&g, &owner_session_token).await,
+        StatusCode::OK,
+        "the caller's browser session keeps what it holds"
+    );
     assert_eq!(
         gate_status(&g, &test_app_token).await,
         StatusCode::UNAUTHORIZED
@@ -169,27 +182,191 @@ async fn resetting_the_apps_too_leaves_only_the_clients_the_server_keeps() {
     }
 }
 
-/// A token without every scope a reset's parts need is refused with the
-/// shared insufficient-scope `403`, and nothing is reset.
+/// The four delete scopes a reset takes.
+const RESET_SCOPES: [&str; 4] = [
+    "wildflower/Grant.d",
+    "wildflower/Token.d",
+    "wildflower/BrowserSession.d",
+    "wildflower/Client.d",
+];
+
+/// Whether the paired browser's session is still live: nothing was reset.
+fn paired_browser_still_signed_in(db: &TestDb) -> bool {
+    !store_handle(db)
+        .read(|tx| tx.is_browser_session_revoked(&db.paired_browser_sid))
+        .unwrap()
+}
+
+/// A token lacking any one of the four delete scopes a reset is made of is
+/// refused with the shared insufficient-scope `403`, and nothing is reset.
 #[tokio::test]
 async fn a_reset_needs_every_scope_its_parts_need() {
     let (g, _owner_token, db) = spin_up();
-    let token = mint_client_token(
+    for dropped in RESET_SCOPES {
+        let scopes: Vec<&str> = RESET_SCOPES
+            .into_iter()
+            .filter(|scope| *scope != dropped)
+            .collect();
+        let token = mint_client_token(&db, "integration-test-admin", &scopes);
+
+        assert_eq!(
+            post_reset(&g, &token, "approvals").await,
+            StatusCode::FORBIDDEN,
+            "without {dropped}"
+        );
+        assert!(paired_browser_still_signed_in(&db), "without {dropped}");
+    }
+}
+
+/// A body that isn't JSON is a `400`, and one naming no reset or a reset
+/// that doesn't exist a `422`; neither resets anything.
+#[tokio::test]
+async fn a_reset_with_a_bad_body_is_refused_and_resets_nothing() {
+    let (g, _owner_token, db) = spin_up();
+    let token = mint_client_token(&db, "integration-test-admin", &RESET_SCOPES);
+    for (body, status) in [
+        ("not json", StatusCode::BAD_REQUEST),
+        ("{}", StatusCode::UNPROCESSABLE_ENTITY),
+        (
+            r#"{"reset":"everything"}"#,
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+    ] {
+        assert_eq!(post_reset_body(&g, &token, body).await, status, "{body}");
+        assert!(paired_browser_still_signed_in(&db), "{body}");
+    }
+}
+
+/// After the Authorization app resets the approvals and apps, an app the
+/// Owner added is gone, its access token is refused at the gate, and its
+/// refresh token at `/oauth/token`, as an unknown client's.
+#[tokio::test]
+async fn resetting_the_apps_refuses_a_removed_app_s_old_tokens() {
+    let (g, _owner_token, db) = spin_up();
+    seed_client_with_redirect(
         &db,
-        "integration-test-admin",
-        &[
-            "wildflower/Grant.d",
-            "wildflower/Token.d",
-            "wildflower/BrowserSession.d",
-        ],
+        "test-app",
+        "https://app.example/cb",
+        &["read", "offline_access"],
+    );
+    let (_owner_session_token, _owner_sid, app_token) = authorization_app_signed_in(&g, &db).await;
+    let test_app_token = mint_client_token(&db, "test-app", &["read"]);
+    plant_refresh_token(
+        &store_handle(&db),
+        "old-refresh",
+        "test-app",
+        Utc::now() + Duration::days(1),
+    );
+    let refreshed = refresh(&g, "test-app", "old-refresh").await;
+    assert_eq!(refreshed.status(), StatusCode::OK, "live before the reset");
+    let refresh_token = body_json(refreshed.into_body()).await["refresh_token"]
+        .as_str()
+        .expect("a rotated refresh token")
+        .to_owned();
+
+    assert_eq!(
+        post_reset(&g, &app_token, "approvals_and_apps").await,
+        StatusCode::NO_CONTENT
     );
 
     assert_eq!(
-        post_reset(&g, &token, "approvals").await,
-        StatusCode::FORBIDDEN
+        gate_status(&g, &test_app_token).await,
+        StatusCode::UNAUTHORIZED
+    );
+    let res = refresh(&g, "test-app", &refresh_token).await;
+    assert_eq!(
+        res.status(),
+        StatusCode::UNAUTHORIZED,
+        "the client is unknown now"
+    );
+    assert_eq!(body_json(res.into_body()).await["error"], "invalid_client");
+    assert!(store_handle(&db)
+        .read(|tx| tx.client_by_id("test-app"))
+        .unwrap()
+        .is_none());
+}
+
+/// After a reset, a paired device's grant is gone and the access token and
+/// refresh token it held are refused.
+#[tokio::test]
+async fn a_reset_refuses_a_paired_device_s_old_tokens() {
+    let (g, _owner_token, db) = spin_up();
+    seed_client_with_redirect(
+        &db,
+        "watch-app",
+        "https://app.example/cb",
+        &["read", "offline_access"],
+    );
+    let store = store_handle(&db);
+    store
+        .write(|tx| {
+            tx.create_device_grant(&DeviceGrant {
+                id: "device-grant".to_owned(),
+                client_id: "watch-app".to_owned(),
+                scopes: vec!["read".to_owned(), "offline_access".to_owned()],
+                granted_at: Utc::now(),
+                last_used_at: None,
+                patient_limit: PatientLimit::nobody(),
+                device_name: "Watch".to_owned(),
+            })?;
+            tx.insert_refresh_token_family_row(&RefreshTokenFamily {
+                family_id: "device-family".to_owned(),
+                client_id: "watch-app".to_owned(),
+                scopes: vec!["read".to_owned(), "offline_access".to_owned()],
+                patient: None,
+                issued_at: Utc::now(),
+                expires_at: Utc::now() + Duration::days(30),
+                authorization_code_hash: None,
+                grant_id: Some("device-grant".to_owned()),
+                sid: None,
+            })?;
+            tx.insert_refresh_token(&RefreshToken {
+                token_hash: token_storage_hash("device-refresh"),
+                family_id: "device-family".to_owned(),
+                issued_at: Utc::now(),
+                consumed_at: None,
+            })
+        })
+        .expect("pair the device");
+    let (_owner_session_token, _owner_sid, app_token) = authorization_app_signed_in(&g, &db).await;
+    let device_token = mint_client_token(&db, "watch-app", &["read"]);
+    let refreshed = refresh(&g, "watch-app", "device-refresh").await;
+    assert_eq!(refreshed.status(), StatusCode::OK, "live before the reset");
+    let refresh_token = body_json(refreshed.into_body()).await["refresh_token"]
+        .as_str()
+        .expect("a rotated refresh token")
+        .to_owned();
+
+    assert_eq!(
+        post_reset(&g, &app_token, "approvals").await,
+        StatusCode::NO_CONTENT
     );
 
-    assert!(!store_handle(&db)
-        .read(|tx| tx.is_browser_session_revoked(&db.paired_browser_sid))
-        .unwrap());
+    assert_eq!(
+        gate_status(&g, &device_token).await,
+        StatusCode::UNAUTHORIZED
+    );
+    let res = refresh(&g, "watch-app", &refresh_token).await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(body_json(res.into_body()).await["error"], "invalid_grant");
+    assert!(store.read(|tx| tx.all_grants()).unwrap().is_empty());
+}
+
+/// Redeem `refresh_token` as the public client `client_id`.
+async fn refresh(
+    g: &AuthorizationServer,
+    client_id: &str,
+    refresh_token: &str,
+) -> axum::response::Response {
+    g.router
+        .clone()
+        .oneshot(build_request(
+            Request::post("/oauth/token")
+                .header("content-type", "application/x-www-form-urlencoded"),
+            Body::from(format!(
+                "grant_type=refresh_token&client_id={client_id}&refresh_token={refresh_token}"
+            )),
+        ))
+        .await
+        .expect("oneshot")
 }

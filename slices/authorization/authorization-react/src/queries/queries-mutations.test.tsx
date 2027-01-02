@@ -29,6 +29,7 @@ import {
 } from './clients.ts'
 import { ExpiredDeviceConsent, foldExpiredDeviceConsent } from './device-consent.ts'
 import {
+  ResetNeedsWiderSignIn,
   useResetAccessMutation,
   useRevokeBrowserSessionMutation,
   useRevokeGrantMutation,
@@ -237,6 +238,25 @@ describe('useResetAccessMutation', () => {
       })
     }
   )
+
+  test('a token short of the reset’s scopes fails with ResetNeedsWiderSignIn', async () => {
+    // Arrange
+    routeRunAuthedThroughRecordingHttpClient(DateTime.unsafeMake(0), () =>
+      Response.json(
+        { error: 'InsufficientScope', missingScopes: ['wildflower/Client.d'] },
+        { status: 403 }
+      )
+    )
+    const { result } = renderWithClient(() => useResetAccessMutation())
+
+    // Act
+    const reset = result.current.mutateAsync({ reset: 'approvals' })
+
+    // Assert
+    await expect(reset).rejects.toThrow(
+      new ResetNeedsWiderSignIn({ missingScopes: ['wildflower/Client.d'] }).message
+    )
+  })
 
   test('a failed reset invalidates nothing', async () => {
     // Arrange

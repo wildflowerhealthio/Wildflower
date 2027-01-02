@@ -207,10 +207,20 @@ mod tests {
             codes in prop::collection::vec(arb_authorization_code(), 0..5)
         ) {
             let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
-            let mut issued = std::collections::HashMap::new();
-            for code in codes {
-                issued.insert(code.code.clone(), code);
-            }
+            // A code and a request each hold one code at most, so the drawn
+            // codes are numbered apart.
+            let issued: std::collections::HashMap<String, AuthorizationCode> = codes
+                .into_iter()
+                .enumerate()
+                .map(|(index, code)| {
+                    let numbered = AuthorizationCode {
+                        code: format!("code-{index}"),
+                        request_id: format!("request-{index}"),
+                        ..code
+                    };
+                    (numbered.code.clone(), numbered)
+                })
+                .collect();
             for code in issued.values() {
                 store.write(|tx| tx.issue_authorization_code(code)).expect("issue");
             }

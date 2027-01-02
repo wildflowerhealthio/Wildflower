@@ -201,7 +201,12 @@ mod tests {
     /// `https://launcher.example/team/` and its Authorization app at
     /// `https://authorization.example/`.
     fn host_ensured_apps() -> Arc<HostEnsuredApps> {
-        let config = AuthorizationServerConfig {
+        Arc::new(HostEnsuredApps::of(&server_config()))
+    }
+
+    /// The configuration of the server every test resets.
+    fn server_config() -> AuthorizationServerConfig {
+        AuthorizationServerConfig {
             server_origin: Url::parse("https://hopper.relay.example").expect("origin"),
             host_app_client_scopes: vec!["openid".to_owned()],
             fhir_ui_client_id: "fhir-ui".to_owned(),
@@ -210,8 +215,7 @@ mod tests {
                 .expect("authorization app base"),
             launcher_url: Url::parse("https://launcher.example/team/?theme=dark").expect("url"),
             authorization_url: Url::parse("https://authorization.example/").expect("url"),
-        };
-        Arc::new(HostEnsuredApps::of(&config))
+        }
     }
 
     /// `client_id`'s fixture row, defined by the server.
@@ -246,23 +250,25 @@ mod tests {
         ]
     }
 
-    /// The sessions a test seeds: the caller's, another browser's, and a
-    /// paired one.
+    /// The sessions a test seeds: the caller's, another browser's, a paired
+    /// one, and one that already ended.
     struct Sessions {
         /// The session the caller's token was minted under.
-        caller_s: BrowserSession,
+        caller_session: BrowserSession,
         /// Another same-device session.
         other: BrowserSession,
         /// A paired browser's session.
         paired: BrowserSession,
+        /// A session that expired, no longer live.
+        ended: BrowserSession,
     }
 
     /// Everything a reset deletes or ends, held by `store`: a code grant and
     /// a device grant, a code request from a client no row holds, a device
     /// request, a browser pairing, a session widening, an authorization code,
     /// a launch bound to a client and one bound to none, a live refresh
-    /// family, three live browser sessions, and a limited-page
-    /// acknowledgement under two of them.
+    /// family, three live browser sessions and one ended, and a limited-page
+    /// acknowledgement under two live sessions and the ended one.
     fn seed_access(store: &FakeGrantStore, now: DateTime<Utc>) -> Sessions {
         let mut tx = store.tx();
         for row in seeded_clients() {
@@ -295,7 +301,11 @@ mod tests {
         tx.insert_pairing_request(&pairing_request("pairing", "WXYZ-WXYZ", "Firefox"))
             .unwrap();
         let sessions = Sessions {
-            caller_s: BrowserSession::new_same_device_session(vec![], Duration::hours(8), now),
+            caller_session: BrowserSession::new_same_device_session(
+                vec![],
+                Duration::hours(8),
+                now,
+            ),
             other: BrowserSession::new_same_device_session(vec![], Duration::hours(8), now),
             paired: BrowserSession::new_paired_session(
                 "Firefox".to_owned(),
@@ -303,8 +313,18 @@ mod tests {
                 Duration::hours(24),
                 now,
             ),
+            ended: BrowserSession::new_same_device_session(
+                vec![],
+                Duration::hours(1),
+                now - Duration::hours(2),
+            ),
         };
-        for session in [&sessions.caller_s, &sessions.other, &sessions.paired] {
+        for session in [
+            &sessions.caller_session,
+            &sessions.other,
+            &sessions.paired,
+            &sessions.ended,
+        ] {
             tx.insert_browser_session(session).unwrap();
         }
         tx.insert_session_widening_request(&SessionWideningRequest::new(
@@ -329,7 +349,7 @@ mod tests {
             patient: None,
             issued_at: now,
             expires_at: now + Duration::minutes(1),
-            sid: sessions.caller_s.sid.clone(),
+            sid: sessions.caller_session.sid.clone(),
         })
         .unwrap();
         for launch in [
@@ -357,7 +377,7 @@ mod tests {
             consumed_at: None,
         })
         .unwrap();
-        for session in [&sessions.caller_s, &sessions.other] {
+        for session in [&sessions.caller_session, &sessions.other, &sessions.ended] {
             tx.record_session_shortfall_acknowledgement(&session.sid, "app")
                 .unwrap();
         }
@@ -440,8 +460,8 @@ mod tests {
 
     /// The rows every reset deletes or ends, the same for both: no grant,
     /// request, code or launch is left, the family is expired at `now`, the
-    /// sessions but the caller's are revoked, and every acknowledgement is
-    /// forgotten.
+    /// live sessions but the caller's are revoked, and every acknowledgement
+    /// is forgotten, the ended session's included.
     fn assert_every_approval_ended(
         store: &FakeGrantStore,
         sessions: &Sessions,
@@ -468,11 +488,11 @@ mod tests {
             .expect("the family row is kept");
         assert_eq!(family.expires_at, now);
         assert!(!tx
-            .is_browser_session_revoked(&sessions.caller_s.sid)
+            .is_browser_session_revoked(&sessions.caller_session.sid)
             .unwrap());
         assert!(tx.is_browser_session_revoked(&sessions.other.sid).unwrap());
         assert!(tx.is_browser_session_revoked(&sessions.paired.sid).unwrap());
-        for session in [&sessions.caller_s, &sessions.other] {
+        for session in [&sessions.caller_session, &sessions.other, &sessions.ended] {
             assert!(!tx
                 .is_session_shortfall_acknowledged_for_client(&session.sid, "app")
                 .unwrap());
@@ -512,7 +532,11 @@ mod tests {
         let (resetter, calls_out) = resetter_over(&store);
 
         assert_eq!(
-            resetter.reset(AccessReset::Approvals, Some(&sessions.caller_s.sid), now),
+            resetter.reset(
+                AccessReset::Approvals,
+                Some(&sessions.caller_session.sid),
+                now
+            ),
             Ok(())
         );
 
@@ -538,7 +562,7 @@ mod tests {
         assert_eq!(
             resetter.reset(
                 AccessReset::ApprovalsAndApps,
-                Some(&sessions.caller_s.sid),
+                Some(&sessions.caller_session.sid),
                 now
             ),
             Ok(())
@@ -613,7 +637,7 @@ mod tests {
         assert_eq!(resetter.reset(AccessReset::Approvals, None, now), Ok(()));
 
         let mut tx = store.tx();
-        for session in [&sessions.caller_s, &sessions.other, &sessions.paired] {
+        for session in [&sessions.caller_session, &sessions.other, &sessions.paired] {
             assert!(tx.is_browser_session_revoked(&session.sid).unwrap());
         }
     }
@@ -665,5 +689,220 @@ mod tests {
         assert!(!tx.is_browser_session_revoked(&sessions.other.sid).unwrap());
         assert_eq!(stored_clients(&store), clients_before);
         assert_eq!(owner_approval.count(), 0);
+    }
+
+    /// A store whose write scopes run and then fail to commit, so everything
+    /// they wrote is rolled back.
+    struct CommitFails {
+        /// The store the scopes run over.
+        store: FakeGrantStore,
+    }
+
+    impl GrantStore for CommitFails {
+        type Tx<'a> = <FakeGrantStore as GrantStore>::Tx<'a>;
+
+        fn read<T, E: From<AuthorizationServerError>>(
+            &self,
+            f: impl FnOnce(&mut Self::Tx<'_>) -> Result<T, E>,
+        ) -> Result<T, E> {
+            self.store.read(f)
+        }
+
+        fn write<T, E: From<AuthorizationServerError>>(
+            &self,
+            f: impl FnOnce(&mut Self::Tx<'_>) -> Result<T, E>,
+        ) -> Result<T, E> {
+            self.store.write(|tx| {
+                f(tx)?;
+                Err(AuthorizationServerError::infrastructure(
+                    "commit failed",
+                    "the database is busy",
+                )
+                .into())
+            })
+        }
+    }
+
+    /// A reset whose write fails to commit has moved the epochs and changed
+    /// no row, and republishes nothing; a retry over a store that commits
+    /// finishes it.
+    #[test]
+    fn a_failed_write_leaves_the_rows_and_a_retry_finishes_the_reset() {
+        let store = FakeGrantStore::default();
+        let now = at(5_000);
+        let sessions = seed_access(&store, now);
+        let clients_before = stored_clients(&store);
+        let calls_out = Arc::new(CallsOut::default());
+        let failing = AccessResetter::new(
+            CommitFails {
+                store: store.clone(),
+            },
+            calls_out.clone(),
+            calls_out.clone(),
+            host_ensured_apps(),
+        );
+
+        assert!(matches!(
+            failing.reset(
+                AccessReset::ApprovalsAndApps,
+                Some(&sessions.caller_session.sid),
+                now
+            ),
+            Err(AuthorizationServerError::Infrastructure { .. })
+        ));
+
+        let first_moves: Vec<String> = expected_calls_out()
+            .into_iter()
+            .take_while(|call| call != REPUBLISHED)
+            .collect();
+        assert_eq!(calls_out.in_order(), first_moves);
+        assert_eq!(store.tx().all_grants().unwrap().len(), 2);
+        assert!(!store
+            .tx()
+            .is_browser_session_revoked(&sessions.other.sid)
+            .unwrap());
+        assert_eq!(stored_clients(&store), clients_before);
+
+        let (resetter, _calls_out) = resetter_over(&store);
+        assert_eq!(
+            resetter.reset(
+                AccessReset::ApprovalsAndApps,
+                Some(&sessions.caller_session.sid),
+                now
+            ),
+            Ok(())
+        );
+        assert_every_approval_ended(&store, &sessions, now);
+    }
+
+    /// The revocation port, moving `allowed` epochs and failing every move
+    /// after them.
+    struct FailsAfter {
+        /// How many moves are still allowed.
+        allowed: std::sync::atomic::AtomicUsize,
+    }
+
+    impl Revocation for FailsAfter {
+        fn revoke_jti(
+            &self,
+            _jti: &str,
+            _revoked_as_of: DateTime<Utc>,
+            _token_expires_at: DateTime<Utc>,
+            _reason: &str,
+        ) -> Result<(), String> {
+            unreachable!("a reset moves subjects' epochs")
+        }
+
+        fn revoke_subject_as_of_now(&self, _subject: &str) -> Result<(), String> {
+            use std::sync::atomic::Ordering;
+            self.allowed
+                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                    left.checked_sub(1)
+                })
+                .map(|_| ())
+                .map_err(|_| "the revocation store is busy".to_owned())
+        }
+    }
+
+    /// A reset whose second round of epoch moves fails after the write
+    /// committed answers the failure, with every row already reset; a retry
+    /// finishes the moves.
+    #[test]
+    fn a_failed_second_epoch_move_keeps_the_committed_write_and_a_retry_finishes() {
+        let store = FakeGrantStore::default();
+        let now = at(5_000);
+        let sessions = seed_access(&store, now);
+        let owner_approval = Arc::new(RecordingOwnerApproval::default());
+        let first_round = store.tx().list_clients().unwrap().len() - 1;
+        let failing = AccessResetter::new(
+            store.clone(),
+            Arc::new(FailsAfter {
+                allowed: first_round.into(),
+            }),
+            owner_approval.clone(),
+            host_ensured_apps(),
+        );
+
+        assert!(matches!(
+            failing.reset(
+                AccessReset::Approvals,
+                Some(&sessions.caller_session.sid),
+                now
+            ),
+            Err(AuthorizationServerError::Infrastructure { .. })
+        ));
+
+        assert_every_approval_ended(&store, &sessions, now);
+        assert_eq!(owner_approval.count(), 1);
+        let (resetter, calls_out) = resetter_over(&store);
+        assert_eq!(
+            resetter.reset(
+                AccessReset::Approvals,
+                Some(&sessions.caller_session.sid),
+                now
+            ),
+            Ok(())
+        );
+        assert_eq!(calls_out.in_order(), expected_calls_out());
+    }
+
+    /// Of a new server's clients, the ones its migrations and boot set up,
+    /// resetting the approvals and apps keeps the ones the server keeps and
+    /// removes the rest, whether the Owner may remove them from the launcher
+    /// or not. A client a new migration seeds fails this test until it is
+    /// listed here, as kept or removed.
+    #[test]
+    fn resetting_the_apps_of_a_new_server_keeps_and_removes_these_clients() {
+        let pool =
+            wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
+        let store =
+            crate::seeding::open_and_seed_store(pool, &server_config()).expect("seed store");
+        let names_of = |store: &crate::db::SqliteGrantStore| {
+            let mut names: Vec<String> = store
+                .read(|tx| tx.list_clients())
+                .unwrap()
+                .into_iter()
+                .map(|client| client.name)
+                .collect();
+            names.sort();
+            names
+        };
+        let before = names_of(&store);
+        let calls_out = Arc::new(CallsOut::default());
+        let resetter = AccessResetter::new(
+            store.clone(),
+            calls_out.clone(),
+            calls_out,
+            host_ensured_apps(),
+        );
+
+        assert_eq!(
+            resetter.reset(AccessReset::ApprovalsAndApps, None, Utc::now()),
+            Ok(())
+        );
+
+        let kept = names_of(&store);
+        let removed: Vec<String> = before
+            .into_iter()
+            .filter(|name| !kept.contains(name))
+            .collect();
+        assert_eq!(
+            kept,
+            [
+                "FHIR server UI",
+                "Wildflower Authorization",
+                "Wildflower Browsers",
+                "Wildflower Host",
+                "Wildflower Launcher",
+            ]
+        );
+        assert_eq!(
+            removed,
+            [
+                "WatchLifts",
+                "Wildflower App Catalog",
+                "Wildflower Server Docs"
+            ]
+        );
     }
 }
