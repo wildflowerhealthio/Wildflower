@@ -22,7 +22,7 @@ import {
 } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { Array as Arr, Data, Match, Option, String as Str, Struct } from 'effect'
+import { Array as Arr, Data, Match, Option, pipe, Predicate, String as Str, Struct } from 'effect'
 
 import type { ChoiceChangeConfirmScope } from '../choice-change-confirm-scope.ts'
 import type * as ExistingRecordQuery from '../existing-picker/existing-record-query.ts'
@@ -98,7 +98,8 @@ const writeFailureMessage = (failure: WriteFailure.Type): string =>
 
 /**
  * The heading over the records a reviewer decides: the summary card's count
- * of them and their section. It counts by `needsDecision`, not by a label.
+ * of them and their section. It counts by `needsDecision`, not by a label,
+ * and the card's other counts leave those records out.
  */
 const NEEDS_A_DECISION_HEADING = 'Needs a decision'
 
@@ -629,6 +630,23 @@ type SummaryCardLabel = {
 /** Whether the summary card counts the records that carry `label`. */
 const isCountedOnSummaryCard = (label: PlanResolution.Label): label is SummaryCardLabel =>
   LABEL_WORDING[label].isCountedOnSummaryCard
+
+/**
+ * Under the summary card's counts: the records of `counts` that none of them
+ * counts, "2 not added, 3 not needed", each part only when it
+ * counts a record; `None` when every record is in one of the card's counts.
+ */
+const outsideSummaryCountsLine = (counts: PlanTotals.Counts): Option.Option<string> =>
+  pipe(
+    Struct.keys(LABEL_WORDING),
+    Arr.filter(Predicate.not(isCountedOnSummaryCard)),
+    Arr.filter((label) => counts.byLabelOutsideNeedsDecision[label] > 0),
+    Arr.map(
+      (label) => `${counts.byLabelOutsideNeedsDecision[label]} ${LABEL_WORDING[label].countWord}`
+    ),
+    Option.liftPredicate(Arr.isNonEmptyArray),
+    Option.map(Arr.join(', '))
+  )
 
 /** The summary card's heading over how many records carry `label`: its count word, capitalised. */
 const summaryHeadingOf = (label: SummaryCardLabel): string =>
@@ -1677,6 +1695,7 @@ export {
   SUGGESTED_CHIP,
   SUMMARY_LABEL,
   skippedAsSameFileLine,
+  outsideSummaryCountsLine,
   summaryHeadingOf,
   summaryTitle,
   TRY_AGAIN_LABEL,
