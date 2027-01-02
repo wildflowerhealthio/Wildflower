@@ -12,11 +12,24 @@
 /*
  * The one part of the chat that scrolls. It takes the height the toolbar,
  * the notices and the composer leave, so in a bounded chat the composer
- * stays at the bottom; unbounded, it is as tall as the transcript.
+ * stays at the bottom; unbounded, it is as tall as the transcript. It keeps
+ * a few lines' height however short the window, so the chat then overflows
+ * its bounds, and the page scrolls, rather than hide the conversation. The
+ * padding, taken back by the margin, leaves room for focus rings at its
+ * edges. Printed, it is the whole transcript.
  */
 .chat-view__conversation {
   flex: 1;
-  min-height: 0;
+  min-height: 8rem;
+  margin: calc(-1 * var(--space-2));
+  padding: var(--space-2);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+@media print {
+  .chat-view__conversation {
+    min-height: auto;
+    overflow: visible;
+  }
 }

@@ -37,8 +37,8 @@ interface ChatViewProps {
  * @remarks
  * Given a bounded height, the conversation is the one part that scrolls and
  * takes the height the rest leave, so the composer stays at the bottom. It
- * follows the newest message unless the reader has scrolled up, and sending
- * brings it back to the bottom.
+ * follows a reply as it arrives unless the reader has scrolled up, and
+ * sending brings it back to the bottom.
  */
 const ChatView = ({
   environment,
@@ -48,7 +48,7 @@ const ChatView = ({
   ready,
 }: ChatViewProps): JSX.Element => {
   const chat = useChat(environment, place, records)
-  const conversation = useFollowBottom()
+  const conversation = useFollowBottom(chat.turnRunning)
   const [settingsOpen, setSettingsOpen] = useState(false)
   return (
     <>
