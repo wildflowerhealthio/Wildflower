@@ -19,6 +19,7 @@ import {
 import { Scope } from '@wildflowerhealthio/scopes-core'
 import { Effect, Layer, Option, Redacted } from 'effect'
 import { createElement } from 'react'
+import { vi } from 'vite-plus/test'
 
 import { AssistantChat } from './assistant-chat.tsx'
 import type { AssistantEnvironment } from './assistant-environment.ts'
@@ -139,5 +140,97 @@ const stubDialogMethods = (): (() => void) => {
   }
 }
 
-export { GOOD_KEY, keepChatIn, keptChatIn, PLACE, renderChat, stubDialogMethods }
-export type { RenderedChat }
+/** Stand-ins for the `ResizeObserver` jsdom lacks, and the way to fire them. */
+interface StubResizeObservers {
+  /** Run every observing stand-in's callback, as a change of size would. */
+  readonly resize: () => void
+}
+
+/**
+ * Stand in for `ResizeObserver` as a global, until `vi.unstubAllGlobals()`;
+ * nothing changes size in jsdom, so a test calls `resize` where a browser
+ * would.
+ */
+const stubResizeObservers = (): StubResizeObservers => {
+  const observing = new Set<() => void>()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class implements ResizeObserver {
+      readonly #run: () => void
+      constructor(callback: ResizeObserverCallback) {
+        this.#run = () => {
+          callback([], this)
+        }
+      }
+      observe(): void {
+        observing.add(this.#run)
+      }
+      unobserve(): void {}
+      disconnect(): void {
+        observing.delete(this.#run)
+      }
+    }
+  )
+  return {
+    resize: () => {
+      for (const run of observing) run()
+    },
+  }
+}
+
+/** A scrolling region's layout, as a test moves it. */
+interface ScrollLayout {
+  /** The content becomes `scrollHeight` tall, as a streamed reply makes it; nothing scrolls. */
+  readonly growTo: (scrollHeight: number) => void
+  /** The reader scrolls to `scrollTop`. */
+  readonly readerScrollsTo: (scrollTop: number) => void
+}
+
+/**
+ * Give `region` the layout jsdom leaves at zero: `clientHeight` tall showing
+ * content `scrollHeight` tall, scrolled to the top, with a `scrollTop` kept
+ * within the content as a browser keeps it. Every change of `scrollTop`,
+ * the page's or the reader's, is reported by a `scroll` event at once, where
+ * a browser reports it by the next frame.
+ */
+const layOutScrolling = (
+  region: HTMLElement,
+  { clientHeight, scrollHeight }: { readonly clientHeight: number; readonly scrollHeight: number }
+): ScrollLayout => {
+  let contentHeight = scrollHeight
+  let scrollTop = 0
+  Object.defineProperties(region, {
+    clientHeight: { configurable: true, get: () => clientHeight },
+    scrollHeight: { configurable: true, get: () => contentHeight },
+    scrollTop: {
+      configurable: true,
+      get: () => scrollTop,
+      set: (requested: number) => {
+        const scrolled = Math.min(Math.max(0, requested), Math.max(0, contentHeight - clientHeight))
+        if (scrolled === scrollTop) return
+        scrollTop = scrolled
+        region.dispatchEvent(new Event('scroll'))
+      },
+    },
+  })
+  return {
+    growTo: (grown) => {
+      contentHeight = grown
+    },
+    readerScrollsTo: (requested) => {
+      region.scrollTop = requested
+    },
+  }
+}
+
+export {
+  GOOD_KEY,
+  keepChatIn,
+  keptChatIn,
+  layOutScrolling,
+  PLACE,
+  renderChat,
+  stubDialogMethods,
+  stubResizeObservers,
+}
+export type { RenderedChat, ScrollLayout, StubResizeObservers }

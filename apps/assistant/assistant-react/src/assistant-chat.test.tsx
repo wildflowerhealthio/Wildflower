@@ -16,26 +16,32 @@ import {
 } from '@wildflowerhealthio/assistant-core-js/test-helpers'
 import { answerJson, bundleOf } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
 import { Deferred, Effect, Layer, Option } from 'effect'
-import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
   GOOD_KEY,
   keepChatIn,
   keptChatIn,
+  layOutScrolling,
   type RenderedChat,
   renderChat,
   stubDialogMethods,
+  stubResizeObservers,
+  type StubResizeObservers,
 } from './assistant-chat.test-helpers.ts'
 
 let restoreDialogMethods: () => void = () => undefined
+let resizeObservers: StubResizeObservers = { resize: () => undefined }
 
 beforeEach(() => {
   restoreDialogMethods = stubDialogMethods()
+  resizeObservers = stubResizeObservers()
 })
 
 afterEach(() => {
   cleanup()
   restoreDialogMethods()
+  vi.unstubAllGlobals()
 })
 
 const keptKey = Option.some(GOOD_KEY)
@@ -290,6 +296,91 @@ describe('AssistantChat turns', () => {
     renderChat({ keptKey, storage })
 
     return screen.findByText('Kept question')
+  })
+})
+
+describe('AssistantChat conversation', () => {
+  /** The chat's scrolling conversation, once the chat has opened. */
+  const conversationRegion = async (): Promise<HTMLElement> => {
+    await screen.findByLabelText('Message')
+    return screen.getByRole('region', { name: 'Conversation' })
+  }
+
+  it('should hold the transcript in a labelled, focusable region, before the notices and the composer', async () => {
+    renderChat({ keptKey })
+
+    const conversation = await conversationRegion()
+
+    expect(within(conversation).getByRole('list')).toBeDefined()
+    expect(conversation.tabIndex).toBe(0)
+    expect(
+      conversation.compareDocumentPosition(screen.getByLabelText('Message')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it('should open at the bottom and follow it as the content grows', async () => {
+    renderChat({ keptKey })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+
+    resizeObservers.resize()
+    const opened = conversation.scrollTop
+    layout.growTo(1500)
+    resizeObservers.resize()
+
+    expect({ opened, grown: conversation.scrollTop }).toEqual({ opened: 600, grown: 1100 })
+  })
+
+  it('should keep following when its own scroll is reported after more content arrived', async () => {
+    renderChat({ keptKey })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    resizeObservers.resize()
+
+    layout.growTo(1500)
+    conversation.dispatchEvent(new Event('scroll'))
+    resizeObservers.resize()
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should stay where the reader scrolled up to as the content grows', async () => {
+    renderChat({ keptKey })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    resizeObservers.resize()
+
+    layout.readerScrollsTo(200)
+    layout.growTo(1500)
+    resizeObservers.resize()
+
+    expect(conversation.scrollTop).toBe(200)
+  })
+
+  it('should follow again once the reader scrolls back to the bottom', async () => {
+    renderChat({ keptKey })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    layout.readerScrollsTo(200)
+
+    layout.readerScrollsTo(600)
+    layout.growTo(1500)
+    resizeObservers.resize()
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should return to the bottom on send, wherever the reader had scrolled to', async () => {
+    const user = userEvent.setup()
+    renderChat({ keptKey, replies: [replyWith('Steady.')] })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    layout.readerScrollsTo(200)
+
+    await ask(user, 'How are my labs?')
+
+    expect(conversation.scrollTop).toBe(600)
   })
 })
 
