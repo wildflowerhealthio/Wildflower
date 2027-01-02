@@ -112,7 +112,13 @@ they stand outside any server (each a `fhir-r4` `FhirResourceWithoutId`).
   `Attachment.url` naming it is that URL, as a FHIR transaction bundle names
   an entry with no identifier by its `fullUrl`.
 
-`importer-fundamentals`' `DecodedResource.keyIdentifierOf` reads a record's key.
+`importer-fundamentals`' `DecodedResource.firstIdentifierOf` reads a record's key.
+Which record of its source a record is, its **source record id**, is stated
+beside it by its decoder (`importer-fundamentals`' `DecodedRecord`'s
+`sourceRecordId`), never read off its identifiers: a detached server or
+pharmacy record's is its key, a LifeLabs report's its `Lab No`; a number or a
+name that says who a person is (a health card number, a DICOM Patient ID whose
+issuer is not named by a URI, a printed name and birth date) is never one.
 
 ## Writing a record detached
 
@@ -237,13 +243,14 @@ A file set is placed as one: before any of its records is written Place
 one is written: its **provisional id** (`importer-fundamentals`' `ProvisionalId`),
 kept beside its record.
 
-- **A keyed record** is `Derived`: stored under
-  `localResourceId(key.system, resourceType, key.value)`, the derivation
+- **A record with a source record id** is `Derived`: stored under
+  `localResourceId(id.system, resourceType, id.value)`, the derivation
   above, so a re-import of the same record lands on the same id. Its provisional
   id derives it once.
-- **A keyless record** is `Minted`: stored under an id minted for it, a random
-  UUID (`ProvisionalId.randomResourceId`, injected so a test can count). A re-import of it
-  is a second record.
+- **Any other record** is `Minted`: stored under an id minted for it, a random
+  UUID (`ProvisionalId.randomResourceId`, injected so a test can count). A
+  re-import of it is found again by its identifiers, when it has any; a
+  `Binary` or a `Provenance` is a second record.
 
 It then adds the records the set's references name and none of its records
 is, each given its provisional id from the reference that calls for it ([Implied records](#implied-records), below).
@@ -259,8 +266,9 @@ identifier identifies. A decoded record owns an identifier before any implied
 one does, so an identifier is **ambiguous** when several decoded records carry
 it, or several implied ones and no decoded one: a FHIR conditional reference
 that matches several records is an error, but here the reference stays logical rather than failing the import. A logical
-reference to a **keyless** record stays logical too, whichever of its
-identifiers it names it by. A reference to a `Binary` the source never served
+reference names a record by any of its identifiers, whatever the record is
+keyed by: a Patient with no source record id is still named by its health
+card number. A reference to a `Binary` the source never served
 keeps the source's absolute URL for it: it points at the server's real record
 rather than at a local id nothing is stored under.
 
@@ -449,10 +457,11 @@ model.
 Every file set of a batch is read as **file-set records**: its source files,
 then its records, placed but with no reference between them resolved
 (`importer-core`'s `fileSetsOf`). Each file-set record is keyed (`RecordKey`): by its
-key identifier, its `identifier[0]` under its type, so the file-set records every file
-brings of one entity are one record of the plan; else, for a keyless record a source
-served at a URL, by that URL; else by a key the importer gives that file-set record
-alone. What the record says is what the newest of its decoded file-set records says, an
+source record id under its type, so the copies every file brings of one source
+record are one record of the plan; else, for a record a source served at a
+URL, by that URL; else by a key the importer gives that file-set record
+alone. Records that only share a number, a name or a birth date are records
+of their own, and the plan asks whether they are one person. What the record says is what the newest of its decoded file-set records says, an
 implied one's only when no file decoded it (the Group rule of the
 [Pipeline Explanation](../../../importer/docs/Pipeline%20Explanation.md#group)).
 

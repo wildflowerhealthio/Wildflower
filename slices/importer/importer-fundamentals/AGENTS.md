@@ -112,7 +112,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 - `src/section.ts` — the **`Section`** namespace: **`Type<E>`**, one titled
   group of rows `{ title, rows }`, and **`make(title, rows)`**.
 - `src/decoded-record.ts` — the **`DecodedRecord`** namespace: **`Type`**,
-  one record of a file set `{ fileSetScopedKey, resource, sourceUrl }`, as its format's
+  one record of a file set `{ fileSetScopedKey, resource, sourceUrl, sourceRecordId }`, as its format's
   decode read it, not yet given an id. `resource` is its decoded resource,
   detached (`DecodedResource`).
   `fileSetScopedKey` is the decoder's stable name for the record within its set: it
@@ -122,16 +122,29 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `FileSetRecord.fromRecordWithProvisionalId`). `sourceUrl` is the URL a
   source served the record at, for a record nothing else names: a FHIR server's `Binary`, at the server's URL for it,
   which a reference or an `Attachment.url` naming it is detached to; `None` for
-  every other record.
+  every other record. `sourceRecordId` is the id the source keeps the record
+  under, stated by the format that knows it (a Rexall profile's `uid`, a
+  Shoppers `patientId` or prescription id, a FHIR server's id, a LifeLabs
+  `Lab No`, a hospital's patient number under the URI its DICOM files name
+  the issuer by): two files with the same one hold the same record, read
+  twice, and `importer-core`'s `RecordKey` joins them. `None` when the source
+  gives none, and always for a number or a name that says who a person is
+  (a health card number, a Patient ID with no URI issuer, a printed name
+  and birth date). **`literalTo(fileSetScopedKey)`** is the literal,
+  `urn:wildflowerhealth:file-set-scoped-key:<key>`, a decoded resource names
+  another record of its set by when no identifier names that record alone
+  (a DICOM Patient named only by a name, two LifeLabs patients of one health
+  card number); Place puts it on that record's provisional literal.
 - `src/decoded-resource.ts` — the **`DecodedResource`** namespace: what
-  **detached** means for the resource a decoded record holds, and the key it
-  names itself by. A detached resource is a `fhir-r4` `FhirResourceWithoutId`,
-  keyed by its first identifier when that one is qualified, naming every
-  other record of its file set by a logical reference.
-  **`keyIdentifierOf(resource)`** is that key, the qualified `identifier[0]`
-  (`None` for a keyless resource, a `Binary` always), and
-  **`keyOf(resource)`** the same as a `QualifiedIdentifierEncoded`, its
-  `system` a string.
+  **detached** means for the resource a decoded record holds, and the
+  identifier it lists first. A detached resource is a `fhir-r4`
+  `FhirResourceWithoutId`, naming every other record of its file set by a
+  logical reference, or by `DecodedRecord.literalTo`.
+  **`firstIdentifierOf(resource)`** is its qualified `identifier[0]`
+  (`None` when it has none, a `Binary` always), and
+  **`firstIdentifierWireOf(resource)`** the same as a
+  `QualifiedIdentifierEncoded`, its `system` a string. A fact about the
+  resource: which record of its source it is, is its `sourceRecordId`.
 - `src/file-set-note.ts` — the **`FileSetNote`** namespace: one thing a
   format's decode says about a file set beside its records, as its `text`
   and the job it does for the reviewer, a `Data.TaggedEnum`:
@@ -188,8 +201,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   decoded.
   **`recordsWithProvisionalIdsOf(sectionedList, mintId)`** places a file set's records
   before anything is chosen for them, each a **`RecordWithProvisionalId`**
-  `{ fileSetScopedKey, resource, sourceUrl, provisionalId, isImplied }` (a decoded
-  record's three fields, or those of an implied record; `isImplied`: Place built
+  `{ fileSetScopedKey, resource, sourceUrl, sourceRecordId, provisionalId, isImplied }` (a decoded
+  record's four fields, or those of an implied record; `isImplied`: Place built
   the record from a reference to a record no file of its set holds), in
   sections, an Effect failing with the
   `ParseError` an implied record's schema rejects it with. It is what this
@@ -197,9 +210,11 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   record's file-set record from it, the batch-scoped key and the designation its own
   (`FileSetRecord.fromRecordWithProvisionalId`). Placing gives every record its
   provisional id (`assignProvisionalIds`: `ProvisionalId.make`, none
-  implied), a keyed record the id its key derives and a keyless one an
-  id `mintId` mints (a random UUID unless a test injects one), in record
-  order. A record that names its patient by an identifier with no `type`
+  implied), a record with a source record id the id it derives and any
+  other an id `mintId` mints (a random UUID unless a test injects one), in
+  record order. Each reference by a file-set-scoped literal
+  (`DecodedRecord.literalTo`) of one of the set's records is then put on
+  that record's provisional literal (`withFileSetScopedLiteralsPlaced`). A record that names its patient by an identifier with no `type`
   is held naming a Patient by it (`fhir-r4/resources`'
   `withPatientReferenceTyped`), so the reference is a logical reference to
   every later step: it can call for an implied Patient, and the import plan
@@ -211,16 +226,15 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   no record of the set holds by any identifier,
   calls for one implied record per distinct logical reference, built by
   `ImpliedRecord.tryFromLogicalReference` from the first reference to name
-  it, under the file-set-scoped key `ImpliedRecord.fileSetScopedKeyOf` gives, its provisional id
-  `ProvisionalId.derived` from the reference's own identifier, and marked implied),
+  it, under the file-set-scoped key `ImpliedRecord.fileSetScopedKeyOf` gives, its source record id
+  `ImpliedRecord.sourceRecordIdOf`, its provisional id `ProvisionalId.make` from that, and marked implied),
   in a section of their own titled `Implied records`, the last of the set's
   sections, added only when the set calls for an implied record. So a provider a
   source names only by a printed name, or a Rexall prescriber carebook names
   as `Practitioner/<id>` and never serves, is a row of its own. A
-  record of the set is named by any qualified identifier of a keyed record,
-  its key and every other (**`heldLogicalReferencesOf(resources)`**, which
-  the content question of references naming no record of the files reads
-  too); a keyless record's identifiers name it nowhere. No reference is resolved: where each lands is
+  record of the set is named by any qualified identifier it carries
+  (**`heldLogicalReferencesOf(resources)`**, which the content question of
+  references naming no record of the files reads too). No reference is resolved: where each lands is
   the import plan's Resolve. The format decode tests read a decode through
   it, each record detached beside its provisional id, its references as
   decoded.
@@ -246,20 +260,27 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   across a settings re-decode, and unique within the set since the
   referencing record's file-set-scoped key is. Nothing reads it back; a record with its provisional id
   says it is implied by its `isImplied`.
+  **`sourceRecordIdOf(logicalReference)`** is the source record id of the
+  implied record a reference calls for: the reference's identifier, the id
+  its source keeps the record under (a Shoppers `patientId`), or `None` for
+  a provider's printed name (`fhir-r4`'s `Practitioner.isNameIdentifier`),
+  so each file set that names a provider only by name has a record of its
+  own.
 - `src/provisional-id.ts` — the **`ProvisionalId`** namespace: where one
   resource of a file set is written, decided by Place before anything is
   chosen for any record of its set, as a FHIR server decides each transaction
   entry's id before rewriting the references between them. **`Type`** is
-  **`Derived`** (`{ id }`: the same location on every import, a keyed
-  record's `localResourceId(key.system, Type, key.value)` or a source file's
-  content-derived id) or **`Minted`** (`{ id }`: a keyless record, a new
-  location every import), matched with `ProvisionalId.match`. It holds no
+  **`Derived`** (`{ id }`: the same location on every import, a record's
+  `localResourceId(id.system, Type, id.value)` from its source record id, or
+  a source file's content-derived id) or **`Minted`** (`{ id }`: a record
+  with no source record id, a new location every import), matched with `ProvisionalId.match`. It holds no
   type: whoever reads one has the resource beside it.
-  **`derived(resourceType, identifier)`** is the provisional id of a record keyed by
-  `identifier`, its id derived there, once; **`make(resource, mintId)`** gives
-  one record its own, `derived` from its key or minting a keyless one's id; an
-  implied record's provisional id is `derived` from the identifier of the reference that
-  calls for it. **`randomResourceId`** is a fresh UUID, the `mintId` every
+  **`derived(resourceType, sourceRecordId)`** is the provisional id of a
+  record its source keeps under `sourceRecordId`, its id derived there, once;
+  **`make(resourceType, sourceRecordId, mintId)`** gives one record its own,
+  `derived` from its source record id or minted when it has none. A
+  record's identifiers never count: two files' Patients that share a health
+  card number have two ids. **`randomResourceId`** is a fresh UUID, the `mintId` every
   caller passes outside tests. **`literalReference(resourceType, provisionalId)`** is
   `<Type>/<id>`. Every `FileSetRecord` of `importer-core` holds one, a source file's
   included.
@@ -355,7 +376,7 @@ answered questions and the content questions are written in), and `fhir-r4`
 (it depends on no importer package): for the
 `DocumentReference` schema and the `Identifier` a picked file identifies itself
 as, `fhir-r4/resources` for `FhirResourceWithoutId` and `identifiersOf` (a
-`DecodedRecord`'s resource, `DecodedResource`'s key readers, `ProvisionalId`'s keys,
+`DecodedRecord`'s resource, `DecodedResource`'s readers, `ProvisionalId`'s source record ids,
 `DecodedFileSet.recordsWithProvisionalIdsOf` and the records `ImpliedRecord` builds), for
 `LogicalReference`, which the records a set holds are known by, for
 `FhirResourceWithId`, the resource a format's hooks read and return under
@@ -433,7 +454,7 @@ an `importer-core`, a `*-importer-react`, or anything of `slices/http-extraction
   else.** A `decodeFileSet` gives file-set-scoped keys unique within _one_ set, because
   that is all it can see, while the import plan reads the file-set records of every
   file set of the batch together, and a file-set record's batch-scoped key is what
-  a keyless record's `RecordKey` and the reviewer's choices fall back to. Place builds each batch-scoped key as the prefix
+  the `RecordKey` of a record with no source record id or source URL, and the reviewer's choices, fall back to. Place builds each batch-scoped key as the prefix
   of the set's first picked file (`FormatDecode.keyPrefix`) before the file-set-scoped
   key (`FormatDecode.batchScopedKey`, in `importer-core`'s `FileSetRecord.fromRecordWithProvisionalId`), which is what makes a
   fixed file-set-scoped key safe. Do not push that obligation down into a

@@ -559,7 +559,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       identifier only.", "Not written."), what the referrers keep read off
       the stub their references land on (`ReferenceTarget.stubOf`): a
       reference by identifier, quoting the stub's display when it has one,
-      for a record with a key identifier, else "keep the display “Weight”
+      for a record with a first identifier, else "keep the display “Weight”
       with no reference". For a record that is `Unneeded`, Use
       this existing record and Save as a new record each say "Not written:
       no record written references it.", as its row does. The option the record's suggestion chose
@@ -1482,7 +1482,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     naming, `namedRecordOf`), whatever its choice, else the reference's own
     display, either with " (display only)" when the reference as resolved
     names nothing by literal or identifier (`isDisplayOnly`), as a
-    reference to a record not added with no key identifier does. A reference with neither has no part, and two
+    reference to a record not added with no first identifier does. A reference with neither has no part, and two
     parts that read the same are one. A record's sheet shows such a
     reference by its literal, else its identifier's value
     (`referenceDisplayOf`), so a reference to an identifier several

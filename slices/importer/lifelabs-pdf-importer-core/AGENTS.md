@@ -74,7 +74,16 @@ that hands back a hand-written positioned-text document.
   report naming it, so flattening the groups in order writes every reference
   target before its referrer. A shared Patient is written from the
   latest-reported of its reports (the earlier in the document on a tie), so a
-  card reissued between reports carries its current version code. A provider
+  card reissued between reports carries its current version code. Reports
+  are of one Patient when they print one key, name and birth date; one key
+  under another name or birth date is another Patient, whose file-set-scoped
+  key adds them (`Patient/<value> (<name>, <birth date>)`) and whose reports
+  and results name it by that key too (`DecodedRecord.literalTo`), so each is
+  on the right one. A report's and a result's key, its `Lab No`, is its
+  source record id (`DecodedRecord.Type`'s `sourceRecordId`); a Patient has
+  none, whichever key it has: a health card number or a name and birth date
+  says who a person is, not which record, so two PDFs' Patients are two
+  records and the import plan asks whether they are one person. A provider
   is no record: the `DiagnosticReport`'s `resultsInterpreter` names the
   ordering provider and each CC'd one, once per name, as `fhir-r4`'s
   `Practitioner.tryReferenceWireFromName` in
