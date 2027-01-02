@@ -162,8 +162,9 @@ Security Policy (below).
   under none, gets no footer.
 - `src/use-patient-search.ts` — `usePatientSearch`: the patients the consent
   card and the device card offer, searched as the Owner types through
-  `src/patient-reads.ts` (FHIR `GET /Patient?name=`, each hit read as a
-  `PatientMinimal`). With no name typed it lists the server's first 20, which
+  `src/patient-reads.ts` (FHIR `GET /Patient?name=`, its answer read with
+  `fhir-r4/patient-minimal`'s `LoosePatientSearchset.Schema`: each hit a
+  `PatientMinimal`, an entry that doesn't read left out). With no name typed it lists the server's first 20, which
   is what the consent card's patient limit checklist shows. A card that asks
   for no patient reads none.
 - `src/use-launch-patient-name-read.ts` — `useLaunchPatientNameRead`: the
@@ -210,8 +211,8 @@ Security Policy (below).
 - **Mind the budget.** Anything that imports the FHIR datatype registry
   (`@wildflowerhealthio/fhir-r4/data-types`, `/resources`, `fhir-r4-react`)
   brings `fast-check` and the whole registry into the page: read patients
-  with `@wildflowerhealthio/fhir-r4/patient-minimal` (`PatientMinimal.Schema`
-  and `displayName`), as `src/patient-reads.ts` does, which loads only `effect`.
+  with `@wildflowerhealthio/fhir-r4/patient-minimal` (`PatientMinimal.Schema`,
+  `LoosePatientSearchset.Schema` and `displayName`), as `src/patient-reads.ts` does, which loads only `effect`.
 - **`dist/` is embedded at compile time.** Building
   `wildflowerhealthio-authorization-server` (and so the server and the host
   app) needs it: run `vp run -F @wildflowerhealthio/authorization-server-web build`
