@@ -306,12 +306,25 @@ describe('AssistantChat conversation', () => {
     return screen.getByRole('region', { name: 'Conversation' })
   }
 
+  /** The transcript the conversation scrolls, which grows as content arrives. */
+  const transcriptIn = (conversation: HTMLElement): HTMLElement =>
+    within(conversation).getByRole('list')
+
+  /** Send a message whose reply is still streaming, with `conversation` laid out 400 tall over 1000. */
+  const streamingInto = async (
+    conversation: HTMLElement
+  ): Promise<ReturnType<typeof layOutScrolling>> => {
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    await ask(userEvent.setup(), 'How are my labs?')
+    return layout
+  }
+
   it('should hold the transcript in a labelled, focusable region, before the notices and the composer', async () => {
     renderChat({ keptKey })
 
     const conversation = await conversationRegion()
 
-    expect(within(conversation).getByRole('list')).toBeDefined()
+    expect(transcriptIn(conversation)).toBeDefined()
     expect(conversation.tabIndex).toBe(0)
     expect(
       conversation.compareDocumentPosition(screen.getByLabelText('Message')) &
@@ -319,56 +332,83 @@ describe('AssistantChat conversation', () => {
     ).toBeTruthy()
   })
 
-  it('should open at the bottom and follow it as the content grows', async () => {
+  it('should open at the bottom, and keep to it as the region resizes', async () => {
     renderChat({ keptKey })
     const conversation = await conversationRegion()
     const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
 
-    resizeObservers.resize()
+    resizeObservers.resize(conversation)
     const opened = conversation.scrollTop
     layout.growTo(1500)
-    resizeObservers.resize()
+    resizeObservers.resize(conversation)
 
-    expect({ opened, grown: conversation.scrollTop }).toEqual({ opened: 600, grown: 1100 })
+    expect({ opened, resized: conversation.scrollTop }).toEqual({ opened: 600, resized: 1100 })
+  })
+
+  it('should follow a reply as it streams in', async () => {
+    renderChat({ keptKey, replies: [heldReply()] })
+    const conversation = await conversationRegion()
+    const layout = await streamingInto(conversation)
+
+    layout.growTo(1500)
+    resizeObservers.resize(transcriptIn(conversation))
+
+    expect(conversation.scrollTop).toBe(1100)
   })
 
   it('should keep following when its own scroll is reported after more content arrived', async () => {
-    renderChat({ keptKey })
+    renderChat({ keptKey, replies: [heldReply()] })
     const conversation = await conversationRegion()
-    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
-    resizeObservers.resize()
+    const layout = await streamingInto(conversation)
 
     layout.growTo(1500)
     conversation.dispatchEvent(new Event('scroll'))
-    resizeObservers.resize()
+    resizeObservers.resize(transcriptIn(conversation))
 
     expect(conversation.scrollTop).toBe(1100)
   })
 
-  it('should stay where the reader scrolled up to as the content grows', async () => {
-    renderChat({ keptKey })
+  it.each([
+    { scrolledTo: 200, by: 'far' },
+    { scrolledTo: 590, by: 'ten pixels' },
+  ])(
+    'should stay where the reader scrolled up to, $by, as a reply streams in',
+    async ({ scrolledTo }) => {
+      renderChat({ keptKey, replies: [heldReply()] })
+      const conversation = await conversationRegion()
+      const layout = await streamingInto(conversation)
+
+      layout.readerScrollsTo(scrolledTo)
+      layout.growTo(1500)
+      resizeObservers.resize(transcriptIn(conversation))
+
+      expect(conversation.scrollTop).toBe(scrolledTo)
+    }
+  )
+
+  it('should follow again once the reader scrolls back near the bottom', async () => {
+    renderChat({ keptKey, replies: [heldReply()] })
     const conversation = await conversationRegion()
-    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
-    resizeObservers.resize()
-
-    layout.readerScrollsTo(200)
-    layout.growTo(1500)
-    resizeObservers.resize()
-
-    expect(conversation.scrollTop).toBe(200)
-  })
-
-  it('should follow again once the reader scrolls back to the bottom', async () => {
-    renderChat({ keptKey })
-    const conversation = await conversationRegion()
-    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    const layout = await streamingInto(conversation)
     layout.readerScrollsTo(200)
 
-    layout.readerScrollsTo(600)
+    layout.readerScrollsTo(590)
     layout.growTo(1500)
-    resizeObservers.resize()
+    resizeObservers.resize(transcriptIn(conversation))
 
     expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should stay put when the reader opens a fold at the bottom between turns', async () => {
+    renderChat({ keptKey })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    resizeObservers.resize(conversation)
+
+    layout.growTo(1500)
+    resizeObservers.resize(transcriptIn(conversation))
+
+    expect(conversation.scrollTop).toBe(600)
   })
 
   it('should return to the bottom on send, wherever the reader had scrolled to', async () => {

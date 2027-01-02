@@ -142,8 +142,8 @@ const stubDialogMethods = (): (() => void) => {
 
 /** Stand-ins for the `ResizeObserver` jsdom lacks, and the way to fire them. */
 interface StubResizeObservers {
-  /** Run every observing stand-in's callback, as a change of size would. */
-  readonly resize: () => void
+  /** `resized` changed size: every stand-in observing it is told, as a browser would tell it. */
+  readonly resize: (resized: Element) => void
 }
 
 /**
@@ -152,28 +152,51 @@ interface StubResizeObservers {
  * would.
  */
 const stubResizeObservers = (): StubResizeObservers => {
-  const observing = new Set<() => void>()
+  const observers = new Set<{
+    readonly observed: Set<Element>
+    readonly tell: (resized: Element) => void
+  }>()
   vi.stubGlobal(
     'ResizeObserver',
     class implements ResizeObserver {
-      readonly #run: () => void
+      readonly #observed = new Set<Element>()
+      readonly #self = {
+        observed: this.#observed,
+        tell: (resized: Element): void => {
+          this.#callback(
+            [
+              {
+                target: resized,
+                contentRect: new DOMRectReadOnly(),
+                borderBoxSize: [],
+                contentBoxSize: [],
+                devicePixelContentBoxSize: [],
+              },
+            ],
+            this
+          )
+        },
+      }
+      readonly #callback: ResizeObserverCallback
       constructor(callback: ResizeObserverCallback) {
-        this.#run = () => {
-          callback([], this)
-        }
+        this.#callback = callback
+        observers.add(this.#self)
       }
-      observe(): void {
-        observing.add(this.#run)
+      observe(target: Element): void {
+        this.#observed.add(target)
       }
-      unobserve(): void {}
+      unobserve(target: Element): void {
+        this.#observed.delete(target)
+      }
       disconnect(): void {
-        observing.delete(this.#run)
+        this.#observed.clear()
+        observers.delete(this.#self)
       }
     }
   )
   return {
-    resize: () => {
-      for (const run of observing) run()
+    resize: (resized) => {
+      for (const { observed, tell } of observers) if (observed.has(resized)) tell(resized)
     },
   }
 }
