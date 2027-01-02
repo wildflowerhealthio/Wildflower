@@ -203,7 +203,11 @@ const stubResizeObservers = (): StubResizeObservers => {
 
 /** A scrolling region's layout, as a test moves it. */
 interface ScrollLayout {
-  /** The content becomes `scrollHeight` tall, as a streamed reply makes it; nothing scrolls. */
+  /**
+   * The content becomes `scrollHeight` tall, as a streamed reply or an opened
+   * fold makes it; nothing scrolls, unless the content shrinks past the
+   * view, which the browser then brings to the new bottom.
+   */
   readonly growTo: (scrollHeight: number) => void
   /** The reader scrolls to `scrollTop`. */
   readonly readerScrollsTo: (scrollTop: number) => void
@@ -239,6 +243,7 @@ const layOutScrolling = (
   return {
     growTo: (grown) => {
       contentHeight = grown
+      region.scrollTop = scrollTop
     },
     readerScrollsTo: (requested) => {
       region.scrollTop = requested

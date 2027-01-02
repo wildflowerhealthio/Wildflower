@@ -430,6 +430,17 @@ describe('AssistantChat conversation', () => {
     expect(conversation.scrollTop).toBe(1100)
   })
 
+  /** Stream `text` as the reply's next delta, and let the transcript report its growth. */
+  const streamed = async (
+    reply: ReturnType<typeof heldReply>,
+    conversation: HTMLElement,
+    text: string
+  ): Promise<void> => {
+    reply.send(textDelta(text))
+    await screen.findByText(text, { exact: false })
+    resizeObservers.resize(transcriptIn(conversation))
+  }
+
   it.each([
     { scrolledTo: 200, by: 'far' },
     { scrolledTo: 590, by: 'ten pixels' },
@@ -443,8 +454,7 @@ describe('AssistantChat conversation', () => {
 
       layout.readerScrollsTo(scrolledTo)
       layout.growTo(1500)
-      reply.send(textDelta('Your labs '))
-      await screen.findByText('Your labs')
+      await streamed(reply, conversation, 'Your labs')
 
       expect(conversation.scrollTop).toBe(scrolledTo)
     }
@@ -459,10 +469,123 @@ describe('AssistantChat conversation', () => {
 
     layout.readerScrollsTo(590)
     layout.growTo(1500)
-    reply.send(textDelta('Your labs '))
-    await screen.findByText('Your labs')
+    await streamed(reply, conversation, 'Your labs')
 
     expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should keep following through later deltas at the bottom', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+
+    layout.growTo(1500)
+    await streamed(reply, conversation, 'Your labs')
+    layout.growTo(2000)
+    await streamed(reply, conversation, 'look steady')
+
+    expect(conversation.scrollTop).toBe(1600)
+  })
+
+  it('should stay where a fold was opened mid-stream through later deltas', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+
+    layout.growTo(1500)
+    resizeObservers.resize(transcriptIn(conversation))
+    layout.growTo(1600)
+    await streamed(reply, conversation, 'Your labs')
+    resizeObservers.resize(conversation)
+
+    expect(conversation.scrollTop).toBe(600)
+  })
+
+  it('should follow again once the reader scrolls past an opened fold to the bottom', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+    layout.growTo(1500)
+    resizeObservers.resize(transcriptIn(conversation))
+
+    layout.readerScrollsTo(1100)
+    layout.growTo(1600)
+    await streamed(reply, conversation, 'Your labs')
+
+    expect(conversation.scrollTop).toBe(1200)
+  })
+
+  it('should stay put when the reader scrolls down into an opened fold but not to the bottom', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+    layout.growTo(1500)
+    resizeObservers.resize(transcriptIn(conversation))
+
+    layout.readerScrollsTo(800)
+    layout.growTo(1600)
+    await streamed(reply, conversation, 'Your labs')
+
+    expect(conversation.scrollTop).toBe(800)
+  })
+
+  it('should keep following when the content shrinks beneath the bottom, as a fold closes', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+
+    layout.growTo(800)
+    resizeObservers.resize(transcriptIn(conversation))
+    layout.growTo(1500)
+    await streamed(reply, conversation, 'Your labs')
+
+    expect(conversation.scrollTop).toBe(1100)
+  })
+
+  it('should stay put when the content shrinks while the reader is scrolled up', async () => {
+    const reply = heldReply()
+    renderChat({ keptKey, replies: [reply] })
+    const conversation = await conversationRegion()
+    const layout = await sentInto(conversation)
+    layout.readerScrollsTo(200)
+
+    layout.growTo(800)
+    resizeObservers.resize(transcriptIn(conversation))
+    layout.growTo(1500)
+    await streamed(reply, conversation, 'Your labs')
+
+    expect(conversation.scrollTop).toBe(200)
+  })
+
+  it('should stay put when the region resizes while the reader is scrolled up', async () => {
+    renderChat({ keptKey })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    resizeObservers.resize(conversation)
+    layout.readerScrollsTo(200)
+
+    layout.growTo(1500)
+    resizeObservers.resize(conversation)
+
+    expect(conversation.scrollTop).toBe(200)
+  })
+
+  it('should stay put when the region resizes after a fold was opened at the bottom', async () => {
+    renderChat({ keptKey })
+    const conversation = await conversationRegion()
+    const layout = layOutScrolling(conversation, { clientHeight: 400, scrollHeight: 1000 })
+    resizeObservers.resize(conversation)
+
+    layout.growTo(1500)
+    resizeObservers.resize(transcriptIn(conversation))
+    resizeObservers.resize(conversation)
+
+    expect(conversation.scrollTop).toBe(600)
   })
 
   it('should stay put when the reader opens a fold at the bottom between turns', async () => {
