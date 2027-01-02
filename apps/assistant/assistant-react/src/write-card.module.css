@@ -81,8 +81,10 @@
   color: var(--color-neutral-3);
 }
 
+/* Scrolled into view with the card's own bottom padding below it. */
 .write-card__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
+  scroll-margin-bottom: var(--space-4);
 }
