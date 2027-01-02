@@ -35,8 +35,16 @@
 //!   the server keeps: every other app set up on the server is removed,
 //!   whether the Owner added it or it came with the server. The App Catalog
 //!   and Server Docs come back from the launcher's Restore; any other app is
-//!   added again from the App Catalog, or asks the Owner as a new app the
-//!   next time it signs in.
+//!   added again from the App Catalog. One that signs in through the
+//!   authorization-code flow can instead ask the Owner as a new app the next
+//!   time it signs in; one that signs in by device code is refused
+//!   (`401 invalid_client`) until it is registered again.
+//! - One thing can outlive [`AccessReset::ApprovalsAndApps`], accepted: if
+//!   the second round of epoch moves fails for an app the reset removed, no
+//!   retry moves that epoch again, and an access token issued to the app
+//!   between the first round and the write keeps working until it expires,
+//!   at most 15 minutes, unless it was minted under a browser session the
+//!   reset revoked. The reset answers an error then, not `204`.
 //!
 //! [`AccessResetter`](crate::domain::capabilities::access::resets::AccessResetter)
 //! carries a reset out.

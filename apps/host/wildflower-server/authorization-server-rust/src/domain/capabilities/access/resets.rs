@@ -87,19 +87,30 @@ impl<S: GrantStore> AccessResetter<S> {
     ///    [`removes`](AccessReset::removes) and define the host-ensured ones
     ///    again ([`HostEnsuredApps::define_clients`]);
     /// 3. republish the Owner prompt, which may have named a deleted request;
-    /// 4. move the epochs of every client the write saw again, for a token an
-    ///    exchange that committed between the first move and the write minted
-    ///    after it.
+    /// 4. move the epochs of every client the write saw again, the ones it
+    ///    deleted included, for a token an exchange that committed between
+    ///    the first move and the write minted after it. Every client's move
+    ///    is attempted, whichever fail.
     ///
     /// A failure before the write commits changes nothing but the epochs. A
     /// failure after the first epoch move has already ended the caller's
-    /// bearer, so the retry that finishes the reset comes after the caller
-    /// signs in again.
+    /// bearer, so a retry comes after the caller signs in again. A retry
+    /// moves the epochs of the clients the server still holds, so it finishes
+    /// a reset whose write failed, and one whose second round failed for a
+    /// client that is still there.
+    ///
+    /// What a retry cannot finish, accepted: after
+    /// [`AccessReset::ApprovalsAndApps`], a second-round move that failed for
+    /// a client the write deleted. No row names that client any more, so no
+    /// later reset moves its epoch, and an access token issued to it between
+    /// the first round and the write keeps working until it expires, at most
+    /// 15 minutes, unless it was minted under a browser session the reset
+    /// revoked.
     ///
     /// # Errors
     ///
-    /// A store or revocation-store failure, after which the reset can be
-    /// retried.
+    /// A store or revocation-store failure. A failed move in the second
+    /// round is an error too, with the write already committed.
     pub(crate) fn reset(
         &self,
         reset: AccessReset,
@@ -141,24 +152,30 @@ impl<S: GrantStore> AccessResetter<S> {
     }
 
     /// Move the revocation epoch of every one of `clients` but the
-    /// browser-session client to now.
+    /// browser-session client to now. Every move is attempted, so one
+    /// client's failure leaves no other client's tokens live.
+    ///
+    /// # Errors
+    ///
+    /// The first move that failed, once every move has been attempted.
     fn revoke_live_access_tokens(
         &self,
         clients: &[Client],
     ) -> Result<(), AuthorizationServerError> {
-        clients
+        let mut moved = Ok(());
+        for client in clients
             .iter()
             .filter(|client| client.client_id != BROWSER_SESSION_CLIENT_ID)
-            .try_for_each(|client| {
-                self.revocation
-                    .revoke_subject_as_of_now(&client.client_id)
-                    .map_err(|e| {
-                        AuthorizationServerError::infrastructure(
-                            "revoke_subject_as_of_now failed",
-                            e,
-                        )
-                    })
-            })
+        {
+            let this_move = self
+                .revocation
+                .revoke_subject_as_of_now(&client.client_id)
+                .map_err(|e| {
+                    AuthorizationServerError::infrastructure("revoke_subject_as_of_now failed", e)
+                });
+            moved = moved.and(this_move);
+        }
+        moved
     }
 }
 
@@ -786,14 +803,42 @@ mod tests {
         assert_every_approval_ended(&store, &sessions, now);
     }
 
-    /// The revocation port, moving `allowed` epochs and failing every move
-    /// after them.
-    struct FailsAfter {
-        /// How many moves are still allowed.
-        allowed: std::sync::atomic::AtomicUsize,
+    /// The revocation port, failing the move numbered `fails_at` (from 0) and
+    /// recording every other one, by subject.
+    struct FailsOneMove {
+        /// Which move fails, counted from 0.
+        fails_at: usize,
+        /// The subject of every move so far, `Err` for the one that failed.
+        moves: std::sync::Mutex<Vec<Result<String, String>>>,
     }
 
-    impl Revocation for FailsAfter {
+    impl FailsOneMove {
+        /// A port failing the move numbered `fails_at`.
+        fn at(fails_at: usize) -> Self {
+            FailsOneMove {
+                fails_at,
+                moves: std::sync::Mutex::default(),
+            }
+        }
+
+        /// The subjects moved from the move numbered `from` on, sorted, and
+        /// the subject whose move failed.
+        fn moved_from(&self, from: usize) -> (Vec<String>, String) {
+            let moves = self.moves.lock().expect("lock");
+            let mut moved: Vec<String> = moves[from..]
+                .iter()
+                .filter_map(|moved| moved.clone().ok())
+                .collect();
+            moved.sort();
+            let failed = moves
+                .iter()
+                .find_map(|moved| moved.clone().err())
+                .expect("one move failed");
+            (moved, failed)
+        }
+    }
+
+    impl Revocation for FailsOneMove {
         fn revoke_jti(
             &self,
             _jti: &str,
@@ -804,57 +849,124 @@ mod tests {
             unreachable!("a reset moves subjects' epochs")
         }
 
-        fn revoke_subject_as_of_now(&self, _subject: &str) -> Result<(), String> {
-            use std::sync::atomic::Ordering;
-            self.allowed
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
-                    left.checked_sub(1)
-                })
-                .map(|_| ())
-                .map_err(|_| "the revocation store is busy".to_owned())
+        fn revoke_subject_as_of_now(&self, subject: &str) -> Result<(), String> {
+            let mut moves = self.moves.lock().expect("lock");
+            if moves.len() == self.fails_at {
+                moves.push(Err(subject.to_owned()));
+                return Err("the revocation store is busy".to_owned());
+            }
+            moves.push(Ok(subject.to_owned()));
+            Ok(())
         }
     }
 
-    /// A reset whose second round of epoch moves fails after the write
-    /// committed answers the failure, with every row already reset; a retry
-    /// finishes the moves.
+    /// The subjects whose epochs a reset of [`seed_access`]'s server moves in
+    /// each round, sorted.
+    fn subjects_moved_each_round() -> Vec<String> {
+        let mut subjects = vec![
+            WILDFLOWER_HOST_APP_CLIENT_ID.to_owned(),
+            "fhir-ui".to_owned(),
+            LAUNCHER_CLIENT_ID.to_owned(),
+            "app".to_owned(),
+        ];
+        subjects.sort();
+        subjects
+    }
+
+    /// Either reset whose second round of epoch moves fails for one client,
+    /// after the write committed, answers the failure with every row already
+    /// reset, and has still moved every other client's epoch.
     #[test]
-    fn a_failed_second_epoch_move_keeps_the_committed_write_and_a_retry_finishes() {
-        let store = FakeGrantStore::default();
-        let now = at(5_000);
-        let sessions = seed_access(&store, now);
-        let owner_approval = Arc::new(RecordingOwnerApproval::default());
-        let first_round = store.tx().list_clients().unwrap().len() - 1;
-        let failing = AccessResetter::new(
-            store.clone(),
-            Arc::new(FailsAfter {
-                allowed: first_round.into(),
-            }),
-            owner_approval.clone(),
-            host_ensured_apps(),
-        );
+    fn a_failed_second_epoch_move_is_an_error_and_every_other_epoch_still_moves() {
+        for reset in [AccessReset::Approvals, AccessReset::ApprovalsAndApps] {
+            let store = FakeGrantStore::default();
+            let now = at(5_000);
+            let sessions = seed_access(&store, now);
+            let owner_approval = Arc::new(RecordingOwnerApproval::default());
+            let each_round = subjects_moved_each_round();
+            let revocation = Arc::new(FailsOneMove::at(each_round.len()));
+            let failing = AccessResetter::new(
+                store.clone(),
+                revocation.clone(),
+                owner_approval.clone(),
+                host_ensured_apps(),
+            );
 
-        assert!(matches!(
-            failing.reset(
-                AccessReset::Approvals,
-                Some(&sessions.caller_session.sid),
-                now
-            ),
-            Err(AuthorizationServerError::Infrastructure { .. })
-        ));
+            assert!(
+                matches!(
+                    failing.reset(reset, Some(&sessions.caller_session.sid), now),
+                    Err(AuthorizationServerError::Infrastructure { .. })
+                ),
+                "{reset:?}"
+            );
 
-        assert_every_approval_ended(&store, &sessions, now);
-        assert_eq!(owner_approval.count(), 1);
-        let (resetter, calls_out) = resetter_over(&store);
-        assert_eq!(
-            resetter.reset(
-                AccessReset::Approvals,
-                Some(&sessions.caller_session.sid),
-                now
+            assert_every_approval_ended(&store, &sessions, now);
+            assert_eq!(owner_approval.count(), 1, "{reset:?}");
+            let (moved_in_second_round, failed) = revocation.moved_from(each_round.len());
+            let every_other: Vec<String> = each_round
+                .iter()
+                .filter(|subject| **subject != failed)
+                .cloned()
+                .collect();
+            assert_eq!(moved_in_second_round, every_other, "{reset:?}");
+        }
+    }
+
+    /// A retry after a failed second round moves the epoch of every client
+    /// the server still holds. After resetting the approvals that is every
+    /// client, so the retry finishes the reset. After resetting the apps too
+    /// it is not: no row names a removed client, so a retry moves no epoch
+    /// for it.
+    #[test]
+    fn a_retry_after_a_failed_second_round_moves_only_the_clients_still_held() {
+        for (reset, moved_by_the_retry) in [
+            (AccessReset::Approvals, subjects_moved_each_round()),
+            (
+                AccessReset::ApprovalsAndApps,
+                subjects_moved_each_round()
+                    .into_iter()
+                    .filter(|subject| subject != "app")
+                    .chain([AUTHORIZATION_APP_CLIENT_ID.to_owned()])
+                    .collect(),
             ),
-            Ok(())
-        );
-        assert_eq!(calls_out.in_order(), expected_calls_out());
+        ] {
+            let store = FakeGrantStore::default();
+            let now = at(5_000);
+            let sessions = seed_access(&store, now);
+            let failing = AccessResetter::new(
+                store.clone(),
+                Arc::new(FailsOneMove::at(subjects_moved_each_round().len())),
+                Arc::new(RecordingOwnerApproval::default()),
+                host_ensured_apps(),
+            );
+            failing
+                .reset(reset, Some(&sessions.caller_session.sid), now)
+                .expect_err("the second round fails");
+            let retried = Arc::new(FailsOneMove::at(usize::MAX));
+            let retry = AccessResetter::new(
+                store.clone(),
+                retried.clone(),
+                Arc::new(RecordingOwnerApproval::default()),
+                host_ensured_apps(),
+            );
+
+            assert_eq!(
+                retry.reset(reset, Some(&sessions.caller_session.sid), now),
+                Ok(()),
+                "{reset:?}"
+            );
+
+            let mut moved_by_the_retry = moved_by_the_retry;
+            moved_by_the_retry.sort();
+            let moves = retried.moves.lock().expect("lock");
+            let mut first_round: Vec<String> = moves[..moved_by_the_retry.len()]
+                .iter()
+                .filter_map(|moved| moved.clone().ok())
+                .collect();
+            first_round.sort();
+            assert_eq!(first_round, moved_by_the_retry, "{reset:?}");
+            assert_eq!(moves.len(), 2 * moved_by_the_retry.len(), "{reset:?}");
+        }
     }
 
     /// Of a new server's clients, the ones its migrations and boot set up,

@@ -44,7 +44,10 @@ struct ResetRequest {
 /// token was minted under, which `Authenticated<LiveSessionReader>` reads from
 /// the caller's own claims. `204 No Content`; every bearer issued to a client
 /// before it, the caller's included, is refused from then on, while the
-/// caller's browser session keeps what it holds.
+/// caller's browser session keeps what it holds. A `500` can come after the
+/// write committed, from a failed epoch move in the second round (see
+/// [`AccessResetter::reset`](crate::domain::capabilities::access::resets::AccessResetter::reset)
+/// for what a retry can't finish then).
 #[utoipa::path(
     post,
     tag = "Access management",
@@ -54,7 +57,7 @@ struct ResetRequest {
         (status = 204, description = "The server's access is started over: a caller holding a bearer issued to a client signs in again, and the caller's browser session is kept"),
         (status = 400, description = "The body isn't JSON; nothing is reset"),
         (status = 422, description = "The body names no reset, or one that doesn't exist; nothing is reset"),
-        (status = 500, description = "A store failed; logged, with no body"),
+        (status = 500, description = "A store failed; logged, with no body. After the write committed, a failed revocation-epoch move answers this too: the rows are already reset, and for an app the deeper reset removed, an access token issued to it between the first epoch move and the write works until it expires, at most 15 minutes, unless it sits under a browser session the reset revoked"),
     ),
 )]
 async fn handle_create_reset(

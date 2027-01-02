@@ -137,7 +137,10 @@ const RevocationRejectedSchema = Schema.Struct({
  * a caller's next request is a `401`. The browser session the caller's token
  * was minted under is kept with what it holds, to approve the sign-in again.
  * A caller whose token lacks one of the four delete scopes a reset takes gets
- * the group's `403 InsufficientScope`.
+ * the group's `403 InsufficientScope`. A `500` can come after the server's
+ * write committed; for an app `approvals_and_apps` removed, an access token
+ * issued to it just before the write can then work until it expires, at most
+ * 15 minutes.
  */
 const AccessResetSchema = Schema.Struct({
   reset: Schema.Literal('approvals', 'approvals_and_apps'),

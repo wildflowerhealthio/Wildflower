@@ -880,7 +880,8 @@ mod tests {
 
     /// The launcher's client (`0012`, narrowed by `0032`) allows exactly the
     /// scopes the launcher asks for: the boot path's `LAUNCHER_SCOPES`, which
-    /// `seeding`'s tests hold to the app's `src/sign-in.ts`. The client is
+    /// `domain::host_ensured_client`'s tests hold to the app's
+    /// `src/sign-in.ts`. The client is
     /// trusted on first use, so the request is what bounds it, and a row wider
     /// than the request would be a ceiling nothing uses.
     #[test]

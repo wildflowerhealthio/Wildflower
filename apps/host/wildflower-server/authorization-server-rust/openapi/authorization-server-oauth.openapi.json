@@ -978,7 +978,7 @@
         "tags": [
           "Access management"
         ],
-        "summary": "`POST /authorization/resets`, through `Scoped<LiveAccessResetter>`: carry\nout the reset the body names, keeping the browser session the caller's\ntoken was minted under, which `Authenticated<LiveSessionReader>` reads from\nthe caller's own claims. `204 No Content`; every bearer issued to a client\nbefore it, the caller's included, is refused from then on, while the\ncaller's browser session keeps what it holds.",
+        "summary": "`POST /authorization/resets`, through `Scoped<LiveAccessResetter>`: carry\nout the reset the body names, keeping the browser session the caller's\ntoken was minted under, which `Authenticated<LiveSessionReader>` reads from\nthe caller's own claims. `204 No Content`; every bearer issued to a client\nbefore it, the caller's included, is refused from then on, while the\ncaller's browser session keeps what it holds. A `500` can come after the\nwrite committed, from a failed epoch move in the second round (see\n[`AccessResetter::reset`](crate::domain::capabilities::access::resets::AccessResetter::reset)\nfor what a retry can't finish then).",
         "operationId": "handle_create_reset",
         "requestBody": {
           "content": {
@@ -1011,7 +1011,7 @@
             "description": "The body names no reset, or one that doesn't exist; nothing is reset"
           },
           "500": {
-            "description": "A store failed; logged, with no body"
+            "description": "A store failed; logged, with no body. After the write committed, a failed revocation-epoch move answers this too: the rows are already reset, and for an app the deeper reset removed, an access token issued to it between the first epoch move and the write works until it expires, at most 15 minutes, unless it sits under a browser session the reset revoked"
           }
         }
       }

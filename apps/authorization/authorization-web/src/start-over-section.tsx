@@ -35,7 +35,7 @@ const resetConsequences = (reset: AccessReset): string =>
     Match.when(
       'approvals_and_apps',
       () =>
-        'Every approval is forgotten, every app, device and other browser is signed out now, and every app set up on the server is removed, whether you added it or it came with the server. The App Catalog and Server Docs can be restored from the launcher’s settings; any other app is added again from the App Catalog, or asks you as a new app the next time it signs in. This page signs in again.'
+        'Every approval is forgotten, every app, device and other browser is signed out now, and every app set up on the server is removed, whether you added it or it came with the server. The App Catalog and Server Docs can be restored from the launcher’s settings; any other app is added again from the App Catalog. An app that signs in through a browser can instead ask you as a new app the next time it signs in; one that signs in with a code shown on a device has to be added again first. This page signs in again.'
     ),
     Match.exhaustive
   )
