@@ -1065,7 +1065,6 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
   test('the callout names only the patients the approval adds, and Anyone as anyone', async () => {
     const { user } = renderCard(consentWithAccessForAda(), vi.fn())
 
-    await user.click(patientTick('Ada Lovelace'))
     await user.click(patientTick('Grace Hopper'))
     expect(screen.getByText(/Allowing it for Grace Hopper gives/)).toBeDefined()
 
@@ -1140,9 +1139,9 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
       vi.fn()
     )
 
+    expect(patientTick('Grace Hopper').disabled).toBe(true)
+    expect(patientTick('Ada Lovelace').disabled).toBe(true)
     await user.click(patientTick('Alan Turing'))
-    await user.click(patientTick('Grace Hopper'))
-    await user.click(patientTick('Ada Lovelace'))
 
     expect(screen.getByText(/Allowing it for Alan Turing gives/)).toBeDefined()
     expect(screen.queryByText(/already allowed for other patients/)).toBeNull()
@@ -1214,8 +1213,80 @@ describe('OAuthConsentCard — access beyond what the approval names', () => {
 
     expect(patientTick('pat-unlisted').checked).toBe(true)
     expect(patientTick('pat-unlisted').disabled).toBe(true)
-    expect(signInChoice()).not.toBeNull()
+    // Until the read says the server has them, the sign-in isn't offered for them.
+    expect(screen.getByText('This sign-in is for Ada Lovelace')).toBeDefined()
+    expect(signInChoice()).toBeNull()
     expect(screen.queryByText(/Couldn't read the names/)).toBeNull()
+  })
+
+  test("while the only patient already allowed is still being read, Allow waits: the sign-in isn't theirs by default", () => {
+    alreadyAllowedPatientsLoading = true
+    renderCard(
+      makeConsent({
+        scopes: ['patient/Observation.r'],
+        launchBoundPatient: null,
+        standingPatientAccess: {
+          patientLimit: { kind: 'patients', ids: ['pat-unlisted'] },
+          scopes: ['patient/Observation.rs'],
+        },
+      }),
+      vi.fn()
+    )
+
+    expect(patientTick('pat-unlisted').checked).toBe(true)
+    expect(screen.queryByText(/^This sign-in is for/)).toBeNull()
+    expect(allowButton().disabled).toBe(true)
+  })
+
+  test("when nobody but patients the server didn't find could be chosen, the card says to turn off patient access", () => {
+    patientOptions = []
+    renderCard(
+      makeConsent({
+        scopes: ['patient/Observation.r', 'openid'],
+        launchBoundPatient: null,
+        standingPatientAccess: {
+          patientLimit: { kind: 'patients', ids: ['pat-gone'] },
+          scopes: ['patient/Observation.rs'],
+        },
+      }),
+      vi.fn()
+    )
+
+    expect(patientTick('pat-gone (not found on this server)').checked).toBe(true)
+    expect(
+      screen.getByText(
+        'This server has no patients to choose from. Turn off patient access below to allow the rest.'
+      )
+    ).toBeDefined()
+    expect(footerNote()).toBeNull()
+    expect(allowButton().disabled).toBe(true)
+  })
+
+  test("a sign-in pick the patient bar can't name is dropped when the patient/ scope is turned off", async () => {
+    alreadyAllowedPatients = [{ id: 'pat-unlisted', displayName: 'Rosalind Franklin' }]
+    const { user } = renderCard(
+      makeConsent({
+        scopes: ['patient/Observation.r', 'launch/patient'],
+        launchBoundPatient: null,
+        standingPatientAccess: {
+          patientLimit: { kind: 'patients', ids: ['ada', 'pat-unlisted'] },
+          scopes: ['patient/Observation.rs'],
+        },
+      }),
+      vi.fn()
+    )
+    await pickSignInPatient(user, 'Rosalind Franklin')
+
+    await turnOffPatientAccess(user)
+
+    // The bar lists the server's patients, and Rosalind Franklin isn't among them.
+    expect(screen.getByRole('button', { name: /No patient/ })).toBeDefined()
+    expect(screen.queryByRole('checkbox', { name: /all of this access/ })).toBeNull()
+    await user.click(allowButton())
+    expect(mutate.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: 'approve',
+      payload: { patient: null, patientLimit: { kind: 'patients', ids: [] } },
+    })
   })
 
   test("when their names couldn't be read, the card says so and can still be allowed", async () => {
