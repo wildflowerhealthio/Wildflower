@@ -246,14 +246,16 @@ share.
 
 ### Host-ensured client
 
-A client the host ensures at every boot: the Launcher's
+A client the host ensures at every boot, and again when the Owner resets
+the server's apps (`POST /authorization/resets`, `approvals_and_apps`): the
+Launcher's
 (`LAUNCHER_CLIENT_ID`) and the Wildflower Authorization app's
-(`AUTHORIZATION_APP_CLIENT_ID`), the Owner's way in from a browser. Every
-boot sets each row's registration to exactly what the host defines: one
+(`AUTHORIZATION_APP_CLIENT_ID`), the Owner's way in from a browser. Each
+of those sets each row's registration to exactly what the host defines: one
 redirect, the folder of the page the server is configured to open the app
 at (what the app presents when opened there), the app's own scopes, and the
 authorization-code and refresh grants. It inserts a missing row, enables a
-disabled one, drops what an approval added since the last boot, and widens
+disabled one, drops what an approval added since the last one, and widens
 the scopes with no approval when a build asks for more. Both are
 [essential](#essential-client), so `PATCH` can't disable them (`409
 EssentialClient`), and the registration endpoint refuses to register over or
@@ -261,7 +263,7 @@ delete either, with or without a row (`403 HostEnsuredClient`). Between boots
 each is [trusted on first use](#trust-on-first-use), not server-defined, so a
 copy of the app served elsewhere, such as a PR preview, still signs in under
 the same client through the Owner's warning, and the approval lasts until
-the server next starts. The rule lives in one place, `is_host_ensured_client`,
+the server next starts or its apps are reset. The rule lives in one place, `is_host_ensured_client`,
 which the registrar, the deleter and `is_essential_client` share, and
 `GET /authorization/clients` marks both `kept: "host_ensured"`.
 
